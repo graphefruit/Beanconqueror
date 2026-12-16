@@ -138,6 +138,13 @@ export function crackTime(seconds: number | null | undefined): string {
   return seconds ? roastTime(seconds) : '-';
 }
 
+/** The weight lost in roasting in percent; null unless both weights are known and it lost. */
+export function weightLoss(green: number, roasted: number): number | null {
+  return green > 0 && roasted > 0 && roasted <= green
+    ? ((green - roasted) / green) * 100
+    : null;
+}
+
 /**
  * What a roast lost of the green beans, as `16.67% (200.0g)`; `-` unless
  * both weights are known and the roasted beans weigh no more.
@@ -148,12 +155,10 @@ export function roastWeightLoss(
 ): string {
   const green = Number(greenBeanWeight);
   const roasted = Number(roastedWeight);
-  if (green > 0 && roasted > 0 && green >= roasted) {
-    const loss = green - roasted;
-    const pct = (loss / green) * 100;
-    return `${pct.toFixed(2)}% (${loss.toFixed(1)}g)`;
-  }
-  return '-';
+  const pct = weightLoss(green, roasted);
+  return pct === null
+    ? '-'
+    : `${pct.toFixed(2)}% (${(green - roasted).toFixed(1)}g)`;
 }
 
 /** What the roaster's code describes; a value from the code replaces the own one. */

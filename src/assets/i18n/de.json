@@ -4295,7 +4295,7 @@
     "ROAST_PORTION_GREEN": "{{grams}} von {{total}} · nur dieser Teil",
     "ROAST_STOCK_OVER": "Mehr als im Lager ({{grams}}).",
     "ROAST_CHECK_SECONDS": "Sekunden prüfen.",
-    "ROAST_CHECK_LONG": "Länger als 30 Minuten – prüfen.",
+    "ROAST_CHECK_LONG": "{{label}} {{time}} prüfen.",
     "ROAST_CHECK_ORDER": "Reihenfolge der Zeiten prüfen.",
     "ROAST_DEVELOPMENT": "Entwicklung",
     "ROAST_LAST": "Letzte Röstung übernehmen",
@@ -4305,7 +4305,6 @@
     "ROAST_WEIGHT_IS_BEAN": "auch Gewicht der Bohne",
     "ROAST_BECOMES": "Wird zur Röstbohne",
     "ROAST_BECOMES_DESCRIPTION": "Das wird beim Speichern in die neue Bohne kopiert. Das Feld Röster bleibt leer; die Bohne zeigt, dass du sie selbst geröstet hast.",
-    "ROAST_COPY_COST_SHARE": "anteilig vom Rohkaffee, in der Bohne änderbar",
     "ROAST_COPY_NOTE_STAYS": "Die Notiz des Rohkaffees bleibt beim Rohkaffee.",
     "ROAST_COPY_DEGREE": "{{value}} von 5",
     "ROAST_RECORDED": "Röstbohne angelegt",
@@ -4338,5 +4337,8 @@
     "ROAST_SAVED_PARTS_TWO": "Röstung gespeichert für alle {{count}} Teile",
     "ROAST_SAVED_PARTS_FEW": "Röstung gespeichert für alle {{count}} Teile",
     "ROAST_SAVED_PARTS_MANY": "Röstung gespeichert für alle {{count}} Teile",
-    "ROAST_SAVED_PARTS_OTHER": "Röstung gespeichert für alle {{count}} Teile"
+    "ROAST_SAVED_PARTS_OTHER": "Röstung gespeichert für alle {{count}} Teile",
+    "ROAST_LAST_FIRST_CRACK": "First Crack {{values}}",
+    "ROAST_SOURCE_GONE": "Den Rohkaffee oder die Bohne gibt es nicht mehr; nichts wurde gespeichert.",
+    "ROAST_TIME_SAID": "in Minuten und Sekunden"
 }

@@ -47,6 +47,7 @@ import { SegmentComponent } from '../../../components/ui/segment/segment.compone
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { ROASTS_ENUM } from '../../../enums/beans/roasts';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
   pickedDateValue,
@@ -57,9 +58,9 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIToast } from '../../../services/uiToast';
+import { weightLoss } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
-import { currencySymbol } from '../../../stores/core/currency';
 import {
   numberText,
   positiveDecimal,
@@ -70,7 +71,14 @@ import { DeviceState } from '../../../stores/devices/device-state';
 import { roastUse } from '../../../stores/green-beans/green-bean-rules';
 import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
-import { RoastCommands } from '../../../stores/roasts/roast-commands';
+import {
+  RoastCommands,
+  RoastUndo,
+} from '../../../stores/roasts/roast-commands';
+import {
+  RoastChange,
+  roastEditOf,
+} from '../../../stores/roasts/roast-edit-rules';
 import {
   copiedCount,
   copyList,
@@ -81,12 +89,9 @@ import {
   lastRoast,
   lastRoastTexts,
   newRoastDraft,
-  RoastBefore,
   RoastDraft,
   roastDraftOf,
   roastedBean,
-  roastEditOf,
-  weightLoss,
 } from '../../../stores/roasts/roast-rules';
 import {
   leftRoastTime,
@@ -115,7 +120,13 @@ const ROAST_TYPES: readonly ChoiceOption<string>[] = Object.keys(
   ROASTS_ENUM,
 ).map((key) => ({ value: key, label: `ROAST_TYPE_${key}` }));
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
+
+const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
+  roast_length: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',
+  first_crack_minute: 'ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE',
+  second_crack_minute: 'ROASTING_SECTION.BEAN.SECOND_CRACK_MINUTE',
+};
 
 /**
  * The roast mask in the order of a roast: set up, measure, result. To
@@ -176,6 +187,10 @@ export class RoastFormComponent {
   public readonly closed = output<boolean>();
 
   protected readonly categories = CATEGORIES;
+  /** Only the date format of the settings, so other settings do not redraw. */
+  private readonly dateFormat = computed(
+    () => this.settings.settings().date_format,
+  );
   protected readonly editing = computed(() => this.beanUuid() !== '');
   protected readonly bean = computed(() =>
     this.beanUuid() ? this.beans.byUuid().get(this.beanUuid()) : undefined,
@@ -297,14 +312,36 @@ export class RoastFormComponent {
         : '',
   );
 
+  /** What to check at each time, as the cell shows it. */
   protected readonly checks = computed(() => {
     const draft = this.draft();
-    return roastTimeChecks({
+    const checks = roastTimeChecks({
       roast_length: draft.roast_length,
       first_crack_minute: draft.first_crack_minute,
       second_crack_minute: draft.second_crack_minute,
     });
+    const said: Partial<Record<RoastTimeField, string>> = {};
+    for (const [field, key] of Object.entries(checks) as [
+      RoastTimeField,
+      string,
+    ][]) {
+      said[field] = this.text(key, {
+        label: this.text(TIME_LABELS[field]),
+        time: roastTimeText(parseRoastTime(draft[field])),
+      });
+    }
+    return said;
   });
+  /** The warnings of the mask in one line, said as they change. */
+  protected readonly warningsSaid = computed(() =>
+    [
+      this.stockWarning(),
+      ...Object.values(this.checks()),
+      this.overGreen() ? this.text('ROAST_OVER_GREEN') : '',
+    ]
+      .filter((text) => text)
+      .join(' '),
+  );
   protected readonly developmentText = computed(() => {
     const draft = this.draft();
     const shown = development(
@@ -338,7 +375,7 @@ export class RoastFormComponent {
     const first = pair(last.first_crack_minute, last.first_crack_temperature);
     return [
       pair(last.roast_length, last.drop_temperature),
-      first && `First${NBSP}Crack ${first}`,
+      first && this.text('ROAST_LAST_FIRST_CRACK', { values: first }),
     ]
       .filter((text) => text)
       .join(' · ');
@@ -359,20 +396,15 @@ export class RoastFormComponent {
 
   private readonly newBean = computed(() => {
     const greenBean = this.greenBean();
-    return greenBean
-      ? roastedBean(greenBean, this.draft(), this.language())
-      : undefined;
+    return greenBean ? roastedBean(greenBean, this.draft()) : undefined;
   });
   protected readonly copyRows = computed(() => {
     const bean = this.newBean();
     const language = this.language();
-    const symbol = currencySymbol(this.settings.settings().currency);
     return bean
       ? copyList(bean, {
           date: (date) => this.date(date),
           grams: (grams) => this.grams(grams),
-          cost: (cost) =>
-            `${numberText(cost, language, { min: 2, max: 2 })}${NBSP}${symbol}`,
           number: (value) => typedNumberText(value, language),
         })
       : [];
@@ -542,8 +574,11 @@ export class RoastFormComponent {
   private async saveRecord(): Promise<void> {
     const bean = this.newBean();
     if (!bean) {
+      void this.uiToast.showInfoToast('ROAST_SOURCE_GONE');
       return;
     }
+    // Before the save: the new roast then counts among the used ones.
+    const message = this.savedMessage('ROAST_RECORDED');
     let uuid: string | undefined;
     const saved = await storedOrReported(this.uiAlert, async () => {
       uuid = await this.commands.record(bean);
@@ -557,7 +592,6 @@ export class RoastFormComponent {
       BEAN_TRACKING.ACTIONS.ADD_FINISH,
       `${bean.name}_-`,
     );
-    const message = this.savedMessage('ROAST_RECORDED');
     await this.equipment.leave(true);
     const recorded = uuid;
     void this.uiToast.showUndoToast(message).then(async (undo) => {
@@ -568,25 +602,23 @@ export class RoastFormComponent {
   }
 
   private async undoRecord(uuid: string): Promise<void> {
-    if (await this.commands.undoRecord(uuid)) {
+    let undone: RoastUndo = 'failed';
+    const kept = await storedOrReported(this.uiAlert, async () => {
+      undone = await this.commands.undoRecord(uuid);
+      return undone !== 'failed';
+    });
+    if (undone === 'removed') {
       this.uiToast.announceUndone();
-    } else {
+    } else if (kept) {
       void this.uiToast.showInfoToast('ROAST_UNDO_IN_USE');
     }
   }
 
   private async saveEdit(): Promise<void> {
     const bean = this.bean();
-    if (!bean) {
-      return;
-    }
-    const edit = roastEditOf(this.draft(), bean, this.language());
-    let before: RoastBefore | undefined;
-    const saved = await storedOrReported(this.uiAlert, async () => {
-      before = await this.commands.editRoast(bean.config.uuid, edit);
-      return before !== undefined;
-    });
-    if (!saved || !before) {
+    const start = this.start();
+    if (!bean || !start) {
+      void this.uiToast.showInfoToast('ROAST_SOURCE_GONE');
       return;
     }
     const message = this.savedMessage(
@@ -594,10 +626,29 @@ export class RoastFormComponent {
         ? pluralKey('ROAST_SAVED_PARTS', this.parts(), this.language())
         : 'ROAST_SAVED',
     );
+    let changes: RoastChange[] | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      changes = await this.commands.editRoast(
+        bean.config.uuid,
+        roastEditOf(this.draft(), start),
+      );
+      return changes !== undefined;
+    });
+    if (!saved || !changes) {
+      return;
+    }
     await this.equipment.leave(true);
-    const stored = before;
+    if (!changes.length) {
+      return;
+    }
+    const written = changes;
     void this.uiToast.showUndoToast(message).then(async (undo) => {
-      if (undo && (await this.commands.undoEdit(stored))) {
+      if (
+        undo &&
+        (await storedOrReported(this.uiAlert, () =>
+          this.commands.undoEdit(written),
+        ))
+      ) {
         this.uiToast.announceUndone();
       }
     });
@@ -654,15 +705,13 @@ export class RoastFormComponent {
   }
 
   private date(date: string): string {
-    return date
-      ? moment(date).format(
-          this.settings.settings().date_format || 'DD.MM.YYYY',
-        )
-      : '';
+    return date ? moment(date).format(this.dateFormat() || 'DD.MM.YYYY') : '';
   }
 
   /** Back on the row a sheet was opened from. */
   private focus(selector: string): void {
-    this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+    focusWhenShown(
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
+    );
   }
 }

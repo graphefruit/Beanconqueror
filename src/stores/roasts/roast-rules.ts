@@ -2,7 +2,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanRoastInformation } from '../../interfaces/bean/iBeanRoastInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { cellNumberText } from '../beans/bean-form-layout-rules';
-import { positiveDecimal } from '../core/number-text';
+import { positiveDecimal, typedNumberText } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import {
   parseRoastTime,
@@ -42,7 +42,7 @@ export const LAST_ROAST_FIELDS = [
   'second_crack_temperature',
 ] as const satisfies readonly SharedRoastField[];
 
-type MeasuredField = Exclude<SharedRoastField, 'roaster_machine'>;
+export type MeasuredField = Exclude<SharedRoastField, 'roaster_machine'>;
 const MEASURED_FIELDS = SHARED_ROAST_FIELDS.filter(
   (field): field is MeasuredField => field !== 'roaster_machine',
 );
@@ -72,15 +72,32 @@ export interface RoastDraft extends Record<MeasuredField, string> {
 const isTime = (field: string): field is RoastTimeField =>
   (TIME_FIELDS as readonly string[]).includes(field);
 
-/** A stored roast value as its field shows it. */
+/** The fields of a roast that hold a number, as typed in the mask. */
+export type RoastValueField = MeasuredField | 'green_bean_weight';
+
+/**
+ * A stored roast value as its field shows it. The room temperature may be
+ * below zero; every other value shows only when above it.
+ */
 function fieldText(
-  field: MeasuredField | 'green_bean_weight',
+  field: RoastValueField,
   value: unknown,
   language: string,
 ): string {
-  return isTime(field)
-    ? roastTimeText(Number(value))
+  if (isTime(field)) {
+    return roastTimeText(Number(value));
+  }
+  return field === 'outside_temperature' &&
+    typeof value === 'number' &&
+    value < 0
+    ? typedNumberText(value, language)
     : cellNumberText(value, language);
+}
+
+/** A typed decimal that may be below zero; 0 for none. */
+function signedDecimal(typed: string): number {
+  const number = parseFloat(typed.replace(/,/g, '.'));
+  return Number.isFinite(number) ? number : 0;
 }
 
 /** An empty draft to record a roast on `roastingDate` with `machine`. */
@@ -143,152 +160,37 @@ export function roastDraftOf(bean: RoastedBean, language: string): RoastDraft {
   };
 }
 
-/**
- * The value to store of a field: the stored one while its text is still
- * what the field showed of it, so a value is never changed only by being
- * shown; else the typed one, 0 for none.
- */
-function savedValue(
-  field: MeasuredField | 'green_bean_weight',
-  typed: string,
-  stored: unknown,
-  language: string,
-): number {
-  if (
-    typeof stored === 'number' &&
-    typed === fieldText(field, stored, language)
-  ) {
-    return stored;
+/** A typed value as stored: a time in seconds, a number, 0 for none. */
+export function parsedValue(field: RoastValueField, typed: string): number {
+  if (isTime(field)) {
+    return parseRoastTime(typed) ?? 0;
   }
-  return isTime(field) ? (parseRoastTime(typed) ?? 0) : positiveDecimal(typed);
+  return field === 'outside_temperature'
+    ? signedDecimal(typed)
+    : positiveDecimal(typed);
 }
 
-/** The shared fields of the roast to store from the draft, against what is stored. */
-export function savedSharedRoast(
-  draft: RoastDraft,
-  stored: DeepReadonly<IBeanRoastInformation> | null | undefined,
-  language: string,
-): SharedRoast {
+/** The shared fields of a recorded roast as typed. */
+export function typedSharedRoast(draft: RoastDraft): SharedRoast {
   const roast = { roaster_machine: draft.roaster_machine } as SharedRoast;
   for (const field of MEASURED_FIELDS) {
-    roast[field] = savedValue(field, draft[field], stored?.[field], language);
+    roast[field] = parsedValue(field, draft[field]);
   }
   return roast;
 }
 
-/** What one save of the edit mask changes. */
-export interface RoastEdit {
-  readonly shared: SharedRoast;
-  readonly green_bean_weight: number;
-  /** The weight after roasting, the weight of the bean. */
-  readonly weight: number;
-}
-
-/** The edit to store from the draft of the stored bean `bean`. */
-export function roastEditOf(
-  draft: RoastDraft,
-  bean: RoastedBean,
-  language: string,
-): RoastEdit {
-  const roast = bean.bean_roast_information;
-  return {
-    shared: savedSharedRoast(draft, roast, language),
-    green_bean_weight: savedValue(
-      'green_bean_weight',
-      draft.green_bean_weight,
-      roast?.green_bean_weight,
-      language,
-    ),
-    weight: savedValue(
-      'green_bean_weight',
-      draft.weight,
-      bean.weight,
-      language,
-    ),
-  };
-}
-
-type GroupBean = DeepReadonly<
+export type GroupBean = DeepReadonly<
   Pick<IBean, 'config' | 'frozenGroupId' | 'weight' | 'bean_roast_information'>
 >;
 
 /** The portions frozen from the roast of `bean`, in stored order; only itself when it has none. */
-function portionsOf<B extends GroupBean>(beans: readonly B[], bean: B): B[] {
+export function portionsOf<B extends GroupBean>(
+  beans: readonly B[],
+  bean: B,
+): B[] {
   return bean.frozenGroupId
     ? beans.filter((other) => other.frozenGroupId === bean.frozenGroupId)
     : [bean];
-}
-
-/**
- * The beans to store for an edit of the roast of the bean `uuid`, as copies
- * of the stored ones: that bean with all of the edit, the other portions
- * frozen from the same roast with the shared fields the edit changed, so a
- * portion keeps what nobody changed now.
- */
-export function roastEdits<B extends GroupBean>(
-  beans: readonly B[],
-  uuid: string,
-  edit: RoastEdit,
-): IBean[] {
-  const bean = beans.find((entry) => entry.config.uuid === uuid);
-  if (!bean) {
-    return [];
-  }
-  const changed = SHARED_ROAST_FIELDS.filter(
-    (field) => edit.shared[field] !== bean.bean_roast_information?.[field],
-  );
-  return portionsOf(beans, bean).map((portion) => {
-    const copy = structuredClone(portion) as unknown as IBean;
-    const roast = { ...copy.bean_roast_information };
-    for (const field of portion === bean ? SHARED_ROAST_FIELDS : changed) {
-      (roast[field] as unknown) = edit.shared[field];
-    }
-    if (portion === bean) {
-      roast.green_bean_weight = edit.green_bean_weight;
-      copy.weight = edit.weight;
-    }
-    copy.bean_roast_information = roast;
-    return copy;
-  });
-}
-
-/** The roast fields and weight of each bean, to put back what an edit changed. */
-export type RoastBefore = readonly {
-  readonly uuid: string;
-  readonly roast: DeepReadonly<IBeanRoastInformation> | null;
-  readonly weight: number;
-}[];
-
-/** What `roastEdits` changes, as it is stored before. */
-export function roastBefore<B extends GroupBean>(
-  beans: readonly B[],
-  uuid: string,
-): RoastBefore {
-  const bean = beans.find((entry) => entry.config.uuid === uuid);
-  return bean
-    ? portionsOf(beans, bean).map((portion) => ({
-        uuid: portion.config.uuid,
-        roast: portion.bean_roast_information ?? null,
-        weight: portion.weight,
-      }))
-    : [];
-}
-
-/** The stored beans with their roast fields and weight as in `before`. */
-export function restoredRoasts<B extends GroupBean>(
-  beans: readonly B[],
-  before: RoastBefore,
-): IBean[] {
-  return before.flatMap(({ uuid, roast, weight }) => {
-    const bean = beans.find((entry) => entry.config.uuid === uuid);
-    if (!bean) {
-      return [];
-    }
-    const copy = structuredClone(bean) as unknown as IBean;
-    copy.bean_roast_information = structuredClone(roast);
-    copy.weight = weight;
-    return [copy];
-  });
 }
 
 /** A frozen portion: which of how many, and the green weight of the whole roast. */
@@ -321,13 +223,6 @@ export function frozenPart<B extends GroupBean>(
   };
 }
 
-/** The weight lost in roasting in percent; null unless both weights are known and it lost. */
-export function weightLoss(green: number, roasted: number): number | null {
-  return green > 0 && roasted > 0 && roasted <= green
-    ? ((green - roasted) / green) * 100
-    : null;
-}
-
 /** The development after the first crack, in seconds and in percent of the roast. */
 export interface Development {
   readonly seconds: number;
@@ -347,21 +242,6 @@ export function development(
 }
 
 /**
- * The part of the green bean's cost the roast used, rounded to cents, as a
- * suggestion for the cost of the roasted bean; 0 when it cannot be told.
- */
-export function proportionalCost(
-  greenBean: Pick<DeepReadonly<IGreenBean>, 'cost' | 'weight'>,
-  green: number,
-): number {
-  const cost = positiveDecimal(greenBean.cost);
-  const weight = positiveDecimal(greenBean.weight);
-  return cost && weight && green > 0
-    ? Math.round((cost / weight) * green * 100) / 100
-    : 0;
-}
-
-/**
  * The green bean left for this roast: its weight less what the other
  * roasts used. `own` is what the stored roast being edited used, which is
  * free again for it. Null for a green bean without weight.
@@ -375,10 +255,15 @@ export function greenFree(
 }
 
 type LastRoastBean = DeepReadonly<
-  Pick<IBean, 'config' | 'bean_roast_information'>
+  Pick<IBean, 'config' | 'bean_roast_information'> &
+    Partial<Pick<IBean, 'roastingDate'>>
 >;
 
-/** The roast recorded last, of any green bean; undefined before the first. */
+/**
+ * The roast done last, of any green bean, by its roast date; of one date the
+ * one stored last. A portion frozen later from an older roast is stored
+ * later, so the date decides first. Undefined before the first roast.
+ */
 export function lastRoast<B extends LastRoastBean>(
   beans: readonly B[],
 ): B | undefined {
@@ -386,12 +271,21 @@ export function lastRoast<B extends LastRoastBean>(
   for (const bean of beans) {
     if (
       bean.bean_roast_information?.bean_uuid &&
-      (!last || bean.config.unix_timestamp >= last.config.unix_timestamp)
+      (!last || later(bean, last))
     ) {
       last = bean;
     }
   }
   return last;
+}
+
+function later(bean: LastRoastBean, than: LastRoastBean): boolean {
+  // Stored in several formats over the versions, so compared as times.
+  const date = Date.parse(bean.roastingDate ?? '') || 0;
+  const thanDate = Date.parse(than.roastingDate ?? '') || 0;
+  return date === thanDate
+    ? bean.config.unix_timestamp >= than.config.unix_timestamp
+    : date > thanDate;
 }
 
 export type LastRoastTexts = Readonly<
@@ -457,12 +351,8 @@ type CopiedGreenFields =
  * bean when it is stored.
  */
 export function roastedBean(
-  greenBean: Pick<
-    DeepReadonly<IGreenBean>,
-    CopiedGreenFields | 'config' | 'cost' | 'weight'
-  >,
+  greenBean: Pick<DeepReadonly<IGreenBean>, CopiedGreenFields | 'config'>,
   draft: RoastDraft,
-  language: string,
 ): Partial<IBean> {
   const green = positiveDecimal(draft.green_bean_weight);
   return {
@@ -479,7 +369,6 @@ export function roastedBean(
     roaster: '',
     roastingDate: draft.roastingDate,
     weight: positiveDecimal(draft.weight),
-    cost: proportionalCost(greenBean, green),
     bean_roasting_type: (draft.bean_roasting_type ||
       'UNKNOWN') as IBean['bean_roasting_type'],
     roast_range: draft.roast_range,
@@ -487,7 +376,7 @@ export function roastedBean(
     roast_custom: draft.roast === 'CUSTOM_ROAST' ? draft.roast_custom : '',
     note: draft.note,
     bean_roast_information: {
-      ...savedSharedRoast(draft, null, language),
+      ...typedSharedRoast(draft),
       green_bean_weight: green,
       bean_uuid: greenBean.config.uuid,
     },
@@ -509,7 +398,6 @@ export interface CopyRow {
 export interface CopyFormats {
   readonly date: (date: string) => string;
   readonly grams: (grams: number) => string;
-  readonly cost: (cost: number) => string;
   readonly number: (value: number) => string;
 }
 
@@ -548,11 +436,6 @@ function roastRows(bean: Partial<IBean>, formats: CopyFormats): CopyRow[] {
       label: 'BEAN_DATA_WEIGHT',
       text: bean.weight ? formats.grams(bean.weight) : '',
       note: 'BEAN_DATA_WEIGHT_AFTER_ROASTING',
-    },
-    {
-      label: 'BEAN_DATA_COST',
-      text: bean.cost ? formats.cost(bean.cost) : '',
-      note: 'ROAST_COPY_COST_SHARE',
     },
     keyRow(
       'BEAN_DATA_ROASTING_TYPE',

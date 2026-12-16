@@ -4295,7 +4295,7 @@
     "ROAST_PORTION_GREEN": "{{grams}} of {{total}} · this portion only",
     "ROAST_STOCK_OVER": "More than in stock ({{grams}}).",
     "ROAST_CHECK_SECONDS": "Check the seconds.",
-    "ROAST_CHECK_LONG": "Longer than 30 minutes – check.",
+    "ROAST_CHECK_LONG": "{{label}} {{time}} – check.",
     "ROAST_CHECK_ORDER": "Check the order of the times.",
     "ROAST_DEVELOPMENT": "Development",
     "ROAST_LAST": "Take over last roast",
@@ -4305,7 +4305,6 @@
     "ROAST_WEIGHT_IS_BEAN": "also the weight of the bean",
     "ROAST_BECOMES": "Becomes the roasted bean",
     "ROAST_BECOMES_DESCRIPTION": "Saving copies this into the new bean. The roaster stays empty: the bean shows that you roasted it yourself.",
-    "ROAST_COPY_COST_SHARE": "share of the green coffee's cost, can be changed in the bean",
     "ROAST_COPY_NOTE_STAYS": "The note of the green coffee stays with it.",
     "ROAST_COPY_DEGREE": "{{value}} of 5",
     "ROAST_RECORDED": "Roasted bean added",
@@ -4338,5 +4337,8 @@
     "ROAST_SAVED_PARTS_TWO": "Roast saved for all {{count}} portions",
     "ROAST_SAVED_PARTS_FEW": "Roast saved for all {{count}} portions",
     "ROAST_SAVED_PARTS_MANY": "Roast saved for all {{count}} portions",
-    "ROAST_SAVED_PARTS_OTHER": "Roast saved for all {{count}} portions"
+    "ROAST_SAVED_PARTS_OTHER": "Roast saved for all {{count}} portions",
+    "ROAST_LAST_FIRST_CRACK": "First Crack {{values}}",
+    "ROAST_SOURCE_GONE": "The green coffee or the bean no longer exists; nothing was saved.",
+    "ROAST_TIME_SAID": "in minutes and seconds"
 }
