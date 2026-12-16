@@ -152,8 +152,8 @@ export interface BeanCardViewInput {
   };
   /** The value of a key; its texts are empty where the bean has none. */
   readonly value: (key: BeanCardKey) => BeanCardCell;
-  /** "Herkunft": the values of an origin of `keys` as one cell. */
-  readonly origin: (keys: readonly BeanCardKey[]) => BeanCardCell;
+  /** "Herkunft": the whole origin as one cell. */
+  readonly origin: () => BeanCardCell;
   /** Roast date, brews and last use, which an open card adds. */
   readonly facts: readonly BeanCardCell[];
   /** The note, where the card shows it; '' for none. */
@@ -180,23 +180,31 @@ export interface BeanCardView {
 const IN_LINE: readonly BeanCardKey[] = ['roaster', 'roast', 'country'];
 
 /**
- * The cells of `keys`: the values of an origin as one cell "Herkunft" at the
- * place of the first, where open or detailed show them (`!marked`); compact
- * and standard keep each at its place.
+ * The cells of `keys`. Where open or detailed show a value of the origin
+ * (`!marked`), the whole origin is one cell "Herkunft" over the width, after
+ * the short values and before the other long ones; compact and standard
+ * keep each value at its place.
  */
 function withOrigin(
   keys: readonly BeanCardKey[],
   input: BeanCardViewInput,
   marked: boolean,
 ): BeanCardCell[] {
-  const origin = marked ? [] : keys.filter((key) => ORIGIN_KEYS.includes(key));
-  return keys.flatMap((key): BeanCardCell[] => {
-    if (!origin.includes(key)) {
-      return [input.value(key)];
-    }
-    const joined = input.origin(origin);
-    return key === origin[0] && joined.shown !== '' ? [joined] : [];
-  });
+  const cells = keys
+    .filter((key) => marked || !ORIGIN_KEYS.includes(key))
+    .map((key) => input.value(key));
+  const joined =
+    !marked && keys.some((key) => ORIGIN_KEYS.includes(key))
+      ? input.origin()
+      : undefined;
+  if (!joined?.shown) {
+    return cells;
+  }
+  return [
+    ...cells.filter((cell) => !cell.wide),
+    joined,
+    ...cells.filter((cell) => cell.wide),
+  ];
 }
 
 /**

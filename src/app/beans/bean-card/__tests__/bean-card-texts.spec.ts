@@ -252,18 +252,19 @@ describe('beanCardView', () => {
     ]);
   });
 
-  it('joins country, region, variety and processing as one cell "Herkunft" in detailed and when open', () => {
+  it('joins the whole origin as one cell "Herkunft" after the short values in detailed and when open', () => {
     const values = {
       ...VALUES,
       country: 'Kenia',
       region: 'Kiambu',
       processing: 'Gewaschen',
     };
-    const origin = (keys: readonly BeanCardKey[]): BeanCardCell => ({
+    // The whole origin, whichever of its values the view names.
+    const origin = (): BeanCardCell => ({
       key: 'origin',
       label: 'Herkunft',
-      shown: keys.join(' · '),
-      spoken: keys.join(', '),
+      shown: 'Kenia · Kiambu · SL28 · Gewaschen',
+      spoken: 'Kenia, Kiambu, SL28, Gewaschen',
       wide: true,
     });
     const detailed = view(
@@ -275,9 +276,11 @@ describe('beanCardView', () => {
             'roaster',
             'country',
             'weight',
+            'roastingDate',
             'cost',
             'region',
             'processing',
+            'aromatics',
           ],
           more: [],
         },
@@ -285,8 +288,13 @@ describe('beanCardView', () => {
       values,
     );
     expect([...detailed.inLine]).toEqual(['roaster']);
-    expect(keysOf(detailed.cells)).toEqual(['origin', 'cost']);
-    expect(detailed.cells[0].shown).toBe('country · region · processing');
+    expect(keysOf(detailed.cells)).toEqual([
+      'roastingDate',
+      'cost',
+      'origin',
+      'aromatics',
+    ]);
+    expect(detailed.cells[2].shown).toBe('Kenia · Kiambu · SL28 · Gewaschen');
 
     const open = view(
       {
@@ -301,7 +309,7 @@ describe('beanCardView', () => {
     );
     // Only the values recorded; long texts last.
     expect(keysOf(open.more)).toEqual(['cost', 'brews', 'origin']);
-    expect(open.more[2].shown).toBe('region');
+    expect(open.more[2].shown).toBe('Kenia · Kiambu · SL28 · Gewaschen');
   });
 
   it('gives the roast type a cell in detailed, leaves out values the bean lacks and clamps the note', () => {
