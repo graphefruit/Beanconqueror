@@ -1,7 +1,6 @@
 import {
   computed,
   Directive,
-  effect,
   inject,
   Injector,
   Signal,
@@ -11,6 +10,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { NavController } from '@ionic/angular';
 
+import { closeWhenGone } from '../../classes/angular/close-when-gone';
 import { UIAnalytics } from '../../services/uiAnalytics';
 
 /** An entry an equipment detail page shows. */
@@ -61,15 +61,7 @@ export abstract class EquipmentDetailPage<E extends DetailEntry> {
   ): Promise<void>;
 
   public constructor() {
-    let shown = false;
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.entry()) {
-        shown = true;
-      } else if (shown) {
-        void this.leave();
-      }
-    });
+    closeWhenGone(this.entry, () => this.leave());
   }
 
   public ionViewWillEnter(): void {

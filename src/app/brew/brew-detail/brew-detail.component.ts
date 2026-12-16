@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
@@ -40,6 +39,7 @@ import {
   BREW_DETAIL_FIELDS,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
+import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { Preparation } from '../../../classes/preparation/preparation';
@@ -456,15 +456,7 @@ export class BrewDetailComponent {
       shareSocialOutline,
       trophy,
     });
-    let shown = false;
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.stored()) {
-        shown = true;
-      } else if (shown) {
-        this.dismiss();
-      }
-    });
+    closeWhenGone(this.stored, () => this.dismiss());
   }
 
   public async ionViewDidEnter() {

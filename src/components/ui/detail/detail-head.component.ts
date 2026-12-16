@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +17,7 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline } from 'ionicons/icons';
 
+import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { valuesAsList } from '../card-values/card-values-rules';
@@ -236,18 +238,9 @@ export class DetailHeadComponent {
     });
     // A head first drawn without its width or before its font, as in a
     // dialog that still opens, is measured again once it has them.
-    afterRenderEffect((onCleanup) => {
-      const head = this.head().nativeElement;
-      let width = head.getBoundingClientRect().width;
-      const observer = new ResizeObserver(([entry]) => {
-        if (entry.contentRect.width !== width) {
-          width = entry.contentRect.width;
-          this.fit();
-        }
-      });
-      observer.observe(head);
+    refitOnResize(this.head, () => this.fit());
+    afterNextRender(() => {
       void document.fonts?.ready.then(() => this.fit());
-      onCleanup(() => observer.disconnect());
     });
   }
 

@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -33,6 +32,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { closeWhenGone } from '../../classes/angular/close-when-gone';
 import { storedOrReported } from '../../classes/storedOrReported';
 import {
   ActionsPopoverComponent,
@@ -343,8 +343,6 @@ export class SanremoProfilePage {
       }) as string,
   );
 
-  private seen = false;
-
   public constructor() {
     addIcons({
       addOutline,
@@ -355,13 +353,10 @@ export class SanremoProfilePage {
       trashOutline,
     });
     // Deleted, here or by Undo elsewhere: nothing is left to show.
-    effect(() => {
-      if (this.shown() || this.damaged()) {
-        this.seen = true;
-      } else if (this.seen) {
-        this.back();
-      }
-    });
+    closeWhenGone(
+      () => this.shown() || this.damaged(),
+      () => this.back(),
+    );
   }
 
   /** To the list of profiles, also when the page was opened from elsewhere. */

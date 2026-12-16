@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   signal,
@@ -21,6 +20,7 @@ import { chevronForwardOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
 import {
   CardHeartComponent,
@@ -387,15 +387,10 @@ export class BeansDetailComponent {
 
   public constructor() {
     addIcons({ chevronForwardOutline });
-    let stored = false;
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.beanStore.byUuid().has(this.bean().config.uuid)) {
-        stored = true;
-      } else if (stored) {
-        this.dismiss();
-      }
-    });
+    closeWhenGone(
+      () => this.beanStore.byUuid().has(this.bean().config.uuid),
+      () => this.dismiss(),
+    );
   }
 
   public ionViewDidEnter() {

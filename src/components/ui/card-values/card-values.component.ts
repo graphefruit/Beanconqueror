@@ -16,6 +16,7 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline, star } from 'ionicons/icons';
 
+import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { fullAmong, tooWide, valuesAsList } from './card-values-rules';
@@ -205,18 +206,7 @@ export class CardValuesComponent {
     });
     // A grid first drawn without its width, as in a dialog that still opens,
     // is measured again once it has one.
-    afterRenderEffect((onCleanup) => {
-      const grid = this.grid().nativeElement;
-      let width = grid.getBoundingClientRect().width;
-      const observer = new ResizeObserver(([entry]) => {
-        if (entry.contentRect.width !== width) {
-          width = entry.contentRect.width;
-          this.fit();
-        }
-      });
-      observer.observe(grid);
-      onCleanup(() => observer.disconnect());
-    });
+    refitOnResize(this.grid, () => this.fit());
   }
 
   /** Gives a cell whose label or value would be cut off the full width. */
