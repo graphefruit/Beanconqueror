@@ -70,8 +70,15 @@ let nextId = 0;
         <button type="button" (click)="choose(1)">
           {{ 'YESTERDAY' | translate }}
         </button>
-        <button type="button" (click)="pick()">
-          {{ 'BEAN_PAGE_DATE_PICK' | translate }}
+        <button
+          type="button"
+          class="pick"
+          [attr.aria-label]="'BEAN_PAGE_DATE_PICK' | translate"
+          (click)="pick()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M5 6h14v13H5zM5 10h14M9 4v4M15 4v4" />
+          </svg>
         </button>
       </span>
     }

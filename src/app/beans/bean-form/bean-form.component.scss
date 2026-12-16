@@ -36,22 +36,32 @@ app-field-row {
   border-block-start: 1px solid var(--bq-border-subtle);
 }
 
+.group-title {
+  margin: 0;
+  padding: var(--bq-section-gap) var(--bq-gutter) var(--bq-head-gap);
+  font-size: var(--bq-type-lead);
+  font-weight: 700;
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-primary);
+}
+
+// Text buttons named by what they do, in the accent.
 .quick {
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-2);
-  padding: var(--bq-space-3) var(--bq-gutter) 0;
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
 
   button {
     display: inline-flex;
     align-items: center;
     gap: var(--bq-space-1);
     min-height: var(--bq-touch-target);
-    padding: 0 var(--bq-space-3);
-    border: 1px solid var(--bq-border-strong);
+    padding: 0 var(--bq-space-1);
+    border: 0;
     border-radius: var(--bq-radius-pill);
     background: transparent;
-    color: var(--bq-text-primary);
+    color: var(--bq-text-accent);
     font: inherit;
     font-weight: 600;
     cursor: pointer;

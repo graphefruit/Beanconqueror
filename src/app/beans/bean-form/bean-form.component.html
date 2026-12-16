@@ -40,7 +40,7 @@
   </div>
 
   @if (blocks().roast.length > 0 || roast()) {
-    <h2 class="bq-section-title">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
+    <h2 class="group-title">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
     <div class="bq-card group">
       @if (roast(); as roast) {
         <div class="from">
@@ -63,7 +63,7 @@
   }
 
   @if (showOrigins()) {
-    <h2 class="bq-section-title">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
+    <h2 class="group-title">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
     <div class="bq-card group">
       <app-bean-origins
         [part]="originPart()"
@@ -79,7 +79,7 @@
   }
 
   @if (blocks().tasting.length > 0) {
-    <h2 class="bq-section-title">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
+    <h2 class="group-title">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
     <div class="bq-card group">
       <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().tasting }" />
     </div>

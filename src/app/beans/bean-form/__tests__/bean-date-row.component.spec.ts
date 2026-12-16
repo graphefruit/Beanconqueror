@@ -34,7 +34,7 @@ describe('BeanDateRowComponent', () => {
       BEAN_DATA_ROASTING_DATE: 'Roast date',
       TODAY: 'Today',
       YESTERDAY: 'Yesterday',
-      BEAN_PAGE_DATE_PICK: 'Date …',
+      BEAN_PAGE_DATE_PICK: 'Choose date',
       A11Y: {
         CELL_VALUE: '{{label}}: {{value}}',
         CELL_RECOGNISED: 'recognised',
@@ -68,11 +68,12 @@ describe('BeanDateRowComponent', () => {
       document.getElementById(group?.getAttribute('aria-labelledby') ?? '')
         ?.textContent,
     ).toContain('Roast date');
-    expect(buttons().map((button) => button.textContent?.trim())).toEqual([
-      'Today',
-      'Yesterday',
-      'Date …',
-    ]);
+    expect(
+      buttons().map(
+        (button) =>
+          button.getAttribute('aria-label') ?? button.textContent?.trim(),
+      ),
+    ).toEqual(['Today', 'Yesterday', 'Choose date']);
     buttons()[0].click();
     buttons()[1].click();
     expect(chosen).toEqual([

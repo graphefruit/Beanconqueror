@@ -51,6 +51,16 @@ button {
 }
 
 // A chosen date is a value: framed in the accent like any choice.
+.pick svg {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
 .date {
   border: 1px solid var(--bq-text-accent);
   color: var(--bq-text-primary);
