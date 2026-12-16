@@ -31,7 +31,7 @@ export function parseAdvertisingManufacturerData(
       return null;
     }
 
-    for (let i = 0; i < view.length - 1;) {
+    for (let i = 0; i < view.length - 1; ) {
       const packetLength = view[i++]; // first byte is length
       const packetType = view[i++]; // second byte is type
       const dataLength = packetLength - 1; // -1 for type
