@@ -81,6 +81,24 @@ describe('bean-card-rules', () => {
       expect(beanRemaining({ weight: 250 }, { grams: 260 }).grams).toBe(0);
     });
 
+    it('calls a bag empty whose doses add up to it in floating point', () => {
+      // 13 doses of 18.2 g and one of 13.4 g are 249.99999999999994 g.
+      const doses = [...Array<number>(13).fill(18.2), 13.4];
+      const grams = doses.reduce((sum, dose) => sum + dose, 0);
+      expect(beanRemaining({ weight: 250 }, { grams })).toEqual({
+        level: 0,
+        grams: 0,
+        low: true,
+      });
+      // The rest of a bag is said to a tenth of a gram.
+      expect(beanRemaining({ weight: 250 }, { grams: 36.44 }).grams).toBe(
+        213.6,
+      );
+      expect(
+        portionsRest([{ weight: 60 }, { weight: 60 }], () => grams / 10).grams,
+      ).toBe(70);
+    });
+
     it('knows nothing of a bean without a weight', () => {
       expect(beanRemaining({ weight: 0 }, { grams: 36 })).toEqual({
         level: undefined,

@@ -52,7 +52,9 @@ export function beanRemaining(
   if (!(weight > 0) || !Number.isFinite(weight)) {
     return { level: undefined, grams: 0, low: false };
   }
-  const grams = Math.max(0, weight - usage.grams);
+  // To a tenth of a gram, as it is shown: a sum of doses in floating point
+  // leaves a trace of a gram in a bag that is empty.
+  const grams = Math.max(0, Math.round((weight - usage.grams) * 10) / 10);
   const share = grams / weight;
   let level: RemainingLevel;
   if (grams === 0) {
@@ -75,11 +77,14 @@ export function portionsRest<T extends { readonly weight: number }>(
 ): { count: number; grams: number } {
   return {
     count: portions.length,
-    grams: portions.reduce(
-      (sum, portion) =>
-        sum + beanRemaining(portion, { grams: used(portion) }).grams,
-      0,
-    ),
+    grams:
+      Math.round(
+        portions.reduce(
+          (sum, portion) =>
+            sum + beanRemaining(portion, { grams: used(portion) }).grams,
+          0,
+        ) * 10,
+      ) / 10,
   };
 }
 

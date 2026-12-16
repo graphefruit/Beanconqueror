@@ -319,6 +319,24 @@ describe('BeansDetailComponent', () => {
     expect(panel.innerText).toContain('999,5 g von 1.000 g');
   });
 
+  it('calls a bag empty whose doses add up to it in floating point', async () => {
+    // 57 doses of 17.3 g and one of 13.9 g are 999.999999999999 g.
+    const grams = [...Array<number>(57).fill(17.3), 13.9].reduce(
+      (sum, dose) => sum + dose,
+      0,
+    );
+    usage.set(
+      new Map([['blend', { brews: 58, grams, lastBrewAt: undefined }]]),
+    );
+    const fixture = await open(blend(), 'general');
+    const panel = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('[appTabPanel]');
+
+    expect(panel.innerText).toContain('empty');
+    expect(panel.innerText).not.toContain(' of 1,000');
+  });
+
   it('has the frozen tab for a bean that was never frozen', async () => {
     const fixture = await open(blend(), 'frozen');
     const panel = (
