@@ -42,8 +42,8 @@ const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {
 /**
  * The values of a list card in its views, compact within standard within
  * detailed, and those not on the card: per group a heading with its count
- * ("Standard 6 of 6 · full"), the button "All one level down" while the
- * group shows a value, and the values in the order of the card. A value
+ * ("Standard 6 of 6 · full"), the button "All one level down" ("Remove
+ * all" in detailed) while the group shows a value, and the values in the order of the card. A value
  * out of the form stays grey at its place and counts nothing. A tap on a
  * value asks the page for its sheet, which changes its group and moves it
  * without dragging; the handle moves it within its group. The headings are
@@ -93,16 +93,16 @@ const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {
               type="button"
               class="down"
               [attr.aria-label]="
-                'CARD_LEVEL_DOWN_SAY'
+                section.below.say
                   | translate
                     : {
                         from: (section.title | translate),
-                        to: (section.below | translate),
+                        to: (section.below.to | translate),
                       }
               "
               (click)="lowered.emit(section.level!)"
             >
-              {{ 'CARD_LEVEL_DOWN' | translate }}
+              {{ section.below.shown | translate }}
             </button>
           }
         </div>
@@ -217,7 +217,16 @@ export class CardLevelListComponent<K extends string> {
             : undefined,
         below:
           level && section.rows.some((row) => row.inForm)
-            ? CARD_GROUP_NAMES[cardLevelBelow(level)]
+            ? {
+                to: CARD_GROUP_NAMES[cardLevelBelow(level)],
+                // Below detailed the values leave the card: said as such.
+                ...(level === 'detailed'
+                  ? {
+                      shown: 'CARD_LEVEL_REMOVE_ALL',
+                      say: 'CARD_LEVEL_REMOVE_ALL_SAY',
+                    }
+                  : { shown: 'CARD_LEVEL_DOWN', say: 'CARD_LEVEL_DOWN_SAY' }),
+              }
             : undefined,
         rows: section.rows.map((row) => ({
           key: row.key,

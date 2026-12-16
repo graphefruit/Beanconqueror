@@ -12,6 +12,7 @@ import {
 } from '../../interfaces/parameter/iCardLevel';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
+import { UIAlert } from '../../services/uiAlert';
 import { UIToast } from '../../services/uiToast';
 import {
   cardLevelAllowed,
@@ -63,12 +64,29 @@ export interface CardLevelActions<K extends string> {
   /**
    * "All one level down": the shown values of `level` go one group down,
    * the focus to its heading, and a toast says how many and offers "Undo",
-   * which takes back only those values.
+   * which takes back only those values. Detailed asks first, as its values
+   * leave the card.
    */
   lower(level: CardLevel): Promise<void>;
 }
 
 type Store<K extends string> = (make: CardLevelMake<K>) => Promise<boolean>;
+
+/** Below detailed the values leave the card, so that is asked first. */
+async function removeAllConfirmed(
+  uiAlert: UIAlert,
+  t: ReturnType<typeof appText>,
+): Promise<boolean> {
+  const answer = await uiAlert.showConfirmWithYesNoTranslation(
+    'CARD_LEVEL_REMOVE_ALL_QUESTION',
+    'CARD_LEVEL_REMOVE_ALL_TITLE',
+    'CARD_LEVEL_REMOVE_ALL_YES',
+    'CANCEL',
+    true,
+    { from: t(CARD_GROUP_NAMES.detailed), to: t(CARD_GROUP_NAMES.none) },
+  );
+  return answer === 'YES';
+}
 
 /**
  * "All one level down" of `level`, with its toast and "Undo"; the values it
@@ -79,10 +97,14 @@ function lowerLevel<K extends string>(
   store: Store<K>,
 ): (level: CardLevel) => Promise<void> {
   const uiToast = inject(UIToast);
+  const uiAlert = inject(UIAlert);
   const destroyRef = inject(DestroyRef);
   const t = appText();
   const language = appLanguage();
   return async (level) => {
+    if (level === 'detailed' && !(await removeAllConfirmed(uiAlert, t))) {
+      return;
+    }
     let before: CardLevelSource<K> | undefined;
     let lowered: K[] = [];
     const ownToast = host.takesOwnFields?.() ?? false;

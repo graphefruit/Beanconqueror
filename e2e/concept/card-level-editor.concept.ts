@@ -227,14 +227,25 @@ test('views of the brew card against the concept frames', async ({
   await openMethod(page, PREPARATIONS.espresso);
   await check(page, testInfo, 'karte');
   if (testInfo.project.name.startsWith('tablet')) {
-    // At 200 % text the preview goes below the list.
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%';
-    });
-    const columns = await page
-      .locator('ion-modal app-fields-preview-split .side-by-side')
-      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns);
-    expect(columns.split(' ')).toHaveLength(1);
+    // Side by side up to 150 % text, also in the narrowest split window;
+    // from 200 % the preview goes below the list.
+    const columns = async (text: string): Promise<number> => {
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size;
+      }, text);
+      return (
+        await page
+          .locator('ion-modal app-fields-preview-split .side-by-side')
+          .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns)
+      ).split(' ').length;
+    };
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 900, height: wide.height });
+    expect(await columns('')).toBe(2);
+    expect(await columns('150%')).toBe(2);
+    await page.setViewportSize(wide);
+    expect(await columns('150%')).toBe(2);
+    expect(await columns('200%')).toBe(1);
     await check(page, testInfo, 'tablet-200');
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '';
