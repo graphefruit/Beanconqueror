@@ -206,6 +206,63 @@ describe('BrewCardComponent', () => {
     expect(emitted).toEqual(['favourite']);
   });
 
+  describe('in the head', () => {
+    // The tokens of the app, which tests do not load.
+    const TOKENS = {
+      '--bq-space-1': '4px',
+      '--bq-space-2': '8px',
+      '--bq-space-3': '12px',
+      '--bq-space-4': '16px',
+      '--bq-space-6': '24px',
+      '--bq-space-8': '32px',
+      '--bq-card-pad': '12px',
+      '--bq-touch-target': '44px',
+    };
+
+    beforeEach(() => {
+      for (const [name, value] of Object.entries(TOKENS)) {
+        document.documentElement.style.setProperty(name, value);
+      }
+    });
+
+    afterEach(() => {
+      for (const name of Object.keys(TOKENS)) {
+        document.documentElement.style.removeProperty(name);
+      }
+    });
+
+    it('keeps the tap of the heart 8 above the arrow and inside the card', () => {
+      render(makeBrew({ favourite: true }));
+      const tap = heart().getBoundingClientRect();
+      const arrow = element()
+        .querySelector('.marks .chevron')
+        .getBoundingClientRect();
+      const card = element()
+        .querySelector('app-list-row')
+        .getBoundingClientRect();
+      expect(tap.width).toBe(44);
+      expect(tap.height).toBe(44);
+      expect(arrow.top - tap.bottom).toBeGreaterThanOrEqual(8);
+      expect(tap.top).toBeGreaterThanOrEqual(card.top);
+      expect(tap.right).toBeLessThanOrEqual(card.right);
+    });
+
+    it('takes a tap on the heart itself, and leaves one on the trophy to the card', () => {
+      settings.set(Object.assign(new Settings(), { best_brew: true }));
+      render(makeBrew({ favourite: true, best_brew: true }));
+      expect(getComputedStyle(heart()).pointerEvents).toBe('auto');
+      const trophy = element()
+        .querySelector('.marks .best')
+        .getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        trophy.left + trophy.width / 2,
+        trophy.top + trophy.height / 2,
+      );
+      expect(trophy.width).toBeGreaterThan(0);
+      expect(hit.closest('button')?.classList).toContain('head');
+    });
+  });
+
   it('keeps the heart without a rating, and no empty cell for it', () => {
     render(makeBrew({ rating: 0 }));
     expect(values()[0]).toBe('Dosis: 15 g');

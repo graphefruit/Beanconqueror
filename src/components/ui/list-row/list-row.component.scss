@@ -335,8 +335,13 @@
 }
 
 // Rating and heart in a line of 28, the arrow of 20 below at the same end.
-// Above the button of the card; a tap on the arrow falls through to it.
+// Above the button of the card, but only a button among the marks takes a
+// tap (it sets pointer-events: auto itself); a tap on the rating, a trophy
+// or the arrow falls through to the card. The tap of 44 of a heart reaches
+// from the edge of the card 32 down; the arrow keeps 8 below that.
 .marks {
+  --marks-line: calc(var(--bq-space-6) + var(--bq-space-1));
+
   position: relative;
   z-index: 1;
   display: flex;
@@ -349,6 +354,10 @@
     --chevron-size: min(1.25rem, var(--bq-space-8));
 
     align-self: flex-end;
+    margin-block-start: calc(
+      var(--bq-touch-target) - var(--bq-card-pad) - var(--marks-line) +
+        var(--bq-space-2)
+    );
     padding-inline: 0;
   }
 }
@@ -357,8 +366,7 @@
   display: flex;
   align-items: center;
   gap: calc(var(--bq-space-1) / 2);
-  min-height: calc(var(--bq-space-6) + var(--bq-space-1));
-  pointer-events: auto;
+  min-height: var(--marks-line);
 }
 
 // The one line between head and values, from padding edge to padding edge,
@@ -366,7 +374,7 @@
 .rule {
   height: 1px;
   margin-block: calc(var(--bq-space-1) / 2);
-  background: var(--bq-border-subtle);
+  background: var(--bq-card-line);
 }
 
 // Large text, as above: the marks and the arrow move below the text, the
@@ -395,6 +403,7 @@
 
   .marks .chevron {
     align-self: center;
+    margin-block-start: 0;
     margin-inline-start: auto;
   }
 }

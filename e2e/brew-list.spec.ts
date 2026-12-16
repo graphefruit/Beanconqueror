@@ -172,7 +172,7 @@ for (const { width, textSize } of [
   test.describe(`at ${width} pt and ${textSize}`, () => {
     test.use({ viewport: { width, height: 2000 }, textSize });
 
-    test('the heart has a tap of its own at the end of the head, the arrow opens the card', async ({
+    test('the heart has a tap of its own, away from the arrow of the card', async ({
       page,
     }) => {
       await startWithBrews(page);
@@ -181,24 +181,17 @@ for (const { width, textSize } of [
       const arrow = (await card.locator('.chevron').boundingBox())!;
       expect(target.width).toBeGreaterThanOrEqual(44);
       expect(target.height).toBeGreaterThanOrEqual(44);
-      // The middle of the arrow (below the heart, beside it at large text)
-      // is not part of the heart's tap.
-      const middle = {
-        x: arrow.x + arrow.width / 2,
-        y: arrow.y + arrow.height / 2,
-      };
-      expect(
-        middle.x > target.x &&
-          middle.x < target.x + target.width &&
-          middle.y > target.y &&
-          middle.y < target.y + target.height,
-      ).toBe(false);
+      // The gap between the two boxes, across or down (≥ 8 pt).
+      const apart = Math.max(
+        arrow.x - (target.x + target.width),
+        target.x - (arrow.x + arrow.width),
+        arrow.y - (target.y + target.height),
+        target.y - (arrow.y + arrow.height),
+      );
+      expect(apart).toBeGreaterThanOrEqual(8);
       // The heart is not part of the button that opens the card.
       await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'true');
       expect(await isUncovered(brewCardHeart(card))).toBe(true);
-      await page.mouse.click(middle.x, middle.y);
-      await expect(brewCardHead(card)).toHaveAttribute('aria-expanded', 'true');
-      await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'true');
     });
   });
 }

@@ -1,7 +1,9 @@
 import {
   applyAndroidTextZoom,
+  appTextScale,
   followAndroidTextZoom,
   measureTextScale,
+  refreshTextScale,
 } from '../text-scale';
 
 describe('measureTextScale', () => {
@@ -65,5 +67,22 @@ describe('followAndroidTextZoom', () => {
     page.bqAndroidTextZoom = 100;
     page.dispatchEvent(new Event('bqandroidtextzoom'));
     expect(document.documentElement.style.fontSize).toBe('');
+  });
+});
+
+describe('appTextScale', () => {
+  afterEach(() => {
+    document.documentElement.style.fontSize = '';
+    refreshTextScale(document);
+  });
+
+  it('follows a new system text size and a refresh', () => {
+    const scale = appTextScale();
+    expect(scale()).toBe(1);
+    applyAndroidTextZoom(document, 200);
+    expect(scale()).toBe(2);
+    document.documentElement.style.fontSize = '130%';
+    refreshTextScale(document);
+    expect(scale()).toBeCloseTo(1.3, 2);
   });
 });

@@ -1,10 +1,10 @@
-// The grid of a list card: rows 10 apart, columns 12. The columns follow the
-// measured width (data-columns), not a container query in em, which counts
-// the text size in and left a phone at 130 % with one column.
+// The grid of a list card: rows 10 apart, columns 12. The card's own width
+// decides the columns, never the text size, so a phone at 130 % keeps two.
 :host {
   --cell-row-gap: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
 
   display: block;
+  container-type: inline-size;
 }
 
 .bq-card-values {
@@ -14,31 +14,68 @@
   margin: 0;
 }
 
-:host([data-columns='3']) .bq-card-values {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-// At 200 % text one value per line, its label above it.
-:host([data-columns='1']) .bq-card-values {
-  display: flex;
-  flex-direction: column;
-}
-
 .bq-card-value {
   display: flex;
   flex-direction: column;
   min-width: 0;
 
-  &.full {
+  &.full2 {
     grid-column: 1 / -1;
   }
+}
+
+// In a cell of a row, label and value keep one line; what does not fit is
+// measured and gets the full width, where it wraps.
+:host(:not(.list)) .bq-card-value:not(.full2) > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// A tablet, a phone turned sideways.
+@container (min-width: 520px) {
+  .bq-card-values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bq-card-value.full2 {
+    grid-column: auto;
+  }
+
+  .bq-card-value.full3 {
+    grid-column: 1 / -1;
+  }
+
+  :host(:not(.list)) .bq-card-value.full2:not(.full3) > * {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  :host(:not(.list)) .bq-card-value.full3 > * {
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+// At 200 % text one value per line, its label above it.
+:host(.list) .bq-card-values {
+  display: flex;
+  flex-direction: column;
+}
+
+// While measuring: each part at its natural width on one line.
+.bq-card-values.measuring .bq-card-value > * {
+  width: max-content;
+  overflow: visible;
+  white-space: nowrap;
 }
 
 // No colon; a label breaks between words only, never inside one.
 .bq-card-value-label {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
-  color: var(--bq-text-tertiary);
+  color: var(--bq-text-placeholder);
   hyphens: manual;
   overflow-wrap: normal;
 }
@@ -55,7 +92,7 @@
 
 // A number, its unit set smaller.
 .bq-card-value-text.figure {
-  font-size: 1.0625rem;
+  font-size: var(--bq-type-value);
   font-weight: 600;
   line-height: var(--bq-leading-subhead);
   font-variant-numeric: tabular-nums;
@@ -72,12 +109,4 @@
   font-size: 0.875em;
   vertical-align: -0.0625em;
   color: var(--bq-text-accent);
-}
-
-// In a cell of two or three, label and value keep one line: what does not
-// fit is measured and gets the full width, where it wraps.
-:host(:not([data-columns='1'])) .bq-card-value:not(.full) > * {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }

@@ -18,8 +18,8 @@ import {
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
 import {
+  CardValue,
   CardValuesComponent,
-  CardValue as GridValue,
 } from '../../../components/ui/card-values/card-values.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
@@ -30,11 +30,11 @@ import { beanBar } from '../../../stores/beans/bean-action-rules';
 import {
   bagFrozenDate,
   beanCardValue,
+  BeanCardValue,
   beanLevelKeys,
   beanRemaining,
   beanSubline,
   beanTraits,
-  CardValue,
   Part,
   portionLines,
   remainingText,
@@ -56,7 +56,8 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   amountText,
   asShown,
-  costText,
+  costValue,
+  countFigure,
   dayText,
   ratingText,
   ValueText,
@@ -76,6 +77,7 @@ interface Fact {
   readonly label: string;
   readonly value: string;
   readonly heard: string;
+  readonly figure?: ValueText['figure'];
 }
 
 const SEGMENTS = [1, 2, 3, 4] as const;
@@ -125,7 +127,7 @@ const SEGMENTS = [1, 2, 3, 4] as const;
     >
       <app-thumb bqLead icon="beanconqueror-beans" [photo]="photo()" />
       @if (bean().favourite) {
-        <ion-icon bqMarks class="heart" name="heart" />
+        <ion-icon bqMarks class="heart" name="heart" aria-hidden="true" />
       }
       <div bqValues class="values">
         @if (traits()) {
@@ -294,7 +296,7 @@ export class BeanCardComponent {
   );
 
   /** Rating, age and the other chosen values, in the grid of the card. */
-  protected readonly gridValues = computed((): GridValue[] => {
+  protected readonly gridValues = computed((): CardValue[] => {
     const rating = this.rating();
     const age = this.age();
     return [
@@ -304,17 +306,28 @@ export class BeanCardComponent {
               key: 'rating',
               label: this.labels().rating,
               shown: rating.text,
+              figure: rating.empty
+                ? undefined
+                : { number: rating.text, unit: '' },
               star: rating.stars,
             },
           ]
         : []),
       ...(age
-        ? [{ key: 'roastingDate', label: this.labels().age, shown: age.shown }]
+        ? [
+            {
+              key: 'roastingDate',
+              label: this.labels().age,
+              shown: age.shown,
+              figure: age.figure,
+            },
+          ]
         : []),
       ...this.cells().map((cell) => ({
         key: cell.label,
         label: cell.label,
         shown: cell.value,
+        figure: cell.figure,
       })),
     ];
   });
@@ -345,10 +358,12 @@ export class BeanCardComponent {
   );
 
   /** "12 days": the age of the bean. */
+  private readonly ageDays = computed(() =>
+    beanAgeInDays(this.bean(), Date.now(), this.usage().lastBrewAt),
+  );
+
   private readonly ageWords = computed(() => {
-    const bean = this.bean();
-    const days = beanAgeInDays(bean, Date.now(), this.usage().lastBrewAt);
-    const text = countKey('BEAN_AGE.DAYS', days, this.language());
+    const text = countKey('BEAN_AGE.DAYS', this.ageDays(), this.language());
     return this.t(text.key, text.params);
   });
 
@@ -357,7 +372,11 @@ export class BeanCardComponent {
       return undefined;
     }
     const shown = this.ageWords();
-    return { shown, heard: `${this.labels().age} ${shown}` };
+    return {
+      shown,
+      heard: `${this.labels().age} ${shown}`,
+      figure: countFigure(shown, String(this.ageDays()))?.figure,
+    };
   });
 
   /** The other chosen values, as shown and as said. */
@@ -368,7 +387,14 @@ export class BeanCardComponent {
         const label = this.t(beanCardLabel(key));
         const words = this.words(key);
         return words
-          ? [{ label, value: words.shown, heard: `${label} ${words.spoken}` }]
+          ? [
+              {
+                label,
+                value: words.shown,
+                heard: `${label} ${words.spoken}`,
+                figure: words.figure,
+              },
+            ]
           : [];
       }),
   );
@@ -526,15 +552,13 @@ export class BeanCardComponent {
     return 'key' in part ? this.t(part.key) : part.text;
   }
 
-  private value(value: CardValue): ValueText | undefined {
+  private value(value: BeanCardValue): ValueText | undefined {
     if ('date' in value) {
       return this.day(moment(value.date).unix());
     }
-    const text =
-      'cost' in value
-        ? costText(value.cost, this.language(), this.settings().currency)
-        : this.part(value);
-    return asShown(text);
+    return 'cost' in value
+      ? costValue(value.cost, this.language(), this.settings().currency)
+      : asShown(this.part(value));
   }
 
   private day(at: number): ValueText {

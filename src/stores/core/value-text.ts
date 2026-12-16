@@ -24,10 +24,17 @@ import { pluralKey } from './plural-key';
  * sign and grouping of the app language.
  */
 
-/** A value as shown and as said. */
+/** A number as shown and its unit ('' for none), which a card sets smaller. */
+export interface ValueFigure {
+  readonly number: string;
+  readonly unit: string;
+}
+
+/** A value as shown and as said; `figure` where it is a number. */
 export interface ValueText {
   readonly shown: string;
   readonly spoken: string;
+  readonly figure?: ValueFigure;
 }
 
 /** Shown for a value that was not recorded. */
@@ -39,6 +46,37 @@ const UNIT_SPACE = ' ';
 /** A text said as it is shown; undefined for none. */
 export function asShown(text: string): ValueText | undefined {
   return text ? { shown: text, spoken: text } : undefined;
+}
+
+/** A number with its unit, shown and said alike. */
+export function figureText(number: string, unit = ''): ValueText {
+  const shown = unit ? `${number}${UNIT_SPACE}${unit}` : number;
+  return { shown, spoken: shown, figure: { number, unit } };
+}
+
+/**
+ * A translated count ("12 Tage", "12日") as a figure: the number as
+ * written in it, the rest as its unit; a plain text where the translation
+ * does not start with the number.
+ */
+export function countFigure(
+  text: string,
+  number: string,
+): ValueText | undefined {
+  if (!text) {
+    return undefined;
+  }
+  return text.startsWith(number)
+    ? {
+        ...asShown(text),
+        figure: { number, unit: text.slice(number.length).trim() },
+      }
+    : asShown(text);
+}
+
+/** `value` as a figure, the same in shown and said. */
+function withFigure(value: ValueText): ValueText {
+  return { ...value, figure: { number: value.shown, unit: '' } };
 }
 
 function recorded(value: number): boolean {
@@ -86,28 +124,41 @@ export function ratioText(
 ): ValueText | undefined {
   const number = ratioNumber(dose, quantity, language);
   return number
-    ? {
+    ? withFigure({
         shown: ratioShown(dose, quantity, language),
         spoken: t('VALUE_RATIO_SAID', { ratio: number }),
-      }
+      })
     : undefined;
 }
 
-/** "17,9 g", "1.000 g", "200 ml" in the stored unit, at most `decimals`; '' for none. */
+/** "17,9 g", "1.000 g", "200 ml" in the stored unit, at most `decimals`; undefined for none. */
+export function amountValue(
+  value: number,
+  unit: string,
+  language: string,
+  decimals = 2,
+): ValueText | undefined {
+  return recorded(value)
+    ? figureText(numberText(value, language, { max: decimals }), unit)
+    : undefined;
+}
+
+/** As `amountValue`, its text; '' for none. */
 export function amountText(
   value: number,
   unit: string,
   language: string,
   decimals = 2,
 ): string {
-  return recorded(value)
-    ? `${numberText(value, language, { max: decimals })}${UNIT_SPACE}${unit}`
-    : '';
+  return amountValue(value, unit, language, decimals)?.shown ?? '';
 }
 
-/** "93 °C"; the app knows no other unit. '' for none. */
-export function temperatureText(value: number, language: string): string {
-  return amountText(value, '°C', language);
+/** "93 °C"; the app knows no other unit. Undefined for none. */
+export function temperatureValue(
+  value: number,
+  language: string,
+): ValueText | undefined {
+  return amountValue(value, '°C', language);
 }
 
 function twoDigits(value: number): string {
@@ -215,7 +266,7 @@ export function durationText(
     ['STATISTIC_QTY_MINUTES', minutes, String(minutes)],
     ['STATISTIC_QTY_SECONDS', said, numberText(said, language, { max: 3 })],
   ];
-  return {
+  return withFigure({
     shown,
     spoken: parts
       .filter(([, count]) => count > 0)
@@ -223,7 +274,7 @@ export function durationText(
         t(pluralKey(prefix, count, language), { count: text }),
       )
       .join(' '),
-  };
+  });
 }
 
 /**
@@ -243,13 +294,13 @@ export function grindText(
     return asShown(shown);
   }
   const heard = hearGrind(value, scale, language);
-  return {
+  return withFigure({
     shown:
       scale.kind === 'clicks'
         ? t('MILL_GRIND_CLICKS', { value: shown })
         : shown,
     spoken: t(heard.key, heard.params),
-  };
+  });
 }
 
 /** "1.200 U/min", said in words. Undefined for none. */
@@ -262,9 +313,11 @@ export function millSpeedText(
     return undefined;
   }
   const number = numberText(speed, language, { max: 0 });
+  const unit = t('MILL_SPEED_UNIT');
   return {
-    shown: `${number}${UNIT_SPACE}${t('MILL_SPEED_UNIT')}`,
+    shown: `${number}${UNIT_SPACE}${unit}`,
     spoken: `${number} ${t('MILL_SPEED_UNIT_SAY')}`,
+    figure: { number, unit },
   };
 }
 
@@ -284,15 +337,15 @@ export function ratingText(
     return asShown(t('VALUE_NOT_RATED'));
   }
   if (rating.over) {
-    return asShown(rating.text);
+    return withFigure({ shown: rating.text, spoken: rating.text });
   }
-  return {
+  return withFigure({
     shown: rating.stars ? `★ ${rating.text}` : rating.text,
     spoken: t('VALUE_RATING_SAID', {
       rating: rating.number,
       max: numberText(max, language, { max: 0 }),
     }),
-  };
+  });
 }
 
 /**
@@ -315,16 +368,24 @@ export function dayText(
  * A cost with two decimals in the language of the app and the symbol of the
  * `currency` chosen in the settings ('EUR').
  */
+export function costValue(
+  cost: number,
+  language: string,
+  currency: string,
+): ValueText {
+  const symbol =
+    (currencyToSymbolMap as Record<string, string | undefined>)[currency] ??
+    currency;
+  return figureText(numberText(cost, language, { min: 2, max: 2 }), symbol);
+}
+
+/** As `costValue`, its text. */
 export function costText(
   cost: number,
   language: string,
   currency: string,
 ): string {
-  const symbol =
-    (currencyToSymbolMap as Record<string, string | undefined>)[currency] ??
-    currency;
-  const number = numberText(cost, language, { min: 2, max: 2 });
-  return `${number}${UNIT_SPACE}${symbol}`;
+  return costValue(cost, language, currency).shown;
 }
 
 /**

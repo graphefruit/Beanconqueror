@@ -8,14 +8,15 @@ import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewCardField } from '../../../stores/brews/brew-card-rules';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import {
-  amountText,
+  amountValue,
   asShown,
   durationText,
+  figureText,
   grindText,
   millSpeedText,
   ratingText,
   ratioText,
-  temperatureText,
+  temperatureValue,
   ValueText,
 } from '../../../stores/core/value-text';
 import { shownBurrName } from '../../../stores/mills/burr-rules';
@@ -66,7 +67,7 @@ function measure(
   unit: string,
   words: BrewCardWords,
 ): ValueText | undefined {
-  return asShown(amountText(value, unit, words.language));
+  return amountValue(value, unit, words.language);
 }
 
 function duration(
@@ -100,6 +101,10 @@ function grind(brew: Brew, words: BrewCardWords): ValueText | undefined {
     asShown(burr),
     millSpeedText(brew.mill_speed, words.language, words.t),
   ].filter((part) => part !== undefined);
+  // A size alone is a number; with burrs or speed a line of words.
+  if (parts.length === 1) {
+    return parts[0];
+  }
   return parts.length > 0
     ? {
         shown: parts.map((part) => part.shown).join(' · '),
@@ -162,7 +167,7 @@ const TEXTS: Readonly<Record<BrewCardField, Text>> = {
   },
   bean_age_by_brew_date: (brew) =>
     brew.bean && brew.getBean()?.roastingDate
-      ? asShown(String(brew.getCalculatedBeanAge()))
+      ? figureText(String(brew.getCalculatedBeanAge()))
       : undefined,
   brew_time: (brew, words) =>
     duration(brew.brew_time, brew.brew_time_milliseconds, words),
@@ -188,7 +193,7 @@ const TEXTS: Readonly<Record<BrewCardField, Text>> = {
     ),
   grind_size: (brew, words) => grind(brew, words),
   brew_temperature: (brew, words) =>
-    asShown(temperatureText(brew.brew_temperature, words.language)),
+    temperatureValue(brew.brew_temperature, words.language),
   tds: (brew, words) => measure(brew.tds, '%', words),
   mill: (brew) => (brew.mill ? named(brew.getMill()?.name) : undefined),
   water: (brew) => (brew.water ? named(brew.getWater()?.name) : undefined),
@@ -223,13 +228,27 @@ export function brewCardText(
 /** Names that need a line of their own beside two columns of numbers. */
 const WIDE: readonly BrewCardField[] = ['mill', 'water'];
 
-/** A shown value as a cell of the card, in the list and in the preview. */
-export function brewCardCell(
+/** A value of the card as its cell shows it and as it is said. */
+export interface BrewCardValue extends CardValue {
+  readonly field: BrewCardField;
+  readonly spoken: string;
+}
+
+/** A value of the card as a cell, in the list and in the preview. */
+export function brewCardValue(
   field: BrewCardField,
   label: string,
-  shown: string,
-): CardValue {
-  return { key: field, label, shown, wide: WIDE.includes(field) };
+  text: ValueText | undefined,
+): BrewCardValue {
+  return {
+    key: field,
+    field,
+    label,
+    shown: text?.shown ?? '',
+    spoken: text?.spoken ?? '',
+    figure: text?.figure,
+    wide: WIDE.includes(field),
+  };
 }
 
 /** The field of the form an example of a value of the card is taken from. */

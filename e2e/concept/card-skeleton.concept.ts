@@ -123,9 +123,15 @@ async function check(
       shadow: getComputedStyle(card).boxShadow,
       line: getComputedStyle(card.querySelector('.rule') ?? card)
         .backgroundColor,
-      columns: card
-        .querySelector('app-card-values')
-        ?.getAttribute('data-columns'),
+      columns: ((grid: Element) =>
+        getComputedStyle(grid).display === 'grid'
+          ? getComputedStyle(grid).gridTemplateColumns.split(' ').length
+          : 1)(card.querySelector('app-card-values dl') ?? card),
+      heartTapBottom: card
+        .querySelector('.marks button')
+        ?.getBoundingClientRect().bottom,
+      arrowTop: card.querySelector('.marks .chevron')?.getBoundingClientRect()
+        .top,
     }));
   const [file, anchor] = (process.env['CONCEPT_PAGE'] ?? '').split('#');
   const { framePage, frame } = await openFrameIn(page, file, `#${anchor}`);

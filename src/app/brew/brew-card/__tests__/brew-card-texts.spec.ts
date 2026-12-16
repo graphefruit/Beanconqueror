@@ -5,7 +5,12 @@ import {
   BrewCardField,
 } from '../../../../stores/brews/brew-card-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
-import { brewCardText, BrewCardWords, exampleField } from '../brew-card-texts';
+import {
+  brewCardText,
+  brewCardValue,
+  BrewCardWords,
+  exampleField,
+} from '../brew-card-texts';
 
 /** The space between a number and its unit. */
 const _ = ' ';
@@ -182,5 +187,19 @@ describe('brewCardText', () => {
     );
     expect(exampleField('ratio', false)).toBeUndefined();
     expect(exampleField('mill', false)).toBe('mill');
+  });
+
+  it('gives the grinder and the water the full width of the card, the others a column', () => {
+    const brew = fullBrew();
+    const value = (field: BrewCardField) =>
+      brewCardValue(field, field, brewCardText(brew, field, false, words));
+    expect(value('mill').wide).toBeTrue();
+    expect(value('water').wide).toBeTrue();
+    for (const field of ['vessel', 'grind_weight', 'rating'] as const) {
+      expect(value(field).wide).toBeFalse();
+    }
+    expect(value('mill').figure).toBeUndefined();
+    expect(value('grind_weight').figure).toEqual({ number: '18', unit: 'g' });
+    expect(value('grind_weight').spoken).toBe(`18${_}g`);
   });
 });

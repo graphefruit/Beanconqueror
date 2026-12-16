@@ -19,10 +19,7 @@ import {
   CardAction,
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
-import {
-  CardValue,
-  CardValuesComponent,
-} from '../../../components/ui/card-values/card-values.component';
+import { CardValuesComponent } from '../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
@@ -41,15 +38,12 @@ import { spokenName } from '../../../stores/preparations/preparation-card-rules'
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewMenu } from '../brew-menu';
-import { brewCardCell, brewCardText, brewCardWords } from './brew-card-texts';
-
-/** A value of the card in words, as shown and as said. */
-interface ShownValue {
-  readonly field: BrewCardField;
-  readonly label: string;
-  readonly text: string;
-  readonly spoken: string;
-}
+import {
+  brewCardText,
+  BrewCardValue,
+  brewCardValue,
+  brewCardWords,
+} from './brew-card-texts';
 
 /** Height of the graph of an open card, without its box (V5 T1). */
 const GRAPH_HEIGHT = 120;
@@ -116,10 +110,10 @@ const GRAPH_HEIGHT = 120;
           aria-hidden="true"
         />
       </button>
-      <app-card-values bqValues [values]="shortCells()" />
+      <app-card-values bqValues [values]="short()" />
       <!-- One element per block: only so does it reach its slot, 16 apart. -->
       @if (expanded() && extra().length > 0) {
-        <app-card-values bqExtra aria-hidden="true" [values]="extraCells()" />
+        <app-card-values bqExtra aria-hidden="true" [values]="extra()" />
       }
       @if (expanded() && note()) {
         <p bqExtra class="note">
@@ -256,8 +250,6 @@ export class BrewCardComponent {
 
   protected readonly short = computed(() => this.values(this.fields().short));
   protected readonly extra = computed(() => this.values(this.fields().more));
-  protected readonly shortCells = computed(() => this.cells(this.short()));
-  protected readonly extraCells = computed(() => this.cells(this.extra()));
   protected readonly note = computed(() => {
     const sets = this.sets();
     return brewCardNoteShown(!!sets.visible_list_view_parameters?.note, sets)
@@ -285,23 +277,15 @@ export class BrewCardComponent {
     addIcons({ heart, heartOutline, trophy });
   }
 
-  private cells(values: readonly ShownValue[]): CardValue[] {
-    return values.map((value) =>
-      brewCardCell(value.field, value.label, value.text),
-    );
-  }
-
-  private values(fields: readonly BrewCardField[]): ShownValue[] {
+  private values(fields: readonly BrewCardField[]): BrewCardValue[] {
     const brew = this.brew();
-    return fields.map((field) => {
-      const text = this.textOf(brew, field);
-      return {
+    return fields.map((field) =>
+      brewCardValue(
         field,
-        label: this.t(brewCardLabel(field, this.espresso())),
-        text: text?.shown ?? '',
-        spoken: text?.spoken ?? '',
-      };
-    });
+        this.t(brewCardLabel(field, this.espresso())),
+        this.textOf(brew, field),
+      ),
+    );
   }
 
   /** How the card writes its values, in the app language. */

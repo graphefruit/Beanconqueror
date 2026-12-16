@@ -6,6 +6,7 @@ import {
   ElementRef,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -13,12 +14,8 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { star } from 'ionicons/icons';
 
-import {
-  cardColumns,
-  fullCells,
-  ValueParts,
-  valueParts,
-} from './card-values-rules';
+import { appTextScale } from '../../../classes/angular/text-scale';
+import { fullCells, tooWide, valuesAsList } from './card-values-rules';
 
 /** A value of a list card under its label. */
 export interface CardValue {
@@ -26,6 +23,8 @@ export interface CardValue {
   readonly key: string;
   readonly label: string;
   readonly shown: string;
+  /** A number and its unit, set as a number; none for a text. */
+  readonly figure?: { readonly number: string; readonly unit: string };
   /** A star before the value: a rating. */
   readonly star?: boolean;
   /** Always the full width: a grinder, a water. */
@@ -33,42 +32,57 @@ export interface CardValue {
 }
 
 interface CardValueCell extends CardValue {
-  readonly full: boolean;
-  /** A number and its unit; none for a text. */
-  readonly parts: ValueParts | undefined;
+  /** Over the full width of two columns, and of three. */
+  readonly full2: boolean;
+  readonly full3: boolean;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+// One listener for all cards: a turn or a new window size may change what
+// fits. An app-wide singleton, so it is never removed.
+const windowSize = signal(0);
+let listening = false;
+function windowSizes(): () => number {
+  if (!listening) {
+    listening = true;
+    window.addEventListener('resize', () => windowSize.update((n) => n + 1));
+  }
+  return windowSize;
 }
 
 /**
- * The values of a brew or bean card as a term–value list in a grid: two
- * columns on a phone, three from 520 px of card, a list at 200 % text. A
- * label or value that does not fit its cell takes the full width, as does
- * a single cell left over in a row. Numbers 17/600 with their unit smaller,
- * texts 16/400, labels 14 in the quietest text colour.
+ * The values of a brew or bean card as a term–value list in a grid. The
+ * card's own width decides the columns in CSS (two, three from 520 px), so
+ * a new card is drawn right at once; at 200 % text the values become a
+ * list. A label or value that does not fit its column on one line takes the
+ * full width, as does a single cell left over in a row. Numbers 17/600 with
+ * their unit smaller, texts 16/400, labels 14 in the quietest text colour.
  */
 @Component({
   selector: 'app-card-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
   styleUrl: './card-values.component.scss',
-  host: { '[attr.data-columns]': 'columns()' },
+  host: { '[class.list]': 'listed()' },
   template: `
     <dl #grid class="bq-card-values">
       @for (cell of rows(); track cell.key) {
         <div
           class="bq-card-value"
-          [class.full]="cell.full"
+          [class.full2]="cell.full2"
+          [class.full3]="cell.full3"
           [attr.data-key]="cell.key"
         >
           <dt class="bq-card-value-label">{{ cell.label }}</dt>
-          <dd class="bq-card-value-text" [class.figure]="!!cell.parts">
+          <dd class="bq-card-value-text" [class.figure]="!!cell.figure">
             @if (cell.star) {
               <ion-icon class="star" name="star" aria-hidden="true" />
             }
             <!-- prettier-ignore -->
-            @if (cell.parts; as parts) {{{ parts.figure }}@if (parts.unit) {&#160;<span class="unit">{{ parts.unit }}</span>}}
-            @else {
-              {{ cell.shown }}
-            }
+            @if (cell.figure; as figure) {{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}}
+            <!-- prettier-ignore -->
+            @if (!cell.figure) {{{ cell.shown }}}
           </dd>
         </div>
       }
@@ -79,72 +93,63 @@ export class CardValuesComponent {
   public readonly values = input.required<readonly CardValue[]>();
 
   private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
-  /** The width of the values in px, as measured. */
-  private readonly width = signal(0);
-  private readonly textScale = signal(1);
-  /** Cells whose label or value did not fit at this width. */
-  private readonly tooWide = signal<ReadonlySet<string>>(new Set());
+  private readonly textScale = appTextScale();
+  private readonly windowSize = windowSizes();
 
-  protected readonly columns = computed(() =>
-    cardColumns(this.width(), this.textScale()),
-  );
+  protected readonly listed = computed(() => valuesAsList(this.textScale()));
+
+  /** Cells that did not fit their column when last measured. */
+  private readonly cut = signal(NONE);
 
   protected readonly rows = computed((): CardValueCell[] => {
     const values = this.values();
-    const tooWide = this.tooWide();
-    const full = fullCells(
-      values.map((value) => !!value.wide || tooWide.has(value.key)),
-      this.columns(),
-    );
+    const cut = this.cut();
+    const wide = values.map((value) => !!value.wide || cut.has(value.key));
+    const two = fullCells(wide, 2);
+    const three = fullCells(wide, 3);
     return values.map((value, index) => ({
       ...value,
-      full: full[index],
-      parts: valueParts(value.shown),
+      full2: two[index],
+      full3: three[index],
     }));
   });
 
   public constructor() {
     addIcons({ star });
-    // Its height changes with the text size as well, so the scale is read
-    // anew whenever the box changes.
-    afterRenderEffect((onCleanup) => {
-      const resize = new ResizeObserver(([entry]) => this.resized(entry));
-      resize.observe(this.grid().nativeElement);
-      onCleanup(() => resize.disconnect());
-    });
+    // Measured when the texts, the text size or the window change, not on
+    // every render; the measure itself does not depend on what it decided
+    // before, so it settles in one step.
     afterRenderEffect(() => {
-      if (this.rows().length > 0 && this.columns() > 1) {
-        this.fit();
-      }
+      this.values();
+      this.textScale();
+      this.windowSize();
+      untracked(() => this.fit());
     });
   }
 
-  private resized(entry: ResizeObserverEntry): void {
-    const width = Math.round(entry.contentRect.width);
-    if (width !== this.width()) {
-      this.tooWide.set(new Set());
-      this.width.set(width);
-    }
-    this.textScale.set(
-      parseFloat(getComputedStyle(document.documentElement).fontSize) / 16,
-    );
-  }
-
-  /** Gives a cell whose label or value is cut off the full width. */
+  /** Gives a cell whose label or value would be cut off the full width. */
   private fit(): void {
-    const cut = [
-      ...this.grid().nativeElement.querySelectorAll<HTMLElement>(
-        '.bq-card-value:not(.full)',
+    if (this.listed()) {
+      this.cut.set(NONE);
+      return;
+    }
+    const grid = this.grid().nativeElement;
+    const column = parseFloat(getComputedStyle(grid).gridTemplateColumns);
+    const cells = [...grid.querySelectorAll<HTMLElement>('.bq-card-value')];
+    // Each part on one line at its natural width, read in one layout and
+    // undone before anything is drawn.
+    grid.classList.add('measuring');
+    const widths = cells.map((cell) => ({
+      key: cell.getAttribute('data-key') ?? '',
+      natural: Math.max(
+        ...[...cell.children].map((part) => part.getBoundingClientRect().width),
       ),
-    ]
-      .filter((cell) =>
-        [...cell.children].some(
-          (part) => part.scrollWidth > part.clientWidth + 1,
-        ),
-      )
-      .map((cell) => cell.getAttribute('data-key') ?? '');
-    if (cut.length > 0) {
-      this.tooWide.update((keys) => new Set([...keys, ...cut]));
+    }));
+    grid.classList.remove('measuring');
+    const cut = tooWide(widths, column);
+    const before = this.cut();
+    if (cut.size !== before.size || [...cut].some((key) => !before.has(key))) {
+      this.cut.set(cut);
     }
   }
 }

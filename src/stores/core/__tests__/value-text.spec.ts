@@ -8,11 +8,15 @@ import { IGrindScale } from '../../../interfaces/mill/iMill';
 import { fileTranslator } from '../../../test-utils/translator';
 import {
   amountText,
+  amountValue,
   coffeeBrewTimeShown,
   costText,
+  costValue,
+  countFigure,
   dayText,
   durationShown,
   durationText,
+  figureText,
   grindText,
   millSpeedText,
   NO_VALUE,
@@ -20,10 +24,18 @@ import {
   ratioShown,
   ratioText,
   restText,
-  temperatureText,
+  temperatureValue,
+  ValueText,
 } from '../value-text';
 
 const t = fileTranslator(de);
+
+/** A value as shown and said, without the figure the cards set apart. */
+function words(
+  value: ValueText | undefined,
+): { shown: string; spoken: string } | undefined {
+  return value && { shown: value.shown, spoken: value.spoken };
+}
 const tEn = fileTranslator(en);
 /** The space between a number and its unit, so they never part. */
 const _ = ' ';
@@ -31,25 +43,31 @@ const _ = ' ';
 describe('value texts', () => {
   describe('ratioText', () => {
     it('writes "1 : 2,07" with two decimals below 1 : 10', () => {
-      expect(ratioText(18, 37.2, 'de', t)).toEqual({
+      expect(words(ratioText(18, 37.2, 'de', t))).toEqual({
         shown: `1${_}:${_}2,07`,
         spoken: '1 zu 2,07',
       });
-      expect(ratioText(18, 36, 'en', tEn)).toEqual({
+      expect(words(ratioText(18, 36, 'en', tEn))).toEqual({
         shown: `1${_}:${_}2.00`,
         spoken: '1 to 2.00',
       });
     });
 
     it('writes one decimal from 1 : 10 and never groups thousands', () => {
-      expect(ratioText(15, 250, 'de', t)?.shown).toBe(`1${_}:${_}16,7`);
-      expect(ratioText(15, 150, 'de', t)?.shown).toBe(`1${_}:${_}10,0`);
-      expect(ratioText(1, 1500, 'de', t)?.shown).toBe(`1${_}:${_}1500,0`);
+      expect(words(ratioText(15, 250, 'de', t))?.shown).toBe(`1${_}:${_}16,7`);
+      expect(words(ratioText(15, 150, 'de', t))?.shown).toBe(`1${_}:${_}10,0`);
+      expect(words(ratioText(1, 1500, 'de', t))?.shown).toBe(
+        `1${_}:${_}1500,0`,
+      );
     });
 
     it('rounds first, then chooses the decimals', () => {
-      expect(ratioText(18, 179.93, 'de', t)?.shown).toBe(`1${_}:${_}10,0`);
-      expect(ratioText(18, 179.8, 'de', t)?.shown).toBe(`1${_}:${_}9,99`);
+      expect(words(ratioText(18, 179.93, 'de', t))?.shown).toBe(
+        `1${_}:${_}10,0`,
+      );
+      expect(words(ratioText(18, 179.8, 'de', t))?.shown).toBe(
+        `1${_}:${_}9,99`,
+      );
     });
 
     it('shows the ratio alone where nothing is said', () => {
@@ -58,9 +76,9 @@ describe('value texts', () => {
     });
 
     it('needs a dose and a quantity', () => {
-      expect(ratioText(0, 250, 'de', t)).toBeUndefined();
-      expect(ratioText(15, 0, 'de', t)).toBeUndefined();
-      expect(ratioText(NaN, 250, 'de', t)).toBeUndefined();
+      expect(words(ratioText(0, 250, 'de', t))).toBeUndefined();
+      expect(words(ratioText(15, 0, 'de', t))).toBeUndefined();
+      expect(words(ratioText(NaN, 250, 'de', t))).toBeUndefined();
     });
   });
 
@@ -87,34 +105,34 @@ describe('value texts', () => {
 
   describe('durationText', () => {
     it('writes minutes without a leading zero', () => {
-      expect(durationText(27, 0, 0, 'de', t)).toEqual({
+      expect(words(durationText(27, 0, 0, 'de', t))).toEqual({
         shown: '0:27',
         spoken: '27 Sekunden',
       });
-      expect(durationText(224, 0, 0, 'de', t)).toEqual({
+      expect(words(durationText(224, 0, 0, 'de', t))).toEqual({
         shown: '3:44',
         spoken: '3 Minuten 44 Sekunden',
       });
-      expect(durationText(60, 0, 0, 'en', tEn)).toEqual({
+      expect(words(durationText(60, 0, 0, 'en', tEn))).toEqual({
         shown: '1:00',
         spoken: '1 minute',
       });
     });
 
     it('adds the hours from one hour on', () => {
-      expect(durationText(3730, 0, 0, 'de', t)).toEqual({
+      expect(words(durationText(3730, 0, 0, 'de', t))).toEqual({
         shown: '1:02:10',
         spoken: '1 Stunde 2 Minuten 10 Sekunden',
       });
     });
 
     it('adds the milliseconds the settings ask for, in the app language', () => {
-      expect(durationText(27, 340, 1, 'de', t)).toEqual({
+      expect(words(durationText(27, 340, 1, 'de', t))).toEqual({
         shown: '0:27,3',
         spoken: '27,3 Sekunden',
       });
-      expect(durationText(1, 50, 2, 'en', tEn)?.shown).toBe('0:01.05');
-      expect(durationText(1, 0, 3, 'en', tEn)).toEqual({
+      expect(words(durationText(1, 50, 2, 'en', tEn))?.shown).toBe('0:01.05');
+      expect(words(durationText(1, 0, 3, 'en', tEn))).toEqual({
         shown: '0:01.000',
         spoken: '1 second',
       });
@@ -140,15 +158,18 @@ describe('value texts', () => {
     });
 
     it('is undefined for no time', () => {
-      expect(durationText(0, 0, 0, 'de', t)).toBeUndefined();
-      expect(durationText(Number('x'), 0, 0, 'de', t)).toBeUndefined();
+      expect(words(durationText(0, 0, 0, 'de', t))).toBeUndefined();
+      expect(words(durationText(Number('x'), 0, 0, 'de', t))).toBeUndefined();
     });
   });
 
   it('writes a temperature in degrees Celsius', () => {
-    expect(temperatureText(93, 'de')).toBe(`93${_}°C`);
-    expect(temperatureText(92.5, 'de')).toBe(`92,5${_}°C`);
-    expect(temperatureText(0, 'de')).toBe('');
+    expect(temperatureValue(93, 'de')?.shown).toBe(`93${_}°C`);
+    expect(temperatureValue(92.5, 'de')?.figure).toEqual({
+      number: '92,5',
+      unit: '°C',
+    });
+    expect(temperatureValue(0, 'de')).toBeUndefined();
   });
 
   describe('grindText', () => {
@@ -162,90 +183,96 @@ describe('value texts', () => {
     };
 
     it('writes "Klicks" after the number where the grinder counts clicks', () => {
-      expect(grindText('24', { grind_scale: clicks }, 'de', t)).toEqual({
+      expect(words(grindText('24', { grind_scale: clicks }, 'de', t))).toEqual({
         shown: '24 Klicks',
         spoken: '24 Klicks',
       });
       expect(
-        grindText('24 clicks', { grind_scale: clicks }, 'en', tEn),
+        words(grindText('24 clicks', { grind_scale: clicks }, 'en', tEn)),
       ).toEqual({ shown: '24 clicks', spoken: '24 clicks' });
     });
 
     it('writes a setting in the form of the scale of the grinder', () => {
-      expect(grindText('2.4', { grind_scale: number }, 'de', t)?.shown).toBe(
-        '2,4',
-      );
-      expect(grindText('2.4.7', { grind_scale: turns }, 'de', t)).toEqual({
+      expect(
+        words(grindText('2.4', { grind_scale: number }, 'de', t))?.shown,
+      ).toBe('2,4');
+      expect(
+        words(grindText('2.4.7', { grind_scale: turns }, 'de', t)),
+      ).toEqual({
         shown: '2.4.7',
         spoken: '2.4.7, Umdrehung 2, Zahl 4, Strich 7',
       });
     });
 
     it('keeps old free text as it is', () => {
-      expect(grindText(' fein ', { grind_scale: clicks }, 'de', t)).toEqual({
+      expect(
+        words(grindText(' fein ', { grind_scale: clicks }, 'de', t)),
+      ).toEqual({
         shown: 'fein',
         spoken: 'fein',
       });
-      expect(grindText('56.0', undefined, 'de', t)?.shown).toBe('56.0');
-      expect(grindText(14, undefined, 'de', t)?.shown).toBe('14');
+      expect(words(grindText('56.0', undefined, 'de', t))?.shown).toBe('56.0');
+      expect(words(grindText(14, undefined, 'de', t))?.shown).toBe('14');
     });
 
     it('is undefined without a grind size', () => {
-      expect(grindText('', undefined, 'de', t)).toBeUndefined();
-      expect(grindText(null, { grind_scale: clicks }, 'de', t)).toBeUndefined();
+      expect(words(grindText('', undefined, 'de', t))).toBeUndefined();
+      expect(
+        words(grindText(null, { grind_scale: clicks }, 'de', t)),
+      ).toBeUndefined();
     });
   });
 
   it('writes the speed of the grinder as a value of its own', () => {
-    expect(millSpeedText(1200, 'de', t)).toEqual({
+    expect(words(millSpeedText(1200, 'de', t))).toEqual({
       shown: `1.200${_}U/min`,
       spoken: '1.200 Umdrehungen pro Minute',
     });
-    expect(millSpeedText(800, 'en', tEn)?.shown).toBe(`800${_}rpm`);
-    expect(millSpeedText(0, 'de', t)).toBeUndefined();
+    expect(words(millSpeedText(800, 'en', tEn))?.shown).toBe(`800${_}rpm`);
+    expect(words(millSpeedText(0, 'de', t))).toBeUndefined();
   });
 
   describe('ratingText', () => {
     it('writes stars as "★ 4", said as "4 von 5"', () => {
-      expect(ratingText(4, 5, 1, 'de', t)).toEqual({
+      expect(words(ratingText(4, 5, 1, 'de', t))).toEqual({
         shown: '★ 4',
         spoken: '4 von 5',
       });
-      expect(ratingText(4.5, 5, 0.5, 'de', t)?.shown).toBe('★ 4,5');
+      expect(words(ratingText(4.5, 5, 0.5, 'de', t))?.shown).toBe('★ 4,5');
     });
 
     it('shows and says a rating with the same digits', () => {
-      expect(ratingText(4.25, 5, 0.5, 'de', t)).toEqual({
+      expect(words(ratingText(4.25, 5, 0.5, 'de', t))).toEqual({
         shown: '★ 4,25',
         spoken: '4,25 von 5',
       });
     });
 
     it('keeps a rating off the steps of the scale as stored', () => {
-      expect(ratingText(4.5, 5, 1, 'de', t).shown).toBe('★ 4,5');
-      expect(ratingText(7.25, 10, 1, 'en', tEn).shown).toBe('7.25/10');
+      expect(words(ratingText(4.5, 5, 1, 'de', t)).shown).toBe('★ 4,5');
+      expect(words(ratingText(7.25, 10, 1, 'en', tEn)).shown).toBe('7.25/10');
     });
 
     it('writes points on the scale of the settings', () => {
-      expect(ratingText(8, 10, 1, 'de', t)).toEqual({
+      expect(words(ratingText(8, 10, 1, 'de', t))).toEqual({
         shown: '8/10',
         spoken: '8 von 10',
       });
-      expect(ratingText(7.5, 100, 0.5, 'en', tEn)).toEqual({
+      expect(words(ratingText(7.5, 100, 0.5, 'en', tEn))).toEqual({
         shown: '7.5/100',
         spoken: '7.5 of 100',
       });
     });
 
     it('writes "Nicht bewertet" for no rating', () => {
-      expect(ratingText(0, 5, 1, 'de', t)).toEqual({
+      expect(words(ratingText(0, 5, 1, 'de', t))).toEqual({
         shown: 'Nicht bewertet',
         spoken: 'Nicht bewertet',
       });
     });
 
     it('writes a rating above a smaller scale without the scale', () => {
-      expect(ratingText(8, 5, 1, 'de', t)).toEqual({
+      expect(words(ratingText(8, 5, 1, 'de', t))).toEqual({
         shown: '8',
         spoken: '8',
       });
@@ -318,5 +345,53 @@ describe('value texts', () => {
 
   it('shows a dash for a value not recorded', () => {
     expect(NO_VALUE).toBe('–');
+  });
+
+  describe('figures for the cards', () => {
+    it('hands a number and its unit over as they are written', () => {
+      expect(amountValue(17.9, 'g', 'de')?.figure).toEqual({
+        number: '17,9',
+        unit: 'g',
+      });
+      expect(costValue(12.5, 'de', 'EUR').figure).toEqual({
+        number: '12,50',
+        unit: '€',
+      });
+      expect(millSpeedText(1200, 'de', t)?.figure).toEqual({
+        number: '1.200',
+        unit: t('MILL_SPEED_UNIT'),
+      });
+      expect(ratioText(18, 37.2, 'de', t)?.figure).toEqual({
+        number: `1${_}:${_}2,07`,
+        unit: '',
+      });
+      expect(durationText(27, 0, 0, 'de', t)?.figure).toEqual({
+        number: '0:27',
+        unit: '',
+      });
+      expect(ratingText(4, 5, 1, 'de', t)?.figure?.number).toBe('★ 4');
+    });
+
+    it('finds the number in a translated count, in any language', () => {
+      expect(countFigure('12 Tage', '12')?.figure).toEqual({
+        number: '12',
+        unit: 'Tage',
+      });
+      expect(countFigure('12日', '12')?.figure).toEqual({
+        number: '12',
+        unit: '日',
+      });
+      expect(countFigure('vor 12 Tagen', '12')?.figure).toBeUndefined();
+      expect(countFigure('', '12')).toBeUndefined();
+    });
+
+    it('leaves a text and a missing rating without a figure', () => {
+      expect(ratingText(0, 5, 1, 'de', t)?.figure).toBeUndefined();
+      expect(figureText('18', 'g')).toEqual({
+        shown: `18${_}g`,
+        spoken: `18${_}g`,
+        figure: { number: '18', unit: 'g' },
+      });
+    });
   });
 });

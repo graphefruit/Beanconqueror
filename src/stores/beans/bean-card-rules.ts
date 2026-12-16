@@ -113,21 +113,21 @@ export function beanSubline(
 }
 
 /** A value of the card: a key to translate, a stored text, a date or a cost. */
-export type CardValue =
+export type BeanCardValue =
   Part | { readonly date: string } | { readonly cost: number };
 
 type CardBean = DeepReadonly<IBean>;
 
-function text(value: string | number): CardValue | undefined {
+function text(value: string | number): BeanCardValue | undefined {
   const shown = String(value).trim();
   return shown === '' ? undefined : { text: shown };
 }
 
-function known(value: string, prefix: string): CardValue | undefined {
+function known(value: string, prefix: string): BeanCardValue | undefined {
   return value && value !== 'UNKNOWN' ? { key: prefix + value } : undefined;
 }
 
-function roastValue(bean: CardBean): CardValue | undefined {
+function roastValue(bean: CardBean): BeanCardValue | undefined {
   const roast = bean.roast as string;
   if (!roast) {
     return undefined;
@@ -144,19 +144,19 @@ function roastValue(bean: CardBean): CardValue | undefined {
 
 const date =
   (key: 'roastingDate' | 'buyDate' | 'bestDate' | 'openDate') =>
-  (bean: CardBean): CardValue | undefined =>
+  (bean: CardBean): BeanCardValue | undefined =>
     bean[key] ? { date: bean[key] } : undefined;
 const positive =
   (key: 'weight' | 'rating' | 'roast_range') =>
-  (bean: CardBean): CardValue | undefined =>
+  (bean: CardBean): BeanCardValue | undefined =>
     bean[key] > 0 ? text(bean[key]) : undefined;
 const stored =
   (key: 'aromatics' | 'cupping_points' | 'url' | 'ean_article_number') =>
-  (bean: CardBean): CardValue | undefined =>
+  (bean: CardBean): BeanCardValue | undefined =>
     text(bean[key] ?? '');
 const origin =
   (key: Origin) =>
-  (bean: CardBean): CardValue | undefined =>
+  (bean: CardBean): BeanCardValue | undefined =>
     text(originValues(bean, key));
 
 /**
@@ -164,7 +164,7 @@ const origin =
  * frozen bag, whose line names its freezing.
  */
 const VALUES: Readonly<
-  Record<BeanCardKey, (bean: CardBean) => CardValue | undefined>
+  Record<BeanCardKey, (bean: CardBean) => BeanCardValue | undefined>
 > = {
   roaster: (bean) => (isFrozen(bean) ? undefined : roasterPart(bean)),
   country: (bean) => (isFrozen(bean) ? undefined : origin('country')(bean)),
@@ -201,7 +201,7 @@ const VALUES: Readonly<
 export function beanCardValue(
   bean: CardBean,
   key: BeanCardKey,
-): CardValue | undefined {
+): BeanCardValue | undefined {
   return VALUES[key](bean);
 }
 

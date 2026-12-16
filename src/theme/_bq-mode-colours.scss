@@ -12,10 +12,6 @@ $cream-300: #e1d1bf;
 $cream-200: #ead9c4;
 $white: #ffffff;
 $text-secondary-light: #4a382c;
-// The labels of the values of a list card, quieter than the line below a
-// title: 6.5:1 on the white card, 7.3:1 on the dark one.
-$text-tertiary-light: #6e5a4b;
-$text-tertiary-dark: #bfae9c;
 $text-accent-light: #9e2d45;
 // #EA495B misses AA on dark cards (4.2:1); #FF7A88 reaches 6.3:1.
 $text-accent-dark: #ff7a88;
@@ -27,7 +23,6 @@ $warn-dark: #f2b866;
   --bq-surface-card: #{$white};
   --bq-text-primary: #{$espresso-900};
   --bq-text-secondary: #{$text-secondary-light};
-  --bq-text-tertiary: #{$text-tertiary-light};
   --bq-text-accent: #{$text-accent-light};
 }
 
@@ -36,7 +31,6 @@ $warn-dark: #f2b866;
   --bq-surface-card: #{$espresso-1000};
   --bq-text-primary: #{$white};
   --bq-text-secondary: #{$cream-300};
-  --bq-text-tertiary: #{$text-tertiary-dark};
   --bq-text-accent: #{$text-accent-dark};
 }
 

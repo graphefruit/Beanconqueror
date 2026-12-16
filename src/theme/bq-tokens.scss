@@ -103,6 +103,8 @@ $bq-on-action-primary: #ffffff;
   // A brew or bean card: an edge in dark mode only, where its surface
   // alone is too close to the page.
   --bq-list-card-edge: transparent;
+  // The one line between the head and the values of a brew or bean card.
+  --bq-card-line: rgba(33, 25, 20, 0.16);
   // An opened card, and a lifted one; in dark mode only by its lighter
   // surface, without an edge (V5 T1).
   --bq-surface-card-open: var(--bq-surface-card);
@@ -320,12 +322,14 @@ $bq-font-stack-base:
   // The live view weight and time, the values below them, and the
   // outlined buttons of its bar.
   --bq-type-live: 2.125rem;
-  --bq-type-live-value: 1.0625rem;
+  --bq-type-live-value: var(--bq-type-value);
   --bq-type-bar-side: 0.9375rem;
   --bq-type-title: 1.75rem;
   --bq-type-headline: 1.5rem;
   --bq-type-subhead: 1.25rem;
   --bq-type-lead: 1.125rem;
+  // A number of a card or of the live view, a step above running text.
+  --bq-type-value: 1.0625rem;
   --bq-type-body: 1rem;
   --bq-type-ui-label: 1rem;
   --bq-type-caption: 0.875rem;
@@ -447,6 +451,7 @@ brew-timer,
   // Dark cards are a lighter surface without an outline (V5 T1 point 6).
   --bq-card-edge: transparent;
   --bq-list-card-edge: var(--bq-border-card);
+  --bq-card-line: rgba(234, 217, 196, 0.18);
   --bq-surface-card-open: #33291f;
   --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
   --bq-shadow-fab: 0 0 transparent;

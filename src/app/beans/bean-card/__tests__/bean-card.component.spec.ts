@@ -480,6 +480,10 @@ describe('BeanCardComponent', () => {
     await show(stored());
 
     expect(element().querySelector('.marks .heart')).not.toBeNull();
+    // Said with the name; the icon is only shown.
+    expect(
+      element().querySelector('.marks .heart').getAttribute('aria-hidden'),
+    ).toBe('true');
     expect(element().querySelector('.star')).toBeNull();
     // The rating is not chosen: the heart takes no label "Rating".
     expect(element().querySelector('.bq-card-value-label')).toBeNull();

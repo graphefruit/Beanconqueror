@@ -10,8 +10,8 @@
 }
 
 // The heart at the end of the head: 28 seen in the line of the marks, a tap
-// of 44 that reaches up to the edge of the card and into its padding at the
-// end, not down over the arrow.
+// of 44 from the edge of the card down, into its padding at the end; the
+// arrow keeps 8 below it.
 .heart {
   position: relative;
   display: inline-grid;
@@ -30,6 +30,8 @@
   background: transparent;
   color: var(--bq-text-accent);
   cursor: pointer;
+  // The marks let taps through to the card; the heart takes its own.
+  pointer-events: auto;
 
   // Coral as the button, over the colour of all icons (app.scss).
   ion-icon {
@@ -43,6 +45,8 @@
 }
 
 .best {
+  width: 1em;
+  height: 1em;
   font-size: 1.125rem;
   color: var(--bq-text-accent);
 }

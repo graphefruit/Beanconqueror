@@ -1,7 +1,17 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { CardValue, CardValuesComponent } from '../card-values.component';
+
+const FIGURE = (number: string, unit = '') => ({ number, unit });
+
+const DOSE: CardValue = {
+  key: 'dose',
+  label: 'Dosis',
+  shown: '18 g',
+  figure: FIGURE('18', 'g'),
+};
 
 @Component({
   imports: [CardValuesComponent],
@@ -12,12 +22,23 @@ import { CardValue, CardValuesComponent } from '../card-values.component';
 class HostComponent {
   public readonly width = signal(326);
   public readonly values = signal<readonly CardValue[]>([
-    { key: 'rating', label: 'Bewertung', shown: '4', star: true },
-    { key: 'dose', label: 'Dosis', shown: '18 g' },
+    {
+      key: 'rating',
+      label: 'Bewertung',
+      shown: '4',
+      figure: FIGURE('4'),
+      star: true,
+    },
+    DOSE,
     { key: 'mill', label: 'Mühle', shown: 'Comandante', wide: true },
-    { key: 'ratio', label: 'Verhältnis', shown: '1:16' },
-    { key: 'time', label: 'Brühzeit', shown: '0:27' },
-    { key: 'grind', label: 'Mahlgrad', shown: '12' },
+    {
+      key: 'ratio',
+      label: 'Verhältnis',
+      shown: '1:16',
+      figure: FIGURE('1:16'),
+    },
+    { key: 'time', label: 'Brühzeit', shown: '0:27', figure: FIGURE('0:27') },
+    { key: 'grind', label: 'Mahlgrad', shown: '12', figure: FIGURE('12') },
   ]);
 }
 
@@ -36,13 +57,26 @@ describe('CardValuesComponent', () => {
     return element().querySelector(`[data-key="${key}"]`);
   }
 
-  /** Waits for the observer of the size and the render that follows it. */
+  /** Spans the full width of its grid. */
+  function full(key: string): boolean {
+    const grid = element().querySelector('dl').getBoundingClientRect();
+    return Math.abs(cell(key).getBoundingClientRect().width - grid.width) < 1;
+  }
+
+  function columns(root: HTMLElement = element()): number {
+    return getComputedStyle(root.querySelector('dl')).gridTemplateColumns.split(
+      ' ',
+    ).length;
+  }
+
   async function settle(): Promise<void> {
-    for (let round = 0; round < 3; round++) {
-      fixture.detectChanges();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      await fixture.whenStable();
-    }
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  function textSize(size: string): void {
+    document.documentElement.style.fontSize = size;
+    refreshTextScale(document);
   }
 
   const TOKENS = {
@@ -51,6 +85,7 @@ describe('CardValuesComponent', () => {
     '--bq-space-3': '12px',
     '--bq-type-caption': '0.875rem',
     '--bq-type-body': '1rem',
+    '--bq-type-value': '1.0625rem',
     '--bq-leading-caption': '1.4',
     '--bq-leading-subhead': '1.3',
   };
@@ -59,6 +94,7 @@ describe('CardValuesComponent', () => {
     for (const [name, value] of Object.entries(TOKENS)) {
       document.documentElement.style.setProperty(name, value);
     }
+    textSize('');
     TestBed.configureTestingModule({ imports: [HostComponent] });
     fixture = TestBed.createComponent(HostComponent);
     await settle();
@@ -68,12 +104,13 @@ describe('CardValuesComponent', () => {
     for (const name of Object.keys(TOKENS)) {
       document.documentElement.style.removeProperty(name);
     }
-    document.documentElement.style.fontSize = '';
+    textSize('');
   });
 
   it('lists each value under its term, without a colon', () => {
-    const list = element().querySelector('dl');
-    const terms = [...list.querySelectorAll('dt')].map((dt) => dt.textContent);
+    const terms = [...element().querySelectorAll('dl dt')].map(
+      (dt) => dt.textContent,
+    );
     expect(terms).toEqual([
       'Bewertung',
       'Dosis',
@@ -103,16 +140,28 @@ describe('CardValuesComponent', () => {
     expect(getComputedStyle(label).hyphens).toBe('manual');
   });
 
+  it('sets what the formatter calls a number as one, in any language, and the rest as text', async () => {
+    fixture.componentInstance.values.set([
+      { key: 'mill', label: 'Mühle', shown: '1Zpresso JX' },
+      { key: 'age', label: '年齢', shown: '12日', figure: FIGURE('12', '日') },
+    ]);
+    await settle();
+    expect(cell('mill').querySelector('dd').classList).not.toContain('figure');
+    const age = cell('age').querySelector('dd');
+    expect(age.classList).toContain('figure');
+    expect(age.querySelector('.unit').textContent).toBe('日');
+  });
+
   it('shows two columns on a phone, the grinder and a single leftover over the full width', () => {
-    expect(host().getAttribute('data-columns')).toBe('2');
+    expect(columns()).toBe(2);
     const left = cell('rating').getBoundingClientRect();
     const right = cell('dose').getBoundingClientRect();
     expect(right.top).toBe(left.top);
     expect(right.left - left.right).toBe(12);
-    expect(cell('mill').classList).toContain('full');
+    expect(full('mill')).toBeTrue();
     // ratio, time, grind after the grinder: the grind is left over.
-    expect(cell('grind').classList).toContain('full');
-    expect(cell('time').classList).not.toContain('full');
+    expect(full('grind')).toBeTrue();
+    expect(full('time')).toBeFalse();
     // Rows 10 apart.
     expect(cell('mill').getBoundingClientRect().top - left.bottom).toBeCloseTo(
       10,
@@ -123,27 +172,32 @@ describe('CardValuesComponent', () => {
   it('shows three columns from 520 px, two leftovers in columns one and two', async () => {
     fixture.componentInstance.width.set(560);
     await settle();
-    expect(host().getAttribute('data-columns')).toBe('3');
+    expect(columns()).toBe(3);
     // ratio, time, grind fill a row of three; rating and dose stay apart.
-    expect(cell('grind').classList).not.toContain('full');
-    expect(cell('dose').classList).not.toContain('full');
-    expect(cell('dose').getBoundingClientRect().right).toBeLessThan(
-      cell('mill').getBoundingClientRect().right - 100,
-    );
+    expect(full('grind')).toBeFalse();
+    expect(full('dose')).toBeFalse();
+  });
+
+  it('draws a wide card with three columns from its first frame', () => {
+    const wide = TestBed.createComponent(HostComponent);
+    wide.componentInstance.width.set(560);
+    wide.detectChanges();
+    expect(columns(wide.nativeElement as HTMLElement)).toBe(3);
   });
 
   it('keeps two columns on a phone at 130 % text', async () => {
-    document.documentElement.style.fontSize = '130%';
+    textSize('130%');
     fixture.componentInstance.width.set(347);
     await settle();
-    expect(host().getAttribute('data-columns')).toBe('2');
+    expect(columns()).toBe(2);
+    expect(host().classList).not.toContain('list');
   });
 
-  it('lists the values one below the other at 200 % text', async () => {
-    document.documentElement.style.fontSize = '200%';
-    fixture.componentInstance.width.set(327);
+  it('lists the values one below the other at 200 % text, also on a wide card', async () => {
+    textSize('200%');
+    fixture.componentInstance.width.set(560);
     await settle();
-    expect(host().getAttribute('data-columns')).toBe('1');
+    expect(host().classList).toContain('list');
     const rating = cell('rating').getBoundingClientRect();
     const dose = cell('dose').getBoundingClientRect();
     expect(dose.top).toBeGreaterThanOrEqual(rating.bottom);
@@ -151,8 +205,13 @@ describe('CardValuesComponent', () => {
 
   it('gives a value that does not fit its cell the full width', async () => {
     fixture.componentInstance.values.set([
-      { key: 'dose', label: 'Dosis', shown: '18\u00a0g' },
-      { key: 'ratio', label: 'Verhältnis', shown: '1:16' },
+      DOSE,
+      {
+        key: 'ratio',
+        label: 'Verhältnis',
+        shown: '1:16',
+        figure: FIGURE('1:16'),
+      },
       {
         key: 'vessel',
         label: 'Gefäß',
@@ -160,24 +219,59 @@ describe('CardValuesComponent', () => {
       },
     ]);
     await settle();
-    expect(cell('vessel').classList).toContain('full');
+    expect(full('vessel')).toBeTrue();
     const vessel = cell('vessel').querySelector('dd');
     expect(vessel.scrollWidth).toBeLessThanOrEqual(vessel.clientWidth);
     // The two short values share a row, not cut off.
-    expect(cell('dose').classList).not.toContain('full');
-    expect(cell('ratio').classList).not.toContain('full');
+    expect(full('dose')).toBeFalse();
+    expect(full('ratio')).toBeFalse();
   });
 
-  it('measures anew when the width changes', async () => {
+  it('gives a cell its column back when its value gets shorter, its label changes or the text gets smaller', async () => {
+    const values = (shown: string, label = 'Herkunft'): CardValue[] => [
+      DOSE,
+      { key: 'origin', label, shown },
+    ];
+    const show = async (shown: string, label?: string) => {
+      fixture.componentInstance.values.set(values(shown, label));
+      await settle();
+    };
+
+    await show('Kiambu, Kenia, Ruiru, Nyeri');
+    expect(full('origin')).toBeTrue();
+    // An edit shortens the value.
+    await show('Kenia');
+    expect(full('origin')).toBeFalse();
+
+    // Another language with a longer label, then back.
+    await show('Kenia', 'Ursprungsland des Kaffees und Region');
+    expect(full('origin')).toBeTrue();
+    await show('Kenia');
+    expect(full('origin')).toBeFalse();
+
+    // A larger text size, then the normal one again.
+    await show('Kiambu, Kenia');
+    expect(full('origin')).toBeFalse();
+    textSize('180%');
+    await settle();
+    expect(full('origin')).toBeTrue();
+    textSize('');
+    await settle();
+    expect(full('origin')).toBeFalse();
+  });
+
+  it('measures anew when the window changes the width of the card', async () => {
     fixture.componentInstance.values.set([
-      { key: 'dose', label: 'Dosis', shown: '18\u00a0g' },
+      DOSE,
       { key: 'origin', label: 'Herkunft', shown: 'Kiambu, Kenia, Ruiru' },
     ]);
     fixture.componentInstance.width.set(200);
     await settle();
-    expect(cell('origin').classList).toContain('full');
-    fixture.componentInstance.width.set(600);
+    expect(full('origin')).toBeTrue();
+    fixture.componentInstance.width.set(400);
     await settle();
-    expect(cell('origin').classList).not.toContain('full');
+    window.dispatchEvent(new Event('resize'));
+    await settle();
+    expect(full('origin')).toBeFalse();
   });
 });

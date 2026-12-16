@@ -58,7 +58,7 @@ describe('ListRowComponent', () => {
     '--bq-space-1': '4px',
     '--bq-card-pad': '12px',
     '--bq-touch-target': '44px',
-    '--bq-border-subtle': 'rgba(33, 25, 20, 0.1)',
+    '--bq-card-line': 'rgba(33, 25, 20, 0.16)',
     '--bq-space-2': '8px',
     '--bq-space-3': '12px',
     '--bq-space-4': '16px',
@@ -327,7 +327,15 @@ describe('ListRowComponent', () => {
       >
         <span bqLead class="lead-tile">Bild</span>
         <span bqMarks class="stars">★ 4</span>
-        <button bqMarks type="button" class="heart">Favorit</button>
+        <!-- A card lets its own buttons among the marks take taps. -->
+        <button
+          bqMarks
+          type="button"
+          class="heart"
+          style="pointer-events: auto"
+        >
+          Favorit
+        </button>
         <span bqValues>Werte</span>
       </app-list-row>`,
     })
@@ -372,16 +380,31 @@ describe('ListRowComponent', () => {
       );
     });
 
-    it('leaves a tap on the arrow to the button of the card', () => {
-      const arrow = box('.marks .chevron');
-      const hit = document.elementFromPoint(
-        arrow.left + arrow.width / 2,
-        arrow.top + arrow.height / 2,
-      );
-      expect(hit.closest('button')?.classList).toContain('head');
+    it('leaves a tap on the arrow, the rating or a trophy to the button of the card', () => {
+      for (const selector of ['.marks .chevron', '.marks .stars']) {
+        const mark = box(selector);
+        const hit = document.elementFromPoint(
+          mark.left + mark.width / 2,
+          mark.top + mark.height / 2,
+        );
+        expect(hit.closest('button')?.classList)
+          .withContext(selector)
+          .toContain('head');
+      }
+      const heart = box('.marks .heart');
       expect(
-        getComputedStyle(root().querySelector('.marks .heart')).pointerEvents,
-      ).toBe('auto');
+        document
+          .elementFromPoint(heart.left + 4, heart.top + heart.height / 2)
+          .closest('button').classList,
+      ).toContain('heart');
+    });
+
+    it('keeps the arrow 8 below the 44 of a heart tap that starts at the edge of the card', () => {
+      // 12 of padding and 32 of the tap below it, then 8.
+      expect(box('.marks .chevron').top - box('app-list-row').top).toBeCloseTo(
+        52,
+        0,
+      );
     });
 
     it('draws one neutral line of 1 px between head and values, from padding edge to padding edge', () => {
@@ -393,8 +416,8 @@ describe('ListRowComponent', () => {
       expect(box('.rule').right).toBeCloseTo(host.right - 16, 0);
       expect(box('.rule').top).toBeGreaterThan(box('.top').bottom);
       expect(box('.rule').bottom).toBeLessThan(box('.values').top);
-      expect(getComputedStyle(rule).backgroundColor).not.toBe(
-        'rgba(0, 0, 0, 0)',
+      expect(getComputedStyle(rule).backgroundColor).toBe(
+        'rgba(33, 25, 20, 0.16)',
       );
     });
 

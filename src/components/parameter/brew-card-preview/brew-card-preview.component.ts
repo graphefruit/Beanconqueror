@@ -8,8 +8,8 @@ import {
 } from '@angular/core';
 
 import {
-  brewCardCell,
   brewCardText,
+  brewCardValue,
   brewCardWords,
   exampleField,
 } from '../../../app/brew/brew-card/brew-card-texts';
@@ -29,8 +29,8 @@ import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import {
-  amountText,
-  asShown,
+  amountValue,
+  figureText,
   ratingText,
   ratioText,
   ValueText,
@@ -43,7 +43,7 @@ import { CardPreviewComponent } from '../../ui/card-preview/card-preview.compone
 import { CardValuesComponent } from '../../ui/card-values/card-values.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
-import { exampleText } from '../brew-field-preview/brew-field-preview.component';
+import { exampleValue } from '../brew-field-preview/brew-field-preview.component';
 import {
   brewCardSetsOf,
   CustomParameters,
@@ -103,9 +103,13 @@ interface PreviewCard {
           [icon]="card().picture.icon"
           [image]="card().picture.image"
         />
-        <app-card-values bqValues [values]="cells().short" />
-        @if (expanded() && cells().more.length > 0) {
-          <app-card-values bqExtra aria-hidden="true" [values]="cells().more" />
+        <app-card-values bqValues [values]="values().short" />
+        @if (expanded() && values().more.length > 0) {
+          <app-card-values
+            bqExtra
+            aria-hidden="true"
+            [values]="values().more"
+          />
         }
       </app-list-row>
     </app-card-preview>
@@ -215,7 +219,7 @@ export class BrewCardPreviewComponent {
   });
 
   /** The values the card shows closed and open in the chosen view. */
-  private readonly values = computed(() => {
+  protected readonly values = computed(() => {
     const texts = this.card().texts;
     const labels = this.labels();
     const fields = brewLevelFields(
@@ -225,20 +229,10 @@ export class BrewCardPreviewComponent {
       this.espresso(),
     );
     const shown = (list: readonly BrewCardField[]) =>
-      list.map((field) => ({
-        field,
-        label: labels[field],
-        text: texts.get(field)?.shown ?? '',
-        spoken: texts.get(field)?.spoken ?? '',
-      }));
+      list.map((field) =>
+        brewCardValue(field, labels[field], texts.get(field)),
+      );
     return { short: shown(fields.short), more: shown(fields.more) };
-  });
-
-  protected readonly cells = computed(() => {
-    const { short, more } = this.values();
-    const cells = (list: typeof short) =>
-      list.map((value) => brewCardCell(value.field, value.label, value.text));
-    return { short: cells(short), more: cells(more) };
   });
 
   /** Said after the title, as the card of the list says it: when, with what, the values. */
@@ -269,17 +263,12 @@ export class BrewCardPreviewComponent {
       return ratioText(15, 250, words.language, words.t);
     }
     const extra = SAMPLE_EXTRA[field];
-    const text =
-      extra === undefined
-        ? this.example(field)
-        : field === 'ey'
-          ? amountText(extra, '%', words.language)
-          : String(extra);
-    return asShown(text);
-  }
-
-  private example(field: BrewCardField): string {
-    const from = exampleField(field, this.espresso());
-    return from ? exampleText(from, this.t) : '';
+    if (extra === undefined) {
+      const from = exampleField(field, this.espresso());
+      return from ? exampleValue(from, this.t) : undefined;
+    }
+    return field === 'ey'
+      ? amountValue(extra, '%', words.language)
+      : figureText(String(extra));
   }
 }
