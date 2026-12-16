@@ -221,15 +221,17 @@ test('"Repeat" adds a roastable copy of the green bean', async ({ page }) => {
 
   await showTab(greenBeanSegment(page, 'Archive'));
   await greenBeanAction(page, GREEN_BEANS.sumatra, 'Repeat');
-  await expect(page.getByRole('dialog', { name: 'Add' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Add green coffee' }),
+  ).toBeVisible();
   const dialog = page.locator('ion-modal');
   await expect(
     dialog.getByRole('textbox', { name: 'Name', exact: true }),
   ).toHaveValue(GREEN_BEANS.sumatra);
-  // The buy date is not taken over.
+  // The buy date is not taken over: it offers "Today" and "Yesterday".
   await expect(
-    dialog.getByRole('textbox', { name: 'Buy date', exact: true }),
-  ).toHaveValue('');
+    dialog.getByRole('group', { name: 'Buy date', exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Green bean added')).toBeVisible();

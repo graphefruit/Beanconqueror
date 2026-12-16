@@ -56,9 +56,7 @@ test('green bean page and dialogs', async ({ page }) => {
 
   await greenBeanAction(page, GREEN_BEANS.brazil, 'Edit');
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await shot(page, 'edit-general');
-  await showTab(page.getByRole('tab', { name: 'Variety information' }));
-  await shot(page, 'edit-varieties');
+  await shot(page, 'edit');
   await closeDialog(page);
 
   await page.getByRole('button', { name: 'Add green bean' }).click();
@@ -69,7 +67,7 @@ test('green bean page and dialogs', async ({ page }) => {
     page.getByRole('textbox', { name: 'Name', exact: true, disabled: false }),
   ).toHaveAttribute('aria-invalid', 'true');
   await shot(page, 'add-without-name');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
   await page.getByRole('button', { name: 'Sort green beans' }).click();

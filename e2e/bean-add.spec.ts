@@ -21,9 +21,9 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of adding a bean as it works today: the name is the only
- * mandatory field, the roaster is suggested from the stored beans, and the
- * new bean is stored with the defaults of a single origin bean.
+ * Adding a bean on the bean page: the name is the only mandatory field, the
+ * roaster is suggested from the stored beans, and the new bean is stored
+ * with the defaults of a single origin bean.
  */
 
 test('a bean cannot be saved without a name', async ({ page }) => {
@@ -43,12 +43,12 @@ test('a bean cannot be saved without a name', async ({ page }) => {
   // Scoped to the form: the live announcer may say the same text at the time.
   await expect(
     page
-      .getByRole('tabpanel', { name: 'General' })
+      .getByRole('dialog', { name: 'Add bean' })
       .getByText('Please enter a name for these beans.'),
   ).toBeVisible();
 
   // The roaster was entered, so leaving asks first.
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Yes' })
@@ -77,15 +77,19 @@ test('a new bean is stored with its values and can be brewed', async ({
   await suggestion.tap();
   await expect(suggestionField(page, 'Roaster')).toHaveValue(ROASTER_NORTH);
 
-  // A decimal comma becomes a point when the field is left.
-  await beanField(page, 'Weight').fill('250,5');
-  await beanField(page, 'Weight').blur();
-  await expect(beanField(page, 'Weight')).toHaveValue('250.5');
+  // The weight stays as typed, with a decimal comma, and is stored as a number.
+  await beanField(page, /^Weight/).fill('250,5');
+  await beanField(page, /^Weight/).blur();
+  await expect(beanField(page, /^Weight/)).toHaveValue('250,5');
 
-  // On a device a tap opens the date picker. The web build has none and
-  // sets the current time instead.
-  await beanField(page, 'Roast date').click();
-  await expect(beanField(page, 'Roast date')).toHaveValue('01.03.2026');
+  // "Today" sets the roast date, which then shows as a value to change.
+  await page
+    .getByRole('group', { name: 'Roast date' })
+    .getByRole('button', { name: 'Today' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Roast date: 01.03.2026' }),
+  ).toBeVisible();
 
   await saveBean(page);
   await expect(toast(page, 'Bean added successfully')).toBeVisible();
@@ -129,12 +133,13 @@ test('Tab moves through the bean form in screen order', async ({ page }) => {
   const fields = [
     beanField(page, /^Name/),
     suggestionField(page, 'Roaster'),
-    beanField(page, 'Weight'),
+    page.getByRole('button', { name: 'Today' }),
+    beanField(page, /^Weight/),
     beanField(page, 'Cost'),
   ];
   // Starting at the dialog header.
   expect(
     await tabOrder(page, fields, 60),
     'fields in the order Tab reaches them',
-  ).toEqual([0, 1, 2, 3]);
+  ).toEqual([0, 1, 2, 3, 4]);
 });

@@ -23,9 +23,9 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of editing a bean as it works today: what "Save" stores,
- * how the dialog is left without saving (with a question once something was
- * changed), and archiving from the dialog.
+ * Editing a bean on the bean page: what "Save" stores, how the page is left
+ * without saving (with a question once something was changed), and
+ * archiving from "More fields".
  */
 
 const DISCARD_QUESTION = /Bean information has been changed/;
@@ -39,8 +39,8 @@ test('saving an edited bean stores only the changed values', async ({
   await beanAction(page, BEANS.alpha, 'Edit');
   await expect(beanField(page, /^Name/)).toHaveValue(BEANS.alpha);
   await beanField(page, /^Name/).fill('Alpha Umbenannt');
-  await beanField(page, 'Weight').fill('300');
-  await beanField(page, 'Weight').blur();
+  await beanField(page, /^Weight/).fill('300');
+  await beanField(page, /^Weight/).blur();
   await saveBean(page);
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
@@ -75,7 +75,7 @@ test('saving an edited bean stores only the changed values', async ({
 
 // The options button reaches past the card edge; getting the focus back after the dialog must not
 // scroll the card sideways. Every list card shares the rule, the bean card stands for them.
-for (const close of ['Save', 'Cancel'] as const) {
+for (const close of ['Save', 'Close'] as const) {
   test(`the card stays in place when focus returns to its menu after "${close}"`, async ({
     page,
   }) => {
@@ -114,7 +114,7 @@ test('a long press on a card opens its sheet, which edits the bean', async ({
 /** Whether the focus is inside the open bean form (also inside its fields). */
 async function focusInBeanForm(page: Page): Promise<boolean> {
   return page.evaluate(
-    () => !!document.activeElement?.closest('ion-modal#bean-edit'),
+    () => !!document.activeElement?.closest('ion-modal#bean-form'),
   );
 }
 
@@ -125,13 +125,13 @@ test('cancelling a changed bean asks before the changes are dropped', async ({
   await beanAction(page, BEANS.alpha, 'Edit');
 
   // Nothing changed: no question.
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   await beanAction(page, BEANS.alpha, 'Edit');
   await beanField(page, /^Name/).fill('Verworfen');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(DISCARD_QUESTION);
   await question.getByRole('button', { name: 'No' }).click();
@@ -139,7 +139,7 @@ test('cancelling a changed bean asks before the changes are dropped', async ({
   await expect(beanField(page, /^Name/)).toHaveValue('Verworfen');
   await expect.poll(() => focusInBeanForm(page)).toBe(true);
 
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await question.getByRole('button', { name: 'Yes' }).click();
   await dialogsClosed(page);
   await expect(beanCard(page, BEANS.alpha)).toBeVisible();
@@ -188,13 +188,14 @@ test('Escape asks before a changed bean is dropped', async ({ page }) => {
   expect(await storedBeans(page)).toEqual(data.BEANS);
 });
 
-test('ticking "Archive?" in the dialog archives the bean without a rating question', async ({
+test('switching on "Archive" in "More fields" archives the bean without a rating question', async ({
   page,
 }) => {
   await startWithBeans(page);
 
   await beanAction(page, BEANS.ethiopia, 'Edit');
-  await page.getByRole('checkbox', { name: 'Archive?' }).click();
+  await page.getByRole('button', { name: /^More fields/ }).click();
+  await page.getByRole('switch', { name: 'Archive' }).click();
   await saveBean(page);
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();

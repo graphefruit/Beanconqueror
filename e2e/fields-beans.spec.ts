@@ -87,12 +87,9 @@ test('a field switched on in the bean form is stored and shown there', async ({
 
   await page.getByRole('tab', { name: mainTabName('Beans') }).click();
   await openAddBean(page);
-  await expect(
-    page
-      .getByRole('tabpanel', { name: 'General' })
-      .getByText('Buy date', { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  // Switched on, the buy date stands in the card of the bag, not in "More fields".
+  await expect(page.getByRole('group', { name: 'Buy date' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
   await page.reload();
