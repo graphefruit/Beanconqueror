@@ -517,10 +517,16 @@ export class BeansPage {
     let role: BeanRole | undefined;
     try {
       role = await this.menu.pick(bean, { portion });
+      // The choice "Share …" is a sheet of "…" too: "…" stays expanded.
+      if (role === 'SHARE_CHOICE') {
+        await this.act(bean, role);
+      }
     } finally {
       this.menuFor.set(null);
     }
-    await this.act(bean, role);
+    if (role !== 'SHARE_CHOICE') {
+      await this.act(bean, role);
+    }
   }
 
   /** The beans that pass `filter`, sorted, as the cards of `states`. */
