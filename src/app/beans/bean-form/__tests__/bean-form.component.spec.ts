@@ -599,4 +599,24 @@ describe('BeanFormComponent', () => {
       expect(closed).toHaveBeenCalledOnceWith(false);
     });
   });
+
+  it('stores the origin kept once a blend became a single origin', async () => {
+    const { page, element, render } = await harness.open({
+      bean: ingestBean(JSON.stringify(fullBean())),
+    });
+    const single = [
+      ...element.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+    ].find((radio) => radio.textContent?.trim() === 'Single Origin');
+
+    single?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    await render();
+    await page.save();
+
+    const stored = harness.db.entry<IBean>('BEANS', 'full');
+    expect(stored.beanMix).toBe('SINGLE_ORIGIN' as IBean['beanMix']);
+    expect(stored.bean_information.map((origin) => origin.country)).toEqual([
+      'Kenya',
+    ]);
+  });
 });

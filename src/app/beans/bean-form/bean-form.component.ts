@@ -587,6 +587,13 @@ export class BeanFormComponent {
     addIcons({ closeOutline, qrCodeOutline, documentTextOutline });
     // With two scales one is connected for weighing beans when none is.
     inject(ScaleSwitch).forBeans();
+    // The title takes the focus as the page opens, so it is read from its
+    // name on; later it would take the focus from a field reached first.
+    afterNextRender(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>('#bean-form-title')
+        ?.focus(),
+    );
   }
 
   /**
@@ -668,7 +675,7 @@ export class BeanFormComponent {
       this.tabletLayout.tablet(),
       ChoiceSheetComponent,
       {
-        title: 'BEAN_DATA_ROAST_NAME_TYPE',
+        title: this.text('BEAN_DATA_ROAST_NAME_TYPE'),
         options: ROAST_TYPES,
         value: this.roastType().value,
       },
@@ -686,7 +693,7 @@ export class BeanFormComponent {
       this.tabletLayout.tablet(),
       ChoiceSheetComponent,
       {
-        title: 'BEAN_DATA_FROZEN_STORAGE_TYPE',
+        title: this.text('BEAN_DATA_FROZEN_STORAGE_TYPE'),
         options: FREEZING_STORAGES,
         value: this.storage().value,
       },

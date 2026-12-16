@@ -339,11 +339,13 @@ export class BeanOriginsComponent {
         this.language(),
         this.t,
       );
+      // Translated as keys: the question and names are texts already.
       const answer = await this.uiAlert.showConfirmWithYesNoTranslation(
         names.join('\n'),
         question,
-        this.text('BEAN_PAGE_ORIGIN_REMOVE'),
-        this.text('CANCEL'),
+        'BEAN_PAGE_ORIGIN_REMOVE',
+        'CANCEL',
+        true,
       );
       if (answer !== 'YES') {
         this.shownMix.set(this.mixValue());

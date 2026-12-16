@@ -141,8 +141,9 @@ describe('BeanOriginsComponent', () => {
     expect(harness.form.ask).toHaveBeenCalledOnceWith(
       'Ethiopia · Guji',
       'Remove 1 origin?',
-      'Remove origin',
-      'Cancel',
+      'BEAN_PAGE_ORIGIN_REMOVE',
+      'CANCEL',
+      true,
     );
     expect(emitted.origins).toEqual([]);
     expect(emitted.mix).toEqual([]);
@@ -257,5 +258,24 @@ describe('BeanOriginsComponent', () => {
       'Origin 1 · Bean certification',
       'Origin 2 · Bean certification',
     ]);
+  });
+
+  it('types into the origin just added, keeping the one before', async () => {
+    const { element, click, render } = await show({
+      origins: [{} as IBeanInformation],
+      mix: 'SINGLE_ORIGIN',
+    });
+    await click('Blend');
+    await click('Add another origin');
+    const country = element.querySelector<HTMLTextAreaElement>(
+      '[id$="-1-country"] textarea',
+    );
+    country.value = 'Eth';
+    country.dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+
+    expect(emitted.origins.at(-1)?.length).toBe(2);
+    expect(emitted.origins.at(-1)?.[1].country).toBe('Eth');
+    expect(element.querySelectorAll('.origin-head').length).toBe(2);
   });
 });

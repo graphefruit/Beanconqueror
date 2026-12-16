@@ -211,7 +211,12 @@ test('Tab and Shift+Tab go round in a popover above a dialog', async ({
     disabled: false,
   });
   await waitUntilOpen(beanName);
-  await beanName.focus();
+  // The page puts the focus on its title as it opens; the name takes it
+  // once that is done.
+  await expect(async () => {
+    await beanName.focus();
+    await expect(beanName).toBeFocused({ timeout: 500 });
+  }).toPass();
 
   // The app's popovers, such as the download menu of a brew's flow profile,
   // need a recorded flow profile; a menu of the same kind stands in for them.
@@ -414,7 +419,7 @@ test('three dialogs stacked at first start are peeled off one by one', async ({
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(beanName).toHaveCount(0);
   await expect(welcome).toHaveCount(0);
-  const unknown = choices.getByRole('radio', { name: 'Unknown' });
+  const unknown = page.getByRole('radio', { name: 'Unknown' });
   await expectFocusStaysOn(unknown, behind(page, 'textbox', /^Name/));
 
   await page.keyboard.press('Escape');

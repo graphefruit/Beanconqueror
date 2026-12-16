@@ -84,6 +84,9 @@ test('a suggestion picked in the second origin of a blend fills that origin', as
   await textField(page, /^Name/).fill('House Blend');
   await chooseBlend(page);
   await page.getByRole('button', { name: 'Add another origin' }).click();
+  await expect(
+    page.getByRole('button', { name: /^Origin 2/, expanded: true }),
+  ).toBeVisible();
 
   // The new origin is open alone.
   const country = suggestionField(page, 'Country');

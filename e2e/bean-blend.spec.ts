@@ -53,6 +53,9 @@ test('origins added to a blend on the bean page are stored with their shares', a
   await suggestionField(page, 'Country').fill('Kenya');
   await beanField(page, /^Percentage/).fill('60');
   await page.getByRole('button', { name: 'Add another origin' }).click();
+  await expect(
+    page.getByRole('button', { name: /^Origin 2/, expanded: true }),
+  ).toBeVisible();
   // The new origin is open alone and takes the share still missing.
   await expect(beanField(page, /^Percentage/)).toHaveValue('40');
   await suggestionField(page, 'Country').fill('Peru');
@@ -98,6 +101,8 @@ test('a blend turned into a single origin bean keeps its first origin once that 
   });
   await expect(question).toContainText('Brazil');
   await question.getByRole('button', { name: 'Remove origin' }).click();
+  // One origin is no list any more.
+  await expect(page.getByRole('button', { name: /^Origin 1/ })).toHaveCount(0);
   await expect(suggestionField(page, 'Country')).toHaveCount(1);
   await expect(suggestionField(page, 'Country')).toHaveValue('Ethiopia');
   await saveBean(page);
