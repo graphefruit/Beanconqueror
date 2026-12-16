@@ -136,7 +136,9 @@ test('the card takes at most six values, a value of the variety with the variety
     .poll(async () => stored(page, 'bean_visible_list_view_parameters'))
     .toMatchObject({ bean_information: true, country: true, cost: false });
   // The form keeps its own choice.
-  expect((await stored(page, 'bean_manage_parameters'))?.cost).toBe(true);
+  expect((await stored(page, 'bean_manage_parameters'))?.bean_information).toBe(
+    false,
+  );
 });
 
 test('the bean card shows only the values chosen for it @date', async ({

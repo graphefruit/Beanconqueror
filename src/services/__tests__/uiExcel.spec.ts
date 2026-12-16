@@ -142,8 +142,6 @@ describe('UIExcel', () => {
 
   function setup(translations: Record<string, string> = {}): void {
     settings = new Settings();
-    // An installation from before the variety was in the form out of the box.
-    settings.bean_manage_parameters.bean_information = false;
     beanStorage = new FakeStorage<Bean>();
     greenBeanStorage = new FakeStorage<GreenBean>();
     brewStorage = new FakeStorage<Brew>();

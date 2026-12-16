@@ -39,11 +39,6 @@ export class BeanManageParameter implements IBeanParameter {
   public openDate: boolean;
   public co2e_kg: boolean;
 
-  /**
-   * The switches of a new installation. Stored settings are laid over them
-   * (Settings.initializeByObject), so a change here reaches new
-   * installations only.
-   */
   constructor() {
     this.name = true;
     this.buyDate = false;
@@ -52,19 +47,19 @@ export class BeanManageParameter implements IBeanParameter {
     this.aromatics = true;
     this.note = true;
     this.roaster = true;
-    this.roast = true;
-    this.roast_range = true;
+    this.roast = false;
+    this.roast_range = false;
     this.weight = true;
     this.cost = true;
     this.attachments = true;
-    this.url = false;
+    this.url = true;
     this.ean_article_number = false;
     this.cupping_points = false;
     this.decaffeinated = true;
     this.bean_roasting_type = true;
     this.rating = true;
 
-    this.bean_information = true;
+    this.bean_information = false;
     this.country = true;
     this.region = true;
     this.farm = true;

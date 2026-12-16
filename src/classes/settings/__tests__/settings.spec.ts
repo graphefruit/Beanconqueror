@@ -55,42 +55,6 @@ describe('Settings', () => {
     expect(settings.wake_lock).toBeFalse();
   });
 
-  describe('fields of the bean form', () => {
-    it('show roast degree, roast type and origin in a new installation, the website not', () => {
-      const form = new Settings().bean_manage_parameters;
-
-      expect(form.roast_range).toBeTrue();
-      expect(form.roast).toBeTrue();
-      expect(form.bean_information).toBeTrue();
-      expect(form.url).toBeFalse();
-      expect(form.certification).toBeFalse();
-      expect(form.purchasing_price).toBeFalse();
-      expect(form.fob_price).toBeFalse();
-    });
-
-    it('stay as stored in an installation from before', () => {
-      const saved = JSON.parse(JSON.stringify(new Settings())) as Settings;
-      Object.assign(saved.bean_manage_parameters, {
-        roast_range: false,
-        roast: false,
-        bean_information: false,
-        url: true,
-      });
-      const settings = new Settings();
-
-      settings.initializeByObject(saved);
-
-      expect(settings.bean_manage_parameters).toEqual(
-        jasmine.objectContaining({
-          roast_range: false,
-          roast: false,
-          bean_information: false,
-          url: true,
-        }),
-      );
-    });
-  });
-
   describe('Bluetooth log', () => {
     function stored(fields: Record<string, unknown>): Settings {
       const saved = JSON.parse(JSON.stringify(new Settings())) as Record<

@@ -123,7 +123,7 @@ describe('FieldsPage', () => {
     // The defaults: the card holds more than six values from before.
     expect(rows(fixture)).toEqual([
       `${de.FIELDS_TEMPLATE} gilt für keine Zubereitung`,
-      `${de.FIELDS_BEANS_FORM} 24 Felder`,
+      `${de.FIELDS_BEANS_FORM} 13 Felder`,
       `${de.FIELDS_BEANS_CARD} 9 Werte`,
     ]);
     const items = element.querySelectorAll<HTMLElement>('ion-item');
@@ -150,7 +150,7 @@ describe('FieldsPage', () => {
     expect(rows(fixture)).toEqual([
       `AeroPress ${en.PREPARATION_DETAIL_FIELDS_TEMPLATE}`,
       `${en.FIELDS_TEMPLATE} applies to AeroPress`,
-      `${en.FIELDS_BEANS_FORM} 24 fields`,
+      `${en.FIELDS_BEANS_FORM} 13 fields`,
       `${en.FIELDS_BEANS_CARD} 9 values`,
     ]);
   });
