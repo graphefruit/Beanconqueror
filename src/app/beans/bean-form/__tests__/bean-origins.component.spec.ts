@@ -307,7 +307,7 @@ describe('BeanOriginsComponent', () => {
     const head = element.querySelectorAll('.origin-head')[1];
     expect(group?.getAttribute('role')).toBe('group');
     expect(group?.getAttribute('aria-labelledby')).toBe(head.id);
-    const actions = [...group!.querySelectorAll('.actions button')];
+    const actions = [...group.querySelectorAll('.actions button')];
     expect(
       actions.map((button) => button.getAttribute('aria-describedby')),
     ).toEqual([head.id, head.id]);
@@ -323,8 +323,8 @@ describe('BeanOriginsComponent', () => {
     );
     expect(country).not.toBeNull();
 
-    country!.value = 'Kenya';
-    country!.dispatchEvent(new Event('input', { bubbles: true }));
+    country.value = 'Kenya';
+    country.dispatchEvent(new Event('input', { bubbles: true }));
     await render();
 
     expect(emitted.origins.at(-1)).toEqual([{ country: 'Kenya' } as never]);

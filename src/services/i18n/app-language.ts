@@ -25,6 +25,5 @@ export type AppText = (key: string, params?: object) => string;
  */
 export function appText(): AppText {
   const translate = inject(TranslateService);
-  return (key, params) =>
-    translate.instant(key, params as Record<string, unknown>) as string;
+  return (key, params) => translate.instant(key, params) as string;
 }

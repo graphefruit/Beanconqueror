@@ -90,27 +90,31 @@ describe('BeanFormSaving', () => {
     await saving.write(true, { name: 'G' }, { note: 'n' });
     await saving.write(true, stored, { note: 'n' });
 
-    expect(beans.add).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ name: 'A', roaster: 'R' }),
-    );
-    expect(beans.saveEdit).toHaveBeenCalledOnceWith('u', { roaster: 'R' });
-    expect(greenBeans.add).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ name: 'G', note: 'n' }),
-    );
-    expect(greenBeans.edit).toHaveBeenCalledOnceWith('u', { note: 'n' });
+    expect(beans.add.calls.allArgs()).toEqual([
+      [jasmine.objectContaining({ name: 'A', roaster: 'R' })],
+    ]);
+    expect(beans.saveEdit.calls.allArgs()).toEqual([['u', { roaster: 'R' }]]);
+    expect(greenBeans.add.calls.allArgs()).toEqual([
+      [jasmine.objectContaining({ name: 'G', note: 'n' })],
+    ]);
+    expect(greenBeans.edit.calls.allArgs()).toEqual([['u', { note: 'n' }]]);
   });
 
   it('says a new bean was added and counts it with its roaster and the fields in use', () => {
     saving.report(false, false, { name: 'Kiambu', roaster: 'Nord' }, false);
 
     expect(toasts).toEqual(['TOAST_BEAN_ADDED_SUCCESSFULLY']);
-    expect(analytics.trackBulkEvents).toHaveBeenCalledOnceWith([
-      { category: 'BEAN', action: 'ADD_FINISH', name: 'Kiambu_Nord' },
-      { category: 'BEAN', action: 'ADD_ROASTER_Nord', name: 'Kiambu' },
-      { category: 'BEAN', action: 'BEAN_PARAMETER_USED', name: 'name' },
-      { category: 'BEAN', action: 'BEAN_PARAMETER_USED', name: 'cost' },
+    expect(analytics.trackBulkEvents.calls.allArgs()).toEqual([
+      [
+        [
+          { category: 'BEAN', action: 'ADD_FINISH', name: 'Kiambu_Nord' },
+          { category: 'BEAN', action: 'ADD_ROASTER_Nord', name: 'Kiambu' },
+          { category: 'BEAN', action: 'BEAN_PARAMETER_USED', name: 'name' },
+          { category: 'BEAN', action: 'BEAN_PARAMETER_USED', name: 'cost' },
+        ],
+      ],
     ]);
-    expect(analytics.trackBulkContentImpressions).toHaveBeenCalledTimes(1);
+    expect(analytics.trackBulkContentImpressions.calls.count()).toBe(1);
   });
 
   it('counts a bean without roaster with a dash, and says nothing where the opener says it', () => {
@@ -134,11 +138,11 @@ describe('BeanFormSaving', () => {
       'TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY',
       'TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY',
     ]);
-    expect(analytics.trackEvent).toHaveBeenCalledWith(
+    expect(analytics.trackEvent.calls.allArgs()).toContain([
       'BEAN',
       'EDIT_ROASTER_Nord',
       'Kiambu',
-    );
+    ]);
   });
 
   it('counts the opening of the page', () => {
