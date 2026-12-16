@@ -602,7 +602,7 @@ export class RoastFormComponent {
   }
 
   private async undoRecord(uuid: string): Promise<void> {
-    let undone: RoastUndo = 'failed';
+    let undone = 'failed' as RoastUndo;
     const kept = await storedOrReported(this.uiAlert, async () => {
       undone = await this.commands.undoRecord(uuid);
       return undone !== 'failed';
