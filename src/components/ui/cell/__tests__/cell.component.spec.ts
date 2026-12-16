@@ -190,7 +190,7 @@ describe('CellComponent', () => {
     const scale = element().querySelector<HTMLButtonElement>('.scale');
 
     expect(scale.getAttribute('aria-label')).toBe('Weight from the scale');
-    expect(scale.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+    expect(scale.querySelector('ion-icon')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
     scale.click();

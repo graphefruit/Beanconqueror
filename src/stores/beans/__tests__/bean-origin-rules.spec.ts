@@ -8,6 +8,7 @@ import {
   originRemoveQuestion,
   originSharesText,
   originSummary,
+  sharesOff,
 } from '../bean-origin-rules';
 
 /** Says the key and its values, as a test reads it. */
@@ -217,5 +218,15 @@ describe('bean origin rules', () => {
         offerBlendText(BEAN_MIX_ENUM.SINGLE_ORIGIN, [two[0]], 'de', t),
       ).toBeUndefined();
     });
+  });
+
+  it('marks the shares of a blend that do not make 100 %', () => {
+    const at = (percentage: number) => ({ percentage });
+    expect(sharesOff('BLEND', [at(60), at(30)])).toBeTrue();
+    expect(sharesOff('BLEND', [at(60), at(50)])).toBeTrue();
+    expect(sharesOff('BLEND', [at(33.3), at(33.3), at(33.4)])).toBeFalse();
+    expect(sharesOff('BLEND', [at(100), at(0)])).toBeFalse();
+    expect(sharesOff('BLEND', [at(0), at(0)])).toBeFalse();
+    expect(sharesOff('SINGLE_ORIGIN', [at(60)])).toBeFalse();
   });
 });

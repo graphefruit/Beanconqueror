@@ -20,14 +20,12 @@ import {
   IonIcon,
   IonToolbar,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   chevronForwardOutline,
   closeOutline,
   flameOutline,
-  timeOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -35,6 +33,7 @@ import moment from 'moment';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
+import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
 import {
   ChoiceOption,
@@ -60,6 +59,7 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIToast } from '../../../services/uiToast';
+import { gramsText } from '../../../stores/beans/bean-page-rules';
 import { weightLoss } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
@@ -91,6 +91,7 @@ import {
   lastRoast,
   lastRoastTexts,
   newRoastDraft,
+  roastDayText,
   RoastDraft,
   roastDraftOf,
   roastedBean,
@@ -141,7 +142,7 @@ const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
 @Component({
   selector: 'app-roast-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   imports: [
     TranslatePipe,
     CellComponent,
@@ -164,8 +165,9 @@ const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
 })
 export class RoastFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** At large text every row stands below its label. */
+  protected readonly large = largeTextOf(() => this.host.nativeElement);
   private readonly modalController = inject(ModalController);
-  private readonly platform = inject(Platform);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly beans = inject(BeanStore);
   private readonly greenBeans = inject(GreenBeanStore);
@@ -249,9 +251,9 @@ export class RoastFormComponent {
   });
   protected readonly saving = this.equipment.saving;
 
-  /** In the browser there is no scale to connect, so the buttons always show. */
-  protected readonly scaleShown = computed(
-    () => !this.platform.is('capacitor') || this.deviceState.scaleConnected(),
+  /** The scale buttons only with a connected scale, as on the bean page. */
+  protected readonly scaleShown = computed(() =>
+    this.deviceState.scaleConnected(),
   );
 
   protected readonly machineName = computed(() => {
@@ -461,7 +463,6 @@ export class RoastFormComponent {
       chevronForwardOutline,
       closeOutline,
       flameOutline,
-      timeOutline,
     });
     // With two scales one is connected for weighing beans when none is.
     inject(ScaleSwitch).forBeans();
@@ -542,7 +543,7 @@ export class RoastFormComponent {
       this.tabletLayout.tablet(),
       ChoiceSheetComponent,
       {
-        title: 'BEAN_DATA_ROAST_NAME_TYPE',
+        title: this.text('BEAN_DATA_ROAST_NAME_TYPE'),
         options: ROAST_TYPES,
         value: this.draft().roast,
       },
@@ -675,39 +676,41 @@ export class RoastFormComponent {
     });
   }
 
-  private recordHead(): string {
+  private recordHead(): string[] {
     const greenBean = this.greenBean();
     const free = this.free();
     if (!greenBean) {
-      return '';
+      return [];
     }
     return [
-      greenBean.name,
-      this.text('ROAST_HEAD_GREEN'),
-      ...(free === null
-        ? []
-        : [this.text('ROAST_HEAD_FREE', { grams: this.grams(free) })]),
-    ].join(' · ');
+      [
+        greenBean.name,
+        this.text('ROAST_HEAD_GREEN'),
+        ...(free === null
+          ? []
+          : [this.text('ROAST_HEAD_FREE', { grams: this.grams(free) })]),
+      ].join(' · '),
+    ];
   }
 
-  private editHead(): string {
+  /** The roasted bean on the first line, the green bean left on the second. */
+  private editHead(): string[] {
     const bean = this.bean();
     const part = this.part();
     const rest = this.rest();
+    const day = roastDayText(bean?.roastingDate ?? '', this.language());
     return [
-      bean?.name ?? '',
-      part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
-      bean?.roastingDate
-        ? this.text('ROAST_HEAD_ROASTED', {
-            date: this.date(bean.roastingDate),
-          })
-        : '',
+      [
+        bean?.name ?? '',
+        part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
+        day ? this.text('ROAST_HEAD_ROASTED', { date: day }) : '',
+      ]
+        .filter((text) => text)
+        .join(' · '),
       rest === null
         ? ''
         : this.text('ROAST_HEAD_LEFT', { grams: this.grams(rest) }),
-    ]
-      .filter((text) => text)
-      .join(' · ');
+    ].filter((text) => text);
   }
 
   /** What was saved, and the green bean left. */
@@ -722,7 +725,7 @@ export class RoastFormComponent {
   }
 
   private grams(grams: number): string {
-    return `${numberText(grams, this.language(), { max: 1 })}${NBSP}g`;
+    return gramsText(grams, this.language());
   }
 
   private date(date: string): string {

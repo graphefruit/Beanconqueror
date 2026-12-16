@@ -53,6 +53,7 @@ let nextId = 0;
           (keydown)="move($event, $index)"
         >
           {{ option.label | translate }}
+          <span class="ring" aria-hidden="true"></span>
         </button>
       }
     </div>

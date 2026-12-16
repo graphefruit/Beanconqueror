@@ -4,7 +4,6 @@
   display: block;
 }
 
-.hint,
 // The sum of the shares as a line of 44, like the rows around it.
 .shares {
   display: flex;
@@ -12,12 +11,21 @@
   min-height: var(--bq-touch-target);
   margin: 0;
   padding: var(--bq-space-1) var(--bq-space-4);
+  @include hairline.from-text-edge;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
+// A line between the parts of the card, from the text edge: below the mix,
+// above "More details"; an open origin of a blend hangs on its own row.
+.origin:not(:first-child, .origin-head + .origin),
+app-more-row {
+  @include hairline.from-text-edge;
+}
+
 .offer {
+  @include hairline.from-text-edge;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -41,8 +49,10 @@
   text-align: start;
   cursor: pointer;
 
+  // A column as wide as "100 %", so the origins start alike.
   .share {
     flex: none;
+    min-width: 5ch;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -70,8 +80,15 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--bq-space-2);
-  padding: var(--bq-space-1) var(--bq-space-4) var(--bq-space-2);
+  gap: 0 var(--bq-space-4);
+  padding: 0 var(--bq-space-4);
+}
+
+// Copy and remove an origin: text buttons in the accent.
+.actions .text-button {
+  padding: 0 calc(var(--bq-space-1) / 2);
+  border: 0;
+  color: var(--bq-text-accent);
 }
 
 .text-button,
@@ -113,4 +130,17 @@
 :is(.origin-head, .text-button, .add):focus-visible {
   outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+// "Keep as a blend" is a text button in the accent; removing stays outlined.
+.offer .text-button {
+  padding: 0 calc(var(--bq-space-1) / 2);
+  border: 0;
+  color: var(--bq-text-accent);
+}
+
+// Shares that do not make 100 % warn.
+.shares.off {
+  color: var(--bq-warn);
+  font-weight: 600;
 }

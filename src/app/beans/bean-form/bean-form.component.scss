@@ -12,8 +12,9 @@
   margin-block-start: calc(var(--bq-space-1) * 1.5);
 }
 
-// A row of 48: a control of 44 and 2 above and below it.
-.row {
+// A row of 48: a control of 44 and 2 above and below it. A row that opens
+// a choice brings its own layout.
+.row:not(.bq-pick) {
   display: block;
   padding: calc(var(--bq-space-1) / 2) var(--bq-space-4);
 }
@@ -55,6 +56,10 @@ app-bean-origins {
     font-weight: 600;
     cursor: pointer;
 
+    ion-icon {
+      color: currentColor;
+    }
+
     &:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: var(--bq-focus-ring-offset);
@@ -70,7 +75,6 @@ app-bean-origins {
   color: var(--bq-text-secondary);
 }
 
-.from,
 .stock {
   display: flex;
   flex-wrap: wrap;
@@ -80,13 +84,11 @@ app-bean-origins {
   padding: var(--bq-space-2) var(--bq-space-4);
 }
 
-.from-label,
 .stock-label {
   flex: 1 1 auto;
   color: var(--bq-text-primary);
 }
 
-.from-name,
 .stock-value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -101,9 +103,19 @@ app-bean-origins {
 
 .more-group {
   margin: 0;
-  padding: var(--bq-space-3) var(--bq-space-4) var(--bq-space-1);
+  padding: calc(var(--bq-space-1) * 2.5) var(--bq-space-4) 0;
   font-size: var(--bq-type-caption);
-  font-weight: 600;
+  font-weight: 400;
   line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+  color: var(--bq-text-placeholder);
+}
+
+// In dark mode the cards stand off the page by an edge, as there is no shadow.
+:host-context(.ion-palette-dark) .group {
+  border-color: var(--bq-border-card);
+}
+
+.stock-value.empty {
+  font-weight: 400;
+  color: var(--bq-text-placeholder);
 }

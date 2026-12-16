@@ -40,6 +40,7 @@ import {
   originRemoveQuestion,
   originSharesText,
   originSummary,
+  sharesOff,
 } from '../../../stores/beans/bean-origin-rules';
 import { storedText } from '../../../stores/beans/bean-page-rules';
 import { positiveDecimal } from '../../../stores/core/number-text';
@@ -171,6 +172,9 @@ export class BeanOriginsComponent {
   );
   protected readonly shares = computed(() =>
     originSharesText(this.mix(), this.origins(), this.language(), this.text),
+  );
+  protected readonly sharesOff = computed(() =>
+    sharesOff(this.mix(), this.origins()),
   );
   protected readonly withMix = computed(
     () => !this.green() && ['all', 'mix'].includes(this.part()),

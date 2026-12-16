@@ -12,6 +12,7 @@ import {
   lastRoast,
   lastRoastTexts,
   newRoastDraft,
+  roastDayText,
   RoastDraft,
   roastDraftOf,
   roastedBean,
@@ -356,5 +357,12 @@ describe('the roasted bean of a recorded roast', () => {
       key: 'YES',
     });
     expect(copiedCount(empty)).toBe(2);
+  });
+
+  it('names the day of a roast without its year, as the language writes it', () => {
+    expect(roastDayText('2026-12-10T09:00:00.000Z', 'de')).toBe('10.12.');
+    expect(roastDayText('2026-12-10T09:00:00.000Z', 'en')).toBe('12/10');
+    expect(roastDayText('', 'de')).toBe('');
+    expect(roastDayText('x', 'de')).toBe('');
   });
 });

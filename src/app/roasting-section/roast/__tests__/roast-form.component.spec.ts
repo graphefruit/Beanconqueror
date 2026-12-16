@@ -546,8 +546,22 @@ describe('RoastFormComponent', () => {
         element().querySelector('#roast-form-date')?.textContent?.trim(),
       ).toBe('15.12.2026');
 
+      TestBed.inject(TranslateService).setTranslation(
+        'en',
+        { BEAN_DATA_ROAST_NAME_TYPE: 'Roast style' },
+        true,
+      );
+      TestBed.inject(TranslateService).use('en');
       sheet = { data: 'CUSTOM_ROAST', role: 'choose' };
       await click('#roast-form-type');
+      // The sheet gets its title translated, as it shows it as it is.
+      expect(
+        (
+          created.calls.mostRecent().args[0] as {
+            componentProps: { title: string };
+          }
+        ).componentProps.title,
+      ).toBe('Roast style');
       expect(
         element().querySelector('#roast-form-type')?.textContent,
       ).toContain('ROAST_TYPE_CUSTOM_ROAST');
@@ -579,9 +593,14 @@ describe('RoastFormComponent', () => {
       await open({ beanUuid: 'roasted' }, [fullBean('roasted')]);
 
       expect(text()).toContain('ROAST_FORM_EDIT');
-      expect(text()).toContain(
-        'Kenya Kiambu · ROAST_HEAD_ROASTED · ROAST_HEAD_LEFT',
+      // The green bean left on a line of its own.
+      const lines = [...element().querySelectorAll('.head-text > span')].map(
+        (line) => line.textContent,
       );
+      expect(lines).toEqual([
+        'Kenya Kiambu · ROAST_HEAD_ROASTED',
+        'ROAST_HEAD_LEFT',
+      ]);
       expect(
         element().querySelector('#roast-form-machine')?.textContent,
       ).toContain('Kaffelogic Nano 7');
@@ -716,7 +735,8 @@ describe('RoastFormComponent', () => {
 
       expect(text()).toContain('ROAST_HEAD_PART');
       expect(text()).toContain('ROAST_FOR_ALL_PARTS_OTHER');
-      expect(noteOf('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT')).toBe(
+      // A row of its own below the green bean weight.
+      expect(element().querySelector('p.note')?.textContent).toBe(
         'ROAST_PORTION_GREEN',
       );
     });

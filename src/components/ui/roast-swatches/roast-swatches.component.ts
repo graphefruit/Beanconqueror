@@ -29,19 +29,9 @@ let nextId = 0;
   imports: [TranslatePipe],
   styleUrl: './roast-swatches.component.scss',
   template: `
-    <span class="head" [id]="headId"
-      >{{ label() | translate }}&ngsp;<span class="value"
-        ><span aria-hidden="true">·&ngsp;</span>
-        @if (valueText()) {
-          {{ 'A11Y.RANGE_VALUE_OF_MAX' | translate: headValue() }}
-        } @else {
-          <span aria-hidden="true">–</span
-          ><span class="visually-hidden">{{
-            'A11Y.CELL_EMPTY' | translate
-          }}</span>
-        }
-      </span></span
-    >
+    <!-- "· 2,5 von 5" stays with the label: no space to break at before it. -->
+    <!-- prettier-ignore -->
+    <span class="head" [id]="headId">{{ label() | translate }}<span class="value">&nbsp;<span aria-hidden="true">·&nbsp;</span>@if (valueText()) {<span>{{ 'A11Y.RANGE_VALUE_OF_MAX' | translate: headValue() }}</span>} @else {<span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span>}</span></span>
     <div
       class="fields"
       role="radiogroup"

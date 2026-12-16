@@ -113,10 +113,10 @@ describe('bean page rules', () => {
       });
     });
 
-    it('names only the roasts without a weight, and no warning', () => {
+    it('names the roasts without a weight, and why nothing is consumed or warned', () => {
       expect(greenBeanStock(null, { count: 2, used: 240 }, 'en', t)).toEqual({
         value: '',
-        note: 'BEAN_PAGE_ROASTS_OTHER {"count":2}',
+        note: 'BEAN_PAGE_ROASTS_OTHER {"count":2} · BEAN_PAGE_STOCK_NO_WEIGHT',
       });
     });
   });
@@ -166,6 +166,7 @@ describe('bean page rules', () => {
         label: 'ROASTING_SECTION.BEAN.ROASTER_MACHINE',
         value: 'Kaffelogic Nano 7',
         unit: '',
+        words: true,
       },
       {
         label: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',

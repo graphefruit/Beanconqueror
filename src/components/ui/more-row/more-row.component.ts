@@ -24,15 +24,9 @@ import { TranslatePipe } from '@ngx-translate/core';
       [attr.aria-controls]="controls() || null"
       (click)="expanded.set(!expanded())"
     >
-      <span class="text"
-        >{{ label() | translate }}
-        @if (summary() || count() > 0) {
-          &ngsp;<span class="count"
-            ><span aria-hidden="true">·&ngsp;</span
-            >{{ summary() || count() }}</span
-          >
-        }
-      </span>
+      <!-- No space to break at between the label and "· 4". -->
+      <!-- prettier-ignore -->
+      <span class="text">{{ label() | translate }}@if (summary() || count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ summary() || count() }}</span>}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         @if (expanded()) {
           <path d="M6 15l6-6 6 6" />
@@ -69,16 +63,17 @@ import { TranslatePipe } from '@ngx-translate/core';
       border-radius: var(--bq-radius-tile);
     }
 
+    /* Words break between each other only; "· 4" stays with its word. */
     .text {
       flex: 1 1 auto;
       min-width: 0;
+      hyphens: manual;
       overflow-wrap: break-word;
     }
 
     .count {
       color: var(--bq-text-secondary);
       font-weight: 400;
-      white-space: nowrap;
     }
 
     svg {

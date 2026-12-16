@@ -25,7 +25,17 @@
   max-width: 100%;
 }
 
-// At large text the value stands below its label, at its edge.
+// At large text, or where asked, the value stands below its label, at its
+// edge, and may take the width of the row (a segment as rows of choices).
 .stacked .amount-label {
   flex-basis: 100%;
+}
+
+.stacked .amount-in {
+  flex: 1 1 100%;
+}
+
+// A word about the value, e.g. "not given", quiet after the label.
+.note {
+  color: var(--bq-text-placeholder);
 }

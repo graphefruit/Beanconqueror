@@ -55,18 +55,59 @@ button {
   font-weight: 600;
 }
 
-// Below each other, as rows of a choice sheet: the full width, words wrap.
+// Where the options do not fit side by side, and always at large text:
+// rows of a choice sheet, the text at the start and a radio ring at the end.
+:host(:has(.stacked)) {
+  flex: 1 1 100%;
+}
+
+.ring {
+  display: none;
+}
+
 .stacked {
   display: flex;
   flex-direction: column;
-  border-radius: var(--bq-radius-tile);
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  border-radius: 0;
+  background: none;
 
-  button {
+  button,
+  [aria-checked='true'] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bq-space-3);
     min-height: var(--bq-touch-target);
-    border-radius: calc(var(--bq-radius-tile) - var(--bq-space-1));
+    padding: 0;
+    border-radius: var(--bq-radius-tile);
+    background: none;
+    box-shadow: none;
+    color: var(--bq-text-primary);
+    font-weight: 400;
     text-align: start;
     white-space: normal;
     overflow-wrap: break-word;
+  }
+
+  .ring {
+    display: block;
+    flex: none;
+    width: var(--bq-control-size);
+    height: var(--bq-control-size);
+    border: var(--bq-control-border-width) solid var(--bq-control-border);
+    border-radius: 50%;
+  }
+
+  [aria-checked='true'] .ring {
+    border-color: var(--bq-text-primary);
+    background: radial-gradient(
+      circle,
+      var(--bq-text-primary) 45%,
+      transparent 50%
+    );
   }
 }
 

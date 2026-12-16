@@ -1,16 +1,14 @@
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   input,
-  signal,
   viewChild,
 } from '@angular/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { largeText } from '../cell-grid/cell-grid-layout';
+import { largeTextOf } from '../cell-grid/large-text';
 
 let nextId = 0;
 
@@ -27,8 +25,9 @@ let nextId = 0;
   imports: [TranslatePipe],
   styleUrl: './field-row.component.scss',
   template: `
-    <div #row class="amount" [class.stacked]="stacked()">
-      <span class="amount-label" [id]="labelId">{{ label() | translate }}</span>
+    <div #row class="amount" [class.stacked]="above() || stacked()">
+      <!-- prettier-ignore -->
+      <span class="amount-label"><span [id]="labelId">{{ label() | translate }}</span>@if (note()) {<span class="note">&nbsp;·&nbsp;{{ note() | translate }}</span>}</span>
       <span class="amount-in"><ng-content /></span>
     </div>
   `,
@@ -36,29 +35,15 @@ let nextId = 0;
 export class FieldRowComponent {
   /** Translation key of the label. */
   public readonly label = input.required<string>();
+  /** Translation key of a quiet word after the label, e.g. "not given". */
+  public readonly note = input('');
+  /** The label above the control at every text size. */
+  public readonly above = input(false);
 
   /** The id of the label, for the `aria-labelledby` of the control. */
   public readonly labelId = `bq-field-row-${nextId++}`;
 
-  protected readonly stacked = signal(false);
-
   private readonly row = viewChild.required<ElementRef<HTMLElement>>('row');
-
-  public constructor() {
-    // The text size changes the size of the row, so it is measured there.
-    afterRenderEffect((onCleanup) => {
-      const row = this.row().nativeElement;
-      const measure = () =>
-        this.stacked.set(
-          largeText(
-            window.innerWidth,
-            parseFloat(getComputedStyle(row).fontSize),
-          ),
-        );
-      measure();
-      const resize = new ResizeObserver(measure);
-      resize.observe(row);
-      onCleanup(() => resize.disconnect());
-    });
-  }
+  // The text size changes the size of the row, so it is measured there.
+  protected readonly stacked = largeTextOf(() => this.row().nativeElement);
 }

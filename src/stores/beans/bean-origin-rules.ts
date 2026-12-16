@@ -76,6 +76,18 @@ function share(origin: Origin): number {
   return positiveDecimal(origin?.percentage);
 }
 
+/** Whether the shares of a blend, once one is given, do not make 100 %. */
+export function sharesOff(
+  mix: string | undefined,
+  origins: readonly Origin[],
+): boolean {
+  if (!isBlendMix(mix) || !origins.some((origin) => share(origin) > 0)) {
+    return false;
+  }
+  const sum = origins.reduce((total, origin) => total + share(origin), 0);
+  return Math.round((100 - sum) * 10) / 10 !== 0;
+}
+
 /**
  * The sum of the shares of a blend, "Shares 90 % · 10 % missing", "Shares
  * 100 % · 2 without share"; undefined before the first share, and for any

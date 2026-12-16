@@ -6,16 +6,20 @@
       </ion-button>
     </ion-buttons>
     <!-- Not ion-title: the title grows with the text and may wrap. -->
-    <div class="bq-form-title">
+    <div class="bq-form-title centred">
       <span role="heading" aria-level="1">{{ (editing() ? 'ROAST_FORM_EDIT' : 'ROAST_FORM_RECORD') | translate }}</span>
     </div>
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  @if (head()) {
+  @if (head().length > 0) {
     <p class="head-line">
       <ion-icon name="flame-outline" aria-hidden="true" />
-      <span>{{ head() }}</span>
+      <span class="head-text">
+        @for (line of head(); track $index) {
+          <span>{{ line }}</span>
+        }
+      </span>
     </p>
   }
 
@@ -24,10 +28,10 @@
 
   <h2 class="bq-form-group-title" id="roast-form-setup">{{ 'ROAST_GROUP_SETUP' | translate }}</h2>
   <section class="bq-card roast-card" aria-labelledby="roast-form-setup">
-    <button type="button" class="pick" id="roast-form-machine" aria-haspopup="dialog" (click)="chooseMachine()">
-      <span class="pick-text">
-        <span class="pick-label">{{ 'ROASTING_SECTION.BEAN.ROASTER_MACHINE' | translate }}</span>
-        <span class="pick-value">{{ machineName() || '–' }}</span>
+    <button type="button" class="bq-pick" id="roast-form-machine" aria-haspopup="dialog" (click)="chooseMachine()">
+      <span class="bq-pick-text">
+        <span class="bq-pick-label">{{ 'ROASTING_SECTION.BEAN.ROASTER_MACHINE' | translate }}</span>
+        <span class="bq-pick-value" [class.empty]="!machineName()">{{ machineName() || '–' }}</span>
       </span>
       <ion-icon name="chevron-forward-outline" aria-hidden="true" />
     </button>
@@ -40,13 +44,13 @@
         [beside]="true"
         [value]="draft().green_bean_weight"
         [scaleLabel]="scaleShown() ? 'A11Y.SET_GREEN_BEAN_WEIGHT_FROM_SCALE' : ''"
-        [source]="greenSource() || portionLine()"
+        [source]="greenSource()"
         [error]="stockWarning()"
         (valueChange)="set('green_bean_weight', $event)"
         (scalePressed)="weigh('green_bean_weight')"
       />
     </app-cell-grid>
-    @if (stockWarning() && portionLine()) {
+    @if (portionLine()) {
       <p class="note">{{ portionLine() }}</p>
     }
     @if (!editing()) {
@@ -61,7 +65,7 @@
           {{ dateText() }}
         </button>
       </app-field-row>
-      <app-field-row label="BEAN_DATA_ROASTING_TYPE">
+      <app-field-row label="BEAN_DATA_ROASTING_TYPE" [above]="true">
         <app-segment
           label="BEAN_DATA_ROASTING_TYPE"
           [options]="categories"
@@ -153,10 +157,13 @@
     </app-cell-grid>
     @if (lastLine()) {
       <button type="button" class="add-row" (click)="takeLast()">
-        <ion-icon name="time-outline" aria-hidden="true" />
-        <span class="pick-text">
+        <!-- A clock with an arrow back: the last roast. -->
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 7.5V12l3 2" />
+        </svg>
+        <span class="bq-pick-text">
           <span>{{ 'ROAST_LAST' | translate }}</span>
-          <span class="pick-note">{{ lastLine() }}</span>
+          <span class="bq-pick-note">{{ lastLine() }}</span>
         </span>
       </button>
     }
@@ -186,9 +193,17 @@
         [valueText]="degreeText()"
         (valueChange)="setDegree($event)"
       />
-      <button type="button" class="pick row" id="roast-form-type" aria-haspopup="dialog" (click)="chooseRoastType()">
-        <span class="row-label">{{ 'BEAN_DATA_ROAST_NAME_TYPE' | translate }}</span>
-        <span class="row-value" [class.empty]="!roastTypeLabel()">{{ roastTypeLabel() ? (roastTypeLabel() | translate) : '–' }}</span>
+      <button type="button" class="bq-pick row" id="roast-form-type" aria-haspopup="dialog" (click)="chooseRoastType()">
+        <span class="bq-pick-line">
+          <span class="bq-pick-name">{{ 'BEAN_DATA_ROAST_NAME_TYPE' | translate }}</span>
+          @if (roastTypeLabel()) {
+            <span class="bq-pick-shown">{{ roastTypeLabel() | translate }}</span>
+          } @else {
+            <span class="bq-pick-shown empty"
+              ><span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span></span
+            >
+          }
+        </span>
         <ion-icon name="chevron-forward-outline" aria-hidden="true" />
       </button>
       <app-cell-grid>
@@ -208,10 +223,10 @@
 
   @if (!editing()) {
     <section class="bq-card roast-card copy" [attr.aria-label]="'ROAST_BECOMES' | translate">
-      <button type="button" class="pick" id="roast-form-copy" aria-haspopup="dialog" (click)="showCopyList()">
-        <span class="pick-text">
-          <span class="pick-value">{{ 'ROAST_BECOMES' | translate }}</span>
-          <span class="pick-note">{{ copyLine() }}</span>
+      <button type="button" class="bq-pick" id="roast-form-copy" aria-haspopup="dialog" (click)="showCopyList()">
+        <span class="bq-pick-text">
+          <span class="bq-pick-value">{{ 'ROAST_BECOMES' | translate }}</span>
+          <span class="bq-pick-note">{{ copyLine() }}</span>
         </span>
         <ion-icon name="chevron-forward-outline" aria-hidden="true" />
       </button>

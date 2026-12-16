@@ -11,6 +11,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
@@ -32,6 +34,7 @@ let nextId = 0;
   selector: 'app-cell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    IonIcon,
     TranslatePipe,
     NgTemplateOutlet,
     RecognisedMarkComponent,
@@ -112,9 +115,7 @@ let nextId = 0;
             [attr.aria-label]="scaleLabel() | translate"
             (click)="scalePressed.emit()"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M4 18h16M6 18l2-9h8l2 9M12 9V6M9 6h6" />
-            </svg>
+            <ion-icon name="beanconqueror-scale-outline" aria-hidden="true" />
           </button>
         }
       </span>

@@ -50,8 +50,11 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
     </div>
   `,
   styles: `
+    /* The stars grow with the text; the first and the last star line up
+       with the text edge, the target reaching over it. */
     :host {
       display: inline-flex;
+      margin-inline: calc(-1 * var(--bq-space-2));
     }
 
     .stars {
@@ -62,13 +65,15 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
     button {
       display: grid;
       place-items: center;
-      width: var(--bq-touch-target);
-      height: var(--bq-touch-target);
+      width: max(var(--bq-touch-target), calc(0.6em + 34px));
+      height: max(var(--bq-touch-target), calc(0.6em + 34px));
       padding: 0;
       border: 0;
       border-radius: var(--bq-radius-pill);
       background: none;
       color: var(--bq-border-strong);
+      /* A button keeps the browser's small text unless told: the stars grow with the row. */
+      font: inherit;
       cursor: pointer;
     }
 
@@ -82,8 +87,8 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
     }
 
     svg {
-      width: 1.75em;
-      height: 1.75em;
+      width: calc(0.6em + 18px);
+      height: calc(0.6em + 18px);
       fill: none;
       stroke: currentColor;
       stroke-width: 1.6;

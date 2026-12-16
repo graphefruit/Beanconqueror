@@ -548,16 +548,16 @@ describe('BeanFormComponent', () => {
       const row = () =>
         element.querySelector<HTMLButtonElement>('#bean-form-roast');
 
-      expect(row()?.textContent).toContain('–');
-      expect(row()?.getAttribute('aria-label')).toMatch(
-        /, A11Y\.CELL_EMPTY$|, empty$/,
-      );
+      expect(
+        row()?.querySelector('.bq-pick-shown.empty')?.textContent,
+      ).toContain('–');
+      expect(row()?.querySelector('.visually-hidden')).not.toBeNull();
 
       row()?.click();
       await new Promise((resolve) => setTimeout(resolve));
       await render();
-      expect(row()?.textContent).not.toContain('–');
-      expect(row()?.getAttribute('aria-label')).not.toMatch(/empty$/i);
+      expect(row()?.querySelector('.bq-pick-shown.empty')).toBeNull();
+      expect(row()?.querySelector('.bq-pick-shown')?.textContent).not.toBe('');
     });
 
     it('chooses the storage of a frozen bean in a sheet', async () => {

@@ -165,7 +165,7 @@ describe('BeanOriginsComponent', () => {
     });
 
     expect(element.textContent).toContain('2 origins – keep as a blend?');
-    expect(element.textContent).toContain('Not given');
+    expect(element.textContent).toContain('not given');
     expect(element.querySelectorAll('.origin-head').length).toBe(2);
     await click('Keep as a blend');
 

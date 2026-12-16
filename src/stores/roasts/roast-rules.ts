@@ -2,7 +2,11 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanRoastInformation } from '../../interfaces/bean/iBeanRoastInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { cellNumberText } from '../beans/bean-form-layout-rules';
-import { positiveDecimal, typedNumberText } from '../core/number-text';
+import {
+  languageTag,
+  positiveDecimal,
+  typedNumberText,
+} from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import {
   parseRoastTime,
@@ -484,4 +488,20 @@ export function copyList(
 /** How many values of the copy list the roasted bean gets. */
 export function copiedCount(rows: readonly CopyRow[]): number {
   return rows.filter((row) => row.key || row.text).length;
+}
+
+/** The day of a roast as its mask names it, "10.12." in German, "12/10" in English; '' for none. */
+export function roastDayText(date: string, language: string): string {
+  const at = Date.parse(date);
+  if (!date || Number.isNaN(at)) {
+    return '';
+  }
+  try {
+    return new Intl.DateTimeFormat(languageTag(language), {
+      day: '2-digit',
+      month: '2-digit',
+    }).format(at);
+  } catch {
+    return '';
+  }
 }

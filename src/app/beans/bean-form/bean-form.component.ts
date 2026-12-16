@@ -25,6 +25,7 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  chevronForwardOutline,
   closeOutline,
   documentTextOutline,
   qrCodeOutline,
@@ -37,8 +38,8 @@ import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
+import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
-import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
   ChoiceOption,
   ChoiceSheetComponent,
@@ -203,7 +204,7 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
 @Component({
   selector: 'app-bean-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   providers: [OriginSuggestions],
   imports: [
     TranslatePipe,
@@ -212,7 +213,6 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
     BeanOriginsComponent,
     CellComponent,
     CellGridComponent,
-    ChoiceRowComponent,
     FieldRowComponent,
     MoreRowComponent,
     PhotoAddComponent,
@@ -235,6 +235,8 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
 })
 export class BeanFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** At large text every row stands below its label (as the field rows do). */
+  protected readonly large = largeTextOf(() => this.host.nativeElement);
   private readonly injector = inject(Injector);
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
@@ -538,26 +540,23 @@ export class BeanFormComponent {
     const degree = positiveDecimal(this.draft().roast_range);
     return degree > 0 ? typedNumberText(degree, this.language()) : '';
   });
-  /** An unknown roast type shows "–" like any empty value, and is said "empty". */
+  /** An unknown roast type shows "–" like any empty value ('' here). */
   protected readonly roastType = computed(() => {
     const roast = (this.draft().roast as string | undefined) ?? 'UNKNOWN';
     const known = roast in ROASTS_ENUM && roast !== 'UNKNOWN';
     return {
       value: roast,
-      label: known ? this.text(`ROAST_TYPE_${roast}`) : '–',
-      said: known
-        ? ''
-        : `${this.text('BEAN_DATA_ROAST_NAME_TYPE')}, ${this.text('A11Y.CELL_EMPTY')}`,
+      label: known ? this.text(`ROAST_TYPE_${roast}`) : '',
     };
   });
   protected readonly storage = computed(() => {
     const storage =
       (this.draft().frozenStorageType as string | undefined) ?? 'UNKNOWN';
+    const known =
+      storage in BEAN_FREEZING_STORAGE_ENUM && storage !== 'UNKNOWN';
     return {
       value: storage,
-      label: this.text(
-        `BEAN_FREEZING_STORAGE_TYPE_${storage in BEAN_FREEZING_STORAGE_ENUM ? storage : 'UNKNOWN'}`,
-      ),
+      label: known ? this.text(`BEAN_FREEZING_STORAGE_TYPE_${storage}`) : '',
     };
   });
   protected readonly rating = computed(() => {
@@ -637,7 +636,12 @@ export class BeanFormComponent {
   });
 
   public constructor() {
-    addIcons({ closeOutline, qrCodeOutline, documentTextOutline });
+    addIcons({
+      closeOutline,
+      qrCodeOutline,
+      documentTextOutline,
+      chevronForwardOutline,
+    });
     // With two scales one is connected for weighing beans when none is.
     inject(ScaleSwitch).forBeans();
   }

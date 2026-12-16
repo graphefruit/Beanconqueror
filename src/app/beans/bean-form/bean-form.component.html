@@ -6,7 +6,7 @@
       </ion-button>
     </ion-buttons>
     <!-- Not ion-title: the title grows with the text and may wrap. -->
-    <div class="bq-form-title">
+    <div class="bq-form-title centred">
       <span id="bean-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
     </div>
   </ion-toolbar>
@@ -33,7 +33,7 @@
     @if (stock(); as stock) {
       <div class="stock">
         <span class="stock-label">{{ 'BEAN_PAGE_STOCK' | translate }}</span>
-        <span class="stock-value">{{ stock.value || '–' }}</span>
+        <span class="stock-value" [class.empty]="!stock.value">{{ stock.value || '–' }}</span>
         <span class="stock-note">{{ stock.note }}</span>
       </div>
     }
@@ -44,17 +44,19 @@
     <div class="bq-card group">
       @if (roast(); as roast) {
         @if (roast.greenBean) {
-          <app-choice-row
-            class="row"
-            controlId="bean-form-from"
-            [label]="'BEAN_PAGE_SELF_ROASTED_FROM' | translate"
-            [valueLabel]="roast.from"
-            (opened)="openGreenBean()"
-          />
+          <button type="button" class="bq-pick" id="bean-form-from" (click)="openGreenBean()">
+            <span class="bq-pick-text">
+              <span class="bq-pick-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>
+              <span class="bq-pick-value">{{ roast.from }}</span>
+            </span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          </button>
         } @else {
-          <div class="from">
-            <span class="from-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>
-            <span class="from-name">–</span>
+          <div class="bq-pick">
+            <span class="bq-pick-text">
+              <span class="bq-pick-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>
+              <span class="bq-pick-value empty">–</span>
+            </span>
           </div>
         }
       }
@@ -62,11 +64,14 @@
       @if (roast(); as roast) {
         <app-cell-grid>
           @for (value of roast.values; track value.label) {
-            <app-cell [label]="value.label" [value]="value.value" [unit]="value.unit" [readonly]="true" />
+            <app-cell [label]="value.label" [value]="value.value" [unit]="value.unit" [kind]="value.words ? 'text' : 'decimal'" [readonly]="true" />
           }
         </app-cell-grid>
         @if (editing()) {
-          <app-choice-row class="row" controlId="bean-form-roast-edit" [label]="'BEAN_PAGE_ROAST_EDIT' | translate" valueLabel="" (opened)="editRoast()" />
+          <button type="button" class="bq-pick row bq-pick-action" id="bean-form-roast-edit" (click)="editRoast()">
+            <span class="bq-pick-line">{{ 'BEAN_PAGE_ROAST_EDIT' | translate }}</span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          </button>
         }
       }
     </div>
@@ -201,7 +206,7 @@
 <ng-template #fieldRow let-key>
   @switch (key) {
     @case ('bean_roasting_type') {
-      <app-field-row id="bean-form-bean_roasting_type" label="BEAN_DATA_ROASTING_TYPE">
+      <app-field-row id="bean-form-bean_roasting_type" label="BEAN_DATA_ROASTING_TYPE" [above]="true">
         <app-segment
           label="BEAN_DATA_ROASTING_TYPE"
           [options]="roastingTypes"
@@ -215,31 +220,22 @@
       <app-roast-swatches id="bean-form-roast_range" label="BEAN_DATA_ROAST_NAME" [value]="draft().roast_range ?? 0" [valueText]="degreeText()" (valueChange)="set('roast_range', $event)" />
     }
     @case ('roast') {
-      <app-choice-row
-        class="row"
-        controlId="bean-form-roast"
-        [label]="'BEAN_DATA_ROAST_NAME_TYPE' | translate"
-        [valueLabel]="roastType().label"
-        [said]="roastType().said"
-        (opened)="chooseRoastType()"
+      <ng-container
+        *ngTemplateOutlet="pickRow; context: { id: 'bean-form-roast', label: 'BEAN_DATA_ROAST_NAME_TYPE', shown: roastType().label, choose: 'roast' }"
       />
     }
     @case ('frozenStorageType') {
-      <app-choice-row
-        class="row"
-        controlId="bean-form-frozenStorageType"
-        [label]="'BEAN_DATA_FROZEN_STORAGE_TYPE' | translate"
-        [valueLabel]="storage().label"
-        (opened)="chooseStorage()"
+      <ng-container
+        *ngTemplateOutlet="pickRow; context: { id: 'bean-form-frozenStorageType', label: 'BEAN_DATA_FROZEN_STORAGE_TYPE', shown: storage().label, choose: 'storage' }"
       />
     }
     @case ('decaffeinated') {
-      <ion-toggle id="bean-form-decaffeinated" class="row toggle" justify="space-between" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
+      <ion-toggle id="bean-form-decaffeinated" class="row toggle bq-form-toggle" justify="space-between" [labelPlacement]="large() ? 'stacked' : 'start'" [attr.alignment]="large() ? 'start' : 'center'" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
         'BEAN_DATA_DECAFFEINATED' | translate
       }}</ion-toggle>
     }
     @case ('finished') {
-      <ion-toggle id="bean-form-finished" class="row toggle" justify="space-between" [checked]="!!draft().finished" (ionChange)="set('finished', $event.detail.checked)">{{
+      <ion-toggle id="bean-form-finished" class="row toggle bq-form-toggle" justify="space-between" [labelPlacement]="large() ? 'stacked' : 'start'" [attr.alignment]="large() ? 'start' : 'center'" [checked]="!!draft().finished" (ionChange)="set('finished', $event.detail.checked)">{{
         'FINISHED' | translate
       }}</ion-toggle>
     }
@@ -275,4 +271,21 @@
       />
     }
   }
+</ng-template>
+
+<!-- A row that opens a choice: its name, the chosen value or "–", and ›. -->
+<ng-template #pickRow let-id="id" let-label="label" let-shown="shown" let-choose="choose">
+  <button type="button" class="bq-pick row" aria-haspopup="dialog" [id]="id" (click)="choose === 'roast' ? chooseRoastType() : chooseStorage()">
+    <span class="bq-pick-line">
+      <span class="bq-pick-name">{{ label | translate }}</span>
+      @if (shown) {
+        <span class="bq-pick-shown">{{ shown }}</span>
+      } @else {
+        <span class="bq-pick-shown empty"
+          ><span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span></span
+        >
+      }
+    </span>
+    <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+  </button>
 </ng-template>

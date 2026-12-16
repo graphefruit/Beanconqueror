@@ -142,7 +142,7 @@ export function gramsText(grams: number, language: string): string {
 export interface GreenBeanStock {
   /** "2 400 g", or '' without a weight. */
   readonly value: string;
-  /** "600 g consumed · 5 roasts", or only the roasts without a weight. */
+  /** "600 g consumed · 5 roasts"; without a weight the roasts and why nothing is counted. */
   readonly note: string;
 }
 
@@ -162,7 +162,7 @@ export function greenBeanStock(
     count: use.count,
   });
   if (total === 0) {
-    return { value: '', note: roasts };
+    return { value: '', note: `${roasts} · ${t('BEAN_PAGE_STOCK_NO_WEIGHT')}` };
   }
   const used = t('BEAN_PAGE_CONSUMED', {
     weight: gramsText(use.used, language),
@@ -208,6 +208,8 @@ export interface RoastValue {
   readonly label: string;
   readonly value: string;
   readonly unit: string;
+  /** A name, shown as words, not as a number. */
+  readonly words?: boolean;
 }
 
 /**
@@ -237,6 +239,7 @@ export function roastValues(
       label: 'ROASTING_SECTION.BEAN.ROASTER_MACHINE',
       value: machineName,
       unit: '',
+      words: true,
     },
     {
       label: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',

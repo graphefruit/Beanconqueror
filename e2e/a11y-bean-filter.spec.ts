@@ -16,7 +16,7 @@ test('a screen reader stops once on each field of the bean filter', async ({
     'Roast type',
     'Roaster',
     'Roast date',
-    'Degree of Roast',
+    'Degree of roast',
     'Rating',
   ];
   await expect
@@ -68,7 +68,7 @@ test('the ranges of the bean filter say what they set', async ({ page }) => {
   ).toBeVisible();
   // Ionic slots the fields into the dialog: the page is their scope.
   const filter = page;
-  for (const label of ['Degree of Roast', 'Rating']) {
+  for (const label of ['Degree of roast', 'Rating']) {
     await expect(
       filter.getByRole('slider', { name: `${label}, from` }),
     ).toHaveAttribute('aria-valuetext', /^[\d.,]+$/);

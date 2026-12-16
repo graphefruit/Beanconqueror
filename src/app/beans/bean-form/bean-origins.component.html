@@ -1,5 +1,5 @@
 @if (withMix()) {
-  <app-field-row [id]="uid + '-mix'" label="BEAN_DATA_MIX">
+  <app-field-row [id]="uid + '-mix'" label="BEAN_DATA_MIX" [note]="mixUnknown() ? 'BEAN_PAGE_MIX_UNKNOWN' : ''">
     <app-segment
       label="BEAN_DATA_MIX"
       [options]="mixOptions"
@@ -7,9 +7,6 @@
       (valueChange)="chooseMix($event)"
     />
   </app-field-row>
-  @if (mixUnknown()) {
-    <p class="hint">{{ 'BEAN_PAGE_MIX_UNKNOWN' | translate }}</p>
-  }
 }
 @if (withOrigins()) {
   @if (offerBlend(); as offer) {
@@ -102,9 +99,6 @@
               [attr.aria-describedby]="origin.id + '-head'"
               (click)="remove(origin.index)"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M5 7h14M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" />
-              </svg>
               {{ 'BEAN_PAGE_ORIGIN_REMOVE' | translate }}
             </button>
           </div>
@@ -113,7 +107,7 @@
     }
   }
   @if (shares(); as shares) {
-    <p class="shares" role="status">{{ shares }}</p>
+    <p class="shares" role="status" [class.off]="sharesOff()">{{ shares }}</p>
   }
   @if (blend()) {
     <button type="button" class="add" [id]="uid + '-add'" (click)="add()">
