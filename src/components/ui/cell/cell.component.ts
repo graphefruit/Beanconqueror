@@ -130,6 +130,9 @@ let nextId = 0;
       @if (unitShown() && unitSaid()) {
         <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
       }
+      @if (labelSaid()) {
+        <span class="visually-hidden" [id]="saidId">{{ labelSaid() }}</span>
+      }
     }
   `,
 })
@@ -142,6 +145,8 @@ export class CellComponent {
   public readonly kind = input<'decimal' | 'numeric' | 'text'>('decimal');
   /** Shown after a value, e.g. "g". */
   public readonly unit = input('');
+  /** Words a screen reader adds to the label, e.g. "in minutes and seconds". */
+  public readonly labelSaid = input('');
   /** The unit as a screen reader says it, e.g. "grams"; the unit itself by default. */
   public readonly unitSaid = input('');
   /** Translation key of the name of the scale button; none without. */
@@ -176,6 +181,7 @@ export class CellComponent {
   protected readonly id = `bq-cell-${nextId++}`;
   protected readonly labelId = `${this.id}-label`;
   protected readonly unitId = `${this.id}-unit`;
+  protected readonly saidId = `${this.id}-said`;
   protected readonly noteId = `${this.id}-note`;
 
   private readonly labelText =
@@ -195,9 +201,11 @@ export class CellComponent {
     return value && unit ? `${value} ${unit}` : value;
   });
   protected readonly labelledBy = computed(() =>
-    this.unitSaid() && this.unitShown()
-      ? `${this.labelId} ${this.unitId}`
-      : this.labelId,
+    [
+      this.labelId,
+      ...(this.labelSaid() ? [this.saidId] : []),
+      ...(this.unitSaid() && this.unitShown() ? [this.unitId] : []),
+    ].join(' '),
   );
   protected readonly describedBy = computed(() =>
     this.error() || this.source() ? this.noteId : null,
