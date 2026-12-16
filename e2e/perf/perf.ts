@@ -46,6 +46,8 @@ export interface PerfWindow {
     /** Start times of the frames since `recordFrames`, until `recordedFrames` stops it. */
     frames: number[] | undefined;
     recordFrames: () => void;
+    /** Since `watchSpinner`: when the first spinner shown after it was gone again. */
+    spinnerGone?: Promise<number>;
   };
 }
 
@@ -297,6 +299,57 @@ export async function markFileChange(
       once: true,
     });
   }, name);
+}
+
+/** The app's spinner: a modal (`UIAlert.createLoadingModal`), not an `ion-loading`. */
+const SPINNER = 'ion-modal.loading-modal';
+
+/**
+ * Watches for the app's spinner from now on, for `spinnerGoneAfterInput`. Called before the input
+ * that starts the work: the spinner only appears once the app has begun, so looking for no
+ * spinner right after the input passes before anything happened.
+ */
+export async function watchSpinner(page: Page): Promise<void> {
+  await page.evaluate((spinner) => {
+    const perf = (window as unknown as PerfWindow).__perf;
+    // A spinner of an earlier step (the backup before Undo is offered) may still be closing.
+    const earlier = new Set(document.querySelectorAll(spinner));
+    perf.spinnerGone = new Promise((resolve) => {
+      let shown: Element | undefined;
+      const observer = new MutationObserver(() => {
+        shown ??= [...document.querySelectorAll(spinner)].find(
+          (element) => !earlier.has(element),
+        );
+        if (shown && !shown.isConnected) {
+          observer.disconnect();
+          resolve(performance.now());
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+  }, SPINNER);
+}
+
+/** Waits until the spinner seen by `watchSpinner` is gone; the time from the last input. */
+export async function spinnerGoneAfterInput(
+  page: Page,
+): Promise<{ settled: number }> {
+  return page.evaluate(async (timeout) => {
+    const perf = (window as unknown as PerfWindow).__perf;
+    if (!perf.spinnerGone) {
+      throw new Error('watchSpinner was not called');
+    }
+    const gone = await Promise.race([
+      perf.spinnerGone,
+      perf.sleep(timeout).then(() => {
+        throw new Error('no spinner came and went');
+      }),
+    ]);
+    if (gone < perf.lastInput) {
+      throw new Error('the spinner was gone before the last input');
+    }
+    return { settled: Math.round(gone - perf.lastInput) };
+  }, WAIT_TIMEOUT_MS);
 }
 
 /**
