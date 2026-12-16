@@ -599,14 +599,20 @@ describe('ListRowComponent', () => {
       return root().querySelector('.sub');
     }
 
+    /** Seen: neither left out nor hidden out of the flow for measuring. */
+    function seen(element: Element): boolean {
+      const style = getComputedStyle(element);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    }
+
     function shown(): string[] {
       return [...sub().querySelectorAll<HTMLElement>('.part')]
-        .filter((part) => getComputedStyle(part).display !== 'none')
+        .filter(seen)
         .map((part) =>
           [...part.childNodes]
             .filter((node) =>
               node instanceof HTMLElement
-                ? getComputedStyle(node).display !== 'none'
+                ? seen(node)
                 : node.nodeType === Node.TEXT_NODE,
             )
             .map((node) => node.textContent)
@@ -662,6 +668,24 @@ describe('ListRowComponent', () => {
       expect(sub().getBoundingClientRect().height).toBeLessThanOrEqual(
         2 * 14 * 1.4 + 0.5,
       );
+    });
+
+    it('measures again when a hidden page shows, as after a change of the settings in another tab', async () => {
+      const row = root().querySelector<HTMLElement>('app-list-row');
+      row.style.width = '250px';
+      // An Ionic page in the background is not displayed: nothing to measure.
+      root().style.display = 'none';
+      card.detectChanges();
+      await card.whenStable();
+      expect(sub().classList).not.toContain('yield');
+
+      root().style.display = '';
+      // The line gets its width back: a resize, not a render of the card.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      card.detectChanges();
+      await card.whenStable();
+      expect(sub().classList).toContain('yield');
+      expect(shown()).toEqual(['Entkoff.', 'Full City Roast']);
     });
 
     it('puts what lies below the head over the width of the card, read with the button', () => {

@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   input,
   output,
@@ -20,6 +21,7 @@ import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { valuesAsList } from '../card-values/card-values-rules';
+import { SublineFit, sublineFit, SublinePartWidth } from './subline-fit';
 
 /**
  * A part of the line below the title made of pieces that share a unit
@@ -34,9 +36,6 @@ export interface SublineGroup {
   /** Left out first where the line is tight even so (a roaster). */
   readonly yields?: boolean;
 }
-
-/** How tight the line below the title is: short forms, then parts left out. */
-type SublineFit = 'all' | 'short' | 'yield';
 
 /**
  * The card of an entry in a list (V5 T1, T10): one button with a picture
@@ -206,6 +205,8 @@ export class ListRowComponent {
   private readonly textScale = appTextScale();
   private readonly windowSize = windowSizes();
   private readonly sub = viewChild<ElementRef<HTMLElement>>('sub');
+  /** The width of the line below the title, as last observed. */
+  private readonly subWidth = signal(0);
   protected readonly fit = signal<SublineFit>('all');
 
   protected readonly parts = computed((): readonly SublineGroup[] =>
@@ -221,39 +222,74 @@ export class ListRowComponent {
 
   public constructor() {
     addIcons({ chevronDownOutline });
-    // Measured when the parts, the text size or the window change; each step
-    // is read in one layout before anything is drawn.
-    afterRenderEffect(() => {
-      this.parts();
-      this.textScale();
-      this.windowSize();
-      if (this.fitSubline()) {
-        untracked(() => this.fitLine());
+    // Read in the read phase of all cards, written after; measured again when
+    // the parts, the text size or the width of the line change, also when a
+    // hidden page shows again.
+    afterRenderEffect({
+      earlyRead: () => {
+        this.parts();
+        this.textScale();
+        this.windowSize();
+        this.subWidth();
+        return this.fitSubline() ? untracked(() => this.measure()) : undefined;
+      },
+      write: (measured) => {
+        const line = measured();
+        if (line) {
+          this.fit.set(
+            line === 'free' ? 'all' : sublineFit(line.parts, line.width, 2),
+          );
+        }
+      },
+    });
+    // Ends with the card: the effect stops watching when it is destroyed.
+    effect((onCleanup) => {
+      const sub = this.sub()?.nativeElement;
+      if (!sub || !this.fitSubline()) {
+        return;
       }
+      const observer = new ResizeObserver(([entry]) =>
+        this.subWidth.set(Math.round(entry.contentRect.width)),
+      );
+      observer.observe(sub);
+      onCleanup(() => observer.disconnect());
     });
   }
 
-  /** The least tight form of the line below the title that fits. */
-  private fitLine(): void {
+  /**
+   * The width of the line below the title and the natural widths of its
+   * parts, long and short; none on a hidden page, which has no widths, and
+   * 'free' at large text, where it takes the lines it needs.
+   */
+  private measure():
+    { parts: SublinePartWidth[]; width: number } | 'free' | undefined {
     const sub = this.sub()?.nativeElement;
-    if (!sub) {
-      return;
+    if (!sub || sub.clientWidth === 0) {
+      return undefined;
     }
-    const over = () =>
-      sub.scrollHeight > sub.clientHeight + 1 ||
-      [...sub.querySelectorAll<HTMLElement>('.part')].some(
-        (part) => part.scrollWidth > part.clientWidth + 1,
-      );
-    sub.classList.remove('short', 'yield');
-    let fit: SublineFit = 'all';
-    if (over()) {
-      sub.classList.add('short');
-      fit = 'short';
-      if (over()) {
-        sub.classList.add('yield');
-        fit = 'yield';
-      }
+    const style = getComputedStyle(sub);
+    if (style.maxHeight === 'none') {
+      return 'free';
     }
-    this.fit.set(fit);
+    // The dot before each part lies in a margin of 1em cut off at the start;
+    // widths to the fraction of a pixel, as the browser fills its lines.
+    const dot = parseFloat(style.fontSize);
+    const width = (box: Element | null) =>
+      box ? box.getBoundingClientRect().width : 0;
+    const natural = (part: HTMLElement) =>
+      part.scrollWidth > part.clientWidth ? part.scrollWidth : width(part);
+    const parts = [...sub.querySelectorAll<HTMLElement>('.part')].map(
+      (part) => {
+        const shorter = part.querySelector('.shorter');
+        return {
+          long: shorter
+            ? dot + width(part.querySelector('.long'))
+            : natural(part),
+          short: shorter ? dot + width(shorter) : natural(part),
+          yields: part.classList.contains('yields'),
+        };
+      },
+    );
+    return { parts, width: width(sub.querySelector('.parts')) };
   }
 }
