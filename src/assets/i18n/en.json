@@ -4280,7 +4280,7 @@
         "OPEN": "Live",
         "RECORDING_NAME": "Recording, {{time}}. Open live view"
     },
-    "ROAST_FORM_RECORD": "Record roast",
+    "ROAST_FORM_RECORD": "Roast",
     "ROAST_FORM_EDIT": "Edit roast",
     "ROAST_FORM_DISCARD": "The roast was changed. Leave without saving?",
     "ROAST_GROUP_SETUP": "Set up",

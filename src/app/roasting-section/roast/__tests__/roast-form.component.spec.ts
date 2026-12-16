@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController, Platform } from '@ionic/angular';
+import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
@@ -138,6 +138,9 @@ describe('RoastFormComponent', () => {
   let announceUndone: jasmine.Spy;
   let closed: jasmine.Spy;
   let weight: number;
+  let brews: number;
+  let sheet: { data?: unknown; role?: string };
+  let created: jasmine.Spy;
 
   beforeEach(() => {
     spyOn(Date, 'now').and.returnValue(NOW);
@@ -146,6 +149,15 @@ describe('RoastFormComponent', () => {
     showInfoToast = jasmine.createSpy('showInfoToast');
     announceUndone = jasmine.createSpy('announceUndone');
     weight = 0;
+    brews = 0;
+    sheet = {};
+    created = jasmine.createSpy('create').and.callFake(() =>
+      Promise.resolve({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve(sheet),
+        querySelector: () => null,
+      }),
+    );
     const settings = new Settings();
     settings.date_format = 'DD.MM.YYYY';
     TestBed.configureTestingModule({
@@ -154,10 +166,17 @@ describe('RoastFormComponent', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: SettingsStore, useValue: { settings: signal(settings) } },
-        { provide: ModalController, useValue: {} },
+        { provide: ModalController, useValue: { create: created } },
         {
           provide: Platform,
-          useValue: { is: () => false, pause: EMPTY, resume: EMPTY },
+          useValue: {
+            is: () => false,
+            pause: EMPTY,
+            resume: EMPTY,
+            backButton: {
+              subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
+            },
+          },
         },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: ScaleSwitch, useValue: { forBeans: () => undefined } },
@@ -181,10 +200,14 @@ describe('RoastFormComponent', () => {
               }),
           },
         },
-        { provide: DeleteCommands, useValue: { brewCount: () => 0 } },
+        { provide: DeleteCommands, useValue: { brewCount: () => brews } },
         {
           provide: UIToast,
           useValue: { showUndoToast, showInfoToast, announceUndone },
+        },
+        {
+          provide: AlertController,
+          useValue: { getTop: () => Promise.resolve(undefined) },
         },
         {
           provide: UIAlert,
@@ -444,6 +467,63 @@ describe('RoastFormComponent', () => {
           roaster_machine: 'nano',
         }),
       );
+    });
+    it('keeps the roasted bean when a brew uses it by the time of the undo', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      showUndoToast.and.resolveTo(true);
+      brews = 1;
+
+      await save();
+
+      expect(db.uuids('BEANS').length).toBe(2);
+      expect(showInfoToast).toHaveBeenCalledWith('ROAST_UNDO_IN_USE');
+    });
+
+    it('chooses the machine, the date and the roast type in sheets and shows the copy list', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      const click = async (selector: string) => {
+        element().querySelector<HTMLElement>(selector).click();
+        await render();
+        await new Promise((resolve) => setTimeout(resolve));
+        await render();
+      };
+
+      sheet = { data: { selected_values: [''] } };
+      await click('#roast-form-machine');
+      expect(
+        element().querySelector('#roast-form-machine')?.textContent,
+      ).toContain('–');
+
+      await click('#roast-form-date');
+      expect(
+        element().querySelector('#roast-form-date')?.textContent?.trim(),
+      ).toBe('15.12.2026');
+
+      sheet = { data: 'CUSTOM_ROAST', role: 'choose' };
+      await click('#roast-form-type');
+      expect(
+        element().querySelector('#roast-form-type')?.textContent,
+      ).toContain('ROAST_TYPE_CUSTOM_ROAST');
+      expect(field('BEAN_DATA_CUSTOM_ROAST_NAME')).not.toBeNull();
+
+      sheet = {};
+      await click('#roast-form-copy');
+      const props = (
+        created.calls.mostRecent().args[0] as {
+          componentProps: { rows: { label: string }[] };
+        }
+      ).componentProps;
+      expect(props.rows[0].label).toBe('BEAN_DATA_NAME');
+      expect(text()).toContain('ROAST_BECOMES_LINE_OTHER');
+    });
+
+    it('asks before it closes with changes', async () => {
+      const component = await open({ greenBeanUuid: 'kenya' }, [last]);
+      await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
+
+      await component.close();
+
+      expect(closed).toHaveBeenCalledOnceWith(false);
     });
   });
 

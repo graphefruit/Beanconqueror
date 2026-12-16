@@ -4280,7 +4280,7 @@
         "OPEN": "Live",
         "RECORDING_NAME": "Aufnahme läuft, {{time}}. Live-Ansicht öffnen"
     },
-    "ROAST_FORM_RECORD": "Röstung erfassen",
+    "ROAST_FORM_RECORD": "Röstung",
     "ROAST_FORM_EDIT": "Röstung bearbeiten",
     "ROAST_FORM_DISCARD": "Die Röstung wurde verändert. Ohne Speichern verlassen?",
     "ROAST_GROUP_SETUP": "Einstellen",

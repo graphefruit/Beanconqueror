@@ -174,7 +174,7 @@ test('"Roast" records a roast in the roast mask and adds the roasted bean', asyn
   )!;
 
   await greenBeanAction(page, GREEN_BEANS.brazil, 'Roast');
-  const mask = page.getByRole('dialog', { name: 'Record roast' });
+  const mask = page.getByRole('dialog', { name: 'Roast', exact: true });
   await expect(mask).toBeVisible();
   await expect(mask).toContainText(`${GREEN_BEANS.brazil} · green coffee`);
   await mask.getByRole('textbox', { name: /^Green bean weight/ }).fill('120');
