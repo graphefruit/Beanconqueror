@@ -98,7 +98,7 @@ function fullBean(uuid = 'full'): IBean {
     bestDate: '2026-02-01T10:00:00.000Z',
     openDate: '2026-01-05T10:00:00.000Z',
     co2e_kg: 4.2,
-  } as IBean;
+  };
 }
 
 function fullGreenBean(): IGreenBean {
@@ -183,6 +183,13 @@ function control(element: HTMLElement, field: string): Element | null {
 /** The control of a field of every origin, in "Origin" or in "More fields". */
 function originControls(element: HTMLElement, field: string): number {
   return element.querySelectorAll(`app-bean-origins [id$="-${field}"]`).length;
+}
+
+/** A stored entry without its change info, which every save counts up. */
+function withoutConfig(entry: object): Record<string, unknown> {
+  const fields: Record<string, unknown> = { ...entry };
+  delete fields.config;
+  return fields;
 }
 
 function switches(on: boolean): BeanManageParameter {
@@ -279,10 +286,9 @@ describe('BeanFormComponent', () => {
 
       await page.save();
 
-      const { config, ...stored } = harness.db.entry<IBean>('BEANS', 'full');
-      const { config: _config, ...expected } = before;
-      expect(stored).toEqual(expected);
-      expect(config.uuid).toBe('full');
+      const after = harness.db.entry<IBean>('BEANS', 'full');
+      expect(withoutConfig(after)).toEqual(withoutConfig(before));
+      expect(after.config.uuid).toBe('full');
     });
 
     it('stores a full green bean as it was', async () => {
@@ -294,12 +300,9 @@ describe('BeanFormComponent', () => {
 
       await page.save();
 
-      const { config: _a, ...stored } = harness.db.entry<IGreenBean>(
-        'GREEN_BEANS',
-        'green-1',
-      );
-      const { config: _b, ...expected } = before;
-      expect(stored).toEqual(expected);
+      expect(
+        withoutConfig(harness.db.entry<IGreenBean>('GREEN_BEANS', 'green-1')),
+      ).toEqual(withoutConfig(before));
     });
   });
 
@@ -350,9 +353,10 @@ describe('BeanFormComponent', () => {
 
       await editPortion('full', { frozenNote: 'bottom shelf' });
 
-      const { config: _a, ...after } = harness.db.entry<IBean>('BEANS', 'full');
-      const { config: _b, ...expected } = before;
-      expect(after).toEqual({ ...expected, frozenNote: 'bottom shelf' });
+      expect(withoutConfig(harness.db.entry<IBean>('BEANS', 'full'))).toEqual({
+        ...withoutConfig(before),
+        frozenNote: 'bottom shelf',
+      });
       expect(harness.db.entry<IBean>('BEANS', 'portion-2')).toEqual(sibling);
     });
 
