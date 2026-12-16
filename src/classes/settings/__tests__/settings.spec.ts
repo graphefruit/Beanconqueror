@@ -73,6 +73,18 @@ describe('Settings', () => {
     );
   });
 
+  it('shows roast degree, roast type and origin in the bean form of a new installation, the website not', () => {
+    const form = new Settings().bean_manage_parameters;
+
+    expect(form.roast_range).toBeTrue();
+    expect(form.roast).toBeTrue();
+    expect(form.bean_information).toBeTrue();
+    expect(form.url).toBeFalse();
+    expect(form.certification).toBeFalse();
+    expect(form.purchasing_price).toBeFalse();
+    expect(form.fob_price).toBeFalse();
+  });
+
   describe('Bluetooth log', () => {
     function stored(fields: Record<string, unknown>): Settings {
       const saved = JSON.parse(JSON.stringify(new Settings())) as Record<

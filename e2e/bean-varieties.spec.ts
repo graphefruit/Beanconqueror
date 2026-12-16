@@ -40,7 +40,7 @@ async function showTab(page: Page, name: string): Promise<void> {
   }).toPass();
 }
 
-/** The variety information is switched off in a fresh install. */
+/** Makes sure the variety information is in the form. */
 async function enableVarietyInformation(page: Page): Promise<void> {
   await openFromProfile(page, 'Bean fields');
   await page.getByRole('button', { name: /^In the form/ }).click();
