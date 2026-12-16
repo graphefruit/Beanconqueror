@@ -4279,5 +4279,7 @@
         "RECORDING": "Recording",
         "OPEN": "Live",
         "RECORDING_NAME": "Recording, {{time}}. Open live view"
-    }
+    },
+    "ROAST_FORM_RECORD": "Record roast",
+    "ROAST_FORM_EDIT": "Edit roast"
 }
