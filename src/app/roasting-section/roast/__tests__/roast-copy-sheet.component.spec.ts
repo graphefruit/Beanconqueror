@@ -38,4 +38,24 @@ describe('RoastCopySheetComponent', () => {
       'Degree 2 of 5',
     ]);
   });
+
+  it('closes the sheet it stands in', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService(), provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(RoastCopySheetComponent);
+    fixture.componentRef.setInput('rows', []);
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    Object.assign(modal, { dismiss });
+    modal.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('app-sheet-head button')!
+      .click();
+
+    expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
+  });
 });
