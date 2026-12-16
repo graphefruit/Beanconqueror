@@ -157,6 +157,16 @@ $bq-on-action-primary: #ffffff;
   --bq-shadow-segment: 0 1px 3px rgba(33, 25, 20, 0.15);
   // Minimum touch target for controls that stand on their own.
   --bq-touch-target: 44px;
+  // The five fields of the roast degree, light to dark, the same in both
+  // modes; the tick on the two light ones is ink (5.1:1 at the second), on
+  // the dark ones white (5.9:1 at the third).
+  --bq-roast-1: #d9b48a;
+  --bq-roast-2: #b5814f;
+  --bq-roast-3: #8a5a33;
+  --bq-roast-4: #5e3a20;
+  --bq-roast-5: #35200f;
+  --bq-on-roast-light: var(--bq-palette-espresso-900);
+  --bq-on-roast-dark: var(--bq-palette-white);
 
   // Spacing (8-pt grid)
   --bq-space-1: 4px;

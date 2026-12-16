@@ -1,10 +1,9 @@
-import currencyToSymbolMap from 'currency-symbol-map/map';
-
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { CardLevel, cardLevelKeys } from '../core/card-level-rules';
+import { currencySymbol } from '../core/currency';
 import { numberText } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
@@ -127,10 +126,7 @@ export function costText(
   language: string,
   currency: string,
 ): string {
-  const symbol =
-    (currencyToSymbolMap as Record<string, string | undefined>)[currency] ??
-    currency;
-  return `${numberText(cost, language, { max: 2 })}\u00a0${symbol}`;
+  return `${numberText(cost, language, { max: 2 })}\u00a0${currencySymbol(currency)}`;
 }
 
 type CardBean = DeepReadonly<IBean>;

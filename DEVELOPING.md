@@ -1042,6 +1042,13 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`               |
 | Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`                   |
 | Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                                     |
+| A form value as a cell; cells in columns by width          | `app-cell`, `app-cell-grid`                | `src/components/ui/cell/`, `cell-grid/`                  |
+| Symbol of the currency of the settings                     | `currencySymbol()`                         | `src/stores/core/currency.ts`                            |
+| A single value of a form as a row, label and value         | `app-field-row`                            | `src/components/ui/field-row/`                           |
+| One of a few short words (segment), "More fields · n"      | `app-segment`, `app-more-row`              | `src/components/ui/segment/`, `more-row/`                |
+| Roast degree as five colour fields                         | `app-roast-swatches`                       | `src/components/ui/roast-swatches/`                      |
+| Arrow keys, Home/End and Tab stop of a radio group         | `radioKeyTarget()`, `chooseByKey()`        | `src/components/ui/radio-keys/`                          |
+| An empty origin of a bean                                  | `emptyOrigin()`                            | `src/stores/beans/bean-origin-rules.ts`                  |
 | Focus an element Ionic has not rendered or shown yet       | `focusWhenShown()`                         | `src/services/a11y/focus-when-shown.ts`                  |
 
 The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
