@@ -366,11 +366,20 @@ export async function openAddBean(page: Page): Promise<void> {
 }
 
 /**
- * Closes the bean page with its "×". Found inside the page: a toast or a
- * dialog below can carry a "Close" of its own.
+ * Closes the bean page with its "×", found in the head that names the page:
+ * a mask above it or closing over it has a "Close" of its own.
  */
 export async function closeBeanPage(page: Page): Promise<void> {
-  await page.getByRole('banner').getByRole('button', { name: 'Close' }).click();
+  await page
+    .getByRole('banner')
+    .filter({
+      has: page.getByRole('heading', {
+        level: 1,
+        name: /^(Add|Edit) (bean|green coffee)$/,
+      }),
+    })
+    .getByRole('button', { name: 'Close' })
+    .click();
 }
 
 /** Opens "More fields" of the bean page, where the fields switched off wait. */

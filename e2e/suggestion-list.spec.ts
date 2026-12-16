@@ -36,12 +36,13 @@ for (const dark of [false, true]) {
     await roaster.pressSequentially('rös');
     await roaster.press('ArrowDown');
     const active = suggestions(page).getByRole('option', {
-      name: ROASTER_NORTH,
+      name: new RegExp(`^${ROASTER_NORTH}`),
     });
     await expect(active).toHaveAttribute('aria-selected', 'true');
 
     const colours = await active.evaluate((option) => {
-      const list = getComputedStyle(option.parentElement!);
+      // The options sit in groups; the list itself has the surface.
+      const list = getComputedStyle(option.closest('[role="listbox"]')!);
       const style = getComputedStyle(option);
       return {
         text: style.color,
