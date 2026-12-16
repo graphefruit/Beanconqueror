@@ -7,6 +7,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import en from '../../../../assets/i18n/en.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { ActionsPopoverComponent } from '../../../../components/actions-popover/actions-popover.component';
 import type { ServerBean } from '../../../../models/bean/serverBean';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -158,6 +159,8 @@ describe('BeanScanComponent', () => {
     fixture?.destroy();
     document.documentElement.classList.remove(SCAN_OPEN_CLASS);
     document.documentElement.style.fontSize = '';
+    // The text size is measured once for the app: other specs read it after.
+    refreshTextScale(document);
   });
 
   /** Lets the start of camera and NFC run through. */
