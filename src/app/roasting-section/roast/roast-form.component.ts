@@ -15,6 +15,7 @@ import {
   IonButton,
   IonButtons,
   IonContent,
+  IonFooter,
   IonHeader,
   IonIcon,
   IonToolbar,
@@ -43,6 +44,7 @@ import {
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
@@ -148,9 +150,11 @@ const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
     MoreRowComponent,
     RoastSwatchesComponent,
     SegmentComponent,
+    SaveLineComponent,
     IonButton,
     IonButtons,
     IonContent,
+    IonFooter,
     IonHeader,
     IonIcon,
     IonToolbar,

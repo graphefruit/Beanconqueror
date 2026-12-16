@@ -301,7 +301,7 @@ describe('RoastFormComponent', () => {
   }
 
   async function save(): Promise<void> {
-    element().querySelector<HTMLElement>('ion-button.save').click();
+    element().querySelector<HTMLElement>('app-save-line ion-button').click();
     await render();
     await new Promise((resolve) => setTimeout(resolve));
     await render();
@@ -474,6 +474,24 @@ describe('RoastFormComponent', () => {
       // Taken back: only the bean of before is left.
       expect(db.uuids('BEANS')).toEqual(['last']);
       expect(announceUndone).toHaveBeenCalled();
+    });
+
+    it('saves from the full-width button at the foot, once on a double tap', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
+      const button = element().querySelector<HTMLElement>(
+        'ion-footer app-save-line ion-button',
+      );
+      const writes = db.writes('BEANS');
+
+      button.click();
+      button.click();
+      await render();
+      await new Promise((resolve) => setTimeout(resolve));
+      await render();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      expect(element().querySelector('ion-header ion-button.save')).toBeNull();
     });
 
     it('stores what the copy list shows', async () => {
