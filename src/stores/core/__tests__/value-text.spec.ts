@@ -26,6 +26,7 @@ import {
   ratioShown,
   ratioText,
   restText,
+  settingsDay,
   temperatureValue,
   ValueText,
   weightLossText,
@@ -442,5 +443,30 @@ describe('weightLossText', () => {
     expect(weightLossText({ percent: 12.5, grams: 31.25 }, 'en').shown).toBe(
       '12.5\u00a0% (31.3\u00a0g)',
     );
+  });
+});
+
+describe('settingsDay', () => {
+  it('writes a stored day or unix seconds in the format of the settings', () => {
+    const day = '2026-02-19T08:00:00.000Z';
+    expect(settingsDay(day, 'DD.MM.YYYY')).toBe('19.02.2026');
+    expect(settingsDay(day, 'YYYY-MM-DD')).toBe('2026-02-19');
+    expect(settingsDay(Date.parse(day) / 1000, 'DD.MM.YYYY')).toBe(
+      '19.02.2026',
+    );
+  });
+
+  it('reads a day stored by an older version as the card does', () => {
+    expect(settingsDay('Thu Feb 19 2026 08:00:00 GMT+0100', 'DD.MM.YYYY')).toBe(
+      '19.02.2026',
+    );
+  });
+
+  it('names no day for an empty, missing or broken one', () => {
+    for (const day of ['', null, undefined, 'soon', Number.NaN]) {
+      expect(settingsDay(day, 'DD.MM.YYYY'))
+        .withContext(String(day))
+        .toBeUndefined();
+    }
   });
 });

@@ -57,7 +57,6 @@ import {
   beanMenu,
   BeanRole,
   beanShareMenu,
-  beanSheetDay,
   pickRepeatBrew,
 } from '../../stores/beans/bean-action-rules';
 import { BeanCommands } from '../../stores/beans/bean-commands';
@@ -65,6 +64,7 @@ import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
+import { settingsDay } from '../../stores/core/value-text';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteAgreed, DeleteChoice } from '../../stores/delete-flow';
 import { deleteBeanSheet } from '../../stores/delete-rules';
@@ -157,7 +157,7 @@ export class BeanMenu {
         numberText(count, language, { max: 0 }),
       ),
     );
-    const day = beanSheetDay(shown.roastingDate, this.settings().date_format);
+    const day = settingsDay(shown.roastingDate, this.settings().date_format);
     const line = day
       ? (this.translate.instant('BEAN_SHEET_ROASTED', { date: day }) as string)
       : undefined;

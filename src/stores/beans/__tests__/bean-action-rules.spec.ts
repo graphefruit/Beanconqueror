@@ -8,7 +8,6 @@ import {
   beanMenu,
   BeanRole,
   beanShareMenu,
-  beanSheetDay,
   newShareCode,
   pickRepeatBrew,
   randomShareCode,
@@ -426,26 +425,6 @@ describe('bean action rules', () => {
     it('offers thawing a frozen bean, and brewing when freezing is off', () => {
       expect(main({ frozenDate: FROZEN_AT })).toEqual([A.EDIT, A.UNFREEZE]);
       expect(main({ frozenDate: FROZEN_AT }, false)).toEqual([A.EDIT, 'BREW']);
-    });
-  });
-
-  describe('beanSheetDay', () => {
-    it('writes the roast day in the format of the settings', () => {
-      const day = '2026-02-19T08:00:00.000Z';
-      expect(beanSheetDay(day, 'DD.MM.YYYY')).toBe('19.02.2026');
-      expect(beanSheetDay(day, 'YYYY-MM-DD')).toBe('2026-02-19');
-    });
-
-    it('reads a day stored by an older version as the card does', () => {
-      expect(
-        beanSheetDay('Thu Feb 19 2026 08:00:00 GMT+0100', 'DD.MM.YYYY'),
-      ).toBe('19.02.2026');
-    });
-
-    it('names no day for an empty, missing or broken one', () => {
-      for (const day of ['', null, undefined, 'soon']) {
-        expect(beanSheetDay(day, 'DD.MM.YYYY')).toBeUndefined();
-      }
     });
   });
 

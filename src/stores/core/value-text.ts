@@ -478,3 +478,19 @@ export function weightLossText(
   const shown = `${percent}\u00a0% (${amountText(loss.grams, 'g', language, 1) || `0\u00a0g`})`;
   return { shown, spoken: shown };
 }
+
+/**
+ * A day in the date format of the settings: a stored day (read as the card
+ * reads it, so a day of an older version shows too) or unix seconds;
+ * undefined without a day that can be read.
+ */
+export function settingsDay(
+  at: string | number | null | undefined,
+  dateFormat: string,
+): string | undefined {
+  if (at === null || at === undefined || at === '') {
+    return undefined;
+  }
+  const day = typeof at === 'number' ? moment.unix(at) : moment(at);
+  return day.isValid() ? day.format(dateFormat) : undefined;
+}

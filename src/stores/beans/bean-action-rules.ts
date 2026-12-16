@@ -1,5 +1,3 @@
-import moment from 'moment';
-
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
@@ -202,19 +200,6 @@ export function beanShareMenu(
       ? [entry(A.COPY_FROZEN_ID, 'POPOVER_COPY_FROZEN_ID', 'copy-outline')]
       : []),
   ];
-}
-
-/**
- * The roast day of a bean for the head of its sheet, in the date format of
- * the settings; undefined without a day that can be read.
- */
-export function beanSheetDay(
-  roastingDate: string | null | undefined,
-  dateFormat: string,
-): string | undefined {
-  // Read as the card reads it, so both show a day stored by an older version.
-  const day = roastingDate ? moment(roastingDate) : undefined;
-  return day?.isValid() ? day.format(dateFormat) : undefined;
 }
 
 interface RepeatableBrew {
