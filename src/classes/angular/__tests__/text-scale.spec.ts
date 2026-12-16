@@ -6,8 +6,17 @@ import {
   refreshTextScale,
 } from '../text-scale';
 
+/**
+ * The default text size again, also in the shared signal: a zoom applied
+ * here measures it anew, and the specs after this one read it.
+ */
+function restoreTextSize(): void {
+  document.documentElement.style.fontSize = '';
+  refreshTextScale(document);
+}
+
 describe('measureTextScale', () => {
-  afterEach(() => (document.documentElement.style.fontSize = ''));
+  afterEach(restoreTextSize);
 
   it('measures 1rem against 16px', () => {
     expect(measureTextScale(document)).toBe(1);
@@ -23,7 +32,7 @@ describe('measureTextScale', () => {
 });
 
 describe('applyAndroidTextZoom', () => {
-  afterEach(() => (document.documentElement.style.fontSize = ''));
+  afterEach(restoreTextSize);
 
   it('grows rem and em with the system text size', () => {
     applyAndroidTextZoom(document, 130);
@@ -50,7 +59,7 @@ describe('applyAndroidTextZoom', () => {
 });
 
 describe('followAndroidTextZoom', () => {
-  afterEach(() => (document.documentElement.style.fontSize = ''));
+  afterEach(restoreTextSize);
 
   it('applies the zoom of the start and each new one of the system', () => {
     const page = Object.assign(new EventTarget(), {
@@ -71,10 +80,7 @@ describe('followAndroidTextZoom', () => {
 });
 
 describe('appTextScale', () => {
-  afterEach(() => {
-    document.documentElement.style.fontSize = '';
-    refreshTextScale(document);
-  });
+  afterEach(restoreTextSize);
 
   it('follows a new system text size and a refresh', () => {
     const scale = appTextScale();

@@ -502,6 +502,10 @@ describe('ListRowComponent', () => {
       // A line height of the app's token: "normal" depends on the fonts of
       // the system and does not grow in proportion with the text.
       document.documentElement.style.setProperty('--bq-leading-caption', '1.4');
+      // The default text size, also in the shared signal the row reads: a
+      // spec before this one may have left either behind.
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
       card = TestBed.createComponent(BrewHostComponent);
       card.detectChanges();
       await card.whenStable();
