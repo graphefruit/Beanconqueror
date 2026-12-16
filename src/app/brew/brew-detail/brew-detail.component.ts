@@ -101,7 +101,9 @@ import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import {
   amountText,
+  amountValue,
   coffeeBrewTimeShown,
+  figureText,
   grindText,
   millSpeedText,
   ratingText,
@@ -393,14 +395,13 @@ export class BrewDetailComponent {
         'mode',
         'SANREMO_BREW.MODE',
         mode ? { shown: this.t(mode.key, mode.params) } : undefined,
-        { wide: true },
       ),
       ...this.cell(
         'stop',
         'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT',
         stopAtWeight === undefined
           ? undefined
-          : { shown: amountText(stopAtWeight, 'g', this.language(), 1) },
+          : amountValue(stopAtWeight, 'g', this.language(), 1),
       ),
     ];
   });
@@ -617,14 +618,13 @@ export class BrewDetailComponent {
       this.cell(
         'calculated_coffee_brew_time',
         'BREW_DATA_CALCULATED_COFFEE_BREW_TIME',
-        {
-          shown:
-            coffeeBrewTimeShown(
-              this.data(),
-              this.words().msDigits,
-              this.language(),
-            ) ?? '',
-        },
+        figureText(
+          coffeeBrewTimeShown(
+            this.data(),
+            this.words().msDigits,
+            this.language(),
+          ) ?? '',
+        ),
       ),
     // A given rating stands in the head.
     rating: () =>

@@ -59,6 +59,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     /* 16/600 in the colour of actions. */
     .edit {
       --color: var(--bq-text-accent);
+      color: var(--bq-text-accent);
       --padding-start: var(--bq-space-3);
       --padding-end: var(--bq-space-3);
       min-height: var(--bq-touch-target);
@@ -74,6 +75,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 
     .more {
       --color: var(--bq-text-primary);
+      width: var(--bq-touch-target);
+      height: var(--bq-touch-target);
+    }
+
+    .more ion-icon {
+      font-size: var(--bq-space-6);
     }
 
     /* 18/700 in one line between the buttons. */
@@ -92,6 +99,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     @container (width < 17em) {
       .edit {
         --color: var(--bq-text-primary);
+        color: var(--bq-text-primary);
       }
 
       .edit .word {
@@ -113,7 +121,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     }
   `,
   template: `
-    <ion-toolbar class="bq-head bq-head-symbols">
+    <ion-toolbar class="bq-head">
       <ion-buttons slot="start">
         <ion-button
           class="back"
