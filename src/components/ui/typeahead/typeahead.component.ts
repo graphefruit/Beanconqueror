@@ -31,6 +31,7 @@ import {
   showOption,
   SUGGESTION_LIMIT,
   tappedOptionId,
+  TextField,
 } from './combobox';
 
 /** Half as many suggestions from twice the text size on, so the list stays short enough to see the field. */
@@ -79,7 +80,7 @@ export class TypeaheadComponent implements AfterViewInit {
   protected readonly listId = `typeahead-${nextListId++}`;
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly ionInput = contentChild(IonInput);
-  private readonly field = signal<HTMLInputElement | undefined>(undefined);
+  private readonly field = signal<TextField | undefined>(undefined);
   /** What the field holds while the user types; undefined while the list is closed. */
   private readonly text = signal<string | undefined>(undefined);
   private readonly limit = signal(SUGGESTION_LIMIT);

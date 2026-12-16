@@ -3,6 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import {
+  ISuggestion,
+  Suggest,
+} from '../../../../interfaces/suggestion/iSuggestion';
 import { CellComponent } from '../cell.component';
 
 @Component({
@@ -18,6 +22,9 @@ import { CellComponent } from '../cell.component';
     [required]="required()"
     [error]="error()"
     [readonly]="readonly()"
+    [recognised]="recognised()"
+    [suggest]="suggest()"
+    (suggestionCount)="counts.push($event)"
     (scalePressed)="scalePresses = scalePresses + 1"
   />`,
 })
@@ -31,6 +38,9 @@ class HostComponent {
   public readonly required = signal(false);
   public readonly error = signal('');
   public readonly readonly = signal(false);
+  public readonly recognised = signal(false);
+  public readonly suggest = signal<Suggest | undefined>(undefined);
+  public readonly counts: number[] = [];
   public scalePresses = 0;
 }
 
@@ -69,7 +79,13 @@ describe('CellComponent', () => {
       BEAN_DATA_WEIGHT: 'Weight',
       BEAN_FORM_SCALE: 'Weight from the scale',
       BEAN_DATA_NAME_REQUIRED: 'Please enter a name.',
-      A11Y: { CELL_VALUE: '{{label}}: {{value}}', CELL_EMPTY: 'empty' },
+      A11Y: {
+        CELL_VALUE: '{{label}}: {{value}}',
+        CELL_EMPTY: 'empty',
+        CELL_RECOGNISED: 'recognised',
+      },
+      SUGGESTIONS_OWN: 'Yours',
+      SUGGESTIONS_KNOWN: 'Known',
     });
     TestBed.inject(TranslateService).use('en');
     fixture = TestBed.createComponent(HostComponent);
@@ -192,5 +208,44 @@ describe('CellComponent', () => {
     expect(
       element().querySelector<HTMLElement>('app-cell').style.gridColumn,
     ).toBe('span 12');
+  });
+
+  it('marks a value an import filled in with a tick, said as "recognised"', async () => {
+    host.recognised.set(true);
+    await render();
+
+    expect(element().querySelector('.label svg.recognised')).not.toBeNull();
+    expect(fieldName()).toBe('Weight, recognised');
+  });
+
+  it('suggests values while typing in a text and takes the one picked', async () => {
+    const option: ISuggestion = {
+      value: 'Kenya',
+      text: 'Kenya',
+      before: '',
+      match: 'Ke',
+      after: 'nya',
+      alias: '',
+      count: 2,
+    };
+    host.kind.set('text');
+    host.suggest.set(() => ({ own: [option], known: [] }));
+    await render();
+    await fixture.whenStable();
+    const text = field();
+    expect(text.getAttribute('role')).toBe('combobox');
+
+    text.focus();
+    text.value = 'Ke';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+    expect(host.counts).toEqual([1]);
+    element()
+      .querySelector<HTMLElement>('[role="option"]')
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await render();
+
+    expect(host.value()).toBe('Kenya');
+    expect(host.counts).toEqual([1, 0]);
   });
 });

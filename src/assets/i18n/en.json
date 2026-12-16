@@ -3609,6 +3609,7 @@
     "A11Y": {
         "CELL_VALUE": "{{label}}: {{value}}",
         "CELL_EMPTY": "empty",
+        "CELL_RECOGNISED": "recognised",
         "BEAN_QR_CODE": "QR code of {{name}}: {{action}}",
         "SHARE_BACKUP_FILE": "Share {{name}} from {{date}}",
         "SHARE_LATEST_BACKUP_FILE": "Share {{name}}, the latest automatic backup, from {{date}}",

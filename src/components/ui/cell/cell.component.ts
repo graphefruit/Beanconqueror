@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +13,9 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { CELL_TRACKS, CellPlace } from '../cell-grid/cell-grid-layout';
+import { TypeaheadComponent } from '../typeahead/typeahead.component';
 
 let nextId = 0;
 
@@ -27,7 +30,7 @@ let nextId = 0;
 @Component({
   selector: 'app-cell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, NgTemplateOutlet, TypeaheadComponent],
   styleUrl: './cell.component.scss',
   host: {
     '[style.grid-column]': 'gridColumn()',
@@ -70,38 +73,32 @@ let nextId = 0;
         @if (required()) {
           <span class="required" aria-hidden="true">*</span>
         }
+        @if (recognised()) {
+          <svg
+            class="recognised"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+          <span class="visually-hidden"
+            >, {{ 'A11Y.CELL_RECOGNISED' | translate }}</span
+          >
+        }
       </label>
       <span class="line">
-        @if (kind() === 'text') {
-          <textarea
-            #field
-            class="value text"
-            rows="1"
-            placeholder="–"
-            autocomplete="off"
-            [id]="id"
-            [value]="value()"
-            [attr.aria-labelledby]="labelledBy()"
-            [attr.aria-describedby]="describedBy()"
-            [attr.aria-invalid]="error() ? true : null"
-            [attr.aria-required]="required() || null"
-            (input)="typed($event)"
-          ></textarea>
+        @if (suggest(); as suggest) {
+          <app-typeahead
+            class="suggest"
+            [suggest]="suggest"
+            (picked)="value.set($event)"
+            (countChange)="suggestionCount.emit($event)"
+          >
+            <ng-container *ngTemplateOutlet="fieldTemplate" />
+          </app-typeahead>
         } @else {
-          <input
-            #field
-            class="value"
-            placeholder="–"
-            autocomplete="off"
-            [id]="id"
-            [attr.inputmode]="kind()"
-            [value]="value()"
-            [attr.aria-labelledby]="labelledBy()"
-            [attr.aria-describedby]="describedBy()"
-            [attr.aria-invalid]="error() ? true : null"
-            [attr.aria-required]="required() || null"
-            (input)="typed($event)"
-          />
+          <ng-container *ngTemplateOutlet="fieldTemplate" />
         }
         @if (unitShown()) {
           <span class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
@@ -130,6 +127,39 @@ let nextId = 0;
         <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
       }
     }
+    <ng-template #fieldTemplate>
+      @if (kind() === 'text') {
+        <textarea
+          #field
+          class="value text"
+          rows="1"
+          placeholder="–"
+          autocomplete="off"
+          [id]="id"
+          [value]="value()"
+          [attr.aria-labelledby]="labelledBy()"
+          [attr.aria-describedby]="describedBy()"
+          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-required]="required() || null"
+          (input)="typed($event)"
+        ></textarea>
+      } @else {
+        <input
+          #field
+          class="value"
+          placeholder="–"
+          autocomplete="off"
+          [id]="id"
+          [attr.inputmode]="kind()"
+          [value]="value()"
+          [attr.aria-labelledby]="labelledBy()"
+          [attr.aria-describedby]="describedBy()"
+          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-required]="required() || null"
+          (input)="typed($event)"
+        />
+      }
+    </ng-template>
   `,
 })
 export class CellComponent {
@@ -154,7 +184,13 @@ export class CellComponent {
   public readonly readonly = input(false);
   /** Takes a row of the grid on its own. */
   public readonly wide = input(false);
+  /** Filled in by an import; the label carries a tick, said as "recognised". */
+  public readonly recognised = input(false);
+  /** Suggestions while typing; none without. */
+  public readonly suggest = input<Suggest | undefined>(undefined);
   public readonly scalePressed = output();
+  /** How many suggestions show, for the page to say; 0 once the list closes. */
+  public readonly suggestionCount = output<number>();
 
   /** Set by the grid. */
   public readonly place = signal<CellPlace>({

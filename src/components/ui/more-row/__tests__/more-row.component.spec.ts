@@ -61,4 +61,13 @@ describe('MoreRowComponent', () => {
 
     expect(button().getAttribute('aria-controls')).toBe('more-fields');
   });
+
+  it('names what the folded fields hold in place of the count', async () => {
+    fixture.componentRef.setInput('summary', 'frozen 03.12.2026 · Zip lock');
+    await render();
+
+    expect(button().textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'More fields · frozen 03.12.2026 · Zip lock',
+    );
+  });
 });

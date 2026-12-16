@@ -18,19 +18,22 @@ export function nextActive(
   return (active + step + count) % count;
 }
 
+/** A native text field: a line, or a text that wraps. */
+export type TextField = HTMLInputElement | HTMLTextAreaElement;
+
 /**
  * The native field of a combobox: the field of `ionInput`, else the first
- * input in `container`.
+ * input or text area in `container`.
  */
 export async function comboboxField(
   container: HTMLElement,
   ionInput: IonInput | undefined,
-): Promise<HTMLInputElement | undefined> {
+): Promise<TextField | undefined> {
   return ionInput
     ? customElements
         .whenDefined('ion-input')
         .then(() => ionInput.getInputElement())
-    : (container.querySelector('input') ?? undefined);
+    : (container.querySelector<TextField>('input, textarea') ?? undefined);
 }
 
 /**

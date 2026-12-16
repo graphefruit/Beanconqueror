@@ -10,7 +10,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 /**
  * The row that opens what a form keeps folded, "More fields · 4 ⌄": it
  * opens in place, so it carries ⌄ and ⌃ instead of ›, and says whether it
- * is open. The form shows what it folds while `expanded`.
+ * is open. The form shows what it folds while `expanded`. Where the folded
+ * fields hold values, a summary of them takes the place of the count.
  */
 @Component({
   selector: 'app-more-row',
@@ -25,7 +26,8 @@ import { TranslatePipe } from '@ngx-translate/core';
     >
       <span class="text"
         >{{ label() | translate }}&ngsp;<span class="count"
-          ><span aria-hidden="true">·&ngsp;</span>{{ count() }}</span
+          ><span aria-hidden="true">·&ngsp;</span
+          >{{ summary() || count() }}</span
         ></span
       >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -92,7 +94,9 @@ export class MoreRowComponent {
   /** Translation key, e.g. "More fields". */
   public readonly label = input.required<string>();
   /** How many fields it folds. */
-  public readonly count = input.required<number>();
+  public readonly count = input(0);
+  /** What the folded fields hold, in place of the count, so nothing stored is hidden unsaid. */
+  public readonly summary = input('');
   public readonly expanded = model(false);
   /** Id of what it folds, while that is in the page. */
   public readonly controls = input('');

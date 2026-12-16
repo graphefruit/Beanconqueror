@@ -201,9 +201,12 @@ describe('TypeaheadComponent', () => {
             .textContent,
       ),
     ).toEqual(['Yours', 'Known']);
+    // The head is not read as a row of its own, only as the name.
     expect(
-      groups.map((group) => group.querySelector('.head').getAttribute('role')),
-    ).toEqual(['presentation', 'presentation']);
+      groups.map((group) =>
+        group.querySelector('.head').getAttribute('aria-hidden'),
+      ),
+    ).toEqual(['true', 'true']);
     expect(
       groups.map((group) => group.querySelectorAll('[role="option"]').length),
     ).toEqual([2, 1]);

@@ -26,6 +26,7 @@ import {
   showOption,
   SUGGESTION_LIMIT,
   tappedOptionId,
+  TextField,
 } from '../ui/typeahead/combobox';
 
 /**
@@ -133,9 +134,7 @@ export class SuggestionListComponent implements AfterContentInit {
     })),
   );
 
-  private readonly nativeInput = signal<HTMLInputElement | undefined>(
-    undefined,
-  );
+  private readonly nativeInput = signal<TextField | undefined>(undefined);
   private pool: readonly string[] = [];
   private focused = false;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
