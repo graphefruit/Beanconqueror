@@ -48,11 +48,6 @@
       "count": 3
     }
   },
-  "e2e/bean-detail.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/bean-edit.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -98,7 +93,7 @@
   },
   "e2e/brew-detail-graph.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 13
+      "count": 11
     }
   },
   "e2e/brew-form-graph.spec.ts": {
@@ -141,7 +136,7 @@
   },
   "e2e/cupping-radar.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 12
+      "count": 7
     }
   },
   "e2e/dashboard.spec.ts": {
@@ -342,7 +337,7 @@
   },
   "e2e/screens/cupping.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/screens/graph.screens.ts": {
@@ -807,7 +802,7 @@
   },
   "src/app/brew/brew-detail/brew-detail.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/brew/brew-edit/__tests__/brew-edit-flow-profile.spec.ts": {
