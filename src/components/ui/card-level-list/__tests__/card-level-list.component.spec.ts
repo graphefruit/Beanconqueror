@@ -116,6 +116,21 @@ describe('CardLevelListComponent', () => {
     expect(lowered).toEqual(['standard']);
   });
 
+  it('offers "Remove all" in detailed, as its values go off the card', async () => {
+    fixture.componentRef.setInput('sections', [
+      ...SECTIONS.slice(0, 2),
+      { group: 'detailed', rows: [row('e')], count: 4, full: false },
+    ]);
+    await fixture.whenStable();
+
+    const buttons = element.querySelectorAll<HTMLElement>('button.down');
+    const button = buttons[buttons.length - 1];
+    expect(button.textContent?.trim()).toBe('Alle herausnehmen');
+    expect(button.getAttribute('aria-label')).toBe(
+      'Alle aus Ausführlich von der Karte nehmen',
+    );
+  });
+
   it('shows a value out of the form grey, says so instead of its hint, and opens the sheet of a row', () => {
     const off = element.querySelector('#level-d');
     expect(off?.classList).toContain('off');
