@@ -1,7 +1,7 @@
 /**
- * The columns of a grid of cells, worked out from its width: no cell is
- * narrower than 7.5 times its text size, nothing is cut. A phone shows two
- * columns at most, a tablet four; at twice the text size there is one.
+ * The columns of a grid of cells, worked out from its width: a phone shows
+ * two, a tablet up to four, no cell narrower than 7.5 times its text size;
+ * at large text there is one. Nothing is cut.
  */
 
 /** The tracks of the grid: 12 split into 1, 2, 3 or 4 columns, and any short row evenly. */
@@ -46,11 +46,12 @@ export function cellColumns(
   if (count <= 1 || largeText(screenWidth, fontSize)) {
     return 1;
   }
-  const most = width >= WIDE_GRID ? 4 : 2;
-  const fit = Math.max(
-    1,
-    Math.min(most, Math.floor(width / (MIN_CELL * fontSize))),
-  );
+  // A phone keeps two columns until the text is large; a cell too narrow
+  // for its label or word is measured and takes a row of its own.
+  const fit =
+    width >= WIDE_GRID
+      ? Math.max(2, Math.min(4, Math.floor(width / (MIN_CELL * fontSize))))
+      : 2;
   if (count <= fit) {
     return count;
   }

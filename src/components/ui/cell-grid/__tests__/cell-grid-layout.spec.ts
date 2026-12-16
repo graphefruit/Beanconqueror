@@ -6,7 +6,13 @@ describe('cell grid layout', () => {
     const cases: [number, number, number, number, string][] = [
       [4, 358, 16, 2, 'a phone at 390 pt: two'],
       [4, 264, 16, 2, 'a phone at 320 pt: two'],
-      [4, 264, 20.8, 1, 'a phone at 320 pt from 130 %: one'],
+      [
+        4,
+        264,
+        20.8,
+        2,
+        'a narrow grid at 130 % on a wider screen: two, cells measured',
+      ],
       [4, 358, 20.8, 2, 'a phone at 390 pt at 130 %: two'],
       [4, 398, 16, 2, 'a wide phone: never more than two'],
       [4, 690, 32, 1, 'a tablet at 200 %: one'],
@@ -19,7 +25,7 @@ describe('cell grid layout', () => {
       [4, 600, 24, 2, 'a tablet at 150 %: two rows of two, no gap'],
       [1, 358, 16, 1, 'one cell'],
       [0, 358, 16, 1, 'no cell'],
-      [4, 0, 16, 1, 'not measured yet'],
+      [4, 0, 16, 2, 'not measured yet: as a phone'],
     ];
     for (const [count, width, fontSize, columns, name] of cases) {
       it(name, () => {
@@ -44,10 +50,18 @@ describe('cell grid layout', () => {
       });
     }
 
-    it('gives a grid one column on a 320 pt phone from 130 %', () => {
-      expect(cellColumns(4, 288, 20.8, 320)).toBe(1);
-      expect(cellColumns(4, 288, 16, 320)).toBe(2);
-    });
+    // [text size, columns] in a grid of 264 on a 320 pt phone.
+    const phone: [number, number][] = [
+      [16, 2],
+      [18.4, 2],
+      [20.32, 1],
+      [32, 1],
+    ];
+    for (const [fontSize, columns] of phone) {
+      it(`gives a 320 pt phone at ${(fontSize / 16) * 100} % ${columns} columns`, () => {
+        expect(cellColumns(4, 264, fontSize, 320)).toBe(columns);
+      });
+    }
   });
 
   describe('cellPlaces', () => {

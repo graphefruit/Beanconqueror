@@ -12,6 +12,8 @@ export interface RadioKeys {
   readonly homeEnd?: boolean;
   /** Up and down move as well as left and right; true by default. */
   readonly upDown?: boolean;
+  /** Left and right swap in right-to-left text; true by default. */
+  readonly rtl?: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ export function radioKeyTarget(
   event: KeyboardEvent,
   at: number,
   count: number,
-  { homeEnd = false, upDown = true }: RadioKeys = {},
+  { homeEnd = false, upDown = true, rtl = true }: RadioKeys = {},
 ): number | undefined {
   if (count === 0) {
     return undefined;
@@ -31,17 +33,22 @@ export function radioKeyTarget(
   if (homeEnd && (event.key === 'Home' || event.key === 'End')) {
     return event.key === 'Home' ? 0 : count - 1;
   }
-  const step = arrowStep(event, upDown);
+  const step = arrowStep(event, upDown, rtl);
   return step === undefined
     ? undefined
     : (((at + step) % count) + count) % count;
 }
 
 /** The step of an arrow key, left and right swapped in right-to-left text. */
-function arrowStep(event: KeyboardEvent, upDown: boolean): number | undefined {
+function arrowStep(
+  event: KeyboardEvent,
+  upDown: boolean,
+  swap: boolean,
+): number | undefined {
   const sideways = event.key === 'ArrowRight' || event.key === 'ArrowLeft';
   const step = sideways || upDown ? STEPS[event.key] : undefined;
   const rtl =
+    swap &&
     sideways &&
     event.target instanceof Element &&
     getComputedStyle(event.target).direction === 'rtl';

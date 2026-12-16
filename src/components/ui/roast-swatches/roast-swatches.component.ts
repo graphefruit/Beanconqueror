@@ -33,12 +33,12 @@ let nextId = 0;
       >{{ label() | translate }}&ngsp;<span class="value"
         ><span aria-hidden="true">·&ngsp;</span>
         @if (valueText()) {
-          {{
-            'A11Y.RANGE_VALUE_OF_MAX'
-              | translate: { value: valueText(), max: 5 }
-          }}
+          {{ 'A11Y.RANGE_VALUE_OF_MAX' | translate: headValue() }}
         } @else {
-          –
+          <span aria-hidden="true">–</span
+          ><span class="visually-hidden">{{
+            'A11Y.CELL_EMPTY' | translate
+          }}</span>
         }
       </span></span
     >
@@ -55,19 +55,7 @@ let nextId = 0;
           role="radio"
           [attr.data-stage]="stage"
           [attr.aria-checked]="stage === value()"
-          [attr.aria-label]="
-            nextToMark()[$index]
-              ? ('BEAN_ROAST_RANGE_STORED_AT'
-                | translate
-                  : {
-                      field:
-                        ('A11Y.RANGE_VALUE_OF_MAX'
-                        | translate: { value: stage, max: 5 }),
-                      value: valueText(),
-                    })
-              : ('A11Y.RANGE_VALUE_OF_MAX'
-                | translate: { value: stage, max: 5 })
-          "
+          [attr.aria-label]="names()[$index].key | translate: names()[$index]"
           [tabIndex]="stage === focusable() ? 0 : -1"
           (click)="value.set(stage)"
           (keydown)="move($event, $index)"
@@ -119,12 +107,24 @@ export class RoastSwatchesComponent {
       : null;
   });
 
-  /** The two fields beside the mark, which say the stored value. */
-  protected readonly nextToMark = computed(() => {
+  protected readonly headValue = computed(() => ({
+    value: this.valueText(),
+    max: STAGES.length,
+  }));
+
+  /** The names of the fields; the two beside a mark say the stored value. */
+  protected readonly names = computed(() => {
     const mark = this.mark();
-    return STAGES.map(
-      (stage) => mark !== null && (stage === mark || stage === mark + 1),
-    );
+    const value = this.valueText();
+    return STAGES.map((stage) => {
+      const beside = mark !== null && (stage === mark || stage === mark + 1);
+      return {
+        key: beside ? 'BEAN_ROAST_RANGE_STORED_AT' : 'A11Y.RANGE_VALUE_OF_MAX',
+        stage,
+        value: beside ? value : stage,
+        max: STAGES.length,
+      };
+    });
   });
 
   /** The field Tab reaches: the chosen one, the one next to a mark, else the first. */

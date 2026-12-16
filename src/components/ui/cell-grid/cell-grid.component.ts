@@ -36,8 +36,10 @@ export class CellGridComponent {
   private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
 
   private readonly size = signal({ width: 0, fontSize: 16, screen: 0 });
-  /** Cells measured too narrow at the present size. */
-  private readonly narrow = signal<ReadonlySet<CellComponent>>(new Set());
+  /** Cells measured too narrow at the present size, with the text they had. */
+  private readonly narrow = signal<ReadonlyMap<CellComponent, string>>(
+    new Map(),
+  );
 
   private readonly places = computed(() => {
     const narrow = this.narrow();
@@ -57,7 +59,7 @@ export class CellGridComponent {
         // The height follows the layout; only width and text size change it.
         if (width !== before.width || fontSize !== before.fontSize) {
           // A new size may give a narrow cell room again: measured anew.
-          this.narrow.set(new Set());
+          this.narrow.set(new Map());
           this.size.set({ width, fontSize, screen: window.innerWidth });
         }
       };
@@ -66,6 +68,16 @@ export class CellGridComponent {
       const resize = new ResizeObserver(measure);
       resize.observe(grid);
       onCleanup(() => resize.disconnect());
+    });
+    // A text changed since it was too narrow may fit again: measured anew.
+    effect(() => {
+      const narrow = this.narrow();
+      const kept = [...narrow].filter(
+        ([cell, text]) => cell.kind() !== 'text' || cell.value() === text,
+      );
+      if (kept.length < narrow.size) {
+        this.narrow.set(new Map(kept));
+      }
     });
     effect(() => {
       const places = this.places();
@@ -82,7 +94,12 @@ export class CellGridComponent {
             cell.tooNarrow(),
         );
         if (found.length > 0) {
-          this.narrow.set(new Set([...narrow, ...found]));
+          this.narrow.set(
+            new Map([
+              ...narrow,
+              ...found.map((cell) => [cell, untracked(cell.value)] as const),
+            ]),
+          );
         }
       },
     });

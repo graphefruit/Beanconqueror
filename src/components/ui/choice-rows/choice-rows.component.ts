@@ -127,6 +127,8 @@ export class ChoiceRowsComponent<T> {
     }
     const next = radioKeyTarget(event, current, this.options().length, {
       homeEnd: true,
+      // A list down the page: left and right keep their meaning in RTL.
+      rtl: false,
     });
     if (next === undefined) {
       return;

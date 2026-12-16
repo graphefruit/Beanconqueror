@@ -43,6 +43,12 @@ describe('radioKeyTarget', () => {
     expect(press('ArrowDown', 0)).toBe(1);
   });
 
+  it('keeps left and right in right-to-left text where asked, as a list down the page does', () => {
+    button.dir = 'rtl';
+
+    expect(press('ArrowRight', 0, 3, { rtl: false })).toBe(1);
+  });
+
   it('leaves other keys and an empty group alone', () => {
     expect(press('Enter', 0)).toBeUndefined();
     expect(press('ArrowRight', 0, 0)).toBeUndefined();

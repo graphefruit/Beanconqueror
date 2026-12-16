@@ -463,6 +463,8 @@ describe('bean form layout rules', () => {
     it('shows every stored decimal beyond two, so none is lost', () => {
       expect(costCell(12.345, 'de', 'EUR').value).toBe('12,345');
       expect(costCell('7,5', 'de', 'EUR').value).toBe('7,50');
+      // A sum of floats is no third decimal.
+      expect(costCell(0.1 + 0.2, 'de', 'EUR').value).toBe('0,30');
     });
 
     it('shows two decimals and the symbol of the chosen currency', () => {

@@ -26,8 +26,9 @@ export type MixChange<T> =
 
 /**
  * The origins once the mix is `mix`: a blend keeps all; any other mix keeps
- * the first one with values, or the first. Empty origins go without a word; when one with values would
- * go, the form has to ask, naming `removed`, before it takes `origins`.
+ * the first one with values, or the first. Empty origins go without a word;
+ * when one with values would go, the form has to ask, naming `removed`,
+ * before it takes `origins`.
  */
 export function mixChange<T extends Origin>(
   mix: BEAN_MIX_ENUM | string | undefined,

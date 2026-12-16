@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { accessibleName } from '../../../../test-utils/accessible-name';
 import { RoastSwatchesComponent } from '../roast-swatches.component';
 
 describe('RoastSwatchesComponent', () => {
@@ -29,8 +30,8 @@ describe('RoastSwatchesComponent', () => {
       BEAN_ROAST_RANGE_LIGHT: 'light',
       BEAN_ROAST_RANGE_DARK: 'dark',
       BEAN_ROAST_RANGE_HALF_KEPT: 'Stays until you choose a field',
-      BEAN_ROAST_RANGE_STORED_AT: '{{field}}, stored is {{value}}',
-      A11Y: { RANGE_VALUE_OF_MAX: '{{value}} of {{max}}' },
+      BEAN_ROAST_RANGE_STORED_AT: '{{stage}} of {{max}}, stored is {{value}}',
+      A11Y: { RANGE_VALUE_OF_MAX: '{{value}} of {{max}}', CELL_EMPTY: 'empty' },
     });
     TestBed.inject(TranslateService).use('en');
     fixture = TestBed.createComponent(RoastSwatchesComponent);
@@ -47,8 +48,9 @@ describe('RoastSwatchesComponent', () => {
     const head = document.getElementById(group.getAttribute('aria-labelledby'));
 
     expect(head?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Roast degree · –',
+      'Roast degree · –empty',
     );
+    expect(accessibleName(head)).toBe('Roast degree empty');
     expect(fields().map((field) => field.getAttribute('aria-label'))).toEqual([
       '1 of 5',
       '2 of 5',

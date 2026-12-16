@@ -1016,7 +1016,7 @@
     "BEAN_ROAST_RANGE_LIGHT": "hell",
     "BEAN_ROAST_RANGE_DARK": "dunkel",
     "BEAN_ROAST_RANGE_HALF_KEPT": "Bleibt bis zur Wahl einer Stufe",
-    "BEAN_ROAST_RANGE_STORED_AT": "{{field}}, gespeichert ist {{value}}",
+    "BEAN_ROAST_RANGE_STORED_AT": "{{stage}} von {{max}}, gespeichert ist {{value}}",
     "BEAN_FORM_GROUP_PURCHASE": "Kauf",
     "BEAN_FORM_GROUP_ROASTER": "Röster-Angaben",
     "BEAN_FORM_GROUP_ORIGIN": "Herkunft",

@@ -325,7 +325,7 @@ export function costCell(
     value:
       number === 0
         ? ''
-        : rounded === number
+        : Math.abs(rounded - number) < 1e-9
           ? numberText(number, language, { min: 2, max: 2, grouping: false })
           : typedNumberText(number, language),
     unit: currencySymbol(currency),

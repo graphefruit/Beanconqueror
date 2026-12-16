@@ -132,8 +132,8 @@ export class SegmentComponent<T> {
 
   /**
    * Side by side, or below each other at large text and where a label
-   * would be cut. Straight
-   * on the element: measuring needs the track drawn each way.
+   * would be cut. Straight on the element: measuring needs the track drawn
+   * each way.
    */
   private fit(track: HTMLElement): void {
     track.classList.remove('stacked');

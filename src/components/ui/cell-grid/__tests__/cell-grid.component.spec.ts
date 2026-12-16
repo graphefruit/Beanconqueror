@@ -87,6 +87,18 @@ describe('CellGridComponent', () => {
     expect(spans()).toEqual(['span 4', 'span 4', 'span 4', 'span 12']);
   });
 
+  it('gives a text cell its place in the row again once the long word is gone', async () => {
+    fixture.componentInstance.width.set(690);
+    fixture.componentInstance.text.set(
+      'Extraktionsausbeuteberechnungsgrundlagen',
+    );
+    await settle();
+    fixture.componentInstance.text.set('Kurz');
+    await settle();
+
+    expect(spans()).toEqual(['span 3', 'span 3', 'span 3', 'span 3']);
+  });
+
   it('gives a cell whose word does not fit a row of its own', async () => {
     fixture.componentInstance.third.set(
       'Extraktionsausbeuteberechnungsgrundlage',

@@ -180,10 +180,11 @@ describe('CellComponent', () => {
     await render();
     expect(group()?.getAttribute('aria-label')).toBe('Weight: 120 grams');
     expect(element().querySelector('.value')?.textContent).toBe('120');
+    const [hidden, ...shown] = [...group().children];
+    expect(hidden.className).toBe('visually-hidden');
+    expect(hidden.textContent).toBe('Weight: 120 grams');
     expect(
-      [...group().children].every(
-        (part) => part.getAttribute('aria-hidden') === 'true',
-      ),
+      shown.every((part) => part.getAttribute('aria-hidden') === 'true'),
     ).toBeTrue();
   });
 

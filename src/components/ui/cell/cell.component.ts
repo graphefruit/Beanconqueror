@@ -41,18 +41,16 @@ let nextId = 0;
   },
   template: `
     @if (readonly()) {
-      <div
-        class="group"
-        role="group"
-        [attr.aria-label]="
-          'A11Y.CELL_VALUE'
-            | translate
-              : {
-                  label: (label() | translate),
-                  value: said() || ('A11Y.CELL_EMPTY' | translate),
-                }
-        "
-      >
+      @let name =
+        'A11Y.CELL_VALUE'
+          | translate
+            : {
+                label: (label() | translate),
+                value: said() || ('A11Y.CELL_EMPTY' | translate),
+              };
+      <div class="group" role="group" [attr.aria-label]="name">
+        <!-- Also as text, for screen readers that skip a group's label. -->
+        <span class="visually-hidden">{{ name }}</span>
         <span class="label" aria-hidden="true"
           ><span #labelText>{{ label() | translate }}</span></span
         >
@@ -202,12 +200,14 @@ export class CellComponent {
    * a word wider than the cell: then the cell takes a row of its own.
    */
   public tooNarrow(): boolean {
-    // Read so that a grid measures again when the text changes.
-    this.value();
     const label = this.labelText().nativeElement;
     const lineHeight = parseFloat(getComputedStyle(label).lineHeight);
     const lines = label.getBoundingClientRect().height / lineHeight;
     const text = this.kind() === 'text' ? this.field()?.nativeElement : null;
+    if (text) {
+      // Read so that a grid measures a text again as it is typed.
+      this.value();
+    }
     return (
       lines > 2.5 ||
       label.scrollWidth > label.clientWidth + 1 ||
