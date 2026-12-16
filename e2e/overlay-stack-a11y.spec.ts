@@ -186,17 +186,18 @@ test('Tab and Shift+Tab go round in a dialog above the page', async ({
   const addBean = page.getByRole('button', { name: 'Add bean' });
   await addBean.focus();
   await page.keyboard.press('Enter');
-  const back = page.getByRole('button', { name: 'Back', exact: true });
-  await waitUntilOpen(back);
+  // The bean page closes with "×" in its head.
+  const close = page.getByRole('button', { name: 'Close', exact: true });
+  await waitUntilOpen(close);
 
   await expectTabGoesRound(
     page,
-    back,
+    close,
     page.getByRole('button', { name: 'Save' }),
   );
 
   await page.keyboard.press('Escape');
-  await expect(back).toHaveCount(0);
+  await expect(close).toHaveCount(0);
   await expect(addBean).toBeFocused();
 });
 

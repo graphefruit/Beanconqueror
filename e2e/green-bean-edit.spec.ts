@@ -135,10 +135,15 @@ test('saving an edited green bean stores the changed values', async ({
     ['Website', 'https://example.com/brazil'],
     ['EAN / Articlenumber', '4006381333931'],
     ['Notes', 'Natural\nfrom the cooperative'],
-    [/^Rating/, '4'],
   ] as const) {
     await expect(textField(page, field)).toHaveValue(value);
   }
+  // The rating on the scale of the beans, here 5: as stars.
+  await expect(
+    page
+      .getByRole('radiogroup', { name: 'Rating' })
+      .getByRole('radio', { name: '4 of 5' }),
+  ).toBeChecked();
   await expect(
     page.getByRole('button', { name: 'Buy date: 30.01.2026' }),
   ).toBeVisible();

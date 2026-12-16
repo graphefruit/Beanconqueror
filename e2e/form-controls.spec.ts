@@ -84,7 +84,7 @@ test('a segment marks the picked option as checked, and the arrow keys move it',
   await expect(filter).not.toBeChecked();
 });
 
-test('the bean page labels its fields and its rating steps with − and +', async ({
+test('the bean page labels its fields and rates with stars on the scale 5', async ({
   page,
 }) => {
   await openAddBean(page);
@@ -94,13 +94,13 @@ test('the bean page labels its fields and its rating steps with − and +', asyn
   // The label is shown on screen, not only exposed to screen readers.
   await expect(page.getByText('Name', { exact: true })).toBeVisible();
 
-  const rating = page.getByRole('textbox', { name: /^Rating/ });
-  await expect(rating).toHaveValue('0');
-  await page.getByRole('button', { name: 'Rating 0, increase' }).click();
-  await page.getByRole('button', { name: 'Rating 1, increase' }).click();
-  await expect(rating).toHaveValue('2');
-  await page.getByRole('button', { name: 'Rating 2, decrease' }).click();
-  await expect(rating).toHaveValue('1');
+  // On the scale 5 the rating is five stars; the arrow keys move it.
+  const rating = page.getByRole('radiogroup', { name: 'Rating' });
+  await rating.getByRole('radio', { name: '2 of 5' }).click();
+  await expect(rating.getByRole('radio', { name: '2 of 5' })).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(rating.getByRole('radio', { name: '3 of 5' })).toBeChecked();
+  await expect(rating.getByRole('radio', { name: '2 of 5' })).not.toBeChecked();
 });
 
 for (const dark of [false, true]) {
@@ -132,22 +132,46 @@ for (const dark of [false, true]) {
     ).toBeGreaterThanOrEqual(3);
   });
 
-  test(`the choice sheet marks the chosen roast style (${theme})`, async ({
+  test(`choice sheet radios show both states against the sheet (${theme})`, async ({
     page,
   }) => {
     await openAddBean(page);
     await setDark(page, dark);
-    // Switched off in this installation: in "More fields".
-    await page.getByRole('button', { name: /^More fields/ }).click();
     await page.getByRole('button', { name: /^Roast style/ }).click();
     await expect(
       page.getByRole('dialog', { name: 'Roast style' }),
     ).toBeVisible();
     // The content is slotted into the dialog: it is found on the page.
     await expect(page.getByRole('radio', { name: 'Unknown' })).toBeChecked();
-    await expect(
-      page.getByRole('radio', { name: 'Cinnamon Roast' }),
-    ).not.toBeChecked();
+
+    // The ring of a radio is drawn in its shadow root; the surface is the
+    // first background behind it that is not transparent.
+    const ring = (name: string) =>
+      page.getByRole('radio', { name }).evaluate((radio) => {
+        const host = radio.closest('ion-radio') ?? radio;
+        const icon = host.shadowRoot?.querySelector('.radio-icon') ?? host;
+        let node: Element | null = icon;
+        let surface = '';
+        while (node && !surface) {
+          const colour = getComputedStyle(node).backgroundColor;
+          if (colour !== 'rgba(0, 0, 0, 0)' && colour !== 'transparent') {
+            surface = colour;
+          }
+          const root = node.getRootNode();
+          node =
+            node.parentElement ??
+            (root instanceof ShadowRoot ? root.host : null);
+        }
+        return { ring: getComputedStyle(icon).borderTopColor, surface };
+      });
+    const checked = await ring('Unknown');
+    const unchecked = await ring('Cinnamon Roast');
+    for (const state of [checked, unchecked]) {
+      expect(
+        contrast(firstColour(state.ring), firstColour(state.surface)),
+      ).toBeGreaterThanOrEqual(3);
+    }
+    expect(checked.ring).not.toEqual(unchecked.ring);
   });
 }
 
