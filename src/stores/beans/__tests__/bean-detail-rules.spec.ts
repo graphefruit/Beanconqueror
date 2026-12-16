@@ -3,6 +3,7 @@ import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
   BeanDetailFacts,
   beanDetailGroups,
+  beanDetailHead,
   BeanDetailKey,
 } from '../bean-detail-rules';
 
@@ -178,5 +179,68 @@ describe('beanDetailGroups', () => {
       { id: 'freshness', keys: ['roastingDate', 'age'] },
       { id: 'note', keys: ['note'] },
     ]);
+  });
+});
+
+describe('beanDetailHead', () => {
+  const bean = {
+    roaster: 'The Barn',
+    finished: false,
+    frozenDate: '',
+    unfrozenDate: '',
+    decaffeinated: true,
+    attachments: ['photo.jpg'],
+    bean_roast_information: { bean_uuid: '' },
+  };
+  const on = { roaster: true, attachments: true };
+
+  it('names the roaster, also of a frozen bean, and its state', () => {
+    expect(beanDetailHead(bean, on, true).parts).toEqual([
+      { text: 'The Barn' },
+    ]);
+    expect(
+      beanDetailHead({ ...bean, frozenDate: '2026-01-01' }, on, true).parts,
+    ).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'The Barn' }]);
+    expect(
+      beanDetailHead(
+        {
+          ...bean,
+          finished: true,
+          frozenDate: '2026-01-01',
+          unfrozenDate: '2026-02-01',
+        },
+        on,
+        true,
+      ).parts,
+    ).toEqual([
+      { key: 'ARCHIVED' },
+      { key: 'BEAN_CARD_THAWED' },
+      { text: 'The Barn' },
+    ]);
+  });
+
+  it('names a bean the user roasted as such', () => {
+    expect(
+      beanDetailHead(
+        { ...bean, bean_roast_information: { bean_uuid: 'green' } },
+        on,
+        true,
+      ).parts,
+    ).toEqual([{ key: 'A11Y.SELF_ROASTED' }]);
+  });
+
+  it('leaves out what is switched off, and decaf, which its group names', () => {
+    const frozen = { ...bean, frozenDate: '2026-01-01' };
+    const head = beanDetailHead(
+      frozen,
+      { roaster: false, attachments: false },
+      false,
+    );
+    expect(head.parts).toEqual([]);
+    expect(head.photo).toBeFalse();
+    expect(beanDetailHead(frozen, on, true).photo).toBeTrue();
+    expect(
+      beanDetailHead({ ...bean, attachments: [] }, on, true).photo,
+    ).toBeFalse();
   });
 });

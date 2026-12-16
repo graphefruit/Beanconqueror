@@ -1,5 +1,7 @@
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { DetailGroup, detailGroups } from '../core/detail-groups';
+import { Part, SELF_ROASTED_KEY, THAWED_KEY } from './bean-card-rules';
+import { isFrozen, isSelfRoasted } from './bean-rules';
 
 /** The groups of the bean details, in the order they are shown. */
 export type BeanDetailGroupId =
@@ -181,4 +183,48 @@ export function beanDetailGroups(
     }
   };
   return detailGroups(GROUPS, (key) => switchedOn(key) && bean.has(key));
+}
+
+/** What the head of the bean details reads of a bean. */
+interface HeadBean {
+  readonly roaster?: string;
+  readonly finished?: boolean;
+  readonly frozenDate?: string;
+  readonly unfrozenDate?: string;
+  readonly attachments?: readonly string[];
+  readonly bean_roast_information?: { readonly bean_uuid?: string };
+}
+
+/**
+ * The line below the name in the head of the bean details, and whether its
+ * photo shows: archived, frozen or thawed (with freezing switched on), then
+ * the roaster or "Self-roasted" – also of a frozen bean, which its card
+ * names by its freezing. The frozen id and decaf have values of their own
+ * in the groups, so the head does not repeat them.
+ */
+export function beanDetailHead(
+  bean: HeadBean,
+  parameters: Readonly<Pick<IBeanParameter, 'roaster' | 'attachments'>>,
+  freezing: boolean,
+): { readonly parts: readonly Part[]; readonly photo: boolean } {
+  const frozen = isFrozen({
+    frozenDate: bean.frozenDate ?? '',
+    unfrozenDate: bean.unfrozenDate ?? '',
+  });
+  const thawed = !!bean.frozenDate && !!bean.unfrozenDate;
+  const roaster = isSelfRoasted(bean)
+    ? [{ key: SELF_ROASTED_KEY }]
+    : bean.roaster
+      ? [{ text: bean.roaster }]
+      : [];
+  return {
+    parts: [
+      ...(bean.finished ? [{ key: 'ARCHIVED' }] : []),
+      ...(freezing && frozen ? [{ key: 'FROZEN_BEANS' }] : []),
+      ...(freezing && thawed ? [{ key: THAWED_KEY }] : []),
+      ...(parameters.roaster === true ? roaster : []),
+    ],
+    photo:
+      parameters.attachments === true && (bean.attachments?.length ?? 0) > 0,
+  };
 }

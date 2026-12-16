@@ -50,28 +50,25 @@ import { beanBar } from '../../../stores/beans/bean-action-rules';
 import {
   beanCardValue,
   beanRemaining,
-  beanSubline,
   Part,
   portionsRest,
 } from '../../../stores/beans/bean-card-rules';
 import {
   BeanDetailGroupId,
   beanDetailGroups,
+  beanDetailHead,
   BeanDetailKey,
 } from '../../../stores/beans/bean-detail-rules';
 import {
-  BeanCardKey,
   BeanFieldKey,
   beanFieldLabel,
 } from '../../../stores/beans/bean-field-rows-rules';
 import {
   beanAgeInDays,
-  crackTime,
   hasPhotos,
   isBlend,
   isFrozen,
   isSelfRoasted,
-  roastTime,
   roastWeightLoss,
 } from '../../../stores/beans/bean-rules';
 import {
@@ -86,11 +83,13 @@ import {
   amountText,
   costText,
   countFigure,
+  durationText,
   NO_VALUE,
   ratingText,
   restText,
   temperatureValue,
   ValueText,
+  weightLossText,
 } from '../../../stores/core/value-text';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -277,20 +276,14 @@ export class BeansDetailComponent {
   /** The photo view takes a legacy bean. */
   protected readonly photoBean = computed(() => toLegacyBean(this.shown()));
   protected readonly photo = computed(() =>
-    hasPhotos(this.shown()) ? this.shown().attachments[0] : undefined,
+    this.head().photo ? this.shown().attachments[0] : undefined,
   );
-  /** "Archived", the facts of the bean and its roaster, as on its card. */
+  private readonly head = computed(() =>
+    beanDetailHead(this.shown(), this.parameters(), this.freezing()),
+  );
+  /** "Archived", frozen or thawed, and the roaster. */
   protected readonly lines = computed((): string[][] => {
-    const bean = this.shown();
-    const line = beanSubline(
-      bean,
-      new Set<BeanCardKey>(this.parameters().roaster ? ['roaster'] : []),
-      false,
-    );
-    const parts = [
-      ...(bean.finished ? [this.t('ARCHIVED')] : []),
-      ...[...line.facts, ...line.others].map((part) => this.part(part)),
-    ];
+    const parts = this.head().parts.map((part) => this.part(part));
     return parts.length > 0 ? [parts] : [];
   });
   /** "★ 4" in the head, where the rating is switched on and given. */
@@ -505,21 +498,18 @@ export class BeansDetailComponent {
       'g',
     ),
     weight_after: this.amountOf('weight_after', () => this.shown().weight, 'g'),
-    weight_loss: () =>
-      this.known(
+    weight_loss: () => {
+      const loss = roastWeightLoss(
+        this.roastLog()?.green_bean_weight,
+        this.shown().weight,
+      );
+      return this.cell(
         'weight_loss',
-        roastWeightLoss(
-          this.roastLog()?.green_bean_weight,
-          this.shown().weight,
-        ),
-      ),
+        loss ? weightLossText(loss, this.language()) : undefined,
+      );
+    },
     roast_length: () =>
-      this.known(
-        'roast_length',
-        this.roastLog()?.roast_length
-          ? roastTime(this.roastLog().roast_length)
-          : '-',
-      ),
+      this.cell('roast_length', this.duration(this.roastLog()?.roast_length)),
     first_crack: () =>
       this.crack(
         'first_crack',
@@ -604,17 +594,19 @@ export class BeansDetailComponent {
     seconds: number | undefined,
     temperature: number | undefined,
   ): CardValue[] {
-    const time = crackTime(seconds);
-    const degrees = temperatureValue(Number(temperature), this.language());
-    const parts = [time === '-' ? '' : time, degrees?.shown ?? ''].filter(
-      (part) => part !== '',
-    );
-    return this.cell(key, { shown: parts.join(' · ') });
+    const parts = [
+      this.duration(seconds),
+      temperatureValue(Number(temperature), this.language()),
+    ].filter((part) => part !== undefined);
+    return this.cell(key, {
+      shown: parts.map((part) => part.shown).join(' · '),
+      spoken: parts.map((part) => part.spoken).join(', '),
+    });
   }
 
-  /** A text of a rule, '-' where it knows none. */
-  private known(key: BeanDetailKey, text: string): CardValue[] {
-    return text === '-' ? [] : this.cell(key, { shown: text });
+  /** A time of the roast in seconds: "12:05", said "12 minutes 5 seconds". */
+  private duration(seconds: number | undefined): ValueText | undefined {
+    return durationText(Number(seconds) || 0, 0, 0, this.language(), this.t);
   }
 
   /** A value as the bean card writes it. */

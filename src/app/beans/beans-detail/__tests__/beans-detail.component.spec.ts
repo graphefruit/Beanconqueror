@@ -315,6 +315,10 @@ describe('BeansDetailComponent', () => {
       ['Freezing storage type', en.BEAN_FREEZING_STORAGE_TYPE_ZIP_LOCK],
       ['Frozen notes', 'Upper drawer'],
     ]);
+    // The head names it frozen and its roaster; its id stands once, above.
+    const line = readable(element.querySelector('app-detail-head p.lines'));
+    expect(line).toContain('The Barn');
+    expect(line).not.toContain('TA1');
     expect(readable(element.querySelector('ion-footer'))).toBe(
       en.POPOVER_UNFREEZE_COFFEE_BEAN,
     );
@@ -347,9 +351,10 @@ describe('BeansDetailComponent', () => {
       ['Roasting machine', 'Aillio Bullet'],
       ['Green bean weight', '1,200 g'],
       ['Weight after roasting', '1,000 g'],
-      ['Weight loss', '16.67% (200.0g)'],
-      ['Roast length', '00:12:05'],
-      ['First crack', '00:08:00 · 196 °C'],
+      ['Weight loss', '16.67 % (200 g)'],
+      // Shown as a clock, said in words.
+      ['Roast length', '12:0512 minutes 5 seconds'],
+      ['First crack', '8:00 · 196 °C8 minutes, 196 °C'],
       ['Final temperature of roast', '210 °C'],
     ]);
   });
@@ -463,7 +468,10 @@ describe('BeansDetailComponent', () => {
       jasmine.anything(),
       BEAN_ACTION.SHOW_BREWS,
     ]);
-    expect(menu.pick.calls.allArgs()).toContain([jasmine.anything(), { inDetail: true }]);
+    expect(menu.pick.calls.allArgs()).toContain([
+      jasmine.anything(),
+      { inDetail: true },
+    ]);
     // Deleting or archiving closes the details.
     const [, role, gone] = menu.run.calls.mostRecent().args;
     expect(role).toBe(BEAN_ACTION.DELETE);
