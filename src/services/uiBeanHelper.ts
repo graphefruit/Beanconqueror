@@ -17,7 +17,6 @@ import { BeansEditComponent } from '../app/beans/beans-edit/beans-edit.component
 import { BrewCuppingComponent } from '../app/brew/brew-cupping/brew-cupping.component';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
-import { GreenBean } from '../classes/green-bean/green-bean';
 import { Config } from '../classes/objectConfig/objectConfig';
 import BEAN_TRACKING from '../data/tracking/beanTracking';
 import QR_TRACKING from '../data/tracking/qrTracking';
@@ -352,16 +351,6 @@ export class UIBeanHelper {
         this.uiLog.error('Error downloading attachments', ex);
       }
     }
-  }
-
-  public async addRoastedBean(_greenBean: GreenBean) {
-    const modal = await this.modalController.create({
-      component: BeansAddComponent,
-      id: BeansAddComponent.COMPONENT_ID,
-      componentProps: { greenBean: _greenBean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public async showBeans(_beanList: Array<Bean>) {

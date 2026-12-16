@@ -357,6 +357,8 @@ export function textField(page: Page, name: string | RegExp): Locator {
 export interface StoredRoast {
   roaster_machine: string;
   bean_uuid: string;
+  green_bean_weight: number;
+  roast_length: number;
 }
 
 /** The stored beans with this name, with their roast and their origins. */

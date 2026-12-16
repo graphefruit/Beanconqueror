@@ -33,7 +33,6 @@ import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
-import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
@@ -378,7 +377,6 @@ describe('UIBeanHelper', () => {
 
   describe('opening a dialog', () => {
     const bean = Object.assign(new Bean(), { name: 'Alpha' });
-    const greenBean = new GreenBean();
     const cases: [string, () => Promise<void>, Opened][] = [
       [
         'adding a bean',
@@ -432,15 +430,6 @@ describe('UIBeanHelper', () => {
           component: BeansAddComponent,
           id: 'bean-add',
           componentProps: { bean_template: bean },
-        },
-      ],
-      [
-        'roasting a green bean',
-        () => helper.addRoastedBean(greenBean),
-        {
-          component: BeansAddComponent,
-          id: 'bean-add',
-          componentProps: { greenBean },
         },
       ],
       [
