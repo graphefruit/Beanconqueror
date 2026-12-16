@@ -251,6 +251,24 @@ describe('BeansDetailComponent', () => {
     );
   });
 
+  it('sets numbers as figures, the elevation with its unit', async () => {
+    const bean = kiambu();
+    Object.assign(bean.bean_information[0], { elevation: '1700' });
+    const fixture = await open(bean);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const value = (key: string) =>
+      element.querySelector(
+        `app-detail-group .bq-card-value[data-key="${key}"] dd`,
+      );
+    for (const key of ['roast_range', 'cost', 'weight', 'elevation']) {
+      expect(value(key).classList).withContext(key).toContain('figure');
+    }
+    expect(readable(value('elevation'))).toBe('1,700 m');
+    // A text stays a text.
+    expect(value('region').classList).not.toContain('figure');
+  });
+
   it('names its bar by the kind of entry, with Back, Edit and the sheet', async () => {
     const fixture = await open(kiambu());
     const bar = (fixture.nativeElement as HTMLElement).querySelector(
@@ -375,6 +393,13 @@ describe('BeansDetailComponent', () => {
       ['First crack', '8:00 · 196 °C8 minutes, 196 °C'],
       ['Final temperature of roast', '210 °C'],
     ]);
+    for (const key of ['green_bean_weight', 'weight_after']) {
+      expect(
+        element.querySelector(`.bq-card-value[data-key="${key}"] dd`).classList,
+      )
+        .withContext(key)
+        .toContain('figure');
+    }
   });
 
   it('shows an old bean with numbers stored as text and missing values', async () => {

@@ -80,11 +80,10 @@ import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
-  amountText,
-  costText,
+  amountValue,
+  costValue,
   countFigure,
   durationText,
-  NO_VALUE,
   ratingText,
   settingsDay,
   temperatureValue,
@@ -236,17 +235,6 @@ export class BeansDetailComponent {
   private readonly ratingSteps = computed(
     () => this.settingsStore.settings().bean_rating_steps,
   );
-  /** The values of the bean, written as its card writes them. */
-  protected readonly texts = computed(() => {
-    const bean = this.shown();
-    const language = this.language();
-    const cost = Number(bean.cost);
-    return {
-      weight: amountText(Number(bean.weight), 'g', language) || NO_VALUE,
-      cost: cost > 0 ? costText(cost, language, this.currency()) : NO_VALUE,
-    };
-  });
-
   private readonly parameters = computed(
     () => this.settingsStore.settings().bean_manage_parameters,
   );
@@ -419,9 +407,7 @@ export class BeansDetailComponent {
       this.cell(key, { shown: String(this.shown()[key] ?? '').trim() });
   private readonly amountOf =
     (key: BeanDetailKey, value: () => unknown, unit: string) => () =>
-      this.cell(key, {
-        shown: amountText(Number(value()), unit, this.language()),
-      });
+      this.cell(key, amountValue(Number(value()), unit, this.language()));
   private readonly temperatureOf =
     (key: 'drop_temperature' | 'outside_temperature') => () =>
       this.cell(
@@ -431,10 +417,6 @@ export class BeansDetailComponent {
           this.language(),
         ),
       );
-  private readonly textsOf = (key: 'cost' | 'weight') => () => {
-    const shown = this.texts()[key];
-    return shown === NO_VALUE ? [] : this.cell(key, { shown });
-  };
   private roastLog() {
     return this.shown().bean_roast_information;
   }
@@ -462,8 +444,13 @@ export class BeansDetailComponent {
       this.shown().decaffeinated
         ? this.cell('decaffeinated', { shown: this.t('YES') })
         : [],
-    cost: this.textsOf('cost'),
-    weight: this.textsOf('weight'),
+    cost: () => {
+      const cost = Number(this.shown().cost);
+      return cost > 0
+        ? this.cell('cost', costValue(cost, this.language(), this.currency()))
+        : [];
+    },
+    weight: this.amountOf('weight', () => this.shown().weight, 'g'),
     url: () =>
       this.cell('url', { shown: String(this.shown().url ?? '').trim() }, true),
     co2e_kg: this.amountOf('co2e_kg', () => this.shown().co2e_kg, 'kg'),
@@ -522,13 +509,17 @@ export class BeansDetailComponent {
 
   private roastRange(): CardValue[] {
     const range = this.shown().roast_range;
-    return range > 0
-      ? this.cell('roast_range', {
-          shown: this.t('BEAN_DETAIL_ROAST_RANGE', {
-            value: numberText(range, this.language(), { max: 1 }),
-          }),
-        })
-      : [];
+    if (!(range > 0)) {
+      return [];
+    }
+    // "2 von 5" is set as one number, like the other numbers.
+    const shown = this.t('BEAN_DETAIL_ROAST_RANGE', {
+      value: numberText(range, this.language(), { max: 1 }),
+    });
+    return this.cell('roast_range', {
+      shown,
+      figure: { number: shown, unit: '' },
+    });
   }
 
   /** A value of one variety, as stored. */
@@ -538,6 +529,12 @@ export class BeansDetailComponent {
       return [];
     }
     const value = String(one[key as keyof IBeanInformation] ?? '').trim();
+    if (key === 'elevation' && /^\d+$/.test(value)) {
+      return this.cell(
+        key,
+        amountValue(Number(value), 'm', this.language(), 0),
+      );
+    }
     return value === '0' ? [] : this.cell(key, { shown: value });
   }
 
