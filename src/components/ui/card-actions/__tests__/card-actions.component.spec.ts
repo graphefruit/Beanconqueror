@@ -94,9 +94,9 @@ describe('CardActionsComponent', () => {
 
     /** The boxes of the buttons once the bar is `width` wide. */
     async function at(width: number): Promise<DOMRect[]> {
-      const bar = (fixture.nativeElement as HTMLElement).querySelector(
-        '.actions',
-      ) as HTMLElement;
+      const bar = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLElement>('.actions');
       bar.style.width = `${width}px`;
       await fixture.whenStable();
       return buttons().map((button) => button.getBoundingClientRect());
