@@ -1,71 +1,10 @@
 <ion-header>
-  <app-header [title]="'ADD_BREW' | translate">
+  <app-header singleLine [title]="'ADD_BREW' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="confirmDismiss()" />
-    <ng-content header-slot="end">
-    @if(brewBrewing?.brewBrewingPreparationDeviceEl?.uiHasAPreparationDeviceSet) {
-      @if (brewBrewing?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceConnected) {
-        <ion-chip header-slot="end" role="img" [attr.aria-label]="('PREPARATION_DEVICE_CONNECTION' | translate) + ': ' + ('CONNECTED' | translate)" outline='true' class='machine-connected'>
-        @switch ($safeNavigationMigration(brewBrewing?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceType)) {
-          @case (PreparationDeviceType.METICULOUS) {
-              <ion-icon aria-hidden="true" name="beanconqueror-meticulous-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-wifi" />
-          }
-          @case (PreparationDeviceType.SANREMO_YOU) {
-              <ion-icon aria-hidden="true" name="beanconqueror-sanremo-you-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: 0px;' color="dark" name="beanconqueror-wifi" />
-          }
-          @case (PreparationDeviceType.XENIA) {
-            <ion-icon aria-hidden="true" name="beanconqueror-xenia-logo" size='large' />
-            <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-wifi" />
-          }
-          @case (PreparationDeviceType.GAGGIUINO) {
-            <ion-icon aria-hidden="true" name="beanconqueror-gaggiuino-logo" size='large' />
-            <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-wifi" />
-          }
-          @case (PreparationDeviceType.MOVE2) {
-            <ion-icon aria-hidden="true" name="beanconqueror-profitec-logo" size='large' />
-            <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="bluetooth-outline" />
-          }
-          @case (PreparationDeviceType.GAGGIMATE) {
-            <ion-icon aria-hidden="true" name="beanconqueror-gaggimate-logo" size='large' />
-            <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-wifi" />
-          }
-        }
-        </ion-chip>
-      } @else {
-        <ion-chip header-slot="end" role="img" [attr.aria-label]="('PREPARATION_DEVICE_CONNECTION' | translate) + ': ' + ('DISCONNECTED' | translate)" outline='true' class='machine-disconnected'>
-          @switch ($safeNavigationMigration(brewBrewing?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceType)) {
-            @case (PreparationDeviceType.METICULOUS) {
-              <ion-icon aria-hidden="true" name="beanconqueror-meticulous-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-no-wifi" />
-            }
-            @case (PreparationDeviceType.SANREMO_YOU) {
-              <ion-icon aria-hidden="true" name="beanconqueror-sanremo-you-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: 0px;' color="dark" name="beanconqueror-no-wifi" />
-            }
-            @case (PreparationDeviceType.XENIA) {
-              <ion-icon aria-hidden="true" name="beanconqueror-xenia-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-no-wifi" />
-            }
-            @case (PreparationDeviceType.GAGGIUINO) {
-              <ion-icon aria-hidden="true" name="beanconqueror-gaggiuino-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-no-wifi" />
-            }
-            @case (PreparationDeviceType.MOVE2) {
-              <ion-icon aria-hidden="true" name="beanconqueror-profitec-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="bluetooth-outline" />
-            }
-            @case (PreparationDeviceType.GAGGIMATE) {
-              <ion-icon aria-hidden="true" name="beanconqueror-gaggimate-logo" size='large' />
-              <ion-icon aria-hidden="true" style='margin-left: -10px;' color="dark" name="beanconqueror-no-wifi" />
-            }
-          }
-        </ion-chip>
-      }
-    }
-    </ng-content>
-    @if(brewBrewing?.brewBrewingGraphEl?.uiSmartScaleConnected && brewBrewing?.brewBrewingGraphEl?.uiSmartScaleSupportsTaring) {
-      <app-header-button header-slot="end" icon="beanconqueror-scale-tare" buttonClass="big-icon-only" [ariaLabel]="'A11Y.TARE_SCALE' | translate" (clicked)="tareScale()" />
+    <brew-device-chip header-slot="end" [device]="brewBrewing?.brewBrewingPreparationDeviceEl" />
+    <!-- Before the brew "Save" stands here; once the timer ran, the bar saves. -->
+    @if(headSave()) {
+      <ion-button header-slot="end" fill="clear" class="head-save" disable-double-click (click)="finish()">{{"SAVE" | translate}}</ion-button>
     }
     <app-header-button header-slot="end" icon="beanconqueror-dots" buttonClass="" [ariaLabel]="'A11Y.BREW_OPTIONS' | translate" (clicked)="popoverActionsBrew()" />
   </app-header>
@@ -74,19 +13,12 @@
   <brew-brewing #brewBrewing [loadSpecificLastPreparation]="loadSpecificLastPreparation" [brewTemplate]="brew_template"
                 [brewFlowPreset]='brew_flow_preset'
                 [beanPreset]='bean_preset'
-    [(data)]="data" />
+    [(data)]="data" (loaded)="brewLoaded()" />
 </ion-content>
-@if(showFooter) {
+<!-- From the signal of the form, so the bar shows as soon as the form is there. -->
+@if(showFooter() && brewForm(); as form) {
 <ion-footer class="ion-no-border">
-  <ion-row>
-    <ion-col>
-      <ion-button (click)="confirmDismiss()" color="accent" expand="block" fill="outline" tappable>{{"CANCEL" |
-        translate}}</ion-button>
-    </ion-col>
-    <ion-col>
-      <ion-button (click)="finish()" color="accent" disable-double-click expand="block" tappable type="submit">{{"SAVE"
-        | translate}}</ion-button>
-    </ion-col>
-  </ion-row>
+  <app-brew-bar [buttons]="form.barButtons()" [clock]="form.barClock()" [ignored]="form.barIgnored()"
+                [startLabel]="form.preparationDeviceSection()?.sanremoStart()" (pressed)="barPressed($event)" />
 </ion-footer>
 }

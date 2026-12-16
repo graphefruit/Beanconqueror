@@ -78,6 +78,12 @@ describe('IonicLabelsService', () => {
     expect(handle.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('leaves a grip that keyboard focus reaches visible to screen readers', () => {
+    const handle = openModal(0);
+
+    expect(handle.hasAttribute('aria-hidden')).toBeFalse();
+  });
+
   it('stops listening when the app is destroyed', () => {
     TestBed.resetTestingModule();
 

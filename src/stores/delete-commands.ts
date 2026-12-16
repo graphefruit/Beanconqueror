@@ -1,5 +1,7 @@
 import { inject, Service } from '@angular/core';
 
+import { Bean } from '../classes/bean/bean';
+import { Brew } from '../classes/brew/brew';
 import {
   LAST_RESTORE_STORAGE_KEY,
   PENDING_DELETION_STORAGE_KEY,
@@ -13,10 +15,27 @@ import { UIGreenBeanStorage } from '../services/uiGreenBeanStorage';
 import { UILog } from '../services/uiLog';
 import { UIMillStorage } from '../services/uiMillStorage';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
+import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UIStorage } from '../services/uiStorage';
+import { UIVesselStorage } from '../services/uiVesselStorage';
+import { UIWaterStorage } from '../services/uiWaterStorage';
+import {
+  beansRoastedFrom,
+  brewsAfterBeanDeleted,
+  brewsDeletedWith,
+  Owner,
+  StoredEntry,
+} from './delete-rules';
+import { roastedOn } from './roasting-machines/roasting-machine-rules';
 
-type Removal = [storage: StorageClass, uuids: string[]];
-type Stored = Record<string, unknown> & { config?: { uuid?: string } };
+/**
+ * One save of a collection: entries removed, replaced by changed copies, or
+ * both.
+ */
+type Change = [
+  storage: StorageClass,
+  change: { remove?: string[]; update?: (Bean | Brew)[] },
+];
 
 /**
  * What became of a deletion. After `reported` a collection has told the user
@@ -41,7 +60,10 @@ const PENDING_DELETION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /**
  * Deletes an entry together with the entries that depend on it, with one
  * save per collection: the dependent entries first, so an entry never
- * disappears while others still point to it, then the entry.
+ * disappears while others still point to it, then the entry. A roasting
+ * machine, a water and a vessel take no entries along: the beans roasted on
+ * the machine and the brews made with the water or the vessel are kept
+ * without them, and a brew has nothing depending on it.
  *
  * Every command resolves what became of it and never rejects: `deleted`
  * only when all of it is gone. Nothing is deleted when the entry is unknown,
@@ -56,36 +78,46 @@ export class DeleteCommands {
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly uiStorage = inject(UIStorage);
+  private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
   private readonly uiLog = inject(UILog);
 
-  /** What goes along with an entry of each collection. */
-  private readonly dependents = new Map<
-    StorageClass,
-    (_uuid: string) => Removal[]
-  >([
-    [this.uiBeanStorage, (_uuid) => [this.brewsWith('bean', [_uuid])]],
-    [this.uiMillStorage, (_uuid) => [this.brewsWith('mill', [_uuid])]],
-    [
-      this.uiPreparationStorage,
-      (_uuid) => [this.brewsWith('method_of_preparation', [_uuid])],
-    ],
-    [
-      this.uiGreenBeanStorage,
-      (_uuid) => {
-        const beans = DeleteCommands.uuidsWhere(
-          this.uiBeanStorage,
-          (_bean) =>
-            (
-              _bean.bean_roast_information as
-                { bean_uuid?: unknown } | undefined
-            )?.bean_uuid === _uuid,
-        );
-        return [this.brewsWith('bean', beans), [this.uiBeanStorage, beans]];
-      },
-    ],
+  /** The collections whose entries take brews along. */
+  private readonly owners = new Map<StorageClass, Owner>([
+    [this.uiBeanStorage, 'bean'],
+    [this.uiMillStorage, 'mill'],
+    [this.uiPreparationStorage, 'preparation'],
+    [this.uiGreenBeanStorage, 'greenBean'],
   ]);
+
+  /** The collections whose brews are kept without the entry, by its field. */
+  private readonly keptWithout = new Map<StorageClass, 'water' | 'vessel'>([
+    [this.uiWaterStorage, 'water'],
+    [this.uiVesselStorage, 'vessel'],
+  ]);
+
+  /** The number of brews that deleting the entry now would take along. */
+  public brewCount(_owner: Owner, _uuid: string): number {
+    return brewsDeletedWith(_owner, _uuid, this.stored()).length;
+  }
+
+  /**
+   * For the question before deleting a bean or a green bean: the brews it
+   * would take along, and those that would keep their other beans.
+   */
+  public beanBrewCounts(
+    _owner: 'bean' | 'greenBean',
+    _uuid: string,
+  ): { deleted: number; kept: number } {
+    const brews = brewsAfterBeanDeleted(_owner, _uuid, this.stored());
+    return {
+      deleted: brews.deleteBrews.length,
+      kept: brews.rewriteBrews.length,
+    };
+  }
 
   /** The bean and its brews. */
   public deleteBean(_uuid: string): Promise<Deletion> {
@@ -105,6 +137,26 @@ export class DeleteCommands {
   /** The green bean, the beans roasted from it and their brews. */
   public deleteGreenBean(_uuid: string): Promise<Deletion> {
     return this.delete(this.uiGreenBeanStorage, _uuid);
+  }
+
+  /** The roasting machine; the beans roasted on it are kept without it. */
+  public deleteRoastingMachine(_uuid: string): Promise<Deletion> {
+    return this.delete(this.uiRoastingMachineStorage, _uuid);
+  }
+
+  /** The water; the brews made with it are kept without it. */
+  public deleteWater(_uuid: string): Promise<Deletion> {
+    return this.delete(this.uiWaterStorage, _uuid);
+  }
+
+  /** The vessel; the brews made with it are kept without one. */
+  public deleteVessel(_uuid: string): Promise<Deletion> {
+    return this.delete(this.uiVesselStorage, _uuid);
+  }
+
+  /** The brew; nothing depends on it. */
+  public deleteBrew(_uuid: string): Promise<Deletion> {
+    return this.delete(this.uiBrewStorage, _uuid);
   }
 
   /**
@@ -135,9 +187,13 @@ export class DeleteCommands {
       }
       await this.uiStorage.remove(PENDING_DELETION_STORAGE_KEY);
       const { collection, uuid, started_at } = note as Partial<PendingDeletion>;
-      const storage = [...this.dependents.keys()].find(
-        (_storage) => _storage.DB_PATH === collection,
-      );
+      const storage = [
+        ...this.owners.keys(),
+        this.uiRoastingMachineStorage,
+        this.uiWaterStorage,
+        this.uiVesselStorage,
+        this.uiBrewStorage,
+      ].find((_storage) => _storage.DB_PATH === collection);
       if (
         !storage ||
         typeof uuid !== 'string' ||
@@ -161,9 +217,10 @@ export class DeleteCommands {
         age >= 0 &&
         age <= PENDING_DELETION_MAX_AGE_MS &&
         storage.getByUUID(uuid) !== undefined &&
-        this.dependents
-          .get(storage)(uuid)
-          .every(([, uuids]) => uuids.length === 0) &&
+        this.dependents(storage, uuid).every(
+          ([, change]) =>
+            (change.remove?.length ?? 0) + (change.update?.length ?? 0) === 0,
+        ) &&
         (await storage.removeManyByUUID([uuid]));
       this.uiLog.log(
         `DeleteCommands - Interrupted - ${storage.DB_PATH} - ${finish ? 'entry deleted' : 'nothing deleted'}`,
@@ -173,31 +230,95 @@ export class DeleteCommands {
     }
   }
 
-  private brewsWith(_field: string, _owners: readonly string[]): Removal {
-    const owners = new Set<unknown>(_owners);
-    return [
+  private stored(): { beans: StoredEntry[]; brews: StoredEntry[] } {
+    return {
+      beans: this.uiBeanStorage.getRawEntries() as StoredEntry[],
+      brews: this.uiBrewStorage.getRawEntries() as StoredEntry[],
+    };
+  }
+
+  /** What goes along with an entry of the collection, or changes with it. */
+  private dependents(_storage: StorageClass, _uuid: string): Change[] {
+    if (_storage === this.uiBrewStorage) {
+      return [];
+    }
+    if (_storage === this.uiRoastingMachineStorage) {
+      // Copies: the beans in memory stay as they are when the save fails.
+      const beans = roastedOn(this.uiBeanStorage.getAllEntries(), _uuid).map(
+        (_bean) => {
+          const changed = new Bean();
+          changed.initializeByObject(_bean);
+          changed.bean_roast_information.roaster_machine = '';
+          return changed;
+        },
+      );
+      return [[this.uiBeanStorage, { update: beans }]];
+    }
+    const brewField = this.keptWithout.get(_storage);
+    if (brewField) {
+      // Copies: the brews in memory stay as they are when the save fails.
+      const brews = this.uiBrewStorage
+        .getAllEntries()
+        .filter((_brew) => _brew[brewField] === _uuid)
+        .map((_brew) => {
+          const changed = new Brew();
+          changed.initializeByObject(_brew);
+          changed[brewField] = '';
+          return changed;
+        });
+      return [[this.uiBrewStorage, { update: brews }]];
+    }
+    const owner = this.owners.get(_storage);
+    const stored = this.stored();
+    const brews: Change = [
       this.uiBrewStorage,
-      DeleteCommands.uuidsWhere(this.uiBrewStorage, (_brew) =>
-        owners.has(_brew[_field]),
-      ),
+      owner === 'bean' || owner === 'greenBean'
+        ? this.brewsAfterBeanDeleted(owner, _uuid, stored)
+        : { remove: brewsDeletedWith(owner, _uuid, stored) },
     ];
+    return owner === 'greenBean'
+      ? [
+          brews,
+          [
+            this.uiBeanStorage,
+            { remove: beansRoastedFrom(stored.beans, _uuid) },
+          ],
+        ]
+      : [brews];
   }
 
   /**
-   * From the stored form: building a Brew for each of 30,000 entries would
-   * take longer than the deletion.
+   * The brews deleted with a bean, and in one save with them copies of the
+   * brews that keep their other beans: the brews in memory stay as they are
+   * when the save fails.
    */
-  private static uuidsWhere(
-    _storage: StorageClass,
-    _matches: (_entry: Stored) => boolean,
-  ): string[] {
-    const uuids: string[] = [];
-    for (const entry of _storage.getRawEntries() as (Stored | null)[]) {
-      if (entry && _matches(entry) && entry.config?.uuid) {
-        uuids.push(entry.config.uuid);
-      }
+  private brewsAfterBeanDeleted(
+    _owner: 'bean' | 'greenBean',
+    _uuid: string,
+    _stored: { beans: StoredEntry[]; brews: StoredEntry[] },
+  ): Change[1] {
+    const { deleteBrews, rewriteBrews } = brewsAfterBeanDeleted(
+      _owner,
+      _uuid,
+      _stored,
+    );
+    if (rewriteBrews.length === 0) {
+      return { remove: deleteBrews };
     }
-    return uuids;
+    const update = rewriteBrews.map(({ uuid, beans }) => {
+      const changed = new Brew();
+      changed.initializeByObject(this.uiBrewStorage.getByUUID(uuid));
+      changed.bean = beans.bean;
+      changed.grind_weight = beans.grind_weight;
+      changed.bean_weight_in = beans.bean_weight_in;
+      if (beans.bean_parts) {
+        changed.bean_parts = beans.bean_parts;
+      } else {
+        delete changed.bean_parts;
+      }
+      return changed;
+    });
+    return { update, remove: deleteBrews };
   }
 
   private async delete(
@@ -220,13 +341,13 @@ export class DeleteCommands {
       if (!_storage.getByUUID(_uuid)) {
         return false;
       }
-      const removals = (): Removal[] => [
-        ...this.dependents.get(_storage)(_uuid),
-        [_storage, [_uuid]],
+      const changes = (): Change[] => [
+        ...this.dependents(_storage, _uuid),
+        [_storage, { remove: [_uuid] }],
       ];
       // An empty list removes nothing but tells whether the collection
       // takes writes.
-      for (const [storage] of removals()) {
+      for (const [storage] of changes()) {
         if (!(await storage.removeManyByUUID([]))) {
           return false;
         }
@@ -241,8 +362,13 @@ export class DeleteCommands {
       try {
         // Looked up anew: what came to depend on the entry while the note
         // was written goes along.
-        for (const [storage, uuids] of removals()) {
-          if (!(await storage.removeManyByUUID(uuids))) {
+        for (const [storage, change] of changes()) {
+          const saved = await (change.update && change.remove
+            ? storage.applyChanges(change).then((_result) => _result.saved)
+            : change.remove
+              ? storage.removeManyByUUID(change.remove)
+              : storage.updateMany(change.update));
+          if (!saved) {
             return false;
           }
         }

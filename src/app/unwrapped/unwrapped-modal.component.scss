@@ -52,8 +52,7 @@ swiper-slide {
 .slide-numbers,
 .slide-insights,
 .slide-intro,
-.slide-summary,
-.slide-favorites {
+.slide-summary {
   .slide-content {
     max-height: 100%;
     overflow-y: auto;
@@ -185,7 +184,7 @@ h2 {
     font-size: 1.2rem;
     color: var(--ion-text-color);
 
-    span:last-child {
+    span:last-of-type {
       font-weight: bold;
       color: var(--ion-color-accent);
     }

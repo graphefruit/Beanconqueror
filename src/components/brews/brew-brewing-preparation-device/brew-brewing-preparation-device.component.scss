@@ -1,4 +1,4 @@
-/* stylelint-disable declaration-property-unit-disallowed-list -- Brew form device section: its text is still sized in px on purpose. */
+/* stylelint-disable declaration-property-unit-disallowed-list -- Sanremo slot tiles: their large numbers are sized in px to fit the tile. */
 :host {
   ion-item {
     --border-width: 0px;
@@ -13,7 +13,7 @@
     gap: 8px;
     margin: 2px 16px;
     color: var(--ion-color-medium);
-    font-size: 12px;
+    font-size: var(--bq-type-micro);
 
     &::before,
     &::after {
@@ -34,9 +34,6 @@
     }
     ion-item {
       --background: #90ee90;
-      color: black !important;
-    }
-    .sanremo-unit {
       color: black !important;
     }
   }
@@ -73,7 +70,7 @@
 
       .sanremo-ml-unit {
         text-align: center;
-        font-size: 18px;
+        font-size: var(--bq-type-lead);
         font-style: italic;
       }
 
@@ -85,47 +82,108 @@
       }
     }
   }
-  /* Sanremo YOU Button Styling */
-
-  .sanremo-label {
-  }
-  .sanremo-unit {
-    position: absolute;
-    bottom: 8px;
-    width: 100%;
-    text-align: center;
-    color: rgba(255, 255, 255, 0.8);
-    font-size: 16px;
-    font-weight: 500;
-    pointer-events: none;
-    /* Let clicks pass through to input area if needed */
-  }
 
   #statusPhase1 {
-    order:1;
+    order: 1;
   }
   #statusPhase2 {
-    order:2;
+    order: 2;
   }
   #statusPhase3 {
-    order:3;
+    order: 3;
   }
   #statusPhase4 {
-    order:4;
+    order: 4;
   }
 
   @media screen and (max-width: 768px) {
     #statusPhase1 {
-      order:1;
+      order: 1;
     }
     #statusPhase2 {
-      order:3;
+      order: 3;
     }
     #statusPhase3 {
-      order:2;
+      order: 2;
     }
     #statusPhase4 {
-      order:4;
+      order: 4;
     }
+  }
+}
+
+/* The machine group of the brew form (V5 T6): a card of rows, its name the
+   first line, as far from the cards around it as they are from each other. */
+:host .sanremo-group {
+  .sanremo-name {
+    margin: 0;
+    padding: var(--bq-space-3) var(--bq-card-pad) 0;
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  ion-item {
+    margin-inline: 0;
+  }
+
+  // The host takes every line off its legacy items; the rows of this card are
+  // parted by a line across the card.
+  ion-item.item-lines-full {
+    --border-width: 0 0 1px 0;
+  }
+
+  // The head row of the mode: as tall as a touch target, in the letters of the rows below.
+  .sanremo-legend {
+    display: flex;
+    align-items: center;
+    min-height: var(--bq-touch-target);
+    margin: 0;
+    padding: var(--bq-space-2) var(--bq-card-pad) 0;
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    color: var(--bq-text-primary);
+  }
+
+  ion-radio::part(label) {
+    margin-inline-start: var(--bq-space-3);
+    white-space: normal;
+  }
+
+  .sanremo-navrow {
+    --min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+
+    ion-label {
+      margin-block: var(--bq-space-2);
+    }
+  }
+
+  .sanremo-nav-label,
+  .sanremo-nav-value {
+    display: block;
+  }
+
+  // Label and value as tight as in the frame: both lines at 1.4.
+  .sanremo-nav-label {
+    font-size: var(--bq-type-body);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-primary);
+  }
+
+  .sanremo-nav-value {
+    margin-top: var(--bq-space-1);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+    white-space: normal;
+  }
+
+  .sanremo-note {
+    margin: var(--bq-space-2) var(--bq-gutter) 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
   }
 }

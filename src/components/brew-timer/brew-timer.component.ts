@@ -1,30 +1,22 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   inject,
+  input,
   Input,
-  NgZone,
   OnDestroy,
   OnInit,
   Output,
+  signal,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import {
-  IonButton,
-  IonIcon,
-  IonInput,
-  IonItem,
-  ModalController,
-  Platform,
-} from '@ionic/angular';
+import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 
 import { Device } from '@capacitor/device';
-import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
-import { Subscription } from 'rxjs';
 
 import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
@@ -33,30 +25,34 @@ import { ITimer } from '../../interfaces/timer/iTimer';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import {
+  NEW_TIMER_STATUS,
+  sameTimerStatus,
+  timerDisplayFormat,
+  timerStatus,
+} from '../timer/timer-status';
 
 @Component({
   selector: 'brew-timer',
   templateUrl: './brew-timer.component.html',
   styleUrls: ['./brew-timer.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [
-    IonItem,
-    IonInput,
-    PickerFieldDirective,
-    IonButton,
-    IonIcon,
-    TranslatePipe,
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonItem, IonInput, PickerFieldDirective],
 })
 export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly platform = inject(Platform);
-  private readonly zone = inject(NgZone);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
 
-  @Input() public label: string;
+  public readonly label = input<string>();
+  /**
+   * The time a new timer starts with, e.g. the stored time of a field that
+   * is rendered again. It is only read when the timer is created; after that
+   * the timer keeps its own time.
+   */
+  public readonly initialSeconds = input<number>();
+  public readonly initialMilliseconds = input<number>();
 
   @Output() public timerStarted = new EventEmitter();
   @Output() public timerPaused = new EventEmitter();
@@ -73,10 +69,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @Output() public timerStartPressed = new EventEmitter();
   @Output() public timerResumedPressed = new EventEmitter();
 
-  @Input() public baristamode: boolean = false;
-
-  public uiSmartScaleConnected: boolean = false;
-  public uiSmartScaleSupportsTaring: boolean = false;
+  public readonly baristamode = input(false);
 
   public displayingTime: string = moment().startOf('day').toISOString();
 
@@ -106,10 +99,29 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this._bloomTimerVisible;
   }
 
-  public showBloomTimer: boolean = true;
-  public showDripTimer: boolean = true;
-  public showListeningButton: boolean = true;
-  public showIgnoreScaleWeightButtonVisible: boolean = true;
+  // The brew flow and the maximized controls read these as fields.
+  private readonly bloomShown = signal(true);
+  public get showBloomTimer(): boolean {
+    return this.bloomShown();
+  }
+  public set showBloomTimer(value: boolean) {
+    this.bloomShown.set(value);
+  }
+  private readonly dripShown = signal(true);
+  public get showDripTimer(): boolean {
+    return this.dripShown();
+  }
+  public set showDripTimer(value: boolean) {
+    this.dripShown.set(value);
+  }
+  private readonly listeningShown = signal(true);
+  public get showListeningButton(): boolean {
+    return this.listeningShown();
+  }
+  public set showListeningButton(value: boolean) {
+    this.listeningShown.set(value);
+  }
+  protected readonly showIgnoreScaleWeightButtonVisible = signal(true);
 
   @Input() set bloomTimerVisible(value: boolean) {
     this._bloomTimerVisible = value;
@@ -128,22 +140,32 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   private _ignoreScaleWeightButtonVisible: boolean;
   @Input() set ignoreScaleWeightButtonVisible(value: boolean) {
     this._ignoreScaleWeightButtonVisible = value;
-    this.showIgnoreScaleWeightButtonVisible =
-      this._ignoreScaleWeightButtonVisible;
+    this.showIgnoreScaleWeightButtonVisible.set(
+      this._ignoreScaleWeightButtonVisible,
+    );
   }
 
   public get ignoreScaleWeightButtonVisible(): boolean {
     return this._ignoreScaleWeightButtonVisible;
   }
 
-  public ignoreWeightButtonActive: boolean = true;
-  public unignoreWeightButtonActive: boolean = false;
+  private readonly ignoreWeightActive = signal(true);
+  public get ignoreWeightButtonActive(): boolean {
+    return this.ignoreWeightActive();
+  }
+  private readonly unignoreWeightActive = signal(false);
+  public get unignoreWeightButtonActive(): boolean {
+    return this.unignoreWeightActive();
+  }
 
   public timer: ITimer;
+  private readonly shownStatus = signal(NEW_TIMER_STATUS, {
+    equal: sameTimerStatus,
+  });
+  /** The maximized controls and the brew flow show their buttons from it. */
+  public readonly status = this.shownStatus.asReadonly();
   public settings: Settings;
   private isIos16 = false;
-
-  public bluetoothSubscription: Subscription = undefined;
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
@@ -152,24 +174,19 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         this.platform.is('ios') && deviceInfo.osVersion.indexOf('16.') >= 0;
     });
 
-    this.bluetoothSubscription = this.bleManager
+    this.bleManager
       .attachOnEvent()
-      .subscribe((_type) => {
-        this.setUIParams();
-        this.checkChanges();
-      });
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.setUIParams());
     this.setUIParams();
   }
 
   private setUIParams() {
-    this.uiSmartScaleConnected = this.smartScaleConnected();
-    this.uiSmartScaleSupportsTaring = this.smartScaleSupportsTaring();
+    const connected = this.smartScaleConnected();
     this.listeningButtonVisible =
-      this.uiSmartScaleConnected &&
-      this.settings.bluetooth_scale_listening_threshold_active;
+      connected && this.settings.bluetooth_scale_listening_threshold_active;
     this.ignoreScaleWeightButtonVisible =
-      this.uiSmartScaleConnected &&
-      this.settings.bluetooth_scale_ignore_weight_button_active;
+      connected && this.settings.bluetooth_scale_ignore_weight_button_active;
   }
 
   public smartScaleConnected() {
@@ -181,47 +198,10 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return !!scale;
   }
 
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
-    }
-  }
-
   public ngOnInit(): void {
     this.initTimer();
-  }
-
-  public returnWantedDisplayFormat() {
-    const showMinutes: boolean = true;
-    let showHours: boolean = false;
-    let showMilliseconds: boolean = false;
-    if (this.timer.seconds >= 3600) {
-      showHours = true;
-    }
-
-    if (this.settings?.brew_milliseconds) {
-      showMilliseconds = true;
-    }
-
-    let returnStr: string = '';
-    if (showMilliseconds) {
-      if (this.settings.brew_milliseconds_leading_digits === 3) {
-        returnStr = '.SSS';
-      } else if (this.settings.brew_milliseconds_leading_digits === 2) {
-        returnStr = '.SS';
-      } else {
-        returnStr = '.S';
-      }
-    }
-    if (showHours) {
-      return 'H:mm:ss' + returnStr;
-    } else if (showMinutes) {
-      return 'mm:ss' + returnStr;
-    } else {
-      return 'ss' + returnStr;
-    }
+    // The input is not rendered yet; initTimer writes the time into it.
+    this.holdTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
   }
 
   public isTimerRunning() {
@@ -230,11 +210,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.timer.runTimer = false;
-    // We don't deattach the timer subscription in the deattach toscale events, else we couldn't start anymore.
-    if (this.bluetoothSubscription) {
-      this.bluetoothSubscription.unsubscribe();
-      this.bluetoothSubscription = undefined;
-    }
   }
 
   public hasFinished(): boolean {
@@ -264,6 +239,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       .add('seconds', this.timer.seconds)
       .add('milliseconds', this.timer.milliseconds)
       .toISOString();
+    this.publish();
     window.setTimeout(() => {
       this.updateBrewTimerText();
     }, 500);
@@ -290,14 +266,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       this.startTimer();
     }
   }
-  public checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetectorRef.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
-  }
-
   public startTimer(_resumed: boolean = false, _emit: boolean = true): void {
     if (_resumed === false) {
       const startingDate = moment().toDate();
@@ -352,14 +320,14 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public ignoreScaleWeight(_event = null) {
     this.__preventEventClickOnIos(_event);
-    this.ignoreWeightButtonActive = false;
-    this.unignoreWeightButtonActive = true;
+    this.ignoreWeightActive.set(false);
+    this.unignoreWeightActive.set(true);
     this.ignoreWeight.emit();
   }
   public unignoreScaleWeight(_event = null) {
     this.__preventEventClickOnIos(_event);
-    this.ignoreWeightButtonActive = true;
-    this.unignoreWeightButtonActive = false;
+    this.ignoreWeightActive.set(true);
+    this.unignoreWeightActive.set(false);
     this.unignoreWeight.emit();
   }
 
@@ -397,57 +365,50 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public millisecondTick(): void {
-    this.zone.runOutsideAngular(() => {
-      setTimeout(() => {
-        if (!this.timer.runTimer) {
-          return;
-        }
-        const milliSecondTimer = moment(moment().toDate()).subtract(
-          this.startedOffset,
-        );
+    setTimeout(() => {
+      if (!this.timer.runTimer) {
+        return;
+      }
+      const milliSecondTimer = moment(moment().toDate()).subtract(
+        this.startedOffset,
+      );
 
-        this.timer.milliseconds = milliSecondTimer.milliseconds();
-        const passedSeconds = milliSecondTimer.diff(
-          this.startingDay,
-          'seconds',
-        );
-        this.timer.seconds = passedSeconds;
+      this.timer.milliseconds = milliSecondTimer.milliseconds();
+      const passedSeconds = milliSecondTimer.diff(this.startingDay, 'seconds');
+      this.timer.seconds = passedSeconds;
 
-        this.displayingTime = moment(this.displayingTime)
-          .startOf('day')
-          .add('seconds', this.timer.seconds)
-          .add('milliseconds', this.timer.milliseconds)
-          .toISOString();
-        this.updateBrewTimerText();
-        this.millisecondTick();
-        this.changeEvent();
-      }, 10);
-    });
+      this.displayingTime = moment(this.displayingTime)
+        .startOf('day')
+        .add('seconds', this.timer.seconds)
+        .add('milliseconds', this.timer.milliseconds)
+        .toISOString();
+      this.updateBrewTimerText();
+      this.millisecondTick();
+      this.changeEvent();
+    }, 10);
   }
   public timerTick(): void {
-    this.zone.runOutsideAngular(() => {
-      setTimeout(() => {
-        if (!this.timer.runTimer) {
-          return;
-        }
+    setTimeout(() => {
+      if (!this.timer.runTimer) {
+        return;
+      }
 
-        const actualDate = moment().toDate();
+      const actualDate = moment().toDate();
 
-        const actualTimerTick = moment(actualDate).subtract(this.startedOffset);
+      const actualTimerTick = moment(actualDate).subtract(this.startedOffset);
 
-        const passedSeconds = actualTimerTick.diff(this.startingDay, 'seconds');
-        this.timer.seconds = passedSeconds;
+      const passedSeconds = actualTimerTick.diff(this.startingDay, 'seconds');
+      this.timer.seconds = passedSeconds;
 
-        this.displayingTime = moment(this.displayingTime)
-          .startOf('day')
-          .add('seconds', this.timer.seconds)
-          .add('milliseconds', this.timer.milliseconds)
-          .toISOString();
-        this.updateBrewTimerText();
-        this.timerTick();
-        this.changeEvent();
-      }, 1000);
-    });
+      this.displayingTime = moment(this.displayingTime)
+        .startOf('day')
+        .add('seconds', this.timer.seconds)
+        .add('milliseconds', this.timer.milliseconds)
+        .toISOString();
+      this.updateBrewTimerText();
+      this.timerTick();
+      this.changeEvent();
+    }, 1000);
   }
 
   public getSeconds(): number {
@@ -469,17 +430,20 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.changeEvent();
   }
 
-  public formatSeconds(): string {
-    const secs = this.getSeconds();
-
-    const formatted = moment.utc(secs * 1000).format('mm:ss');
-    return formatted;
+  private publish(): void {
+    this.shownStatus.set(timerStatus(this.timer));
   }
 
   public changeEvent() {
+    this.publish();
     this.timerTicked.emit();
   }
   public setTime(seconds: number, milliseconds: number = 0): void {
+    this.holdTime(seconds, milliseconds);
+    this.updateBrewTimerText();
+  }
+
+  private holdTime(seconds: number, milliseconds: number): void {
     this.timer.seconds = seconds;
     if (milliseconds !== 0) {
       this.timer.milliseconds = milliseconds;
@@ -489,41 +453,27 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       .add('seconds', this.timer.seconds)
       .add('milliseconds', this.timer.milliseconds)
       .toISOString();
-    this.updateBrewTimerText();
-  }
-
-  public getSecondsAsDigitalClock(inputSeconds: number): string {
-    const sec_num = parseInt(inputSeconds.toString(), 10); // don't forget the second param
-    const hours = Math.floor(sec_num / 3600);
-    const minutes = Math.floor((sec_num - hours * 3600) / 60);
-    const seconds = sec_num - hours * 3600 - minutes * 60;
-    const hoursString = hours < 10 ? `0${hours}` : hours.toString();
-    const minutesString = minutes < 10 ? `0${minutes}` : minutes.toString();
-    const secondsString = seconds < 10 ? `0${seconds}` : seconds.toString();
-
-    return `${hoursString}:${minutesString}:${secondsString}`;
+    this.publish();
   }
 
   private brewTimerElementRef = undefined;
-  private displayFormat = undefined;
   public async updateBrewTimerText() {
     if (this.brewTimerElementRef === undefined) {
-      await this.timerElement.getInputElement().then((_el) => {
-        this.brewTimerElementRef = _el;
-        this.displayFormat = this.returnWantedDisplayFormat();
-      });
-    } else {
+      this.brewTimerElementRef = await this.timerElement.getInputElement();
     }
 
-    this.zone.runOutsideAngular(() => {
-      const _date = moment(this.displayingTime);
+    const _date = moment(this.displayingTime);
+    // From the shown time: the time dialog sets it before timer.seconds.
+    const displayFormat = timerDisplayFormat(
+      _date.diff(moment(_date).startOf('day'), 'seconds') >= 3600,
+      this.settings,
+    );
 
-      if (_date.isValid()) {
-        window.requestAnimationFrame(() => {
-          this.brewTimerElementRef.value = _date.format(this.displayFormat);
-        });
-      }
-    });
+    if (_date.isValid()) {
+      window.requestAnimationFrame(() => {
+        this.brewTimerElementRef.value = _date.format(displayFormat);
+      });
+    }
   }
 
   public changeDate(_event) {

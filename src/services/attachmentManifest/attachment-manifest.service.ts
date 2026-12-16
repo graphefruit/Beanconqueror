@@ -12,11 +12,12 @@ import {
   resolveForStat,
 } from '../../classes/changeTracking/attachmentRefs';
 import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
-import { StorageClass } from '../../classes/storageClass';
+import { StorageClass, StorageEvent } from '../../classes/storageClass';
 import {
   IAttachmentManifest,
   IAttachmentManifestEntry,
 } from '../../interfaces/changeTracking/iAttachmentManifest';
+import { isFileReferenced } from '../../stores/photo-rules';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -158,6 +159,30 @@ export class AttachmentManifestService {
     return this.building;
   }
 
+  /**
+   * The paths of all referenced files, each once, after the manifest was
+   * brought up to date. Empty where the platform stores no files.
+   */
+  public async currentPaths(): Promise<string[]> {
+    await this.start();
+    await this.reconcile();
+    return [...new Set([...this.entries.values()].map((_e) => _e.path))];
+  }
+
+  /** Whether a stored entry of any collection refers to the file at `_path`. */
+  public isReferenced(_path: string): boolean {
+    return isFileReferenced(
+      _path,
+      this.storages.map(
+        (_storage) =>
+          [
+            _storage.getDBPath(),
+            AttachmentManifestService.rawEntriesOf(_storage),
+          ] as const,
+      ),
+    );
+  }
+
   /** For tests and diagnosis only. */
   public getManifest(): IAttachmentManifest {
     return {
@@ -213,11 +238,11 @@ export class AttachmentManifestService {
     for (const storage of this.storages) {
       const collection = storage.getDBPath();
       this.subscriptions.push(
-        storage.attachOnEvent().subscribe((_event: any) => {
+        storage.attachOnEvent().subscribe((_event) => {
           this.__onEvent(storage, collection, _event);
         }),
-        storage.attachOnRemove().subscribe((_event: any) => {
-          this.__onRemove(collection, _event?.id);
+        storage.attachOnRemove().subscribe((_event) => {
+          this.__onRemove(collection, _event.id);
         }),
       );
     }
@@ -266,12 +291,11 @@ export class AttachmentManifestService {
   private __onEvent(
     _storage: StorageClass,
     _collection: string,
-    _event: any,
+    _event: StorageEvent,
   ): void {
-    const type = _event?.type;
+    const type = _event.type;
     if (type === 'ADD' || type === 'UPDATE') {
-      // Several entries saved together are named in one event.
-      for (const uuid of _event.uuids ?? [_event.uuid]) {
+      for (const uuid of _event.uuids) {
         if (uuid) {
           this.__scheduleOwnerCheck(_storage, _collection, uuid);
         }
@@ -532,17 +556,20 @@ export class AttachmentManifestService {
   ): Promise<IAttachmentManifestEntry> {
     const target = resolveForStat(_ref.path, _isIos);
     let size: number | null = null;
-    try {
-      const info = await this.statFile(
-        target.path,
-        target.absolute ? undefined : _directory,
-      );
-      size =
-        typeof info?.size === 'number' && Number.isFinite(info.size)
-          ? info.size
-          : null;
-    } catch {
-      size = null;
+    for (const path of target.paths) {
+      try {
+        const info = await this.statFile(
+          path,
+          target.absolute ? undefined : _directory,
+        );
+        size =
+          typeof info?.size === 'number' && Number.isFinite(info.size)
+            ? info.size
+            : null;
+        break;
+      } catch {
+        size = null;
+      }
     }
     return {
       path: _ref.path,

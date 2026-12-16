@@ -47,16 +47,35 @@ export class Visualizer implements IVisualizer {
     // rest would name the brew and the device, and a copy keeps the brew
     // itself from being changed through the upload data.
     this.brew.config = { unix_timestamp: brew.config.unix_timestamp };
+    // Visualizer keeps name and empty weight of the vessel with the brew.
+    const vessel = brew instanceof Brew ? brew.getVessel() : undefined;
+    this.brew.vessel_name = vessel?.name ?? '';
+    this.brew.vessel_weight = vessel?.weight ?? 0;
   }
   public mapBean(bean: Bean) {
     Object.keys(this.bean).map((_key) => {
       this.bean[_key] = bean[_key];
     });
   }
-  public mapMill(mill: Mill) {
+  /** The shares of several beans, at the end of the note of the brew. */
+  public mapBeanShares(sharesText: string) {
+    if (sharesText !== '') {
+      this.brew.note = this.brew.note
+        ? `${this.brew.note}\n${sharesText}`
+        : sharesText;
+    }
+  }
+  /**
+   * Visualizer has no field for burrs: they follow the name in brackets,
+   * "DF64 Gen 2 (SSP MP)", when the brew shows them (`shownBurrName`).
+   */
+  public mapMill(mill: Mill, burrName = '') {
     Object.keys(this.mill).map((_key) => {
       this.mill[_key] = mill[_key];
     });
+    if (burrName !== '') {
+      this.mill.name = `${mill.name} (${burrName})`;
+    }
   }
   public mapPreparation(preparation: Preparation) {
     Object.keys(this.preparation).map((_key) => {

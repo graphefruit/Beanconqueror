@@ -1,13 +1,7 @@
 import { Bean } from '../../classes/bean/bean';
-import { Graph } from '../../classes/graph/graph';
-import { Preparation } from '../../classes/preparation/preparation';
 import { StorageClass } from '../../classes/storageClass';
 import { BrewBrewingPreparationDeviceComponent } from '../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
-import { PreparationInformationCardComponent } from '../../components/preparation-information-card/preparation-information-card.component';
-import { UIPreparationHelper } from '../../services/uiPreparationHelper';
-import { BaristaPage } from '../baristamode/barista/barista.page';
 import { BeanPopoverUnfreezeComponent } from '../beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
-import { GraphAddComponent } from '../graph-section/graph/graph-add/graph-add.component';
 
 type Methods = Record<string, (..._arguments: unknown[]) => Promise<unknown>>;
 
@@ -61,7 +55,7 @@ describe('Adding an entry outside the forms', () => {
       'readInternalFileAsBase64',
       'generateInternalPath',
       'writeInternalFileFromBase64',
-      'writeInternalFileFromText',
+      'replaceInternalFileFromText',
       'deleteInternalFile',
     ]);
     uiFileHelper.readInternalFileAsBase64.and.resolveTo('no-image');
@@ -69,7 +63,7 @@ describe('Adding an entry outside the forms', () => {
     uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
       path: 'photo-copy.jpg',
     });
-    uiFileHelper.writeInternalFileFromText.and.resolveTo();
+    uiFileHelper.replaceInternalFileFromText.and.resolveTo();
     uiFileHelper.deleteInternalFile.and.resolveTo();
   });
 
@@ -148,107 +142,23 @@ describe('Adding an entry outside the forms', () => {
     });
   });
 
-  describe('adding a graph', () => {
-    let uiGraphHelper: jasmine.SpyObj<{ saveGraph: () => Promise<string> }>;
-
-    const add = () => {
-      uiGraphHelper = jasmine.createSpyObj('UIGraphHelper', ['saveGraph']);
-      uiGraphHelper.saveGraph.and.resolveTo('graphs/added.json');
-      return create(GraphAddComponent, {
-        data: new Graph(),
-        flowData: {},
-        uiGraphStorage: storage,
-        uiGraphHelper,
-        uiAlert,
-        uiToast,
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
-        modalController,
-      }).__addGraph();
-    };
-
-    it('writes its file and closes when it was stored', async () => {
-      saved = true;
-
-      await add();
-
-      expect(uiGraphHelper.saveGraph).toHaveBeenCalledTimes(1);
-      expect(storage.update.calls.mostRecent().args[0].flow_profile).toBe(
-        'graphs/added.json',
-      );
-      expect(uiToast.showInfoToast).toHaveBeenCalledTimes(1);
-      expect(modalController.dismiss).toHaveBeenCalledTimes(1);
-    });
-
-    it('writes no file and stays open with one message when it was not stored', async () => {
-      await add();
-
-      expect(uiGraphHelper.saveGraph).not.toHaveBeenCalled();
-      expect(storage.update).not.toHaveBeenCalled();
-      expect(uiAlert.showMessage).toHaveBeenCalledTimes(1);
-      expect(uiToast.showInfoToast).not.toHaveBeenCalled();
-      expect(modalController.dismiss).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('a shot of the barista mode', () => {
-    const save = () =>
-      create(BaristaPage, {
-        uiBaristamodeBrewStorage: storage,
-        uiFileHelper,
-        uiLog: jasmine.createSpyObj('UILog', ['log']),
-        settings: { visualizer_active: false },
-      }).saveBaristamodeBrew({
-        shotWeight: 36,
-        brew: { brew_time: 25 },
-        flowProfile: { weight: [1], pressureFlow: [], temperatureFlow: [] },
-        shotData: { counterVol: 40 },
-        desiredWeight: 36,
-        usedProfile: 'P1',
-      });
-
-    it('gets its flow profile when it was stored', async () => {
-      saved = true;
-
-      await save();
-
-      expect(uiFileHelper.writeInternalFileFromText).toHaveBeenCalledTimes(1);
-      expect(storage.update).toHaveBeenCalledTimes(1);
-    });
-
-    it('gets no flow profile file when it was not stored', async () => {
-      await save();
-
-      expect(uiFileHelper.writeInternalFileFromText).not.toHaveBeenCalled();
-      expect(storage.update).not.toHaveBeenCalled();
-    });
-  });
-
   describe('a bean named by an imported shot', () => {
     let brew: { bean: string };
 
-    const importShot = () => {
+    // "Add" in the sheet of the import: the bean is chosen only once stored.
+    const importShot = async () => {
       brew = { bean: 'chosen-before' };
-      return create(BrewBrewingPreparationDeviceComponent, {
-        preparation: {
-          connectedPreparationDevice: {
-            customParams: { confirmBeanAdd: true },
-          },
-        },
-        brewComponent: {
-          data: brew,
-          brewBrewingGraphEl: { initializeFlowChart: () => undefined },
-        },
-        data: { preparationDeviceBrew: { params: {} } },
-        settings: { bluetooth_scale_first_drip_threshold: 1000 },
+      const component = create(BrewBrewingPreparationDeviceComponent, {
         uiBeanStorage: storage,
         uiAlert,
-      }).generateShotFlowProfileFromGaggimateData({
-        id: 1,
-        brewFlow: { weight: [{ actual_weight: 36 }] },
-        notes: { beanType: 'New bean' },
-        rating: 0,
-        duration: 30000,
+        uiLog: { error: () => undefined },
       });
+      const added = await (
+        component as unknown as {
+          addImportedBean: (name: string) => Promise<string | undefined>;
+        }
+      ).addImportedBean('New bean');
+      brew.bean = added ?? brew.bean;
     };
 
     it('is chosen for the brew when it was stored', async () => {
@@ -267,46 +177,6 @@ describe('Adding an entry outside the forms', () => {
 
       expect(brew.bean).toBe('chosen-before');
       expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('copying a preparation', () => {
-    const copy = () => {
-      const helper = create(UIPreparationHelper, {
-        uiHelper: {
-          cloneData: (_value: unknown) => StorageClass.cloneData(_value),
-        },
-        translate: { instant: (_key: string) => _key },
-        uiPreparationStorage: storage,
-      });
-      const preparation = new Preparation();
-      preparation.name = 'V60';
-      return create(PreparationInformationCardComponent, {
-        preparation,
-        uiPreparationHelper: helper,
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
-        uiAlert,
-        uiToast,
-      }).repeatPreparation();
-    };
-
-    it('tells of success when the copy was stored', async () => {
-      saved = true;
-
-      await copy();
-
-      expect(storage.addAndConfirm.calls.mostRecent().args[0].name).toBe(
-        'COPY V60',
-      );
-      expect(uiToast.showInfoToast).toHaveBeenCalledTimes(1);
-      expect(uiAlert.showMessage).not.toHaveBeenCalled();
-    });
-
-    it('shows one message and no success when the copy was not stored', async () => {
-      await copy();
-
-      expect(uiToast.showInfoToast).not.toHaveBeenCalled();
-      expect(uiAlert.showMessage).toHaveBeenCalledTimes(1);
     });
   });
 });

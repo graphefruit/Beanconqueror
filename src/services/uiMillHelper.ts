@@ -2,14 +2,12 @@ import { inject, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { MillAddComponent } from '../app/mill/mill-add/mill-add.component';
-import { MillDetailComponent } from '../app/mill/mill-detail/mill-detail.component';
-import { MillEditComponent } from '../app/mill/mill-edit/mill-edit.component';
-import { Brew } from '../classes/brew/brew';
-import { Mill } from '../classes/mill/mill';
-import MILL_TRACKING from '../data/tracking/millTracking';
-import { UIAnalytics } from './uiAnalytics';
-import { UIBrewStorage } from './uiBrewStorage';
+import {
+  MillFormComponent,
+  MillFormFocus,
+} from '../app/mill/mill-form/mill-form.component';
+import { IMill } from '../interfaces/mill/iMill';
+import { DeepReadonly } from '../stores/core/read-only';
 
 /**
  * Handles every helping functionalities
@@ -17,64 +15,38 @@ import { UIBrewStorage } from './uiBrewStorage';
 
 @Service()
 export class UIMillHelper {
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
 
-  private allStoredBrews: Array<Brew> = [];
-  constructor() {
-    this.uiBrewStorage.attachOnEvent().subscribe((_val) => {
-      // If an brew is deleted, we need to reset our array for the next call.
-      this.allStoredBrews = [];
+  public addMill(_hideToastMessage = false): Promise<void> {
+    return MillFormComponent.open(this.modalController, {
+      hideToastMessage: _hideToastMessage,
     });
   }
 
-  public getAllBrewsForThisMill(_uuid: string): Array<Brew> {
-    if (this.allStoredBrews.length <= 0) {
-      // Load just if needed, performance reasons
-      this.allStoredBrews = this.uiBrewStorage.getAllEntries();
-    }
-
-    const brewsForMill: Array<Brew> = [];
-    const brews: Array<Brew> = this.allStoredBrews;
-
-    const millUUID: string = _uuid;
-    for (const brew of brews) {
-      if (brew.mill === millUUID) {
-        brewsForMill.push(brew);
-      }
-    }
-    return brewsForMill;
+  /** Opens the form, with focus on `focus` if given. */
+  public editMill(
+    _mill: DeepReadonly<IMill>,
+    focus?: MillFormFocus,
+  ): Promise<void> {
+    return MillFormComponent.open(
+      this.modalController,
+      focus ? { mill: _mill, focus } : { mill: _mill },
+    );
   }
 
-  public async addMill(_hideToastMessage: boolean = false) {
+  /** The grinder detail over a brew; the grinder page opens it as a page. */
+  public async detailMill(_mill: DeepReadonly<IMill>) {
+    // Loaded here: through the brew helper the detail leads back to the
+    // grinder chooser of the brew form, a cycle a static import would close
+    // at start and leave the brew form without its entity picker.
+    const { MillDetailPage } =
+      await import('../app/mill/mill-detail/mill-detail.page');
     const modal = await this.modalController.create({
-      component: MillAddComponent,
-      cssClass: 'popover-actions',
-      id: MillAddComponent.COMPONENT_ID,
-      componentProps: { hide_toast_message: _hideToastMessage },
-      breakpoints: [0, 0.35, 0.5, 0.75, 1],
-      initialBreakpoint: 0.5,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
-
-  public async editMill(_mill: Mill) {
-    const editModal = await this.modalController.create({
-      component: MillEditComponent,
-      componentProps: { mill: _mill },
-      id: MillEditComponent.COMPONENT_ID,
-    });
-    await editModal.present();
-    await editModal.onWillDismiss();
-  }
-
-  public async detailMill(_mill: Mill) {
-    const modal = await this.modalController.create({
-      component: MillDetailComponent,
-      id: MillDetailComponent.COMPONENT_ID,
-      componentProps: { mill: _mill },
+      component: MillDetailPage,
+      id: MillDetailPage.COMPONENT_ID,
+      componentProps: { uuid: _mill.config.uuid },
+      // The dialog is named after the grinder, as its title.
+      htmlAttributes: { 'aria-label': _mill.name },
     });
     await modal.present();
     await modal.onWillDismiss();

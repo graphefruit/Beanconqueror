@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import {
   IonButton,
@@ -20,18 +15,17 @@ import { LogTextComponent } from '../../app/info/log/log-text/log-text.component
   selector: 'app-filesystem-error-popover',
   templateUrl: './filesystem-error-popover.component.html',
   styleUrls: ['./filesystem-error-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonContent, IonButton, IonIcon],
 })
-export class FilesystemErrorPopoverComponent implements OnInit {
+export class FilesystemErrorPopoverComponent {
   private readonly modalCtrl = inject(ModalController);
 
   constructor() {
     addIcons({ arrowDownOutline });
   }
 
-  public ngOnInit() {}
-  public async copyLogfiles(): Promise<any> {
+  public async copyLogfiles(): Promise<void> {
     const modal = await this.modalCtrl.create({ component: LogTextComponent });
     await modal.present();
     await modal.onWillDismiss();

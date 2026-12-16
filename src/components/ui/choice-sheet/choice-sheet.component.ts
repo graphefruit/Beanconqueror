@@ -1,0 +1,172 @@
+import { ChangeDetectionStrategy, Component, input, Type } from '@angular/core';
+
+import {
+  IonContent,
+  IonItem,
+  IonList,
+  IonRadio,
+  IonRadioGroup,
+  ModalController,
+  RadioGroupCustomEvent,
+} from '@ionic/angular';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { closeSheet, openSheet } from '../sheet/open-sheet';
+
+/** One value of a choice; `label` and `hint` are translated text keys or text. */
+export interface ChoiceOption<T> {
+  readonly value: T;
+  readonly label: string;
+  readonly hint?: string;
+}
+
+/**
+ * Whether a change of a radio group chooses: Ionic checks the next radio on
+ * an arrow key, and closing then would leave a keyboard only the neighbour
+ * of the chosen value. Keys choose with `radioChosenByKey`.
+ */
+export function chosenByPointer(
+  event: RadioGroupCustomEvent<unknown>,
+): boolean {
+  return !(event.detail.event instanceof KeyboardEvent);
+}
+
+/** The radio chosen with Enter or Space, which then does nothing else. */
+export function radioChosenByKey(
+  event: KeyboardEvent,
+): HTMLIonRadioElement | undefined {
+  const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
+  if (!radio || (event.key !== 'Enter' && event.key !== ' ')) {
+    return undefined;
+  }
+  event.preventDefault();
+  return radio;
+}
+
+/** Role the sheet closes with when a value was chosen. */
+export const CHOSEN_ROLE = 'choose';
+
+/**
+ * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
+ * phone, a centred dialog on a tablet. `label` names the dialog when its
+ * title alone does not. Resolves the chosen value, or undefined when the
+ * sheet was closed without one.
+ */
+export async function openChosen<T>(
+  modalController: ModalController,
+  tablet: boolean,
+  component: Type<unknown>,
+  componentProps: Record<string, unknown>,
+  label?: string,
+): Promise<T | undefined> {
+  const { data, role } = await openSheet<T>(modalController, {
+    component,
+    props: componentProps,
+    tablet,
+    label,
+  });
+  return role === CHOSEN_ROLE ? data : undefined;
+}
+
+/**
+ * The values of a choice as a group of radio buttons in a sheet (a centred
+ * dialog on tablets), opened from a choice row. Choosing a value closes the
+ * sheet with it (role `choose`); the close button and a tap beside the sheet
+ * close it without one.
+ */
+@Component({
+  selector: 'app-choice-sheet',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    TranslatePipe,
+    IonContent,
+    IonItem,
+    IonList,
+    IonRadio,
+    IonRadioGroup,
+    SheetHeadComponent,
+  ],
+  template: `
+    <app-sheet-head
+      [title]="title()"
+      (closed)="close($event, undefined, 'cancel')"
+    />
+    <ion-content>
+      <ion-list class="bq-rows" inset>
+        <ion-radio-group
+          [value]="value()"
+          (ionChange)="choose($event)"
+          (keydown)="chooseByKey($event)"
+        >
+          @for (option of options(); track $index) {
+            <ion-item>
+              <ion-radio [value]="option.value" justify="space-between">
+                <span class="label">{{ option.label | translate }}</span>
+                @if (option.hint) {
+                  <span class="hint">{{ option.hint | translate }}</span>
+                }
+              </ion-radio>
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    </ion-content>
+  `,
+  styles: `
+    ion-radio::part(label) {
+      white-space: normal;
+    }
+
+    .label,
+    .hint {
+      display: block;
+    }
+
+    .hint {
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+  `,
+})
+export class ChoiceSheetComponent<T> {
+  /** Name of the setting, shown as the title. */
+  public readonly title = input.required<string>();
+  public readonly options = input.required<readonly ChoiceOption<T>[]>();
+  /** The chosen value. */
+  public readonly value = input<T>();
+
+  protected choose(event: RadioGroupCustomEvent<T>): void {
+    if (chosenByPointer(event)) {
+      void this.close(event.target, event.detail.value, CHOSEN_ROLE);
+    }
+  }
+
+  protected chooseByKey(event: KeyboardEvent): void {
+    const radio = radioChosenByKey(event);
+    if (radio) {
+      void this.close(radio, radio.value as T, CHOSEN_ROLE);
+    }
+  }
+
+  /** Closes the sheet the element sits in. */
+  protected close(
+    from: EventTarget | null,
+    value: T | undefined,
+    role: string,
+  ): Promise<void> {
+    return closeSheet(from, value, role);
+  }
+}
+
+/** The label of the chosen value, or the value itself without an option. */
+export function choiceLabel<T>(
+  options: readonly ChoiceOption<T>[],
+  value: T,
+): string {
+  return (
+    options.find((option) => option.value === value)?.label ?? String(value)
+  );
+}

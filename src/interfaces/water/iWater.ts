@@ -1,6 +1,7 @@
 /**
  * Created by lars on 10/18/2017.
  */
+import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IConfig } from '../objectConfig/iObjectConfig';
@@ -33,4 +34,5 @@ export interface IWater {
 
   tds: number;
   tds_type: WATER_UNIT_TDS;
+  type: WATER_TYPES;
 }

@@ -1,17 +1,18 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
-  EventEmitter,
   HostListener,
   inject,
-  NgZone,
   OnDestroy,
   OnInit,
-  Output,
+  signal,
   ViewChild,
+  WritableSignal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 
 import {
   IonBackButton,
@@ -33,62 +34,61 @@ import {
 import { addIcons } from 'ionicons';
 import { download } from 'ionicons/icons';
 
-import { App } from '@capacitor/app';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
-import { Bean } from '../../../classes/bean/bean';
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
-import {
-  BluetoothScale,
-  BluetoothTypes,
-  sleep,
-} from '../../../classes/devices';
-import { Mill } from '../../../classes/mill/mill';
+import { BluetoothScale, BluetoothTypes } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
-import BEAN_TRACKING from '../../../data/tracking/beanTracking';
-import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
-import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
-import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { BluetoothDeviceChooserPopoverComponent } from '../../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../services/uiAlert';
-import { UIBaristamodeBrewStorage } from '../../../services/uiBaristamodeBrewStorage';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIExcel } from '../../../services/uiExcel';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
-import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import {
+  baristaPreselection,
+  connectionAnnouncement,
+} from '../../../stores/baristamode/barista-rules';
+import {
+  BaristamodeBrewCommands,
+  RecordedShot,
+} from '../../../stores/baristamode/baristamode-brew-commands';
+import { stoppedByWeight } from '../../../stores/baristamode/baristamode-brew-rules';
+import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { scaleTitle } from '../../../stores/settings/scale-role-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { baristaGraphHeight } from './barista-graph-height';
 
-declare var Plotly;
+/** Often enough that the status follows the machine as before, when every event checked it. */
+const CONNECTION_CHECK_MS = 250;
+
 @Component({
   selector: 'app-barista',
   templateUrl: './barista.page.html',
   styleUrls: ['./barista.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LongPressDirective,
     BrewBrewingComponent,
@@ -112,24 +112,24 @@ declare var Plotly;
   ],
 })
 export class BaristaPage implements OnInit, OnDestroy {
-  private readonly uiBeanStorage = inject(UIBeanStorage);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiMillStorage = inject(UIMillStorage);
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiHelper = inject(UIHelper);
-  private readonly ngZone = inject(NgZone);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly modalController = inject(ModalController);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
-  private readonly uiExcel = inject(UIExcel);
-  private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly baristamodeBrewCommands = inject(BaristamodeBrewCommands);
   private readonly uiLog = inject(UILog);
   private readonly visualizerService = inject(VisualizerService);
+  private readonly announcer = inject(Announcer);
+  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
   public data: Brew = new Brew();
+
+  /** Undefined until the first reading, so that opening the screen announces nothing. */
+  protected readonly machineConnected = signal<boolean | undefined>(undefined);
+  protected readonly scaleConnected = signal<boolean | undefined>(undefined);
 
   @ViewChild('ionHeader', { read: ElementRef, static: true })
   public ionHeader: ElementRef;
@@ -142,11 +142,10 @@ export class BaristaPage implements OnInit, OnDestroy {
   public devInformationEl: ElementRef;
 
   private scaleFlowChangeSubscription: Subscription = undefined;
-  public bluetoothSubscription: Subscription = undefined;
 
-  private debugInformationIntv = undefined;
+  private debugInformationIntv: ReturnType<typeof setInterval> | undefined;
+  private connectionIntv: ReturnType<typeof setInterval> | undefined;
 
-  public lastHeartbeat: string = '';
   @ViewChild('lastHeartBeat', { read: ElementRef })
   public lastHeartBeatEl: ElementRef;
 
@@ -171,90 +170,56 @@ export class BaristaPage implements OnInit, OnDestroy {
   @ViewChild('pumpPress', { read: ElementRef })
   public pumpPressEl: ElementRef;
 
-  @Output() public lastShot = new EventEmitter();
-
   private settings: Settings;
 
   constructor() {
     addIcons({ download });
-    // Get first entry
-    this.data.bean = this.uiBeanStorage
-      .getAllEntries()
-      .filter((bean) => !bean.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
-
-    this.data.method_of_preparation = this.uiPreparationStorage
-      .getAllEntries()
-      .filter(
-        (e) =>
-          !e.finished &&
-          e.hasDeviceConnection() &&
-          e.type === PREPARATION_TYPES.SANREMO_YOU,
-      )[0]?.config?.uuid;
-
-    this.data.mill = this.uiMillStorage
-      .getAllEntries()
-      .filter((e) => !e.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
+    const preselection = baristaPreselection(
+      inject(BeanStore).entries(),
+      inject(PreparationStore).entries(),
+      inject(MillStore).entries(),
+      inject(ActivatedRoute).snapshot.queryParamMap.get('preparation') ??
+        undefined,
+    );
+    this.data.bean = preselection.bean;
+    this.data.method_of_preparation = preselection.preparation;
+    this.data.mill = preselection.mill;
 
     this.settings = this.uiSettingsStorage.getSettings();
-    this.__attachOnDeviceResume();
-
-    /**  const brewObj: BaristamodeBrew = new BaristamodeBrew();
-
-    brewObj.brew_time =1
-    brewObj.brew_time_milliseconds = 2
-
-    brewObj.brew_beverage_quantity = 3
-    brewObj.brew_beverage_quantity_type = BREW_QUANTITY_TYPES_ENUM.GR;
-
-
-    brewObj.pressure_profile ="P1";
-    brewObj.desired_beverage_quantity =5
-
-    brewObj.brew_temperature = 6
-    brewObj.water_volume_intake =7
-
-     this.uiBaristamodeBrewStorage.add(brewObj);**/
   }
 
   async ngOnInit() {
     this.uiHelper.deviceKeepAwake();
+    this.refreshScaleConnection();
+    this.bleManager
+      .attachOnEvent()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((_type) => {
+        if (_type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
+          this.__connectSmartScale();
+        }
+        this.refreshScaleConnection();
+      });
+    this.connectionIntv = setInterval(() => {
+      this.refreshMachineConnection();
+      this.refreshScaleConnection();
+    }, CONNECTION_CHECK_MS);
 
     if (this.platform.is('capacitor')) {
       await this.checkIfScaleIsConnected();
+      // Left while the dialog was open: nothing may start after ngOnDestroy.
+      if (this.destroyRef.destroyed) {
+        return;
+      }
     }
 
-    this.__connectSmartScale(false);
-    this.bluetoothSubscription = this.bleManager
-      .attachOnEvent()
-      .subscribe((_type) => {
-        let disconnectTriggered: boolean = false;
-        let connectTriggered: boolean = false;
-
-        if (_type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
-          connectTriggered = true;
-          this.__connectSmartScale(false);
-          this.changeDetectorRef.detectChanges();
-        } else if (_type === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE) {
-          this.deattachToFlowChange();
-
-          disconnectTriggered = true;
-          this.changeDetectorRef.detectChanges();
-        }
-      });
-
-    /**setTimeout(() => {
-          this.checkSanremoYOUDoses();
-        }, 2000);**/
+    this.__connectSmartScale();
 
     setTimeout(() => {
       this.resizeGraph();
     }, 1000);
     setTimeout(() => {
       this.showLagTime();
-
-      this.checkIfHintShallBeShown();
     }, 5000);
 
     let updateSanremoYouTicker = 0;
@@ -266,8 +231,8 @@ export class BaristaPage implements OnInit, OnDestroy {
               ?.preparationDevice as SanremoYOUDevice
           ).getActualShotData();
 
-          this.lastHeartbeat = shotData.localTimeString;
-          this.lastHeartBeatEl.nativeElement.innerText = this.lastHeartbeat;
+          this.lastHeartBeatEl.nativeElement.innerText =
+            shotData.localTimeString;
           this.currentTempEl.nativeElement.innerText =
             +shotData.tempBoilerCoffe.toFixed(2);
           this.pumpPressEl.nativeElement.innerText =
@@ -299,6 +264,49 @@ export class BaristaPage implements OnInit, OnDestroy {
     }, 1000);
   }
 
+  /** The machine's socket says nothing when it changes, so the screen keeps asking it. */
+  private refreshMachineConnection(): void {
+    this.announceChange(
+      this.machineConnected,
+      this.isWebSocketConnected() === true,
+      'PREPARATION_DEVICE_CONNECTION',
+    );
+  }
+
+  /** The Bluetooth service drops the scale without an event on disconnect(), so the check also asks. */
+  private refreshScaleConnection(): void {
+    const connected = this.smartScaleConnected();
+    if (!connected) {
+      this.deattachToFlowChange();
+    }
+    // A connection is said as the scale row and the connection message say
+    // it, so the announcer drops the repeats.
+    this.announceChange(
+      this.scaleConnected,
+      connected,
+      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
+      () =>
+        `${scaleTitle(this.settings, this.bleManager.getScale()?.device_id ?? this.settings.scale_id)}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`,
+    );
+  }
+
+  private announceChange(
+    connection: WritableSignal<boolean | undefined>,
+    next: boolean,
+    nameKey: string,
+    connectedSaid?: () => string,
+  ): void {
+    const status = connectionAnnouncement(connection(), next);
+    connection.set(next);
+    if (status === 'CONNECTED' && connectedSaid) {
+      this.announcer.announce(connectedSaid());
+    } else if (status !== undefined) {
+      this.announcer.announce(
+        `${this.translate.instant(nameKey)}: ${this.translate.instant(status)}`,
+      );
+    }
+  }
+
   public isWebSocketConnected() {
     return (
       this.brewBrewing?.brewBrewingPreparationDeviceEl
@@ -322,25 +330,9 @@ export class BaristaPage implements OnInit, OnDestroy {
   public resizeGraph() {
     try {
       const totalHeight = this.ionContent.nativeElement.offsetHeight;
-      const offsetTopOfGraph =
-        this.brewBrewing.brewBrewingGraphEl.canvaContainer.nativeElement
-          .offsetTop;
-
-      const chartWidth =
-        this.brewBrewing.brewBrewingGraphEl.canvaContainer.nativeElement
-          .offsetWidth;
-      let chartHeight = totalHeight - (offsetTopOfGraph + 85);
-      if (chartHeight <= 100) {
-        chartHeight = 100;
-      }
-      this.brewBrewing.brewBrewingGraphEl.lastChartLayout.height = chartHeight;
-
-      this.brewBrewing.brewBrewingGraphEl.lastChartLayout.width = chartWidth;
-      Plotly.relayout(
-        this.brewBrewing.brewBrewingGraphEl.profileDiv.nativeElement,
-        this.brewBrewing.brewBrewingGraphEl.lastChartLayout,
-      );
-      // Re render, else the lines would not be hidden/shown when having references graphs
+      const graph = this.brewBrewing.brewBrewingGraphEl;
+      const box = graph.graphBox();
+      graph.resize(box.width, baristaGraphHeight(totalHeight, box.top));
     } catch (ex) {}
   }
 
@@ -353,7 +345,7 @@ export class BaristaPage implements OnInit, OnDestroy {
     return !!scale;
   }
 
-  private async __connectSmartScale(_firstStart: boolean) {
+  private __connectSmartScale() {
     if (this.smartScaleConnected()) {
       // Always attach flow.
       this.attachToFlowChange();
@@ -423,30 +415,22 @@ export class BaristaPage implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy() {
-    if (this.debugInformationIntv) {
-      window.clearInterval(this.debugInformationIntv);
-      this.debugInformationIntv = undefined;
-    }
+    clearInterval(this.debugInformationIntv);
+    clearInterval(this.connectionIntv);
+    this.debugInformationIntv = undefined;
+    this.connectionIntv = undefined;
+    this.deattachToFlowChange();
 
     this.uiHelper.deviceAllowSleepAgain();
 
-    (
-      this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice
-    )?.disconnectSocket();
+    // Gives the machine back; the socket stays while the machine page uses it.
+    void this.brewBrewing?.brewBrewingPreparationDeviceEl?.ngOnDestroy();
 
     /**Ok, this is a very strange issue, somehow if we swapped out
      *  from the barista mode and swapped in again, the timer was not destroyed and kept running... so we delete the whole element with the references...
      *  This may even come from, because I wrote a for loop wrongly...*/
-    this.brewBrewing.ngOnDestroy();
+    this.brewBrewing?.ngOnDestroy();
     delete this.brewBrewing;
-  }
-  private __attachOnDeviceResume() {
-    App.addListener('resume', async () => {
-      /** setTimeout(() => {
-              this.checkIfSanremoIsStillConnectedElseShowUpAReconnectButton();
-            },5000);**/
-    });
   }
 
   public async checkIfSanremoIsStillConnectedElseShowUpAReconnectButton() {
@@ -454,11 +438,12 @@ export class BaristaPage implements OnInit, OnDestroy {
       await this.brewBrewing?.brewBrewingPreparationDeviceEl?.instancePreparationDevice();
     }
     if (this.isWebSocketConnected() !== true) {
-      return (
+      (
         this.brewBrewing?.brewBrewingPreparationDeviceEl
           ?.preparationDevice as SanremoYOUDevice
       )?.reconnectToSocket();
     }
+    this.refreshMachineConnection();
   }
 
   public lastShotInformation(_data: {
@@ -484,34 +469,44 @@ export class BaristaPage implements OnInit, OnDestroy {
     desiredWeight: number;
     usedProfile: string;
   }) {
-    try {
-      const brewObj: BaristamodeBrew = new BaristamodeBrew();
+    const brewObj: BaristamodeBrew = new BaristamodeBrew();
 
-      brewObj.brew_time = _data.brew.brew_time;
-      brewObj.brew_time_milliseconds = _data.brew.brew_time_milliseconds;
+    brewObj.brew_time = _data.brew.brew_time;
+    brewObj.brew_time_milliseconds = _data.brew.brew_time_milliseconds;
 
-      brewObj.brew_beverage_quantity = _data.shotWeight;
-      brewObj.brew_beverage_quantity_type = BREW_QUANTITY_TYPES_ENUM.GR;
+    brewObj.brew_beverage_quantity = _data.shotWeight;
+    brewObj.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
 
-      brewObj.pressure_profile = _data.usedProfile;
-      brewObj.desired_beverage_quantity = _data.desiredWeight;
+    brewObj.pressure_profile = _data.usedProfile;
+    brewObj.desired_beverage_quantity = _data.desiredWeight;
+    brewObj.stopped_by_weight = stoppedByWeight(_data.flowProfile);
 
-      brewObj.brew_temperature = _data.brew.brew_temperature;
-      brewObj.water_volume_intake = _data.shotData.counterVol;
+    brewObj.brew_temperature = _data.brew.brew_temperature;
+    brewObj.water_volume_intake = _data.shotData.counterVol;
 
-      brewObj.method_of_preparation = _data.brew.method_of_preparation;
+    brewObj.method_of_preparation = _data.brew.method_of_preparation;
 
-      const added = await this.uiBaristamodeBrewStorage.addAndConfirm(brewObj);
-      if (!added.saved) {
-        // Not stored, so there is no shot to write a flow profile for.
-        return;
-      }
-      const addedBrewObj: BaristamodeBrew = added.entry;
-
-      await this.manageFlowProfile(addedBrewObj, _data.flowProfile);
-
-      this.manageUploadToVisualizer(addedBrewObj);
-    } catch (ex) {}
+    let recorded: RecordedShot | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      recorded = await this.baristamodeBrewCommands.recordShot(
+        brewObj,
+        _data.flowProfile,
+      );
+      return recorded !== undefined;
+    });
+    if (!saved) {
+      return;
+    }
+    if (recorded.flowProfileLost) {
+      await this.uiAlert.showMessage(
+        'BARISTAMODE_SHOT_GRAPH_NOT_SAVED',
+        'CARE',
+        undefined,
+        true,
+      );
+      return;
+    }
+    this.manageUploadToVisualizer(toLegacyShot(recorded.shot));
   }
   private manageUploadToVisualizer(addedBrewObj: BaristamodeBrew): void {
     if (
@@ -526,48 +521,6 @@ export class BaristaPage implements OnInit, OnDestroy {
       }
     } else {
       this.uiLog.log('Visualizer not active or upload automatic not activated');
-    }
-  }
-
-  private hasAnyFlowProfileRequisites(flowProfile: BrewFlow) {
-    return (
-      flowProfile.weight.length > 0 ||
-      flowProfile.pressureFlow.length > 0 ||
-      flowProfile.temperatureFlow.length > 0
-    );
-  }
-  /**
-   * This function is triggered outside of add/edit component, because the uuid is not existing on adding at start
-   * @param _uuid
-   */
-  public async saveFlowProfile(
-    addedBrewObj: BaristamodeBrew,
-    _flowProfile: BrewFlow,
-  ): Promise<string> {
-    try {
-      const savingPath = addedBrewObj.getGraphPath();
-      await this.uiFileHelper.writeInternalFileFromText(
-        JSON.stringify(_flowProfile),
-        savingPath,
-      );
-      return savingPath;
-    } catch (ex) {
-      return '';
-    }
-  }
-  private async manageFlowProfile(
-    addedBrewObj: BaristamodeBrew,
-    flowProfile: BrewFlow,
-  ) {
-    if (this.hasAnyFlowProfileRequisites(flowProfile)) {
-      const savedPath: string = await this.saveFlowProfile(
-        addedBrewObj,
-        flowProfile,
-      );
-      if (savedPath !== '') {
-        addedBrewObj.flow_profile = savedPath;
-        await this.uiBaristamodeBrewStorage.update(addedBrewObj);
-      }
     }
   }
 
@@ -613,34 +566,8 @@ export class BaristaPage implements OnInit, OnDestroy {
   public async showPreparationEdit() {
     const preparation: Preparation = this.data.getPreparation();
     await this.uiPreparationHelper.connectDevice(preparation);
-  }
-
-  private async checkIfHintShallBeShown() {
-    if (!this.isSanremoConnected()) {
-      return;
-    }
-
-    const device = this.brewBrewing?.brewBrewingPreparationDeviceEl
-      ?.preparationDevice as SanremoYOUDevice;
-    if (!device.showInformationHintForBrewByWeightMode()) {
-      //Nothing to do we already showed it
-      return;
-    }
-
-    //We got no scale, so ask user to connect one.
-    const choice = await this.uiAlert.showConfirmWithYesNoTranslation(
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.BREW_BY_WEIGHT_HINT',
-      'INFORMATION',
-      'DONT_SHOW_AGAIN',
-      'SKIP',
-      true,
-    );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    //Barista pressed don't show again.
-    await this.brewBrewing?.brewBrewingPreparationDeviceEl.setBaristaHintHasBeenShown();
+    // The machine page sets the same weights per program.
+    this.brewBrewing?.brewBrewingPreparationDeviceEl?.baristaWeightsFromMachine();
   }
 
   private async checkIfScaleIsConnected() {
@@ -680,32 +607,6 @@ export class BaristaPage implements OnInit, OnDestroy {
       }
     }
   }
-  /**Not used, we take the data from the websocket**/
-  private async __updateSanremoYOUDoses() {
-    if (this.isSanremoConnected()) {
-      const device = this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice;
-
-      // Because the device initialization might take some time or connection might be established later,
-      // we ensure we have a device instance.
-      if (!device) {
-        return;
-      }
-
-      const doses = await device.getDoses();
-
-      if (doses) {
-        const keysToCheck = ['key1', 'key2', 'key3'];
-
-        for (const key of keysToCheck) {
-          document.getElementById('sanremo_dose_' + key).innerText =
-            doses[key] + ' ml';
-        }
-      }
-    }
-  }
-
-  protected readonly PreparationDeviceType = PreparationDeviceType;
 }
 
 export default BaristaPage;

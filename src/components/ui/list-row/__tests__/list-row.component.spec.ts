@@ -1,0 +1,312 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { LongPressDirective } from '../../../../directive/long-press.directive';
+import { ListRowComponent, SublineGroup } from '../list-row.component';
+
+@Component({
+  imports: [ListRowComponent],
+  template: `<app-list-row
+    [title]="title()"
+    [subtitle]="subtitle()"
+    [side]="side()"
+    said=", Zahl, 12 Brühungen"
+    panelId="mill-1-actions"
+    [expanded]="open()"
+    [current]="current()"
+    [valuesHidden]="valuesHidden()"
+    (toggled)="open.set(!open())"
+    (held)="held = held + 1"
+  >
+    <span bqLead class="lead-tile">Bild</span>
+    @if (values()) {
+      <span bqValues>Werte</span>
+    }
+    <span class="added">Leiste</span>
+    <a bqExtra href="#detail" class="extra-link">Alle Details</a>
+  </app-list-row>`,
+})
+class HostComponent {
+  public readonly title = signal('Niche Zero');
+  public readonly open = signal(false);
+  public readonly side = signal('');
+  public readonly current = signal<boolean | undefined>(undefined);
+  public readonly subtitle = signal<readonly (string | SublineGroup)[]>([
+    'Zahl',
+  ]);
+  public readonly values = signal(true);
+  public readonly valuesHidden = signal(true);
+  public held = 0;
+}
+
+describe('ListRowComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function head(): HTMLButtonElement {
+    return element().querySelector('button.head');
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  // The spacing tokens of the app (bq-tokens.scss), which tests do not load.
+  const TOKENS = {
+    '--bq-space-2': '8px',
+    '--bq-space-3': '12px',
+    '--bq-space-4': '16px',
+    '--bq-space-6': '24px',
+    '--bq-space-8': '32px',
+    '--bq-space-12': '48px',
+  };
+
+  afterEach(() => {
+    for (const name of Object.keys(TOKENS)) {
+      document.documentElement.style.removeProperty(name);
+    }
+  });
+
+  beforeEach(async () => {
+    for (const [name, value] of Object.entries(TOKENS)) {
+      document.documentElement.style.setProperty(name, value);
+    }
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+    });
+    fixture = TestBed.createComponent(HostComponent);
+    await settle();
+  });
+
+  it('is one button named with its values that opens and closes the card', async () => {
+    expect(head().querySelector('.visually-hidden').textContent).toBe(
+      ', Zahl, 12 Brühungen',
+    );
+    expect(head().querySelector('.title').textContent).toBe(
+      'Niche Zero, Zahl, 12 Brühungen',
+    );
+    expect(head().querySelector('.sub').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(head().getAttribute('aria-expanded')).toBe('false');
+    expect(head().getAttribute('aria-controls')).toBeNull();
+    expect(head().textContent).toContain('Bild');
+    expect(element().querySelector('.added')).toBeNull();
+
+    head().click();
+    await settle();
+
+    expect(head().getAttribute('aria-expanded')).toBe('true');
+    expect(head().getAttribute('aria-controls')).toBe('mill-1-actions');
+    expect(element().querySelector('#mill-1-actions .added')).not.toBeNull();
+  });
+
+  it('breaks the name between words; only a word wider than its line is hyphenated (V5 T10)', async () => {
+    fixture.componentInstance.title.set('Eureka Mignon Specialita');
+    await settle();
+    const title = head().querySelector('.title');
+    expect(title.textContent).toBe(
+      'Eureka Mignon Specialita, Zahl, 12 Brühungen',
+    );
+    const first = title.querySelector('.first');
+    const words = [...title.querySelectorAll('.word')];
+    expect(first.textContent).toBe('Eureka');
+    expect(words.map((word) => word.textContent)).toEqual([
+      'Mignon',
+      'Specialita',
+    ]);
+    // The first word may start beside the picture; the others wrap whole.
+    expect(getComputedStyle(first).display).toBe('inline');
+    expect(getComputedStyle(words[0]).display).toBe('inline-block');
+    expect(getComputedStyle(words[0]).maxWidth).toBe('100%');
+    for (const word of [first, ...words]) {
+      expect(getComputedStyle(word).hyphens).toBe('auto');
+    }
+  });
+
+  it('turns the arrow at the end of its head, at the same place open and closed', async () => {
+    const arrow = head().querySelector('.chevron');
+    expect(arrow.getAttribute('aria-hidden')).toBe('true');
+    expect(head().lastElementChild).toBe(arrow);
+    expect(getComputedStyle(arrow).transform).toBe('none');
+
+    head().click();
+    await settle();
+
+    expect(head().lastElementChild).toBe(head().querySelector('.chevron'));
+    expect(
+      getComputedStyle(head().querySelector('.chevron')).transform,
+    ).not.toBe('none');
+    // No words for the gesture, no foot.
+    expect(element().textContent).not.toContain('Mehr zeigen');
+  });
+
+  it('leaves the values in reach of a screen reader where the card hides its words itself', async () => {
+    fixture.componentInstance.valuesHidden.set(false);
+    await settle();
+    expect(
+      element().querySelector('.values').hasAttribute('aria-hidden'),
+    ).toBeFalse();
+  });
+
+  it('puts the actions last, at the end of an open card, 16 below what it adds', async () => {
+    const values = element().querySelector('.values');
+    expect(head().contains(values)).toBeFalse();
+    expect(values.getAttribute('aria-hidden')).toBe('true');
+    expect(values.textContent).toContain('Werte');
+    expect(element().querySelector('.extra-link')).toBeNull();
+
+    head().click();
+    await settle();
+
+    const parts = [...element().querySelector('app-list-row').children].map(
+      (part) => part.className.split(' ')[0],
+    );
+    expect(parts).toEqual(['head', 'values', 'extra', 'panel']);
+    const extra = element().querySelector('.extra');
+    expect(extra.querySelector('.extra-link').textContent).toBe('Alle Details');
+    expect(extra.closest('[aria-hidden]')).toBeNull();
+    const panel = element().querySelector('.panel');
+    // Groups are 16 apart: 8 of the stack and 8 more, no line.
+    expect(getComputedStyle(panel).marginBlockStart).toBe('8px');
+    expect(getComputedStyle(panel).borderTopStyle).toBe('none');
+    // Above the button of the head, which takes a tap anywhere on the card.
+    for (const part of [extra, panel]) {
+      expect(getComputedStyle(part).position).toBe('relative');
+      expect(getComputedStyle(part).zIndex).toBe('1');
+    }
+  });
+
+  it('opens the sheet of "…" on a long press, the context menu key or Shift+F10', () => {
+    fixture.debugElement
+      .query((node) => node.name === 'app-list-row')
+      .injector.get(LongPressDirective)
+      .longPress.emit(new Event('touchstart'));
+    expect(fixture.componentInstance.held).toBe(1);
+
+    for (const init of [
+      { key: 'ContextMenu' },
+      { key: 'F10', shiftKey: true },
+    ]) {
+      head().dispatchEvent(
+        new KeyboardEvent('keydown', { ...init, bubbles: true }),
+      );
+    }
+    expect(fixture.componentInstance.held).toBe(3);
+  });
+
+  it('shows the side text only when there is one', async () => {
+    expect(element().querySelector('.side')).toBeNull();
+    fixture.componentInstance.side.set('Archiviert');
+    await settle();
+    expect(element().querySelector('.side').textContent).toBe('Archiviert');
+  });
+
+  it('chooses instead of opening beside a detail and marks the one shown', async () => {
+    fixture.componentInstance.current.set(false);
+    await settle();
+    expect(head().getAttribute('aria-expanded')).toBeNull();
+    expect(head().getAttribute('aria-current')).toBeNull();
+    expect(element().querySelector('.chevron')).toBeNull();
+
+    fixture.componentInstance.current.set(true);
+    await settle();
+    expect(head().getAttribute('aria-current')).toBe('true');
+    const row = element().querySelector('app-list-row');
+    expect(row.classList.contains('current')).toBeTrue();
+    // Frame and fill (Brain 2.2): the fill of a chosen row.
+    document.documentElement.style.setProperty(
+      '--bq-surface-icon',
+      'rgb(1, 2, 3)',
+    );
+    expect(getComputedStyle(row).backgroundColor).toBe('rgb(1, 2, 3)');
+    document.documentElement.style.removeProperty('--bq-surface-icon');
+  });
+
+  it('shows the parts of the line below the title as whole parts', async () => {
+    fixture.componentInstance.subtitle.set([
+      'Handmühle',
+      '1.312 Brühungen',
+      'gestern',
+    ]);
+    await settle();
+    const parts = [...element().querySelectorAll('.sub .part')];
+    expect(parts.map((part) => part.textContent)).toEqual([
+      'Handmühle',
+      '1.312 Brühungen',
+      'gestern',
+    ]);
+    // A part wraps as a whole; the dot before a part that starts a line is cut off.
+    expect(getComputedStyle(parts[1]).display).toBe('inline-block');
+    expect(getComputedStyle(parts[1], '::before').content).toBe('"·"');
+    expect(getComputedStyle(element().querySelector('.sub')).overflow).toBe(
+      'hidden',
+    );
+
+    fixture.componentInstance.subtitle.set([]);
+    await settle();
+    expect(element().querySelector('.sub')).toBeNull();
+  });
+
+  it('is 72 high when closed without values, picture and arrow on the middle of the text', async () => {
+    fixture.componentInstance.values.set(false);
+    await settle();
+    const row = element().querySelector('app-list-row');
+    const values = element().querySelector('.values');
+    expect(getComputedStyle(values).display).toBe('none');
+    expect(getComputedStyle(head()).alignItems).toBe('center');
+    expect(getComputedStyle(head()).minHeight).toBe('56px');
+    expect(getComputedStyle(row).paddingTop).toBe('8px');
+    expect(getComputedStyle(row).paddingBottom).toBe('8px');
+    expect(getComputedStyle(row).paddingInlineStart).toBe('16px');
+    expect(getComputedStyle(head().querySelector('.chevron')).alignSelf).toBe(
+      'center',
+    );
+  });
+
+  it('puts the picture beside the first line at large text sizes and lets the text run below it', async () => {
+    const row = element().querySelector<HTMLElement>('app-list-row');
+    row.style.width = '160px';
+    fixture.componentInstance.subtitle.set(['Handmühle', 'gestern']);
+    await settle();
+    // 160 less the padding is less than 12.5em of 16px: large text.
+    expect(getComputedStyle(head()).display).toBe('flow-root');
+    expect(getComputedStyle(head().querySelector('.lead')).float).toBe(
+      'inline-start',
+    );
+    const parts = [...element().querySelectorAll('.sub .part')];
+    expect(getComputedStyle(parts[1]).display).toBe('block');
+    expect(getComputedStyle(parts[1], '::before').content).toBe('none');
+    expect(getComputedStyle(element().querySelector('.sub')).overflow).toBe(
+      'visible',
+    );
+  });
+
+  it('keeps values of a shared unit on one line, and a line each with the unit at large text sizes (V5 3.2)', async () => {
+    const shared = {
+      pieces: ['GH\u00a0150', 'KH\u00a0125\u00a0ppm'],
+      unit: 'ppm',
+    };
+    fixture.componentInstance.subtitle.set([shared, '5 Brühungen']);
+    await settle();
+    const part = element().querySelector('.sub .part');
+    expect(part.textContent).toBe('GH\u00a0150\u00a0· KH\u00a0125\u00a0ppm');
+    const [gh, kh] = [...part.querySelectorAll<HTMLElement>('.piece')];
+    const dot = part.querySelector('.dot');
+    expect(getComputedStyle(gh).display).toBe('inline');
+    expect(getComputedStyle(dot).display).toBe('inline');
+    expect(getComputedStyle(gh, '::after').content).toBe('none');
+
+    element().querySelector<HTMLElement>('app-list-row').style.width = '160px';
+    await settle();
+    expect(getComputedStyle(gh).display).toBe('block');
+    expect(getComputedStyle(dot).display).toBe('none');
+    expect(getComputedStyle(gh, '::after').content).toBe('"\u00a0ppm"');
+    // The last one names its unit itself.
+    expect(kh.hasAttribute('data-unit')).toBeFalse();
+  });
+});

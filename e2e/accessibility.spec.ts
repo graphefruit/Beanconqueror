@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { axe } from './support/axe';
-import { completeFirstRun } from './support/first-run';
+import { scan } from './support/axe';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -15,7 +15,8 @@ import { openFromProfile } from './support/profile';
  * `accessibility-baseline.json` as "<rule id> | <target selector>" per area and theme.
  * A violation missing from the baseline fails the test. A baseline entry that no longer
  * occurs fails too, so fixed issues are removed and cannot silently come back.
- * Refresh the file with `A11Y_UPDATE_BASELINE=1 pnpm e2e e2e/accessibility.spec.ts`.
+ * Refresh the file with
+ * `A11Y_UPDATE_BASELINE=1 pnpm e2e e2e/accessibility.spec.ts --project=pixel-7-chromium`.
  */
 
 type Theme = 'light' | 'dark';
@@ -23,19 +24,6 @@ type Baseline = Record<string, Partial<Record<Theme, string[]>>>;
 
 const BASELINE_FILE = 'accessibility-baseline.json';
 const UPDATE_BASELINE = !!process.env['A11Y_UPDATE_BASELINE'];
-const WCAG_TAGS = [
-  'wcag2a',
-  'wcag2aa',
-  'wcag21a',
-  'wcag21aa',
-  'wcag22aa',
-  'best-practice',
-];
-
-// Angular derives these attribute names from the component's template and styles, so they
-// change with unrelated edits and would churn the baseline.
-const EMULATED_ENCAPSULATION_ATTRIBUTE = /\[_ng(?:content|host)-[^\]]*\]/g;
-
 // Update mode rewrites one shared file per test, so the tests of this file must not run
 // in parallel workers. Failures do not skip the remaining areas.
 test.describe.configure({ mode: 'default' });
@@ -64,53 +52,6 @@ function writeBaseline(
       .map((key) => [key, baseline[key]]),
   );
   writeFileSync(baselinePath(testInfo), `${JSON.stringify(sorted, null, 2)}\n`);
-}
-
-/**
- * Lets entry and theme transitions finish so axe does not measure half-faded colours.
- * Transitions only exist after the next style recalculation, hence the frames first, and
- * `document.getAnimations()` leaves out those inside Ionic's shadow roots (e.g. segments).
- */
-async function settle(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const nextFrame = () =>
-      new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-    const collect = (root: Document | ShadowRoot): Animation[] => [
-      ...root.getAnimations(),
-      ...[...root.querySelectorAll('*')].flatMap((element) =>
-        element.shadowRoot ? collect(element.shadowRoot) : [],
-      ),
-    ];
-    const running = () =>
-      collect(document).filter(
-        (animation) =>
-          animation.playState === 'running' &&
-          animation.effect?.getComputedTiming().iterations !== Infinity,
-      );
-    await nextFrame();
-    await nextFrame();
-    for (let pending = running(); pending.length > 0; pending = running()) {
-      await Promise.all(
-        pending.map((animation) => animation.finished.catch(() => undefined)),
-      );
-      await nextFrame();
-    }
-  });
-}
-
-async function scan(page: Page): Promise<string[]> {
-  await settle(page);
-  const results = await axe(page).withTags(WCAG_TAGS).analyze();
-  const keys = results.violations.flatMap((violation) =>
-    violation.nodes.map(
-      (node) =>
-        `${violation.id} | ${node.target
-          .map(String)
-          .join(' >>> ')
-          .replace(EMULATED_ENCAPSULATION_ATTRIBUTE, '')}`,
-    ),
-  );
-  return [...new Set(keys)].sort();
 }
 
 /**
@@ -146,7 +87,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
         'true',
       );
       await expect(
-        page.getByRole('button', { name: 'Add brew' }),
+        page.getByRole('button', { name: 'New brew' }),
       ).toBeVisible();
     },
   },
@@ -176,21 +117,24 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     open: async (page) => {
       await openTab(page, 'Profile');
       await expect(
-        page.getByRole('link', { name: /^Preparation methods/ }),
+        page.getByRole('button', { name: /^Preparations/ }),
       ).toBeVisible();
-      // The hub is a little taller than the phone screen, so its footer starts below the
-      // fold, where the tab bar covers it until the page is scrolled. Scanning it there
-      // would measure the tab bar's overlap instead of the links' own target size.
-      await page.locator('app-profile .hub-footer').scrollIntoViewIfNeeded();
+      // The hub is taller than the phone screen. Scrolled, a row lies partly under
+      // the sticky search; unscrolled, the footer lies below the fold. Either would
+      // measure an overlap instead of the rows' and links' own target size, so the
+      // window is made tall enough to show the hub whole.
+      const { width } = page.viewportSize()!;
+      await page.setViewportSize({ width, height: 1400 });
+      await expect(page.locator('app-profile .hub-footer')).toBeInViewport();
     },
   },
   {
     name: 'preparations',
     open: async (page) => {
       await openTab(page, 'Profile');
-      await page.getByRole('link', { name: /^Preparation methods/ }).click();
+      await page.getByRole('button', { name: /^Preparations/ }).click();
       await expect(
-        page.getByRole('button', { name: 'Add preparation method' }),
+        page.getByRole('button', { name: 'Add preparation' }),
       ).toBeVisible();
     },
   },
@@ -198,7 +142,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'mills',
     open: async (page) => {
       await openTab(page, 'Profile');
-      await page.getByRole('link', { name: /^Grinders/ }).click();
+      await page.getByRole('button', { name: /^Grinders/ }).click();
       await expect(
         page.getByRole('button', { name: 'Add grinder' }),
       ).toBeVisible();
@@ -207,7 +151,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'settings',
     open: async (page) => {
-      await openFromProfile(page, 'Settings');
+      await openFromProfile(page, 'General');
       await expect(
         page.getByRole('button', { name: /^Language Settings/ }),
       ).toBeVisible();
@@ -219,8 +163,7 @@ for (const area of areas) {
   test(`${area.name} has no new accessibility violations`, async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await area.open(page);
 
     const found = {} as Record<Theme, string[]>;

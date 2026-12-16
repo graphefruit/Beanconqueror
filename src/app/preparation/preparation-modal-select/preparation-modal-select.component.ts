@@ -2,9 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
-  OnInit,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -32,28 +33,28 @@ import { wifiOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Brew } from '../../../classes/brew/brew';
-import { Preparation } from '../../../classes/preparation/preparation';
-import { Settings } from '../../../classes/settings/settings';
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
-import { PREPARATION_FUNCTION_PIPE_ENUM } from '../../../enums/preparations/preparationFunctionPipe';
 import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
 import { FormatDatePipe } from '../../../pipes/formatDate';
-import { PreparationFunction } from '../../../pipes/preparation/preparationFunction';
-import { PreparationSortFilterHelperService } from '../../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { byName } from '../../../stores/core/archive-rules';
+import {
+  inListOrder,
+  NO_SORT,
+} from '../../../stores/preparations/preparation-list-rules';
+import { preparationChoices } from '../../../stores/preparations/preparation-rules';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { selectionState, selectResult } from '../../equipment/selection-state';
 
 @Component({
   selector: 'preparation-modal-select',
   templateUrl: './preparation-modal-select.component.html',
   styleUrls: ['./preparation-modal-select.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -61,7 +62,6 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
     AsyncImageComponent,
     TranslatePipe,
     FormatDatePipe,
-    PreparationFunction,
     IonHeader,
     IonContent,
     IonIcon,
@@ -82,135 +82,82 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
     IonButton,
   ],
 })
-export class PreparationModalSelectComponent implements OnInit {
+export class PreparationModalSelectComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly uiSettings = inject(UISettingsStorage);
-  private readonly preparationSortFilterHelperService = inject(
-    PreparationSortFilterHelperService,
-  );
+  private readonly preparationStore = inject(PreparationStore);
+  private readonly brewUsageStore = inject(BrewUsageStore);
+  private readonly settings = inject(SettingsStore).settings;
 
   public static COMPONENT_ID = 'preparation-modal-select';
-  public objs: Array<Preparation> = [];
-  public multipleSelection = {};
-  public radioSelection: string;
-  public preparation_segment: PREPARATION_SEGMENT = PREPARATION_SEGMENT.OPEN;
 
-  public openPreparations: Array<Preparation> = [];
-  public archivedPreparations: Array<Preparation> = [];
-  public uiBrewsCountCache: any = {};
-  public uiLastUsedCountCache: any = {};
-  @Input() public multiple: boolean;
-  @Input() private selectedValues: Array<string>;
-  @Input() public showFinished: boolean;
-  public settings: Settings;
+  // Set by the preparation overlay directive through the modal's componentProps.
+  public readonly multiple = input<boolean>(false);
+  public readonly selectedValues = input<readonly string[]>([]);
+  public readonly showFinished = input<boolean>(false);
+
+  public readonly segment = signal<PREPARATION_SEGMENT>(
+    PREPARATION_SEGMENT.OPEN,
+  );
+  private readonly selection = selectionState(() => this.selectedValues());
+  public readonly multipleSelection = this.selection.multipleSelection;
+  public readonly radioSelection = this.selection.radioSelection;
+  public readonly tick = this.selection.tick;
+
+  private readonly choices = computed(() => {
+    const preparations = this.preparationStore.entries();
+    const usage = this.brewUsageStore.byPreparation();
+    const sorts = this.settings().preparation_sort;
+    return this.multiple()
+      ? preparationChoices(preparations, usage, sorts, true)
+      : // The method of a brew: as the method list shows them, whose first a
+        // new brew starts with.
+        preparationChoices(
+          inListOrder(preparations, usage, sorts.OPEN),
+          usage,
+          { ...sorts, OPEN: NO_SORT },
+          false,
+        );
+  });
+  public readonly openPreparations = computed(() => this.choices().open);
+  public readonly archivedPreparations = computed(() => this.choices().archive);
+  public readonly showArchive = computed(
+    () =>
+      this.showFinished() === true && this.archivedPreparations().length > 0,
+  );
+  protected readonly dateFormat = computed(() => this.settings().date_format);
+
   constructor() {
-    this.objs = this.uiPreparationStorage.getAllEntries();
-    this.settings = this.uiSettings.getSettings();
-    this.openPreparations = this.getOpenPreparations();
-    this.archivedPreparations = this.getArchivedPreparations();
     addIcons({ wifiOutline });
   }
 
-  public ionViewDidEnter(): void {
-    if (this.multiple) {
-      for (const obj of this.objs) {
-        this.multipleSelection[obj.config.uuid] =
-          this.selectedValues.filter((e) => e === obj.config.uuid).length > 0;
-      }
+  public choose(): void {
+    const preparations = this.preparationStore.entries();
+    let chosen: typeof preparations;
+    if (this.multiple()) {
+      // By name, as the brew filter used to leave the shared legacy list
+      // sorted.
+      chosen = byName(this.selection.ticked(preparations));
     } else {
-      if (this.selectedValues.length > 0) {
-        this.radioSelection = this.selectedValues[0];
+      const uuid = this.radioSelection();
+      chosen = preparations.filter(
+        (preparation) => preparation.config.uuid === uuid,
+      );
+      if (chosen.length === 0) {
+        return;
       }
     }
-  }
-
-  public ngOnInit() {}
-
-  public getOpenPreparations(): Array<Preparation> {
-    return this.preparationSortFilterHelperService.initializePreparationsView(
-      PREPARATION_SEGMENT.OPEN,
-      this.objs,
-      '',
-      this.settings.preparation_sort.OPEN,
-    );
-  }
-
-  public getArchivedPreparations(): Array<Preparation> {
-    return this.preparationSortFilterHelperService.initializePreparationsView(
-      PREPARATION_SEGMENT.ARCHIVE,
-      this.objs,
-      '',
-      this.settings.preparation_sort.ARCHIVED,
-    );
-  }
-
-  public async choose(): Promise<void> {
-    const chosenKeys: Array<string> = [];
-    if (this.multiple) {
-      for (const key in this.multipleSelection) {
-        if (this.multipleSelection[key] === true) {
-          chosenKeys.push(key);
-        }
-      }
-    } else {
-      chosenKeys.push(this.radioSelection);
-    }
-    let selected_text: string = '';
-
-    for (const val of chosenKeys) {
-      const preparation: Preparation = this.uiPreparationStorage.getByUUID(val);
-      selected_text += preparation.name + ', ';
-    }
-
-    selected_text = selected_text.substr(0, selected_text.lastIndexOf(', '));
-    this.modalController.dismiss(
-      {
-        selected_values: chosenKeys,
-        selected_text: selected_text,
-      },
+    void this.modalController.dismiss(
+      selectResult(chosen),
       undefined,
       PreparationModalSelectComponent.COMPONENT_ID,
     );
   }
 
-  public async dismiss(): Promise<void> {
-    this.modalController.dismiss(
+  public dismiss(): void {
+    void this.modalController.dismiss(
       undefined,
       undefined,
       PreparationModalSelectComponent.COMPONENT_ID,
     );
   }
-
-  public lastUsed(_preparation: Preparation): number {
-    if (this.uiLastUsedCountCache[_preparation.config.uuid] === undefined) {
-      let relatedBrews: Array<Brew> =
-        this.uiPreparationHelper.getAllBrewsForThisPreparation(
-          _preparation.config.uuid,
-        );
-      if (relatedBrews.length > 0) {
-        relatedBrews = UIBrewHelper.sortBrews(relatedBrews);
-        this.uiLastUsedCountCache[_preparation.config.uuid] =
-          relatedBrews[0].config.unix_timestamp;
-      } else {
-        this.uiLastUsedCountCache[_preparation.config.uuid] = -1;
-      }
-    }
-    return this.uiLastUsedCountCache[_preparation.config.uuid];
-  }
-
-  public getBrewsCount(_preparation: Preparation): number {
-    if (this.uiBrewsCountCache[_preparation.config.uuid] === undefined) {
-      const relatedBrews: Array<Brew> =
-        this.uiPreparationHelper.getAllBrewsForThisPreparation(
-          _preparation.config.uuid,
-        );
-      this.uiBrewsCountCache[_preparation.config.uuid] = relatedBrews.length;
-    }
-    return this.uiBrewsCountCache[_preparation.config.uuid];
-  }
-
-  protected readonly PREPARATION_FUNCTION_PIPE_ENUM =
-    PREPARATION_FUNCTION_PIPE_ENUM;
 }

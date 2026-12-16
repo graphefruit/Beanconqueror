@@ -1,5 +1,7 @@
 import BaristamodeBrew from '../../brew/baristamodeBrew';
-import { Brew } from '../../brew/brew';
+import { Brew, BrewInstanceHelper } from '../../brew/brew';
+import { Mill } from '../../mill/mill';
+import { Vessel } from '../../vessel/vessel';
 import { Visualizer } from '../visualizer';
 
 describe('Visualizer', () => {
@@ -44,6 +46,59 @@ describe('Visualizer', () => {
 
       expect(visualizer.brew.config).not.toBe(brew.config);
       expect({ ...brew.config }).toEqual({ ...before });
+    });
+
+    it('sends name and empty weight of the vessel of the brew', () => {
+      const brew = new Brew();
+      brew.vessel = 'v1';
+      const vessel = new Vessel();
+      vessel.name = 'Carafe';
+      vessel.weight = 238.5;
+      BrewInstanceHelper.vessels.v1 = vessel;
+      const visualizer = new Visualizer();
+
+      visualizer.mapBrew(brew);
+      BrewInstanceHelper.setEntryAmountBackToZero();
+
+      expect(visualizer.brew.vessel_name).toBe('Carafe');
+      expect(visualizer.brew.vessel_weight).toBe(238.5);
+    });
+
+    it('sends no vessel for a brew without one', () => {
+      const visualizer = new Visualizer();
+
+      visualizer.mapBrew(new Brew());
+
+      expect(visualizer.brew.vessel_name).toBe('');
+      expect(visualizer.brew.vessel_weight).toBe(0);
+    });
+  });
+  describe('mapBeanShares', () => {
+    it('adds the shares of several beans to the note, nothing for one bean', () => {
+      const visualizer = new Visualizer();
+      visualizer.mapBeanShares('');
+      expect(visualizer.brew.note).toBe('');
+
+      visualizer.mapBeanShares('A 9 g, B 9 g');
+      expect(visualizer.brew.note).toBe('A 9 g, B 9 g');
+
+      visualizer.brew.note = 'Sweet';
+      visualizer.mapBeanShares('A 9 g, B 9 g');
+      expect(visualizer.brew.note).toBe('Sweet\nA 9 g, B 9 g');
+    });
+  });
+
+  describe('mapMill', () => {
+    it('names the burrs of a brew in brackets after the grinder', () => {
+      const mill = new Mill();
+      mill.name = 'DF64 Gen 2';
+      const visualizer = new Visualizer();
+
+      visualizer.mapMill(mill, 'SSP MP');
+      expect(visualizer.mill.name).toBe('DF64 Gen 2 (SSP MP)');
+
+      visualizer.mapMill(mill);
+      expect(visualizer.mill.name).toBe('DF64 Gen 2');
     });
   });
 });

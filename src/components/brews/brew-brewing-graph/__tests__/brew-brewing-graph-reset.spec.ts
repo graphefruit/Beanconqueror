@@ -1,5 +1,8 @@
+import { signal, type WritableSignal } from '@angular/core';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
@@ -9,7 +12,8 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
   let bleManager: jasmine.SpyObj<any>;
   let scale: jasmine.SpyObj<any>;
   let readReference: jasmine.Spy;
-  let initializeFlowChart: jasmine.Spy;
+  let redrawGraph: jasmine.Spy;
+  let flowProfileShown: WritableSignal<boolean>;
 
   function recordedFlow(): BrewFlow {
     const flow = new BrewFlow();
@@ -20,7 +24,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
   beforeEach(() => {
     uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
       'deleteInternalFile',
-      'writeInternalFileFromText',
+      'replaceInternalFileFromText',
     ]);
     uiFileHelper.deleteInternalFile.and.resolveTo();
     bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', [
@@ -31,8 +35,13 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     bleManager.getScale.and.returnValue(null);
     bleManager.getPressureDevice.and.returnValue(null);
     bleManager.getTemperatureDevice.and.returnValue(null);
-    scale = jasmine.createSpyObj('BluetoothScale', ['tare', 'setTimer']);
+    scale = jasmine.createSpyObj('BluetoothScale', [
+      'tare',
+      'setTimer',
+      'getWeight',
+    ]);
 
+    flowProfileShown = signal(true);
     const data = new Brew();
     data.config.uuid = 'brew-1';
     data.flow_profile = STORED_PATH;
@@ -43,6 +52,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
         isEdit: true,
         data,
         flow_profile_raw: recordedFlow(),
+        flowProfileShown,
         uiFileHelper,
         bleManager,
         brewComponent: {},
@@ -61,7 +71,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     ] as const) {
       spyOn(component, method).and.stub();
     }
-    initializeFlowChart = spyOn(component, 'initializeFlowChart').and.stub();
+    redrawGraph = spyOn(component, 'redrawGraph').and.stub();
     readReference = spyOn<any>(
       component,
       'readReferenceFlowProfile',
@@ -74,11 +84,24 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     await component.timerReset(undefined);
 
     expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
-    expect(uiFileHelper.writeInternalFileFromText).not.toHaveBeenCalled();
+    expect(uiFileHelper.replaceInternalFileFromText).not.toHaveBeenCalled();
     // The form no longer refers to the graph, so saving removes it.
     expect(component.data.flow_profile).toBe('');
     expect(component.flow_profile_raw).toEqual(new BrewFlow());
-    expect(initializeFlowChart).toHaveBeenCalledOnceWith(false);
+    expect(redrawGraph).toHaveBeenCalledOnceWith();
+    expect(flowProfileShown()).toBeFalse();
+  });
+
+  it('tares the scale and stops and resets its timer', async () => {
+    bleManager.getScale.and.returnValue(scale);
+
+    await component.timerReset(undefined);
+
+    expect(scale.tare).toHaveBeenCalledTimes(1);
+    expect(scale.setTimer.calls.allArgs()).toEqual([
+      [SCALE_TIMER_COMMAND.STOP],
+      [SCALE_TIMER_COMMAND.RESET],
+    ]);
   });
 
   it('keeps file and reference when nothing is connected', async () => {
@@ -99,5 +122,30 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
     expect(component.data.flow_profile).toBe('');
     expect(readReference).not.toHaveBeenCalled();
+  });
+
+  it('clears blooming and first drip, also in barista mode without a scale', async () => {
+    const bloomingField = jasmine.createSpyObj('TimerComponent', ['setTime']);
+    const firstDripField = jasmine.createSpyObj('TimerComponent', ['setTime']);
+    Object.assign(component, {
+      baristamode: true,
+      brewComponent: {
+        brewCoffeeBloomingTime: bloomingField,
+        brewFirstDripTime: firstDripField,
+      },
+    });
+    component.data.coffee_blooming_time = 10;
+    component.data.coffee_blooming_time_milliseconds = 300;
+    component.data.coffee_first_drip_time = 7;
+    component.data.coffee_first_drip_time_milliseconds = 200;
+
+    await component.timerReset(undefined);
+
+    expect(component.data.coffee_blooming_time).toBe(0);
+    expect(component.data.coffee_blooming_time_milliseconds).toBe(0);
+    expect(component.data.coffee_first_drip_time).toBe(0);
+    expect(component.data.coffee_first_drip_time_milliseconds).toBe(0);
+    expect(bloomingField.setTime).toHaveBeenCalledOnceWith(0, 0);
+    expect(firstDripField.setTime).toHaveBeenCalledOnceWith(0, 0);
   });
 });

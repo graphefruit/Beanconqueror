@@ -18,12 +18,12 @@ import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
-import { UIExportImportHelper } from '../uiExportImportHelper';
 import { UILog } from '../uiLog';
 import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIStorage } from '../uiStorage';
+import { UIVesselStorage } from '../uiVesselStorage';
 import { BrewReferencesService } from './brew-references.service';
 
 type StoredEntry = Record<string, any>;
@@ -122,16 +122,12 @@ const ALL = [
   UIBeanStorage,
   UIMillStorage,
   UISettingsStorage,
+  UIVesselStorage,
 ];
 
 /** Starts the storages on the device; those in `_notRead` are left unread. */
 async function startApp(_device: Device, _notRead: unknown[] = []) {
   const info = jasmine.createSpy('info');
-  const backup = jasmine
-    .createSpy('writeBackupBeforeMigration')
-    .and.resolveTo(true);
-  // No alert of a running app for the collections to report a failed save.
-  spyOn(UIAlert, 'getInstance').and.returnValue(undefined);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -148,10 +144,6 @@ async function startApp(_device: Device, _notRead: unknown[] = []) {
       {
         provide: DeletionJournalService,
         useValue: { forgetExistingEntries: () => Promise.resolve() },
-      },
-      {
-        provide: UIExportImportHelper,
-        useValue: { writeBackupBeforeMigration: backup },
       },
       {
         provide: UILog,
@@ -174,7 +166,7 @@ async function startApp(_device: Device, _notRead: unknown[] = []) {
   // The settings object is filled from the stored one a moment later.
   await TestBed.inject(UISettingsStorage).storageReady();
 
-  const writeToDevice = uiStorage.set.bind(uiStorage) as UIStorage['set'];
+  const writeToDevice = uiStorage.set.bind(uiStorage);
   const set = spyOn(uiStorage, 'set').and.callThrough();
   /** Lets writes of one key fail, all others reach the device. */
   const failWritesOf = (_failingKey: string) =>
@@ -188,7 +180,6 @@ async function startApp(_device: Device, _notRead: unknown[] = []) {
     failWritesOf,
     writesReachDevice: () => set.and.callThrough(),
     info,
-    backup,
     brewStorage: TestBed.inject(UIBrewStorage),
     settingsStorage: TestBed.inject(UISettingsStorage),
     service: TestBed.inject(BrewReferencesService),
@@ -216,6 +207,11 @@ function toolsOf(_device: Device): Record<string, string[]> {
 }
 
 describe('BrewReferencesService', () => {
+  beforeEach(() => {
+    // No alert of a running app for the collections to report a failed save.
+    spyOn(UIAlert, 'getInstance').and.returnValue(undefined);
+  });
+
   describe('removeForeignTools', () => {
     it('keeps the tools of the own preparation, also an archived one', async () => {
       const device = createDeviceDatabase(createData());
@@ -296,7 +292,7 @@ describe('BrewReferencesService', () => {
       const data = createData();
       const old = data.BREWS[1];
       for (const field of [
-        'vessel_name',
+        'vessel',
         'customInformation',
         'preparationDeviceBrew',
         'reference_flow_profile',
@@ -615,58 +611,26 @@ describe('BrewReferencesService', () => {
       expect(JSON.stringify(info.calls.allArgs())).not.toContain('standard"');
     });
 
-    it('writes the backup before it changes the brews', async () => {
-      const data = leftByTheUpdate();
-      const device = createDeviceDatabase(data);
-      const { service, set, backup } = await startApp(device);
-      backup.and.callFake(() => {
-        expect(set).not.toHaveBeenCalled();
-        expect(device.data.get('BREWS')).toEqual(data.BREWS);
-        return Promise.resolve(true);
-      });
-
-      expect(await service.repairStandardMill()).toBeTrue();
-
-      expect(backup).toHaveBeenCalledTimes(1);
-      expect(writtenKeys(set)).toEqual(['BREWS']);
-    });
-
-    it('changes nothing when the backup could not be written', async () => {
-      const data = leftByTheUpdate();
-      const device = createDeviceDatabase(data);
-      const { service, set, backup, info } = await startApp(device);
-      backup.and.resolveTo(false);
-
-      expect(await service.repairStandardMill()).toBeFalse();
-
-      expect(set).not.toHaveBeenCalled();
-      expect(device.data.get('BREWS')).toEqual(data.BREWS);
-      expect(info.calls.mostRecent().args[0]).toContain('no backup');
-      expect(info.calls.mostRecent().args[1].repaired).toBe(0);
-    });
-
-    it('writes nothing, also no backup, when it has run already', async () => {
+    it('writes nothing when it has run already', async () => {
       const device = createDeviceDatabase(leftByTheUpdate());
-      const { service, set, backup } = await startApp(device);
+      const { service, set } = await startApp(device);
       await service.repairStandardMill();
       set.calls.reset();
 
       expect(await service.repairStandardMill()).toBeTrue();
 
       expect(set).not.toHaveBeenCalled();
-      expect(backup).toHaveBeenCalledTimes(1);
     });
 
     it('writes nothing when several grinders are named Standard', async () => {
       const data = leftByTheUpdate();
       data.MILL[0].name = 'Standard';
       const device = createDeviceDatabase(data);
-      const { service, set, info, backup } = await startApp(device);
+      const { service, set, info } = await startApp(device);
 
       expect(await service.repairStandardMill()).toBeTrue();
 
       expect(set).not.toHaveBeenCalled();
-      expect(backup).not.toHaveBeenCalled();
       expect(info.calls.mostRecent().args[1]).toEqual({
         brews: 5,
         repaired: 0,
@@ -698,6 +662,131 @@ describe('BrewReferencesService', () => {
     });
   });
 
+  describe('moveVesselsIntoList', () => {
+    /**
+     * Brews as 8.x stored them: two with the same vessel, the weight once
+     * typed as text, one with a weight only, one without a vessel.
+     */
+    function withOwnVessels(): StoredData {
+      const data = createData();
+      const own = [
+        { vessel_name: 'Carafe', vessel_weight: 300 },
+        { vessel_name: 'Carafe ', vessel_weight: '300' },
+        { vessel_name: '', vessel_weight: '238,5' },
+        { vessel_name: '', vessel_weight: 0 },
+        { vessel_name: 'Cup', vessel_weight: 120 },
+      ];
+      data.BREWS.forEach((entry, i) => {
+        delete entry.vessel;
+        Object.assign(entry, own[i]);
+      });
+      data.VESSEL = [];
+      return data;
+    }
+
+    function vesselsOf(_device: Device): StoredEntry[] {
+      return _device.data.get('VESSEL') as StoredEntry[];
+    }
+
+    it('adds each vessel once and points the brews at them, keeping their change info', async () => {
+      const data = withOwnVessels();
+      const device = createDeviceDatabase(data);
+      const { service, set, info } = await startApp(device);
+
+      expect(await service.moveVesselsIntoList()).toBeTrue();
+
+      const vessels = vesselsOf(device);
+      expect(
+        vessels.map(({ name, weight, finished, sort_index }) => ({
+          name,
+          weight,
+          finished,
+          sort_index,
+        })),
+      ).toEqual([
+        { name: 'Carafe', weight: 300, finished: false, sort_index: 0 },
+        { name: '238.5 g', weight: 238.5, finished: false, sort_index: 1 },
+        { name: 'Cup', weight: 120, finished: false, sort_index: 2 },
+      ]);
+      const uuid = vessels.map((_vessel) => _vessel.config.uuid as string);
+      const brews = device.data.get('BREWS') as StoredEntry[];
+      const expected = [uuid[0], uuid[0], uuid[1], '', uuid[2]];
+      brews.forEach((entry, i) => {
+        const before = { ...data.BREWS[i] };
+        delete before.vessel_name;
+        delete before.vessel_weight;
+        expect(entry).toEqual({ ...before, vessel: expected[i] });
+      });
+      expect(writtenKeys(set)).toEqual(['VESSEL', 'BREWS']);
+      expect(info.calls.mostRecent().args[1]).toEqual({
+        brews: 5,
+        vessels_added: 3,
+        brews_changed: 5,
+      });
+      expect(JSON.stringify(info.calls.allArgs())).not.toContain('Carafe');
+    });
+
+    it('writes nothing when it has run already', async () => {
+      const device = createDeviceDatabase(withOwnVessels());
+      const { service, set } = await startApp(device);
+      await service.moveVesselsIntoList();
+      set.calls.reset();
+
+      expect(await service.moveVesselsIntoList()).toBeTrue();
+
+      expect(set).not.toHaveBeenCalled();
+    });
+
+    for (const notRead of [UIBrewStorage, UIVesselStorage]) {
+      it(`changes nothing while ${notRead.name} is not read`, async () => {
+        const device = createDeviceDatabase(withOwnVessels());
+        const { service, set } = await startApp(device, [notRead]);
+
+        expect(await service.moveVesselsIntoList()).toBeFalse();
+
+        expect(set).not.toHaveBeenCalled();
+      });
+    }
+
+    it('leaves the brews as they are when the vessels could not be stored', async () => {
+      const data = withOwnVessels();
+      const device = createDeviceDatabase(data);
+      const { service, failWritesOf } = await startApp(device);
+      failWritesOf('VESSEL');
+
+      expect(await service.moveVesselsIntoList()).toBeFalse();
+
+      expect(device.data.get('BREWS')).toEqual(data.BREWS);
+      expect(vesselsOf(device)).toEqual([]);
+    });
+
+    it('adds no vessel twice when the brews could not be stored at the first run', async () => {
+      const device = createDeviceDatabase(withOwnVessels());
+      const { service, failWritesOf, writesReachDevice } =
+        await startApp(device);
+      failWritesOf('BREWS');
+
+      expect(await service.moveVesselsIntoList()).toBeFalse();
+      expect(vesselsOf(device).length).toBe(3);
+
+      // The next start reads what reached the device.
+      writesReachDevice();
+      const restarted = await startApp(device);
+      expect(await restarted.service.moveVesselsIntoList()).toBeTrue();
+
+      expect(vesselsOf(device).length).toBe(3);
+      const uuids = vesselsOf(device).map(
+        (_vessel) => _vessel.config.uuid as string,
+      );
+      for (const entry of device.data.get('BREWS') as StoredEntry[]) {
+        expect('vessel_name' in entry).toBeFalse();
+        expect(entry.vessel === '' || uuids.includes(entry.vessel))
+          .withContext(String(entry.vessel))
+          .toBeTrue();
+      }
+    });
+  });
+
   describe('logMissingReferences', () => {
     function withMissingReferences(): StoredData {
       const data = createData();
@@ -706,6 +795,14 @@ describe('BrewReferencesService', () => {
       data.BREWS[2].mill = 'deleted-mill';
       // No grinder chosen: refers to nothing.
       data.BREWS[4].mill = '';
+      // A brew of two beans, the second of which is gone.
+      Object.assign(data.BREWS[3], {
+        grind_weight: 18,
+        bean_parts: [
+          { bean: data.BREWS[3].bean, grind_weight: 9 },
+          { bean: 'deleted-part', grind_weight: 9 },
+        ],
+      });
       return data;
     }
 
@@ -719,7 +816,7 @@ describe('BrewReferencesService', () => {
       expect(info).toHaveBeenCalledTimes(1);
       expect(info.calls.mostRecent().args[1]).toEqual({
         brews: 5,
-        missing_bean: 2,
+        missing_bean: 3,
         missing_mill: 1,
         missing_preparation: 1,
       });

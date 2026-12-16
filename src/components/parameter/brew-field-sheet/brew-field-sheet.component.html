@@ -1,0 +1,84 @@
+<ion-header>
+  <ion-toolbar class="bq-head bq-head--sheet">
+    <ion-title>
+      <span id="brew-field-sheet-title" role="heading" aria-level="1" tabindex="-1">{{ row().name }}</span>
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (row().hints.length > 0) {
+    <div class="hints">
+      @for (hint of row().hints; track hint) {
+        <p>{{ hint | translate }}</p>
+      }
+    </div>
+  }
+  <!-- &ngsp; keeps the words of a row apart for screen readers. -->
+  <ion-list class="bq-rows" inset>
+    <ion-item>
+      @if (row().always) {
+        <!-- Fixed in the form: said in words, not as a switch that cannot move. -->
+        <div class="fixed">
+          <span class="label">{{ 'PREPARATION_FIELD_IN_FORM' | translate }}</span>&ngsp;<span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+          @if (row().preset || row().repeat) {
+            <!-- Switches below a field that cannot be hidden: says what they still do. -->
+            &ngsp;<span class="sub">{{ 'PREPARATION_FIELD_ALWAYS_HINT' | translate }}</span>
+          }
+        </div>
+      } @else {
+        <ion-toggle
+          justify="space-between"
+          [checked]="row().inForm"
+          [disabled]="row().formLocked"
+          (ionChange)="toggle('manage_parameters', $event.detail.checked)"
+        >
+          <span class="label">{{ 'PREPARATION_FIELD_IN_FORM' | translate }}</span>
+          @if (!row().inForm && !row().formLocked) {
+            &ngsp;<span class="sub">{{ 'PREPARATION_FIELD_IN_FORM_OFF_HINT' | translate }}</span>
+          }
+        </ion-toggle>
+      }
+    </ion-item>
+    @if (row().preset; as preset) {
+      <ion-item>
+        <ion-toggle
+          justify="space-between"
+          [checked]="preset.on"
+          (ionChange)="toggle('default_last_coffee_parameters', $event.detail.checked)"
+        >
+          <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
+        </ion-toggle>
+      </ion-item>
+    }
+    @if (row().card; as card) {
+      <ion-item>
+        <!-- A full card locks the switch and says why, in its name. -->
+        <ion-toggle
+          justify="space-between"
+          [checked]="card.on"
+          [disabled]="card.locked"
+          (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
+        >
+          <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>&ngsp;<span class="sub">{{ cardText() }}</span>
+        </ion-toggle>
+      </ion-item>
+    }
+    @if (row().repeat; as repeat) {
+      <ion-item>
+        <ion-toggle
+          justify="space-between"
+          [checked]="repeat.on"
+          (ionChange)="toggle('repeat_coffee_parameters', $event.detail.checked)"
+        >
+          <span class="label">{{ 'PREPARATION_FIELD_REPEAT' | translate }}</span>
+        </ion-toggle>
+      </ion-item>
+    }
+  </ion-list>
+  <app-move-group [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
+</ion-content>

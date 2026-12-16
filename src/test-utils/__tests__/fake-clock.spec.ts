@@ -1,0 +1,200 @@
+import {
+  advance,
+  discardPendingTimers,
+  drainMicrotasks,
+  flushTimers,
+  installFakeClock,
+  settle,
+  uninstallFakeClock,
+  useFakeClock,
+  withMockClock,
+} from '../fake-clock';
+
+describe('fake clock', () => {
+  useFakeClock();
+
+  /** Waits for a timer after a promise step, and starts one after that. */
+  async function twoSteps(log: string[]): Promise<void> {
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    log.push('first');
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    log.push('second');
+  }
+
+  it('runs a timer that a promise callback starts within the same advance', async () => {
+    const log: string[] = [];
+    void twoSteps(log);
+
+    await advance(199);
+    expect(log).toEqual(['first']);
+
+    await advance(1);
+    expect(log).toEqual(['first', 'second']);
+  });
+
+  it('advances the mocked date with the timers', async () => {
+    const start = Date.now();
+    let seenAt = 0;
+    setTimeout(() => (seenAt = Date.now()), 300);
+
+    await advance(1000);
+
+    expect(seenAt - start).toBe(300);
+    expect(Date.now() - start).toBe(1000);
+  });
+
+  it('runs no timer that was cleared', async () => {
+    const timer = jasmine.createSpy('timer');
+    clearTimeout(setTimeout(timer, 10));
+    const interval = setInterval(timer, 10);
+    clearInterval(interval);
+
+    await flushTimers();
+
+    expect(timer).not.toHaveBeenCalled();
+  });
+
+  it('runs an interval until it is cleared', async () => {
+    let runs = 0;
+    const interval = setInterval(() => {
+      runs++;
+      if (runs === 3) {
+        clearInterval(interval);
+      }
+    }, 1000);
+
+    await flushTimers();
+
+    expect(runs).toBe(3);
+  });
+
+  it('flushes until no timer is left', async () => {
+    const log: string[] = [];
+    void twoSteps(log);
+
+    await flushTimers();
+
+    expect(log).toEqual(['first', 'second']);
+  });
+
+  it('fails an advance in which a timer throws', async () => {
+    setTimeout(() => {
+      throw new Error('broken timer');
+    }, 10);
+
+    await expectAsync(advance(10)).toBeRejectedWithError('broken timer');
+  });
+
+  it('stops flushing a timer that never ends', async () => {
+    setInterval(() => undefined, 1);
+
+    await expectAsync(flushTimers()).toBeRejectedWithError(/still pending/);
+    discardPendingTimers();
+  });
+
+  it('settles a promise that waits for timers', async () => {
+    const log: string[] = [];
+
+    await settle(twoSteps(log));
+
+    expect(log).toEqual(['first', 'second']);
+  });
+
+  it('gives up on a promise that never settles', async () => {
+    await expectAsync(
+      settle(new Promise(() => undefined), 5),
+    ).toBeRejectedWithError(/Still pending/);
+  });
+
+  it('runs no timer while it drains the microtasks', async () => {
+    const steps: number[] = [];
+    const timer = jasmine.createSpy('timer');
+    setTimeout(timer);
+    void Promise.resolve()
+      .then(() => steps.push(1))
+      .then(() => Promise.resolve())
+      .then(() => steps.push(2));
+
+    await drainMicrotasks();
+
+    expect(steps).toEqual([1, 2]);
+    expect(timer).not.toHaveBeenCalled();
+    discardPendingTimers();
+  });
+});
+
+describe('withMockClock', () => {
+  it(
+    'runs timers only when the clock advances',
+    withMockClock(async () => {
+      const fired = jasmine.createSpy('fired');
+      setTimeout(fired, 100);
+
+      await advance(99);
+      expect(fired).not.toHaveBeenCalled();
+      await advance(1);
+      expect(fired).toHaveBeenCalled();
+    }),
+  );
+
+  it('fails when the spec leaves a timer pending', async () => {
+    await expectAsync(
+      withMockClock(() => {
+        setTimeout(() => undefined, 100);
+      })(),
+    ).toBeRejectedWithError(/1 timer\(s\) still pending/);
+  });
+
+  it('uninstalls the clock also when the test fails', async () => {
+    await expectAsync(
+      withMockClock(() => {
+        throw new Error('failed');
+      })(),
+    ).toBeRejectedWithError('failed');
+
+    await expectAsync(
+      new Promise((resolve) => setTimeout(resolve, 0)),
+    ).toBeResolved();
+  });
+});
+
+describe('uninstallFakeClock', () => {
+  it('fails on a pending interval and still uninstalls the clock', async () => {
+    installFakeClock();
+    setInterval(() => undefined, 10);
+
+    expect(() => uninstallFakeClock()).toThrowError(
+      /1 timer\(s\) still pending/,
+    );
+    await expectAsync(
+      new Promise((resolve) => setTimeout(resolve, 0)),
+    ).toBeResolved();
+  });
+
+  it('names where a pending timer was started', () => {
+    installFakeClock();
+    function startsAForgottenTimer(): void {
+      setTimeout(() => undefined, 250);
+    }
+    startsAForgottenTimer();
+
+    expect(() => uninstallFakeClock()).toThrowError(
+      /due in 250 ms, started at .*startsAForgottenTimer/,
+    );
+  });
+
+  it('passes once the pending timers are discarded', async () => {
+    installFakeClock();
+    const timer = jasmine.createSpy('timer');
+    setTimeout(timer, 10);
+    setInterval(timer, 10);
+
+    discardPendingTimers();
+
+    await advance(100);
+    expect(timer).not.toHaveBeenCalled();
+    expect(() => uninstallFakeClock()).not.toThrow();
+  });
+});

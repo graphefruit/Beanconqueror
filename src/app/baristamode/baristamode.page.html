@@ -3,7 +3,7 @@
 
     <!-- As on Home: a navigation landmark, focusable tabs, one selection per Enter. -->
     <nav slot="bottom">
-    <ion-tab-bar (keydown.enter)="$event.preventDefault()" style="box-shadow: 0px -2px 10px #00000021;padding-top: 12px;">
+    <ion-tab-bar (keydown.enter)="$event.preventDefault()">
       <ion-tab-button tab="barista" href="/baristamode/barista" tappable>
         <ion-icon aria-hidden="true" class="menu-icon" name="water-outline" />
         <ion-label>{{"NAV_BARISTAMODE_SECTION" | translate}}</ion-label>

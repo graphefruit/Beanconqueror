@@ -4,31 +4,15 @@ import { AlertController, ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { LogTextComponent } from '../app/info/log/log-text/log-text.component';
 import { AppEvent } from '../classes/appEvent/appEvent';
 import { AppEventType } from '../enums/appEvent/appEvent';
 import { FilesystemErrorPopoverComponent } from '../popover/filesystem-error-popover/filesystem-error-popover.component';
 import { LoadingPopoverComponent } from '../popover/loading-popover/loading-popover.component';
 import { Announcer, ProgressAnnouncement } from './a11y/announcer.service';
+import { describeError } from './describe-error';
 import { EventQueueService } from './queueService/queue-service.service';
 
 export type ConfirmationDialogResult = 'YES' | 'NO';
-
-/** The technical cause of an error as text, e.g. "TypeError: x is null". */
-function describeError(_error: unknown): string {
-  if (_error instanceof Error) {
-    return _error.toString();
-  }
-  if (typeof _error === 'string') {
-    return _error;
-  }
-  try {
-    return JSON.stringify(_error) ?? typeof _error;
-  } catch {
-    // A structure that refers to itself.
-    return typeof _error;
-  }
-}
 
 @Service()
 export class UIAlert {
@@ -96,11 +80,16 @@ export class UIAlert {
 
   /**
    * Updates the message displayed in all active loading spinner popups.
-   * Screen readers hear the new message at most every few seconds.
+   * Screen readers hear the new message at most every few seconds, and not
+   * at all without `announce`.
    */
-  public setLoadingSpinnerMessage(message: string, translate = false): void {
+  public setLoadingSpinnerMessage(
+    message: string,
+    translate = false,
+    announce = true,
+  ): void {
     if (this.existingLoadingSpinners.length > 0) {
-      let internMessage = '';
+      let internMessage: string;
       if (translate === false) {
         internMessage = message;
       } else {
@@ -112,7 +101,9 @@ export class UIAlert {
           internMessage,
         ),
       );
-      this.loadingAnnouncement?.update(internMessage);
+      if (announce) {
+        this.loadingAnnouncement?.update(internMessage);
+      }
     }
   }
 
@@ -185,8 +176,7 @@ export class UIAlert {
   /**
    * Shows `_message`, a key, with the technical cause of the error below it,
    * set apart under "Technical details:", for users to pass on to support.
-   * Ionic shows the message of an alert as text only, so the details are
-   * added as elements of their own, after the message in reading order.
+   * Without details (undefined) only the message is shown.
    * Resolves after the alert was dismissed.
    */
   public async showMessageWithDetails(
@@ -197,31 +187,60 @@ export class UIAlert {
       message: this.translate.instant(_message),
       buttons: [{ text: this.translate.instant('OK') }],
     });
-    const doc = alert.ownerDocument;
-    const details = doc.createElement('div');
-    details.className = 'alert-details';
-    const label = doc.createElement('p');
-    label.className = 'alert-details-label';
-    label.textContent = this.translate.instant('TECHNICAL_DETAILS');
-    const cause = doc.createElement('p');
-    cause.textContent = describeError(_details);
-    details.append(label, cause);
-    // Without the element (a changed Ionic) the message alone is still shown.
-    alert.querySelector('.alert-message')?.append(details);
+    if (_details !== undefined) {
+      const cause = alert.ownerDocument.createElement('p');
+      cause.textContent = describeError(_details);
+      this.appendBelowMessage(alert, 'TECHNICAL_DETAILS', cause);
+    }
     await alert.present();
     await alert.onDidDismiss();
   }
 
   /**
-   * Shows a modal with the current log content.
-   * Resolves after the modal was dismissed.
+   * Shows `_message` under `_title`, both keys, and below it `_label`, a key,
+   * with `_items` as a list, which a screen reader announces as a list with
+   * the number of its items. Resolves after the alert was dismissed.
    */
-  public async copyLogfiles(): Promise<void> {
-    const modal = await this.modalController.create({
-      component: LogTextComponent,
+  public async showMessageWithList(
+    _message: string,
+    _title: string,
+    _label: string,
+    _items: string[],
+  ): Promise<void> {
+    const alert = await this.alertController.create({
+      header: this.translate.instant(_title),
+      message: this.translate.instant(_message),
+      buttons: [{ text: this.translate.instant('OK') }],
     });
-    await modal.present();
-    await modal.onWillDismiss();
+    const list = alert.ownerDocument.createElement('ul');
+    for (const item of _items) {
+      const entry = alert.ownerDocument.createElement('li');
+      entry.textContent = item;
+      list.append(entry);
+    }
+    this.appendBelowMessage(alert, _label, list);
+    await alert.present();
+    await alert.onDidDismiss();
+  }
+
+  /**
+   * Adds `_content` under `_label`, a key, set apart below the message of the
+   * alert. Ionic shows the message as text only, so they are elements of
+   * their own, after the message in reading order.
+   */
+  private appendBelowMessage(
+    _alert: HTMLIonAlertElement,
+    _label: string,
+    _content: HTMLElement,
+  ): void {
+    const details = _alert.ownerDocument.createElement('div');
+    details.className = 'alert-details';
+    const label = _alert.ownerDocument.createElement('p');
+    label.className = 'alert-details-label';
+    label.textContent = this.translate.instant(_label);
+    details.append(label, _content);
+    // Without the element (a changed Ionic) the message alone is still shown.
+    _alert.querySelector('.alert-message')?.append(details);
   }
 
   /**
@@ -253,7 +272,7 @@ export class UIAlert {
       backdropDismiss: false,
       buttons: [
         {
-          text: this.translate.instant('RELOAD_APP'),
+          text: this.translate.instant('IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON'),
           handler: () => {
             window.location.reload();
             return false;
@@ -268,6 +287,24 @@ export class UIAlert {
     // Only resolves for the button to choose a backup, as the app reloads
     // when clicking the other one
     await alert.onDidDismiss();
+  }
+
+  /**
+   * `showConfirm` with a message of several translated texts, one after the
+   * other.
+   */
+  public async showConfirmOfTexts(
+    _texts: readonly { key: string; params?: Record<string, unknown> }[],
+    _title: string,
+  ): Promise<ConfirmationDialogResult> {
+    return await this.showConfirm(
+      _texts
+        .map(
+          (_text) => this.translate.instant(_text.key, _text.params) as string,
+        )
+        .join(' '),
+      this.translate.instant(_title),
+    );
   }
 
   /**
@@ -412,11 +449,11 @@ export class UIAlert {
   /**
    * The loading spinner popup is a status message (WCAG 4.1.3): its message is
    * announced through the live region, and the popup does not take focus.
-   * Ionic would move focus to the popup's host element once it has opened.
-   * That element has neither role nor name, so screen readers have no dialog
-   * to land on, and one that reads the content there would speak the message
-   * a second time after the announcement. Ionic takes focus off the control
-   * that opened the popup either way and puts it back when the popup closes.
+   * Ionic would otherwise move focus to its dialog once it has opened, and a
+   * screen reader would speak the message there a second time after the
+   * announcement. With `keyboardClose: false` Ionic leaves focus on the
+   * control that opened the popup and only puts it back there if it has
+   * been lost to the page body by the time the popup closes.
    *
    * The dialog is named after its first message for whoever reaches it by
    * touch or swipe; Ionic moves the label from `htmlAttributes` to its

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { completeFirstRunWithBrew } from './support/first-brew';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { toast } from './support/toast';
 
@@ -121,10 +121,8 @@ async function forgetRecorded(page: Page): Promise<void> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
-  await expect(
-    page.getByRole('button', { name: /^Language Settings/ }),
-  ).toBeVisible();
+  await openFromProfile(page, 'Data & backup');
+  await expect(page.getByRole('button', { name: /^Export\b/ })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -155,8 +153,7 @@ test('a saved brew is announced once, from the live region only', async ({
 test('an export announces its loading message once and does not take focus', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSettings(page);
   const exportData = page.getByRole('button', { name: /^Export\b/ });
   await exportData.focus();
@@ -178,17 +175,25 @@ test('an export announces its loading message once and does not take focus', asy
     ]);
   // Ionic hands focus back to the control that opened the dialog.
   await expect(exportData).toBeFocused();
-  // Closing says nothing.
-  expect((await recorded(page)).announcements).toEqual([
+  // Closing says nothing. Polled: the live region writes a message 100 ms
+  // after it is passed on, and later still while an overlay closes, so a quick
+  // export can close the dialog before its message is written.
+  const loadingMessage = [
     { text: 'Please wait...', politeness: 'polite', echoes: 0 },
-  ]);
+  ];
+  await expect
+    .poll(async () => (await recorded(page)).announcements)
+    .toEqual(loadingMessage);
+  // Something said on closing would come once the focus is back and settled
+  // (400 ms), plus the 100 ms the live region takes to write it.
+  await page.waitForTimeout(1_000);
+  expect((await recorded(page)).announcements).toEqual(loadingMessage);
 });
 
 test('the live region stays above an open dialog, out of what it hides and out of sight', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
   const dialog = page.getByRole('dialog');

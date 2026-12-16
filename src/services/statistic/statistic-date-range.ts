@@ -1,14 +1,9 @@
 import moment from 'moment';
 
-import { Bean } from '../../classes/bean/bean';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
 
 export type STATISTIC_RANGE_MODE =
-  | 'ALL'
-  | 'THIS_MONTH'
-  | 'LAST_MONTH'
-  | 'THIS_YEAR'
-  | 'CUSTOM';
+  'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_YEAR' | 'CUSTOM';
 
 export interface IStatisticDateRange {
   mode: STATISTIC_RANGE_MODE;
@@ -54,6 +49,21 @@ export function resolveQuickRange(
   }
 }
 
+/**
+ * The custom period from the day of `start` to the end of the day of `end`,
+ * the earlier day first.
+ */
+export function customRange(start: string, end: string): IStatisticDateRange {
+  const [from, to] = moment(start).isAfter(moment(end), 'day')
+    ? [end, start]
+    : [start, end];
+  return {
+    mode: 'CUSTOM',
+    start: moment(from).startOf('day').unix(),
+    end: moment(to).endOf('day').unix(),
+  };
+}
+
 export function isUnixInRange(
   unixSeconds: number,
   range: IStatisticDateRange,
@@ -67,21 +77,18 @@ export function isUnixInRange(
   return true;
 }
 
-export function filterByConfigTimestamp<
-  T extends { config: { unix_timestamp: number } },
->(entries: Array<T>, range: IStatisticDateRange): Array<T> {
-  if (range.mode === 'ALL') {
-    return entries;
-  }
-  return entries.filter((entry) =>
-    isUnixInRange(entry.config.unix_timestamp, range),
-  );
+/** What the statistics read of a bean to place it in a period. */
+export interface DatedBean {
+  readonly roastingDate: string;
+  readonly buyDate: string;
+  readonly openDate: string;
+  readonly config: { readonly unix_timestamp: number };
 }
 
 // Resolve the unix-second date used to place a bean on the timeline,
 // honoring the user's chosen field with fallback to the added date.
 export function resolveBeanRangeDate(
-  bean: Bean,
+  bean: DatedBean,
   field: STATISTIC_BEAN_DATE_FIELD_ENUM,
 ): number {
   let isoField = '';
@@ -103,11 +110,11 @@ export function resolveBeanRangeDate(
   return bean.config.unix_timestamp;
 }
 
-export function filterBeansByRange(
-  beans: Array<Bean>,
+export function filterBeansByRange<T extends DatedBean>(
+  beans: readonly T[],
   range: IStatisticDateRange,
   field: STATISTIC_BEAN_DATE_FIELD_ENUM,
-): Array<Bean> {
+): readonly T[] {
   if (range.mode === 'ALL') {
     return beans;
   }

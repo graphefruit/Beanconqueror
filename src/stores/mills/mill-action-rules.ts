@@ -1,0 +1,109 @@
+import { MILL_ACTION } from '../../enums/mills/millActions';
+import { IMill } from '../../interfaces/mill/iMill';
+import { ActionEntry } from '../core/action-entry';
+import { isArchived } from '../core/archive-rules';
+import { DeepReadonly } from '../core/read-only';
+
+const EDIT: ActionEntry<MILL_ACTION> = {
+  role: MILL_ACTION.EDIT,
+  translationKey: 'EDIT',
+  icon: 'pencil-outline',
+};
+
+const DETAIL: ActionEntry<MILL_ACTION> = {
+  role: MILL_ACTION.DETAIL,
+  translationKey: 'DETAIL',
+  icon: 'list-outline',
+};
+
+/** What the menu of a grinder depends on besides the grinder. */
+export interface MillMenuContext {
+  readonly brews: number;
+  /** Merging is offered: the grinder is current, and another one is. */
+  readonly merge?: boolean;
+  /** Burrs can be split off, or the archived grinder was merged. */
+  readonly split?: boolean;
+  /** The archived grinder was merged; it comes back by splitting only. */
+  readonly merged?: boolean;
+  /** Opened in the detail, which shows the details already. */
+  readonly inDetail?: boolean;
+}
+
+function shown(entries: readonly [ActionEntry<MILL_ACTION>, boolean][]) {
+  return entries.filter(([, show]) => show).map(([entry]) => entry);
+}
+
+const A = MILL_ACTION;
+const SPLIT: ActionEntry<MILL_ACTION> = {
+  role: A.SPLIT,
+  translationKey: 'MILL_SPLIT',
+  icon: 'git-branch-outline',
+};
+const MERGE: ActionEntry<MILL_ACTION> = {
+  role: A.MERGE,
+  translationKey: 'MILL_MERGE',
+  icon: 'git-merge-outline',
+};
+const ARCHIVE: ActionEntry<MILL_ACTION> = {
+  role: A.ARCHIVE,
+  translationKey: 'ARCHIVE',
+  icon: 'archive-outline',
+};
+const UNARCHIVE: ActionEntry<MILL_ACTION> = {
+  role: A.UNARCHIVE,
+  translationKey: 'MILL_UNARCHIVE',
+  icon: 'arrow-undo-outline',
+};
+/**
+ * The buttons of an opened grinder card before its "…": edit and the main
+ * action, details, or restoring for an archived grinder (V4 2d) – but not
+ * for one that was `merged`, which comes back by splitting only. Deleting
+ * never has a fixed place.
+ */
+export function millCardBar(
+  mill: Pick<DeepReadonly<IMill>, 'finished'>,
+  merged: boolean,
+): ActionEntry<MILL_ACTION>[] {
+  return [EDIT, isArchived(mill) && !merged ? UNARCHIVE : DETAIL];
+}
+
+const DELETE: ActionEntry<MILL_ACTION> = {
+  role: A.DELETE,
+  translationKey: 'DELETE',
+  icon: 'trash-outline',
+  danger: true,
+};
+
+/**
+ * The sheet "More actions" of a grinder card or of the grinder detail, in
+ * groups (V5 T2): details and editing on top, then the brews, splitting and
+ * merging, then archiving or restoring and deleting last. Empty groups are
+ * left out.
+ */
+export function millMenu(
+  mill: Pick<DeepReadonly<IMill>, 'finished'>,
+  context: MillMenuContext,
+): ActionEntry<MILL_ACTION>[][] {
+  const brews: ActionEntry<MILL_ACTION> = {
+    role: A.SHOW_BREWS,
+    translationKey: 'POPOVER_SHOW_BREWS',
+    icon: 'reorder-three-outline',
+    count: context.brews,
+  };
+  return [
+    shown([
+      [DETAIL, context.inDetail !== true],
+      [EDIT, true],
+    ]),
+    shown([
+      [brews, context.brews > 0],
+      [SPLIT, context.split === true],
+      [MERGE, !isArchived(mill) && context.merge === true],
+    ]),
+    shown([
+      [ARCHIVE, !isArchived(mill)],
+      [UNARCHIVE, isArchived(mill) && context.merged !== true],
+      [DELETE, true],
+    ]),
+  ].filter((group) => group.length > 0);
+}

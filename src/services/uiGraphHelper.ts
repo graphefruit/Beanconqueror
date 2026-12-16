@@ -9,7 +9,13 @@ import { GraphAddComponent } from '../app/graph-section/graph/graph-add/graph-ad
 import { GraphDetailComponent } from '../app/graph-section/graph/graph-detail/graph-detail.component';
 import { GraphEditComponent } from '../app/graph-section/graph/graph-edit/graph-edit.component';
 import { Brew } from '../classes/brew/brew';
-import { Graph } from '../classes/graph/graph';
+import { BrewFlow } from '../classes/brew/brewFlow';
+import { IGraph } from '../interfaces/graph/iGraph';
+import { DeepReadonly } from '../stores/core/read-only';
+import {
+  FlowProfileFile,
+  flowProfileFromFile,
+} from '../stores/graphs/graph-rules';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
@@ -37,7 +43,7 @@ export class UIGraphHelper {
     await modal.onWillDismiss();
   }
 
-  public async editGraph(_graph: Graph) {
+  public async editGraph(_graph: DeepReadonly<IGraph>) {
     const editModal = await this.modalController.create({
       component: GraphEditComponent,
       componentProps: { graph: _graph },
@@ -47,7 +53,7 @@ export class UIGraphHelper {
     await editModal.onWillDismiss();
   }
 
-  public async detailGraph(_graph: Graph) {
+  public async detailGraph(_graph: DeepReadonly<IGraph>) {
     const modal = await this.modalController.create({
       component: GraphDetailComponent,
       id: GraphDetailComponent.COMPONENT_ID,
@@ -76,31 +82,64 @@ export class UIGraphHelper {
     await modal.onWillDismiss();
   }
 
-  public async chooseGraph(): Promise<any> {
+  /**
+   * The content of a file the user picks; undefined when the picker was
+   * closed or the file could not be read, which is reported already.
+   */
+  public async chooseGraph(): Promise<{ data: unknown } | undefined> {
+    let path: string | undefined;
     try {
-      const fileUri = await FilePicker.pickFiles({ limit: 1 });
-
-      if (!fileUri.files || !fileUri.files[0]?.path) {
-        return;
+      const { files } = await FilePicker.pickFiles({ limit: 1 });
+      path = files?.[0]?.path;
+    } catch (error) {
+      // Closing the picker rejects with this message on Android and iOS.
+      if ((error as Error)?.message === 'pickFiles canceled.') {
+        this.uiLog.info('No file picked', error);
+      } else {
+        this.uiLog.error('File picker failed', error);
+        void this.uiAlert.showMessage(
+          this.translate.instant('ERROR_ON_FILE_READING'),
+        );
       }
-      const uri = fileUri.files[0]?.path;
-      const data = await this.uiFileHelper.readJSONFile(uri);
-      return data;
+      return undefined;
+    }
+    if (!path) {
+      return undefined;
+    }
+    try {
+      return { data: await this.uiFileHelper.readJSONFile(path) };
     } catch (error) {
       this.uiLog.error('Graph file could not be read', error);
       void this.uiAlert.showMessage(
         this.translate.instant('ERROR_ON_FILE_READING'),
       );
+      return undefined;
     }
   }
 
-  public async saveGraph(_uuid: string, _jsonObj): Promise<string> {
-    const savingPath = 'graphs/' + _uuid + '_flow_profile.json';
-    await this.uiFileHelper.writeInternalFileFromText(
-      JSON.stringify(_jsonObj),
-      savingPath,
-    );
-    return savingPath;
+  /**
+   * Lets the user choose a file with a flow profile; the browser build has
+   * no file system and takes a bundled profile. Resolves undefined when the
+   * user picks none, and after a message when the file holds none.
+   */
+  public async chooseFlowProfile(): Promise<FlowProfileFile | undefined> {
+    if (!this.platform.is('capacitor')) {
+      const dummy = (
+        await import('../assets/BeanconquerorFlowTestDataFifth.json')
+      ).default;
+      return { flow: dummy as BrewFlow };
+    }
+    const chosen = await this.chooseGraph();
+    if (!chosen) {
+      return undefined;
+    }
+    const file = flowProfileFromFile(chosen.data);
+    if (!file) {
+      void this.uiAlert.showMessage(
+        this.translate.instant('INVALID_FILE_FORMAT'),
+      );
+    }
+    return file;
   }
 
   public async readFlowProfile(_flowProfilePath: string): Promise<any> {

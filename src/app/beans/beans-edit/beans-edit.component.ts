@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
-  Input,
-  OnInit,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -19,14 +20,10 @@ import {
   IonSegment,
   IonSegmentButton,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
-import { Bean } from '../../../classes/bean/bean';
-import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { BeanFreezeInformationComponent } from '../../../components/beans/bean-freeze-information/bean-freeze-information.component';
 import { BeanGeneralInformationComponent } from '../../../components/beans/bean-general-information/bean-general-information.component';
@@ -36,22 +33,24 @@ import { HeaderDismissButtonComponent } from '../../../components/header/header-
 import { HeaderComponent } from '../../../components/header/header.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
-import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { RequiredFields } from '../../../services/a11y/required-fields.service';
+import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIImage } from '../../../services/uiImage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { hasBeanName } from '../../../stores/beans/bean-form-rules';
+import { toLegacyBean } from '../../../stores/beans/bean.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'beans-edit',
   templateUrl: './beans-edit.component.html',
   styleUrls: ['./beans-edit.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -73,150 +72,99 @@ import { UIToast } from '../../../services/uiToast';
     IonCol,
   ],
 })
-export class BeansEditComponent implements OnInit {
+export class BeansEditComponent {
   private readonly requiredFields = inject(RequiredFields);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly beanCommands = inject(BeanCommands);
   private readonly uiImage = inject(UIImage);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
-  readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiAlert = inject(UIAlert);
-  private readonly platform = inject(Platform);
 
   public static readonly COMPONENT_ID: string = 'bean-edit';
-  public settings: Settings = undefined;
-  public data: Bean;
-  @Input() public bean: IBean;
-  public bean_segment = 'general';
-  private initialBeanData: string = '';
-  private disableHardwareBack: Subscription;
+  /** The bean to edit; legacy callers hand in a `Bean`. */
+  public readonly bean = input.required<DeepReadonly<IBean>>();
+
+  /**
+   * The draft the tabs change in place: a deep copy of the bean, so a
+   * cancelled form leaves the stored bean as it is. Built once, together
+   * with the text the discard question compares it with.
+   */
+  private readonly opened = computed(() => {
+    const draft = toLegacyBean(this.bean());
+    return { draft, print: JSON.stringify(draft) };
+  });
+  public readonly data = computed(() => this.opened().draft);
+
+  private readonly settings = inject(SettingsStore).settings;
+  public readonly showRoast = computed(
+    () => this.data().bean_roast_information?.bean_uuid !== '',
+  );
+  public readonly showFrozen = computed(
+    () => this.settings().freeze_coffee_beans,
+  );
+  public readonly showSorts = computed(
+    () => this.settings().bean_manage_parameters.bean_information === true,
+  );
+  public readonly segment = signal('general');
+
+  private readonly discardGuard = injectDiscardGuard({
+    question: 'PAGE_BEANS_DISCARD_CONFIRM',
+    changed: () => JSON.stringify(this.data()) !== this.opened().print,
+    close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data()),
+  });
 
   public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.EDIT,
     );
-    this.data = new Bean();
-    this.data.initializeByObject(this.bean);
-    this.initialBeanData = JSON.stringify(this.data);
   }
 
   public async editBean() {
-    if (this.__formValid()) {
-      await this.__editBean();
-    } else {
-      await this.requiredFields.report(
-        this.host,
-        () => (this.bean_segment = 'general'),
+    const data = this.data();
+    if (!hasBeanName(data)) {
+      await this.requiredFields.report(this.host, () =>
+        this.segment.set('general'),
       );
-    }
-  }
-
-  public async confirmDismiss(): Promise<void> {
-    if (
-      this.settings.security_check_when_going_back === false ||
-      JSON.stringify(this.data) === this.initialBeanData
-    ) {
-      this.dismiss();
       return;
-    }
-
-    const choice = await this.uiAlert.showConfirm(
-      'PAGE_BEANS_DISCARD_CONFIRM',
-      'SURE_QUESTION',
-      true,
-    );
-    if (choice === 'YES') {
-      this.dismiss();
-    }
-  }
-
-  public dismiss(): void {
-    try {
-      if (this.settings.security_check_when_going_back === true) {
-        this.disableHardwareBack.unsubscribe();
-      }
-    } catch (ex) {}
-    this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
-      undefined,
-      BeansEditComponent.COMPONENT_ID,
-    );
-  }
-
-  private __formValid(): boolean {
-    let valid: boolean = true;
-    const name: string = this.data.name;
-    if (name === undefined || name.trim() === '') {
-      valid = false;
-    }
-
-    return valid;
-  }
-
-  private async __editBean() {
-    const originalFrozenGroupId = this.bean.frozenGroupId;
-    if (!this.data.frozenDate && !this.data.unfrozenDate) {
-      this.data.frozenGroupId = '';
-      this.data.frozenId = '';
-      this.data.frozenStorageType = BEAN_FREEZING_STORAGE_ENUM.UNKNOWN;
-    }
-    if (this.data.frozenDate && this.data.frozenId === '') {
-      this.data.frozenId = this.uiBeanHelper.generateFrozenId();
     }
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiBeanStorage.update(this.data),
+        this.beanCommands.saveEdit(data),
       ))
     ) {
       return;
     }
-    await this.uiImage.deleteRemovedPhotos(this.data);
+    await this.uiImage.deleteRemovedPhotos(data);
 
-    if (originalFrozenGroupId && !this.data.frozenGroupId) {
-      const remainingBeans = this.uiBeanStorage
-        .getAllEntries()
-        .filter(
-          (b) =>
-            b.frozenGroupId === originalFrozenGroupId &&
-            b.config.uuid !== this.data.config.uuid,
-        );
-      if (remainingBeans.length === 1) {
-        const lastBean = remainingBeans[0];
-        lastBean.frozenGroupId = '';
-        await this.uiBeanStorage.update(lastBean);
-      }
-    }
-
-    this.uiToast.showInfoToast('TOAST_BEAN_EDITED_SUCCESSFULLY');
+    void this.uiToast.showInfoToast('TOAST_BEAN_EDITED_SUCCESSFULLY');
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.EDIT_FINISH,
     );
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
-      BEAN_TRACKING.ACTIONS.EDIT_ROASTER + '_' + this.data.roaster,
-      this.data.name,
+      BEAN_TRACKING.ACTIONS.EDIT_ROASTER + '_' + data.roaster,
+      data.name,
     );
     this.dismiss();
   }
 
-  public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
-    if (this.settings.security_check_when_going_back === true) {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        async () => {
-          // Only go back after confirmation
-          await this.confirmDismiss();
-        },
-      );
-    }
+  public confirmDismiss(): Promise<void> {
+    return this.discardGuard.confirmDismiss();
+  }
+
+  public dismiss(): void {
+    void this.modalController.dismiss(
+      {
+        dismissed: true,
+      },
+      undefined,
+      BeansEditComponent.COMPONENT_ID,
+    );
   }
 }

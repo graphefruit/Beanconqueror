@@ -2,18 +2,19 @@ import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
-  HostListener,
+  computed,
+  forwardRef,
   inject,
-  Input,
+  input,
   OnInit,
-  ViewChild,
+  Signal,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
   IonCheckbox,
   IonCol,
   IonContent,
@@ -35,7 +36,6 @@ import { addIcons } from 'ionicons';
 import { snowOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { AgVirtualScrollComponent } from 'ag-virtual-scroll';
 import _ from 'lodash';
 
 import { Bean } from '../../../classes/bean/bean';
@@ -44,6 +44,10 @@ import { AsyncImageComponent } from '../../../components/async-image/async-image
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import {
+  VirtualListComponent,
+  VirtualRowDirective,
+} from '../../../components/virtual-list/virtual-list.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { BEAN_FUNCTION_PIPE_ENUM } from '../../../enums/beans/beanFunctionPipe';
@@ -54,26 +58,53 @@ import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
 import { BeanFunction } from '../../../pipes/bean/beanFunction';
 import { FormatDatePipe } from '../../../pipes/formatDate';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
-import { sumUsedBeanWeight } from '../../../services/beanUsage/used-bean-weight';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import {
+  beansByName,
+  BeanSegment,
+  countBySegment,
+  perSegment,
+} from '../../../stores/beans/bean-list-rules';
+import {
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../stores/beans/bean-usage.store';
+import { BeanStore } from '../../../stores/beans/bean.store';
+
+/** A bean of the chooser with what its row shows beside the bean. */
+export interface BeanChoice {
+  readonly bean: Bean;
+  readonly usedGrams: number;
+  readonly roastKnown: boolean;
+}
+
+/** The keys of a segment in the stored sort and filter of the chooser. */
+const SETTINGS_KEY = {
+  open: 'OPEN',
+  archive: 'ARCHIVED',
+  frozen: 'FROZEN',
+} as const;
 
 @Component({
   selector: 'bean-modal-select',
   templateUrl: './bean-modal-select.component.html',
   styleUrls: ['./bean-modal-select.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     NgTemplateOutlet,
-    AgVirtualScrollComponent,
+    VirtualListComponent,
+    VirtualRowDirective,
     AsyncImageComponent,
     DecimalPipe,
+    PluralKeyPipe,
     TranslatePipe,
     FormatDatePipe,
-    BeanFunction,
+    // The pipe loads Bean, whose helpers lead back to this chooser.
+    forwardRef(() => BeanFunction),
     IonHeader,
     IonContent,
     IonButton,
@@ -85,7 +116,6 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
     IonSegmentButton,
     IonLabel,
     IonRadioGroup,
-    IonCard,
     IonItem,
     IonCheckbox,
     IonRadio,
@@ -99,250 +129,187 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 })
 export class BeanModalSelectComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly beanStore = inject(BeanStore);
+  private readonly beanUsageStore = inject(BeanUsageStore);
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly beanSortFilterHelper = inject(BeanSortFilterHelperService);
 
   public static COMPONENT_ID = 'bean-modal-select';
-  public objs: Array<Bean> = [];
-  public bean_segment: string = 'open';
-  public beans: Array<Bean> = [];
-  public multipleSelection = {};
-  public radioSelection: string;
-  @Input() public multiple: boolean;
-  @Input() public showFinished: boolean;
-  @Input() private selectedValues: Array<string>;
-  public beanRoastingTypeEnum = BEAN_ROASTING_TYPE_ENUM;
-  public openBeans: Array<Bean> = [];
-  public finishedBeans: Array<Bean> = [];
-  public frozenBeans: Array<Bean> = [];
 
-  public archivedBeansFilter: IBeanPageFilter;
-  public openBeansFilter: IBeanPageFilter;
-  public frozenBeansFilter: IBeanPageFilter;
+  /**
+   * Lets the user choose one open bean, apart from `excluded`; undefined when
+   * the chooser is closed without one.
+   */
+  public static async chooseOne(
+    modalController: ModalController,
+    selected: readonly string[],
+    excluded: readonly string[],
+  ): Promise<string | undefined> {
+    const modal = await modalController.create({
+      component: BeanModalSelectComponent,
+      componentProps: {
+        multiple: false,
+        selectedValues: selected,
+        showFinished: false,
+        excluded,
+      },
+      id: BeanModalSelectComponent.COMPONENT_ID,
+      showBackdrop: true,
+    });
+    await modal.present();
+    // Once closed, so that the focus the modal gives back can be moved on.
+    const { data } = await modal.onDidDismiss<{
+      selected_values?: string[];
+    }>();
+    return data?.selected_values?.[0];
+  }
 
-  public archivedBeansFilterText: string = '';
-  public openBeansFilterText: string = '';
-  public frozenBeansFilterText: string = '';
+  public readonly multiple = input(false);
+  public readonly showFinished = input(false);
+  public readonly selectedValues = input<readonly string[]>([]);
+  /** Beans not offered, such as the others of a brew with several beans. */
+  public readonly excluded = input<readonly string[]>([]);
 
-  public settings: Settings;
+  public readonly settings: Settings = this.uiSettingsStorage.getSettings();
 
-  public filterVisible: any = {
-    open: false,
-    archived: false,
-    frozen: false,
+  public readonly segment = signal<BeanSegment>('open');
+  /** The text in the search field, of the segment shown. */
+  public readonly uiSearchText = signal('');
+  public readonly radioSelection = signal<string | undefined>(undefined);
+  public multipleSelection: Record<string, boolean> = {};
+
+  private readonly searchText = perSegment(() => signal(''));
+  private readonly sort = {
+    open: signal<IBeanPageSort>(this.settings.bean_sort_selection.OPEN),
+    archive: signal<IBeanPageSort>(this.settings.bean_sort_selection.ARCHIVED),
+    frozen: signal<IBeanPageSort>(this.settings.bean_sort_selection.FROZEN),
+  };
+  private readonly filter = {
+    open: signal<IBeanPageFilter>(this.settings.bean_filter_selection.OPEN),
+    archive: signal<IBeanPageFilter>(
+      this.settings.bean_filter_selection.ARCHIVED,
+    ),
+    frozen: signal<IBeanPageFilter>(this.settings.bean_filter_selection.FROZEN),
   };
 
-  @ViewChild('openScroll', { read: AgVirtualScrollComponent, static: false })
-  public openScroll: AgVirtualScrollComponent;
-  @ViewChild('frozenScroll', { read: AgVirtualScrollComponent, static: false })
-  public frozenScroll: AgVirtualScrollComponent;
+  /** All beans by name, for the sort helper and the counts. */
+  private readonly beans = computed(() =>
+    beansByName(this.beanStore.entries()),
+  );
 
-  @ViewChild('archivedScroll', {
-    read: AgVirtualScrollComponent,
-    static: false,
-  })
-  public archivedScroll: AgVirtualScrollComponent;
-  @ViewChild('beanContent', { read: ElementRef })
-  public beanContent: ElementRef;
+  public readonly beanCount = computed(() => countBySegment(this.beans()));
 
-  @ViewChild('footerContent', { read: ElementRef })
-  public footerContent: ElementRef;
-
-  public beanFreezingStorageTypeEnum = BEAN_FREEZING_STORAGE_ENUM;
-
-  public openBeansSort: IBeanPageSort = {
-    sort_after: BEAN_SORT_AFTER.UNKOWN,
-    sort_order: BEAN_SORT_ORDER.UNKOWN,
+  /** The rows of each segment after search, filter and sort. */
+  private readonly rows: Record<BeanSegment, Signal<BeanChoice[]>> = {
+    open: this.rowsOf('open'),
+    archive: this.rowsOf('archive'),
+    frozen: this.rowsOf('frozen'),
   };
 
-  public archivedBeansSort: IBeanPageSort = {
-    sort_after: BEAN_SORT_AFTER.UNKOWN,
-    sort_order: BEAN_SORT_ORDER.UNKOWN,
-  };
-  public frozenBeansSort: IBeanPageSort = {
-    sort_after: BEAN_SORT_AFTER.UNKOWN,
-    sort_order: BEAN_SORT_ORDER.UNKOWN,
-  };
+  /** The rows of the segment shown. */
+  public readonly shownRows = computed(() => this.rows[this.segment()]());
 
-  public finishedBeansLength: number = 0;
-  public openBeansLength: number = 0;
-  public frozenBeansLength: number = 0;
+  public readonly rowKey = (row: BeanChoice): string => row.bean.config.uuid;
 
-  public segmentScrollHeight: string = undefined;
+  public readonly isSortActive = computed(() => {
+    const sort = this.sort[this.segment()]();
+    return (
+      sort.sort_order !== BEAN_SORT_ORDER.UNKOWN &&
+      sort.sort_after !== BEAN_SORT_AFTER.UNKOWN
+    );
+  });
 
-  public uiUsedWeightCountCache: any = {};
-  public uiIsSortActive: boolean = false;
-  public uiIsFilterActive: boolean = false;
-  public uiSearchText: string = '';
+  public readonly isFilterActive = computed(
+    () =>
+      !_.isEqual(
+        this.settings.GET_BEAN_FILTER(),
+        this.filter[this.segment()](),
+      ),
+  );
+
+  private readonly content = viewChild.required(IonContent);
+  private readonly list =
+    viewChild<VirtualListComponent<BeanChoice>>(VirtualListComponent);
+
+  public readonly beanFreezingStorageTypeEnum = BEAN_FREEZING_STORAGE_ENUM;
+  public readonly beanRoastingTypeEnum = BEAN_ROASTING_TYPE_ENUM;
+  protected readonly BEAN_FUNCTION_PIPE_ENUM = BEAN_FUNCTION_PIPE_ENUM;
 
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-
-    this.archivedBeansSort = this.settings.bean_sort_selection.ARCHIVED;
-    this.openBeansSort = this.settings.bean_sort_selection.OPEN;
-    this.frozenBeansSort = this.settings.bean_sort_selection.FROZEN;
-
-    this.archivedBeansFilter = this.settings.bean_filter_selection.ARCHIVED;
-    this.frozenBeansFilter = this.settings.bean_filter_selection.FROZEN;
-    this.openBeansFilter = this.settings.bean_filter_selection.OPEN;
-
-    this.__initializeBeans();
-    this.setUIParams();
-
+    const count = this.beanCount();
     if (
-      this.openBeansLength <= 0 &&
+      count.open <= 0 &&
       this.settings.freeze_coffee_beans &&
-      this.frozenBeansLength > 0
+      count.frozen > 0
     ) {
-      this.bean_segment = 'frozen';
+      this.segment.set('frozen');
     }
     addIcons({ snowOutline });
   }
 
-  public __initializeBeans() {
-    this.beans = this.uiBeanStorage
-      .getAllEntries()
-      .sort((a, b) => a.name.localeCompare(b.name));
+  private rowsOf(segment: BeanSegment): Signal<BeanChoice[]> {
+    return computed(() => {
+      const usage = this.beanUsageStore.usage();
+      const excluded = new Set(this.excluded());
+      return this.beanSortFilterHelper
+        .initializeBeansView(
+          segment,
+          this.beans(),
+          this.searchText[segment]().toLowerCase(),
+          this.sort[segment](),
+          this.filter[segment](),
+        )
+        .filter((bean: Bean) => !excluded.has(bean.config.uuid))
+        .map((bean: Bean) => ({
+          bean,
+          usedGrams: (usage.get(bean.config.uuid) ?? NO_USAGE).grams,
+          roastKnown:
+            bean.bean_roasting_type !== ('UNKNOWN' as BEAN_ROASTING_TYPE_ENUM),
+        }));
+    });
+  }
 
-    this.openBeansLength = this.beans.reduce(
-      (n, e) => (!e.finished && e.isFrozen() === false ? n + 1 : n),
-      0,
-    );
-    this.finishedBeansLength = this.beans.reduce(
-      (n, e) => (e.finished ? n + 1 : n),
-      0,
-    );
-    this.frozenBeansLength = this.beans.reduce(
-      (n, e) => (!e.finished && e.isFrozen() === true ? n + 1 : n),
-      0,
-    );
-
-    this.openBeans = [];
-    this.finishedBeans = [];
-    this.frozenBeans = [];
-    this.__initializeBeansView('open');
-    this.__initializeBeansView('archive');
-    this.__initializeBeansView('frozen');
+  // Preselect here, not on enter: a bean tapped while the modal slides in keeps its choice.
+  public ngOnInit() {
+    const selected = this.selectedValues();
+    if (this.multiple()) {
+      for (const bean of this.beans()) {
+        this.multipleSelection[bean.config.uuid] = selected.includes(
+          bean.config.uuid,
+        );
+      }
+    } else if (selected.length > 0) {
+      this.radioSelection.set(selected[0]);
+    }
   }
 
   public async add() {
     await this.uiBeanHelper.addBean();
-    this.__initializeBeans();
-    this.research();
   }
 
-  private async __saveBeanFilter() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    settings.bean_sort_selection.OPEN = this.openBeansSort;
-    settings.bean_sort_selection.ARCHIVED = this.archivedBeansSort;
-    settings.bean_sort_selection.FROZEN = this.frozenBeansSort;
-
-    settings.bean_filter_selection.OPEN = this.openBeansFilter;
-    settings.bean_filter_selection.ARCHIVED = this.archivedBeansFilter;
-    settings.bean_filter_selection.FROZEN = this.frozenBeansFilter;
-    await this.uiSettingsStorage.saveSettings(settings);
-  }
-
-  @HostListener('window:resize')
-  @HostListener('window:orientationchange')
-  public onOrientationChange() {
-    this.retriggerScroll();
-  }
   public segmentChanged() {
-    this.uiSearchText = this.manageSearchTextScope(this.bean_segment, false);
-    this.retriggerScroll();
-    this.setUIParams();
+    this.uiSearchText.set(this.searchText[this.segment()]());
+    void this.content().scrollToTop();
   }
 
-  private setUIParams() {
-    this.uiIsSortActive = this.isSortActive();
-    this.uiIsFilterActive = this.isFilterActive();
+  public research() {
+    this.searchText[this.segment()].set(this.uiSearchText());
+    this.list()?.scrollToTop();
   }
-
-  private retriggerScroll() {
-    setTimeout(() => {
-      const el = this.beanContent.nativeElement;
-      let scrollComponent: AgVirtualScrollComponent;
-      if (this.openScroll !== undefined) {
-        scrollComponent = this.openScroll;
-      } else if (this.archivedScroll !== undefined) {
-        scrollComponent = this.archivedScroll;
-      } else if (this.frozenScroll !== undefined) {
-        scrollComponent = this.frozenScroll;
-      }
-      if (!scrollComponent) {
-        return;
-      }
-      const footerEl = this.footerContent.nativeElement;
-      // right bracing
-      scrollComponent.el.style.height =
-        el.offsetHeight -
-        footerEl.offsetHeight -
-        10 -
-        scrollComponent.el.offsetTop +
-        'px';
-      this.segmentScrollHeight = scrollComponent.el.style.height;
-
-      // HACK: Manually trigger component refresh to work around initialization
-      //       bug. For some reason the scroll component sees its own height as
-      //       0 during initialization, which causes it to render 0 items. As
-      //       no changes to the component occur after initialization, no
-      //       re-render ever occurs. This forces one. The root cause for
-      //       this issue is currently unknown.
-      if (scrollComponent.items.length === 0) {
-        scrollComponent.refreshData();
-      }
-    }, 250);
-  }
-
-  public ionViewDidEnter(): void {
-    if (this.multiple) {
-      for (const obj of this.beans) {
-        this.multipleSelection[obj.config.uuid] =
-          this.selectedValues.filter((e) => e === obj.config.uuid).length > 0;
-      }
-    } else {
-      if (this.selectedValues.length > 0) {
-        this.radioSelection = this.selectedValues[0];
-      }
-    }
-    this.research();
-  }
-
-  public getUsedWeightCount(_bean: Bean): number {
-    if (this.uiUsedWeightCountCache[_bean.config.uuid] === undefined) {
-      this.uiUsedWeightCountCache[_bean.config.uuid] = sumUsedBeanWeight(
-        this.uiBeanHelper.getAllBrewsForThisBean(_bean.config.uuid),
-      );
-    }
-    /**We cache this one, because its called many times, and its a way faster so**/
-    return this.uiUsedWeightCountCache[_bean.config.uuid];
-  }
-
-  public ngOnInit() {}
 
   public async choose(): Promise<void> {
-    const chosenKeys: Array<string> = [];
-    if (this.multiple) {
-      for (const key in this.multipleSelection) {
-        if (this.multipleSelection[key] === true) {
-          chosenKeys.push(key);
-        }
-      }
-    } else {
-      chosenKeys.push(this.radioSelection);
-    }
-    let selected_text: string = '';
-
-    for (const val of chosenKeys) {
-      const bean = this.uiBeanStorage.getByUUID(val);
-      selected_text += bean.name + ', ';
-    }
-
-    selected_text = selected_text.substr(0, selected_text.lastIndexOf(', '));
-    this.modalController.dismiss(
+    const chosenKeys: string[] = this.multiple()
+      ? Object.keys(this.multipleSelection).filter(
+          (key) => this.multipleSelection[key] === true,
+        )
+      : [this.radioSelection()];
+    const beans = this.beanStore.byUuid();
+    // Without a chosen bean this throws and the chooser stays open, as before.
+    const selected_text = chosenKeys
+      .map((key) => beans.get(key).name)
+      .join(', ');
+    await this.modalController.dismiss(
       {
         selected_values: chosenKeys,
         selected_text: selected_text,
@@ -353,164 +320,44 @@ export class BeanModalSelectComponent implements OnInit {
   }
 
   public async dismiss(): Promise<void> {
-    this.modalController.dismiss(
+    await this.modalController.dismiss(
       undefined,
       undefined,
       BeanModalSelectComponent.COMPONENT_ID,
     );
   }
-  public isBeanRoastUnknown(_bean: Bean) {
-    if (_bean) {
-      return (
-        _bean.bean_roasting_type === ('UNKNOWN' as BEAN_ROASTING_TYPE_ENUM)
-      );
-    }
-    return true;
-  }
-
-  public research() {
-    this.setSearchTextScope(this.bean_segment, this.uiSearchText);
-    this.__initializeBeansView(this.bean_segment);
-    this.retriggerScroll();
-  }
-  private __initializeBeansView(_type: string) {
-    const searchText = this.manageSearchTextScope(_type);
-    const sort = this.manageSortScope(_type);
-    const filters = this.manageFilterScope(_type);
-
-    const filteredBeans = this.beanSortFilterHelper.initializeBeansView(
-      _type,
-      this.beans,
-      searchText,
-      sort,
-      filters,
-    );
-    if (_type === 'open') {
-      this.openBeans = filteredBeans;
-    } else if (_type === 'archive') {
-      this.finishedBeans = filteredBeans;
-    } else if (_type === 'frozen') {
-      this.frozenBeans = filteredBeans;
-    }
-    this.retriggerScroll();
-  }
-
-  private manageFilterScope(_type: string): IBeanPageFilter {
-    if (_type === 'open') {
-      return this.openBeansFilter;
-    } else if (_type === 'archive') {
-      return this.archivedBeansFilter;
-    } else if (_type === 'frozen') {
-      return this.frozenBeansFilter;
-    }
-  }
-
-  private manageSortScope(_type: string): IBeanPageSort {
-    if (_type === 'open') {
-      return this.openBeansSort;
-    } else if (_type === 'archive') {
-      return this.archivedBeansSort;
-    } else if (_type === 'frozen') {
-      return this.frozenBeansSort;
-    }
-  }
-
-  private manageSearchTextScope(_type: string, _toLowerCase: boolean = true) {
-    let searchText: string = '';
-    if (_type === 'open') {
-      searchText = this.openBeansFilterText;
-    } else if (_type === 'archive') {
-      searchText = this.archivedBeansFilterText;
-    } else if (_type === 'frozen') {
-      searchText = this.frozenBeansFilterText;
-    }
-    if (_toLowerCase) {
-      searchText = searchText.toLowerCase();
-    }
-    return searchText;
-  }
-
-  private setSearchTextScope(_type: string, _text: string) {
-    if (_type === 'open') {
-      this.openBeansFilterText = _text;
-    } else if (_type === 'archive') {
-      this.archivedBeansFilterText = _text;
-    } else if (_type === 'frozen') {
-      this.frozenBeansFilterText = _text;
-    }
-  }
 
   public async showSort() {
-    const sortSegment = this.manageSortScope(this.bean_segment);
-    const newSort = await this.beanSortFilterHelper.showSort(sortSegment);
+    const segment = this.segment();
+    const newSort = await this.beanSortFilterHelper.showSort(
+      this.sort[segment](),
+    );
     if (newSort) {
-      if (this.bean_segment === 'open') {
-        this.openBeansSort = newSort;
-      } else if (this.bean_segment === 'archive') {
-        this.archivedBeansSort = newSort;
-      } else if (this.bean_segment === 'frozen') {
-        this.frozenBeansSort = newSort;
-      }
-
-      await this.__saveBeanFilter();
-
-      this.__initializeBeans();
-      this.setUIParams();
+      this.sort[segment].set(newSort);
+      await this.saveSortAndFilter();
     }
   }
 
   public async showFilter() {
-    const filterSegment = this.manageFilterScope(this.bean_segment);
+    const segment = this.segment();
     const newFilter = await this.beanSortFilterHelper.showFilter(
-      filterSegment,
-      this.bean_segment,
+      this.filter[segment](),
+      segment,
     );
     if (newFilter) {
-      /**We got the filtersegment above, so we got the reference and overwrite it**/
-
-      if (this.bean_segment === 'open') {
-        this.openBeansFilter = newFilter;
-      } else if (this.bean_segment === 'archive') {
-        this.archivedBeansFilter = newFilter;
-      } else if (this.bean_segment === 'frozen') {
-        this.frozenBeansFilter = newFilter;
-      }
-      await this.__saveBeanFilter();
-
-      this.__initializeBeans();
-      this.setUIParams();
+      this.filter[segment].set(newFilter);
+      await this.saveSortAndFilter();
     }
   }
 
-  public isSortActive(): boolean {
-    const sort = this.manageSortScope(this.bean_segment);
-    return (
-      sort.sort_order !== BEAN_SORT_ORDER.UNKOWN &&
-      sort.sort_after !== BEAN_SORT_AFTER.UNKOWN
-    );
-  }
-
-  public isTextSearchActive() {
-    const searchText = this.manageSearchTextScope(this.bean_segment);
-    return searchText != '';
-  }
-
-  public isFilterActive(): boolean {
-    let isFilterActive: boolean = false;
-
-    if (this.settings) {
-      let checkingFilter: IBeanPageFilter = this.manageFilterScope(
-        this.bean_segment,
-      );
-
-      isFilterActive = !_.isEqual(
-        this.settings?.GET_BEAN_FILTER(),
-        checkingFilter,
-      );
+  private async saveSortAndFilter() {
+    const settings: Settings = this.uiSettingsStorage.getSettings();
+    for (const segment of ['open', 'archive', 'frozen'] as const) {
+      settings.bean_sort_selection[SETTINGS_KEY[segment]] =
+        this.sort[segment]();
+      settings.bean_filter_selection[SETTINGS_KEY[segment]] =
+        this.filter[segment]();
     }
-
-    return isFilterActive;
+    await this.uiSettingsStorage.saveSettings(settings);
   }
-
-  protected readonly BEAN_FUNCTION_PIPE_ENUM = BEAN_FUNCTION_PIPE_ENUM;
 }

@@ -1,9 +1,11 @@
+import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
 
 import { Directory, FileInfo } from '@capacitor/filesystem';
+import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import {
@@ -13,6 +15,7 @@ import {
 import {
   DELETION_JOURNAL_STORAGE_KEY,
   DEVICE_STORAGE_KEY,
+  isLocalOnlyStorageKey,
   LAST_RESTORE_STORAGE_KEY,
 } from '../../classes/changeTracking/localStorageKeys';
 import { withoutSettingsSecrets } from '../../classes/settings/settingsSecrets';
@@ -21,6 +24,16 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../../interfaces/changeTracking/iRestoreNote';
+import { createMockTranslateService } from '../../test-utils';
+import { failBlobReads } from '../../test-utils/fail-blob-reads';
+import {
+  createLegacyBackup,
+  LEGACY_OLD_FORMS_BEAN_UUID,
+  LEGACY_OLD_FORMS_BREW_UUID,
+  lostEntryFields,
+} from '../../test-utils/legacy-data-fixture';
+import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
+import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
 import {
   PRE_IMPORT_BACKUP_FILES,
   PreImportBackupFiles,
@@ -31,19 +44,28 @@ import {
 } from '../preImportBackup/pre-import-backup.service';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
+import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
-import {
-  ImportNotRolledBackError,
-  UIExportImportHelper,
-} from '../uiExportImportHelper';
+import { UIExportImportHelper } from '../uiExportImportHelper';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
+import { UIMillStorage } from '../uiMillStorage';
+import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { UIStorage } from '../uiStorage';
+import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 
 const BACKUP_FILE_PATTERN =
   /^pre-import\/Beanconqueror_pre_import_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z(_imported)?\.zip$/;
+
+const MIGRATION_BACKUP_FILE_PATTERN =
+  /^pre-import\/Beanconqueror_pre_migration_UPDATE_16_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z\.zip$/;
+
+function migrationBackups(_device: Device): string[] {
+  return [..._device.directory.stored.keys()].filter((_path) =>
+    _path.startsWith('pre-import/Beanconqueror_pre_migration_'),
+  );
+}
 
 /** Ends the name of a backup of data an import had stored, unchanged since. */
 const UNCHANGED_IMPORT_ENDING = '_imported.zip';
@@ -222,6 +244,8 @@ interface DeviceOptions {
   fileSystem?: boolean;
   /** The internal backup file the start-up check reads. */
   internalBackup?: Uint8Array;
+  /** Replace the services given in place of the real ones. */
+  providers?: Provider[];
 }
 
 /** An installation storing `_stored`, with the services of the import. */
@@ -245,7 +269,7 @@ async function startDevice(
   const uiAlert = {
     showLoadingSpinner: jasmine.createSpy('showLoadingSpinner'),
     hideLoadingSpinner: jasmine.createSpy('hideLoadingSpinner'),
-    showMessage: jasmine.createSpy('showMessage'),
+    showMessageWithDetails: jasmine.createSpy('showMessageWithDetails'),
   };
   const fileHelper = {
     // No unfinished file is left from a write before.
@@ -298,9 +322,10 @@ async function startDevice(
       },
       {
         provide: UIBrewStorage,
-        useValue: { getAllEntries: () => device.data.get('BREWS') ?? [] },
+        useValue: { getRawEntries: () => device.data.get('BREWS') ?? [] },
       },
       { provide: ModalController, useValue: {} },
+      ...(_options.providers ?? []),
     ],
   });
   const uiStorage = TestBed.inject(UIStorage);
@@ -391,6 +416,36 @@ describe('Importing a backup', () => {
     expect(device.writes).toEqual([jasmine.stringMatching(/^file /)]);
     expect(Object.fromEntries(device.data)).toEqual(before);
     expect(writtenBackups(device)).toEqual([]);
+  });
+
+  it('says it replaces the data only after the backup file was written, and never when that failed', async () => {
+    const device = await startDevice(storedData('own'));
+    const replacing = jasmine.createSpy('replacing').and.callFake(() => {
+      expect(device.writes).toEqual([jasmine.stringMatching(/^file /)]);
+    });
+
+    await device.helper.importBackup(
+      { SETTINGS: [{ language: 'en' }], BREWS: entries('brew', 3) },
+      'import',
+      undefined,
+      false,
+      replacing,
+    );
+    expect(replacing).toHaveBeenCalledTimes(1);
+
+    const failing = await startDevice(storedData('own'));
+    failing.directory.failing.write = true;
+    const notReplacing = jasmine.createSpy('notReplacing');
+    await expectAsync(
+      failing.helper.importBackup(
+        { SETTINGS: [{ language: 'en' }], BREWS: entries('brew', 3) },
+        'import',
+        undefined,
+        false,
+        notReplacing,
+      ),
+    ).toBeRejectedWith(jasmine.any(PreImportBackupError));
+    expect(notReplacing).not.toHaveBeenCalled();
   });
 
   it('keeps the older backups when writing the backup file failed a few times before', async () => {
@@ -613,7 +668,8 @@ describe('Importing a backup', () => {
       'import',
     );
 
-    expect(result).toEqual({ BACKUP: true });
+    // The error of the import, for the technical details of the message.
+    expect(result).toEqual({ BACKUP: true, cause: new Error('write failed') });
     expect(writtenBackups(device).length).toBe(OLDER_BACKUPS.length + 1);
     expect(device.data.get('BREWS')).toEqual(before.BREWS);
   });
@@ -642,6 +698,9 @@ describe('Importing a backup', () => {
     // The file below is the one the message names.
     expect((failed as ImportNotRolledBackError).messageKey).toBe(
       'IMPORT_NOT_ROLLED_BACK',
+    );
+    expect((failed as ImportNotRolledBackError).cause).toEqual(
+      new Error('write failed'),
     );
 
     // The brews of the import are stored, its settings are not.
@@ -1148,26 +1207,45 @@ describe('Restoring the internal backup at start-up', () => {
 
   it('keeps the internal backup also when it was to be restored without asking', async () => {
     const internalBackup = await internalBackupWithMoreBrews();
-    // The list of data updates is lost, so the app restores without asking.
-    const stored = completeData('own');
-    delete stored.VERSION;
-    const device = await startDevice(stored, { internalBackup });
+    // Neither data updates nor entries are stored, so the app restores
+    // without asking.
+    const own = completeData('own');
+    const device = await startDevice(
+      { SETTINGS: own.SETTINGS },
+      { internalBackup },
+    );
     device.directory.failing.write = true;
     await device.helper.checkBackup();
-    expect(device.uiAlert.showMessage).toHaveBeenCalledOnceWith(
+    expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
       'PRE_IMPORT_BACKUP_FAILED',
-      undefined,
-      undefined,
-      true,
+      jasmine.anything(),
     );
-    // The start writes the list of data updates again.
-    device.data.set('VERSION', [{ updatedDataVersions: ['UPDATE_1'] }]);
+    // The start writes the list of data updates, the user adds entries.
+    for (const [key, value] of Object.entries(own)) {
+      device.data.set(key, value);
+    }
 
     await writeAutomaticBackups(device);
 
     expect(
       device.fileHelper.replaceInternalFileFromBlob,
     ).not.toHaveBeenCalled();
+  });
+
+  it('asks before it restores over entries stored without a done data update', async () => {
+    const internalBackup = await internalBackupWithMoreBrews();
+    const stored = completeData('own');
+    delete stored.VERSION;
+    const device = await startDevice(stored, { internalBackup });
+    const popover = spyOn(
+      device.helper,
+      'showDataCorruptionPopover',
+    ).and.resolveTo(false);
+
+    await device.helper.checkBackup();
+
+    expect(popover).toHaveBeenCalledTimes(1);
+    expect(device.data.get('BREWS')).toEqual(stored.BREWS);
   });
 
   it('keeps the internal backup when importing it was rolled back', async () => {
@@ -1287,14 +1365,12 @@ describe('Restoring the internal backup at start-up', () => {
 
       await device.helper.checkBackup();
 
-      expect(device.uiAlert.showMessage).toHaveBeenCalledOnceWith(
+      expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
         message,
-        undefined,
-        undefined,
-        true,
+        jasmine.anything(),
       );
       expect(device.uiAlert.hideLoadingSpinner).toHaveBeenCalledBefore(
-        device.uiAlert.showMessage,
+        device.uiAlert.showMessageWithDetails,
       );
     });
   }
@@ -1404,7 +1480,7 @@ describe('Restoring the internal backup at start-up', () => {
       'internal_backup',
     );
 
-    expect(result).toEqual({ BACKUP: true });
+    expect(result).toEqual({ BACKUP: true, cause: jasmine.anything() });
     const kept = writtenBackups(device);
     const [file] = kept.filter((_path) => !OLDER_BACKUPS.includes(_path));
     expect(kept.length).toBe(OLDER_BACKUPS.length + 1);
@@ -1424,7 +1500,7 @@ describe('Restoring the internal backup at start-up', () => {
       'internal_backup',
     );
 
-    expect(result).toEqual({ BACKUP: true });
+    expect(result).toEqual({ BACKUP: true, cause: jasmine.anything() });
     expect(writtenBackups(device).length).toBe(OLDER_BACKUPS.length + 1);
     expect(Object.fromEntries(device.data)).toEqual(before);
   });
@@ -1485,11 +1561,9 @@ describe('Restoring the internal backup at start-up', () => {
 
     await device.helper.checkBackup();
 
-    expect(device.uiAlert.showMessage).toHaveBeenCalledOnceWith(
+    expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
       'PRE_IMPORT_BACKUP_FAILED',
-      undefined,
-      undefined,
-      true,
+      jasmine.anything(),
     );
     expect(Object.fromEntries(device.data)).toEqual(before);
   });
@@ -1647,7 +1721,7 @@ describe('The copy an import rolls back to', () => {
       'import',
     );
 
-    expect(result).toEqual({ BACKUP: true });
+    expect(result).toEqual({ BACKUP: true, cause: jasmine.anything() });
     expect(readAll).toHaveBeenCalledTimes(1);
     expect(Object.fromEntries(device.data)).toEqual(before);
   });
@@ -1669,7 +1743,7 @@ describe('The copy an import rolls back to', () => {
       'import',
     );
 
-    expect(result).toEqual({ BACKUP: true });
+    expect(result).toEqual({ BACKUP: true, cause: jasmine.anything() });
     expect(device.writes).toContain('database WATER');
     expect(Object.fromEntries(device.data)).toEqual(before);
   });
@@ -1725,7 +1799,7 @@ describe('The copy an import rolls back to', () => {
       'import',
     );
 
-    expect(result).toEqual({ BACKUP: true });
+    expect(result).toEqual({ BACKUP: true, cause: jasmine.anything() });
     expect(readAll).toHaveBeenCalledTimes(2);
     expect(Object.fromEntries(device.data)).toEqual({
       ...before,
@@ -1744,7 +1818,7 @@ describe('The copy an import rolls back to', () => {
       'import',
     );
 
-    expect(result).toEqual({ BACKUP: true });
+    expect(result).toEqual({ BACKUP: true, cause: jasmine.anything() });
     expect(readAll).toHaveBeenCalledTimes(1);
     expect(Object.fromEntries(device.data)).toEqual(before);
   });
@@ -1792,25 +1866,63 @@ describe('The collections counted by the check at start-up', () => {
     expect(reads.calls.allArgs()).toEqual([['BREWS']]);
   });
 
-  it('are read again once something was written', async () => {
+  it('is read again once it was written, the others are not', async () => {
     const stored = completeData('own');
     const { reads, uiStorage } = await startChecked(stored);
     const brews = imported(entries('new-brew', 3));
 
     await uiStorage.set('BREWS', brews);
+    await uiStorage.remove('MILL');
 
     expect(await uiStorage.getOrFail('BREWS')).toEqual(brews);
+    expect(await uiStorage.getOrFail('MILL')).toBeNull();
     expect(await uiStorage.getOrFail('BEANS')).toEqual(stored.BEANS);
-    expect(reads.calls.allArgs()).toEqual([['BREWS'], ['BEANS']]);
+    expect(reads.calls.allArgs()).toEqual([['BREWS'], ['MILL']]);
   });
 
-  it('are read again once the database was cleared', async () => {
-    const { reads, uiStorage } = await startChecked(completeData('own'));
+  it('is read again when its write ended after it was counted', async () => {
+    const stored = completeData('own');
+    const device = await startDevice(stored, {
+      internalBackup: await backupFileOf(stored),
+    });
+    const uiStorage = TestBed.inject(UIStorage);
+    const brews = imported(entries('new-brew', 3));
+    const set = device.database.set;
+    let release: () => void;
+    const released = new Promise<void>((_resolve) => (release = _resolve));
+    spyOn(device.database, 'set').and.callFake(async (_key, _value) => {
+      await released;
+      return set(_key, _value);
+    });
+    const writing = uiStorage.set('BREWS', brews);
+    await device.helper.checkBackup();
+    release();
+    await writing;
 
-    await uiStorage.clearStorage();
+    expect(await uiStorage.getOrFail('BREWS')).toEqual(brews);
+  });
 
-    expect(await uiStorage.getOrFail('BREWS')).toBeNull();
-    expect(reads.calls.allArgs()).toEqual([['BREWS']]);
+  it('are not kept when something was written while they were counted', async () => {
+    const stored = completeData('own');
+    const device = await startDevice(stored, {
+      internalBackup: await backupFileOf(stored),
+    });
+    const uiStorage = TestBed.inject(UIStorage);
+    const brews = imported(entries('new-brew', 3));
+    const forEach = device.database.forEach;
+    let written = false;
+    spyOn(device.database, 'forEach').and.callFake(async (_callback) => {
+      const reading = forEach(_callback);
+      if (!written) {
+        written = true;
+        // Written after the brews were read, before the reading ended.
+        await uiStorage.set('BREWS', brews);
+      }
+      return reading;
+    });
+    await device.helper.checkBackup();
+
+    expect(await uiStorage.getOrFail('BREWS')).toEqual(brews);
   });
 
   it('are read again while an import is writing', async () => {
@@ -1894,6 +2006,83 @@ describe('The collections counted by the check at start-up', () => {
   });
 });
 
+describe('The start of an installation with data', () => {
+  it('reads the brews and the other counted collections once', async () => {
+    const stored = storedData('own', {
+      MILL: imported(entries('own-mill', 1)),
+      PREPARATION: imported(entries('own-preparation', 1)),
+    });
+    // Created at start; it reads VERSION first, so it is written only after
+    // the brews were taken. The journal is the write before them.
+    delete stored.SETTINGS;
+    const device = await startDevice(
+      {
+        ...stored,
+        // A note about an existing bean, which the journal drops and
+        // writes once the beans are read.
+        [DELETION_JOURNAL_STORAGE_KEY]: [
+          {
+            collection: 'BEANS',
+            uuid: stored.BEANS[0].config.uuid,
+            deleted_at: 1,
+            device_id: 'device-a',
+            rev: 1,
+          },
+        ],
+      },
+      {
+        internalBackup: await backupFileOf(stored),
+        providers: [
+          UISettingsStorage,
+          UIBrewStorage,
+          { provide: TranslateService, useValue: createMockTranslateService() },
+        ],
+      },
+    );
+    // Reads end in a later task, like those of IndexedDB.
+    const get = device.database.get;
+    const reads = spyOn(device.database, 'get').and.callFake(
+      (_key: string) =>
+        new Promise((_resolve) => setTimeout(() => _resolve(get(_key)))),
+    );
+    const readAll = spyOn(device.database, 'forEach').and.callThrough();
+    const bean = TestBed.inject(UIBeanStorage);
+    const preparation = TestBed.inject(UIPreparationStorage);
+    const settings = TestBed.inject(UISettingsStorage);
+    const brew = TestBed.inject(UIBrewStorage);
+    const mill = TestBed.inject(UIMillStorage);
+    const journal = TestBed.inject(DeletionJournalService);
+
+    // In the order of AppComponent.
+    await TestBed.inject(DeviceIdentityService).initialize();
+    void journal.initialize();
+    await device.helper.checkBackup();
+    await bean.initializeStorage();
+    await preparation.initializeStorage();
+    await settings.initializeStorage();
+    await brew.initializeStorage();
+    await mill.initializeStorage();
+    await Promise.all(
+      [bean, preparation, settings, brew, mill].map((_storage) =>
+        _storage.storageReady(),
+      ),
+    );
+    await journal.forgetExistingEntries('BEANS', new Set());
+
+    expect(device.data.get(DELETION_JOURNAL_STORAGE_KEY)).toEqual([]);
+    expect(device.data.has('SETTINGS')).toBeTrue();
+    expect(brew.getAllEntries().length).toBe(stored.BREWS.length);
+    expect(readAll).toHaveBeenCalledTimes(1);
+    const readAgain = reads.calls
+      .allArgs()
+      .map(([_key]) => _key)
+      .filter((_key) =>
+        ['BREWS', 'BEANS', 'MILL', 'PREPARATION'].includes(_key),
+      );
+    expect(readAgain).toEqual([]);
+  });
+});
+
 describe('The check of the internal backup at start-up', () => {
   it('reads the internal backup while the database is counted', async () => {
     const stored = storedData('own', {
@@ -1922,35 +2111,130 @@ describe('The check of the internal backup at start-up', () => {
   });
 });
 
-describe('The backup before a start migration', () => {
-  it('writes the current data into a backup file', async () => {
+describe('The backup before a deletion with brews', () => {
+  const deleteBackups = (_device: Device): string[] =>
+    [..._device.directory.stored.keys()].filter((_path) =>
+      _path.startsWith('pre-import/Beanconqueror_pre_change_'),
+    );
+
+  it('writes the current data into a backup file of its own', async () => {
     const before = storedData('own');
     const device = await startDevice(before);
 
-    expect(await device.helper.writeBackupBeforeMigration()).toBeTrue();
+    expect(await device.helper.writeBackupBeforeChange()).toBeTrue();
 
-    const [file] = writtenBackups(device);
-    expect(file).toMatch(BACKUP_FILE_PATTERN);
-    const saved = await readBackupFile(device, file);
-    expect(saved.BREWS).toEqual(before.BREWS);
-    expect(saved.BEANS).toEqual(before.BEANS);
+    expect(writtenBackups(device)).toEqual([]);
+    const [file] = deleteBackups(device);
+    expect((await readBackupFile(device, file)).BREWS).toEqual(before.BREWS);
     expect(Object.fromEntries(device.data)).toEqual(before);
-    expect(device.uiAlert.showMessage).not.toHaveBeenCalled();
   });
 
   it('resolves false when the file cannot be written', async () => {
     const device = await startDevice(storedData('own'));
     device.directory.failing.write = true;
 
-    expect(await device.helper.writeBackupBeforeMigration()).toBeFalse();
+    expect(await device.helper.writeBackupBeforeChange()).toBeFalse();
+
+    expect(deleteBackups(device)).toEqual([]);
+    expect(device.uiLog.error).toHaveBeenCalled();
+  });
+
+  it('resolves false when the data cannot be read for the file', async () => {
+    const device = await startDevice(storedData('own'));
+    const fileHelper = TestBed.runInInjectionContext(() => new UIFileHelper());
+    (device.directory.files.write as jasmine.Spy).and.callFake(
+      (_path: string, _data: Blob) =>
+        fileHelper.writeFileFromBlob(_data, _path, Directory.Data),
+    );
+    failBlobReads();
+
+    expect(await device.helper.writeBackupBeforeChange()).toBeFalse();
+
+    expect(deleteBackups(device)).toEqual([]);
+    expect(device.uiLog.error).toHaveBeenCalled();
+  });
+});
+
+describe('The backup before a start migration', () => {
+  it('writes the current data into a backup file', async () => {
+    const before = storedData('own');
+    const device = await startDevice(before);
+
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
+    ).toBeTrue();
 
     expect(writtenBackups(device)).toEqual([]);
+    const [file] = migrationBackups(device);
+    expect(file).toMatch(MIGRATION_BACKUP_FILE_PATTERN);
+    const saved = await readBackupFile(device, file);
+    expect(saved.BREWS).toEqual(before.BREWS);
+    expect(saved.BEANS).toEqual(before.BEANS);
+    expect(Object.fromEntries(device.data)).toEqual(before);
+    expect(device.uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
+  });
+
+  it('writes one backup for starts whose updates do not finish, and one more when another update is the first open one', async () => {
+    const device = await startDevice(storedData('own'));
+
+    for (let start = 0; start < 10; start++) {
+      expect(
+        await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
+      ).toBeTrue();
+    }
+    expect(migrationBackups(device).length).toBe(1);
+
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_17', true),
+    ).toBeTrue();
+    expect(migrationBackups(device).length).toBe(2);
+  });
+
+  it('writes another backup for the same update when an earlier one is not to be kept', async () => {
+    const device = await startDevice(storedData('own'));
+    await device.helper.writeBackupBeforeMigration('UPDATE_1', true);
+    // A new millisecond, so the next backup gets a name of its own.
+    await new Promise((_resolve) => setTimeout(_resolve, 2));
+
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_1', false),
+    ).toBeTrue();
+
+    expect(migrationBackups(device).length).toBe(2);
+  });
+
+  it('keeps the backup before the data updates through several imports', async () => {
+    const before = storedData('own');
+    const device = await startDevice(before);
+    await device.helper.writeBackupBeforeMigration('UPDATE_16', true);
+    const [file] = migrationBackups(device);
+
+    for (const name of ['a', 'b', 'c', 'd']) {
+      await device.helper.importBackup(
+        { SETTINGS: [{ language: 'en' }], BREWS: entries(`tried-${name}`, 3) },
+        'import',
+      );
+      // A new millisecond, so the next backup gets a name of its own.
+      await new Promise((_resolve) => setTimeout(_resolve, 2));
+    }
+
+    expect(migrationBackups(device)).toEqual([file]);
+    expect((await readBackupFile(device, file)).BREWS).toEqual(before.BREWS);
+  });
+
+  it('resolves false when the file cannot be written', async () => {
+    const device = await startDevice(storedData('own'));
+    device.directory.failing.write = true;
+
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
+    ).toBeFalse();
+
+    expect([...device.directory.stored.keys()]).toEqual([]);
     expect(device.uiLog.error).toHaveBeenCalled();
-    expect(device.uiAlert.showMessage).toHaveBeenCalledOnceWith(
+    expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
       'MIGRATION_BACKUP_FAILED',
       undefined,
-      undefined,
-      true,
     );
   });
 
@@ -1958,30 +2242,150 @@ describe('The backup before a start migration', () => {
     const device = await startDevice(storedData('own'));
     device.failingReads.count = 1;
 
-    expect(await device.helper.writeBackupBeforeMigration()).toBeFalse();
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
+    ).toBeFalse();
 
     expect(device.directory.files.write).not.toHaveBeenCalled();
-    expect(device.uiAlert.showMessage).toHaveBeenCalledOnceWith(
+    expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
       'MIGRATION_BACKUP_FAILED',
       undefined,
-      undefined,
-      true,
     );
   });
 
   it('resolves false also when the message cannot be shown', async () => {
     const device = await startDevice(storedData('own'));
     device.directory.failing.write = true;
-    device.uiAlert.showMessage.and.rejectWith(new Error('no alert'));
+    device.uiAlert.showMessageWithDetails.and.rejectWith(new Error('no alert'));
 
-    expect(await device.helper.writeBackupBeforeMigration()).toBeFalse();
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
+    ).toBeFalse();
   });
 
   it('writes no file in the browser and lets the migration run', async () => {
     const device = await startDevice(storedData('own'), { fileSystem: false });
 
-    expect(await device.helper.writeBackupBeforeMigration()).toBeTrue();
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
+    ).toBeTrue();
 
     expect(device.directory.files.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('A backup of 8.x imported, exported and imported again', () => {
+  /** The stored values an export or import works on. */
+  function storedValues(_device: Device): Record<string, any> {
+    return Object.fromEntries(
+      [..._device.data].filter(([_key]) => !isLocalOnlyStorageKey(_key)),
+    );
+  }
+
+  async function exportOf(_device: Device): Promise<Record<string, any>> {
+    const exported: Record<string, any> =
+      await _device.helper.getJSONFromZIPArrayBufferContent(
+        await (await _device.helper.buildExportZIP()).arrayBuffer(),
+      );
+    return exported;
+  }
+
+  it('stores every field of the backup, in the forms it was written', async () => {
+    const backup = createLegacyBackup();
+    const device = await startDevice({});
+
+    await device.helper.importBackup(structuredClone(backup), 'import');
+
+    const stored = storedValues(device);
+    expect(lostEntryFields(backup, stored)).toEqual([]);
+    const brew = stored.BREWS.find(
+      (_brew: any) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID,
+    );
+    expect(brew.grind_weight).toBe('18.5');
+    expect(brew.legacy_unknown_field).toEqual(
+      backup.BREWS[1].legacy_unknown_field,
+    );
+    const bean = stored.BEANS.find(
+      (_bean: any) => _bean.config.uuid === LEGACY_OLD_FORMS_BEAN_UUID,
+    );
+    expect(bean.attachments).toEqual(['/bean_a.jpg']);
+  });
+
+  it('loses no field when its export is imported again on the same device', async () => {
+    const device = await startDevice({});
+    await device.helper.importBackup(createLegacyBackup(), 'import');
+    const imported = structuredClone(storedValues(device));
+
+    await device.helper.importBackup(await exportOf(device), 'import');
+
+    // The device keeps its own credentials, which the file leaves out.
+    expect(storedValues(device)).toEqual(imported);
+  });
+
+  it('loses no field but the credentials when its export is imported on another device', async () => {
+    const device = await startDevice({});
+    await device.helper.importBackup(createLegacyBackup(), 'import');
+    const imported = storedValues(device);
+    const exported = await exportOf(device);
+    const other = await startDevice({});
+
+    await other.helper.importBackup(exported, 'import');
+
+    expect(storedValues(other)).toEqual({
+      ...imported,
+      SETTINGS: imported.SETTINGS.map(withoutSettingsSecrets),
+    });
+    // The brews fill more than one file of the export.
+    expect(imported.BREWS.length).toBeGreaterThan(500);
+  });
+
+  it('keeps scale, model and speed range of a grinder and fields it does not know', async () => {
+    const backup = createLegacyBackup();
+    const [first, second] = backup.MILL;
+    const grinder = {
+      ...first,
+      model: 'comandante-c40',
+      grind_scale: { kind: 'clicks', step: 1, min: 0, max: 80, rc: true },
+      speed_range: { min: 300, max: 1200, step: 50 },
+      bluetooth: true,
+      from_a_newer_app: { kept: [1, 2] },
+    };
+    // A grinder as 8.x stored it, without any of the new fields.
+    const older = { ...second };
+    backup.MILL = [grinder, older];
+    const device = await startDevice({});
+    await device.helper.importBackup(structuredClone(backup), 'import');
+    const other = await startDevice({});
+
+    await other.helper.importBackup(await exportOf(device), 'import');
+
+    const mills = storedValues(other).MILL as Record<string, unknown>[];
+    const byUuid = (_uuid: unknown) =>
+      mills.find((_mill) => (_mill.config as { uuid: string }).uuid === _uuid);
+    const grinderFields: Record<string, unknown> = { ...grinder };
+    delete grinderFields.config;
+    expect(byUuid(grinder.config.uuid)).toEqual(
+      jasmine.objectContaining(grinderFields),
+    );
+    expect(byUuid(older.config.uuid)?.grind_scale).toBeUndefined();
+  });
+
+  it('exports every field, with the credentials left out', async () => {
+    const device = await startDevice({});
+    await device.helper.importBackup(createLegacyBackup(), 'import');
+    const imported = storedValues(device);
+
+    const exported = await exportOf(device);
+
+    expect(
+      lostEntryFields(
+        {
+          ...imported,
+          SETTINGS: imported.SETTINGS.map(withoutSettingsSecrets),
+        },
+        exported,
+      ),
+    ).toEqual([]);
+    expect(exported.SETTINGS[0].visualizer_password).toBe('');
   });
 });

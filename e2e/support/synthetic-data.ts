@@ -41,6 +41,11 @@ export interface DataSetOptions {
   /** Share of beans that are archived (finished) once used up. Default 0.4. */
   archivedBeanShare?: number;
   /**
+   * Number of shots of the barista mode (`BARISTAMODE_BREWS`), with a Sanremo YOU preparation
+   * they were pulled on. Default 0: no shots and no such preparation.
+   */
+  shots?: number;
+  /**
    * Adds references to photos and flow profiles. The files themselves are not generated, so the
    * app shows them as missing. Default false.
    */
@@ -197,15 +202,37 @@ export interface SyntheticBrew {
   cupped_flavor: CuppedFlavor;
   method_of_preparation_tools: string[];
   bean_weight_in: number;
+  /** `src/interfaces/brew/iBrewBeanPart.ts`; only with two beans or more. */
+  bean_parts?: { bean: string; grind_weight: number }[];
   favourite: boolean;
   best_brew: boolean;
   water: string;
-  vessel_name: string;
-  vessel_weight: number;
+  /** The uuid of the vessel; '' without one. */
+  vessel: string;
   flow_profile: string;
   reference_flow_profile: { type: 'NONE'; uuid: string };
   preparationDeviceBrew: { type: 'NONE'; params?: undefined };
   customInformation: { visualizer_id: string };
+}
+
+/** `src/classes/brew/baristamodeBrew.ts`: a shot of the barista mode. */
+export interface SyntheticBaristamodeBrew {
+  pressure_profile: string;
+  brew_temperature: number;
+  brew_time: number;
+  brew_time_milliseconds: number;
+  coffee_first_drip_time: number;
+  coffee_first_drip_time_milliseconds: number;
+  coffee_blooming_time: number;
+  coffee_blooming_time_milliseconds: number;
+  config: TrackedEntryConfig;
+  brew_beverage_quantity: number;
+  brew_beverage_quantity_type: 'GR';
+  desired_beverage_quantity: number;
+  water_volume_intake: number;
+  flow_profile: string;
+  customInformation: { visualizer_id: string };
+  method_of_preparation: string;
 }
 
 /** `src/classes/preparation/preparationTool.ts`. */
@@ -227,6 +254,14 @@ export interface SyntheticPreparation {
   use_custom_parameters: boolean;
   tools: SyntheticPreparationTool[];
   attachments: string[];
+  /** Only for a machine on the network, such as the Sanremo YOU of the shots. */
+  connectedPreparationDevice?: {
+    type: string;
+    url: string;
+    bluetoothId: string;
+    bluetoothName: string;
+    customParams: Record<string, unknown>;
+  };
 }
 
 /** `src/classes/mill/mill.ts`. */
@@ -238,6 +273,16 @@ export interface SyntheticMill {
   attachments: string[];
   has_adjustable_speed: boolean;
   has_timer: boolean;
+}
+
+/** `src/classes/vessel/vessel.ts`. */
+export interface SyntheticVessel {
+  name: string;
+  /** The empty weight in grams. */
+  weight: number;
+  finished: boolean;
+  sort_index: number;
+  config: EntryConfig;
 }
 
 /** `src/classes/water/water.ts`. */
@@ -297,6 +342,15 @@ export interface SyntheticSettings {
     'OPEN' | 'ARCHIVED' | 'FROZEN',
     { sort_after: string; sort_order: string }
   >;
+  /**
+   * `IPreparationPageSort` per list of the method page; without it the
+   * current methods are sorted used last first, and a new brew starts with
+   * the first.
+   */
+  preparation_sort?: Record<
+    'OPEN' | 'ARCHIVED',
+    { sort_after: string; sort_order: string }
+  >;
 }
 
 /** `src/classes/version/iVersion.ts` (class `Version`). */
@@ -314,10 +368,11 @@ export interface SyntheticDataSet {
   WATER: SyntheticWater[];
   SETTINGS: SyntheticSettings[];
   VERSION: SyntheticVersion[];
+  VESSEL: SyntheticVessel[];
   GREEN_BEANS: never[];
   ROASTING_MACHINES: never[];
   GRAPH: never[];
-  BARISTAMODE_BREWS: never[];
+  BARISTAMODE_BREWS: SyntheticBaristamodeBrew[];
 }
 
 /**
@@ -326,7 +381,7 @@ export interface SyntheticDataSet {
  * app gets a migration that is missing here.
  */
 export const APPLIED_DATA_VERSIONS = Array.from(
-  { length: 19 },
+  { length: 20 },
   (_, i) => `UPDATE_${i + 1}`,
 );
 
@@ -344,9 +399,13 @@ export const NOTE_SEARCH_TERM = 'syrupy';
 
 const DAY = 86_400;
 const DEFAULT_END_DATE = new Date('2026-11-01T18:00:00Z');
+const ANALYTICS_ASKED_LATER = Math.floor(
+  new Date('2100-01-01T00:00:00Z').getTime() / 1000,
+);
 
 export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
   const brewCount = options.brews;
+  const shotCount = options.shots ?? 0;
   const beanCount = options.beans ?? 1_000;
   const years = options.years ?? 5;
   const archivedBeanShare = options.archivedBeanShare ?? 0.4;
@@ -359,6 +418,9 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
 
   if (!Number.isInteger(brewCount) || brewCount < 0) {
     throw new Error(`brews must be a non-negative integer, got ${brewCount}`);
+  }
+  if (!Number.isInteger(shotCount) || shotCount < 0) {
+    throw new Error(`shots must be a non-negative integer, got ${shotCount}`);
   }
   if (!Number.isInteger(beanCount) || beanCount < 1) {
     throw new Error(`beans must be a positive integer, got ${beanCount}`);
@@ -383,20 +445,32 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
     waters,
     fileReferences,
   });
+  const settingsUuid = random.uuid();
+  const versionUuid = random.uuid();
+  // Last, so the other collections stay the same with and without shots.
+  const machine = shotCount > 0 ? createSanremo(random, start) : undefined;
+  const shots = machine
+    ? createShots(shotCount, random, timeline, machine, fileReferences)
+    : [];
 
   return {
     BEANS: beans.map((b) => b.entry),
     BREWS: brews,
-    PREPARATION: preparations.map((p) => p.entry),
+    PREPARATION: [
+      ...preparations.map((p) => p.entry),
+      ...(machine ? [machine] : []),
+    ],
     MILL: mills.map((m) => m.entry),
     WATER: waters.map((w) => w.entry),
     SETTINGS: [
       {
-        config: { uuid: random.uuid(), unix_timestamp: start },
+        config: { uuid: settingsUuid, unix_timestamp: start },
         language: 'en',
         welcome_page_showed: true,
         matomo_analytics: false,
-        matomo_analytics_last_question: end,
+        // The app asks again 30 days after this by the real clock; a date far
+        // ahead keeps the question away whenever the tests run.
+        matomo_analytics_last_question: ANALYTICS_ASKED_LATER,
         brew_view: '0',
         user: {
           experience_mode: 'advanced',
@@ -408,15 +482,78 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
     ],
     VERSION: [
       {
-        config: { uuid: random.uuid(), unix_timestamp: start },
+        config: { uuid: versionUuid, unix_timestamp: start },
         alreadyDisplayedVersions: [...DISPLAYED_UPDATE_SCREENS],
         updatedDataVersions: [...APPLIED_DATA_VERSIONS],
       },
     ],
+    VESSEL: [],
     GREEN_BEANS: [],
     ROASTING_MACHINES: [],
     GRAPH: [],
-    BARISTAMODE_BREWS: [],
+    BARISTAMODE_BREWS: shots,
+  };
+}
+
+/**
+ * `data` in which the bean `uuid` has `count` brews of only this bean, which deleting it takes
+ * along: the newest single-bean brews of other beans are moved to it, as the generated beans have
+ * far fewer. Brews of two beans stay as they are, so those with this bean keep the other one when
+ * it is deleted. `changes` are applied to the bean, such as a name to find it by.
+ */
+export function withBusyBean(
+  data: SyntheticDataSet,
+  uuid: string,
+  count: number,
+  changes: Partial<SyntheticBean> = {},
+): SyntheticDataSet {
+  const onlyOfBean = (brew: SyntheticBrew) =>
+    brew.bean === uuid && !brew.bean_parts;
+  let missing = count - data.BREWS.filter(onlyOfBean).length;
+  const brews = [...data.BREWS];
+  for (let i = brews.length - 1; i >= 0 && missing > 0; i--) {
+    if (brews[i].bean !== uuid && !brews[i].bean_parts) {
+      brews[i] = { ...brews[i], bean: uuid };
+      missing--;
+    }
+  }
+  if (brews.filter(onlyOfBean).length !== count) {
+    throw new Error(`the bean ${uuid} cannot have exactly ${count} brews`);
+  }
+  return {
+    ...data,
+    BEANS: data.BEANS.map((bean) =>
+      bean.config.uuid === uuid ? { ...bean, ...changes } : bean,
+    ),
+    BREWS: brews,
+  };
+}
+
+/**
+ * One brew in 20 made with two beans: half of its dose from its bean, half from the bean of the
+ * brew before, as when the rest of a package is brewed with a new one. Bean, dose and the other
+ * brews stay as they are.
+ */
+export function withBrewsOfTwoBeans(data: SyntheticDataSet): SyntheticDataSet {
+  return {
+    ...data,
+    BREWS: data.BREWS.map((brew, i) => {
+      const before = data.BREWS[i - 1];
+      if (i % 20 !== 10 || !before || before.bean === brew.bean) {
+        return brew;
+      }
+      const half = Math.round(brew.grind_weight * 50) / 100;
+      return {
+        ...brew,
+        bean_parts: [
+          { bean: brew.bean, grind_weight: half },
+          {
+            bean: before.bean,
+            grind_weight: Math.round((brew.grind_weight - half) * 100) / 100,
+          },
+        ],
+      };
+    }),
   };
 }
 
@@ -441,7 +578,7 @@ export function withBrewsLeftWithoutStandardMill(
         ...standard,
         name: 'Standard',
         finished: false,
-        config: { ...standard.config, unix_timestamp: newest + 1 },
+        config: trackedConfig(standard.config.uuid, newest + 1),
       },
       ...others,
     ],
@@ -457,7 +594,86 @@ export function withBrewsLeftWithoutStandardMill(
   };
 }
 
-/** True when a brew is listed under "Current" (bean, grinder and preparation not archived). */
+/** The data updates of the relaunch: an installation of 8.8 has run every update before them. */
+export const UPDATES_SINCE_8_8 = [
+  'UPDATE_16',
+  'UPDATE_17',
+  'UPDATE_18',
+  'UPDATE_19',
+  'UPDATE_20',
+];
+
+type WithoutChangeInfo<T> = T extends { config: TrackedEntryConfig }
+  ? Omit<T, 'config'> & { config: EntryConfig }
+  : T;
+
+/** A brew as 8.8 stores it: its vessel as name and weight of its own. */
+export type EightEightBrew = Omit<
+  WithoutChangeInfo<SyntheticBrew>,
+  'vessel'
+> & {
+  vessel_name: string;
+  vessel_weight: number;
+};
+
+/** The data set as 8.8 stores it, see `asEightEightData`. */
+export type EightEightDataSet = {
+  [K in Exclude<keyof SyntheticDataSet, 'VESSEL'>]: K extends 'SETTINGS'
+    ? Omit<SyntheticSettings, 'user'>[]
+    : K extends 'BREWS'
+      ? EightEightBrew[]
+      : WithoutChangeInfo<SyntheticDataSet[K][number]>[];
+};
+
+/**
+ * The data as 8.8 left it, so that a start runs the updates of the relaunch on it: those are
+ * open, the entries carry no change info and the settings no user profile, the first bean and
+ * the two oldest brews are stored twice under their uuid, the brews have the empty grinder
+ * of `withBrewsLeftWithoutStandardMill` and an empty vessel name and weight of their own, and
+ * there is no list of vessels. Once the updates have run, the collections equal that data set
+ * again.
+ */
+export function asEightEightData(data: SyntheticDataSet): EightEightDataSet {
+  const left = withBrewsLeftWithoutStandardMill(data);
+  const untracked = <T extends { config: EntryConfig }>(entries: T[]) =>
+    entries.map((entry) => ({
+      ...entry,
+      config: {
+        uuid: entry.config.uuid,
+        unix_timestamp: entry.config.unix_timestamp,
+      },
+    }));
+  const [version] = left.VERSION;
+  const { VESSEL: _vessels, ...collections } = left;
+  return {
+    ...collections,
+    BEANS: untracked([...left.BEANS, left.BEANS[0]]),
+    BREWS: untracked([...left.BREWS, left.BREWS[0], left.BREWS[1]]).map(
+      ({ vessel: _vessel, ...brew }) => ({
+        ...brew,
+        vessel_name: '',
+        vessel_weight: 0,
+      }),
+    ),
+    PREPARATION: untracked(left.PREPARATION),
+    MILL: untracked(left.MILL),
+    WATER: untracked(left.WATER),
+    SETTINGS: left.SETTINGS.map(({ user: _user, ...settings }) => settings),
+    VERSION: [
+      {
+        ...version,
+        updatedDataVersions: version.updatedDataVersions.filter(
+          (update) => !UPDATES_SINCE_8_8.includes(update),
+        ),
+      },
+    ],
+  };
+}
+
+/**
+ * True when a brew is listed under "Current": grinder and preparation not archived, and of its
+ * beans not all (`beansArchiveMark` in src/stores/brews/brew-bean-rules.ts).
+ */
 export function isOpenBrew(
   data: SyntheticDataSet,
   brew: SyntheticBrew,
@@ -466,8 +682,9 @@ export function isOpenBrew(
     list: { config: EntryConfig; finished: boolean }[],
     uuid: string,
   ) => list.find((e) => e.config.uuid === uuid)?.finished === true;
+  const beans = brew.bean_parts?.map((part) => part.bean) ?? [brew.bean];
   return (
-    !finished(data.BEANS, brew.bean) &&
+    !beans.every((bean) => finished(data.BEANS, bean)) &&
     !finished(data.MILL, brew.mill) &&
     !finished(data.PREPARATION, brew.method_of_preparation)
   );
@@ -1186,8 +1403,7 @@ function createBrews(
       favourite: random.chance(0.02),
       best_brew: random.chance(0.005),
       water: water ? water.entry.config.uuid : '',
-      vessel_name: '',
-      vessel_weight: 0,
+      vessel: '',
       flow_profile:
         equipment.fileReferences && style === 'espresso' && random.chance(0.25)
           ? `brews/${uuid}_flow_profile.json`
@@ -1195,6 +1411,87 @@ function createBrews(
       reference_flow_profile: { type: 'NONE', uuid: '' },
       preparationDeviceBrew: { type: 'NONE' },
       customInformation: { visualizer_id: '' },
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Barista mode
+
+/** The address of the Sanremo YOU of the shots; nothing answers there unless a test mocks it. */
+export const SANREMO_URL = 'http://sanremo.test';
+
+/** The programs of the Sanremo YOU and the weight each one stops at ('M' is pulled by hand). */
+const SHOT_PROGRAMS: readonly (readonly [string, number, number])[] = [
+  // program, target weight, share
+  ['P1', 36, 50],
+  ['P2', 40, 25],
+  ['P3', 18, 15],
+  ['M', 0, 10],
+];
+
+function createSanremo(random: Random, addedAt: number): SyntheticPreparation {
+  return {
+    name: 'Sanremo YOU',
+    note: '',
+    config: trackedConfig(random.uuid(), addedAt),
+    style_type: 'ESPRESSO',
+    type: 'SANREMO_YOU',
+    finished: false,
+    use_custom_parameters: false,
+    tools: [],
+    attachments: [],
+    connectedPreparationDevice: {
+      type: 'SANREMO_YOU',
+      url: SANREMO_URL,
+      bluetoothId: '',
+      bluetoothName: '',
+      customParams: {},
+    },
+  };
+}
+
+/**
+ * Shots as `BaristaPage.saveBaristamodeBrew` stores them: the weight the scale read at the end
+ * against the program's target, the time and the water the machine counted.
+ */
+function createShots(
+  count: number,
+  random: Random,
+  timeline: Timeline,
+  machine: SyntheticPreparation,
+  fileReferences: boolean,
+): SyntheticBaristamodeBrew[] {
+  return brewTimes(count, random, timeline).map((time) => {
+    const uuid = random.uuid();
+    const [program, target] = random.weighted(
+      SHOT_PROGRAMS.map((p) => [p, p[2]] as const),
+    );
+    const weight =
+      target > 0 ? target + random.normal(0, 0.6) : random.float(25, 45, 1);
+    const beverage = Number(Math.max(0, weight).toFixed(1));
+    return {
+      pressure_profile: program,
+      brew_temperature: random.chance(0.9) ? random.float(91, 95, 1) : 0,
+      brew_time: random.int(22, 34),
+      brew_time_milliseconds: random.int(0, 999),
+      coffee_first_drip_time: 0,
+      coffee_first_drip_time_milliseconds: 0,
+      coffee_blooming_time: 0,
+      coffee_blooming_time_milliseconds: 0,
+      config: trackedConfig(uuid, time),
+      brew_beverage_quantity: beverage,
+      brew_beverage_quantity_type: 'GR',
+      desired_beverage_quantity: target,
+      water_volume_intake: Number(
+        (beverage * random.float(1.1, 1.3, 2)).toFixed(1),
+      ),
+      flow_profile:
+        fileReferences && random.chance(0.8)
+          ? `baristamode/${uuid}_flow_profile.json`
+          : '',
+      customInformation: { visualizer_id: '' },
+      method_of_preparation: machine.config.uuid,
     };
   });
 }

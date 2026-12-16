@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 
+import { Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
 
 import { AppEvent } from '../classes/appEvent/appEvent';
@@ -24,6 +25,11 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../interfaces/changeTracking/iRestoreNote';
+import {
+  phonePlatform,
+  withDeviceKnownDevices,
+} from '../stores/settings/known-device-rules';
+import { withDeviceScaleSetups } from '../stores/settings/scale-role-rules';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
 
@@ -33,11 +39,41 @@ export interface StoredValues {
   writeCount: number;
 }
 
+/**
+ * How an import ended (UIStorage.import()): `BACKUP` is true when it failed
+ * and was rolled back, `cause` is then the error of the import.
+ */
+export interface ImportResult {
+  BACKUP: boolean;
+  cause?: unknown;
+}
+
+/**
+ * An import failed and the values from before could not be written back
+ * completely, so the stored data can be a mix of old and imported values.
+ * `messageKey` is the text to show: it only names the backup written before
+ * the import when there is one. `cause` is the error of the import.
+ */
+export class ImportNotRolledBackError extends Error {
+  public readonly messageKey: string;
+
+  constructor(_backupWritten: boolean, _cause?: unknown) {
+    super('The import failed and could not be rolled back', {
+      cause: _cause,
+    });
+    this.name = 'ImportNotRolledBackError';
+    this.messageKey = _backupWritten
+      ? 'IMPORT_NOT_ROLLED_BACK'
+      : 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP';
+  }
+}
+
 @Service()
 export class UIStorage {
   private readonly storage = inject(Storage);
   private eventQueue = inject(EventQueueService);
   private readonly uiLog = inject(UILog);
+  private readonly platform = inject(Platform);
 
   private _storage: Storage | null = null;
 
@@ -49,11 +85,10 @@ export class UIStorage {
 
   /**
    * Collections hasCorruptedData() read at start-up, handed to the first
-   * read of each (getOrFail) while nothing was written since, so the start
-   * does not read them twice.
+   * read of each (getOrFail) while they were not written since, so the start
+   * does not read them twice. Writes to other keys keep them.
    */
-  private readAhead:
-    { values: Map<string, unknown>; writeCount: number } | undefined;
+  private readAhead: Map<string, unknown> | undefined;
 
   public async init() {
     // If using, define drivers here: await this.storage.defineDriver(/*...*/);
@@ -118,17 +153,17 @@ export class UIStorage {
   private async displayIOSIndexedDBIssue() {
     const { UIAlert } = await import('./uiAlert');
     await UIAlert.getInstance()?.showIOSIndexedDBIssues(
-      'IOS_DATABASE_ISSUE_DESCRIPTION',
+      'IOS_DATABASE_ISSUE_RESTART_MESSAGE',
       'IOS_DATABASE_ISSUE_TITLE',
       true,
     );
   }
   private async internalSet(_key: string, _val: any): Promise<boolean> {
-    this.writeCount++;
+    this.__countWrite(_key);
     try {
       await this._storage.set(_key, _val);
     } finally {
-      this.writeCount++;
+      this.__countWrite(_key);
     }
     // Backups never contain local-only keys, so writing them needs no new one.
     if (isLocalOnlyStorageKey(_key)) {
@@ -146,11 +181,25 @@ export class UIStorage {
    * rejects when it could not be removed.
    */
   public async remove(_key: string): Promise<void> {
-    this.writeCount++;
+    this.__countWrite(_key);
     try {
       await this._storage.remove(_key);
     } finally {
-      this.writeCount++;
+      this.__countWrite(_key);
+    }
+  }
+
+  /**
+   * Called before and after every write of `_key`, or of any key when it
+   * is left out. Also after the write, as a read that ran meanwhile can
+   * have kept the value from before.
+   */
+  private __countWrite(_key?: string): void {
+    this.writeCount++;
+    if (_key === undefined) {
+      this.readAhead = undefined;
+    } else {
+      this.readAhead?.delete(_key);
     }
   }
 
@@ -184,16 +233,12 @@ export class UIStorage {
 
   private __takeReadAhead(_key: string): { value: unknown } | undefined {
     const readAhead = this.readAhead;
-    if (readAhead?.writeCount !== this.writeCount) {
-      this.readAhead = undefined;
+    if (!readAhead?.has(_key)) {
       return undefined;
     }
-    if (!readAhead.values.has(_key)) {
-      return undefined;
-    }
-    const value = readAhead.values.get(_key);
-    readAhead.values.delete(_key);
-    if (readAhead.values.size === 0) {
+    const value = readAhead.get(_key);
+    readAhead.delete(_key);
+    if (readAhead.size === 0) {
       this.readAhead = undefined;
     }
     return { value };
@@ -271,18 +316,12 @@ export class UIStorage {
     return { values, writeCount };
   }
 
-  public async clearStorage() {
-    this.writeCount++;
-    try {
-      await this._storage.clear();
-    } finally {
-      this.writeCount++;
-    }
-  }
-
   /**
    * Whether the database holds data of a used installation: a VERSION entry
-   * with at least one finished data update.
+   * with at least one finished data update, or else brews, beans,
+   * preparations or mills. VERSION can be lost (IndexedDB issue of iOS) or
+   * be of a very old app while the entries are stored; the collections are
+   * only read then, as they can be large.
    *
    * Read with the attempts of get(). A database that still could not be
    * read is 'unknown' and never taken for an empty one: the entries can
@@ -290,14 +329,21 @@ export class UIStorage {
    * what it shows then.
    */
   public async getDataState(): Promise<'data' | 'empty' | 'unknown'> {
-    const version = await this.__getWithRetries('VERSION', false);
-    if (!version.read) {
-      this.uiLog.error('UIStorage - Data state - could not be read');
-      return 'unknown';
+    for (const key of ['VERSION', 'BREWS', 'BEANS', 'PREPARATION', 'MILL']) {
+      const stored = await this.__getWithRetries(key, false);
+      if (!stored.read) {
+        this.uiLog.error('UIStorage - Data state - could not be read');
+        return 'unknown';
+      }
+      const entries =
+        key === 'VERSION'
+          ? stored.value?.[0]?.updatedDataVersions
+          : stored.value;
+      if (entries?.length > 0) {
+        return 'data';
+      }
     }
-    return version.value?.[0]?.updatedDataVersions?.length > 0
-      ? 'data'
-      : 'empty';
+    return 'empty';
   }
 
   /**
@@ -348,7 +394,9 @@ export class UIStorage {
           } else {
             hasDataObj[_key] = 0;
           }
-        } catch (ex) {}
+        } catch (ex) {
+          this.uiLog.error(`UIStorage - ${_key} not counted`, ex);
+        }
       }
     };
     try {
@@ -358,8 +406,9 @@ export class UIStorage {
         }
       } else {
         await this._storage.forEach(count);
-        if (_keepForFirstRead) {
-          this.readAhead = { values: counted, writeCount };
+        // A value written while it was read can be the one from before.
+        if (_keepForFirstRead && writeCount === this.writeCount) {
+          this.readAhead = counted;
         }
       }
       if (
@@ -394,9 +443,11 @@ export class UIStorage {
    * is reported as one that could not be rolled back.
    *
    * Resolves `{ BACKUP: false }` once the import is stored, and
-   * `{ BACKUP: true }` when it failed and was rolled back: the stored keys
-   * and values are those from before again. Rejects with `{ BACKUP: true }`
-   * when the rollback failed as well; the stored data can then be a mix.
+   * `{ BACKUP: true }` with the error of the import as `cause` when it failed
+   * and was rolled back: the stored keys and values are those from before
+   * again. Rejects with ImportNotRolledBackError when the rollback failed as
+   * well; the stored data can then be a mix. It names no backup file, which
+   * only the caller that wrote one knows of.
    *
    * `_current` are values the caller read before (readValues()). They are
    * kept as the copy to roll back to while nothing was written since;
@@ -408,7 +459,7 @@ export class UIStorage {
     _fileName?: string,
     _currentDataUnreadable = false,
     _current?: StoredValues,
-  ): Promise<any> {
+  ): Promise<ImportResult> {
     try {
       // A deletion that was interrupted is never finished on other data
       // than it was started on, also when this import fails.
@@ -430,7 +481,7 @@ export class UIStorage {
             );
             return undefined;
           });
-    this.writeCount++;
+    this.__countWrite();
     const previousNote: unknown = _backup?.[LAST_RESTORE_STORAGE_KEY];
     let importData: any;
     try {
@@ -457,17 +508,17 @@ export class UIStorage {
     } catch (ex) {
       try {
         if (_backup === undefined) {
-          throw new Error('UIStorage - Import - nothing to roll back to');
+          throw new Error('Nothing to roll back to', { cause: ex });
         }
         await this.__importBackup(_backup);
         await this.__removeImportedKeys(importData, _backup);
-      } catch (ex) {
-        throw { BACKUP: true };
+      } catch {
+        throw new ImportNotRolledBackError(false, ex);
       }
       await this.__keepRestoreNote(previousNote);
-      return { BACKUP: true };
+      return { BACKUP: true, cause: ex };
     } finally {
-      this.writeCount++;
+      this.__countWrite();
     }
   }
 
@@ -530,7 +581,9 @@ export class UIStorage {
 
   /**
    * Backups do not contain credentials, so importing one must not wipe the
-   * credentials already stored on this device.
+   * credentials already stored on this device. The Bluetooth devices this
+   * phone knows are kept next to those of the backup, and so are the roles
+   * of its scales.
    */
   private __keepDeviceSecrets(_data: any, _deviceData: any): any {
     const importedSettings = _data?.SETTINGS;
@@ -541,7 +594,14 @@ export class UIStorage {
     return {
       ..._data,
       SETTINGS: importedSettings.map((_settings: unknown) =>
-        withDeviceSettingsSecrets(_settings, deviceSettings),
+        withDeviceScaleSetups(
+          withDeviceKnownDevices(
+            withDeviceSettingsSecrets(_settings, deviceSettings),
+            deviceSettings,
+          ),
+          deviceSettings,
+          phonePlatform(this.platform),
+        ),
       ),
     };
   }

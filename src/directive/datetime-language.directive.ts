@@ -1,15 +1,10 @@
-import {
-  DestroyRef,
-  Directive,
-  ElementRef,
-  inject,
-  NgZone,
-} from '@angular/core';
+import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { TranslateService } from '@ngx-translate/core';
 
 import { translateIonicLabels } from '../services/a11y/ionic-labels';
+import { languageTag } from '../stores/core/number-text';
 
 type DatetimeElement = HTMLElement & {
   locale?: string;
@@ -30,7 +25,6 @@ export class DatetimeLanguageDirective {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    const zone = inject(NgZone);
     this.applyLocale();
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(destroyRef))
@@ -47,14 +41,11 @@ export class DatetimeLanguageDirective {
         return;
       }
       this.translateLabels();
-      // Only attributes in Ionic's shadow root change, no Angular state.
-      zone.runOutsideAngular(() => {
-        observer = new MutationObserver(() => this.translateLabels());
-        observer.observe(root, {
-          subtree: true,
-          childList: true,
-          attributeFilter: ['aria-label'],
-        });
+      observer = new MutationObserver(() => this.translateLabels());
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ['aria-label'],
       });
     });
     destroyRef.onDestroy(() => observer?.disconnect());
@@ -63,8 +54,7 @@ export class DatetimeLanguageDirective {
   private applyLocale(): void {
     const language = this.translate.getCurrentLang();
     if (language) {
-      // App language codes use an underscore (zh_TW), Intl expects zh-TW.
-      this.host.locale = language.replace('_', '-');
+      this.host.locale = languageTag(language);
     }
   }
 

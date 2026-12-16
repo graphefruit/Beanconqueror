@@ -5,10 +5,10 @@ import { ModalController, Platform } from '@ionic/angular';
 import { App } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { TranslateService } from '@ngx-translate/core';
-import { keys, maxBy } from 'lodash';
 
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
+import { FAILED_DATA_UPDATE_STORAGE_KEY } from '../classes/changeTracking/localStorageKeys';
 import { Mill } from '../classes/mill/mill';
 import { RepeatBrewParameter } from '../classes/parameter/repeatBrewParameter';
 import { Preparation } from '../classes/preparation/preparation';
@@ -21,9 +21,20 @@ import { UpdatePopoverComponent } from '../popover/update-popover/update-popover
 import { BrewReferencesService } from './brewReferences/brew-references.service';
 import { ChangeTrackingMigrationService } from './changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from './changeTracking/duplicate-entries-migration.service';
+import {
+  DATA_UPDATES,
+  DataUpdateSignal,
+  dataUpdateSignal,
+  highestOrderPosition,
+  keepsEarlierMigrationBackup,
+  nextFailedDataUpdate,
+  showsFailedDataUpdateHint,
+} from './dataUpdates/data-update-rules';
+import { ShareService } from './shareService/share-service.service';
 import { UIAlert } from './uiAlert';
 import { UIBeanStorage } from './uiBeanStorage';
 import { UIBrewStorage } from './uiBrewStorage';
+import { UIExportImportHelper } from './uiExportImportHelper';
 import { UIFileHelper } from './uiFileHelper';
 import { UIHelper } from './uiHelper';
 import { UILog } from './uiLog';
@@ -32,6 +43,12 @@ import { UIPreparationStorage } from './uiPreparationStorage';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIStorage } from './uiStorage';
 import { UiVersionStorage } from './uiVersionStorage';
+
+/**
+ * The updates that run on every imported backup, also when its VERSION
+ * entry lists them as done: brews of an older app can be in it.
+ */
+const REOPENED_AFTER_IMPORT = ['UPDATE_18', 'UPDATE_20'];
 
 @Service()
 export class UIUpdate {
@@ -56,45 +73,62 @@ export class UIUpdate {
     DuplicateEntriesMigrationService,
   );
   private readonly brewReferences = inject(BrewReferencesService);
+  private readonly uiExportImportHelper = inject(UIExportImportHelper);
+  private readonly shareService = inject(ShareService);
+  /**
+   * The first update of this check that is done in memory but not stored as
+   * done yet; it runs again at the next start.
+   */
+  private unsavedUpdate: string | undefined;
 
   /**
    * `_afterImport`: the stored data was just replaced by a backup chosen
    * in the settings. Its VERSION entry tells which updates the installation
-   * it comes from had run, but UPDATE_18 runs on each of these backups. A
-   * backup restored at the start goes by its VERSION entry alone.
+   * it comes from had run, but UPDATE_18 and UPDATE_20 run on each of these
+   * backups. A backup restored at the start goes by its VERSION entry alone.
+   *
+   * Before the first open update the current data is written into a backup
+   * file, once; whether one of an earlier start is kept, see
+   * keepsEarlierMigrationBackup(), after an import never. When it cannot be
+   * written, none of them runs and the next start tries again. Not for an
+   * empty database, and not for the updates opened again by an import: the
+   * imported file holds that data, and the data before the import was
+   * backed up already.
+   *
+   * When the stored data cannot be read, neither the backup nor an update
+   * runs; the next start tries again.
+   *
+   * Returns the outcome for Matomo, see dataUpdateSignal().
    */
-  public async checkUpdate(_afterImport: boolean = false) {
+  public async checkUpdate(
+    _afterImport: boolean = false,
+  ): Promise<DataUpdateSignal | undefined> {
     this.uiLog.info('Check updates');
-    const hasData: boolean = (await this.uiStorage.getDataState()) === 'data';
+    const dataState = await this.uiStorage.getDataState();
+    if (dataState === 'unknown') {
+      this.uiLog.error(
+        'Check updates - the data could not be read, nothing is backed up or updated',
+      );
+      return undefined;
+    }
+    const hasData = dataState === 'data';
+    const isOpen = (_update: string) =>
+      !this.uiVersionStorage.getVersion().checkIfDataVersionWasUpdated(_update);
+    const openAtStart = hasData && DATA_UPDATES.some(isOpen);
+    const noneDone = DATA_UPDATES.every(isOpen);
+    let backedUp = true;
+    this.unsavedUpdate = undefined;
 
     try {
+      let backupPending = openAtStart;
       if (_afterImport) {
-        await this.__reopenDataVersion('UPDATE_18');
+        for (const update of REOPENED_AFTER_IMPORT) {
+          await this.__reopenDataVersion(update);
+        }
       }
-      const updateVersions: Array<string> = [
-        'UPDATE_1',
-        'UPDATE_2',
-        'UPDATE_3',
-        'UPDATE_4',
-        'UPDATE_5',
-        'UPDATE_6',
-        'UPDATE_7',
-        'UPDATE_8',
-        'UPDATE_9',
-        'UPDATE_10',
-        'UPDATE_11',
-        'UPDATE_12',
-        'UPDATE_13',
-        'UPDATE_14',
-        'UPDATE_15',
-        'UPDATE_16',
-        'UPDATE_17',
-        'UPDATE_18',
-        'UPDATE_19',
-      ];
       const version: Version = this.uiVersionStorage.getVersion();
       const _silentUpdate = hasData;
-      for (const updateVersion of updateVersions) {
+      for (const updateVersion of DATA_UPDATES) {
         if (version.checkIfDataVersionWasUpdated(updateVersion) === false) {
           if (!_silentUpdate) {
             // Something needs to be updated, so show loading spinner
@@ -104,14 +138,44 @@ export class UIUpdate {
         }
       }
 
-      for (const updateVersion of updateVersions) {
+      let failedUpdate: string | undefined;
+      for (const updateVersion of DATA_UPDATES) {
+        if (
+          backupPending &&
+          !version.checkIfDataVersionWasUpdated(updateVersion)
+        ) {
+          backupPending = false;
+          // A backup that throws counts as failed.
+          backedUp = false;
+          const previousFailed: unknown = noneDone
+            ? await this.uiStorage.get(FAILED_DATA_UPDATE_STORAGE_KEY)
+            : undefined;
+          backedUp = await this.uiExportImportHelper.writeBackupBeforeMigration(
+            updateVersion,
+            // The data was just replaced, a kept backup holds other data.
+            !_afterImport &&
+              keepsEarlierMigrationBackup(
+                updateVersion,
+                noneDone,
+                previousFailed,
+              ),
+          );
+          if (!backedUp) {
+            break;
+          }
+        }
         // An update that is not done ends the check: the updates after it
         // build on it and run in order at a later start.
         if (
           !(await this.__checkUpdateForDataVersion(updateVersion, !hasData))
         ) {
+          failedUpdate = updateVersion;
           break;
         }
+      }
+      // The user was told already when the backup failed.
+      if (backedUp && hasData && !_afterImport) {
+        await this.__noteFailedUpdate(failedUpdate);
       }
     } catch (ex) {
       if (this.uiAlert.isLoadingSpinnerShown()) {
@@ -121,6 +185,11 @@ export class UIUpdate {
     if (this.uiAlert.isLoadingSpinnerShown()) {
       await this.uiAlert.hideLoadingSpinner();
     }
+    return dataUpdateSignal(
+      openAtStart,
+      backedUp,
+      this.unsavedUpdate ?? DATA_UPDATES.find(isOpen),
+    );
   }
 
   private async __updateDataVersion(_version): Promise<boolean> {
@@ -231,7 +300,7 @@ export class UIUpdate {
               }
             }
             // Fix wrong types
-            if (this.uiBrewStorage.getAllEntries().length > 0) {
+            if (this.uiBrewStorage.getRawEntries().length > 0) {
               const brews: Array<Brew> = this.uiBrewStorage.getAllEntries();
               for (const brew of brews) {
                 if (brew.fixDataTypes()) {
@@ -248,11 +317,7 @@ export class UIUpdate {
               settings.brew_order.after.tds === undefined
             ) {
               const settingsAfter = settings.brew_order.after;
-              const maxKey = maxBy(
-                keys(settingsAfter),
-                (o) => settingsAfter[o],
-              );
-              const highestNumber = settingsAfter[maxKey];
+              const highestNumber = highestOrderPosition(settingsAfter);
               settings.brew_order.after.tds = highestNumber + 1;
               this.__stored(
                 await this.uiSettingsStorage.saveSettings(settings),
@@ -263,11 +328,7 @@ export class UIUpdate {
               settings.brew_order.after.brew_beverage_quantity === undefined
             ) {
               const settingsAfter = settings.brew_order.after;
-              const maxKey = maxBy(
-                keys(settingsAfter),
-                (o) => settingsAfter[o],
-              );
-              const highestNumber = settingsAfter[maxKey];
+              const highestNumber = highestOrderPosition(settingsAfter);
               settings.brew_order.after.brew_beverage_quantity =
                 highestNumber + 1;
               this.__stored(
@@ -281,11 +342,7 @@ export class UIUpdate {
                 undefined
             ) {
               const settingsBefore = settings.brew_order.before;
-              const maxKey = maxBy(
-                keys(settingsBefore),
-                (o) => settingsBefore[o],
-              );
-              const highestNumber = settingsBefore[maxKey];
+              const highestNumber = highestOrderPosition(settingsBefore);
               settings.brew_order.before.method_of_preparation_tool =
                 highestNumber + 1;
 
@@ -478,11 +535,7 @@ export class UIUpdate {
               settings_v5.brew_order.before.water === undefined
             ) {
               const settings_v5Before = settings_v5.brew_order.before;
-              const maxKey = maxBy(
-                keys(settings_v5Before),
-                (o) => settings_v5Before[o],
-              );
-              const highestNumber = settings_v5Before[maxKey];
+              const highestNumber = highestOrderPosition(settings_v5Before);
 
               settings_v5.brew_order.before.water = highestNumber + 1;
               settings_v5.brew_order.before.bean_weight_in = highestNumber + 2;
@@ -741,6 +794,14 @@ export class UIUpdate {
               return;
             }
             break;
+          case 'UPDATE_20':
+            // Moves the vessels the brews kept as name and weight of their
+            // own into the list of vessels.
+            if (!(await this.brewReferences.moveVesselsIntoList())) {
+              resolve(false);
+              return;
+            }
+            break;
           default:
             break;
         }
@@ -751,6 +812,41 @@ export class UIUpdate {
       }
     });
     return promise;
+  }
+
+  /**
+   * Counts the starts in a row at which `_failed`, the update that did not
+   * finish, stayed open, on this installation only. At the second one the
+   * user is told once that the data before it is backed up, and can share
+   * the logs. Never rejects: the count is only a reason for the hint.
+   */
+  private async __noteFailedUpdate(_failed: string | undefined): Promise<void> {
+    try {
+      const previous: unknown = await this.uiStorage.get(
+        FAILED_DATA_UPDATE_STORAGE_KEY,
+      );
+      const next = nextFailedDataUpdate(previous, _failed);
+      if (next) {
+        await this.uiStorage.set(FAILED_DATA_UPDATE_STORAGE_KEY, next);
+      } else if (previous !== null && previous !== undefined) {
+        await this.uiStorage.remove(FAILED_DATA_UPDATE_STORAGE_KEY);
+      }
+      // Only on a device is the data backed up before the updates.
+      if (showsFailedDataUpdateHint(next) && this.platform.is('capacitor')) {
+        const choice = await this.uiAlert.showConfirmWithYesNoTranslation(
+          'DATA_UPDATE_FAILED',
+          'DATA_UPDATE_FAILED_TITLE',
+          'SHARE_LOGS',
+          'OK',
+          true,
+        );
+        if (choice === 'YES') {
+          await this.shareService.shareLogs();
+        }
+      }
+    } catch (ex) {
+      this.uiLog.error('Data updates - failed update not noted', ex);
+    }
   }
 
   /**
@@ -800,7 +896,11 @@ export class UIUpdate {
     }
 
     if (somethingUpdated) {
-      await this.uiVersionStorage.saveVersion(version);
+      // Each save stores every update done so far.
+      this.unsavedUpdate ??= _dataVersion;
+      if (await this.uiVersionStorage.saveVersion(version)) {
+        this.unsavedUpdate = undefined;
+      }
     }
     return somethingUpdated;
   }
@@ -830,8 +930,9 @@ export class UIUpdate {
     }
   }
 
-  public async checkUpdateScreen(): Promise<any> {
-    const promise = new Promise(async (resolve, reject) => {
+  /** Never rejects: the start goes on without the update screen. */
+  public async checkUpdateScreen(): Promise<void> {
+    try {
       let versionCode: string;
       if (this.platform.is('capacitor')) {
         versionCode = (await App.getInfo()).version;
@@ -851,10 +952,9 @@ export class UIUpdate {
         }
         await this.uiVersionStorage.saveVersion(version);
       }
-
-      resolve(undefined);
-    });
-    return promise;
+    } catch (ex) {
+      this.uiLog.error('Update screen - not shown', ex);
+    }
   }
 
   private async __showUpdateScreen(showingVersions: Array<string>) {

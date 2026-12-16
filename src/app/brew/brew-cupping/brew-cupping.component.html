@@ -5,7 +5,7 @@
 </ion-header>
 <ion-content class="ion-padding-top">
 
-  <ion-segment (ionChange)="segmentChanged()" scrollable="true" [(ngModel)]="segment" class="ion-padding-vertical" style="width:100%;padding-top:0px;">
+  <ion-segment scrollable="true" [ngModel]="segment()" (ngModelChange)="segment.set($event)" class="ion-padding-vertical" style="width:100%;padding-top:0px;">
     <ion-segment-button value="flavor">
       <ion-label>{{"CUPPING_BREW_TAB_AROMA" | translate }}</ion-label>
     </ion-segment-button>
@@ -14,7 +14,7 @@
     </ion-segment-button>
   </ion-segment>
   <div appTabPanel>
-  @switch (segment) {
+  @switch (segment()) {
     @case ('flavor') {
       <ion-button style="margin-left:10px;margin-right:10px;" color="accent" expand="block" (click)="tasteFlavors()" tappable>
         <span>{{"ADD_AROMA_FLAVOR" | translate}}</span>
@@ -24,7 +24,7 @@
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"CUSTOM_FLAVORS_AROMAS" | translate }}</span>
         </ion-item>
-        @for (customFlavor of this.data?.cupped_flavor.custom_flavors; track customFlavor; let i = $index; let last = $last) {
+        @for (customFlavor of flavor()?.custom_flavors; track customFlavor; let i = $index; let last = $last) {
           <ion-item lines="{{last?'none':'inset'}}">
             <ion-label>{{customFlavor}}</ion-label>
             <ion-icon (click)="deleteCustomFlavor(i)" iconButton [attr.aria-label]="'A11Y.REMOVE_AROMA' | translate: { aroma: customFlavor }" tappable slot="end" name="trash-outline" />
@@ -35,7 +35,7 @@
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"PREDEFINED_FLAVORS_AROMAS" | translate }}</span>
         </ion-item>
-        @for (item of $safeNavigationMigration(this.data?.cupped_flavor.predefined_flavors) | keyvalue; track item.key; let last = $last) {
+        @for (item of flavor()?.predefined_flavors | keyvalue; track item.key; let last = $last) {
           <ion-item lines="{{last?'none':'inset'}}">
             <ion-label>{{'CUPPING_' + item.key | translate}}</ion-label>
             <ion-icon (click)="deletePredefinedFlavor(item.key)" iconButton [attr.aria-label]="'A11Y.REMOVE_AROMA' | translate: { aroma: 'CUPPING_' + item.key | translate }" tappable slot="end" name="trash-outline" />
@@ -44,7 +44,7 @@
       </ion-card>
     }
     @case ('cupping') {
-      <cupping-radar (cuppingChanged)="saveCuppingValues()" #radar />
+      <cupping-radar [cupping]="cupping()" (cuppingChange)="setCupping($event)" />
     }
   }
   </div>

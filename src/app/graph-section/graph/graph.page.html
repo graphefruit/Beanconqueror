@@ -3,57 +3,41 @@
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
     <app-header-button header-slot="end" icon="beanconqueror-add" [ariaLabel]="'ADD_GRAPH' | translate" (clicked)="add()" />
   </app-header>
-</ion-header>
-
-<ion-content #graphContent>
-  <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical" style="padding-top:0px;">
-    <ion-segment-button value="open">
-      <ion-label>{{"CURRENT" | translate}}
-      </ion-label>
-    </ion-segment-button>
-    @if (settings?.show_archived_graphs) {
-      <ion-segment-button value="archiv">
-        <ion-label>{{"TAB_ARCHIVE" | translate}}
+  <div class="list-head">
+    <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical" style="padding-top:0px;">
+      <ion-segment-button value="open">
+        <ion-label>{{"CURRENT" | translate}}
         </ion-label>
       </ion-segment-button>
-    }
-  </ion-segment>
-  @switch (segment) {
-    @case ('open') {
-      @if (openGraphs.length == 0) {
-        <div class="ion-padding ion-text-center">
-          <div>
-            <ion-icon aria-hidden="true" color="inactive" name="analytics-outline" size="large" />
-          </div>
-          <div class="text-color-inactive ion-margin-top">
-            {{"GRAPH_SECTION.NO_ENTRIES" | translate}}
-          </div>
+      @if (showArchive()) {
+        <ion-segment-button value="archive">
+          <ion-label>{{"TAB_ARCHIVE" | translate}}
+          </ion-label>
+        </ion-segment-button>
+      }
+    </ion-segment>
+  </div>
+</ion-header>
+
+<ion-content>
+  @let shown = graphs();
+  <app-virtual-list [items]="shown" [itemKey]="graphKey" [estimateSize]="165" [clearOfAddButton]="false">
+    @if (shown.length === 0) {
+      <div class="ion-padding ion-text-center">
+        <div>
+          <ion-icon aria-hidden="true" color="inactive" name="analytics-outline" size="large" />
         </div>
-      }
-      <ag-virtual-scroll #openScroll [items]="openGraphs" [height]="'100vh'" [min-row-height]="165">
-        @for (graph of openScroll.items; track graph) {
-          <graph-information-card (graphAction)="triggerAction($event[0],$event[1])" [graph]="graph" />
-        }
-      </ag-virtual-scroll>
-    }
-    @case ('archiv') {
-      @if (settings?.show_archived_beans) {
-        @if (finishedGraphs.length == 0) {
-          <div class="ion-padding ion-text-center">
-            <div>
-              <ion-icon aria-hidden="true" color="inactive" name="analytics-outline" size="large" />
-            </div>
-            <div class="text-color-inactive ion-margin-top">
-              {{"GRAPH_SECTION.NO_ARCHIVED_ENTRIES" | translate}}
-            </div>
-          </div>
-        }
-        <ag-virtual-scroll #archivedScroll [items]="finishedGraphs" [height]="'100vh'" [min-row-height]="165">
-          @for (graph of archivedScroll.items; track graph) {
-            <graph-information-card (graphAction)="triggerAction($event[0],$event[1])" [graph]="graph" />
+        <div class="text-color-inactive ion-margin-top">
+          @if (segment() === 'open') {
+            {{"GRAPH_SECTION.NO_ENTRIES" | translate}}
+          } @else {
+            {{"GRAPH_SECTION.NO_ARCHIVED_ENTRIES" | translate}}
           }
-        </ag-virtual-scroll>
-      }
+        </div>
+      </div>
     }
-  }
+    <ng-template [appVirtualRow]="shown" let-graph>
+      <graph-information-card [graph]="graph" />
+    </ng-template>
+  </app-virtual-list>
 </ion-content>

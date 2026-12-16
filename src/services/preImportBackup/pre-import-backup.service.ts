@@ -24,9 +24,71 @@ const UNCHANGED_IMPORT_SUFFIX = '_imported';
  */
 const UNFINISHED_SUFFIX = '.part';
 
-/** Only files with exactly this name are backups of this service. */
-const FILE_NAME_PATTERN =
-  /^Beanconqueror_pre_import_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z(_imported)?\.zip$/;
+const MIGRATION_FILE_NAME_PREFIX = 'Beanconqueror_pre_migration_';
+
+const DECLINED_FILE_NAME_PREFIX = 'Beanconqueror_declined_backup_';
+
+const CHANGE_FILE_NAME_PREFIX = 'Beanconqueror_pre_change_';
+
+/** The time in UTC in the name of a backup, see fileTimestamp(). */
+const TIMESTAMP = /\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z/;
+
+/**
+ * Only files with exactly this name are backups written before an import.
+ * The rotation (removeOldBackups) only ever deletes these.
+ */
+const FILE_NAME_PATTERN = new RegExp(
+  `^${FILE_NAME_PREFIX}${TIMESTAMP.source}(_imported)?\\.zip$`,
+);
+
+/**
+ * Only files with exactly this name are backups written before the data
+ * updates at a start; the name holds the first update that was still open.
+ */
+const MIGRATION_FILE_NAME_PATTERN = new RegExp(
+  `^${MIGRATION_FILE_NAME_PREFIX}(UPDATE_\\d+)_${TIMESTAMP.source}\\.zip$`,
+);
+
+/**
+ * Only files with exactly this name are internal backups the user chose not
+ * to restore at a start; the name holds the time it was written.
+ */
+const DECLINED_FILE_NAME_PATTERN = new RegExp(
+  `^${DECLINED_FILE_NAME_PREFIX}(${TIMESTAMP.source})\\.zip$`,
+);
+
+/**
+ * Only files with exactly this name are backups written before a change of
+ * many brews: deleting an entry with its brews, merging or splitting grinders.
+ */
+const CHANGE_FILE_NAME_PATTERN = new RegExp(
+  `^${CHANGE_FILE_NAME_PREFIX}${TIMESTAMP.source}\\.zip$`,
+);
+
+/**
+ * Whether the file named `_name` is a backup written before a change of many
+ * brews (writeBeforeChange()).
+ */
+export function isChangeBackup(_name: string): boolean {
+  return CHANGE_FILE_NAME_PATTERN.test(_name);
+}
+
+/**
+ * Whether the file named `_name` is a backup written before the data
+ * updates. The app never deletes it.
+ */
+export function isMigrationBackup(_name: string): boolean {
+  return MIGRATION_FILE_NAME_PATTERN.test(_name);
+}
+
+/**
+ * Whether the file named `_name` is an internal backup the user chose not to
+ * restore at a start. The app never deletes it: it can be the only copy of
+ * the entries the device lacked.
+ */
+export function isDeclinedBackup(_name: string): boolean {
+  return DECLINED_FILE_NAME_PATTERN.test(_name);
+}
 
 /** Options of PreImportBackupService.write(). */
 export interface PreImportBackupWriteOptions {
@@ -124,14 +186,31 @@ function fileTimestamp(_date: Date): string {
   );
 }
 
+/** Milliseconds since epoch of a time fileTimestamp() wrote. */
+function timeOfTimestamp(_timestamp: string): number {
+  const [year, month, day, hours, minutes, seconds, ms] = _timestamp
+    .match(/\d+/g)
+    .map(Number);
+  return Date.UTC(year, month - 1, day, hours, minutes, seconds, ms);
+}
+
 function isBackupFile(_file: FileInfo): boolean {
   return FILE_NAME_PATTERN.test(_file.name);
+}
+
+function isAnyBackupFile(_name: string): boolean {
+  return (
+    FILE_NAME_PATTERN.test(_name) ||
+    isMigrationBackup(_name) ||
+    isDeclinedBackup(_name) ||
+    isChangeBackup(_name)
+  );
 }
 
 function isUnfinishedBackupFile(_file: FileInfo): boolean {
   return (
     _file.name.endsWith(UNFINISHED_SUFFIX) &&
-    FILE_NAME_PATTERN.test(
+    isAnyBackupFile(
       _file.name.substring(0, _file.name.length - UNFINISHED_SUFFIX.length),
     )
   );
@@ -143,10 +222,12 @@ function isUnchangedImport(_name: string): boolean {
 
 /** The names hold the time in UTC with fixed digits, so they sort by time. */
 function newestFirst(_a: FileInfo, _b: FileInfo): number {
-  if (_a.name === _b.name) {
+  const a = TIMESTAMP.exec(_a.name)?.[0] ?? '';
+  const b = TIMESTAMP.exec(_b.name)?.[0] ?? '';
+  if (a === b) {
     return 0;
   }
-  return _a.name < _b.name ? 1 : -1;
+  return a < b ? 1 : -1;
 }
 
 /**
@@ -184,7 +265,102 @@ export class PreImportBackupService {
   ): Promise<string> {
     const suffix = _options.unchangedImport ? UNCHANGED_IMPORT_SUFFIX : '';
     const time = fileTimestamp(_options.now ?? new Date());
-    const path = `${PRE_IMPORT_BACKUP_FOLDER}/${FILE_NAME_PREFIX}${time}${suffix}.zip`;
+    return this.writeComplete(
+      `${PRE_IMPORT_BACKUP_FOLDER}/${FILE_NAME_PREFIX}${time}${suffix}.zip`,
+      _zip,
+    );
+  }
+
+  /**
+   * Writes `_zip` as the backup before the data updates, of which `_update`
+   * is the first one still open, and resolves its path. Rejects when the
+   * file could not be written; it is written like those of write().
+   */
+  public async writeBeforeMigration(
+    _zip: Blob,
+    _update: string,
+    _now: Date = new Date(),
+  ): Promise<string> {
+    return this.writeComplete(
+      `${PRE_IMPORT_BACKUP_FOLDER}/${MIGRATION_FILE_NAME_PREFIX}${_update}_${fileTimestamp(_now)}.zip`,
+      _zip,
+    );
+  }
+
+  /**
+   * Whether a complete backup before the data updates, with `_update` as
+   * the first one still open, was written already, at an earlier start
+   * whose updates did not all finish. False when the backups cannot be
+   * listed, so one is written then; never rejects.
+   */
+  public async hasMigrationBackup(_update: string): Promise<boolean> {
+    try {
+      return (await this.files.list(PRE_IMPORT_BACKUP_FOLDER)).some(
+        (_file) =>
+          MIGRATION_FILE_NAME_PATTERN.exec(_file.name)?.[1] === _update,
+      );
+    } catch (ex) {
+      this.uiLog.error(
+        'PreImportBackupService - backups before the data updates could not be listed',
+        ex,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Writes `_zip`, the internal backup the user chose not to restore, as a
+   * backup the app never deletes, and resolves its path. Rejects when the
+   * file could not be written; it is written like those of write().
+   */
+  public async writeDeclined(
+    _zip: Blob,
+    _now: Date = new Date(),
+  ): Promise<string> {
+    return this.writeComplete(
+      `${PRE_IMPORT_BACKUP_FOLDER}/${DECLINED_FILE_NAME_PREFIX}${fileTimestamp(_now)}.zip`,
+      _zip,
+    );
+  }
+
+  /**
+   * Writes `_zip`, all data before a change of many brews: deleting an
+   * entry together with its brews, merging or splitting grinders. Resolves
+   * its path; rejects when the file could not be written. It is written like
+   * those of write().
+   */
+  public async writeBeforeChange(
+    _zip: Blob,
+    _now: Date = new Date(),
+  ): Promise<string> {
+    return this.writeComplete(
+      `${PRE_IMPORT_BACKUP_FOLDER}/${CHANGE_FILE_NAME_PREFIX}${fileTimestamp(_now)}.zip`,
+      _zip,
+    );
+  }
+
+  /**
+   * Whether writeDeclined() wrote a backup at or after `_time` (milliseconds
+   * since epoch), so one of an internal backup not changed since is there.
+   * False when the backups cannot be listed, so one is written then; never
+   * rejects.
+   */
+  public async hasDeclinedBackupSince(_time: number): Promise<boolean> {
+    try {
+      return (await this.files.list(PRE_IMPORT_BACKUP_FOLDER)).some((_file) => {
+        const timestamp = DECLINED_FILE_NAME_PATTERN.exec(_file.name)?.[1];
+        return timestamp !== undefined && timeOfTimestamp(timestamp) >= _time;
+      });
+    } catch (ex) {
+      this.uiLog.error(
+        'PreImportBackupService - declined backups could not be listed',
+        ex,
+      );
+      return false;
+    }
+  }
+
+  private async writeComplete(path: string, _zip: Blob): Promise<string> {
     const unfinished = `${path}${UNFINISHED_SUFFIX}`;
     await this.removeUnfinishedBackups();
     try {
@@ -218,8 +394,9 @@ export class PreImportBackupService {
   }
 
   /**
-   * Deletes older backups, so PRE_IMPORT_BACKUPS_KEPT are left: `_keep`, the
-   * path write() resolved, and of the others first the newest ones that are
+   * Deletes older backups of the kind of `_keep`, so PRE_IMPORT_BACKUPS_KEPT
+   * of that kind are left: `_keep`, the path write() or writeBeforeChange()
+   * resolved, and of the others first the newest ones that are
    * not backups of an unchanged import. Those only get a place that is left,
    * the newest ones first: their data can be imported again from the file it
    * came from. `_keep` always stays, also when a clock set back gave it an
@@ -232,10 +409,14 @@ export class PreImportBackupService {
    * the imported data, so this backup is the only copy of it.
    */
   public async removeOldBackups(_keep: string): Promise<void> {
+    const kept = _keep.substring(_keep.lastIndexOf('/') + 1);
+    const ofKind = isChangeBackup(kept)
+      ? (_file: FileInfo) => isChangeBackup(_file.name)
+      : isBackupFile;
     let backups: FileInfo[];
     try {
       backups = (await this.files.list(PRE_IMPORT_BACKUP_FOLDER)).filter(
-        isBackupFile,
+        ofKind,
       );
     } catch (ex) {
       this.uiLog.error(
@@ -244,7 +425,6 @@ export class PreImportBackupService {
       );
       return;
     }
-    const kept = _keep.substring(_keep.lastIndexOf('/') + 1);
     const others = backups
       .filter((_file) => _file.name !== kept)
       .sort(newestFirst);
@@ -282,14 +462,18 @@ export class PreImportBackupService {
     }
   }
 
-  /** The backups, newest first. None when they cannot be listed; never rejects. */
+  /**
+   * The backups before an import, before the data updates, before a
+   * deletion and of declined internal backups, newest first.
+   * None when they cannot be listed; never rejects.
+   */
   public async list(): Promise<FileInfo[]> {
     if (!this.files.isAvailable()) {
       return [];
     }
     try {
       return (await this.files.list(PRE_IMPORT_BACKUP_FOLDER))
-        .filter(isBackupFile)
+        .filter((_file) => isAnyBackupFile(_file.name))
         .sort(newestFirst);
     } catch (ex) {
       this.uiLog.error(

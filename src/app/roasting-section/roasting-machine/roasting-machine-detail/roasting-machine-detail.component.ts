@@ -2,8 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
-  OnInit,
+  input,
 } from '@angular/core';
 
 import {
@@ -21,19 +20,18 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-machine';
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
 import ROASTING_MACHINE_TRACKING from '../../../../data/tracking/roastingMachineTracking';
 import { IRoastingMachine } from '../../../../interfaces/roasting-machine/iRoastingMachine';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIHelper } from '../../../../services/uiHelper';
+import { DeepReadonly } from '../../../../stores/core/read-only';
 
 @Component({
   selector: 'app-roasting-machine-detail',
   templateUrl: './roasting-machine-detail.component.html',
   styleUrls: ['./roasting-machine-detail.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     HeaderComponent,
@@ -49,27 +47,23 @@ import { UIHelper } from '../../../../services/uiHelper';
     IonCol,
   ],
 })
-export class RoastingMachineDetailComponent implements OnInit {
+export class RoastingMachineDetailComponent {
   private readonly modalController = inject(ModalController);
-  uiHelper = inject(UIHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static COMPONENT_ID: string = 'roasting-machine-detail';
-  public data: RoastingMachine = new RoastingMachine();
+  public static readonly COMPONENT_ID: string = 'roasting-machine-detail';
+  public readonly roastingMachine =
+    input.required<DeepReadonly<IRoastingMachine>>();
 
-  @Input() private roastingMachine: IRoastingMachine;
-
-  public ionViewWillEnter() {
+  public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       ROASTING_MACHINE_TRACKING.TITLE,
       ROASTING_MACHINE_TRACKING.ACTIONS.DETAIL,
     );
-    this.data = this.uiHelper.copyData(this.roastingMachine);
   }
 
-  public ngOnInit() {}
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },

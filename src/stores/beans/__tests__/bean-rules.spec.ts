@@ -1,15 +1,21 @@
 import { Bean } from '../../../classes/bean/bean';
-import { Brew } from '../../../classes/brew/brew';
+import { ROASTS_ENUM } from '../../../enums/beans/roasts';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import {
   beanAgeInDays,
-  beanEntryName,
+  crackTime,
   hasFrozenInformation,
   hasPhotos,
+  isBlend,
   isFrozen,
   isScannedBean,
   isSelfRoasted,
+  refreshFromQrCode,
+  roastShownAs,
+  roastTime,
+  roastWeightLoss,
   showsCostPerKg,
 } from '../bean-rules';
 import { ingestBean } from '../bean.store';
@@ -23,12 +29,6 @@ function legacyBean(fields: Partial<IBean>): Bean {
 /** The same bean as the store hands it out. */
 function storeBean(bean: Bean): IBean {
   return ingestBean(JSON.stringify(bean));
-}
-
-function brewAt(unixTimestamp: number): Brew {
-  const brew = new Brew();
-  brew.config.unix_timestamp = unixTimestamp;
-  return brew;
 }
 
 const unix = (iso: string) => Date.parse(iso) / 1000;
@@ -275,16 +275,14 @@ describe('bean rules', () => {
     for (const testCase of cases) {
       it(`gives the same age as Bean: ${testCase.name}`, () => {
         const now = Date.parse(testCase.now);
-        const brews = (testCase.brews ?? []).map(brewAt);
+        const brews = testCase.brews ?? [];
+        const lastBrewAt = brews.length ? Math.max(...brews) : undefined;
         spyOn(UIBeanHelper, 'getInstance').and.returnValue({
-          getAllBrewsForThisBean: () => brews.slice(),
+          getLastBrewAt: () => lastBrewAt,
         } as unknown as UIBeanHelper);
         jasmine.clock().install();
         jasmine.clock().mockDate(new Date(now));
         const bean = legacyBean(testCase.bean);
-        const lastBrewAt = brews.length
-          ? Math.max(...brews.map((brew) => brew.config.unix_timestamp))
-          : undefined;
 
         const age = beanAgeInDays(storeBean(bean), now, lastBrewAt);
 
@@ -320,29 +318,232 @@ describe('bean rules', () => {
       ).toBe(10);
     });
   });
+});
 
-  describe('beanEntryName', () => {
-    const bean = { name: 'Brazil Cerrado', roaster: 'Rösterei', frozenId: '' };
+describe('bean rules of the details', () => {
+  it('isBlend matches Bean.isBlend', () => {
+    for (const beanMix of ['BLEND', 'SINGLE_ORIGIN', 'UNKNOWN', undefined]) {
+      const bean = legacyBean({ beanMix: beanMix as IBean['beanMix'] });
+      expect(isBlend(storeBean(bean)))
+        .withContext(String(beanMix))
+        .toBe(bean.isBlend());
+    }
+    expect(isBlend({})).toBeFalse();
+  });
 
-    it('adds the roaster and the roasting date the card shows', () => {
-      expect(
-        beanEntryName(bean, { roaster: true, roastingDate: '12.10.2026' }),
-      ).toBe('Brazil Cerrado, Rösterei, 12.10.2026');
+  it('roastShownAs tells the custom, the named and the unknown roast apart', () => {
+    const shownAs = (roast: string) =>
+      roastShownAs({ roast: roast as IBean['roast'] });
+    expect(shownAs('UNKNOWN')).toBe('unknown');
+    expect(shownAs('CUSTOM_ROAST')).toBe('custom');
+    expect(shownAs('CITY_ROAST')).toBe('named');
+  });
+
+  it('roastTime writes seconds as a clock time', () => {
+    const cases: [number | null | undefined, string][] = [
+      [0, '00:00:00'],
+      [725, '00:12:05'],
+      [725.9, '00:12:05'],
+      [3600 * 25 + 61, '01:01:01'],
+      [null, '-'],
+      [undefined, '-'],
+    ];
+    for (const [seconds, shown] of cases) {
+      expect(roastTime(seconds)).withContext(String(seconds)).toBe(shown);
+    }
+  });
+
+  it('crackTime shows no crack for none or 0', () => {
+    expect(crackTime(480)).toBe('00:08:00');
+    expect(crackTime(0)).toBe('-');
+    expect(crackTime(undefined)).toBe('-');
+  });
+
+  it('roastWeightLoss needs both weights and no gain', () => {
+    expect(roastWeightLoss(1200, 1000)).toBe('16.67% (200.0g)');
+    expect(roastWeightLoss('250', '250')).toBe('0.00% (0.0g)');
+    expect(roastWeightLoss(1000, 1200)).toBe('-');
+    expect(roastWeightLoss(0, 1000)).toBe('-');
+    expect(roastWeightLoss(1000, undefined)).toBe('-');
+  });
+});
+
+describe('refreshFromQrCode', () => {
+  const origin = (fields: Partial<IBeanInformation>): IBeanInformation => ({
+    country: '',
+    region: '',
+    farm: '',
+    farmer: '',
+    elevation: '',
+    harvest_time: '',
+    variety: '',
+    processing: '',
+    certification: '',
+    percentage: 0,
+    purchasing_price: 0,
+    fob_price: 0,
+    ...fields,
+  });
+
+  function refreshed(own: Partial<IBean>, fromCode: Partial<IBean>): Bean {
+    const bean = legacyBean(own);
+    Object.assign(bean, refreshFromQrCode(bean, legacyBean(fromCode)));
+    return bean;
+  }
+
+  it("keeps the user's own entries", () => {
+    const bean = refreshed(
+      {
+        name: 'Old name',
+        rating: 4,
+        favourite: true,
+        finished: true,
+        attachments: ['photo.jpg'],
+        frozenDate: '2026-01-10T10:00:00.000Z',
+        roastingDate: '2026-01-01T00:00:00.000Z',
+        weight: 250,
+        cost: 12.5,
+        note: 'my note',
+        buyDate: '2026-01-03T00:00:00.000Z',
+        openDate: '2026-01-04T00:00:00.000Z',
+      },
+      {
+        name: 'New name',
+        roastingDate: '2026-02-01T00:00:00.000Z',
+        weight: 1000,
+        cost: 30,
+        note: 'roaster text',
+      },
+    );
+
+    expect(bean.name).toBe('New name');
+    expect(bean.rating).toBe(4);
+    expect(bean.favourite).toBeTrue();
+    expect(bean.finished).toBeTrue();
+    expect(bean.attachments).toEqual(['photo.jpg']);
+    expect(bean.frozenDate).toBe('2026-01-10T10:00:00.000Z');
+    expect(bean.roastingDate).toBe('2026-01-01T00:00:00.000Z');
+    expect(bean.weight).toBe(250);
+    expect(bean.cost).toBe(12.5);
+    expect(bean.note).toBe('my note');
+    expect(bean.buyDate).toBe('2026-01-03T00:00:00.000Z');
+    expect(bean.openDate).toBe('2026-01-04T00:00:00.000Z');
+  });
+
+  it('fills in what the user left blank', () => {
+    const bean = refreshed(
+      {},
+      {
+        roastingDate: '2026-02-01T00:00:00.000Z',
+        weight: 1000,
+        cost: 30,
+        note: 'roaster text',
+      },
+    );
+
+    expect(bean.roastingDate).toBe('2026-02-01T00:00:00.000Z');
+    expect(bean.weight).toBe(1000);
+    expect(bean.cost).toBe(30);
+    expect(bean.note).toBe('roaster text');
+  });
+
+  it("takes the roaster's details only where the code gives them", () => {
+    const bean = refreshed(
+      {
+        roaster: 'My roaster',
+        aromatics: 'cherry',
+        roast: 'CITY_ROAST' as ROASTS_ENUM,
+        url: 'https://own.example',
+        decaffeinated: true,
+      },
+      {
+        roaster: 'Roaster',
+        aromatics: '',
+        roast: 'UNKNOWN' as ROASTS_ENUM,
+        url: 'https://roaster.example',
+        decaffeinated: false,
+      },
+    );
+
+    expect(bean.roaster).toBe('Roaster');
+    expect(bean.aromatics).toBe('cherry');
+    expect(bean.roast).toBe('CITY_ROAST' as ROASTS_ENUM);
+    expect(bean.url).toBe('https://roaster.example');
+    expect(bean.decaffeinated).toBeTrue();
+  });
+
+  it('marks a bean decaffeinated when the code says so', () => {
+    expect(
+      refreshed({ decaffeinated: false }, { decaffeinated: true })
+        .decaffeinated,
+    ).toBeTrue();
+  });
+
+  it('completes the origin of the same country and keeps further ones', () => {
+    const bean = refreshed(
+      {
+        bean_information: [
+          origin({ country: 'Added by me' }),
+          origin({
+            country: 'ethiopia ',
+            farm: 'My farm',
+            purchasing_price: 9,
+          }),
+        ],
+      },
+      { bean_information: [origin({ country: 'Ethiopia', region: 'Guji' })] },
+    );
+
+    expect(bean.bean_information).toEqual([
+      origin({
+        country: 'Ethiopia',
+        region: 'Guji',
+        farm: 'My farm',
+        purchasing_price: 9,
+      }),
+      origin({ country: 'Added by me' }),
+    ]);
+  });
+
+  it('never mixes an origin of another country into the one of the code', () => {
+    const bean = refreshed(
+      {
+        bean_information: [
+          origin({ country: 'Kenya', farm: 'Farm X', purchasing_price: 9 }),
+        ],
+      },
+      { bean_information: [origin({ country: 'Ethiopia', region: 'Guji' })] },
+    );
+
+    expect(bean.bean_information).toEqual([
+      origin({ country: 'Ethiopia', region: 'Guji' }),
+      origin({ country: 'Kenya', farm: 'Farm X', purchasing_price: 9 }),
+    ]);
+  });
+
+  it('takes the origins of the code for a bean without any', () => {
+    const bean = refreshed(
+      { bean_information: [] },
+      { bean_information: [origin({ country: 'Kenya' })] },
+    );
+
+    expect(bean.bean_information).toEqual([origin({ country: 'Kenya' })]);
+  });
+
+  it('changes neither bean it is given', () => {
+    const own = legacyBean({
+      name: 'Old',
+      bean_information: [origin({ country: 'Old' })],
+    });
+    const fromCode = legacyBean({
+      name: 'New',
+      bean_information: [origin({ country: 'New' })],
     });
 
-    it('leaves out what the card does not show', () => {
-      expect(beanEntryName(bean, { roaster: false, roastingDate: false })).toBe(
-        'Brazil Cerrado',
-      );
-    });
+    refreshFromQrCode(own, fromCode);
 
-    it('leaves out an empty roaster and ends with the id of a frozen bag', () => {
-      expect(
-        beanEntryName(
-          { ...bean, roaster: '', frozenId: 'F1' },
-          { roaster: true, roastingDate: false },
-        ),
-      ).toBe('Brazil Cerrado, F1');
-    });
+    expect(own.name).toBe('Old');
+    expect(own.bean_information[0].country).toBe('Old');
+    expect(fromCode.name).toBe('New');
   });
 });

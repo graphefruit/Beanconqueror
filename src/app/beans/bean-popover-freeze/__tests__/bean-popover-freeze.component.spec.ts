@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
@@ -11,6 +11,7 @@ import { Config } from '../../../../classes/objectConfig/objectConfig';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageChanges, StorageClass } from '../../../../classes/storageClass';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../../enums/beans/beanFreezingStorage';
+import { usedBeanWeight } from '../../../../services/beanUsage/used-bean-weight';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -20,6 +21,11 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import {
+  BeanUsage,
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../../stores/beans/bean-usage.store';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { BeanPopoverFrozenListComponent } from '../../bean-popover-frozen-list/bean-popover-frozen-list.component';
 import { BeanPopoverFreezeComponent } from '../bean-popover-freeze.component';
@@ -51,6 +57,18 @@ function brewUsing(dose: number, ground = 0): Brew {
   return { bean_weight_in: dose, grind_weight: ground } as Brew;
 }
 
+/** What the bean usage store reads for the bean of the dialog. */
+let usage: BeanUsage = NO_USAGE;
+
+/** The usage of these brews, as the bean usage store counts it. */
+function brewsOfBean(brews: Brew[]): void {
+  usage = {
+    brews: brews.length,
+    grams: brews.reduce((sum, brew) => sum + usedBeanWeight(brew), 0),
+    lastBrewAt: undefined,
+  };
+}
+
 describe('BeanPopoverFreezeComponent', () => {
   let component: BeanPopoverFreezeComponent;
   let fixture: ComponentFixture<BeanPopoverFreezeComponent>;
@@ -66,8 +84,10 @@ describe('BeanPopoverFreezeComponent', () => {
   let settingsStorageSpy: jasmine.SpyObj<UISettingsStorage>;
   let platformSpy: jasmine.SpyObj<Platform>;
   let uiAnalyticsSpy: jasmine.SpyObj<UIAnalytics>;
+  let uiLogError: jasmine.Spy;
 
   beforeEach(() => {
+    uiLogError = jasmine.createSpy('error');
     modalCtrlSpy = jasmine.createSpyObj('ModalController', [
       'dismiss',
       'create',
@@ -78,7 +98,6 @@ describe('BeanPopoverFreezeComponent', () => {
     ]);
     uiBeanHelperSpy = jasmine.createSpyObj('UIBeanHelper', [
       'generateFrozenId',
-      'getAllBrewsForThisBean',
       'archiveBeanWithRatingQuestion',
     ]);
     uiToastSpy = jasmine.createSpyObj('UIToast', ['showInfoToast']);
@@ -106,7 +125,7 @@ describe('BeanPopoverFreezeComponent', () => {
 
     settingsStorageSpy.getSettings.and.returnValue(new Settings());
     uiBeanHelperSpy.generateFrozenId.and.returnValue('frozen-id-123');
-    uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([]);
+    usage = NO_USAGE;
     uiBeanStorageSpy.update.and.resolveTo(true);
     // The rounding is part of what is characterized here.
     uiHelperSpy.toFixedIfNecessary.and.callFake((value, digits) =>
@@ -118,18 +137,23 @@ describe('BeanPopoverFreezeComponent', () => {
     platformSpy.is.and.returnValue(false);
 
     TestBed.configureTestingModule({
-      imports: [BeanPopoverFreezeComponent, TranslateModule.forRoot()],
+      imports: [BeanPopoverFreezeComponent],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: modalCtrlSpy },
         { provide: UIBeanStorage, useValue: uiBeanStorageSpy },
         { provide: UIBeanHelper, useValue: uiBeanHelperSpy },
+        {
+          provide: BeanUsageStore,
+          useValue: { usage: () => new Map([[bean.config.uuid, usage]]) },
+        },
         { provide: UIToast, useValue: uiToastSpy },
         { provide: UIAlert, useValue: uiAlertSpy },
         { provide: UIFileHelper, useValue: uiFileHelperSpy },
         { provide: UIHelper, useValue: uiHelperSpy },
         { provide: UISettingsStorage, useValue: settingsStorageSpy },
         { provide: Platform, useValue: platformSpy },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+        { provide: UILog, useValue: { error: uiLogError } },
         { provide: UIAnalytics, useValue: uiAnalyticsSpy },
         ChangeDetectorRef,
       ],
@@ -259,7 +283,7 @@ describe('BeanPopoverFreezeComponent', () => {
   describe('saveWholePackage, further cases', () => {
     beforeEach(() => {
       bean.cost = 20;
-      uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([brewUsing(50)]);
+      brewsOfBean([brewUsing(50)]);
       component.ngOnInit();
       component.frozenDate = '2026-10-17T10:00:00.000Z';
     });
@@ -340,7 +364,7 @@ describe('BeanPopoverFreezeComponent', () => {
     /** Opens the dialog for the bean as it is set up, with these brews. */
     function open(brews: Brew[] = []): void {
       stored.set(ORIGINAL_UUID, clone(bean));
-      uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue(brews);
+      brewsOfBean(brews);
       component.ngOnInit();
     }
 
@@ -486,6 +510,18 @@ describe('BeanPopoverFreezeComponent', () => {
 
         expect(storedCopies()[0].cost).toBe(3.33);
         expect(storedOriginal().cost).toBe(6.67);
+      });
+
+      it('loses no cent of the cost to the rounding', async () => {
+        bean.cost = 10;
+        bean.weight = 300;
+        open();
+        addBags(100, 100);
+
+        await component.save();
+
+        expect(storedCopies().map((copy) => copy.cost)).toEqual([3.33, 3.33]);
+        expect(storedOriginal().cost).toBe(3.34);
       });
 
       it('keeps a bean without cost free of cost', async () => {
@@ -1018,7 +1054,7 @@ describe('BeanPopoverFreezeComponent', () => {
         expect(storedOriginal().cost).toBe(20);
       });
 
-      it('known gap: a bag with weight gets an infinite cost and the original a negative weight', async () => {
+      it('known gap: a bag with weight gives the original a negative weight', async () => {
         open();
         component.addedBags = [
           { weight: 10, type: BEAN_FREEZING_STORAGE_ENUM.UNKNOWN },
@@ -1026,9 +1062,10 @@ describe('BeanPopoverFreezeComponent', () => {
 
         await component.save();
 
-        expect(storedCopies()[0].cost).toBe(Infinity);
+        // The cost no longer becomes infinite: the bag costs nothing.
+        expect(storedCopies()[0].cost).toBe(0);
         expect(storedOriginal().weight).toBe(-10);
-        expect(storedOriginal().cost).toBe(-Infinity);
+        expect(storedOriginal().cost).toBe(20);
       });
     });
 
@@ -1107,6 +1144,9 @@ describe('BeanPopoverFreezeComponent', () => {
         expect(storedCopies()[0].attachments).toEqual(['photo-1.png']);
         expect(storedOriginal().weight).toBe(150);
         expect(steps).toContain('list shown');
+        expect(uiLogError.calls.allArgs()).toEqual([
+          ['Freeze bean - Photo not read', jasmine.any(Error)],
+        ]);
       });
 
       it('gives every bag files of its own', async () => {
@@ -1179,10 +1219,7 @@ describe('BeanPopoverFreezeComponent', () => {
     });
 
     it('offers what is left after the brews', () => {
-      uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([
-        brewUsing(16.5),
-        brewUsing(0, 20),
-      ]);
+      brewsOfBean([brewUsing(16.5), brewUsing(0, 20)]);
 
       component.ngOnInit();
 
@@ -1283,6 +1320,56 @@ describe('BeanPopoverFreezeComponent', () => {
         130, 33.3, 33.3, 33.3,
       ]);
       expect(component.freezePartialBagGrams).toBe(20.1);
+    });
+
+    describe('with a weight typed with a comma, before the input has turned it into a number', () => {
+      /** Bags that fail instead of growing without end. */
+      function boundedBags(): typeof component.addedBags {
+        const bags: typeof component.addedBags = [];
+        bags.push = (...items) => {
+          if (bags.length + items.length > 100) {
+            throw new Error('More than 100 bags: the filling does not end');
+          }
+          return Array.prototype.push.apply(bags, items);
+        };
+        return bags;
+      }
+
+      beforeEach(() => {
+        bean.weight = 10;
+        component.ngOnInit();
+        component.addedBags = boundedBags();
+      });
+
+      it('fills the rest with bags of that weight', () => {
+        component.freezePartialBagGrams = '2,5' as unknown as number;
+
+        component.addMaxPartialBags();
+
+        expect(component.addedBags.map((bag) => bag.weight)).toEqual([
+          2.5, 2.5, 2.5, 2.5,
+        ]);
+        expect(component.freezePartialBagGrams).toBe(0);
+      });
+
+      it('adds one bag of that weight', () => {
+        component.freezePartialBagGrams = '2,5' as unknown as number;
+
+        expect(component.isAddingBagDisabled()).toBeFalse();
+        component.addOnePartialBag();
+
+        expect(component.addedBags.map((bag) => bag.weight)).toEqual([2.5]);
+      });
+
+      it('allows no bag and adds none for a weight that is no number', () => {
+        component.freezePartialBagGrams = 'abc' as unknown as number;
+
+        expect(component.isAddingBagDisabled()).toBeTrue();
+        component.addOnePartialBag();
+        component.addMaxPartialBags();
+
+        expect(component.addedBags.length).toBe(0);
+      });
     });
 
     it('removes a bag and keeps a proposal that still fits', () => {
@@ -1435,9 +1522,7 @@ describe('BeanPopoverFreezeComponent on the real bean storage', () => {
     } as unknown as HTMLIonModalElement);
     const uiBeanHelperSpy = jasmine.createSpyObj('UIBeanHelper', [
       'generateFrozenId',
-      'getAllBrewsForThisBean',
     ]);
-    uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([]);
     const uiHelperSpy = jasmine.createSpyObj('UIHelper', [
       'toFixedIfNecessary',
       'cloneData',
@@ -1455,11 +1540,16 @@ describe('BeanPopoverFreezeComponent on the real bean storage', () => {
     settingsStorageSpy.getSettings.and.returnValue(new Settings());
 
     TestBed.configureTestingModule({
-      imports: [BeanPopoverFreezeComponent, TranslateModule.forRoot()],
+      imports: [BeanPopoverFreezeComponent],
       providers: [
+        provideTranslateService(),
         ...db.providers(),
         { provide: ModalController, useValue: modalCtrlSpy },
         { provide: UIBeanHelper, useValue: uiBeanHelperSpy },
+        {
+          provide: BeanUsageStore,
+          useValue: { usage: () => new Map() },
+        },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: uiAlertSpy },
         { provide: UIFileHelper, useValue: {} },

@@ -1,13 +1,19 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
+  DestroyRef,
+  ElementRef,
   inject,
-  Input,
-  NgZone,
+  Injector,
+  input,
   OnDestroy,
   OnInit,
+  signal,
+  viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -29,30 +35,172 @@ import {
 import { addIcons } from 'ionicons';
 import { refreshOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
-import { finalize, Subscription } from 'rxjs';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { finalize, Subscription, tap } from 'rxjs';
 
 import { BluetoothTypes, ScaleType, sleep } from '../../classes/devices';
-import { Preparation } from '../../classes/preparation/preparation';
-import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
+import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
+import { FormatDatePipe } from '../../pipes/formatDate';
+import { Announcer } from '../../services/a11y/announcer.service';
+import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { DeviceState } from '../../stores/devices/device-state';
+import { PreparationCommands } from '../../stores/preparations/preparation-commands';
+import {
+  activeId,
+  afterPickedSearch,
+  ConnectProblem,
+  knownDeviceRows,
+  phonePlatform,
+  PickedSearchEvent,
+  sameDevice,
+} from '../../stores/settings/known-device-rules';
+import {
+  brandCommandDelay,
+  replacedScalePatch,
+} from '../../stores/settings/scale-role-rules';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
+import {
+  forgottenDevice,
+  SettingsPatch,
+} from '../../stores/settings/settings-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
+
+/** A supported device the search reports. */
+interface FoundDevice {
+  id: string;
+  type: string;
+  name?: string;
+}
+
+/** A scale the chooser connected for "Add a second scale"; the page stores it once a role was chosen. */
+export interface AddedScale {
+  id: string;
+  type: string;
+  title: string;
+}
+
+/** A device the user picked; `found` when the search of the chooser reported it. */
+export interface PickedDevice {
+  id: string;
+  type: string;
+  name: string;
+  title: string;
+  found: boolean;
+}
+
+export type ChooserStep = 'waiting-start' | 'searching' | 'connecting';
+
+export interface ChooserBusy {
+  step: ChooserStep;
+  title: string;
+}
+
+export interface ChooserProblem {
+  reason: ConnectProblem;
+  device: PickedDevice;
+  /** The device that was disconnected for the switch, to connect it again. */
+  previous?: PickedDevice;
+}
+
+/** How long the search for a picked device may take. */
+export const PICKED_SEARCH_MS = 20_000;
+/** How long connecting may take; Acaia scales need long. */
+export const PICKED_CONNECT_MS = 30_000;
+/** Android answers GATT 133 when connecting right after the scan stopped. */
+export const ANDROID_SCAN_SETTLE_MS = 500;
+
+const PERMISSION_MISSING = 'BLUETOOTH_DEVICE_CHOOSER_HINT.PERMISSION_MISSING';
+
+const STATUS_KEYS = {
+  connected: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+  'in-range': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.IN_RANGE',
+  searching: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.SEARCHING',
+  'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
+  'other-phone': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.OTHER_PHONE',
+} as const;
+
+const STEP_KEYS: Record<ChooserStep, string> = {
+  'waiting-start': 'BLUETOOTH_DEVICE_CHOOSER.STEP.WAITING_START',
+  searching: 'BLUETOOTH_DEVICE_CHOOSER.STEP.SEARCHING',
+  connecting: 'BLUETOOTH_DEVICE_CHOOSER.STEP.CONNECTING',
+};
+
+const PROBLEM_KEYS: Record<ConnectProblem, string> = {
+  offline: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.OFFLINE',
+  interrupted: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.INTERRUPTED',
+  'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.BLUETOOTH_OFF',
+  permission: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PERMISSION',
+  timeout: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.TIMEOUT',
+  failed: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.FAILED',
+  paused: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PAUSED',
+};
+
+const CONNECTED_TRACKING: Record<KnownDeviceKind, string> = {
+  [BluetoothTypes.SCALE]: BLUETOOTH_TRACKING.ACTIONS.SCALE_CONNECTED,
+  [BluetoothTypes.PRESSURE]: BLUETOOTH_TRACKING.ACTIONS.PRESSURE_CONNECTED,
+  [BluetoothTypes.TEMPERATURE]:
+    BLUETOOTH_TRACKING.ACTIONS.TEMPERATURE_CONNECTED,
+  [BluetoothTypes.TDS]: BLUETOOTH_TRACKING.ACTIONS.REFRACTOMETER_CONNECTED,
+};
+
+/** The settings that make `device` the one in use of its kind. */
+function inUsePatch(kind: KnownDeviceKind, device: FoundDevice): SettingsPatch {
+  switch (kind) {
+    case BluetoothTypes.SCALE: {
+      const type = device.type as ScaleType;
+      const patch: SettingsPatch = { scale_id: device.id, scale_type: type };
+      const delay = brandCommandDelay(type);
+      if (delay !== undefined) {
+        patch.bluetooth_command_delay = delay;
+      }
+      return patch;
+    }
+    case BluetoothTypes.PRESSURE:
+      return {
+        pressure_id: device.id,
+        pressure_type: device.type,
+      } as SettingsPatch;
+    case BluetoothTypes.TEMPERATURE:
+      return {
+        temperature_id: device.id,
+        temperature_type: device.type,
+      } as SettingsPatch;
+    default:
+      return {
+        refractometer_id: device.id,
+        refractometer_type: device.type,
+      } as SettingsPatch;
+  }
+}
+
+function isKnownKind(
+  type: BluetoothTypes | undefined,
+): type is KnownDeviceKind {
+  return (
+    type === BluetoothTypes.SCALE ||
+    type === BluetoothTypes.PRESSURE ||
+    type === BluetoothTypes.TEMPERATURE ||
+    type === BluetoothTypes.TDS
+  );
+}
 
 @Component({
   selector: 'app-bluetooth-device-chooser-popover',
   templateUrl: './bluetooth-device-chooser-popover.component.html',
   styleUrls: ['./bluetooth-device-chooser-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
+    FormatDatePipe,
     IonHeader,
     IonContent,
     IonButton,
@@ -76,44 +224,196 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly modalController = inject(ModalController);
   private readonly platform = inject(Platform);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly changeDetector = inject(ChangeDetectorRef);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private ngZone = inject(NgZone);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly announcer = inject(Announcer);
+  private readonly translate = inject(TranslateService);
+  private readonly deviceState = inject(DeviceState);
+  private readonly injector = inject(Injector);
 
   public static POPOVER_ID: string = 'bluetooth-device-chooser-popover';
-  @Input() public bluetoothTypeSearch: BluetoothTypes = undefined;
+  // Set through the modal's componentProps by whoever opens the chooser.
+  public readonly bluetoothTypeSearch = input<BluetoothTypes>();
+  /**
+   * "Add a second scale": the scale in use is neither forgotten nor replaced;
+   * the connected scale is handed back (`added`) and only its known device
+   * is stored.
+   */
+  public readonly addScale = input(false);
+  /** The scale "Switch device" replaces, when it is not the one in use (two scales). */
+  public readonly replaceId = input<string>();
 
   private subscriptionToSearchDevices: Subscription;
-  public deviceSelection: string;
-  public foundDevices = [];
-  private settings: Settings;
-  public searchRunning: boolean = undefined;
+  public readonly deviceSelection = signal('');
+  /** All supported devices the search of the chooser reported. */
+  public readonly foundDevices = signal<FoundDevice[]>([]);
+  /** Undefined until the first search starts. */
+  public readonly searchRunning = signal<boolean | undefined>(undefined);
+  /** Text key of why the search cannot find devices; the next search that passes the checks clears it. */
+  public readonly searchHint = signal<string | undefined>(undefined);
+  /** While the chooser waits for, searches or connects a picked device. */
+  public readonly busy = signal<ChooserBusy | undefined>(undefined);
+  public readonly problem = signal<ChooserProblem | undefined>(undefined);
+
+  protected readonly dateFormat = computed(() => this.settings().date_format);
+
+  private readonly kind = computed(() => {
+    const type = this.bluetoothTypeSearch();
+    return isKnownKind(type) ? type : undefined;
+  });
+
+  private readonly connectedId = computed(() => {
+    const kind = this.kind();
+    return kind === undefined ? '' : this.deviceState.connectedId(kind);
+  });
+
+  /** The known devices of the kind; none for a machine, which is not remembered. */
+  public readonly knownDevices = computed(() => {
+    const kind = this.kind();
+    if (kind === undefined) {
+      return [];
+    }
+    const settings = this.settings();
+    return knownDeviceRows(
+      settings.known_bluetooth_devices ?? [],
+      kind,
+      settings,
+      {
+        connectedId: this.connectedId(),
+        foundIds: this.foundDevices().map((device) => device.id),
+        searching: this.searchRunning() === true,
+        platform: phonePlatform(this.platform),
+      },
+    ).map((row) => ({ ...row, statusKey: STATUS_KEYS[row.status] }));
+  });
+
+  /** Found devices the chooser does not know yet. */
+  public readonly newDevices = computed(() => {
+    const kind = this.kind();
+    const known = this.knownDevices();
+    return this.foundDevices().filter(
+      (device) =>
+        kind === undefined ||
+        !known.some((row) =>
+          sameDevice({ kind, id: row.id }, { kind, id: device.id }),
+        ),
+    );
+  });
+
+  public readonly nothingFound = computed(
+    () => this.newDevices().length === 0 && this.searchRunning() === false,
+  );
+
+  private readonly activeRow = computed(() => {
+    const replaced = this.replaceId();
+    return this.knownDevices().find((row) =>
+      replaced ? row.id === replaced : row.active,
+    );
+  });
+
+  /** The scale with roles kept: "Switch device" hands the role over instead of forgetting first. */
+  private keepsRoles(kind: KnownDeviceKind): boolean {
+    return (
+      kind === BluetoothTypes.SCALE &&
+      Array.isArray(this.settings().scale_setups)
+    );
+  }
+
+  /** The device the pick replaces: the scale named by `replaceId`, else the one in use. */
+  private replacedId(kind: KnownDeviceKind): string {
+    return this.addScale()
+      ? ''
+      : (this.replaceId() ?? activeId(this.settings(), kind));
+  }
+
+  /** Connecting another device of a kind in use disconnects that one. */
+  public readonly switching = computed(() => {
+    if (this.addScale()) {
+      return false;
+    }
+    const active = this.activeRow();
+    const selection = this.deviceSelection();
+    return !!active && selection !== '' && active.id !== selection;
+  });
+
+  public readonly connectDisabled = computed(() => {
+    const selection = this.deviceSelection();
+    return (
+      selection === '' ||
+      this.busy() !== undefined ||
+      this.activeRow()?.id === selection
+    );
+  });
+
+  public readonly busyKey = computed(() => {
+    const busy = this.busy();
+    return busy ? STEP_KEYS[busy.step] : '';
+  });
+
+  public readonly problemKey = computed(() => {
+    const problem = this.problem();
+    return problem ? PROBLEM_KEYS[problem.reason] : '';
+  });
+
+  private readonly problemText =
+    viewChild<ElementRef<HTMLElement>>('problemText');
+
+  /** Each pick counts up; a step of an older pick ends without effect. */
+  private attempt = 0;
+  private endPickedSearch?: () => void;
+  private connectingId?: string;
+  private current?: { device: PickedDevice; previous?: PickedDevice };
+  /** The chooser asked the Bluetooth service to try a scale; see ngOnDestroy. */
+  private scaleTrial = false;
+  private handedOver = false;
 
   constructor() {
     addIcons({ refreshOutline });
+    // The file picker of an import pauses the app too; nothing connects behind the user's back.
+    this.platform.pause
+      ?.pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe(() => {
+        const current = this.current;
+        if (this.busy() && current) {
+          this.stopAttempt();
+          this.showProblem('paused', current.device, current.previous);
+        }
+      });
   }
 
-  public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
-    this.searchDevices();
+  public async ngOnInit() {
+    // The start connection scans and connects the saved devices; a search of the chooser would take its scan.
+    if (this.deviceState.startConnectionRunning()) {
+      const attempt = this.attempt;
+      this.setBusy('waiting-start', '');
+      await this.deviceState.startConnectionDone();
+      if (attempt !== this.attempt) {
+        return;
+      }
+      this.busy.set(undefined);
+    }
+    await this.searchDevices();
   }
 
   public research() {
-    this.deviceSelection = '';
-    this.foundDevices = [];
-    this.searchDevices();
+    this.deviceSelection.set('');
+    this.foundDevices.set([]);
+    void this.searchDevices();
   }
 
-  private async checkPermissions() {
+  /** Asks for what is missing and returns the text key of what is still missing then. */
+  private async checkPermissions(
+    tellBluetoothOff = true,
+  ): Promise<string | undefined> {
     if (this.platform.is('ios')) {
       await this.uiAlert.showLoadingSpinner();
       await this.bleManager.enableIOSBluetooth();
       await this.uiAlert.hideLoadingSpinner();
     }
 
-    const hasLocationPermission: boolean =
+    let hasLocationPermission: boolean =
       await this.bleManager.hasLocationPermission();
     if (!hasLocationPermission) {
       await this.uiAlert.showMessage(
@@ -122,10 +422,11 @@ export class BluetoothDeviceChooserPopoverComponent
         undefined,
         true,
       );
-      await this.bleManager.requestLocationPermissions();
+      hasLocationPermission =
+        await this.bleManager.requestLocationPermissions();
     }
 
-    const hasBluetoothPermission: boolean =
+    let hasBluetoothPermission: boolean =
       await this.bleManager.hasBluetoothPermission();
     if (!hasBluetoothPermission) {
       await this.uiAlert.showMessage(
@@ -134,78 +435,78 @@ export class BluetoothDeviceChooserPopoverComponent
         undefined,
         true,
       );
-      await this.bleManager.requestBluetoothPermissions();
+      hasBluetoothPermission =
+        await this.bleManager.requestBluetoothPermissions();
+    }
+    if (!hasLocationPermission || !hasBluetoothPermission) {
+      return PERMISSION_MISSING;
     }
 
     const bleEnabled: boolean = await this.bleManager.isBleEnabled();
     if (bleEnabled === false) {
-      await this.uiAlert.showMessage(
-        'BLUETOOTH_NOT_ENABLED',
-        undefined,
-        undefined,
-        true,
-      );
-      return;
+      if (tellBluetoothOff) {
+        await this.uiAlert.showMessage(
+          'BLUETOOTH_NOT_ENABLED',
+          undefined,
+          undefined,
+          true,
+        );
+      }
+      return 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF';
     }
+    return undefined;
+  }
+
+  private announce(key: string, params?: Record<string, string>) {
+    this.announcer.announce(this.translate.instant(key, params));
   }
 
   private async searchDevices() {
-    await this.checkPermissions();
-    await this.destroySearchSubscription();
-
-    let connectedId = '';
-    if (this.bluetoothTypeSearch === BluetoothTypes.SCALE) {
-      connectedId = this.settings.scale_id;
-    } else if (this.bluetoothTypeSearch === BluetoothTypes.PRESSURE) {
-      connectedId = this.settings.pressure_id;
-    } else if (this.bluetoothTypeSearch === BluetoothTypes.TEMPERATURE) {
-      connectedId = this.settings.temperature_id;
-    } else if (this.bluetoothTypeSearch === BluetoothTypes.TDS) {
-      connectedId = this.settings.refractometer_id;
+    const hint = await this.checkPermissions();
+    this.searchHint.set(hint);
+    if (hint) {
+      this.announce(hint);
     }
+    this.destroySearchSubscription();
 
-    this.searchRunning = true;
+    this.searchRunning.set(true);
     this.subscriptionToSearchDevices = this.bleManager
-      .scanForDevicesAndReport(this.bluetoothTypeSearch)
+      .scanForDevicesAndReport(this.bluetoothTypeSearch())
       .pipe(
+        // complete comes only when a search ran to its end, not when it is stopped by closing or searching again.
+        tap({
+          complete: () => {
+            if (this.newDevices().length === 0) {
+              this.announce('BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT');
+            }
+          },
+        }),
         finalize(() => {
-          this.searchRunning = false;
+          this.searchRunning.set(false);
         }),
       )
-      .subscribe((_device) => {
-        /**Don't show a device which is currently connected**/
-        let skipDevice: boolean = false;
-        if (connectedId) {
-          if (connectedId === _device.id) {
-            skipDevice = true;
-          }
-        }
-        if (skipDevice === false) {
-          this.ngZone.run(() => {
-            this.foundDevices = [...this.foundDevices, _device];
-          });
-        }
+      .subscribe({
+        // A scan of another caller (start, reconnect) took over the native scan and ended this search.
+        error: () => undefined,
+        next: (_device: FoundDevice) => {
+          this.foundDevices.update((_devices) => [..._devices, _device]);
+        },
       });
   }
 
-  private async destroySearchSubscription() {
-    await this.bleManager.stopScanning();
-    if (this.subscriptionToSearchDevices) {
-      this.subscriptionToSearchDevices.unsubscribe();
-      this.subscriptionToSearchDevices = undefined;
-    }
+  // Ending the subscription stops the native scan only while this search still owns it.
+  private destroySearchSubscription() {
+    this.subscriptionToSearchDevices?.unsubscribe();
+    this.subscriptionToSearchDevices = undefined;
   }
 
   public ngOnDestroy() {
+    this.stopAttempt();
     this.destroySearchSubscription();
-  }
-
-  public checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetector.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
+    // A scale tried and not handed over is no longer wanted.
+    if (this.scaleTrial && !this.handedOver) {
+      this.bleManager.endScaleTrial();
+    }
   }
 
   public async close() {
@@ -218,286 +519,466 @@ export class BluetoothDeviceChooserPopoverComponent
     );
   }
 
+  /** The button: selecting a device alone never searches, connects or disconnects. */
   public async connect() {
-    if (this.deviceSelection !== '') {
-      let choosenDevice;
-      for (const device of this.foundDevices) {
-        if (device.id === this.deviceSelection) {
-          choosenDevice = device;
-          break;
-        }
-      }
-      if (choosenDevice) {
-        await this.uiAlert.showLoadingSpinner();
-        if (this.bluetoothTypeSearch === BluetoothTypes.SCALE) {
-          await this.connectScale(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.PRESSURE) {
-          await this.connectPressure(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.TEMPERATURE) {
-          await this.connectTemperature(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.TDS) {
-          await this.connectRefractometer(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.MACHINE) {
-          /**
-           * After thats not the normal routine, jump out here and return the choosen mac.
-           */
-          this.modalController.dismiss(
-            {
-              dismissed: true,
-              device: choosenDevice,
-            },
-            undefined,
-            BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-          );
-          await this.uiAlert.hideLoadingSpinner();
-          return;
-        }
-        await this.uiAlert.hideLoadingSpinner();
-      }
+    const selection = this.deviceSelection();
+    if (this.bluetoothTypeSearch() === BluetoothTypes.MACHINE) {
+      await this.chooseMachine(selection);
+      return;
     }
+    const device = this.picked(selection);
+    if (device && !this.connectDisabled()) {
+      await this.connectPicked(device, undefined);
+    }
+  }
+
+  /** The machine is handed back to the caller, which connects it itself. */
+  private async chooseMachine(selection: string) {
+    const choosenDevice = this.foundDevices().find(
+      (_device) => _device.id === selection,
+    );
+    if (!choosenDevice) {
+      await this.close();
+      return;
+    }
+    await this.uiAlert.showLoadingSpinner();
     this.modalController.dismiss(
       {
         dismissed: true,
+        device: choosenDevice,
       },
+      undefined,
+      BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
+    );
+    await this.uiAlert.hideLoadingSpinner();
+  }
+
+  public async retry() {
+    const problem = this.problem();
+    if (problem) {
+      await this.connectPicked(
+        { ...problem.device, found: false },
+        problem.previous,
+      );
+    }
+  }
+
+  public async reconnectPrevious() {
+    const previous = this.problem()?.previous;
+    const kind = this.kind();
+    // The device in use is never searched again: connected, it no longer advertises.
+    if (
+      previous &&
+      kind !== undefined &&
+      previous.id !== activeId(this.settings(), kind)
+    ) {
+      this.deviceSelection.set(previous.id);
+      await this.connectPicked({ ...previous, found: false }, undefined);
+    }
+  }
+
+  public cancel() {
+    this.stopAttempt();
+    this.busy.set(undefined);
+    this.problem.set(undefined);
+  }
+
+  private picked(id: string): PickedDevice | undefined {
+    const found = this.foundDevices().find((device) => device.id === id);
+    const known = this.knownDevices().find((row) => row.id === id);
+    if (id === '' || (!found && !known)) {
+      return undefined;
+    }
+    const name = found?.name || '';
+    return {
+      id,
+      type: found?.type ?? known?.type ?? '',
+      name,
+      title: known?.title || name || found?.type || '',
+      found: !!found,
+    };
+  }
+
+  private pickedActive(): PickedDevice | undefined {
+    const active = this.activeRow();
+    return active
+      ? {
+          id: active.id,
+          type: active.type,
+          name: '',
+          title: active.title,
+          found: false,
+        }
+      : undefined;
+  }
+
+  private setBusy(step: ChooserStep, title: string) {
+    this.busy.set({ step, title });
+    this.announce(STEP_KEYS[step], { name: title });
+  }
+
+  private showProblem(
+    reason: ConnectProblem,
+    device: PickedDevice,
+    previous?: PickedDevice,
+  ) {
+    this.busy.set(undefined);
+    this.problem.set({ reason, device, previous });
+    this.announce(PROBLEM_KEYS[reason], { name: device.title });
+    // The message first, so that a screen reader reads it before the buttons; Tab goes on to "Try again".
+    afterNextRender(() => focusWhenShown(this.problemText()?.nativeElement), {
+      injector: this.injector,
+    });
+  }
+
+  /** Ends the search or connecting of the current pick; nothing is connected after it. */
+  private stopAttempt() {
+    this.attempt++;
+    this.current = undefined;
+    this.endPickedSearch?.();
+    if (this.connectingId) {
+      void this.bleManager.disconnectById(this.connectingId);
+      this.connectingId = undefined;
+    }
+  }
+
+  /**
+   * A known device is connected only after a scan found it again: connecting
+   * without a scan before failed on many phones. Switching disconnects the
+   * device in use first, the app never holds two of a kind.
+   * `previous` is a device an earlier switch already disconnected.
+   */
+  private async connectPicked(
+    device: PickedDevice,
+    previous: PickedDevice | undefined,
+  ) {
+    const kind = this.kind();
+    if (kind === undefined) {
+      return;
+    }
+    this.stopAttempt();
+    const attempt = this.attempt;
+    const stale = () => attempt !== this.attempt;
+    this.current = { device, previous };
+    this.problem.set(undefined);
+    this.destroySearchSubscription();
+
+    let hit: FoundDevice | undefined = device.found ? device : undefined;
+    if (!hit) {
+      if (this.deviceState.startConnectionRunning()) {
+        this.setBusy('waiting-start', device.title);
+        await this.deviceState.startConnectionDone();
+        if (stale()) {
+          return;
+        }
+      }
+      const hint = await this.checkPermissions(false);
+      if (stale()) {
+        return;
+      }
+      if (hint) {
+        this.showProblem(
+          hint === PERMISSION_MISSING ? 'permission' : 'bluetooth-off',
+          device,
+          previous,
+        );
+        return;
+      }
+      this.setBusy('searching', device.title);
+      const result = await this.searchPicked(kind, device.id);
+      if (stale()) {
+        return;
+      }
+      if (typeof result === 'string') {
+        this.showProblem(result, device, previous);
+        return;
+      }
+      hit = result;
+    }
+
+    this.setBusy('connecting', device.title);
+    if (this.platform.is('android')) {
+      await sleep(ANDROID_SCAN_SETTLE_MS);
+      if (stale()) {
+        return;
+      }
+    }
+    const oldId = this.replacedId(kind);
+    const switched =
+      oldId !== '' && !sameDevice({ kind, id: oldId }, { kind, id: hit.id });
+    if (kind === BluetoothTypes.SCALE) {
+      // The one scale the app holds: wanting the new one ends the reconnecting of any other.
+      this.bleManager.useScale(hit.id, true);
+      this.scaleTrial = true;
+      await this.leaveOtherScale(oldId, hit.id);
+      if (stale()) {
+        return;
+      }
+    }
+    if (switched) {
+      const old = this.pickedActive();
+      // Forgetting first ends the reconnecting of the old device; a scale with a role keeps it until the new one connected.
+      const forgotten =
+        this.keepsRoles(kind) ||
+        (await storedOrReported(this.uiAlert, () =>
+          this.settingsCommands.change(forgottenDevice(kind)),
+        ));
+      if (stale()) {
+        return;
+      }
+      if (!forgotten) {
+        this.showProblem('failed', device, previous);
+        return;
+      }
+      // From here on the old device is left; a pause or failure offers it again.
+      previous = old;
+      this.current = { device, previous };
+      await this.disconnectInUse(kind, oldId);
+      if (stale()) {
+        return;
+      }
+    }
+
+    this.connectingId = hit.id;
+    const connection = await this.bleManager.connectPickedDevice(
+      kind,
+      hit.type,
+      hit.id,
+      PICKED_CONNECT_MS,
+    );
+    if (stale()) {
+      return;
+    }
+    this.connectingId = undefined;
+    if (connection !== 'connected') {
+      this.showProblem(
+        connection === 'timeout' ? 'timeout' : 'failed',
+        device,
+        previous,
+      );
+      return;
+    }
+    this.current = undefined;
+    if (this.addScale()) {
+      await this.handOverAdded(kind, hit, device.title);
+      return;
+    }
+    await this.storeConnected(kind, hit, oldId);
+    if (kind === BluetoothTypes.SCALE) {
+      this.bleManager.useScale(hit.id);
+      this.handedOver = true;
+    }
+    this.busy.set(undefined);
+    await this.close();
+  }
+
+  /**
+   * A scale connected besides the one replaced (two scales, or while adding)
+   * is disconnected quietly: the app holds one scale. It keeps its role.
+   */
+  private async leaveOtherScale(oldId: string, newId: string) {
+    const connected = this.bleManager.getScale();
+    const id = connected?.device_id ?? '';
+    const kind = BluetoothTypes.SCALE;
+    if (
+      id !== '' &&
+      !sameDevice({ kind, id }, { kind, id: newId }) &&
+      (oldId === '' || !sameDevice({ kind, id }, { kind, id: oldId }))
+    ) {
+      await this.bleManager.disconnect(id, false);
+    }
+  }
+
+  /** Stores only the known device and hands the scale back for its role. */
+  private async handOverAdded(
+    kind: KnownDeviceKind,
+    hit: FoundDevice,
+    title: string,
+  ) {
+    await this.storeConnected(kind, hit, '', {});
+    this.handedOver = true;
+    this.busy.set(undefined);
+    const added: AddedScale = { id: hit.id, type: hit.type, title };
+    await this.modalController.dismiss(
+      { dismissed: true, added },
       undefined,
       BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
     );
   }
 
-  private async connectScale(_choosenDevice) {
-    const scale = _choosenDevice;
+  /** A device without a device object may still be connecting natively; disconnecting by id ends that. */
+  private async disconnectInUse(kind: KnownDeviceKind, id: string) {
+    const bt = this.bleManager;
+    const inUse: Record<
+      KnownDeviceKind,
+      [unknown, (id: string, toast: boolean) => Promise<boolean>]
+    > = {
+      [BluetoothTypes.SCALE]: [bt.getScale(), (i, t) => bt.disconnect(i, t)],
+      [BluetoothTypes.PRESSURE]: [
+        bt.getPressureDevice(),
+        (i, t) => bt.disconnectPressureDevice(i, t),
+      ],
+      [BluetoothTypes.TEMPERATURE]: [
+        bt.getTemperatureDevice(),
+        (i, t) => bt.disconnectTemperatureDevice(i, t),
+      ],
+      [BluetoothTypes.TDS]: [
+        bt.getRefractometerDevice(),
+        (i, t) => bt.disconnectRefractometerDevice(i, t),
+      ],
+    };
+    const [connected, disconnect] = inUse[kind];
+    // Of two scales the connected one may be the other scale.
+    const scaleId = (connected as { device_id?: string } | null)?.device_id;
+    const other =
+      kind === BluetoothTypes.SCALE &&
+      !!scaleId &&
+      !sameDevice({ kind, id: scaleId }, { kind, id });
+    if (connected && !other) {
+      await disconnect(id, false);
+    } else {
+      await bt.disconnectById(id);
+    }
+  }
 
-    if (scale) {
-      try {
-        await this.uiAlert.showLoadingSpinner();
-        // We don't need to retry for iOS, because we just did scan before.
-
-        // NEVER!!! Await here, else the bluetooth logic will get broken.
-        await new Promise(async (resolve) => {
-          this.bleManager.autoConnectScale(
-            scale.type,
-            scale.id,
-            false,
-            () => {
-              resolve(undefined);
-            },
-            () => {
-              resolve(undefined);
-            },
-          );
+  /**
+   * Waits for the picked device in the search of its kind. Resolves with the
+   * device, the problem, or undefined when the pick was stopped.
+   */
+  private searchPicked(
+    kind: KnownDeviceKind,
+    id: string,
+  ): Promise<FoundDevice | ConnectProblem | undefined> {
+    return new Promise((resolve) => {
+      let restarted = false;
+      let done = false;
+      let search: Subscription | undefined;
+      const finish = (result: FoundDevice | ConnectProblem | undefined) => {
+        if (done) {
+          return;
+        }
+        done = true;
+        clearTimeout(timer);
+        this.endPickedSearch = undefined;
+        // Stops the native scan while this search still owns it.
+        search?.unsubscribe();
+        resolve(result);
+      };
+      const next = (event: PickedSearchEvent, device?: FoundDevice) => {
+        const step = afterPickedSearch(event, restarted);
+        if (step === 'restart') {
+          restarted = true;
+          start();
+        } else {
+          finish(step === 'found' ? device : step);
+        }
+      };
+      const start = () => {
+        search = this.bleManager.scanForDevicesAndReport(kind).subscribe({
+          next: (found: FoundDevice) => {
+            if (sameDevice({ kind, id: found.id }, { kind, id })) {
+              next('found', found);
+            }
+          },
+          error: () => next('displaced'),
+          complete: () => next('ended'),
         });
-      } catch (ex) {}
-      await this.uiAlert.hideLoadingSpinner();
-      this.settings.scale_id = scale.id;
-      this.settings.scale_type = scale.type;
+        if (done) {
+          search.unsubscribe();
+        }
+      };
+      const timer = setTimeout(() => next('timeout'), PICKED_SEARCH_MS);
+      this.endPickedSearch = () => finish(undefined);
+      start();
+    });
+  }
 
-      this.uiAnalytics.trackEvent(
-        BLUETOOTH_TRACKING.TITLE,
-        BLUETOOTH_TRACKING.ACTIONS.SCALE_CONNECTED,
-        scale.type,
-      );
-
-      if (
-        scale.type === ScaleType.DIFLUIDMICROBALANCE ||
-        scale.type === ScaleType.DIFLUIDMICROBALANCETI
-      ) {
-        //If there are multiple commands, and also to reset the sclae, the difluid have issues with this, therefore set delay to 300ms
-        this.settings.bluetooth_command_delay = 300;
-      } else if (scale.type === ScaleType.FELICITA) {
-        this.settings.bluetooth_command_delay = 100;
-      }
-
+  /**
+   * Only a device that connected is stored; when that fails it stays
+   * connected and the user is told. A scale with a role hands it to the new
+   * one (`oldId` replaced); `patch` overrides what is stored as in use.
+   */
+  private async storeConnected(
+    kind: KnownDeviceKind,
+    device: FoundDevice,
+    oldId: string,
+    patch?: SettingsPatch,
+  ) {
+    this.uiAnalytics.trackEvent(
+      BLUETOOTH_TRACKING.TITLE,
+      CONNECTED_TRACKING[kind],
+      device.type,
+    );
+    if (kind === BluetoothTypes.SCALE) {
       this.uiAnalytics.trackEvent(
         SETTINGS_TRACKING.TITLE,
         SETTINGS_TRACKING.ACTIONS.SCALE.CATEGORY,
-        scale.type,
-      );
-
-      await this.saveSettings();
-
-      if (scale.type === ScaleType.SKALE || scale.type === ScaleType.DECENT) {
-        // Just skale and decent has an LED.
-        let skipLoop = 0;
-        for (let i = 0; i < 5; i++) {
-          await sleep(1000);
-          const connectedScale = this.bleManager.getScale();
-          if (connectedScale !== null && connectedScale !== undefined) {
-            skipLoop = 1;
-            try {
-              connectedScale.setLed(true, true);
-            } catch (ex) {}
-          }
-          if (skipLoop === 1) {
-            break;
-          }
-        }
-      }
-    } else {
-      this.uiAlert.showMessage(
-        'SCALE.CONNECTION_NOT_ESTABLISHED',
-        undefined,
-        undefined,
-        true,
+        device.type,
       );
     }
-  }
-
-  private async connectPressure(_choosenDevice) {
-    const pressureDevice = _choosenDevice;
-    if (pressureDevice) {
-      await this.uiAlert.showLoadingSpinner();
-      try {
-        // We don't need to retry for iOS, because we just did scan before.
-
-        await new Promise(async (resolve) => {
-          this.bleManager.autoConnectPressureDevice(
-            pressureDevice.type,
-            pressureDevice.id,
-            false,
-            () => {
-              resolve(undefined);
-            },
-            () => {
-              resolve(undefined);
-            },
-          );
-        });
-        // NEVER!!! Await here, else the bluetooth logic will get broken.
-      } catch (ex) {}
-      await this.uiAlert.hideLoadingSpinner();
-
-      this.settings.pressure_id = pressureDevice.id;
-      this.settings.pressure_type = pressureDevice.type;
-      this.uiAnalytics.trackEvent(
-        BLUETOOTH_TRACKING.TITLE,
-        BLUETOOTH_TRACKING.ACTIONS.PRESSURE_CONNECTED,
-        pressureDevice.type,
-      );
-      //this.uiAnalytics.trackEvent(SETTINGS_TRACKING.TITLE, SETTINGS_TRACKING.ACTIONS.SCALE.CATEGORY,scale.type);
-
-      await this.saveSettings();
-    } else {
-      this.uiAlert.showMessage(
-        'PRESSURE.CONNECTION_NOT_ESTABLISHED',
-        undefined,
-        undefined,
-        true,
-      );
-    }
-  }
-
-  private async connectTemperature(_choosenDevice) {
-    const temperatureDevice = _choosenDevice;
-    if (temperatureDevice) {
-      try {
-        await this.uiAlert.showLoadingSpinner();
-        // We don't need to retry for iOS, because we just did scan before.
-
-        // NEVER!!! Await here, else the bluetooth logic will get broken.
-        await new Promise(async (resolve) => {
-          this.bleManager.autoConnectTemperatureDevice(
-            temperatureDevice.type,
-            temperatureDevice.id,
-            false,
-            () => {
-              resolve(undefined);
-            },
-            () => {
-              resolve(undefined);
-            },
-          );
-        });
-      } catch (ex) {}
-      await this.uiAlert.hideLoadingSpinner();
-      this.settings.temperature_id = temperatureDevice.id;
-      this.settings.temperature_type = temperatureDevice.type;
-      this.uiAnalytics.trackEvent(
-        BLUETOOTH_TRACKING.TITLE,
-        BLUETOOTH_TRACKING.ACTIONS.TEMPERATURE_CONNECTED,
-        temperatureDevice.type,
-      );
-      //this.uiAnalytics.trackEvent(SETTINGS_TRACKING.TITLE, SETTINGS_TRACKING.ACTIONS.SCALE.CATEGORY,scale.type);
-
-      await this.saveSettings();
-    } else {
-      this.uiAlert.showMessage(
-        'TEMPERATURE.CONNECTION_NOT_ESTABLISHED',
-        undefined,
-        undefined,
-        true,
-      );
-    }
-  }
-
-  private async connectRefractometer(_choosenDevice) {
-    const refractometerDevice = _choosenDevice;
-    if (refractometerDevice) {
-      try {
-        await this.uiAlert.showLoadingSpinner();
-        // We don't need to retry for iOS, because we just did scan before.
-
-        // NEVER!!! Await here, else the bluetooth logic will get broken.
-        await new Promise(async (resolve) => {
-          this.bleManager.autoConnectRefractometerDevice(
-            refractometerDevice.type,
-            refractometerDevice.id,
-            false,
-            () => {
-              resolve(undefined);
-            },
-            () => {
-              resolve(undefined);
-            },
-          );
-        });
-      } catch (ex) {}
-      await this.uiAlert.hideLoadingSpinner();
-      this.settings.refractometer_id = refractometerDevice.id;
-      this.settings.refractometer_type = refractometerDevice.type;
-      this.uiAnalytics.trackEvent(
-        BLUETOOTH_TRACKING.TITLE,
-        BLUETOOTH_TRACKING.ACTIONS.REFRACTOMETER_CONNECTED,
-        refractometerDevice.type,
-      );
-      //this.uiAnalytics.trackEvent(SETTINGS_TRACKING.TITLE, SETTINGS_TRACKING.ACTIONS.SCALE.CATEGORY,scale.type);
-
-      await this.saveSettings();
-
+    await storedOrReported(this.uiAlert, () =>
+      this.settingsCommands.connected(
+        patch ?? this.connectedPatch(kind, device, oldId),
+        {
+          kind,
+          type: device.type,
+          id: device.id,
+          name: device.name ?? '',
+          platform: phonePlatform(this.platform),
+        },
+        Math.floor(Date.now() / 1000),
+      ),
+    );
+    if (kind === BluetoothTypes.TDS) {
       await this.enableTdsParameter();
-    } else {
-      this.uiAlert.showMessage(
-        'REFRACTOMETER.CONNECTION_NOT_ESTABLISHED',
-        undefined,
-        undefined,
-        true,
-      );
+    } else if (
+      (device.type as ScaleType) === ScaleType.SKALE ||
+      (device.type as ScaleType) === ScaleType.DECENT
+    ) {
+      await this.blinkLed();
     }
   }
 
-  private async enableTdsParameter() {
-    await this.uiAlert.showLoadingSpinner();
-    try {
-      if (this.settings.manage_parameters.tds === false) {
-        this.settings.manage_parameters.tds = true;
-        await this.saveSettings();
-      }
-
-      const preps: Array<Preparation> =
-        this.uiPreparationStorage.getAllEntries();
-      if (preps.length > 0) {
-        for (const prep of preps) {
-          if (prep.manage_parameters.tds === false) {
-            prep.manage_parameters.tds = true;
-            await this.uiPreparationStorage.update(prep);
-          }
-        }
-      }
-    } catch (ex) {}
-
-    await this.uiAlert.hideLoadingSpinner();
+  /** A scale with a role hands it to the new one; anything else becomes the device in use. */
+  private connectedPatch(
+    kind: KnownDeviceKind,
+    device: FoundDevice,
+    oldId: string,
+  ): SettingsPatch {
+    const handedOver =
+      this.keepsRoles(kind) && oldId !== ''
+        ? replacedScalePatch(this.settings(), oldId, device.id, device.type)
+        : undefined;
+    return handedOver ?? inUsePatch(kind, device);
   }
 
-  public async saveSettings() {
-    await this.uiSettingsStorage.saveSettings(this.settings);
+  /** Only the Skale and the Decent scale have an LED. */
+  private async blinkLed() {
+    for (let i = 0; i < 5; i++) {
+      await sleep(1000);
+      const connectedScale = this.bleManager.getScale();
+      if (connectedScale !== null && connectedScale !== undefined) {
+        try {
+          connectedScale.setLed(true, true);
+        } catch {
+          // The LED is a hint only.
+        }
+        break;
+      }
+    }
+  }
+
+  /** Each write that fails is reported; the device stays connected. */
+  private async enableTdsParameter() {
+    if (this.settings().manage_parameters.tds === false) {
+      await storedOrReported(this.uiAlert, () =>
+        this.settingsCommands.change({ manage_parameters: { tds: true } }),
+      );
+    }
+    await storedOrReported(this.uiAlert, () =>
+      this.uiAlert.withLoadingSpinner(() =>
+        this.preparationCommands.showTdsEverywhere(),
+      ),
+    );
   }
 }

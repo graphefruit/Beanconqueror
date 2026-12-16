@@ -1,7 +1,11 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { showTab } from './support/beans';
+import { brewCardHead, brewCards, brewUuidOf } from './support/brew-list';
+import { tabKey } from './support/keyboard';
 import { seedDatabase } from './support/seed';
+import { statisticScreen } from './support/statistics';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
 
@@ -57,17 +61,17 @@ function visible(locator: Locator): Locator {
   return locator.filter({ visible: true });
 }
 
-function escape(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** "Available, 6 in total" or "Available, 2 of 6 shown", any numbers. */
-function countedTab(t: Texts, labelKey: string): RegExp {
-  const words = (key: string) =>
-    escape(t(key, { total: '#', shown: '#' })).replace(/#/g, '\\d+');
-  return new RegExp(
-    `^${escape(t(labelKey))}, (${words('A11Y.COUNT_TOTAL')}|${words('A11Y.COUNT_SHOWN')})$`,
-  );
+/**
+ * Opens the brew form from the brew list: while the router brings the home
+ * tabs back, the dashboard is still on its way out and offers the same button.
+ */
+async function addBrew(page: Page, t: Texts): Promise<void> {
+  const list = page.getByRole('main').filter({
+    has: page.getByRole('heading', { level: 1, name: t('NAV_BREWS') }),
+  });
+  const add = visible(list.getByRole('button', { name: t('ADD_BREW') }));
+  await expect(add).toHaveCount(1);
+  await add.click();
 }
 
 /** The modal on show, whose content is slotted into its dialog. */
@@ -82,6 +86,26 @@ async function expectTabs(tabList: Locator, names: string[]): Promise<void> {
   for (const [index, name] of names.entries()) {
     await expect(tabs.nth(index)).toHaveAccessibleName(name);
   }
+}
+
+/**
+ * The selected tab of `screen` names its one panel, which holds the list
+ * below the tabs but not the tabs themselves.
+ */
+async function expectPanelOfSelectedTab(screen: Locator): Promise<void> {
+  const tab = visible(screen.getByRole('tab', { selected: true }));
+  await expect(tab).toHaveCount(1);
+  const name = /^- tab "(.+)"/.exec(await tab.ariaSnapshot())?.[1];
+  expect(name).toBeTruthy();
+  const panel = visible(screen.getByRole('tabpanel'));
+  await expect(panel).toHaveCount(1);
+  await expect(panel).toHaveAccessibleName(name!);
+  await expect(panel.getByRole('list')).toHaveCount(1);
+  await expect(panel.getByRole('tab')).toHaveCount(0);
+}
+
+interface AngularDevHooks {
+  getComponent(element: Element): unknown;
 }
 
 function tabBar(page: Page): Locator {
@@ -113,8 +137,35 @@ async function swipeBackAndCancel(page: Page, farthest: number): Promise<void> {
   await cdp.detach();
 }
 
-// The barista mode keeps the screen on; the browser refuses that without a tap.
-test.use({ allowedConsoleErrors: [/Wake Lock permission request denied/] });
+/** Opens the chooser of the brew form `field` and waits for its `title`. */
+async function openChooser(
+  page: Page,
+  t: Texts,
+  field: string,
+  title: string,
+): Promise<Locator> {
+  await visible(page.locator('ion-select').filter({ hasText: t(field) }))
+    .first()
+    .click();
+  const chooser = openModal(page).last();
+  await expect(
+    chooser.getByRole('heading', { level: 1, name: t(title) }),
+  ).toBeVisible();
+  return chooser;
+}
+
+/** Closes `chooser` with Escape. */
+async function closeChooser(
+  page: Page,
+  t: Texts,
+  chooser: Locator,
+  title: string,
+): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(
+    chooser.getByRole('heading', { level: 1, name: t(title) }),
+  ).toBeHidden();
+}
 
 for (const language of ['en', 'de'] as const) {
   test.describe(language, () => {
@@ -125,52 +176,8 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
 
-      for (const [tab, label] of [
-        ['NAV_BEANS', 'PAGE_BEANS_LIST_OBTAINABLE'],
-        ['NAV_BREWS', 'CURRENT'],
-      ]) {
-        await tabBar(page)
-          .getByRole('tab', { name: t(tab) })
-          .click();
-        const tabs = visible(page.getByRole('main').getByRole('tab'));
-        await expect(tabs.first()).toHaveAccessibleName(countedTab(t, label));
-        for (const each of await tabs.all()) {
-          await expect(each).not.toHaveAccessibleName(/[(/)]/);
-        }
-      }
-
-      await show(page, '/home/profile/settings');
-      const settings = page.locator('settings');
-      const general = settings.getByRole('tab', {
-        name: t('PAGE_SETTINGS_TAB_GENERAL'),
-      });
-      const scale = settings.getByRole('tab', {
-        name: t('PAGE_SETTINGS_TAB_BLUETOOTH_SCALE'),
-      });
-      await expect(
-        settings.getByRole('tabpanel', {
-          name: t('PAGE_SETTINGS_TAB_GENERAL'),
-        }),
-      ).toBeVisible();
-
-      // Ionic: arrow keys move focus, Enter selects.
-      await general.focus();
-      await page.keyboard.press('ArrowRight');
-      await expect(scale).toBeFocused();
-      await expect(general).toHaveAttribute('aria-selected', 'true');
-      await page.keyboard.press('Enter');
-      await expect(scale).toHaveAttribute('aria-selected', 'true');
-      await expect(settings.getByRole('tabpanel')).toHaveCount(1);
-      await expect(settings.getByRole('tabpanel')).toHaveAccessibleName(
-        t('PAGE_SETTINGS_TAB_BLUETOOTH_SCALE'),
-      );
-      // The selected tab points to its panel.
-      expect(
-        await scale.evaluate(
-          (tab) => tab.ariaControlsElements?.[0]?.getAttribute('role') ?? null,
-        ),
-      ).toBe('tabpanel');
-
+      // The bean and brew lists have no segments any more: their archive is
+      // a filter (V5 T3, V5-11 b).
       await show(page, '/roasting-section/roasting-machine');
       await expect(
         page
@@ -179,26 +186,85 @@ for (const language of ['en', 'de'] as const) {
       ).toBeVisible();
 
       await show(page, '/home/brews');
-      await visible(page.getByRole('button', { name: t('ADD_BREW') })).click();
-      for (const [field, title] of [
-        ['BREW_DATA_MILL', 'CHOOSE_MILL'],
-        ['BREW_DATA_PREPARATION_METHOD', 'CHOOSE_PREPARATION'],
-      ]) {
-        await visible(page.locator('ion-select').filter({ hasText: t(field) }))
-          .first()
-          .click();
-        const chooser = openModal(page).last();
-        await expect(
-          chooser.getByRole('heading', { level: 1, name: t(title) }),
-        ).toBeVisible();
-        await expect(
-          chooser.getByRole('tabpanel', { name: t('CURRENT') }),
-        ).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(
-          chooser.getByRole('heading', { level: 1, name: t(title) }),
-        ).toBeHidden();
+      await addBrew(page, t);
+      // The grinder chooser has no tabs any more (X29): archived grinders show
+      // only when chosen already. The method chooser keeps them.
+      const mills = await openChooser(page, t, 'BREW_DATA_MILL', 'CHOOSE_MILL');
+      await expect(mills.getByRole('tablist')).toHaveCount(0);
+      await closeChooser(page, t, mills, 'CHOOSE_MILL');
+      const methods = await openChooser(
+        page,
+        t,
+        'BREW_DATA_PREPARATION_METHOD',
+        'CHOOSE_PREPARATION',
+      );
+      await expect(
+        methods.getByRole('tabpanel', { name: t('CURRENT') }),
+      ).toBeVisible();
+      await closeChooser(page, t, methods, 'CHOOSE_PREPARATION');
+    });
+
+    test('the lists below segments are the panel of the selected tab', async ({
+      page,
+    }) => {
+      await start(page, language);
+      for (const [route, screen] of [
+        // The bean, brew, grinder, method and water pages show their archive
+        // without segments.
+        ['/home/profile/graph', 'app-graph'],
+        ['/roasting-section/dashboard', 'app-green-beans'],
+      ] as const) {
+        await show(page, route);
+        await expectPanelOfSelectedTab(page.locator(screen));
       }
+
+      await show(page, '/home/brews');
+      await addBrew(page, t);
+      await visible(
+        page
+          .locator('ion-select')
+          .filter({ hasText: t('BREW_DATA_BEAN_TYPE') }),
+      )
+        .first()
+        .click();
+      const beans = openModal(page).last();
+      await expect(
+        beans.getByRole('heading', { level: 1, name: t('CHOOSE_BEAN') }),
+      ).toBeVisible();
+      await expectPanelOfSelectedTab(beans);
+      await page.keyboard.press('Escape');
+      await expect(
+        beans.getByRole('heading', { level: 1, name: t('CHOOSE_BEAN') }),
+      ).toBeHidden();
+
+      // The chooser of a reference graph is offered only with a connected
+      // device or a recorded graph: opened through Angular's development
+      // hooks.
+      const graph = openModal(page).last().locator('brew-brewing-graph');
+      await expect(graph).toBeAttached();
+      await graph.evaluate((element) => {
+        const ng = (window as unknown as { ng: AngularDevHooks }).ng;
+        const component = ng.getComponent(element) as {
+          chooseGraphToSetAsReference(): Promise<void>;
+        };
+        void component.chooseGraphToSetAsReference();
+      });
+      const reference = openModal(page).last();
+      await expect(
+        reference.getByRole('heading', {
+          level: 1,
+          name: t('CHOOSE_REFERENCE_GRAPH'),
+        }),
+      ).toBeVisible();
+      await expect(
+        reference.getByRole('tab', { name: t('GRAPHS'), selected: true }),
+      ).toBeVisible();
+      await expectPanelOfSelectedTab(reference);
+      await showTab(reference.getByRole('tab', { name: t('BREWS_ACTIVE') }));
+      await expect(
+        reference.getByRole('tabpanel', { name: t('BREWS_ACTIVE') }),
+      ).toBeVisible();
+      await expectPanelOfSelectedTab(reference);
     });
 
     test('the tab bars name and select their tabs and are reachable by keyboard', async ({
@@ -247,14 +313,17 @@ for (const language of ['en', 'de'] as const) {
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('NAV_SETTINGS')) });
+        .getByRole('button', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       await expect(
-        page.getByRole('heading', { level: 1, name: t('NAV_SETTINGS') }),
+        page.getByRole('heading', {
+          level: 1,
+          name: t('SETTINGS_GROUP.GENERAL'),
+        }),
       ).toBeFocused();
 
-      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press(tabKey(page, true));
       await expect(
         visible(page.getByRole('button', { name: t('BACK'), exact: true })),
       ).toBeFocused();
@@ -265,19 +334,24 @@ for (const language of ['en', 'de'] as const) {
 
     test('focus stays where it was when a swipe back is let go of early', async ({
       page,
+      browserName,
     }) => {
+      test.skip(
+        browserName !== 'chromium',
+        'Drags the finger through Chromium.',
+      );
       await start(page, language);
       await tabBar(page)
         .getByRole('tab', { name: t('NAV_PROFILE') })
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('NAV_SETTINGS')) });
+        .getByRole('button', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       const title = page.getByRole('heading', {
         level: 1,
-        name: t('NAV_SETTINGS'),
+        name: t('SETTINGS_GROUP.GENERAL'),
       });
       await expect(title).toBeFocused();
 
@@ -301,12 +375,12 @@ for (const language of ['en', 'de'] as const) {
         'ION-ITEM',
       );
 
-      await expect(page).toHaveURL(/\/settings$/);
+      await expect(page).toHaveURL(/\/settings\/allgemein$/);
       await expect(page.locator('app-profile')).toBeHidden();
       await expect(title).toBeFocused();
     });
 
-    test('focus goes back to the control that opened a dialog, or to the title once it is gone', async ({
+    test('focus goes back to the control that opened a dialog, or to the entry at its place once it is gone', async ({
       page,
     }) => {
       await start(page, language);
@@ -314,12 +388,12 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('tab', { name: t('NAV_BREWS') })
         .click();
       await expect(page).toHaveURL(/\/home\/brews$/);
-      const options = page
-        .locator('brew')
-        .getByRole('button', {
-          name: startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
-        })
-        .first();
+      // "…" of the first card, which is opened for it.
+      const first = brewCards(page).first();
+      await brewCardHead(first).click();
+      const options = first.getByRole('button', {
+        name: startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
+      });
       await options.focus();
       await page.keyboard.press('Enter');
       await expect(visible(page.getByRole('dialog'))).toHaveCount(1);
@@ -332,7 +406,7 @@ for (const language of ['en', 'de'] as const) {
       await options.blur();
       await options.dispatchEvent('click');
       await page
-        .getByRole('button', { name: t('DELETE'), exact: true })
+        .getByRole('menuitem', { name: t('DELETE'), exact: true })
         .dispatchEvent('click');
       await page
         .getByRole('alertdialog')
@@ -341,18 +415,79 @@ for (const language of ['en', 'de'] as const) {
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
       await expect(options).toBeFocused();
 
+      // Once it is gone with its brew, the brew at its place takes the focus.
+      const next = await brewUuidOf(brewCards(page).nth(1));
       await options.click();
       await page
-        .getByRole('button', { name: t('DELETE'), exact: true })
+        .getByRole('menuitem', { name: t('DELETE'), exact: true })
         .click();
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: t('YES'), exact: true })
         .click();
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
-      await expect(
-        page.getByRole('heading', { level: 1, name: t('NAV_BREWS') }),
-      ).toBeFocused();
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            document.activeElement
+              ?.closest('app-brew-card')
+              ?.getAttribute('data-brew'),
+          ),
+        )
+        .toBe(next);
+    });
+
+    test('focus stays where it is after a dialog the app opened without a tap', async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await start(page, language);
+      await tabBar(page)
+        .getByRole('tab', { name: t('NAV_BREWS') })
+        .click();
+      await expect(page).toHaveURL(/\/home\/brews$/);
+      // "…" of the first card, which is opened for it.
+      const first = brewCards(page).first();
+      await brewCardHead(first).click();
+      const options = first.getByRole('button', {
+        name: startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
+      });
+      // The control was used a while ago; the screen reader has moved on.
+      await options.focus();
+      await options.blur();
+      await page.clock.fastForward(5000);
+
+      // E.g. a wait or a Bluetooth message, which nothing on screen opened.
+      await page.evaluate(async () => {
+        const alert = document.createElement('ion-alert') as HTMLElement & {
+          header: string;
+          buttons: string[];
+          present(): Promise<void>;
+        };
+        alert.header = 'Scale';
+        alert.buttons = ['OK'];
+        document.querySelector('ion-app')?.append(alert);
+        await alert.present();
+        document.addEventListener(
+          'ionAlertDidDismiss',
+          () =>
+            setTimeout(() => {
+              document.body.dataset['focusAfterDialog'] =
+                document.activeElement?.tagName ?? '';
+            }),
+          { capture: true, once: true },
+        );
+      });
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'OK', exact: true })
+        .dispatchEvent('click');
+
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-focus-after-dialog',
+        'BODY',
+      );
+      await expect(options).not.toBeFocused();
     });
 
     test('dialogs are modal and named after their title or the entry', async ({
@@ -363,15 +498,23 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('tab', { name: t('NAV_BEANS') })
         .click();
       await expect(page).toHaveURL(/\/home\/beans$/);
+      // "…" is at the end of an opened card; its sheet is named by the bean.
+      await visible(page.getByRole('listitem'))
+        .first()
+        .getByRole('button')
+        .first()
+        .click();
+      const prefix = t('A11Y.OPTIONS_FOR', { name: '' });
       const options = page
         .locator('beans')
-        .getByRole('button', {
-          name: startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-        })
+        .getByRole('button', { name: startsWith(prefix) })
         .first();
       const optionsName = (await options.getAttribute('aria-label')) ?? '';
       await options.click();
-      const sheet = page.getByRole('dialog', { name: optionsName });
+      const sheet = page.getByRole('dialog', {
+        name: optionsName.slice(prefix.length),
+        exact: true,
+      });
       await expect(sheet).toBeVisible();
       await expect(sheet).toHaveAttribute('aria-modal', 'true');
       // The content is slotted into the dialog: it is found from the host.
@@ -396,68 +539,49 @@ for (const language of ['en', 'de'] as const) {
       ).toBeVisible();
     });
 
-    test('the buttons of a list entry name the entry', async ({ page }) => {
-      // Beans of the same name are told apart by what their cards show.
-      await start(page, language, (data) => {
-        const [first, second] = data.BEANS.filter((bean) => !bean.finished);
-        second.name = first.name;
-        second.roaster = first.roaster;
-      });
-      const optionsFor = startsWith(t('A11Y.OPTIONS_FOR', { name: '' }));
-      const brewOptions = startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' }));
-      // Scoped to the screen: the one left may still be on show for a moment.
-      for (const [route, screen, name] of [
-        ['/home/dashboard', 'dashboard', brewOptions],
-        ['/home/brews', 'brew', brewOptions],
-        ['/home/beans', 'beans', optionsFor],
-        ['/home/profile/preparations', 'preparation', optionsFor],
-        ['/home/profile/mills', 'mill', optionsFor],
-        ['/home/profile/water', 'app-water', optionsFor],
-        ['/home/profile/graph', 'app-graph', optionsFor],
-      ] as const) {
-        await show(page, route);
-        const buttons = visible(
-          page.locator(screen).getByRole('button', { name }),
-        );
-        await expect(buttons.first()).toBeVisible();
-        const names = await buttons.evaluateAll((all) =>
-          all.map((each) => each.getAttribute('aria-label')),
-        );
-        expect(names.length, route).toBeGreaterThan(1);
-        expect(new Set(names).size, `names on ${route}`).toBe(names.length);
-      }
-    });
-
     test('the statistics work by keyboard', async ({ page }) => {
       await start(page, language);
       await show(page, '/home/profile/statistic');
-      const statistic = page.locator('statistic');
-      const brews = statistic.getByRole('tab', {
-        name: t('STATISTIC_TAB_BREWS'),
-        exact: true,
+      const brews = statisticScreen(page, 'overview').getByRole('button', {
+        name: startsWith(`${t('STATISTIC_TAB_BREWS')} `),
       });
       await brews.focus();
       await page.keyboard.press('Enter');
-      await expect(brews).toHaveAttribute('aria-selected', 'true');
+      const shown = statisticScreen(page, 'page');
       await expect(
-        statistic.getByRole('tabpanel', { name: t('STATISTIC_TAB_BREWS') }),
+        shown.getByRole('heading', {
+          level: 1,
+          name: t('STATISTIC_TAB_BREWS'),
+        }),
       ).toBeVisible();
-      // A chart is drawn once it is wider than an empty canvas.
-      await expect
-        .poll(() =>
-          statistic
-            .locator('canvas')
-            .first()
-            .evaluate((canvas: HTMLCanvasElement) => canvas.width),
-        )
-        .toBeGreaterThan(300);
 
-      const thisMonth = statistic.getByRole('tab', {
-        name: t('STATISTIC_RANGE_THIS_MONTH'),
+      // The period: a row that opens a sheet; the arrow keys only move the focus.
+      const period = shown.getByRole('button', {
+        name: startsWith(t('STATISTIC_RANGE')),
       });
-      await thisMonth.focus();
+      await period.focus();
       await page.keyboard.press('Enter');
-      await expect(thisMonth).toHaveAttribute('aria-selected', 'true');
+      const periods = statisticScreen(page, 'period sheet').getByRole(
+        'radiogroup',
+        {
+          name: t('STATISTIC_RANGE'),
+        },
+      );
+      const allTime = periods.getByRole('radio', {
+        name: startsWith(t('STATISTIC_RANGE_ALL_TIME')),
+      });
+      await expect(allTime).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      const thisMonth = periods.getByRole('radio', {
+        name: startsWith(t('STATISTIC_RANGE_THIS_MONTH')),
+      });
+      await expect(thisMonth).toBeFocused();
+      await expect(thisMonth).toHaveAttribute('aria-checked', 'false');
+      await page.keyboard.press(' ');
+      await expect(periods).toHaveCount(0);
+      await expect(period).toHaveAccessibleName(
+        new RegExp(t('STATISTIC_RANGE_THIS_MONTH')),
+      );
     });
   });
 }

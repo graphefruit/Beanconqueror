@@ -1,154 +1,69 @@
 <ion-header>
-  <app-header [title]="(multiple ? 'CHOOSE_BEANS' : 'CHOOSE_BEAN') | translate">
+  <app-header [title]="(multiple() ? 'CHOOSE_BEANS' : 'CHOOSE_BEAN') | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
     <app-header-button header-slot="end" icon="beanconqueror-add" [ariaLabel]="'ADD_BEAN' | translate" (clicked)="add()" />
   </app-header>
+  <div class="list-head">
+    <ion-segment (ionChange)="segmentChanged()" [(ngModel)]='segment'>
+      <ion-segment-button value='open'>
+        <ion-label>{{ "CURRENT" | translate }}
+        </ion-label>
+      </ion-segment-button>
+      @if (settings.freeze_coffee_beans && beanCount().frozen) {
+        <ion-segment-button value='frozen'>
+          <ion-label>{{ "FROZEN_BEANS" | translate }}
+          </ion-label>
+        </ion-segment-button>
+      }
+      @if (showFinished() === true && beanCount().archive > 0) {
+        <ion-segment-button value='archive'>
+          <ion-label>{{ "TAB_ARCHIVE" | translate }}
+          </ion-label>
+        </ion-segment-button>
+      }
+    </ion-segment>
+    <ng-container [ngTemplateOutlet]="beanSearchToolbar" />
+  </div>
 </ion-header>
-<ion-content #beanContent>
-
-  <ion-segment (ionChange)="segmentChanged()" [(ngModel)]='bean_segment'>
-    <ion-segment-button value='open'>
-      <ion-label>{{ "CURRENT" | translate }}
-      </ion-label>
-    </ion-segment-button>
-    @if (settings.freeze_coffee_beans && frozenBeansLength) {
-      <ion-segment-button value='frozen'>
-        <ion-label>{{ "FROZEN_BEANS" | translate }}
-        </ion-label>
-      </ion-segment-button>
-    }
-    @if (showFinished===true && finishedBeansLength > 0) {
-      <ion-segment-button value='archive'>
-        <ion-label>{{ "TAB_ARCHIVE" | translate }}
-        </ion-label>
-      </ion-segment-button>
-    }
-  </ion-segment>
-
-
-    @switch (bean_segment) {
-      @case ('open') {
-        <ion-radio-group [(ngModel)]='radioSelection'>
-        <ion-card>
-          <ng-container [ngTemplateOutlet]="beanSearchToolbar" />
-          @if (openBeans.length > 0) {
-            <ag-virtual-scroll #openScroll [items]='openBeans' [height]="'100vh'" [min-row-height]="60">
-              @for (bean of openScroll.items; track bean.config.uuid) {
-                <ion-item lines='none' tappable>
-                  @if (multiple) {
-                    <ion-checkbox justify='start' label-placement='end'
-                                  [(ngModel)]='multipleSelection[bean.config.uuid]'>
-                      <ng-container [ngTemplateOutlet]="beanInformationCard"
-                                    [ngTemplateOutletContext]="{bean:bean}" />
-                    </ion-checkbox>
-                  } @else {
-                    <ion-radio justify='start' label-placement='end' value='{{bean.config.uuid}}'>
-                      <ng-container [ngTemplateOutlet]="beanInformationCard"
-                                    [ngTemplateOutletContext]="{bean:bean}" />
-                    </ion-radio>
-                  }
-                  <ng-container [ngTemplateOutlet]="beanThumbnailCard"
-                                [ngTemplateOutletContext]="{bean:bean}" />
-                </ion-item>
-              }
-            </ag-virtual-scroll>
-
-          } @else {
-            <div class='ion-padding ion-text-center'>
-              <div>
-                <ion-icon aria-hidden="true" color='inactive' name='beanconqueror-beans' size='large' />
-              </div>
-              <div class='text-color-inactive ion-margin-top'>
-                {{ "PAGE_BEANS_LIST_YOU_GOT_NO_FRESH_BEANS" | translate }}
-              </div>
-            </div>
-          }
-        </ion-card>
-        </ion-radio-group>
+<ion-content>
+  <ion-radio-group [(ngModel)]='radioSelection'>
+    <app-virtual-list class="card" [items]="shownRows()" [itemKey]="rowKey" [estimateSize]="60" [clearOfAddButton]="false">
+      @if (shownRows().length === 0) {
+        <div class='ion-padding ion-text-center'>
+          <div>
+            <ion-icon aria-hidden="true" color='inactive' name='beanconqueror-beans' size='large' />
+          </div>
+          <div class='text-color-inactive ion-margin-top'>
+            @switch (segment()) {
+              @case ('open') { {{ "PAGE_BEANS_LIST_YOU_GOT_NO_FRESH_BEANS" | translate }} }
+              @case ('frozen') { {{ "PAGE_BEANS_LIST_YOU_GOT_NO_FROZEN_BEANS" | translate }} }
+              @case ('archive') { {{ "PAGE_BEANS_LIST_YOU_GOT_NO_FINISHED_BEANS" | translate }} }
+            }
+          </div>
+        </div>
       }
-      @case ('frozen') {
-        <ion-radio-group [(ngModel)]='radioSelection'>
-        <ion-card>
-          <ng-container [ngTemplateOutlet]="beanSearchToolbar" />
-          @if (frozenBeans.length > 0) {
-            <ag-virtual-scroll #frozenScroll [items]='frozenBeans' [height]="'100vh'" [min-row-height]="60">
-              @for (bean of frozenScroll.items; track bean.config.uuid) {
-                <ion-item lines='none' tappable>
-                  @if (multiple) {
-                    <ion-checkbox justify='start' label-placement='end'
-                                  [(ngModel)]='multipleSelection[bean.config.uuid]'
-                                  slot='start'>
-                      <ng-container [ngTemplateOutlet]="beanInformationCard"
-                                    [ngTemplateOutletContext]="{bean:bean}" />
-                    </ion-checkbox>
-                  } @else {
-                    <ion-radio justify='start' label-placement='end' value='{{bean.config.uuid}}'>
-                      <ng-container [ngTemplateOutlet]="beanInformationCard"
-                                    [ngTemplateOutletContext]="{bean:bean}" />
-                    </ion-radio>
-                  }
-                  <ng-container [ngTemplateOutlet]="beanThumbnailCard"
-                                [ngTemplateOutletContext]="{bean:bean}" />
-                </ion-item>
-              }
-            </ag-virtual-scroll>
+      <ng-template [appVirtualRow]="shownRows()" let-row>
+        <ion-item lines='none' tappable>
+          @if (multiple()) {
+            <ion-checkbox justify='start' label-placement='end'
+                          [(ngModel)]='multipleSelection[row.bean.config.uuid]'>
+              <ng-container [ngTemplateOutlet]="beanInformationCard"
+                            [ngTemplateOutletContext]="{row:row}" />
+            </ion-checkbox>
           } @else {
-            <div class='ion-padding ion-text-center'>
-              <div>
-                <ion-icon aria-hidden="true" color='inactive' name='beanconqueror-beans' size='large' />
-              </div>
-              <div class='text-color-inactive ion-margin-top'>
-                {{ "PAGE_BEANS_LIST_YOU_GOT_NO_FROZEN_BEANS" | translate }}
-              </div>
-            </div>
+            <ion-radio justify='start' label-placement='end' value='{{row.bean.config.uuid}}'>
+              <ng-container [ngTemplateOutlet]="beanInformationCard"
+                            [ngTemplateOutletContext]="{row:row}" />
+            </ion-radio>
           }
-        </ion-card>
-        </ion-radio-group>
-      }
-      @case ('archive') {
-        <ion-radio-group [(ngModel)]='radioSelection'>
-        <ion-card>
-          <ng-container [ngTemplateOutlet]="beanSearchToolbar" />
-          @if (finishedBeans.length > 0) {
-            <ag-virtual-scroll #archivedScroll [items]='finishedBeans' [height]="'100vh'" [min-row-height]="60">
-              @for (bean of archivedScroll.items; track bean.config.uuid) {
-                <ion-item lines='none' tappable>
-                  @if (multiple) {
-
-                    <ion-checkbox justify='start' label-placement='end'
-                                  [(ngModel)]='multipleSelection[bean.config.uuid]'
-                                  slot='start'>
-                      <ng-container [ngTemplateOutlet]="beanInformationCard"
-                                    [ngTemplateOutletContext]="{bean:bean}" />
-                    </ion-checkbox>
-                  } @else {
-                    <ion-radio justify='start' label-placement='end' value='{{bean.config.uuid}}'>
-                      <ng-container [ngTemplateOutlet]="beanInformationCard"
-                                    [ngTemplateOutletContext]="{bean:bean}" />
-                    </ion-radio>
-                  }
-                  <ng-container [ngTemplateOutlet]="beanThumbnailCard"
-                                [ngTemplateOutletContext]="{bean:bean}" />
-                </ion-item>
-              }
-            </ag-virtual-scroll>
-          } @else {
-            <div class='ion-padding ion-text-center'>
-              <div>
-                <ion-icon aria-hidden="true" color='inactive' name='beanconqueror-beans' size='large' />
-              </div>
-              <div class='text-color-inactive ion-margin-top'>
-                {{ "PAGE_BEANS_LIST_YOU_GOT_NO_FINISHED_BEANS" | translate }}
-              </div>
-            </div>
-          }
-        </ion-card>
-        </ion-radio-group>
-      }
-    }
-
+          <ng-container [ngTemplateOutlet]="beanThumbnailCard"
+                        [ngTemplateOutletContext]="{bean:row.bean}" />
+        </ion-item>
+      </ng-template>
+    </app-virtual-list>
+  </ion-radio-group>
 </ion-content>
-<ion-footer #footerContent class='ion-no-border'>
+<ion-footer class='ion-no-border'>
   <ion-row>
     <ion-col size='6'>
       <ion-button (click)='dismiss()' color='accent' expand='block' fill='outline'
@@ -163,7 +78,8 @@
 
   </ion-row>
 </ion-footer>
-<ng-template #beanInformationCard let-bean='bean'>
+<ng-template #beanInformationCard let-row='row'>
+  @let bean = row.bean;
   <div class="choice-label no-overflow-ellipsis">
     @if (bean.frozenId) {
       @if (bean?.frozenDate && bean?.unfrozenDate) {
@@ -198,25 +114,21 @@
   @if (bean?.roastingDate) {
     <p>{{ "BEAN_DATA_ROASTING_DATE" | translate }}
       : {{ bean.roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)] }}&nbsp;
-      ({{ bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.BEAN_AGE_IN_DAYS }}
-      @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.BEAN_AGE_IN_DAYS) === 1) {
-        <span>{{ "DAY" | translate }}</span>
-      } @else {
-        <span>{{ "DAYS" | translate }}</span>
-      })
+      @let age = bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.BEAN_AGE_IN_DAYS;
+      ({{ "BEAN_AGE.DAYS" | pluralKey: age | translate: { count: age } }})
     </p>
   }
   @if (bean?.roaster) {
     <p>{{ "BEAN_DATA_ROASTER" | translate }}: {{ bean.roaster }}</p>
   }
-  @if (bean && !isBeanRoastUnknown(bean)) {
+  @if (row.roastKnown) {
     <p>{{ "BEAN_DATA_ROASTING_TYPE" | translate }}
       : {{ "BEAN_ROASTING_TYPE_" + bean.bean_roasting_type | translate }}</p>
   }
   @if (bean?.weight > 0) {
     <p>
       {{ "BEANS_AMOUNT_USED" | translate }}:&nbsp;<span
-      [innerHTML]="'BEAN_WEIGHT_ALREADY_USED' | translate: {gramUsed: getUsedWeightCount(bean) | number : '.0-2', gramTotal: $safeNavigationMigration(bean?.weight), leftOver: $safeNavigationMigration(bean?.weight) - getUsedWeightCount(bean)| number : '.0-2'}"
+      [innerHTML]="'BEAN_WEIGHT_ALREADY_USED' | translate: {gramUsed: row.usedGrams | number : '.0-2', gramTotal: $safeNavigationMigration(bean?.weight), leftOver: $safeNavigationMigration(bean?.weight) - row.usedGrams | number : '.0-2'}"
       style='margin: 0;padding: 0;display: inline;'></span>
     </p>
   }
@@ -237,8 +149,8 @@
     <ion-searchbar [searchName]="'A11Y.SEARCH_BEANS' | translate" (ionChange)='research()' (ionInput)='research()' [(ngModel)]='uiSearchText'
                    class='ion-no-padding ion-no-margin' debounce='750' placeholder="{{'SEARCH' | translate}}"
                    search-icon='beanconqueror-detail' showCancelButton='never' />
-    <ion-button (click)="showFilter()" [attr.aria-label]="(uiIsFilterActive ? 'A11Y.FILTER_BEANS_ACTIVE' : 'A11Y.FILTER_BEANS') | translate" fill='clear' size='small' tappable>
-      @if (uiIsFilterActive) {
+    <ion-button (click)="showFilter()" [attr.aria-label]="(isFilterActive() ? 'A11Y.FILTER_BEANS_ACTIVE' : 'A11Y.FILTER_BEANS') | translate" fill='clear' size='small' tappable>
+      @if (isFilterActive()) {
         <ion-icon aria-hidden="true" name='beanconqueror-filter-active'
                   slot='icon-only' />
       } @else {
@@ -246,8 +158,8 @@
                   slot='icon-only' />
       }
     </ion-button>
-    <ion-button class="margin-right-5" (click)="showSort()" [attr.aria-label]="(uiIsSortActive ? 'A11Y.SORT_BEANS_ACTIVE' : 'A11Y.SORT_BEANS') | translate" fill="clear" size="small" tappable>
-      @if (uiIsSortActive) {
+    <ion-button class="margin-right-5" (click)="showSort()" [attr.aria-label]="(isSortActive() ? 'A11Y.SORT_BEANS_ACTIVE' : 'A11Y.SORT_BEANS') | translate" fill="clear" size="small" tappable>
+      @if (isSortActive()) {
         <ion-icon aria-hidden="true" name="beanconqueror-sort-active"
                   slot="icon-only" />
       } @else {

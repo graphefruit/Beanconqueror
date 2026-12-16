@@ -1,9 +1,10 @@
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithFirstBrew } from './support/first-brew';
+import { startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
-  openImportSheet,
+  openBeanMenuSheet,
   waitForAnimations,
 } from './support/layout';
 
@@ -15,9 +16,8 @@ import {
 test('home keeps the phone layout instead of the tablet column', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await startWithSkippedFirstRun(page);
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
   await waitForAnimations(page);
 
   const layout = await measureLayout(page);
@@ -29,9 +29,8 @@ test('home keeps the phone layout instead of the tablet column', async ({
 });
 
 test('a sheet spans the whole width', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
-  await openImportSheet(page);
+  await startWithFirstBrew(page);
+  await openBeanMenuSheet(page);
 
   const panel = await measureSheet(page);
   expect(panel.left).toBeLessThan(1);

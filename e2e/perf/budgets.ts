@@ -31,6 +31,15 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * built, so `visible` in the `PERF` line is not the time of the deletion alone. The water has
  * 1,801 / 3,875 / 7,814 brews, which are saved once without it. While the sort by last use went
  * through all brews for both beans of every comparison, one run took 3,150 / 5,448 / 9,372 ms.
+ *
+ * `brewListScroll` and `brewListScrollLongestFrame` are from scrolling 300 screen heights from the
+ * top, four to five values per budget from two runs (2026-12-03, machine 14 to 28 % busy).
+ * `brewListScrollLongestFrame` follows the rule above. `brewListScroll` is the time per screen
+ * height: the maximum plus 30 %, rounded up to whole milliseconds, as the 50 ms minimum does not
+ * fit a value this small; that would be 26 and 30 ms for 15,000 and 30,000 brews (one value of
+ * 22.5 ms at 28 % busy), so they keep the 24 ms set from scrolling to the end (2026-11-23), which
+ * every value stayed within. Before, the test scrolled to the end of the list: 24.5 / 52.2 /
+ * 108.2 s and longest frames up to 224 ms, as more frames give the longest one more chances.
  */
 export interface Budget {
   /** Navigation start until the home screen shows the brew count. */
@@ -39,7 +48,7 @@ export interface Budget {
   startInteractive: number;
   /** Brews tab until the newest brew is shown and the main thread is quiet. */
   brewListOpen: number;
-  /** Scrolling the current brews to the oldest one, three screens per frame. */
+  /** Scrolling the current brews 300 screen heights, three per frame: time per screen height. */
   brewListScroll: number;
   brewListScrollLongestFrame: number;
   /** Search in the brew list until the list shows the matches, after the field's debounce. */
@@ -64,13 +73,20 @@ export interface Budget {
    * once without the water.
    */
   waterDeleteWithBrews: number;
-  /** Profile > Statistics until the general numbers are shown and the main thread is quiet. */
+  /** Profile > Statistics until the overview counts the brews and the main thread is quiet. */
   statisticsOpen: number;
-  /**
-   * The "Brews" segment until all of its charts are painted, nothing paints on them any more and
-   * the main thread is quiet, after the delay before drawing.
-   */
+  /** The page Brews of the statistics until its charts show and the main thread is quiet. */
   statisticsBrewCharts: number;
+  /**
+   * "As a table" of the brews per day over all time (summed up per month) until the table shows
+   * and the main thread is quiet. Provisional until the first runs on an idle machine.
+   */
+  statisticsDayTable: number;
+  /**
+   * The page Beans of the statistics until its charts show, and again after choosing the
+   * available beans. Provisional until the first runs on an idle machine.
+   */
+  statisticsBeanCharts: number;
   /**
    * Settings > Export, from the tap until the app hands the ZIP to the browser, without the delay
    * before the download.
@@ -88,10 +104,8 @@ export interface Budget {
  * before it is compared with its budget, so a budget and its reserve cover the app's work only.
  */
 export const FIXED_DELAYS = {
-  /** `debounce="750"` of the brew list's search field (src/app/brew/brew.page.html). */
-  search: 750,
-  /** `setTimeout(…, 250)` in `StatisticPage.loadBrewCharts()`. */
-  statisticsBrewCharts: 250,
+  /** The search field of the brew list (`app-list-head`) filters on every input, without a debounce. */
+  search: 0,
   /** `setTimeout(…, 250)` in `UIFileHelper.exportFileInBrowser()`. */
   export: 250,
 } as const satisfies Partial<Record<keyof Budget, number>>;
@@ -101,8 +115,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     startVisible: 3_900, // 2,438 / 2,926
     startInteractive: 4_000, // 2,541 / 3,044
     brewListOpen: 510, // 376 / 389
-    brewListScroll: 31_000, // 20,853 / 23,169
-    brewListScrollLongestFrame: 200, // 112 / 145
+    brewListScroll: 24, // 17.8 / 18.1
+    brewListScrollLongestFrame: 190, // 124 / 132
     search: 170, // 90 / 112
     beanListOpen: 640, // 414 / 488
     beanListOpenByLastUse: 540, // 399 / 414
@@ -111,6 +125,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     waterDeleteWithBrews: 700, // 508 / 533
     statisticsOpen: 140, // 74 / 81
     statisticsBrewCharts: 330, // 228 / 250
+    statisticsDayTable: 200, // provisional
+    statisticsBeanCharts: 330, // provisional
     export: 1_000, // 748 / 763
     import: 2_000, // 1,138 / 1,515
   },
@@ -118,8 +134,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     startVisible: 3_900, // 2,752 / 2,904
     startInteractive: 4_000, // 2,855 / 3,011
     brewListOpen: 810, // 555 / 622
-    brewListScroll: 69_000, // 47,632 / 52,320
-    brewListScrollLongestFrame: 300, // 179 / 224
+    brewListScroll: 24, // 19.0 / 20.0
+    brewListScrollLongestFrame: 210, // 146 / 156
     search: 200, // 118 / 146
     beanListOpen: 640, // 414 / 432
     beanListOpenByLastUse: 540, // 403 / 411
@@ -128,6 +144,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     waterDeleteWithBrews: 1_100, // 766 / 789
     statisticsOpen: 160, // 85 / 101
     statisticsBrewCharts: 450, // 320 / 340
+    statisticsDayTable: 250, // provisional
+    statisticsBeanCharts: 450, // provisional
     export: 1_900, // 1,364 / 1,395
     import: 3_600, // 1,892 / 2,716 (once; otherwise at most 2,028)
   },
@@ -135,8 +153,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     startVisible: 3_900, // 1,998 / 2,007
     startInteractive: 4_000, // 2,116 / 2,129
     brewListOpen: 810, // 272 / 306
-    brewListScroll: 126_000, // 87,800 / 96,607
-    brewListScrollLongestFrame: 300, // 168 / 210
+    brewListScroll: 24, // 19.2 / 22.5
+    brewListScrollLongestFrame: 220, // 123 / 167
     search: 200, // 111 / 116
     beanListOpen: 680, // 459 / 519
     beanListOpenByLastUse: 550, // 406 / 418
@@ -145,7 +163,104 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     waterDeleteWithBrews: 1_700, // 1,254 / 1,265
     statisticsOpen: 210, // 112 / 154
     statisticsBrewCharts: 710, // 531 / 541
+    statisticsDayTable: 300, // provisional
+    statisticsBeanCharts: 710, // provisional
     export: 2_300, // 1,588 / 1,760
     import: 5_300, // 3,420 / 4,009
+  },
+};
+
+/**
+ * Upper limits for the live graph while a brew runs (e2e/perf/live-graph.perf.ts), per 30 s window
+ * at 4x CPU throttling, in milliseconds.
+ *
+ * From three runs of each test on an Apple M2 Max (2026-11-29), machine 7 % busy for the brew
+ * form and 7 to 8 % for the maximized graph, so all three count for each view (`BUSY_LIMIT`). The
+ * comments give the maximum of the early (0–30 s) and the late window (30–60 s, 300 values per
+ * line), which are each checked. Each budget is that maximum plus 30 %, but at least plus 50 ms,
+ * rounded up to 10 ms, as for `BUDGETS`; `p95Frame` is the maximum plus 30 % rounded up to whole
+ * milliseconds, as the 50 ms minimum does not fit a value this small (it would allow 14 fps).
+ * No run had a long task. Earlier runs at 25 % busy had up to 658 ms of long tasks in the
+ * maximized late window, tasks of 50 to 53 ms just over the 50 ms at which a task counts as long,
+ * so that sum jumps on a machine that is not idle.
+ *
+ * The maximized test starts its windows only after the graph is maximized, so both windows show
+ * the maximized graph; the brew runs from before. Its late window used to cost more than the early
+ * one (p95 frames of 42 to 49 ms against 24 to 31 ms): the brew form's graph went on drawing
+ * underneath, and the simulation threw pressure and temperature across the whole axis every
+ * 100 ms, so the software rasterizer of headless Chromium filled ever more zigzag lines. Since the
+ * form's graph pauses while maximized and the simulation wanders like a real reading, the
+ * maximized budgets come from three runs of the production build on the same machine
+ * (2026-12-07, machine 11 to 19 % busy): p95 frames 18 ms in both windows, no long task; before,
+ * in a run at 27 % busy, 27 / 45 ms and 712 ms of long tasks in the late window.
+ */
+export interface LiveGraphBudget {
+  /** 95th percentile of the frame intervals. */
+  p95Frame: number;
+  longestFrame: number;
+  /** Sum of the long tasks in the window. */
+  longTasksTotal: number;
+  /** Longest time the graph showed old values; the simulation sends a value every 100 ms. */
+  longestPaintGap: number;
+}
+
+export const LIVE_GRAPH_BUDGETS: Record<'form' | 'maximized', LiveGraphBudget> =
+  {
+    form: {
+      p95Frame: 25, // 19
+      longestFrame: 90, // 34
+      longTasksTotal: 50, // 0
+      longestPaintGap: 170, // 119
+    },
+    maximized: {
+      p95Frame: 24, // 18
+      longestFrame: 90, // 33
+      longTasksTotal: 50, // 0
+      longestPaintGap: 170, // 117
+    },
+  };
+
+export type ShotTier = 10_000 | 30_000;
+
+/**
+ * Upper limits in milliseconds for the barista mode (`baristamode.perf.ts`, 1,000 brews next to
+ * the shots), by the same rule as above, from three runs on the same Apple M2 Max (2026-11-29,
+ * machine 6 to 21 % busy) after the shot list and the statistics moved to the shot store. The
+ * comments give median / maximum. The charts are measured without the 150 ms before they are
+ * drawn.
+ *
+ * Before the move, on the same machine (two runs with 10,000 shots, three with 30,000), the shot
+ * list opened in 155 / 158 and 187 / 189 ms; it now builds the shot store first, which a visit of
+ * the statistics would otherwise have done. The statistics opened in 381 / 385 and 462 / 464 ms;
+ * the charts of all time took 2,312 / 2,444 and 5,094 / 5,362 ms, with a longest task of up to
+ * 4,347 ms, because every shot was formatted once per bucket and program.
+ */
+export interface ShotBudget {
+  /** Navigation start until the home screen is interactive, with the shots stored. */
+  shotStart: number;
+  /** Shot list until the first card is shown and the main thread is quiet. */
+  shotListOpen: number;
+  /** Statistics until the count of all shots is shown and the main thread is quiet. */
+  shotStatisticsOpen: number;
+  /** From opening the statistics until the charts of the day are drawn. */
+  shotDailyCharts: number;
+  /** From the tap on week, month or all time until their charts are drawn. */
+  shotWindowCharts: number;
+}
+
+export const SHOT_BUDGETS: Record<ShotTier, ShotBudget> = {
+  10_000: {
+    shotStart: 2_000, // 1,394 / 1,472
+    shotListOpen: 340, // 258 / 260
+    shotStatisticsOpen: 620, // 451 / 473
+    shotDailyCharts: 1_800, // 1,343 / 1,369
+    shotWindowCharts: 1_400, // 1,046 / 1,064
+  },
+  30_000: {
+    shotStart: 2_100, // 1,443 / 1,545
+    shotListOpen: 700, // 498 / 538
+    shotStatisticsOpen: 970, // 675 / 740
+    shotDailyCharts: 2_200, // 1,566 / 1,640
+    shotWindowCharts: 1_500, // 1,045 / 1,079
   },
 };

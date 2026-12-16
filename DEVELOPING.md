@@ -59,41 +59,102 @@ pnpm test
 pnpm test:coverage # as in CI; the HTML report lands in coverage/
 ```
 
-`pnpm test:coverage` fails when a file of new code has less than 80 % of its statements or lines
-covered, or when no unit test loads it. New code is listed in `NEW_CODE` at the top of
-`src/karma.conf.js`, and every new code structure must be added there in the commit that creates
-it: a new folder as `'src/services/<feature>/**'`, a new file in a folder that is not listed with
-its own path. Spec files, `__tests__` folders and files without code of their own (only types,
-re-exports or an `export default` value without functions) are skipped.
-An entry that matches no file fails as well, so rename or remove entries together with their
-folders. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage-of-new-code).
+`pnpm test:coverage` fails when a TypeScript file under `src/` has less than 80 % of its statements
+or lines covered, or when no unit test loads it. New files need no list entry. Only the old code in
+`tools/coverage-old-code.json` is exempt, and that list may only shrink: an entry that reaches 80 %
+or no longer exists fails the run until it is removed, and `pnpm check:ratchets` fails a new entry.
+Spec files, `__tests__` folders and files without code of their own (only types, re-exports or an
+`export default` value without functions) are skipped. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage).
+
+Unit tests run zoneless (the TestBed default), as the app does. Do not add
+`provideZoneChangeDetection()` to a spec. Render with `await fixture.whenStable()` instead of
+`fixture.detectChanges()`, so a value that changes without a signal or `markForCheck` fails in the
+test, as it would in the app.
+
+In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
+Its entries are keyed by file content, but code instrumented for coverage contains the file path:
+another worktree with the same file would report coverage under its own path, and new code would
+show as "not loaded". A patch of `@angular/build` in `patches/` adds the path to the key of
+instrumented code, and `pnpm test:coverage` first checks that the patch works
+(`tools/tests/coverage-cache-key.test.mjs`). When `@angular/build` is updated, carry the patch over
+with `pnpm patch`, or drop it once Angular keys instrumented code by path itself.
 
 Run the linter. It also runs in CI. Existing errors are recorded in `eslint-suppressions.json`,
 so only new errors fail. If you fix existing errors, shrink the file and commit it:
 
 ```shell
 pnpm lint
-pnpm exec eslint "src/**/*.ts" "src/**/*.html" --prune-suppressions
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --prune-suppressions
 ```
 
-Do not regenerate the file with `--suppress-all` to hide new errors.
+Do not regenerate the file with `--suppress-all` to hide new errors. Suppressions may only shrink;
+freezing happens only in the separate commit of a newly enabled rule:
+
+```shell
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <rule id>
+```
+
+`pnpm lint` also runs `pnpm lint:clones`: jscpd fails on any block of 60 tokens or more that occurs
+twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
+function both use; add a new folder of new code to the script.
+
+`pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
+`origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
+report the rule as an error yet.
+
+Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
+fails a component with `ChangeDetectionStrategy.Eager`, and the existing ones are suppressed.
+`pnpm -s count:eager` prints how many are left (the sum of that rule's counts in
+`eslint-suppressions.json`); state the number in every report of a migration step. It falls
+only when a migrated component's suppression is pruned.
 
 `pnpm lint` also runs Stylelint on `src/**/*.scss`: `font`, `font-size` and `line-height` must not use `px`
 (use the `--bq-type-*` tokens, `rem` or `em`); an exception needs a
-`stylelint-disable-next-line … -- <reason>` comment.
+`stylelint-disable-next-line … -- <reason>` comment. Empty stylesheets and empty blocks fail as well
+(drop the file and its `styleUrls` entry instead), and so do selectors that can never match:
+`ion-slides` (gone since Ionic 7) and `.icon-inner` (inside the shadow root of `ion-icon`).
+
+Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
+templates, `px` in `margin`, `padding` and `gap`, the lines of `src/app/app.scss` and the
+`stylelint-disable` comments in SCSS, and fails when a count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
+the file may not raise a value of the commit where the branch left `feature/redesign`.
 
 ### Browser end-to-end tests
 
-Playwright runs user journeys against the real app in an emulated Pixel 7 (Chromium). It starts
-its own dev server on port 4300, so nothing needs to be running beforehand. These run in CI.
-Set `E2E_PORT` to use another port, e.g. to run two worktrees side by side (`E2E_PORT=4310 pnpm e2e`).
+Playwright runs user journeys against the real app in an emulated Pixel 7 (Chromium). The
+accessibility, focus and announcement specs also run in an emulated iPhone 15 (WebKit), as VoiceOver
+reads what Safari exposes. These run in CI.
+
+The tests run against the development build in `www/browser`: build it with `pnpm run build`
+first, and again after changing the app. Playwright serves the build on port 4300
+(`e2e/tools/serve-build.ts`) and stops with a message when there is no build, when it is a
+production build (the tests use Angular's development hooks such as `ng.getComponent`) or when a
+file in `src` changed after it. Set `E2E_PORT` to use another port, e.g. to run two worktrees side
+by side (`E2E_PORT=4310 pnpm e2e`).
 
 ```shell
-pnpm exec playwright install chromium # once
+pnpm exec playwright install chromium webkit # once
+pnpm run build
 pnpm e2e
 pnpm e2e --repeat-each=5              # check a new test for flakiness
 pnpm exec playwright show-report      # inspect traces and screenshots of failures
+pnpm e2e:affected                     # only the specs of the areas changed since feature/redesign
+TZ=UTC pnpm e2e:area @date --project='*-chromium'  # the date specs in UTC, as CI runs them
 ```
+
+`pnpm e2e:affected` compares the branch, including uncommitted and new files, with
+`origin/feature/redesign` and runs the smoke test plus the specs of the changed areas; it passes
+further options on to Playwright. The areas of the specs and of the source folders are listed in
+`e2e/tools/areas.ts`; a changed file outside those folders (shared components, styles,
+translations, test support) runs the full suite. A new spec needs an entry there, which
+`pnpm test:e2e-tools` checks in CI.
+
+CI runs the suite in Berlin time and, in Chromium, the specs tagged `@date` in
+`e2e/tools/areas.ts` in UTC as well; the nightly run covers the full suite in UTC
+(`TZ=UTC pnpm e2e --project='*-chromium'`). Tag a spec `@date` when it reads or shows a date or
+time, a bean's age, a sort by date, the daily statistics or an Excel file. `pnpm test:e2e-tools`
+fails for a spec with a typical date hint (for example `support/local-time.ts` or a
+`DD.MM.YYYY` text) that lacks the tag.
 
 - Import `test`/`expect` from `e2e/fixtures.ts`. Each test starts with empty storage, `en-US`
   locale and no permissions. Page errors, console errors and requests leaving the app fail the
@@ -106,15 +167,43 @@ pnpm exec playwright show-report      # inspect traces and screenshots of failur
 - Toasts and loading messages are announced from a visually hidden live region
   (`.cdk-live-announcer-element`), which holds their text for a while, so `getByText` finds a
   toast's text twice. Use `toast()` from `e2e/support/toast.ts`.
+- Lists render only the rows near the screen (`app-virtual-list`, see `docs/ARCHITECTURE.md`):
+  a row out of sight is not in the page. Find a list by `VIRTUAL_LIST` and scroll it with
+  `scrollToEnd()` from `e2e/support/virtual-list.ts`; the scroller is the `ion-content` around
+  it. Each row is a `listitem` with `aria-setsize` and `aria-posinset` of the whole list.
 - Use synthetic data only; never real user exports. Traces and screenshots are uploaded as CI
   artifacts.
+- In WebKit, Tab passes over buttons and links as in Safari; press `tabKey(page)` from
+  `e2e/support/keyboard.ts` to move focus like a keyboard user.
 - Browser emulation does not replace testing on a real device (BLE, NFC, camera, filesystem).
+
+#### Test API
+
+Roles and accessible names are the interface between the app and its tests: a screen may change
+its markup and styles freely as long as they stay. `pnpm lint` checks `e2e/` with
+`eslint-plugin-playwright` and fails new CSS locators, fixed waits, forced clicks, element handles
+and unawaited Playwright calls; the existing ones are frozen in `eslint-suppressions.json`. A
+locator by tag or class that a test still needs lives in `e2e/support`, next to the screen's other
+helpers, until the screen gives the element a role and name.
+
+`expectScreenContract(page, { heading, items })` from `e2e/support/a11y-contract.ts` checks the
+view on top against the contract every screen keeps, and runs axe on it, which must find nothing:
+
+- exactly one level-1 heading, the screen's name;
+- each entry of a list is a `listitem` of a `list`, with a button "Options for <name>";
+- a chip that does something is a named button reached with Tab (`chipButton`); a chip that only
+  shows information has no role;
+- whatever opens and closes (`aria-expanded`) is a button.
+
+The rules are pure functions in `e2e/support/a11y-contract-rules.ts`, tested by
+`e2e/a11y-contract.check.ts`. Call it in the list test of a new or redesigned screen.
 
 #### Accessibility baseline
 
 `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practices) on the main areas in light
 and dark. Known violations are listed per area and theme in `e2e/accessibility-baseline.json` as
-`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink:
+`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink. Entries are added
+only in the own commit of a newly checked rule, or when a known violation moves (see below):
 
 - A violation not in the baseline fails the test. Fix it rather than adding it.
 - A baseline entry that no longer occurs fails the test as well ("please remove from
@@ -124,7 +213,7 @@ After fixing violations, or when a markup change moves a known violation to a ne
 regenerate the file and review the diff before committing:
 
 ```shell
-A11Y_UPDATE_BASELINE=1 pnpm e2e e2e/accessibility.spec.ts
+A11Y_UPDATE_BASELINE=1 pnpm e2e e2e/accessibility.spec.ts --project=pixel-7-chromium
 git diff e2e/accessibility-baseline.json
 ```
 
@@ -137,6 +226,74 @@ go through `Announcer` (`src/services/a11y/announcer.service.ts`), not through l
 their own. A second live region makes screen readers speak a message twice, and VoiceOver ignores
 live regions outside an open dialog unless they are stacked above it.
 
+Info toasts stay 2 s, or 7 s while VoiceOver or TalkBack is on (`@capacitor/screen-reader`, read
+once at start and kept current through its `stateChange` event by `ScreenReaderState`,
+`src/services/a11y/screen-reader-state.service.ts`; native only). Toasts with a duration of their
+own keep it.
+
+The spoken brew values (text to speech on iOS and Android: weight every
+`text_to_speech_interval_rate` ms, time every `text_to_speech_brew_time_interval` s, brew start and
+end, each with its own switch;
+`src/services/textToSpeech/text-to-speech.service.ts`) take one of three ways:
+
+|                            | Screen reader off                     | Screen reader on                                          |
+| -------------------------- | ------------------------------------- | --------------------------------------------------------- |
+| iOS                        | `@capacitor-community/text-to-speech` | VoiceOver, through `ScreenReader.speak`                   |
+| Android                    | `@capacitor-community/text-to-speech` | TalkBack, from the live region of `Announcer` (assertive) |
+| Browser (web build, tests) | `speechSynthesis`                     | `speechSynthesis` (the state is not known there)          |
+
+- The graph says the weight (needs a scale) and the brew start and end. `brew-brewing` says the
+  time from the brew timer's own ticks (`brewTimeToSay`), also without a scale, so the time said is
+  the one shown and falls on the multiples of the interval. The graph says the weight with one decimal;
+  "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a decimal
+  (`spokenWeightDecimals` in `speech-options.ts`). Before the timer has started, the graph says the
+  scale weight to weigh the beans; the brew start ends this and a reset starts it again.
+  `spokenWeight` writes the decimal separator of the app language (German "18,3"). Settings of
+  "Speak the brew time only" are moved to the switches by `migrateSpeechSettings`.
+- Values never pile up: a weight or time due while the last one is still said replaces the one
+  waiting (`enqueueAnnouncement`), in the native queue and in the live region; other messages are
+  all said, in order.
+- The native plugin gets the app language as a BCP 47 tag (`zh_TW` → `zh-TW`). Without a voice for
+  it (`isLanguageSupported`), it speaks in the system language (`navigator.language`). A failed
+  call is skipped and logged once, without the text or device details. `end()` calls its `stop()`.
+- Rate and pitch keep the scale of the settings sliders, which was the scale of `speechSynthesis`
+  (rate 0.1–10, pitch 0–2). Android takes them as they are. On iOS the plugin maps the rate
+  differently from WebKit (`adjustRate` in its iOS source against `mapSpeechRateToPlatformRate` in
+  WebKit), so `pluginSpeechRate` converts it (`speech-options.ts`) and iOS sounds as before. Pitch
+  is kept within 0.5–2, where both platforms follow it; the settings default of 3 was spoken as 2
+  before, too.
+- Android never calls the screen reader plugin's `speak`, which starts a new TTS engine on every
+  call. TalkBack reads from the app's one live region; `Announcer` drops the same text within
+  `REPEAT_WINDOW_MS` (2 s), so an unchanged weight is heard every 2 s instead of every interval,
+  while a changed weight is announced at once.
+- A screen reader taking over during a brew stops what the app's own voice still has to say.
+- The plugin's Android `stop()` (8.0.2) cleared the pending requests without settling them, so a
+  `speak` cut off by the next one (`QueueStrategy.Flush`) or by `stop()` stayed in the Capacitor
+  bridge until the app restarted. `patches/@capacitor-community__text-to-speech@8.0.2.patch`
+  resolves them, as iOS does (`didCancel`). After a plugin update, check whether the patch is still
+  needed; a changed patch changes the plugin path in `capacitor.settings.gradle` and `ios/App/CapApp-SPM/Package.swift`
+  (`pnpm exec cap sync android` and `… ios`).
+- The plugin binds the system TTS service when Capacitor loads it at app start (`load()` creates
+  `android.speech.tts.TextToSpeech`), for every Android user, also with text to speech off; the
+  plugin cannot start it later. Depending on the device this starts the TTS engine's process.
+  Start time and memory have to be checked on a device.
+
+VoiceOver announcements carry no queue attribute and TalkBack gets them assertive, so a new one
+cuts off what the screen reader is still speaking. That keeps the weight current, but has two
+costs:
+
+- The time and "brew started" go through `speakInFull`, which holds back the weight for
+  `SCREEN_READER_HOLD_MS` (1.5 s) so they are heard in full. At a slow speaking rate they can still
+  be cut off.
+- During a brew, an announcement every 250–1000 ms also cuts off what the screen reader reads while
+  the user navigates (the focused element, the stop button) and messages from `Announcer`. Turning
+  text to speech off ends both.
+
+`ScreenReaderState` reads the state again on every return to the foreground, as `stateChange` can
+get lost while the screen reader is switched in the system settings. Whether announcements are cut
+off or dropped, whether the time is heard in full, and whether the native voice is heard with the
+silent switch on, have to be checked on a device.
+
 #### Native plugins
 
 The app runs as the `web` platform, so Capacitor plugins use their web implementations and
@@ -144,7 +301,7 @@ The app runs as the `web` platform, so Capacitor plugins use their web implement
 sits at the plugin boundary, below all app code; nothing of it is part of the app build.
 
 - Every test attaches a `native-calls` trace to the report: Capacitor plugin calls and reads of
-  Cordova plugin globals (`ble`, `NfcPlugin`, …).
+  Cordova plugin globals (`ble`, `TTS`, …).
 - Mock a Capacitor plugin only when a journey needs it, before `page.goto`, typed against the
   plugin's interface. Throw `NativeError` to simulate cancellation or a denied permission;
   `native.emit()` fires plugin events and `native.activeListeners()` checks listener cleanup.
@@ -163,6 +320,32 @@ sits at the plugin boundary, below all app code; nothing of it is part of the ap
 - Browser tests prove how the app reacts to plugin results. They do not prove real Bluetooth
   devices, native storage/SQLite, file system paths, OS permission dialogs, background timing or
   plugin behavior on Android/iOS; check those on a device for the relevant feature.
+
+#### Device ports
+
+Capacitor plugins mostly need no port: unit tests replace them through a token like
+`THEME_PLUGINS` or `SCAN_PLUGINS`, and E2E tests through the `native` fixture above. Cordova
+plugins are globals, so each gets a port; BLE follows with the brew session. NFC keeps its port
+although its plugin (`@capgo/capacitor-nfc`) is a Capacitor plugin: the adapter holds the rules
+of a reading session that every caller would otherwise repeat.
+
+- `NFC_PORT` (`src/services/ports/nfc-port.ts`) is the app's only way to NFC. Its default,
+  `CapacitorNfcAdapter`, is the only code that calls the plugin. The plugin keeps an event that
+  finds no listener and hands it to the next one, so the adapter keeps its listeners for the
+  lifetime of the app and passes events only to the reading or writing that runs. Failures
+  arrive as a `PortResult`; messages and explanations stay with the caller ("Scan pack", "Code
+  for the tin").
+- Unit tests provide `FakeNfcPort` (`src/test-utils/`, not part of the app build) for
+  `NFC_PORT`. The contract in `src/test-utils/contracts/nfc-port.contract.ts` runs against the
+  fake and against the adapter over a plugin stub, so both answer alike.
+- E2E tests fake `CapacitorNfc` and `CameraPreview` with the `native` fixture and choose the
+  platform by the user agent (`e2e/bean-scan.spec.ts`). Reading real tags, the Android reader
+  mode beside the camera and opening the app from a tag are checked on a device (see
+  [Device tests](#device-tests)).
+- A tag of our `NDEF_DISCOVERED` filter (AndroidManifest) reaches the app also when "Scan pack"
+  is closed or the app was not running: `MainActivity.onNewIntent` turns it into a `VIEW`
+  intent, which the App plugin hands to `appUrlOpen` like any other link. On iOS the system
+  opens the tag's universal link.
 
 ### Synthetic test data
 
@@ -195,12 +378,30 @@ handles missing files. Without `--end-date` the data ends at the current full ho
 The command runs the TypeScript file directly in Node. That needs Node 22.18 or later (23.6 or
 later in the 23 line), such as the Node 24 from `.nvmrc`; older versions cannot load the file.
 
+### Screenshot comparison
+
+A rebuild that must not change how a screen looks is checked with pictures taken before and after
+it (`e2e/screens/*.screens.ts`, `playwright.screens.config.ts`). The pictures depend on the
+machine's fonts and graphics, so they stay outside the repository and outside CI; take both sets
+on the same machine and build type:
+
+```shell
+pnpm run build
+SCREENS_DIR=/tmp/screens pnpm e2e:screens --update-snapshots   # before the change
+SCREENS_DIR=/tmp/screens pnpm e2e:screens                      # after it: fails on any pixel
+```
+
 ### Performance budgets
 
 `pnpm e2e:perf` measures the app with 7,000, 15,000 and 30,000 brews
 (`e2e/perf/large-data.perf.ts`) and fails when a value exceeds its budget in
 `e2e/perf/budgets.ts`; `PERF_TIERS=50000 pnpm e2e:perf` measures other numbers of brews without
-budgets. A run takes several minutes,
+budgets. `e2e/perf/baristamode.perf.ts` measures the barista mode's start, shot list and
+statistics only when `PERF_SHOTS` is set, so a plain run and the nightly run leave it out until
+its budgets are confirmed: `PERF_SHOTS=10000,30000 pnpm e2e:perf` checks 10,000 and 30,000 shots
+against their budgets, other numbers (`PERF_SHOTS=50000`) only measure. Its `PERF` line carries
+`dailyChartsFirstDraw`; below `CHART_DELAY` (150 ms) the charts were drawn before the fixed wait.
+A run takes several minutes,
 so it is not part of `pnpm e2e` or CI; run it before and after changes to storage, lists,
 statistics, start-up or backups.
 
@@ -211,17 +412,32 @@ statistics, start-up or backups.
   installation. All data migrations are marked as applied and the entries carry their change
   info, so the start includes the migration check but no migration. The import writes entries
   that already have their change info as well. The import test goes through Settings > Import with the generated ZIP.
-- Measured: start until the home screen is interactive, opening the brew list and scrolling it to
-  the end (duration, slow frames, longest frame), search in the brew list, opening the bean list
+- Measured: start until the home screen is interactive, opening the brew list and scrolling it
+  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
   (also sorted by last use),
-  deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, export (from the tap until the app hands the ZIP to the
-  browser) and import (from the moment the app gets the file until the success message).
+  deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, the bean page of the statistics (in the period and the available beans) and the table of the brews per day over all time, export (from the tap until the app hands the ZIP to the
+  browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
+- Saving a new and an edited brew (from the tap on Save until the toast and a quiet main thread)
+  is measured with every tier but has no budget yet; its `PERF` lines (`brew save`, `brew edit`)
+  set it once there are runs on an idle machine. `work` of `brew save` leaves out the form's fixed
+  50 ms before it stores.
+- `e2e/perf/transitions.perf.ts` measures transitions between screens with 30,000 brews: from the
+  tap until the next screen is shown and quiet, and the frames in between (longest frame, frames
+  over 50 ms; `recordFrames` in `perf.ts`). Today one case, switching between the tabs after each
+  was built once. No budgets yet; they follow from the first runs on an idle machine.
+- The production build fails when the initial bundle (main script and styles) grows more than
+  20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
+  `angular.json`). Set both again from a new measurement when the bundle shrinks.
+- `e2e/perf/live-graph.perf.ts` measures the live graph while a brew runs, in the brew form and
+  maximized: the browser build simulates a value every 100 ms after the timer starts, and two
+  30 s windows record frame times, long tasks and how long the graph showed old values
+  (`LIVE_GRAPH_BUDGETS`). Run it alone with `pnpm e2e:perf e2e/perf/live-graph.perf.ts`.
 - The brew charts count as drawn when every chart canvas of the segment has been painted on and
   nothing has painted on them for one second: the empty canvases are in the document long before
   their charts. The run records the painting calls on canvases for this (`brewChartsFirstDraw`,
   `brewChartsLastDraw` in the `PERF` line).
-- Fixed waits of the app (the search field's 750 ms debounce, 250 ms before the brew charts and
-  before the export download) are taken off before a value is compared with its budget
+- Fixed waits of the app (the search field's 750 ms debounce and 250 ms before the export
+  download) are taken off before a value is compared with its budget
   (`FIXED_DELAYS` in `budgets.ts`), so budgets and their reserve cover the app's work. The
   `PERF` lines show both, e.g. `settled` and `work` for the search.
 - Times come from the page's own clock: from navigation start, the tap or the file input's
@@ -247,6 +463,35 @@ the same machine before concluding that the change made the app slower. When a c
 app faster, lower the budget. Raise a budget only with a reason in the commit message. `budgets.ts`
 notes the measured values and their spread the budgets are based on.
 
+### Comparing versions
+
+`e2e/perf/key-metrics.perf.ts` measures key figures without budgets, so that versions can be
+compared: the start, the brew form for a new and for an existing brew (from the tap until the form
+is shown and the main thread is quiet) and opening Brews, Beans, Preparation methods, Grinders,
+Water, Statistics, Settings and Profile, with 7,000, 15,000 and 30,000 brews. It is left out of `pnpm e2e:perf` and the nightly run;
+`PERF_KEY=1 pnpm e2e:perf e2e/perf/key-metrics.perf.ts` runs it alone. The same specs run
+against another production build: `PERF_WWW=<worktree>/www` serves that build instead of
+`ng serve` (`e2e/perf/serve-www.mjs`). `scripts/perf-compare.sh` builds each version in its
+own worktree (a git ref gets a detached worktree next to this one) and runs the specs
+against each in turn per round:
+
+```shell
+scripts/perf-compare.sh --repeat 3 --tiers 7000,15000,30000 \
+  release=develop redesign=origin/feature/redesign other=../path/to/worktree
+```
+
+It writes the logs, `perf.jsonl` (each `PERF` line with its label and round) and `summary.tsv`
+(medians) to `test-results/perf-compare/<time>`. Differences to 8.8.2 (`develop`):
+
+- 8.8.2 has Preparation methods and Grinders as tabs and opens Water, Statistics and Settings
+  from the side menu; the redesign opens them from the Profile tab. The time starts with the tap
+  on the tab or entry, so opening the menu or the Profile hub is not part of it. 8.8.2 has no
+  Profile page.
+- The same data set seeds both: 8.8.2 knows the first 15 data migrations, the rest are ignored,
+  and the settings mark the welcome and analytics questions as answered, so no dialog opens.
+- The specs use plain Playwright without the e2e harness, whose checks are written for the
+  relaunch; requests leaving the app are blocked and page errors are printed as `PERF-WARNING`.
+
 ### Measuring on a Pixel 2 XL
 
 Browser throttling only approximates an older phone; the reference device is a Pixel 2 XL.
@@ -267,17 +512,16 @@ Measure the same flows there:
      `adb shell am force-stop com.beanconqueror.app` followed by
      `adb shell am start -W -n com.beanconqueror.app/com.beanconqueror.MainActivity` prints
      `TotalTime`.
-   - Brews tab, then fling to the end of the list.
+   - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
-   - Beans tab; Profile > Statistics, then the Brews segment.
+   - Beans tab; Profile > Statistics, then the page Brews.
    - Settings > Export.
 6. Read the long tasks (red corners in the Main track), the Frames track (dropped frames) and the
    time until the screen is complete. Note app version, data set and values together with the
-   `pnpm e2e:perf` values of the same commit. Search and brew charts on the phone include the
-   app's fixed waits (`FIXED_DELAYS`), so compare them with the totals in the `PERF` lines:
-   `settled` in the `search` line and `brewCharts` in the `statistics` line, not `work` and
-   `brewChartsWork`. The 250 ms before the export download only exists in the web build, so
-   compare the export with `work` in the `export` line.
+   `pnpm e2e:perf` values of the same commit. The search on the phone includes the app's fixed
+   wait (`FIXED_DELAYS`), so compare it with `settled` in the `search` line, not `work`. The
+   250 ms before the export download only exists in the web build, so compare the export with
+   `work` in the `export` line.
 
 ### Device tests
 
@@ -308,6 +552,31 @@ run deletes the app's data.
    DEVICE_BUILDS=debug,release pnpm e2e:device       # both, alternating
    adb uninstall com.beanconqueror.app
    ```
+
+`pnpm e2e:device live-graph` (`e2e/device/live-graph.device.ts`) takes the measurement of
+`e2e/perf/live-graph.perf.ts` on the phone: the live graph in the brew form and maximized while
+the browser's simulation feeds it (the test hides Capacitor from Ionic's platform detection for
+this, so no scale is needed), two 30 s windows each, `DEVICE_RUNS` runs (default 3) after a
+warm-up run. It measures only; the `DEVICE` lines are the baseline for changes to the graph.
+
+Two more specs check what only a phone shows; they pass or fail instead of measuring:
+
+- `pnpm e2e:device keyboard` (`e2e/device/keyboard.device.ts`): a field in the lower part of the
+  brew form is focused, and once the on-screen keyboard is open the field lies above it.
+- `pnpm e2e:device update` (`e2e/device/update.device.ts`): the update over the installed previous
+  release. It removes the app, installs the debug build of the last release tag, writes data as
+  8.8 stores it, then installs the new debug build over it with `adb install -r`. Every bean,
+  brew, grinder, preparation and water is still there afterwards, the data updates have run and
+  the WebView's origin is the same. Build the previous release once in a worktree of its tag
+  (same debug key, so the update is allowed) and name its APK; without `DEVICE_APK_PREVIOUS` the
+  spec is skipped:
+
+  ```shell
+  git worktree add --detach /tmp/bq-previous v8.8.2
+  cd /tmp/bq-previous && pnpm install --frozen-lockfile && pnpm exec ng build --configuration production \
+    && pnpm exec cap sync android && cd android && ./gradlew assembleDebug
+  DEVICE_APK_PREVIOUS=/tmp/bq-previous/android/app/build/outputs/apk/debug/app-debug.apk pnpm e2e:device update
+  ```
 
 The release build is the build type `measure` in `android/app/build.gradle`: the `release`
 build type (R8, resource shrinking) signed with the debug key, so no release key is needed. The
@@ -373,6 +642,410 @@ How it works:
 - Every value is printed as a `DEVICE {…}` line with `build`, `brews` and `run`. No budget is
   checked: the budgets are set for the throttled browser.
 
+## Data updates change no files
+
+The data updates at a start (`UIUpdate.checkUpdate()`, `DATA_UPDATES` in
+`src/services/dataUpdates/data-update-rules.ts`) change stored entries only. They never delete,
+rename, move or copy a file, such as a photo, a flow profile or a backup. The backup written before
+them holds the entries alone, so a file an update changed could not be brought back with it.
+`src/services/__tests__/dataUpdateFiles.spec.ts` runs the updates of 9.0 on data of 8.8 and fails
+when a file is changed. A data update that has to change files needs its own backup of those files
+first and is planned as a change of its own.
+
+## Relaunch rules
+
+These rules apply to new code and to code that is rebuilt for the redesign of the screens (the
+relaunch). Existing code is not rebuilt only to satisfy them, except as preparation for a redesigned
+screen, in a change of its own. The layers, folders and names they refer to are described in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#layers).
+
+Each rule says why it exists and what enforces it. "Planned" means the check does not run yet: a
+gate for a folder that does not exist yet (`src/components/ui/`) is switched on by the change that
+creates the folder, and every newly enabled lint rule freezes the existing violations in a commit
+of its own. The numbers were counted on the code base in December 2026.
+
+A new test shows that it fails without the change; the failing run is part of the change's
+description. Lint suppressions follow [Running tests](#running-tests).
+
+### Structure
+
+**R1. Shared building blocks need two consumers today.**
+
+- Rule: Shared presentation lives in `src/components/ui/`. A building block is `OnPush`, takes its
+  data through `input()` and reports through `output()`, has a unit test and an axe check, and works
+  at 320 px width, 200 % text size and right-to-left. It is created with the first screen that
+  needs it, and only when two screens use it today. It is reviewed on that real screen; there is no
+  catalogue page. Screens do not build their own variants of a building block.
+- Why: Today 7 card components, 390 `ion-col` and 220 `ion-card` each build their own grid.
+- Enforced by: planned: an axe check and an `e2e/screens` case per building block.
+
+**R2. Layers point one way, one write path per collection.**
+
+- Rule: Pages read stores and write through the `*-commands.ts` of a store. Building blocks inject
+  nothing except the `TranslatePipe`. New UI files use no `UI*Storage` service and no legacy
+  instance (`Brew`, `Bean`). When the last screen of a collection has moved, the old path of that
+  collection is blocked for all UI files in the same branch.
+- Why: Two write paths overwrite each other silently. In the UI folders (`src/app`,
+  `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
+- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
+  redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
+  Info & help, `src/app/mill/**` and `src/app/statistic/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
+  `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
+  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
+  collection for all UI folders once its last screen has moved: done for the grinders
+  (`UIMillStorage`; only the app start still opens the storage).
+
+**R3. One way to change data, no global bus, everything that runs has an end.**
+
+- Rule:
+  - Only store commands change data; the UI reads store signals. New code does not subscribe to
+    `attachOnEvent` or `attachOnRemove` and imports neither `EventQueueService` nor `AppEvent`.
+  - A child reports to its parent through `output()`, never through a service bus or an emitter
+    passed in `componentProps`. Whoever deletes an old screen replaces its bus listeners in the same
+    branch.
+  - Device state comes from `DeviceState` (`src/stores/devices/device-state.ts`). Measurement
+    streams (weight, flow, pressure, temperature) stay typed observables at the service boundary.
+    High-frequency values may still go straight into the DOM, because a signal per reading would
+    redraw the view too often.
+  - App-wide side effects (automatic backup, widget) hang on exactly one typed change stream in the
+    store core that carries the collection and the uuids, also for an import.
+  - A collection of more than 1,000 entries is walked through raw at most once per change; everything
+    else derives from it with `computed()`.
+  - Every timer, plugin listener and subscription ends through `DestroyRef` (app-wide singletons
+    excepted). Values from callbacks go into signals or straight into the DOM, never into plain
+    fields, because the app runs zoneless.
+- Why: At least five channels run side by side: `EventQueueService` (9 event types in 10 production
+  files), `attachOnEvent` (25 listening files plus 8 subscriptions of the collection stores) and
+  `attachOnRemove` per collection, `StoreHub.reloads`, the Bluetooth `eventSubject` next to
+  `DeviceState`, and `EventEmitter` used as a bus. Every save is reported twice, and a delete in
+  `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
+  passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
+  have no listener at all.
+- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
+  queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
+  `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
+  `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
+  frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`
+  exactly once.
+
+**R4. Dependencies point down only.**
+
+- Rule:
+  - The layers from bottom to top are listed in
+    [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#layers). Imports point down only.
+  - `src/classes/**`, `src/interfaces/**` and `*-rules.ts` import nothing from `src/services/**`, no
+    store and no UI. What they need comes in as a parameter.
+  - Storage knows no store, no helper and no UI. Errors go up as a result or a signal.
+  - Helpers, commands and runners import no screen class. A screen is opened by the page or the
+    overlay helper.
+  - New and moved code uses no `getInstance()`, no static `instance` and no `await import()` to get
+    around an import cycle. `injector.get` only for late creation, with a comment.
+- Why: There is no cycle between services through `inject()` (113 services, 377 edges). The cycles
+  come from data classes that fetch services with `getInstance()` (29 calls), from helpers that
+  import the screens which inject the helper again (34 edges), and from `UIAlert`, whose popovers
+  lead back through sharing, helpers and storage. Together they tie 204 of 763 modules into one
+  knot, with 113 cycles. They have already caused "Class extends value undefined", teardown errors
+  in tests and an undefined base class; 34 spec files patch `instance` or `getInstance`. A storage
+  error is reported through `UIAlert.getInstance()?.` and is lost silently while `UIAlert` does not
+  exist yet (`src/classes/storageClass.ts`, `src/services/uiStorage.ts`).
+- Enforced by: planned, without a new package: `no-restricted-imports` with `patterns` per `files`
+  block, `no-restricted-syntax` for `getInstance` and `static instance`, and
+  `@typescript-eslint/consistent-type-imports`, so edges made of types alone disappear; the existing
+  uses frozen as suppressions. A ratchet on the number of cycles in `pnpm lint` (madge, 113 today,
+  may only fall).
+
+**R5. Pin domain logic before it moves; known wrong behaviour stays executable.**
+
+- Rule:
+  - Before domain logic moves, a characterisation test pins its current output; it is green before
+    and after the move ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-testing-rules)). This holds in
+    particular for the scale logic, the data updates, the Excel import and the backup import, fed
+    with recorded readings or fixtures. A change of behaviour is never a side effect of the redesign;
+    it is decided on its own.
+  - When a domain rule moves into a `*-rules.ts`, the old method delegates to it in the same commit
+    or is deleted.
+  - Known wrong behaviour gets a spec with one mechanism: `itKnownWrong(expectation, today, …)`
+    from `src/test-utils/known-wrong.ts` in a unit test. It fails as soon as the bug is fixed, and
+    on every exception. Playwright gets no pattern of its own and no `test.fail()`, which stays green
+    on any other failure too; end-to-end tests only check what is right. Ticket numbers do not belong
+    in the code.
+- Why: The overall unit test coverage is 60.6 %. The protection logic of the scale (outlier filter,
+  barista mode, tare) sits in methods of 152 and 283 lines.
+- Enforced by: review; the failing run is part of the change's description.
+
+**R6. Strangler: one screen per branch, the old one goes in the same branch.**
+
+- Rule: The branch that rebuilds a screen deletes the old component, template, SCSS, global
+  classes, specs, route, en/de keys and test locators. There is no runtime switch between old and
+  new. A rejected review is fixed in the branch; the branch is merged only after approval. Exception:
+  live brewing is cut inside, step by step, with a test that the old and the new part do not
+  overwrite the same brew.
+- Why: A switch doubles the test surface. The largest clones today (brew timer and timer, 227 lines)
+  are old parallel variants.
+- Enforced by: review; the sign-off of each screen lists what was deleted.
+
+**R7. Size and clones are limited.**
+
+- Rule: Outside test files a function has at most 60 lines (blank and comment lines do not count)
+  and a complexity of at most 15. `src/stores` and `src/brew-session` hold no copied code. No commented-out code; a TODO names the
+  condition under which it is done. Names and folders follow
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#names-and-places). Stored fields are never renamed.
+- Why: 155 functions have more than 60 lines; the migration switch in `src/services/uiUpdate.ts`
+  has more than 600. New code grows as well: `src/stores/settings/backup-commands.ts` has 844
+  lines.
+- Enforced by: ESLint (`max-lines-per-function`, `complexity`; the 127 longer and 76 more complex
+  functions of the trial run on 03.12.2026 are frozen) and `pnpm lint:clones` (jscpd, 60 tokens),
+  both in `pnpm lint`. `max-lines` and `max-depth` are left out: the first never fires on a growing
+  legacy file, the second is covered by `complexity`.
+
+### Data and robustness
+
+**R8. Data is only added to; data updates are pure and backed up.**
+
+- Rule: New fields are optional and have a default. Device state goes into the local-only keys
+  (`LOCAL_ONLY_STORAGE_KEYS`, `src/classes/changeTracking/localStorageKeys.ts`). Values the user
+  changed (e.g. `graph_colors`) are not overwritten. A new data update is a function from stored data
+  to stored data in a file of its own and runs only through the start-up update, which writes a
+  backup first ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-before-the-first-open-update)).
+  Its spec covers running twice equals running once, empty and broken data, a large data set, and
+  that the backup is written before the update. A backup of 8.x survives an import and export
+  without loss.
+- Why: The backup format carries no version mark (`src/services/backup-format-rules.ts`). The data
+  updates are a switch of about 630 lines.
+- Enforced by: specs; `src/services/__tests__/uiUpdate.spec.ts` already checks that the backup is
+  written before the first open update.
+
+**R9. One write per user decision.**
+
+- Rule: A value is saved per released slider or switch, or per confirmed input, never per key
+  press. Where a screen saves at once, as the profile hub does, it saves exactly this way, without
+  a save button. A
+  bulk action is one command with one write per collection. Every screen with inline editing defines
+  what happens to unsaved input on `pause`.
+- Why: Every change writes the whole array of a collection, unmeasured at 30,000 brews. Today 5
+  places react to `pause`, none of them in an input screen.
+- Enforced by: a unit test per command with a spy on `UIStorage.set`: exactly one call.
+
+### Angular and templates
+
+**R10. Templates without calculations and without legacy.**
+
+- Rule: In new templates, property bindings and interpolations call no function with an argument
+  (event bindings like `(click)="open(brew)"` are fine). No `$safeNavigationMigration`, no
+  `brewFunction`/`beanFunction` pipes and no `[innerHTML]` with translations. `@for` tracks a stable
+  key; `track $index` only for rows of text that never change. New forms bind a plain data model and
+  save through commands; the first form (the grinder) pilots Signal Forms.
+- Why: About 131 calls with an argument in `[prop]` or `{{ }}`, 120 `$safeNavigationMigration` and
+  561 `ngModel` today.
+- Enforced by: planned with the first building block: `no-restricted-syntax` through the
+  angular-eslint template parser; a check script only if that is not enough
+  (`@angular-eslint/template/no-call-expression` offers only allow lists).
+
+**Forms with Signal Forms (decision D, from the grinder form).**
+
+- A form keeps its input in one draft signal (a plain object, see `mill-form-rules.ts`) and wraps
+  it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
+  `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
+  both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
+  no name; `RequiredFields.report` still marks and announces the fields.
+- New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
+  `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
+  updating the draft, and a screen that saves at once binds them the same way. The existing
+  stepper and choice row keep `input()` and `output()` until they are touched for a form.
+- Nothing is written before "Save", which writes once. On `pause` the draft stays in the form.
+
+**List | detail on a wide tablet (first used by the grinders).**
+
+- `app-split-view` holds the list and the detail region side by side from 900 wide on a tablet
+  (`TabletLayoutService.split`); the profile hub and the grinders use it. A list with its own
+  `ion-content` (virtual list) keeps it in the list column, so the list is built once for phone and
+  tablet; `show` keeps the columns in place when only one shows. Projected content is built even
+  where it is not shown, so the detail column renders its content only when it shows.
+- A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
+  Edit and New open in the right column with the same form as the phone modal; changes there are
+  asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
+
+### Look, motion and speed
+
+**R11. One set of tokens; SCSS only through tokens.**
+
+- Rule: The only source is `src/theme/bq-tokens.scss`; values of the design handoff are mapped
+  there. New SCSS has no hex colour, no `!important`, no `::ng-deep`, no `style="…"`, spacing only
+  through `--bq-space-*` and the roles built on them (`--bq-gutter`, `--bq-card-pad`,
+  `--bq-section-gap` …), and logical properties only. A test checks the native copies (widgets,
+  splash, system bars) against the tokens. `variables.scss` is deleted at the end. The existing uses
+  may only shrink.
+- Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
+  252 physical directions break right-to-left.
+- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and in the
+  redesigned folders hex colours, `!important`, `::ng-deep`, `px` in margins, paddings, insets and
+  gaps, and `left`/`right` in `text-align`, `float` and `clear` (the override in
+  `.stylelintrc.json`, which each newly redesigned folder joins); `pnpm check:ratchets` counts the
+  existing uses. Inline `styles` of components are not linted.
+
+**R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
+
+- Rule: Transitions use only `transform` and `opacity`; no `backdrop-filter`; no `infinite` unless
+  it is bound to a running process. `shouldReduceMotion(system, setting)` sets
+  `data-pref-reduce-motion` and controls `animated` on the router outlet and on overlays. Durations
+  only as `--motion-*` tokens. Every swipe action has an alternative without the gesture.
+- Why: Reduced motion is part of the decided design, but the code has no `reduced-motion` at all, and
+  `animated: true` is fixed in `src/main.ts`. The Pixel 2 XL stutters with blur and layout
+  animation.
+- Enforced by: Stylelint in the redesigned folders: `transition` only on `transform` and `opacity`,
+  no `backdrop-filter`, no `infinite`. `@keyframes` are not checked. Planned: a unit test of the
+  four cases of `shouldReduceMotion`, and a Playwright case with `emulateMedia({ reducedMotion })`.
+
+**R13. Lists are virtual, transitions are measured.**
+
+- Rule: Collection lists use only `app-virtual-list` with the anchors `data-virtual-list` and
+  `id="brew-<uuid>"`. Every new screen with a transition gets a case in
+  `e2e/perf/transitions.perf.ts`; it runs on a quiet machine, not on every push.
+- Why: At 30,000 brews the budgets are 810 ms to open the brew list, 24 ms per scrolled screen and
+  200 ms for a search; nobody measures transitions today.
+- Enforced by: the perf specs and `e2e/perf/budgets.ts` ([Performance budgets](#performance-budgets));
+  `e2e/perf/transitions.perf.ts` reports transitions, its budgets follow from the first runs on an
+  idle machine.
+
+### Tests and texts
+
+**R14. Roles and names are the API of the tests.**
+
+- Rule: Specs use only roles and accessible names; tag and CSS locators live only in
+  `e2e/support/<screen>.ts` and move there when the screen is rebuilt. Every screen has one `h1`; a
+  card is a button with `aria-expanded`. The axe baseline may only shrink
+  ([Accessibility baseline](#accessibility-baseline)). Layout specs also run at 320 × 568, 200 % text
+  and `dir="rtl"`, in German (the longest texts).
+- Why: About 2,000 `getByRole` survive the redesign; about 280 tag locators in about 90 files do
+  not.
+- Enforced by: today the axe baseline. Planned: `eslint-plugin-playwright` for `e2e/` and a layout
+  project in Playwright.
+
+**R15. Translations can be checked.**
+
+- Rule: Keys carry a prefix per area and are not assembled from parts. A new meaning gets a new
+  key. Keys no longer used are removed in the same branch. A spec checks that every key that can be
+  found statically exists in `en.json` and `de.json`. Counts go through `pluralKey` (function or
+  pipe): each counted text has the forms `_ONE`, `_TWO`, `_FEW`, `_MANY` and `_OTHER` in `en.json`
+  and `de.json`, plus `_NONE` for 0 where it has a text of its own.
+- Why: 332 of 1,913 keys do not appear literally in the code. When the English text changes, the
+  other languages keep the old meaning.
+- Enforced by: the key spec in `e2e/source.check.ts` (`pnpm test:e2e-tools`). It finds keys in
+  translated template expressions (ternaries and the pipe's translated parameters included), in the first argument of
+  `translate.instant`/`get`/`stream` and of the message calls, as the text value of `key`, `label`
+  or `title` properties, and given to the functions in `KEY_COMPOSERS` (with their plural endings).
+  A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
+  appends an ending to a key goes into `KEY_COMPOSERS`.
+
+### Rebuilding brews and beans
+
+The brew and bean screens are rebuilt last and carry the most behaviour. These rules apply to every
+change that rebuilds one of them, in addition to the rules above.
+
+**R16. Pin the behaviour first, then rebuild.**
+
+- Rule: Before a brew or bean screen is rebuilt, specs pin its current behaviour through a public
+  entry point (a rule, a command, the rendered screen), never through private fields. Brewing and the
+  brew graph are pinned with recorded scale sessions as fixtures.
+- Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
+  fields; they cannot survive a rebuild and would hide what changed.
+- Enforced by: review; the rebuild change shows the pinning specs green before and after.
+
+**R17. What happens after saving a brew lives in the runner.**
+
+- Rule: Follow-up steps of saving a brew (open date of the bean, machine sync, upload, statistics)
+  run in one place in the brew runner, the same for adding, repeating and quick repeat. A failure
+  before the save keeps the form open and saves nothing.
+- Why: These steps live in `brew-add` today and have already drifted: quick repeat skips the open
+  date and the machine sync, and a catch-all closes the form without saving or a message.
+- Enforced by: a spec per way of saving.
+
+**R18. Write fields, not cached objects.**
+
+- Rule: A screen writes the fields it changed through a command. It never writes back a whole
+  entity it read earlier.
+- Why: The brew form writes the whole cached preparation back and can undo a change the machine page
+  made in between.
+- Enforced by: a spec with a change from a second place between reading and writing.
+
+**R19. Rules do not build legacy classes.**
+
+- Rule: Rules work on stored data. Defaults of fields are a plain object, not `new Brew()` or
+  `new Bean()`. Rules import neither stores nor classes from `src/classes`.
+- Why: Building a legacy instance pulls storages and UI services into the rules and closes import
+  cycles.
+- Enforced by: review. Planned: a lint block for `src/stores/**/*-rules.ts`.
+
+**R20. Settings and texts follow their signals.**
+
+- Rule: Settings are read through `SettingsStore`, and a `computed()` reads only the part of the
+  settings it needs. Texts in a `computed()` come from the translation signals, not from
+  `translate.instant()`.
+- Why: Reading the legacy settings or `instant()` inside `computed()` leaves colours and labels
+  stale; reading the whole settings object re-sorts all brews on any unrelated change.
+- Enforced by: review.
+
+**R21. One clock.**
+
+- Rule: Ages, "today" and other values that depend on the current time come from one shared clock
+  that ticks and is refreshed when the app resumes, never from `Date.now()` inside a `computed()`.
+- Why: A `computed()` caches its first `Date.now()`; the bean age stays old after the app resumes.
+  Several ways of reading "now" exist today.
+- Enforced by: review; a spec that advances the clock.
+
+**R22. Stored data from older versions is normal.**
+
+- Rule: Text fields may be stored as numbers or `null`, fields may be missing and units may be old.
+  Such values are made safe when the data is read, once, not at every use. Every rebuilt screen is
+  tested with such data.
+- Why: Single legacy entries have emptied whole lists.
+- Enforced by: specs with legacy fixtures.
+
+**R23. Delete before porting.**
+
+- Rule: Before a screen is rebuilt, methods of its helpers and classes without a caller are deleted
+  in a change of their own.
+- Why: Dead helpers look like the place to extend and get ported into the new screen.
+- Enforced by: review; the line balance of the change.
+
+### Shared helpers
+
+Before writing a helper, type, sheet opener, list or detail template or menu, look here and in
+`src/stores/core` and `src/components/ui`. A second copy of existing code is pointed out in the
+review; a third one is merged in the same change. Extracting shared code into these places and
+switching a sibling screen to it is part of the change, not a separate one.
+
+| Need                                                       | Use                                        | Where                                                    |
+| ---------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- |
+| Format a number in the app language                        | `numberText()`, `stepDecimals()`           | `src/stores/core/number-text.ts`                         |
+| Plural translation key                                     | `pluralKey()`                              | `src/stores/core/plural-key.ts`                          |
+| Name key of a method type or style (unknown type included) | `typeNameKey()`, `styleKey()`              | `preparation-type-rules.ts`, `preparation-list-rules.ts` |
+| Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts`       |
+| Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                        |
+| Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`                    |
+| Copy JSON data so nothing is shared                        | `jsonCopy()`                               | `src/stores/core/read-only.ts`                           |
+| Writes one after the other, held while an import reloads   | `writesInTurn()`                           | `src/stores/core/store-hub.ts`                           |
+| Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                        |
+| Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                            |
+| Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`               |
+| Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`                  |
+| Shared actions of an equipment menu; can it merge          | `runCommonAction()`, `canMerge()`          | `common-action.ts`, `archive-rules.ts`                   |
+| Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`             |
+| Close a full-screen view with Android back                 | `dismissOnHardwareBack()`                  | `src/services/discardGuard/`                             |
+| Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`                    |
+| Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                          |
+| Open a sheet (phone height, tablet dialog) and close it    | `openSheet()`, `closeSheet()`              | `src/components/ui/sheet/open-sheet.ts`                  |
+| Full-width Save in a form footer, off while it saves       | `app-save-line`                            | `src/components/ui/save-line/`                           |
+| Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                                     |
+| Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`               |
+| Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`                   |
+| Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                                     |
+| Focus an element Ionic has not rendered or shown yet       | `focusWhenShown()`                         | `src/services/a11y/focus-when-shown.ts`                  |
+
+The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
+there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to
+`Intl` or `toLocale*String`: it is not a valid language tag and throws.
+
 ## Building and Running Beanconqueror
 
 You can perform most development work in a browser instead of running on Android or iOS.
@@ -390,6 +1063,23 @@ pnpm start
 
 After that, open http://localhost:4200/ in your browser.
 It is recommended to use the browser developer tools and select a phone preset to have a sensible layout to work with.
+
+#### Finding values that change without a signal
+
+The app runs without zone.js (`provideZonelessChangeDetection()` in `src/main.ts`), so a
+template value updates only after a signal, `markForCheck`, a template event or a
+navigation. The development build in the browser (`pnpm start`, the E2E tests) adds an
+exhaustive `checkNoChanges` every 2 s (`CHECK_NO_CHANGES` in
+`src/environments/environment.ts`): a value that changed without notifying Angular shows up
+in the browser console as `NG0100: ExpressionChangedAfterItHasBeenCheckedError` with the
+component and the expression. Production builds and the native app (also
+device test builds from `pnpm run build`) never run the check
+(`src/classes/angular/check-no-changes.ts`).
+
+- `intervalMs` checks every view periodically. It is what reports `Eager` views whose
+  fields change after an `await`, in a timer or in a native callback. Without it (`0`) only
+  `OnPush` views that miss `markForCheck` are reported, and only when some other change runs
+  a tick.
 
 ### Mobile Apps
 
@@ -418,6 +1108,11 @@ pnpm run -- cap sync <platform> # where <platform> is either 'android' or 'ios'
 ```
 
 After that, you can use the respective mobile IDE (Android Studio or Xcode) to build and deploy the app.
+
+iOS uses the Swift Package Manager (no CocoaPods). `cap sync ios` writes `ios/App/CapApp-SPM/Package.swift`
+with the plugin paths in `node_modules/.pnpm`, which change with every plugin update or patch: sync before
+building and commit the changed file together with `pnpm-lock.yaml`. Open `ios/App/App.xcodeproj`; the
+resolved package versions are pinned in its `Package.resolved`.
 To run the respective IDE, use the following command:
 
 ```shell
@@ -439,17 +1134,29 @@ pnpm build && pnpm run -- cap run android
 
 #### Live Reload in Native Apps
 
-If you want to use live reload for your native app, it's actually a little easier to use the `ionic` CLI.
-However, you need to understand a small quirk about our Capacitor configuration: We currently need to supply the mobile platform using an environment variable.
-To do that, run the following command: (The example is for a typical `bash`-like shell)
+Start the development server in one terminal and the native app in a second one:
+
+```shell
+pnpm start
+pnpm run live:android   # Android emulator or a device connected via USB
+pnpm run live:ios       # iOS simulator
+```
+
+`live:android` forwards port 4200 to the device (`adb reverse`), so the app loads `http://localhost:4200` and the development server stays private to your machine.
+The app reloads whenever you save a file.
+Quit with Ctrl+C; Capacitor then removes the development server URL from the native configuration again.
+If it was not removed (for example after a crash), run `pnpm run cap sync <platform>`.
+The installed app keeps loading `http://localhost:4200` until you install a normal build again (`pnpm run cap run <platform>`).
+
+For a physical iOS device, the development server has to listen on your network interface:
 
 > [!WARNING]
 > This will open the development server on your external network interface.
 > Proceed with caution, especially if you are currently on an untrusted network!
 
 ```shell
-# <platform> is either 'android' or 'ios'.
-CAPACITOR_PLATFORM_OVERRIDE=<platform> pnpm run -- ionic capacitor run <platform> --livereload --external
+pnpm start --host 0.0.0.0
+pnpm exec cap run ios --live-reload --host <your-computer-ip> --port 4200
 ```
 
 ## Capacitor Configuration Hack
@@ -458,10 +1165,10 @@ To support existing installations, we need to use very specific URL schemes and 
 To make matters worse, these differ between Android and iOS.
 In order to make this happen, we need to employ a terrible hack in our Capacitor configuration, at least until https://github.com/ionic-team/capacitor/issues/3976 is resolved.
 
-For you as a developer, this means that almost all commands involving the `capacitor` CLI (either directly or indirectly, for example through the `ionic` CLI) need to supply the current mobile platform as an environment variable.
+For you as a developer, this means that almost all commands involving the `capacitor` CLI need to supply the current mobile platform as an environment variable.
 That variable is called `CAPACITOR_PLATFORM_OVERRIDE` and valid values are `android` or `ios`.
 
-Keep this in mind if `capacitor` or `ionic` CLI commands fail in mysterious ways.
+Keep this in mind if `capacitor` CLI commands fail in mysterious ways.
 
 ## Create a Production build
 
@@ -545,3 +1252,138 @@ Credentials are read from environment variables and must be stored outside the r
 | `SUPPLY_JSON_KEY`                                                         | Path to the Google Play service account JSON key  |
 
 Run the script's tests with `python3 -m unittest discover -s tools/tests`.
+
+## Release checklist
+
+Before every store release, hotfixes included, with the release build on an iPhone and an Android
+phone. Automatic points run in CI or with the named command; manual points are checked by a person
+on the device. Browser tests replace native plugins (see [Native plugins](#native-plugins)), so
+they cover only the app's side. A release with data updates also follows
+[Rolling out a major release](#rolling-out-a-major-release).
+
+| Point                                                                                                                                                                                                        | Device          | Check                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keyboard: the view moves up, so the focused field stays visible above the keyboard (brew form, bean form, search).                                                                                           | iPhone, Android | Automatic on Android for the brew form: `pnpm e2e:device keyboard` (see [Device tests](#device-tests)). Manual on the iPhone and for the bean form and search                                                                                        |
+| Status bar and navigation bar take the page colour in light and dark mode, also when the app setting differs from the system.                                                                                | iPhone, Android | Automatic for the colour: `e2e/system-bars.spec.ts`. Manual for the native bars                                                                                                                                                                      |
+| Safe area: nothing lies under the notch, the camera cutout or the home indicator; tab bar and bottom buttons stay clear of them, upright and turned.                                                         | iPhone, Android | Manual                                                                                                                                                                                                                                               |
+| Bluetooth: pair a scale, its weight arrives during a brew, it connects again after a restart of the app.                                                                                                     | iPhone, Android | Manual                                                                                                                                                                                                                                               |
+| NFC: write a bean to a tag and open the bean by reading the tag.                                                                                                                                             | iPhone, Android | Automatic for the link: `src/services/nfcService/*.spec.ts`, `e2e/bean-scan.spec.ts`. Manual for the tag                                                                                                                                             |
+| Backup and import: export, import the file again, counts match; a backup file is written before the import.                                                                                                  | iPhone, Android | Automatic: `e2e/import-backup.spec.ts`, `pnpm e2e:device` (export and import on Android, see [Device tests](#device-tests)). Manual on the iPhone and with a real backup                                                                             |
+| Update over the installed store version with real data, not a fresh install: all entries and photos are there, and the web view keeps its origin (`capacitor.config.ts`), else the stored data is not found. | iPhone, Android | Automatic for the data: `e2e/update-from-8-8.spec.ts`, `src/services/__tests__/dataUpdateFiles.spec.ts`. Automatic on Android for the update over the previous release: `pnpm e2e:device update`. Manual on the iPhone and with real data and photos |
+| Native functions: app shortcuts (quick actions) and NFC links open the app where they should. Add widgets and Live Activities here once the app has them.                                                    | iPhone, Android | Automatic for the app's reaction: `e2e/brew-quick-action.spec.ts`. Manual from the home screen                                                                                                                                                       |
+| Device checks still open for finished changes are done.                                                                                                                                                      | As noted there  | Manual                                                                                                                                                                                                                                               |
+| After the release: the fixes made on `develop` for the store version are taken over into `feature/redesign`.                                                                                                 | None            | Manual                                                                                                                                                                                                                                               |
+
+Before a release in December, also check the year in review:
+
+| Point                                                                                               | Device          | Check                                                                                             |
+| --------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| It appears in December and in January, both times with the data of the year that ends.              | iPhone, Android | Automatic: `src/app/dashboard/__tests__/dashboard.page.spec.ts`. Manual on the device             |
+| "Most expensive bean" compares the price per kg and counts the frozen portions of one bag together. | iPhone, Android | Automatic: `src/services/unwrapped/__tests__/unwrapped.service.spec.ts`. Manual with real data    |
+| The country average in the statistics uses the bean rating and leaves unrated beans out.            | iPhone, Android | Automatic: `src/stores/statistics/__tests__/statistic-chart-rules.spec.ts`. Manual with real data |
+
+## Rolling out a major release
+
+Checklist for a release with data updates (such as 9.0). Store consoles (Google Play Console, App
+Store Connect) are operated by the maintainer only: moving stages, pausing a rollout and requesting
+reviews. Developers prepare builds, watch the signals and write a daily summary.
+
+### Before the beta
+
+- [ ] CI is green on the release branch (unit tests, both E2E time zones).
+- [ ] Device test on a Pixel and an iPad: update from the store version 8.8.2 with 30,000 brews.
+      Counts of beans, brews and mills match before and after; note backup size and duration.
+- [ ] Way back: a 9.0 export imports into 8.8.2 with matching counts.
+- [ ] The fallback build (see below) is built once and installed over data migrated by 9.0 on a
+      Pixel and an iPad, both builds with the same signature: it starts, counts match, and entries
+      added and changed in it are still there after updating to the next 9.0 build.
+- [ ] English and German texts are complete; other languages fall back to English.
+
+### Beta
+
+- [ ] External TestFlight group and closed Play test track with the store signature, so the
+      real update path from the installed store version is tested.
+- [ ] At least 14 days and 2 builds; 20 to 50 testers, at least 3 with more than 9,000 brews,
+      several scales and machines, both platforms and one older Android phone.
+- [ ] Testers export their data in 8.8 and keep the file outside the app before updating.
+- [ ] Feedback goes through the existing Discord groups; testers share logs from the app.
+
+The beta ends when all of these hold; otherwise it is extended, never skipped:
+
+- [ ] No confirmed data loss.
+- [ ] At least 15 completed updates with more than 1,000 brews, 3 of them with more than 9,000.
+- [ ] No open crash or data bug.
+
+### Staged rollout
+
+- [ ] Start on a Tuesday or Wednesday, not between 20 December and 6 January, with the maintainer
+      reachable for the first 72 hours.
+- [ ] Android staged rollout 5 % → 20 % → 50 % → 100 %, each stage at least 72 hours (Android
+      vitals lag one to two days).
+- [ ] iOS: submit for review at least 3 days ahead with manual release. Release only after a
+      clean 20 % stage on Android, then use phased release over 7 days. Manual updates in the App
+      Store skip the phased release, so Android goes first.
+- [ ] Daily: summarise Android vitals, App Store crashes, store reviews and Discord.
+
+### Stop criteria
+
+Halt at once (Play Console: halt rollout; App Store Connect: pause phased release) on:
+
+- a confirmed data loss (counts differ and are not explained by removed exact duplicates);
+- Android user-perceived crash rate above 1.09 % or more than twice that of 8.8.2, ANR rate above
+  0.47 %; iOS crashes per session more than twice those of 8.8.2;
+- 3 or more independent reports of the same blocking bug (start, saving, scale) within 24 hours.
+
+Do not move to the next stage while:
+
+- a single crash or data bug is not yet reproduced;
+- many users report that the backup before the data update failed;
+- start time with more than 9,000 brews is more than twice that of 8.8.
+
+Analytics are opt-in and send nothing without consent, so they are not a stop signal. There is
+no crash reporting SDK.
+
+With consent, a start at which a data update was open sends the Matomo event `STARTUP` /
+`DATA_UPDATE` with `done`, `backup_failed` or `open:UPDATE_n` (the first update not stored as
+done). An update that keeps failing sends its value again at every start, `done` comes once, so
+count unique visitors per value, not events. A start whose data cannot be read, or whose check
+fails before it ends, sends nothing.
+
+### Hotfix
+
+- [ ] Branch `hotfix/<version>` from the release tag; fix, test, tag.
+- [ ] Android: publish the new version on the current stage.
+- [ ] iOS: pause the phased release and request an expedited review in App Store Connect.
+- [ ] A broken data update is fixed with a new update step or by reopening the broken one, never
+      by changing an update step that has already run on user devices.
+- [ ] Merge the hotfix back into the development branch.
+
+### Fallback to 8.8
+
+Last resort when 9.0 is broken in the stores and no hotfix can ship in time: the 8.8 code is
+published with a version number above the broken 9.0, so users get it as a normal update. Only
+the maintainer decides to use it, and only if the fallback build passed its test before the start (see
+"Before the beta").
+
+- [ ] Halt the rollout first (Play Console: halt rollout; App Store Connect: pause phased release).
+- [ ] Branch `fallback/<version>` from the store tag `v8.8.2` plus the commits on `develop` after
+      it, with these patches, all about data safety:
+  - Before every import, write a backup file `pre-import/Beanconqueror_pre_import_<UTC>.zip`,
+    named like the 9.0 backups so that 9.0 lists and rotates it. 8.8 keeps the data before an
+    import only in memory, and the next change of the day overwrites the daily backup.
+  - List `pre-import/Beanconqueror_pre_import_*.zip` and `pre-import/Beanconqueror_pre_migration_*.zip`
+    with the automatic backups, so the backup from before the data update can be restored on
+    Android.
+  - Keep the credentials stored on the device when importing: files written by 9.0 hold them
+    empty, and 8.8 would overwrite the stored ones.
+  - Remove the `LAST_RESTORE` value on start. 8.8 does not stamp changed entries, so 9.0 could
+    take the data for an unchanged import and delete that backup first when rotating.
+- [ ] Version above the broken 9.0 in every number (`versionName`, `versionCode`,
+      `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`), for example 9.0.1. The fixed 9.0 gets the
+      next number again.
+- [ ] 8.8 keeps what it does not know: new fields, settings, storage keys, data update steps and
+      the backups in `pre-import/` stay. Unlike 9.0, 8.8 deletes daily backups older than eight
+      days. Entries added or changed in 8.8 have no or outdated change info.
+- [ ] The fixed 9.0 (for example 9.0.2) adds a new data update step that fills in the missing
+      change info, after the backup like every update step. UPDATE_16 to UPDATE_19 count as done
+      and do not run again.

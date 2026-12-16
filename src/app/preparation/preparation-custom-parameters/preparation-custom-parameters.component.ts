@@ -1,100 +1,211 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
+  forwardRef,
   inject,
-  Input,
+  input,
   OnInit,
+  signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
-  IonCard,
-  IonCardContent,
-  IonCheckbox,
+  IonButton,
   IonContent,
-  IonFooter,
   IonHeader,
+  IonIcon,
   IonItem,
-  IonLabel,
-  IonSegment,
-  IonSegmentButton,
+  IonList,
   ModalController,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { DefaultCustomParameterComponent } from '../../../components/parameter/default-custom-parameter/default-custom-parameter.component';
-import { ListViewCustomParameterComponent } from '../../../components/parameter/list-view-custom-parameter/list-view-custom-parameter.component';
-import { ManageCustomParameterComponent } from '../../../components/parameter/manage-custom-parameter/manage-custom-parameter.component';
-import { RepeatCustomParameterComponent } from '../../../components/parameter/repeat-custom-parameter/repeat-custom-parameter.component';
-import { SortCustomParameterComponent } from '../../../components/parameter/sort-custom-parameter/sort-custom-parameter.component';
-import { TabPanelDirective } from '../../../directive/tab-panel.directive';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
+import { BrewFieldsEditorComponent } from '../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
+import {
+  METHOD_FIELDS_DIALOG,
+  MethodFieldsDialog,
+} from '../../../components/parameter/custom-parameter-editor';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import {
+  OwnFields,
+  ownFieldsOf,
+  shownOwnFields,
+} from '../../../stores/preparations/preparation-form-rules';
+import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
+/**
+ * The fields of a method. A method without fields of its own shows those of
+ * the template; its first change stores them as its own, which "Undo" takes
+ * back. "As the template again" follows the template once more and keeps the
+ * own fields stored.
+ */
 @Component({
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
-  styleUrls: ['./preparation-custom-parameters.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  host: { class: 'bq-page', '[class.bq-page--wide]': 'split()' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    {
+      provide: METHOD_FIELDS_DIALOG,
+      useExisting: forwardRef(() => PreparationCustomParametersComponent),
+    },
+  ],
   imports: [
-    TabPanelDirective,
-    FormsModule,
-    ManageCustomParameterComponent,
-    DefaultCustomParameterComponent,
-    SortCustomParameterComponent,
-    ListViewCustomParameterComponent,
-    RepeatCustomParameterComponent,
+    BrewFieldsEditorComponent,
     TranslatePipe,
     IonHeader,
     IonContent,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonCard,
-    IonCardContent,
+    IonButton,
+    IonIcon,
+    IonList,
     IonItem,
-    IonCheckbox,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
-    IonFooter,
+    HeaderComponent,
   ],
 })
-export class PreparationCustomParametersComponent implements OnInit {
+export class PreparationCustomParametersComponent
+  implements OnInit, MethodFieldsDialog
+{
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiToast = inject(UIToast);
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly split = inject(TabletLayoutService).split;
 
-  public static COMPONENT_ID: string = 'preparation-custom-parameters';
+  public static COMPONENT_ID = 'preparation-custom-parameters';
+  public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /** A method being added: changed in place, stored by its form on "Save". */
+  public readonly adding = input<Preparation>();
+  /**
+   * A copy of the dialog's own, which the list changes and stores field by
+   * field; it needs the model for its labels.
+   */
   public data: Preparation = new Preparation();
-  public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  public preparationTypeEnum = PREPARATION_TYPES;
-  public segment: string = 'manage';
-  @Input() private preparation: IPreparation;
+  /** The method follows the template, whose fields the list shows. */
+  protected readonly following = signal(false);
+  /** The name the sentence "As the template" gives, while it is so. */
+  protected readonly follows = computed(() =>
+    this.following() ? this.data.name : undefined,
+  );
+  /** Counts the changes made here beside the list. */
+  protected readonly version = signal(0);
+  /** The fields of the method while it follows the template, for "Undo". */
+  private followed?: OwnFields;
+  /** The first change took the template's fields as the method's own. */
+  private adopted = false;
 
-  public ionViewWillEnter(): void {
-    if (this.preparation !== undefined) {
-      this.data.initializeByObject(this.preparation);
+  public ngOnInit(): void {
+    this.data = this.adding() ?? toLegacyPreparation(this.preparation());
+    if (!this.data.use_custom_parameters) {
+      this.follow();
+    }
+  }
+
+  /** Before a change is stored: the shown fields become the method's own. */
+  public adopt(): () => void {
+    if (!this.following()) {
+      return () => undefined;
+    }
+    this.data.use_custom_parameters = true;
+    this.following.set(false);
+    this.adopted = true;
+    return () => {
+      this.data.use_custom_parameters = false;
+      this.adopted = false;
+      this.showTemplate();
+    };
+  }
+
+  protected async changed(): Promise<void> {
+    if (!this.adopted) {
+      return;
+    }
+    this.adopted = false;
+    const before = this.followed;
+    if (
+      before &&
+      (await this.uiToast.showUndoToast(
+        'FIELDS_OWN_CREATED',
+        { name: this.data.name },
+        { until: this.destroyRef },
+      ))
+    ) {
+      Object.assign(this.data, before);
+      await this.store();
+      this.follow();
+      this.uiToast.announceUndone();
+    }
+  }
+
+  /** The method follows the template again; its own fields stay stored. */
+  protected async backToTemplate(): Promise<void> {
+    const own = ownFieldsOf(this.data);
+    this.data.use_custom_parameters = false;
+    if (!(await this.store())) {
+      this.data.use_custom_parameters = true;
+      return;
+    }
+    this.follow();
+    if (
+      await this.uiToast.showUndoToast(
+        'FIELDS_FOLLOWS_TEMPLATE_AGAIN',
+        { name: this.data.name },
+        { until: this.destroyRef },
+      )
+    ) {
+      Object.assign(this.data, own);
+      this.following.set(false);
+      this.version.update((version) => version + 1);
+      await this.store();
+      this.uiToast.announceUndone();
     }
   }
 
   public dismiss(): void {
-    this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
+    // A method being added keeps what it had when nothing was changed.
+    if (this.following() && this.followed) {
+      Object.assign(this.data, this.followed);
+    }
+    void this.modalController.dismiss(
+      { dismissed: true },
       undefined,
       PreparationCustomParametersComponent.COMPONENT_ID,
     );
   }
 
-  public async save() {
-    await this.uiPreparationStorage.update(this.data);
+  /** Shows the template's fields; the method keeps its own until a change. */
+  private follow(): void {
+    this.followed = ownFieldsOf(this.data);
+    this.showTemplate();
   }
 
-  public ngOnInit() {}
+  private showTemplate(): void {
+    Object.assign(
+      this.data,
+      shownOwnFields(this.data, this.settingsStore.settings()),
+    );
+    this.following.set(true);
+    this.version.update((version) => version + 1);
+  }
+
+  private store(): Promise<boolean> {
+    if (this.adding()) {
+      return Promise.resolve(true);
+    }
+    return storedOrReported(this.uiAlert, () =>
+      this.preparationCommands.saveCustomParameters(this.data),
+    );
+  }
 }

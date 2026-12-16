@@ -1,0 +1,42 @@
+<h2 class="head" id="brew-field-preview-title">{{ 'PREPARATION_FIELDS_PREVIEW_TITLE' | translate: { name: name() } }}</h2>
+<p class="cap">{{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: ('ADD_BREW' | translate) } }}</p>
+@if (source()) {
+  <p class="src">{{ source() }}</p>
+}
+<!-- One list like the one form; the cards only group it for the eye. -->
+<div role="list" aria-labelledby="brew-field-preview-title">
+  @for (card of fields().before; track $index) {
+    <ng-container *ngTemplateOutlet="cardOf; context: { $implicit: card }" />
+  }
+  @if (fields().blocks) {
+    <div class="card">
+      <div class="field" role="listitem">
+        <span class="visually-hidden">{{ blocks() }}: {{ 'PREPARATION_FIELDS_PREVIEW_EMPTY' | translate }}</span>
+        <span class="parts" aria-hidden="true">
+          <span class="label">{{ blocks() }}</span>
+          <span class="value empty">–</span>
+        </span>
+      </div>
+    </div>
+  }
+  @for (card of fields().after; track $index) {
+    <ng-container *ngTemplateOutlet="cardOf; context: { $implicit: card }" />
+  }
+</div>
+
+<!-- One entry per field, read as "Grind size: 24 clicks, preset"; the source line above says it once for the eye. -->
+<ng-template #cardOf let-card>
+  <div class="card" [class.grid]="card.grid">
+    <div class="cells">
+    @for (field of card.fields; track field.key) {
+      <div class="field" role="listitem">
+        <span class="visually-hidden">{{ field.say }}</span>
+        <span class="parts" aria-hidden="true">
+          <span class="label">{{ field.label }}</span>
+          <span class="value" [class.empty]="field.empty">{{ field.value }}</span>
+        </span>
+      </div>
+    }
+    </div>
+  </div>
+</ng-template>

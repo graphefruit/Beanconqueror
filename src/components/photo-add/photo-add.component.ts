@@ -1,22 +1,23 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  CUSTOM_ELEMENTS_SCHEMA,
+  computed,
+  DestroyRef,
+  DoCheck,
   ElementRef,
-  EventEmitter,
   inject,
-  Input,
-  OnDestroy,
-  OnInit,
-  Output,
-  ViewChild,
+  Injector,
+  linkedSignal,
+  model,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 
-import { IonButton, IonIcon, IonItem } from '@ionic/angular';
+import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowBackOutline, arrowForwardOutline, trash } from 'ionicons/icons';
+import { cameraOutline, imageOutline, star } from 'ionicons/icons';
 
-import { Clipboard } from '@capacitor/clipboard';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../classes/bean/bean';
@@ -25,177 +26,189 @@ import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
-import { UIAlert } from '../../services/uiAlert';
-import { UIFileHelper } from '../../services/uiFileHelper';
+import type { PhotoAction } from '../../popover/photo-popover/photo-popover.component';
+import { Announcer } from '../../services/a11y/announcer.service';
 import { UIImage } from '../../services/uiImage';
+import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
+import { withCover, withoutPhoto, withPhotoAt } from '../../stores/photo-rules';
 import { AsyncImageComponent } from '../async-image/async-image.component';
 
+export type PhotoEntry =
+  Brew | Bean | GreenBean | Mill | Preparation | RoastingMachine;
+
+const NO_PHOTOS: readonly string[] = [];
+
+/**
+ * The photos of a form: a small picture per photo, which opens it in full
+ * ("Make cover photo", "Delete photo"), and a tile to add one.
+ */
 @Component({
   selector: 'photo-add',
   templateUrl: './photo-add.component.html',
   styleUrls: ['./photo-add.component.scss'],
-  imports: [AsyncImageComponent, TranslatePipe, IonItem, IonIcon, IonButton],
-  changeDetection: ChangeDetectionStrategy.Eager,
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  imports: [AsyncImageComponent, TranslatePipe, IonIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PhotoAddComponent implements OnInit, OnDestroy {
+export class PhotoAddComponent implements DoCheck {
   private readonly uiImage = inject(UIImage);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
-  private readonly uiAlert = inject(UIAlert);
+  private readonly uiLog = inject(UILog);
+  private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  @Input() public data:
-    Brew | Bean | GreenBean | Mill | Preparation | RoastingMachine;
-  @Output() public dataChange = new EventEmitter<
-    Brew | Bean | GreenBean | Mill | Preparation | RoastingMachine
-  >();
-  @ViewChild('photoSlides', { static: false }) public photoSlides:
-    ElementRef | undefined;
-  /** Photos added here: no stored entry refers to their files yet. */
-  private readonly addedPaths = new Set<string>();
+  /**
+   * The entry of the form. The form and the parts beside this field share it
+   * (the bean tab, the brew form and its graph), so the photos are put on it
+   * instead of handing back a new entry that the others would not see.
+   */
+  public readonly data = model.required<PhotoEntry>();
+  /** The photos shown; every change sets them again, even with the same list. */
+  protected readonly attachments = linkedSignal<readonly string[]>(
+    () => this.data()?.attachments ?? NO_PHOTOS,
+    { equal: () => false },
+  );
+  protected readonly group = computed(() => {
+    const count = this.attachments().length;
+    return count > 0
+      ? { key: 'PHOTOS_GROUP', params: { count } }
+      : { key: 'PHOTOS_GROUP_NONE', params: {} };
+  });
+  protected readonly thumbs = computed(() => {
+    const count = this.attachments().length;
+    return this.attachments().map((path, index) => ({
+      path,
+      index,
+      key: index === 0 ? 'PHOTO_THUMB_COVER' : 'PHOTO_THUMB',
+      params: { index: index + 1, count },
+    }));
+  });
+  private readonly thumbButtons =
+    viewChildren<ElementRef<HTMLButtonElement>>('thumb');
+  private readonly addButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('add');
 
   constructor() {
-    addIcons({ arrowBackOutline, arrowForwardOutline, trash });
-  }
-
-  public ngOnInit() {
-    setTimeout(() => {
-      // iOS Issue, update slider component
-      this.updateSlider();
-    }, 250);
-  }
-  public ngOnDestroy() {}
-
-  public async addBase64ImageFromClipboard() {
-    const currentData = await Clipboard.read();
-
-    if (
-      currentData.value === undefined ||
-      currentData.value === '' ||
-      currentData.value === null ||
-      currentData.value.indexOf('data:image/') === -1
-    ) {
-      this.uiAlert.showMessage(this.translate.instant('NO_IMAGE_IN_CLIPBOARD'));
-      return;
-    }
-
-    let ending = '.jpg';
-    if (currentData.value.indexOf('data:image/png;base64,') > -1) {
-      ending = '.png';
-    }
-    const fileName = await this.uiFileHelper.generateInternalPath(
-      'photo',
-      ending,
-    );
-    const fileUri = await this.uiFileHelper.writeInternalFileFromBase64(
-      currentData.value,
-      fileName,
-    );
-    this.addedPaths.add(fileUri.path);
-    this.attachmentsToChange().push(fileUri.path);
-  }
-  public addImage(): void {
-    this.uiImage.showOptionChooser().then((_option) => {
-      if (_option === 'CHOOSE') {
-        // CHOSE
-        this.uiImage.choosePhoto().then(
-          (_paths) => {
-            if (_paths.length > 0) {
-              const attachments = this.attachmentsToChange();
-              for (const path of _paths) {
-                this.addedPaths.add(path.toString());
-                attachments.push(path.toString());
-              }
-
-              this.emitChanges();
-            }
-          },
-          (_error) => this.uiImage.reportPhotoNotAdded(_error),
-        );
-      } else if (_option === 'CLIPBOARD') {
-        this.addBase64ImageFromClipboard();
-      } else {
-        // TAKE
-        this.uiImage.takePhoto().then(
-          (_path) => {
-            this.addedPaths.add(_path);
-            this.attachmentsToChange().push(_path);
-            this.emitChanges();
-          },
-          (_error) => this.uiImage.reportPhotoNotAdded(_error),
-        );
-      }
-    });
+    addIcons({ cameraOutline, imageOutline, star });
   }
 
   /**
-   * The list to add to, remove from or reorder. The form of a stored entry
-   * shares the array with that entry, which keeps its photos as they are
-   * until the form is saved: such a form gets a list of its own.
+   * A form may still replace the photos of its entry itself, as the green
+   * bean form does after copying the photos of a template.
    */
-  private attachmentsToChange(): string[] {
-    if (this.data.config.uuid) {
-      this.data.attachments = [...this.data.attachments];
-    }
-    return this.data.attachments;
-  }
-
-  private async emitChanges() {
-    this.updateSlider();
-    this.dataChange.emit(this.data);
-  }
-
-  private async updateSlider() {
-    if (this.photoSlides) {
-      setTimeout(() => {
-        // The slider is gone when the last photo was deleted in the meantime.
-        this.photoSlides?.nativeElement.swiper.update();
-      }, 250);
+  public ngDoCheck(): void {
+    const photos = this.data()?.attachments ?? NO_PHOTOS;
+    if (photos !== this.attachments()) {
+      this.attachments.set(photos);
     }
   }
 
-  public async deleteImage(_index: number) {
-    const splicedPaths: Array<string> = this.attachmentsToChange().splice(
-      _index,
-      1,
+  public async addImage(): Promise<void> {
+    const paths = await this.uiImage.pickPhotos();
+    if (paths.length > 0) {
+      this.add(paths);
+    }
+  }
+
+  protected async open(index: number): Promise<void> {
+    const photos = this.attachments();
+    const path = photos[index];
+    let action: PhotoAction | undefined;
+    try {
+      action = await this.uiImage.openPhoto(photos, index);
+    } catch (error) {
+      this.uiLog.warn('Photo could not be opened', error);
+      return;
+    }
+    const at = this.attachments().indexOf(path);
+    if (at < 0) {
+      return;
+    }
+    if (action === 'cover') {
+      this.change(withCover(this.attachments(), at));
+      this.announcer.announce(this.translate.instant('COVER_PHOTO_SET'));
+      this.focusAfterRender(0);
+    } else if (action === 'delete') {
+      await this.delete(at);
+    } else {
+      // WebKit does not focus a tapped button, so Ionic has nothing to give
+      // the focus back to.
+      this.focusAfterRender(at);
+    }
+  }
+
+  /**
+   * Takes the photo off at once and offers to put it back. The file of a
+   * photo the stored entry shows is left to the save; the file of a photo
+   * that only this form knows is deleted once "Undo" is gone.
+   */
+  private async delete(index: number): Promise<void> {
+    const entry = this.data();
+    const path = this.attachments()[index];
+    const onlyHere = !entry.config.uuid || this.uiImage.wasAdded(entry, path);
+    this.change(withoutPhoto(this.attachments(), index));
+    if (!onlyHere) {
+      this.uiImage.removePhotoOnSave(entry, path);
+    }
+    this.focusAfterRender(index);
+
+    const undone = await this.uiToast.showUndoToast(
+      'PHOTO_REMOVED_UNDO',
+      undefined,
+      {
+        until: this.destroyRef,
+        above:
+          this.host.nativeElement
+            .closest('.ion-page')
+            ?.querySelector<HTMLElement>('ion-footer') ?? undefined,
+      },
     );
-    for (const path of splicedPaths) {
-      try {
-        if (this.data.config.uuid && !this.addedPaths.delete(path)) {
-          // The stored entry still shows this photo: its file has to outlive
-          // a cancelled form and a save that fails.
-          this.uiImage.removePhotoOnSave(this.data, path);
-        } else {
-          await this.uiFileHelper.deleteInternalFile(path);
-        }
-        this.emitChanges();
-        this.uiToast.showInfoToast('IMAGE_DELETED');
-      } catch (ex) {
-        this.uiToast.showInfoToast('IMAGE_NOT_DELETED');
-      }
+    if (undone && this.data() === entry) {
+      this.change(withPhotoAt(this.attachments(), index, path));
+      this.uiToast.announceUndone();
+      return;
+    }
+    if (onlyHere && !entry.attachments.includes(path)) {
+      await this.uiImage.deletePhoto(entry, path);
     }
   }
 
-  public async sortLeft(_index: number) {
-    this.swap(_index - 1, _index);
+  private add(paths: string[]): void {
+    for (const path of paths) {
+      this.uiImage.photoAdded(this.data(), path);
+    }
+    this.change([...this.attachments(), ...paths]);
   }
 
-  public async sortRight(_index: number) {
-    this.swap(_index + 1, _index);
+  /**
+   * Sets the photos of the entry. The form of a stored entry shares the list
+   * with that entry, which keeps its photos as they are until the form is
+   * saved: such a form gets a list of its own. A new entry keeps the list of
+   * its caller, who deletes the files of a cancelled form (AI import).
+   */
+  private change(photos: string[]): void {
+    const entry = this.data();
+    if (entry.config.uuid) {
+      entry.attachments = photos;
+    } else {
+      entry.attachments.splice(0, entry.attachments.length, ...photos);
+    }
+    this.attachments.set(entry.attachments);
   }
 
-  public swap(index1: number, index2: number) {
-    // Check if the indices are within the valid range
-
-    // Perform the swap using a temporary variable
-    const attachments = this.attachmentsToChange();
-    const temp = attachments[index1];
-    attachments[index1] = attachments[index2];
-    attachments[index2] = temp;
-    this.emitChanges();
-
-    this.photoSlides.nativeElement.swiper.slideTo(index1, 200, false);
+  /** Focuses photo `index`, else the one before it, else "Add Photo". */
+  private focusAfterRender(index: number): void {
+    afterNextRender(
+      () => {
+        const thumbs = this.thumbButtons();
+        const target =
+          thumbs[Math.min(index, thumbs.length - 1)] ?? this.addButton();
+        target.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }

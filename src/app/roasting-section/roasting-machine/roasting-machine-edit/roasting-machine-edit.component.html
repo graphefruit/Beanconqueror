@@ -7,7 +7,7 @@
   <ion-card class="popover">
     <form #editRoastingMachine="ngForm" novalidate>
       <ion-item>
-        <ion-input label-placement="stacked" label='{{"NAME" | translate}}*' aria-labelledby='roastMachineName' #name="ngModel" [(ngModel)]="data.name" name="name"
+        <ion-input label-placement="stacked" label='{{"NAME" | translate}}*' #name="ngModel" [(ngModel)]="data.name" name="name"
                    placeholder="{{'ROASTING_MACHINE.PLACE_HOLDER.NAME' | translate}}" spellcheck="false" type="text"
                    autocapitalize="sentences" errorText="{{'NAME_REQUIRED' | translate}}" required />
       </ion-item>

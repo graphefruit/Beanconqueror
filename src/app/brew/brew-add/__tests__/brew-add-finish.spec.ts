@@ -10,6 +10,7 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UILog } from '../../../../services/uiLog';
 import { UIStorage } from '../../../../services/uiStorage';
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import {
   createMockTranslateService,
   createMockUIAlert,
@@ -52,6 +53,7 @@ describe('BrewAddComponent finish', () => {
       'cleanInvisibleBrewData',
       'logUsedBrewParameters',
       'checkIfBeanPackageIsConsumed',
+      'checkIfBeanPackageIsConsumedTriggerMessageAndArchive',
     ]);
     uiBrewHelper.checkIfBeanPackageIsConsumed.and.returnValue(false);
     dismiss = jasmine.createSpy('dismiss');
@@ -68,7 +70,7 @@ describe('BrewAddComponent finish', () => {
         visualizer_active: false,
         track_caffeine_consumption: false,
       },
-      uiBrewStorage: brewStorage,
+      brewCommands: TestBed.inject(BrewCommands),
       uiBrewHelper,
       uiPreparationStorage: {
         getByUUID: () => ({ use_custom_parameters: false }),
@@ -109,7 +111,7 @@ describe('BrewAddComponent finish', () => {
       ],
     });
     spyOn(UIAlert, 'getInstance').and.returnValue(createMockUIAlert());
-    brewStorage = TestBed.runInInjectionContext(() => new UIBrewStorage());
+    brewStorage = TestBed.inject(UIBrewStorage);
     await brewStorage.initializeStorage();
     events = [];
     brewStorage.attachOnEvent().subscribe((event) => events.push(event));
@@ -123,6 +125,7 @@ describe('BrewAddComponent finish', () => {
 
     brewing = {
       timer: { isTimerRunning: () => false },
+      shotImport: () => undefined,
       customCreationDate: CUSTOM_DATE,
       brewBrewingGraphEl: {
         flow_profile_raw: {
@@ -171,6 +174,76 @@ describe('BrewAddComponent finish', () => {
     expect(config.unix_timestamp).toBe(moment(CUSTOM_DATE).unix());
     expect(config.rev).toBe(1);
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('uploads the stored brew with its graph to the Visualizer when set to upload on its own', async () => {
+    component = createComponent(false);
+    const upload = jasmine.createSpy('uploadToVisualizer');
+    Object.assign(component, {
+      visualizerService: { uploadToVisualizer: upload },
+    });
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
+
+    await component.finish();
+
+    const [stored] = brewStorage.getAllEntries();
+    expect(upload).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ flow_profile: stored.flow_profile }),
+    );
+  });
+
+  it('uploads nothing to the Visualizer for a brew without a graph', async () => {
+    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    component = createComponent(false);
+    const upload = jasmine.createSpy('uploadToVisualizer');
+    Object.assign(component, {
+      visualizerService: { uploadToVisualizer: upload },
+    });
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
+
+    await component.finish();
+
+    expect(brewStorage.getAllEntries().length).toBe(1);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('pauses a running timer before it stores the brew', async () => {
+    let running = true;
+    const pauseTimer = jasmine.createSpy('pauseTimer').and.callFake(() => {
+      running = false;
+      expect(brewStorage.getAllEntries().length).toBe(0);
+    });
+    brewing.timer = { isTimerRunning: () => running, pauseTimer };
+    component = createComponent(false);
+
+    await component.finish();
+
+    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(brewStorage.getAllEntries().length).toBe(1);
+  });
+
+  it('asks about the package of each bean of the brew that looks consumed', async () => {
+    const kenya = { name: 'Kenya' };
+    const brazil = { name: 'Brazil' };
+    spyOn(Brew.prototype, 'getBeans').and.returnValue([kenya, brazil] as any);
+    component = createComponent(false);
+    const helper = (component as any).uiBrewHelper;
+    helper.checkIfBeanPackageIsConsumed.and.callFake(
+      (_bean: unknown) => _bean === brazil,
+    );
+    helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.and.resolveTo();
+
+    await component.finish();
+
+    expect(helper.checkIfBeanPackageIsConsumed.calls.allArgs()).toEqual([
+      [kenya],
+      [brazil],
+    ]);
+    expect(
+      helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.calls.allArgs(),
+    ).toEqual([[brazil]]);
   });
 
   it('names the bean events of a brew with water and grinder by the event title', async () => {
@@ -276,5 +349,203 @@ describe('BrewAddComponent finish', () => {
       'TOAST_BREW_ADDED_SUCCESSFULLY',
     );
     expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  describe('brew time picked by hand', () => {
+    const preparationWithOwnParameters = (setCustomBrewTime: boolean) => ({
+      getByUUID: () => ({
+        use_custom_parameters: true,
+        manage_parameters: { set_custom_brew_time: setCustomBrewTime },
+      }),
+    });
+
+    it('is stored when the preparation with its own parameters shows it, whatever the settings say', async () => {
+      component = createComponent(false);
+      Object.assign(component, {
+        uiPreparationStorage: preparationWithOwnParameters(true),
+      });
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(stored.config.unix_timestamp).toBe(moment(CUSTOM_DATE).unix());
+    });
+
+    it('gives way to the save time when the preparation with its own parameters hides it', async () => {
+      component = createComponent(true);
+      Object.assign(component, {
+        uiPreparationStorage: preparationWithOwnParameters(false),
+      });
+      const savedAfter = Math.floor(Date.now() / 1000);
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(stored.config.unix_timestamp).toBeGreaterThanOrEqual(savedAfter);
+    });
+
+    it('keeps the time of an imported shot, also while the field is hidden', async () => {
+      component = createComponent(true);
+      Object.assign(component, {
+        uiPreparationStorage: preparationWithOwnParameters(false),
+      });
+      brewing.shotImport = () => ({ machine: 'GaggiMate', time: '', rows: [] });
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(stored.config.unix_timestamp).toBe(moment(CUSTOM_DATE).unix());
+    });
+  });
+
+  describe('opening date of the beans', () => {
+    let setOpenDate: jasmine.Spy;
+
+    beforeEach(() => {
+      spyOn(Brew.prototype, 'getBeans').and.returnValue([
+        { config: { uuid: 'unopened' }, openDate: '' },
+        { config: { uuid: 'opened' }, openDate: '2023-12-24T10:00:00.000Z' },
+      ] as any);
+      setOpenDate = jasmine.createSpy('setOpenDate').and.resolveTo(true);
+    });
+
+    function withOpenDateField(shown: boolean, customDate = CUSTOM_DATE) {
+      component = createComponent(false);
+      brewing.customCreationDate = customDate;
+      component.settings.bean_manage_parameters.openDate = shown;
+      Object.assign(component, { beanCommands: { setOpenDate } });
+    }
+
+    it('is set to the brew date for a bean not opened yet', async () => {
+      withOpenDateField(true);
+
+      await component.finish();
+
+      expect(setOpenDate.calls.allArgs()).toEqual([['unopened', CUSTOM_DATE]]);
+    });
+
+    it('is set to now without a brew date', async () => {
+      withOpenDateField(true, '');
+      const before = Date.now();
+
+      await component.finish();
+
+      expect(setOpenDate).toHaveBeenCalledOnceWith(
+        'unopened',
+        jasmine.any(String),
+      );
+      const [, openDate] = setOpenDate.calls.mostRecent().args as string[];
+      expect(moment(openDate).valueOf()).toBeGreaterThanOrEqual(before - 1000);
+    });
+
+    it('stays empty while the opening date field is turned off', async () => {
+      withOpenDateField(false);
+
+      await component.finish();
+
+      expect(setOpenDate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('caffeine for Apple Health', () => {
+    let trackCaffeineConsumption: jasmine.Spy;
+
+    function withTracking(active: boolean): void {
+      component = createComponent(false);
+      component.settings.track_caffeine_consumption = active;
+      trackCaffeineConsumption = jasmine.createSpy('trackCaffeineConsumption');
+      Object.assign(component, { uiHealthKit: { trackCaffeineConsumption } });
+    }
+
+    it('hands over 0.8 % of the dose at the brew date while tracking is on', async () => {
+      withTracking(true);
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).toHaveBeenCalledOnceWith(
+        18 * 0.008,
+        moment(CUSTOM_DATE).toDate(),
+      );
+    });
+
+    it('hands over nothing while tracking is off', async () => {
+      withTracking(false);
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).not.toHaveBeenCalled();
+    });
+
+    it('hands over nothing for a decaffeinated bean', async () => {
+      (Brew.prototype.getBean as jasmine.Spy).and.returnValue({
+        roaster: '',
+        openDate: '2024-01-01',
+        decaffeinated: true,
+      } as any);
+      withTracking(true);
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).not.toHaveBeenCalled();
+    });
+
+    it('hands over nothing without a dose', async () => {
+      withTracking(true);
+      component.data.grind_weight = 0;
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).not.toHaveBeenCalled();
+    });
+  });
+
+  it('pauses a running timer before it stores the brew', async () => {
+    let writesBeforePause = -1;
+    const pauseTimer = jasmine
+      .createSpy('pauseTimer')
+      .and.callFake(
+        () => (writesBeforePause = mockUIStorage.set.calls.count()),
+      );
+    brewing.timer = { isTimerRunning: () => true, pauseTimer };
+    component = createComponent(false);
+
+    await component.finish();
+
+    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(writesBeforePause).toBe(0);
+    expect(mockUIStorage.set.calls.count()).toBe(1);
+  });
+
+  describe('automatic upload to Visualizer', () => {
+    let uploadToVisualizer: jasmine.Spy;
+
+    const withUpload = (): void => {
+      component = createComponent(true);
+      component.settings.visualizer_active = true;
+      component.settings.visualizer_upload_automatic = true;
+      uploadToVisualizer = jasmine.createSpy('uploadToVisualizer');
+      Object.assign(component, { visualizerService: { uploadToVisualizer } });
+    };
+
+    it('uploads the stored brew with its graph', async () => {
+      withUpload();
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(uploadToVisualizer).toHaveBeenCalledTimes(1);
+      expect(uploadToVisualizer.calls.mostRecent().args[0].config.uuid).toBe(
+        stored.config.uuid,
+      );
+    });
+
+    it('uploads nothing for a brew without a graph', async () => {
+      brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+      withUpload();
+
+      await component.finish();
+
+      expect(uploadToVisualizer).not.toHaveBeenCalled();
+    });
   });
 });

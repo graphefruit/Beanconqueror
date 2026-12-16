@@ -1,0 +1,258 @@
+import { signal, Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { ModalController } from '@ionic/angular';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
+
+import de from '../../assets/i18n/de.json';
+import en from '../../assets/i18n/en.json';
+import { Settings } from '../../classes/settings/settings';
+import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
+import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
+import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
+import { UIAlert } from '../../services/uiAlert';
+import { UIAnalytics } from '../../services/uiAnalytics';
+import { UIBeanHelper } from '../../services/uiBeanHelper';
+import { UIBrewHelper } from '../../services/uiBrewHelper';
+import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIFileHelper } from '../../services/uiFileHelper';
+import { UIHelper } from '../../services/uiHelper';
+import { UIImage } from '../../services/uiImage';
+import { UILog } from '../../services/uiLog';
+import { UIMillHelper } from '../../services/uiMillHelper';
+import { UIPreparationHelper } from '../../services/uiPreparationHelper';
+import { UIPreparationStorage } from '../../services/uiPreparationStorage';
+import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { BeanStore } from '../../stores/beans/bean.store';
+import { brewReferences } from '../../stores/brews/brew-list-rules';
+import { BrewListStore } from '../../stores/brews/brew-list.store';
+import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { MillActionRunner } from '../../stores/mills/mill-action-runner';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationActionRunner } from '../../stores/preparations/preparation-action-runner';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { VesselStore } from '../../stores/vessels/vessel.store';
+import { WaterActionRunner } from '../../stores/waters/water-action-runner';
+import { WaterStore } from '../../stores/waters/water.store';
+import { BeanMenu } from '../beans/bean-menu';
+import { BeansPage } from '../beans/beans.page';
+import { BrewMenu } from '../brew/brew-menu';
+import { BrewPage } from '../brew/brew.page';
+import { MillPage } from '../mill/mill.page';
+import { PreparationMenu } from '../preparation/preparation-menu';
+import { PreparationPage } from '../preparation/preparation.page';
+import { WaterPage } from '../water-section/water/water.page';
+
+/**
+ * Every list adds its entries from a floating button, not from the header;
+ * e2e/list-add-button.spec.ts and e2e/brew-add-button.spec.ts check where it
+ * floats. Beans keep their import in the header. The fields the entries
+ * record have their own entry in the profile, not a gear in a list.
+ */
+
+interface ListPage {
+  name: string;
+  page: Type<{ add(): Promise<void> }>;
+  add: { en: string; de: string };
+}
+
+const LISTS: ListPage[] = [
+  {
+    name: 'brews',
+    page: BrewPage,
+    add: { en: 'New brew', de: 'Neue Brühung' },
+  },
+  {
+    name: 'beans',
+    page: BeansPage,
+    add: { en: 'Add bean', de: 'Bohne hinzufügen' },
+  },
+  {
+    name: 'grinders',
+    page: MillPage,
+    add: { en: 'Add grinder', de: 'Mühle hinzufügen' },
+  },
+  {
+    name: 'preparation methods',
+    page: PreparationPage,
+    add: { en: 'Add preparation', de: 'Zubereitung hinzufügen' },
+  },
+  {
+    name: 'water',
+    page: WaterPage,
+    add: { en: 'Add water', de: 'Wasser hinzufügen' },
+  },
+];
+
+const none = () => new Subject<unknown>();
+
+/** The services the list pages ask for when built, with an empty store. */
+function providers() {
+  const settings = new Settings();
+  return [
+    provideTranslateService(),
+    provideRouter([]),
+    {
+      provide: UISettingsStorage,
+      useValue: { getSettings: () => settings },
+    },
+    {
+      provide: UIBrewStorage,
+      useValue: { attachOnEvent: none, getAllEntries: () => [] },
+    },
+    {
+      provide: UIPreparationStorage,
+      useValue: { attachOnEvent: none, getAllEntries: () => [] },
+    },
+    {
+      provide: BrewListStore,
+      useValue: {
+        segments: signal({
+          open: [],
+          archive: [],
+          count: { open: 0, archive: 0 },
+        }),
+        references: signal(brewReferences([], [], [])),
+        rows: signal([]),
+      },
+    },
+    { provide: MillStore, useValue: { entries: signal([]) } },
+    { provide: MillActionRunner, useValue: { hidden: signal(new Set()) } },
+    {
+      provide: BrewUsageStore,
+      useValue: {
+        byMill: signal(new Map()),
+        byPreparation: signal(new Map()),
+        byWater: signal(new Map()),
+        storedBrewsOf: () => [],
+      },
+    },
+    { provide: PreparationStore, useValue: { entries: signal([]) } },
+    {
+      provide: PreparationActionRunner,
+      useValue: { hidden: signal(new Set()) },
+    },
+    { provide: WaterStore, useValue: { entries: signal([]) } },
+    { provide: VesselStore, useValue: { entries: signal([]) } },
+    { provide: WaterActionRunner, useValue: { hidden: signal(new Set()) } },
+    { provide: SettingsStore, useValue: { settings: signal(settings) } },
+    {
+      provide: BeanStore,
+      useValue: {
+        entries: signal([]),
+        byUuid: signal(new Map()),
+        changes: none(),
+      },
+    },
+    { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+    {
+      provide: BeanSortFilterHelperService,
+      useValue: { initializeBeansView: () => [] },
+    },
+    ...[
+      ModalController,
+      UIHelper,
+      UIAlert,
+      UILog,
+      UIImage,
+      UIFileHelper,
+      UIBrewHelper,
+      UIBeanHelper,
+      UIMillHelper,
+      UIPreparationHelper,
+      PreparationMenu,
+      BrewMenu,
+      BeanMenu,
+      IntentHandlerService,
+      OnDeviceAIBeanImportService,
+      CloudAIBeanImportService,
+    ].map((provide) => ({ provide, useValue: {} })),
+  ];
+}
+
+describe('the buttons of the lists', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: providers(),
+    });
+  });
+
+  function useLanguage(language: 'en' | 'de'): void {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation(language, language === 'en' ? en : de);
+    translate.use(language);
+  }
+
+  function render<T>(page: Type<T>) {
+    const fixture = TestBed.createComponent(page);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    return {
+      page: fixture.componentInstance,
+      header: element.querySelector('ion-header'),
+      fab: element.querySelectorAll<HTMLElement>(
+        'ion-fab ion-fab-button, app-add-button button',
+      ),
+    };
+  }
+
+  /** The names of the header's buttons and links. */
+  function headerNames(header: Element): string[] {
+    return [
+      ...header.querySelectorAll('app-header ion-button, app-header a'),
+    ].map((button) => button.getAttribute('aria-label'));
+  }
+
+  for (const list of LISTS) {
+    it(`${list.name}: the add button floats, named, and adds`, () => {
+      useLanguage('en');
+      const { page, header, fab } = render(list.page);
+
+      expect(fab.length).toBe(1);
+      expect(fab[0].getAttribute('aria-label')).toBe(list.add.en);
+      expect(headerNames(header)).not.toContain(list.add.en);
+      const add = spyOn(page, 'add').and.resolveTo();
+      fab[0].click();
+      expect(add).toHaveBeenCalledTimes(1);
+    });
+
+    it(`${list.name}: the add button is named in German`, () => {
+      useLanguage('de');
+      const { fab } = render(list.page);
+
+      expect(fab[0].getAttribute('aria-label')).toBe(list.add.de);
+    });
+
+    it(`${list.name}: has no gear to the fields in the header`, () => {
+      for (const language of ['en', 'de'] as const) {
+        useLanguage(language);
+        const { header } = render(list.page);
+
+        expect(headerNames(header))
+          .withContext(language)
+          .not.toContain(language === 'en' ? 'Fields' : 'Felder');
+        expect(header.querySelector('[href*="fields"]'))
+          .withContext(language)
+          .toBeNull();
+      }
+    });
+  }
+
+  it('beans: "Scan pack" stays in the header', () => {
+    useLanguage('en');
+    const { page, header } = render(BeansPage);
+
+    const scan = header.querySelector<HTMLElement>(
+      'app-header ion-button[aria-label="Scan pack, camera"]',
+    );
+    expect(scan).not.toBeNull();
+    const open = spyOn(page, 'scan').and.resolveTo();
+    scan.click();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});

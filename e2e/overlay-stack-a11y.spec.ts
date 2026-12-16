@@ -1,15 +1,17 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { openFirstBeanCard } from './support/beans';
 import {
   BREW_TEST_START,
   brewAction,
   brewField,
   openAddBrew,
 } from './support/brew-form';
-import { completeFirstRunWithBrew } from './support/first-brew';
-import { completeFirstRun } from './support/first-run';
-import { openTab } from './support/layout';
+import { startWithFirstBrew } from './support/first-brew';
+import { startWithSkippedFirstRun } from './support/first-run';
+import { tabKey } from './support/keyboard';
+import { openTab } from './support/navigation';
 
 /**
  * VoiceOver and TalkBack must only find the overlay on top. The app opens
@@ -170,22 +172,21 @@ async function expectTabGoesRound(
   last: Locator,
 ): Promise<void> {
   await last.focus();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tabKey(page));
   await expect(first).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press(tabKey(page, true));
   await expect(last).toBeFocused();
 }
 
 test('Tab and Shift+Tab go round in a dialog above the page', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openTab(page, 'Beans');
   const addBean = page.getByRole('button', { name: 'Add bean' });
   await addBean.focus();
   await page.keyboard.press('Enter');
-  const back = page.getByRole('button', { name: 'Back' });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
   await waitUntilOpen(back);
 
   await expectTabGoesRound(
@@ -202,8 +203,7 @@ test('Tab and Shift+Tab go round in a dialog above the page', async ({
 test('Tab and Shift+Tab go round in a popover above a dialog', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openTab(page, 'Beans');
   await page.getByRole('button', { name: 'Add bean' }).click();
   const beanName = page.getByRole('textbox', {
@@ -246,45 +246,45 @@ test('Tab and Shift+Tab go round in a popover above a dialog', async ({
   await expect(beanName).toBeFocused();
 });
 
-test('a half-height sheet keeps the page and its tab bar out of reach', async ({
+test('a sheet menu keeps the page and its tab bar out of reach', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithFirstBrew(page);
   await openTab(page, 'Beans');
-  const importBeans = page.getByRole('button', { name: 'Import beans' });
-  await importBeans.focus();
+  const opener = await openFirstBeanCard(page);
+  const name = (await opener.getAttribute('aria-label')) ?? '';
+  await opener.focus();
   await page.keyboard.press('Enter');
-  const scanQrCode = page.getByRole('button', { name: 'Scan QR Code' });
-  await expect(scanQrCode).toBeVisible();
+  const entries = page.getByRole('menuitem');
+  await expect(entries.first()).toBeVisible();
 
   // The page shows above the sheet, but neither its content nor its add
   // button and tab bar can be reached.
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(importBeans).toHaveCount(0);
+  await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Beans' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add bean' })).toHaveCount(0);
-  // Ionic would pull focus to one of the two actions, so the drag handle
-  // of the sheet is the probe. With one sheet size it does nothing and is
-  // hidden from screen readers, so it is found by its class.
-  await expect(
-    page.getByRole('button', { name: 'Resize dialog', exact: true }),
-  ).toHaveCount(0);
-  await expectFocusStaysOn(
-    page.locator('ion-modal .modal-handle'),
-    behind(page, 'button', 'Import beans'),
-  );
-  await expect(behind(page, 'button', 'Import beans')).not.toBeFocused();
-  // The keyboard stays in the sheet's two actions.
-  await expectTabGoesRound(
-    page,
-    scanQrCode,
-    page.getByRole('button', { name: 'Scan NFC Tag' }),
-  );
+  await expectFocusStaysOn(entries.first(), behind(page, 'button', name));
+  await expect(behind(page, 'button', name)).not.toBeFocused();
+  // The menu is one stop for Tab, which stays in the sheet; the arrow keys
+  // move between its entries.
+  await entries.first().focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(behind(page, 'button', name)).not.toBeFocused();
+  await entries.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(entries.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(entries.first()).toBeFocused();
+  // And go round at the ends.
+  await page.keyboard.press('ArrowUp');
+  await expect(entries.last()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(entries.first()).toBeFocused();
 
   await page.keyboard.press('Escape');
-  await expect(scanQrCode).toHaveCount(0);
-  await expect(importBeans).toBeFocused();
+  await expect(entries).toHaveCount(0);
+  await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
   await expect(page.getByRole('tab', { name: 'Beans' })).toBeVisible();
 });
 
@@ -292,8 +292,7 @@ test('the aroma picker hides the tasting dialog until it closes', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
-  await page.goto('/');
-  await completeFirstRunWithBrew(page);
+  await startWithFirstBrew(page, BREW_TEST_START);
   await brewAction(page, 'Cupping');
   const addAromas = page.getByRole('button', { name: 'Add aromas/flavors' });
   await expect(addAromas).toBeVisible();
@@ -325,7 +324,7 @@ test('the aroma picker hides the tasting dialog until it closes', async ({
   // go round inside the picker.
   await expectTabGoesRound(
     page,
-    page.getByRole('button', { name: 'Back' }),
+    page.getByRole('button', { name: 'Back', exact: true }),
     page.getByRole('button', { name: 'Save' }),
   );
   expect(await focusIsInOverlayOf(hiddenAddAromas)).toBe(false);
@@ -341,10 +340,9 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
-  await page.goto('/');
-  await completeFirstRunWithBrew(page);
+  await startWithFirstBrew(page, BREW_TEST_START);
   await openAddBrew(page);
-  const groundCoffee = brewField(page, 'Ground Coffee (gr)');
+  const groundCoffee = brewField(page, 'Dose (g)');
   await expect(groundCoffee).toBeVisible();
 
   const options = page.getByRole('button', { name: 'Brew options' });
@@ -361,11 +359,16 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
   await expect(groundCoffee).toHaveCount(0);
   const tree = await accessibilityTree(page);
   expect(tree).toContain('Connect scale');
-  expect(tree).not.toContain('Ground Coffee');
+  expect(tree).not.toContain('Dose');
   await expectFocusStaysOn(
     connectPressure,
-    behind(page, 'textbox', 'Ground Coffee (gr)'),
+    behind(page, 'textbox', 'Dose (g)'),
   );
+  // With one sheet size the drag handle cannot change anything: it is no
+  // control and hidden from screen readers.
+  await expect(
+    page.getByRole('button', { name: 'Resize dialog', exact: true }),
+  ).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(connectPressure).toHaveCount(0);
@@ -421,6 +424,59 @@ test('three dialogs stacked at first start are peeled off one by one', async ({
 
   await page.keyboard.press('Escape');
   await expect(beanName).toHaveCount(0);
-  await expect(addBean).toBeFocused();
+  // Once the form has closed, the welcome dialog leads on to the next step,
+  // whose heading takes the focus over from Add bean.
+  await expect(
+    page
+      .getByRole('group', { name: 'Step 3 of 5' })
+      .getByRole('heading', { level: 2 }),
+  ).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+/**
+ * Opens an Ionic alert as the app's alert services do, without the steps
+ * that lead to one of them.
+ */
+async function presentAlert(page: Page, buttons: string[]): Promise<void> {
+  await page.evaluate(async (buttonTexts) => {
+    const alert: HTMLElement & { present?: () => Promise<void> } =
+      Object.assign(document.createElement('ion-alert'), {
+        header: 'Data update incomplete',
+        message: 'Some entries could not be updated.',
+        buttons: buttonTexts,
+      });
+    document.querySelector('ion-app')?.append(alert);
+    await alert.present?.();
+  }, buttons);
+}
+
+test('TalkBack reaches title and message of an alert one by one', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+
+  await presentAlert(page, ['OK']);
+  const alert = page.getByRole('alertdialog', {
+    name: 'Data update incomplete',
+  });
+  const title = alert.getByRole('heading', { name: 'Data update incomplete' });
+  const message = alert.getByText('Some entries could not be updated.');
+  // Focusable themselves: TalkBack reads text in the focusable wrapper only
+  // as part of the wrapper, which skips it.
+  await expect(title).toHaveAttribute('tabindex', '-1');
+  await expect(message).toHaveAttribute('tabindex', '-1');
+  // Ionic focuses the only button; the alert is read from its title instead.
+  await expect(title).toBeFocused();
+  // It cannot be operated, so no focus ring marks it.
+  await expect(title).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press(tabKey(page));
+  await expect(alert.getByRole('button', { name: 'OK' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(alert).toHaveCount(0);
+
+  await presentAlert(page, ['No', 'Yes']);
+  await expect(title).toHaveAttribute('tabindex', '-1');
+  // A question keeps focus on the wrapper, which is named after the title.
+  await expect(alert).toBeFocused();
 });

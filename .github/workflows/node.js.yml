@@ -5,18 +5,29 @@ name: pnpm test CI
 
 on:
   push:
-    branches: ['master', 'develop', 'feature/relaunch']
+    # Work branches too: the full E2E suite runs here, not on the shared Mac.
+    branches: ['master', 'develop', 'feature/redesign', 'fix/**', 'feat/**', 'chore/**', 'perf/**', 'test/**', 'refactor/**', 'ci/**', 'docs/**', 'merge/**', 'abnahme']
   pull_request:
   workflow_dispatch:
+
+# A newer push to the same branch replaces the running check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # Step limits are about 3x the usual duration (24.11.2026): a hung step fails in minutes, not hours.
+    timeout-minutes: 12
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          # The ratchets compare with the commit where the branch left feature/redesign.
+          fetch-depth: 0
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: 10
       - uses: actions/setup-node@v6
@@ -24,25 +35,67 @@ jobs:
           node-version-file: .nvmrc
           cache: 'pnpm'
       - run: pnpm install
+        timeout-minutes: 3
       # Pre-existing errors are listed in eslint-suppressions.json; only new errors fail.
       - run: pnpm lint
+        timeout-minutes: 3
+      # Frozen numbers (lint suppressions, old code below the coverage threshold, old styles) may not grow compared with feature/redesign.
+      - run: pnpm check:ratchets
+        timeout-minutes: 2
       - run: pnpm run build
-      # Unit tests with coverage; fails when new code (NEW_CODE in src/karma.conf.js) is below 80 %.
+        timeout-minutes: 4
+      # Unit tests with coverage; fails when a file under src/ outside tools/coverage-old-code.json is below 80 %.
       - run: pnpm test:coverage
+        timeout-minutes: 6
+      - run: pnpm test:e2e-tools
+        timeout-minutes: 2
+      # Once per run instead of in every E2E job; Playwright itself runs the specs without it.
+      - run: pnpm exec tsc -p e2e/tsconfig.json
+        timeout-minutes: 3
+      # Known vulnerabilities in the shipped dependencies go to the job summary; only a critical one
+      # fails. Dev tooling (karma, @capacitor/cli) stays out: it never reaches the app. An outage of
+      # the audit service does not fail the run.
+      - name: pnpm audit --prod
+        timeout-minutes: 2
+        run: |
+          { echo '### pnpm audit --prod'; echo '```'; pnpm audit --prod 2>&1 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          pnpm audit --prod --audit-level critical --ignore-registry-errors
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Browsers and their system packages come with the image: "playwright install --with-deps" took
+    # up to 12 minutes in about every third job and once hung until the job limit. The tag must
+    # match @playwright/test; on a mismatch Playwright stops at once with "Executable doesn't exist".
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001
+    timeout-minutes: 15
     # One runner takes longer than the timeout for all tests.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        # Date logic must also hold in UTC: the specs tagged @date in e2e/tools/areas.ts (about a
+        # third of the tests) run there too, see the UTC jobs below; the nightly run covers the rest.
+        tz: ['Europe/Berlin']
+        run:
+          - { browser: chromium, shard: 1/4 }
+          - { browser: chromium, shard: 2/4 }
+          - { browser: chromium, shard: 3/4 }
+          - { browser: chromium, shard: 4/4 }
+        # Names, focus and announcements as Safari on iOS exposes them; see playwright.config.ts.
+        # Only in Berlin time: UTC date logic is covered by Chromium, and eight jobs per run let two
+        # branches check at once within the 20 concurrent jobs of the free plan. The UTC jobs also
+        # run the layout rules, in Berlin time (step below).
+        include:
+          - { tz: 'Europe/Berlin', run: { browser: webkit, shard: 1/2 } }
+          - { tz: 'Europe/Berlin', run: { browser: webkit, shard: 2/2 } }
+          - { tz: 'UTC', run: { browser: chromium, shard: 1/2, area: '@date' } }
+          - { tz: 'UTC', run: { browser: chromium, shard: 2/2, area: '@date' } }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: 10
       - uses: actions/setup-node@v6
@@ -50,15 +103,55 @@ jobs:
           node-version-file: .nvmrc
           cache: 'pnpm'
       - run: pnpm install
-      - run: pnpm exec tsc -p e2e/tsconfig.json
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e --shard=${{ matrix.shard }}/2
+        timeout-minutes: 3
+      # The image sets its own TZ; a zone that is not applied would quietly test only one zone.
+      - run: node -e "const z = Intl.DateTimeFormat().resolvedOptions().timeZone; console.log(z); if (z !== process.env.TZ) process.exit(1)"
+        env:
+          TZ: ${{ matrix.tz }}
+      # pnpm e2e serves this development build; see playwright.config.ts.
+      - run: pnpm run build
+        timeout-minutes: 4
+      # WebKit keeps two workers: without the layout rules it is not the slowest job, and three
+      # made timing-sensitive focus tests flaky on the 4-vCPU runner (28.11.2026).
+      # The JSON report keeps the test durations for the shard weights below.
+      - run: pnpm ${{ matrix.run.area && format('e2e:area {0}', matrix.run.area) || 'e2e' }} --project='*-${{ matrix.run.browser }}' --shard=${{ matrix.run.shard }} --workers=${{ matrix.run.browser == 'webkit' && 2 || 3 }} --reporter=github,html,json
+        timeout-minutes: 12
+        env:
+          TZ: ${{ matrix.tz }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-durations.json
+          # Undocumented Playwright internal (1.65.1, filterForShard in playwright/lib/runner):
+          # splits the test count by these weights instead of evenly, because Chromium shard 2
+          # holds the slow brew journeys. Derive them with e2e/tools/shard-weights.ts from the
+          # e2e-durations artifacts of five to seven green runs (median per test; one run alone
+          # varies too much). Check after every Playwright update: an unread variable only falls
+          # back to even shards; should it go, more shards are the way out.
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '188:173:189:189' || '' }}
+      # Layout rules on the smallest phone at 200 % text (layout projects in playwright.config.ts).
+      # Outside the shards, so their weights stay; split over the two UTC jobs, which have the most
+      # room: with them 218 and 237 s of tests, against about 290 s per Chromium shard (06.12.2026).
+      # Still in Berlin time: only the job moved. Own output folders: a run empties test-results/ first.
+      - run: pnpm e2e --project='layout-*' --shard=${{ matrix.run.shard }} --workers=2 --output=test-results-layout
+        if: ${{ !cancelled() && matrix.tz == 'UTC' }}
+        timeout-minutes: 4
+        env:
+          TZ: Europe/Berlin
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-layout
+      # Named so that the shards of one job group sort in shard order (see e2e/tools/shard-weights.ts).
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-durations-${{ matrix.run.browser }}-${{ matrix.tz == 'UTC' && 'utc' || 'berlin' }}-${{ strategy.job-index }}
+          path: test-durations.json
+          retention-days: 30
       # Traces and screenshots only contain synthetic test data; external requests are blocked.
-      - uses: actions/upload-artifact@v4
+      # Failed layout rules (WebKit) land in the report of their UTC job: playwright-report-chromium-*.
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.run.browser }}-${{ strategy.job-index }}
           path: |
             playwright-report/
             test-results/
+            playwright-report-layout/
+            test-results-layout/
           retention-days: 7

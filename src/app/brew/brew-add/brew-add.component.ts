@@ -1,34 +1,28 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   ElementRef,
   HostListener,
   inject,
   Input,
   OnDestroy,
-  OnInit,
+  signal,
+  viewChild,
   ViewChild,
 } from '@angular/core';
 
 import {
   IonButton,
-  IonChip,
-  IonCol,
   IonContent,
   IonFooter,
   IonHeader,
-  IonIcon,
-  IonRow,
   ModalController,
-  Platform,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { bluetoothOutline } from 'ionicons/icons';
 
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { Subscription } from 'rxjs';
 
@@ -48,9 +42,14 @@ import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevic
 import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import {
+  BrewBarAction,
+  BrewBarComponent,
+} from '../../../components/ui/brew-bar/brew-bar.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
@@ -58,30 +57,47 @@ import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes'; // Added import
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
+import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
-import {
-  CoffeeBluetoothDevicesService,
-  CoffeeBluetoothServiceEvent,
-} from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../../services/hapticService/haptic.service';
+import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
+import {
+  spokenWeight,
+  spokenWeightDecimals,
+} from '../../../services/textToSpeech/speech-options';
+import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
+import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
-import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
+import {
+  brewFormChanged,
+  BrewFormState,
+  brewFormState,
+  flowPoints,
+} from '../../../stores/brews/brew-form-rules';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import {
+  magicTapAction,
+  spokenStopTime,
+} from '../../../stores/brews/magic-tap-rules';
+import { savedBrewUnix } from '../../../stores/brews/shot-import-rules';
+import { millLists } from '../../../stores/mills/mill-rules';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
-
-declare var Plotly;
 
 // Define this interface if not already globally available or imported
 interface IEventPayload {
@@ -97,45 +113,46 @@ interface IEventPayload {
   styleUrls: ['./brew-add.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BrewDeviceChipComponent,
     BrewBrewingComponent,
     DisableDoubleClickDirective,
     TranslatePipe,
     IonHeader,
     IonButton,
-    IonIcon,
-    IonChip,
     IonContent,
     IonFooter,
-    IonRow,
-    IonCol,
     HeaderComponent,
     HeaderDismissButtonComponent,
     HeaderButtonComponent,
+    BrewBarComponent,
   ],
 })
-export class BrewAddComponent implements OnInit, OnDestroy {
+export class BrewAddComponent implements OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly beanCommands = inject(BeanCommands);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiMillStorage = inject(UIMillStorage);
+  private readonly millStore = inject(MillStore);
+  private readonly brewUsage = inject(BrewUsageStore);
+  private readonly beanSortFilter = inject(BeanSortFilterHelperService);
   private readonly uiToast = inject(UIToast);
-  private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiHealthKit = inject(UIHealthKit);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiImage = inject(UIImage);
   private readonly brewTracking = inject(BrewTrackingService);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly visualizerService = inject(VisualizerService);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly hapticService = inject(HapticService);
   private readonly uiHelper = inject(UIHelper);
   private readonly eventQueue = inject(EventQueueService);
   private readonly elementRef = inject(ElementRef);
+  private readonly textToSpeech = inject(TextToSpeechService);
+  private readonly translate = inject(TranslateService);
   private magicTapActive = false;
   private magicTapBusy = false;
 
@@ -152,39 +169,54 @@ export class BrewAddComponent implements OnInit, OnDestroy {
 
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
   public brewBrewing: BrewBrewingComponent;
+  // A signal: the form sets its method while it is checked, e.g. for "Brew"
+  // at a method, and a plain binding would then be out of date.
+  protected readonly brewForm = viewChild('brewBrewing', {
+    read: BrewBrewingComponent,
+  });
+  /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
+  protected readonly headSave = computed(() => {
+    const phase = this.brewForm()?.barButtons().phase ?? 'before';
+    return phase === 'before' || phase === 'waiting';
+  });
+
+  protected barPressed(_action: BrewBarAction): void {
+    if (_action === 'save') {
+      void this.finish();
+      return;
+    }
+    this.brewBrewing?.barPressed(_action);
+  }
 
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
 
-  public showFooter: boolean = true;
-  private initialBeanData: string = '';
-  private disableHardwareBack;
-  public bluetoothSubscription: Subscription = undefined;
+  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
+  public readonly showFooter = signal(true);
+  private formStart: BrewFormState | undefined;
+  private enteredWhileLoading = false;
+  private readonly discardGuard = injectDiscardGuard({
+    question: 'PAGE_BREW_DISCARD_CONFIRM',
+    changed: () => this.formChanged(),
+    close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data),
+  });
   public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;
 
-  public readonly PreparationDeviceType = PreparationDeviceType;
-
   constructor() {
-    addIcons({ bluetoothOutline });
     // Initialize to standard in drop down
     this.settings = this.uiSettingsStorage.getSettings();
 
-    // Get first entry
-    this.data.bean = this.uiBeanStorage
-      .getAllEntries()
-      .filter((bean) => !bean.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
-
-    this.data.method_of_preparation = this.uiPreparationStorage
-      .getAllEntries()
-      .filter((e) => !e.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
-
-    this.data.mill = this.uiMillStorage
-      .getAllEntries()
-      .filter((e) => !e.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
+    // The first current entry of each list in its order; the brew form takes
+    // those of the last brew instead where the settings say so.
+    this.data.bean = this.firstBean();
+    this.data.method_of_preparation = firstOfList(
+      this.uiPreparationStorage.getAllEntries(),
+      this.brewUsage.byPreparation(),
+      this.settings.preparation_sort?.OPEN,
+    )?.config.uuid;
+    this.data.mill = millLists(this.millStore.entries()).open[0]?.config.uuid;
 
     const eventSubs = this.eventQueue.on(AppEventType.BREW_AUTOMATIC_SAVE);
     this.automaticSaveSubscription = eventSubs.subscribe((event) => {
@@ -198,13 +230,11 @@ export class BrewAddComponent implements OnInit, OnDestroy {
   }
   @HostListener('window:keyboardWillShow')
   public hideFooter() {
-    // Describe your logic which will be run each time when keyboard is about to be shown.
-    this.showFooter = false;
+    this.showFooter.set(false);
   }
   @HostListener('window:keyboardWillHide')
   public showFooterAgain() {
-    // Describe your logic which will be run each time when keyboard is about to be closed.
-    this.showFooter = true;
+    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {
@@ -218,46 +248,37 @@ export class BrewAddComponent implements OnInit, OnDestroy {
      * We don'T need to await here, because the coordinates are set in the background
      */
     this.setCoordinates(true);
-
-    this.initialBeanData = JSON.stringify(this.data);
-
-    this.bluetoothSubscription = this.bleManager
-      .attachOnEvent()
-      .subscribe((_type) => {
-        if (
-          _type === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE ||
-          _type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE
-        ) {
-          this.checkChanges();
-        }
-      });
   }
 
-  private checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetectorRef.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
+  public brewLoaded(): void {
+    this.formStart = this.formState();
   }
 
-  public async confirmDismiss(): Promise<void> {
-    if (
-      this.settings.security_check_when_going_back === false ||
-      JSON.stringify(this.data) === this.initialBeanData
-    ) {
-      await this.dismiss();
-      return;
+  // Typing and choosing fire these events, values set by the form do not.
+  @HostListener('input')
+  @HostListener('ionChange')
+  public noteInput(): void {
+    if (this.formStart === undefined) {
+      this.enteredWhileLoading = true;
     }
+  }
 
-    const choice = await this.uiAlert.showConfirm(
-      'PAGE_BREW_DISCARD_CONFIRM',
-      'SURE_QUESTION',
-      true,
+  private formState(): BrewFormState {
+    return brewFormState(
+      this.data,
+      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw,
     );
-    if (choice === 'YES') {
-      await this.dismiss();
-    }
+  }
+
+  private formChanged(): boolean {
+    return brewFormChanged(this.formStart, this.formState(), {
+      timerRunning: this.brewBrewing?.timer?.isTimerRunning() === true,
+      enteredWhileLoading: this.enteredWhileLoading,
+    });
+  }
+
+  public confirmDismiss(): Promise<void> {
+    return this.discardGuard.confirmDismiss();
   }
 
   public ionViewWillLeave() {
@@ -292,52 +313,70 @@ export class BrewAddComponent implements OnInit, OnDestroy {
       if (
         !this.magicTapActive ||
         topModal?.querySelector('brew-add') !== this.elementRef.nativeElement ||
-        blockingOverlay ||
-        this.brewBrewing.timer.isTimerRunning()
+        blockingOverlay
       ) {
         return;
       }
 
       const timer = this.brewBrewing.timer;
-      if (timer.getSeconds() > 0 || timer.getMilliseconds() > 0) {
+      const action = magicTapAction({
+        running: timer.isTimerRunning(),
+        seconds: timer.getSeconds(),
+        milliseconds: timer.getMilliseconds(),
+        flowPoints: flowPoints(
+          this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
+        ),
+      });
+      if (action === 'stop') {
+        // Pausing says the brew end first, so this follows it.
+        timer.pauseTimer('click');
+        this.speakMagicTapStop(timer.getSeconds());
+        return;
+      }
+      if (action === 'resetAndStart') {
         timer.resetWithoutEmit();
         await this.brewBrewing.timerReset(undefined);
       }
       if (this.magicTapActive && !timer.isTimerRunning()) {
         await this.brewBrewing.timerStartPressed(undefined);
+        if (timer.isTimerRunning()) {
+          this.textToSpeech.speakInFull(
+            this.translate.instant(
+              action === 'start'
+                ? 'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'
+                : 'TEXT_TO_SPEECH.MAGIC_TAP_RESET_AND_STARTED',
+            ),
+          );
+        }
       }
     } finally {
       this.magicTapBusy = false;
     }
   }
 
-  public smartScaleConnected() {
+  private speakMagicTapStop(seconds: number): void {
+    const time = spokenStopTime(seconds);
+    let grams: number | undefined;
     try {
-      return this.bleManager.getScale() !== null;
-    } catch (ex) {
-      return false;
+      grams = this.bleManager.getScale()?.getWeight();
+    } catch {
+      // The scale went away: the time alone is said.
     }
-  }
-
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  public async tareScale() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.tare();
-      if (
-        this.settings.haptic_feedback_active &&
-        this.settings.haptic_feedback_tare
-      ) {
-        this.hapticService.vibrate();
-      }
-    }
+    this.textToSpeech.speakInFull(
+      grams === undefined
+        ? this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_STOPPED', { time })
+        : this.translate.instant(
+            'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT',
+            {
+              time,
+              weight: spokenWeight(
+                grams,
+                spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
+                this.settings.language,
+              ),
+            },
+          ),
+    );
   }
 
   private async setCoordinates(_highAccuracy: boolean): Promise<void> {
@@ -385,19 +424,7 @@ export class BrewAddComponent implements OnInit, OnDestroy {
   }
 
   public async dismiss() {
-    try {
-      if (this.settings.security_check_when_going_back === true) {
-        this.disableHardwareBack.unsubscribe();
-      }
-    } catch (ex) {}
     this.stopScaleTimer();
-    try {
-      if (this.brewBrewing.brewBrewingGraphEl) {
-        Plotly.purge(
-          this.brewBrewing.brewBrewingGraphEl.profileDiv.nativeElement,
-        );
-      }
-    } catch (ex) {}
     this.modalController.dismiss(
       {
         dismissed: true,
@@ -423,7 +450,10 @@ export class BrewAddComponent implements OnInit, OnDestroy {
       await this.manageBrewBrewingTimer();
 
       this.uiLog.log('Brew add - Step 2');
-      this.uiBrewHelper.cleanInvisibleBrewData(this.data);
+      this.uiBrewHelper.cleanInvisibleBrewData(
+        this.data,
+        this.brewBrewing?.measured,
+      );
       this.uiBrewHelper.logUsedBrewParameters(this.data);
 
       // The brew is complete before it is stored, so the brew collection is
@@ -439,7 +469,7 @@ export class BrewAddComponent implements OnInit, OnDestroy {
       let addedBrewObj: Brew;
       if (
         !(await storedOrReported(this.uiAlert, async () => {
-          const added = await this.uiBrewStorage.addAndConfirm(this.data, {
+          const added = await this.brewCommands.add(this.data, {
             uuid,
             unix_timestamp: this.getCustomBrewTime(),
           });
@@ -473,12 +503,13 @@ export class BrewAddComponent implements OnInit, OnDestroy {
       await sleep(100);
 
       if (_automaticSave === false) {
-        if (
-          this.uiBrewHelper.checkIfBeanPackageIsConsumed(this.data.getBean())
-        ) {
-          await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-            this.data.getBean(),
-          );
+        // Each bean of the brew can have emptied its package.
+        for (const bean of this.data.getBeans()) {
+          if (this.uiBrewHelper.checkIfBeanPackageIsConsumed(bean)) {
+            await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
+              bean,
+            );
+          }
         }
       }
       const eventsToTrack: IEventPayload[] = [];
@@ -591,7 +622,7 @@ export class BrewAddComponent implements OnInit, OnDestroy {
             const logs = await prepDeviceCall.getLogs();
             addedBrewObj.note =
               addedBrewObj.note + '\r\n' + JSON.stringify(logs);
-            await this.uiBrewStorage.update(addedBrewObj);
+            await this.brewCommands.update(addedBrewObj);
           } catch (ex) {
             this.uiLog.log('We could not get the logs from xenia', ex);
             this.uiToast.showInfoToast(
@@ -612,11 +643,10 @@ export class BrewAddComponent implements OnInit, OnDestroy {
     this.uiLog.log('Brew add - Step 7');
     if (
       this.settings.track_caffeine_consumption &&
-      this.data.grind_weight > 0 &&
-      this.data.getBean().decaffeinated === false
+      this.data.getCaffeinatedAmount() > 0
     ) {
       this.uiHealthKit.trackCaffeineConsumption(
-        this.data.getCaffeineAmount(),
+        this.data.getCaffeinatedAmount(),
         moment(this.brewBrewing.customCreationDate).toDate(),
       );
     }
@@ -626,15 +656,15 @@ export class BrewAddComponent implements OnInit, OnDestroy {
     //#825
     try {
       this.uiLog.log('Brew add - Step OpenDateForBean');
-      const bean = this.data.getBean();
-      if (bean && !bean.openDate) {
-        if (this.settings.bean_manage_parameters.openDate === true) {
-          if (this.brewBrewing.customCreationDate) {
-            bean.openDate = this.brewBrewing.customCreationDate;
-          } else {
-            bean.openDate = moment(new Date()).toISOString();
+      for (const bean of this.data.getBeans()) {
+        if (bean && !bean.openDate) {
+          if (this.settings.bean_manage_parameters.openDate === true) {
+            await this.beanCommands.setOpenDate(
+              bean.config.uuid,
+              this.brewBrewing.customCreationDate ||
+                moment(new Date()).toISOString(),
+            );
           }
-          await this.uiBeanStorage.update(bean);
         }
       }
     } catch (ex) {}
@@ -656,15 +686,21 @@ export class BrewAddComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Undefined stores the brew with the time it is saved. */
+  /**
+   * Undefined stores the brew with the time it is saved. An imported shot
+   * keeps its own time, also when the field "Time of the brew" is off.
+   */
   private getCustomBrewTime(): number | undefined {
     const checkData = this.getSettingsOrPreparation();
-
-    if (checkData.manage_parameters.set_custom_brew_time) {
+    const unix = savedBrewUnix({
+      fieldShown: checkData.manage_parameters.set_custom_brew_time === true,
+      imported: !!this.brewBrewing.shotImport(),
+      custom: this.brewBrewing.customCreationDate,
+    });
+    if (unix !== undefined) {
       this.uiLog.log('Brew add - Step 6');
-      return moment(this.brewBrewing.customCreationDate).unix();
     }
-    return undefined;
+    return unix;
   }
 
   private getSettingsOrPreparation(): Settings | Preparation {
@@ -733,21 +769,29 @@ export class BrewAddComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * The first bean of the list of open beans in its sort, without its
+   * filters; with only frozen beans the first of those by name.
+   */
+  private firstBean(): string | undefined {
+    const beans = this.uiBeanStorage
+      .getAllEntries()
+      .filter((bean) => !bean.finished)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const open = this.beanSortFilter.initializeBeansView(
+      'open',
+      beans,
+      '',
+      this.settings.bean_sort.OPEN,
+      this.settings.GET_BEAN_FILTER(),
+    );
+    return (open[0] ?? beans[0])?.config.uuid;
+  }
+
   public getPreparation(): Preparation {
     return this.uiPreparationStorage.getByUUID(this.data.method_of_preparation);
   }
 
-  public ngOnInit() {
-    if (this.settings.security_check_when_going_back === true) {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        async () => {
-          // Only go back after confirmation
-          await this.confirmDismiss();
-        },
-      );
-    }
-  }
   public deattachBrewAutoSave() {
     if (this.automaticSaveSubscription) {
       this.automaticSaveSubscription.unsubscribe();
@@ -757,10 +801,6 @@ export class BrewAddComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy() {
     this.setMagicTapEnabled(false);
-    if (this.bluetoothSubscription) {
-      this.bluetoothSubscription.unsubscribe();
-      this.bluetoothSubscription = undefined;
-    }
     if (this.closeBrewScreenSubscription) {
       this.closeBrewScreenSubscription.unsubscribe();
       this.closeBrewScreenSubscription = undefined;

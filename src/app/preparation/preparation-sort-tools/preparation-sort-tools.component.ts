@@ -1,10 +1,10 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  DestroyRef,
   inject,
-  Input,
-  OnInit,
+  input,
+  linkedSignal,
 } from '@angular/core';
 
 import {
@@ -16,25 +16,25 @@ import {
   IonLabel,
   IonReorder,
   IonReorderGroup,
+  ItemReorderEventDetail,
   ModalController,
+  Platform,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../../components/reorder-buttons/reorder-buttons.component';
-import { UIHelper } from '../../../services/uiHelper';
+import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
 
 @Component({
   selector: 'app-preparation-sort-tools',
   templateUrl: './preparation-sort-tools.component.html',
-  styleUrls: ['./preparation-sort-tools.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReorderButtonsComponent,
     TranslatePipe,
@@ -50,87 +50,49 @@ import { UIHelper } from '../../../services/uiHelper';
     IonFooter,
   ],
 })
-export class PreparationSortToolsComponent implements OnInit {
+export class PreparationSortToolsComponent {
   private readonly modalController = inject(ModalController);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly uiHelper = inject(UIHelper);
 
   public static COMPONENT_ID: string = 'preparation-sort-tools';
-  public toolsOrders: Array<{
-    number: number;
-    label: string;
-    enum: string;
-    archived: boolean;
-  }> = [];
 
-  @Input() public preparation: Preparation;
+  // Set through the modal's componentProps. The dialog leaves it as it is and
+  // closes with the tools in their new order.
+  public readonly preparation = input.required<{
+    readonly tools: readonly IPreparationTool[];
+  }>();
 
-  public ngOnInit() {
-    this.__initializeData();
-  }
+  /** The tools in the order shown. */
+  public readonly tools = linkedSignal<readonly IPreparationTool[]>(() => [
+    ...this.preparation().tools,
+  ]);
 
-  public async save() {
-    this.changeDetectorRef.detectChanges();
-  }
-
-  public reorder_tool(ev: any) {
-    // The `from` and `to` properties contain the index of the item
-    // when the drag started and ended, respectively
-    // console.log('Dragged from index', ev.detail.from, 'to', ev.detail.to);
-    // console.log(this.brewOrders);
-    const reorderVar = this.toolsOrders;
-
-    reorderVar.splice(ev.detail.to, 0, reorderVar.splice(ev.detail.from, 1)[0]);
-
-    this.preparation.tools.splice(
-      ev.detail.to,
-      0,
-      this.preparation.tools.splice(ev.detail.from, 1)[0],
+  public constructor() {
+    // Android's back closes the dialog above its own overlay handler, so the
+    // order goes back with it as with "Back".
+    const back = inject(Platform).backButton.subscribeWithPriority(101, () =>
+      this.dismiss(),
     );
+    inject(DestroyRef).onDestroy(() => back.unsubscribe());
+  }
 
-    // Finish the reorder and position the item in the DOM based on
-    // where the gesture ended. This method can also be called directly
-    // by the reorder group
+  public reorderTool(ev: CustomEvent<ItemReorderEventDetail>): void {
+    this.moveTool(ev.detail);
+    // Places the dragged item in the DOM where the gesture ended.
     ev.detail.complete();
-    this.save();
   }
 
   /** The same move as a drag, made with the buttons of an entry. */
-  public moveTool(move: ReorderMove) {
-    this.reorder_tool({ detail: { ...move, complete: () => undefined } });
-  }
-
-  private __initializeData(): void {
-    this.__initializeBrewOrders();
-  }
-
-  private __initializeBrewOrders() {
-    const tools = this.preparation.tools;
-    for (let i = 0; i < tools.length; i++) {
-      this.toolsOrders.push({
-        number: i,
-        label: tools[i].name,
-        enum: tools[i].config.uuid,
-        archived: tools[i].archived,
-      });
-    }
-
-    this.toolsOrders.sort((obj1, obj2) => {
-      if (obj1.number > obj2.number) {
-        return 1;
-      }
-
-      if (obj1.number < obj2.number) {
-        return -1;
-      }
-
-      return 0;
+  public moveTool({ from, to }: ReorderMove): void {
+    this.tools.update((shown) => {
+      const tools = [...shown];
+      tools.splice(to, 0, tools.splice(from, 1)[0]);
+      return tools;
     });
   }
 
-  public async dismiss(): Promise<void> {
-    this.modalController.dismiss(
-      undefined,
+  public dismiss(): void {
+    void this.modalController.dismiss(
+      this.tools(),
       undefined,
       PreparationSortToolsComponent.COMPONENT_ID,
     );

@@ -1,13 +1,21 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
-import { openFromProfile } from './support/profile';
+import { startWithSkippedFirstRun } from './support/first-run';
+import {
+  openSettings,
+  sectionSwitches,
+  sectionToggles,
+  settingSwitch,
+} from './support/settings';
 import { readStoredValue } from './support/stored-values';
+import { mainTabName } from './support/texts';
 
 /**
- * The optional sections are switched on a page of their own in the profile:
- * roasting, water and graphs. Grinders are always there and have no switch.
+ * The optional sections are switched in the settings group General of the
+ * profile: roasting, water and graphs. Grinders are always there and have no switch.
+ * That the settings no longer repeat the switches is checked by their unit
+ * tests.
  */
 
 interface StoredSettings {
@@ -21,8 +29,7 @@ async function storedSettings(page: Page): Promise<StoredSettings> {
 }
 
 async function openSections(page: Page): Promise<void> {
-  await openFromProfile(page, 'More sections');
-  await expect(page).toHaveURL(/\/home\/profile\/sections$/);
+  await openSettings(page, 'General');
 }
 
 const SWITCHES = [
@@ -34,36 +41,31 @@ const SWITCHES = [
 test('the profile opens the section switches and leads back', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
 
-  const banner = page.getByRole('banner').filter({ hasText: 'More sections' });
-  await expect(
-    banner.getByText('More sections', { exact: true }),
-  ).toBeVisible();
-  const switches = page.locator('app-sections').getByRole('switch');
+  const banner = page.getByRole('banner').filter({ hasText: 'General' });
+  const switches = sectionSwitches(page);
   await expect(switches).toHaveCount(SWITCHES.length);
-  // As in the profile hub, the description is part of each switch's name.
+  // The name is the title alone; the explanation below it is read as the
+  // switch's description, so moving through the list stays quick.
   for (const [index, { name, description }] of SWITCHES.entries()) {
-    await expect(switches.nth(index)).toHaveAccessibleName(
-      `${name} ${description}`,
-    );
+    await expect(switches.nth(index)).toHaveAccessibleName(name);
+    await expect(switches.nth(index)).toHaveAccessibleDescription(description);
     await expect(switches.nth(index)).not.toBeChecked();
   }
   await expect(
-    page.getByRole('tab', { name: 'Profile', exact: true }),
+    page.getByRole('tab', { name: mainTabName('Profile') }),
   ).toHaveAttribute('aria-selected', 'true');
 
-  await banner.getByRole('button', { name: 'back' }).click();
+  await banner.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 });
 
 test('water switched on by keyboard joins the profile, records the water and stays on', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
 
   const water = page.getByRole('switch', { name: 'Water' });
@@ -79,7 +81,7 @@ test('water switched on by keyboard joins the profile, records the water and sta
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
-  await expect(page.getByRole('link', { name: /^Water/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Water/ })).toBeVisible();
 
   await page.reload();
   await openSections(page);
@@ -87,10 +89,10 @@ test('water switched on by keyboard joins the profile, records the water and sta
 });
 
 test('a section switched off leaves the profile again', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
-  const graphs = page.getByRole('switch', { name: 'Graphs' });
+  // Once on, graphs add "Show archived graphs" to the same page.
+  const graphs = settingSwitch(page, 'Graphs');
   await graphs.click();
   await expect(graphs).toBeChecked();
   await graphs.click();
@@ -98,32 +100,17 @@ test('a section switched off leaves the profile again', async ({ page }) => {
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
-  await expect(page.getByRole('link', { name: /^Graphs/ })).toHaveCount(0);
-});
-
-test('the settings no longer repeat the switches', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
-  await openFromProfile(page, 'Settings');
-  await expect(
-    page.getByRole('button', { name: /^Language Settings/ }),
-  ).toBeVisible();
-
-  await expect(page.getByText('More sections', { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole('checkbox', { name: /^Activate .* section$/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Graphs/ })).toHaveCount(0);
 });
 
 test('the switches are not cut off at 200 % text size', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
 
-  const switches = page.locator('app-sections ion-toggle');
+  const switches = sectionToggles(page);
   await expect(switches).toHaveCount(SWITCHES.length);
   const clipped = await switches.evaluateAll((toggles) =>
     toggles.flatMap((toggle) =>

@@ -1,8 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
+  input,
   OnInit,
   ViewChild,
 } from '@angular/core';
@@ -26,23 +27,28 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { Brew } from '../../../classes/brew/brew';
-import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { rangePin } from '../../../stores/core/number-text';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-brew-rating',
   templateUrl: './brew-rating.component.html',
   styleUrls: ['./brew-rating.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     NgxStarsModule,
+    StarsNameDirective,
     DisableDoubleClickDirective,
     TranslatePipe,
     ToFixedPipe,
@@ -61,46 +67,53 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 })
 export class BrewRatingComponent implements OnInit {
   readonly uiHelper = inject(UIHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly modalController = inject(ModalController);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly uiAlert = inject(UIAlert);
 
-  public static COMPONENT_ID: string = 'brew-rating';
-  public maxBrewRating: number = 5;
-  public settings: Settings;
+  public static COMPONENT_ID = 'brew-rating';
+  protected readonly maxBrewRating = computed(
+    () => this.settings().brew_rating,
+  );
+  protected readonly ratingSteps = computed(
+    () => this.settings().brew_rating_steps,
+  );
+  protected readonly showStars = computed(() =>
+    ratingAsStars(this.maxBrewRating(), this.ratingSteps()),
+  );
+  /** The rating and note as entered; the sheet saves only these. */
   public data: Brew = new Brew();
   @ViewChild('brewStars', { read: NgxStarsComponent, static: false })
   public brewStars: NgxStarsComponent;
 
-  @Input('brew') public brew: IBrew;
+  public readonly brew = input<IBrew>();
 
-  public pinFormatter(value: any) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
-  }
+  public readonly pinFormatter = rangePin;
 
   public ngOnInit() {
-    const brew: IBrew = this.uiHelper.cloneData(this.brew);
-
+    const brew = this.brew();
     if (brew !== undefined) {
-      this.data.initializeByObject(brew);
+      this.data.initializeByObject(this.uiHelper.cloneData(brew));
     }
-    this.settings = this.uiSettingsStorage.getSettings();
-
-    this.maxBrewRating = this.settings.brew_rating;
   }
   public changedRating() {
     if (typeof this.brewStars !== 'undefined') {
       this.brewStars.setRating(this.data.rating);
     }
   }
+  /** Stays open when the rating was not saved, so nothing of it is lost. */
   public async save() {
-    await this.uiBrewStorage.update(this.data);
-    this.dismiss();
+    const saved = await storedOrReported(this.uiAlert, () =>
+      this.brewCommands.rate(
+        this.data.config.uuid,
+        this.data.rating,
+        this.data.note,
+      ),
+    );
+    if (saved) {
+      this.dismiss();
+    }
   }
   public dismiss(): void {
     this.modalController.dismiss(

@@ -11,14 +11,13 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   analyticsOutline,
+  archiveOutline,
+  cafeOutline,
   cameraOutline,
   copyOutline,
   download,
@@ -26,11 +25,15 @@ import {
   heart,
   heartOutline,
   imagesOutline,
+  listOutline,
+  pencilOutline,
   powerOutline,
   qrCodeOutline,
+  reorderThreeOutline,
   shareSocialOutline,
   snowOutline,
   thermometerOutline,
+  trashOutline,
   trophy,
   trophyOutline,
   wifiOutline,
@@ -38,29 +41,20 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetCloseButtonComponent } from '../sheet-close-button/sheet-close-button.component';
+import { moveInMenu } from '../ui/action-sheet/action-sheet.component';
+
 export interface PopoverAction {
   itemType: 'action';
   role: string;
   translationKey: string;
   subtitleTranslationKey?: string;
   icon: string;
-  iconColor?: string;
+  /** Drawn in the accent, icon and word, as deleting. */
+  danger?: boolean;
   lines?: 'full' | 'inset' | 'none';
   visible?: boolean | Signal<boolean>;
 }
-
-export interface PopoverHeader {
-  itemType: 'header';
-  translationKey: string;
-  visible?: boolean | Signal<boolean>;
-}
-
-export interface PopoverDivider {
-  itemType: 'divider';
-  visible?: boolean | Signal<boolean>;
-}
-
-export type PopoverItem = PopoverAction | PopoverHeader | PopoverDivider;
 
 export function popoverAction(
   config: Omit<PopoverAction, 'itemType'>,
@@ -68,43 +62,37 @@ export function popoverAction(
   return { itemType: 'action', ...config };
 }
 
-export function popoverHeader(
-  config: Omit<PopoverHeader, 'itemType'>,
-): PopoverHeader {
-  return { itemType: 'header', ...config };
-}
-
-export function popoverDivider(
-  config: Omit<PopoverDivider, 'itemType'> = {},
-): PopoverDivider {
-  return { itemType: 'divider', ...config };
-}
-
 /**
  * The name of a button. Ionic moves it from ion-button to the button in its
- * shadow root.
+ * shadow root and leaves an empty aria-label on the host.
  */
 function buttonName(button: Element): string | null {
   return (
-    button.getAttribute('aria-label') ??
+    button.getAttribute('aria-label') ||
     button.shadowRoot
       ?.querySelector('[aria-label]')
-      ?.getAttribute('aria-label') ??
+      ?.getAttribute('aria-label') ||
     null
   );
 }
 
 interface ActionsPopoverOptions {
   id: string;
-  items: PopoverItem[];
+  items: PopoverAction[];
   breakpoints: number[];
   initialBreakpoint: number;
   /**
    * The click on the button that opens the menu. The menu has no visible
-   * title and takes the button's name, e.g. "Options for Alpha Filter", so a
+   * title and takes the button's name, e.g. "More actions for Alpha Filter", so a
    * screen reader says which entry it belongs to.
    */
   openedBy?: Event;
+}
+
+function isVisible(item: PopoverAction): boolean {
+  const visible =
+    typeof item.visible === 'function' ? item.visible() : item.visible;
+  return visible !== false;
 }
 
 @Component({
@@ -113,43 +101,30 @@ interface ActionsPopoverOptions {
     <!-- Room for the grip only: no banner landmark without content. -->
     <ion-header translucent aria-hidden="true" />
     <ion-content>
-      <ion-list lines="full">
-        @for (item of visibleItems(); track $index) {
-          @switch (item.itemType) {
-            @case ('action') {
-              <ion-item
-                (click)="choose(item.role)"
-                [lines]="item.lines"
-                button
-                tappable
-              >
-                <ion-icon
-                  aria-hidden="true"
-                  [name]="item.icon"
-                  [style.color]="item.iconColor"
-                  slot="start"
-                />
-                @if (item.subtitleTranslationKey) {
-                  <ion-label>
-                    <span>{{ item.translationKey | translate }}</span>
-                    <p>{{ item.subtitleTranslationKey | translate }}</p>
-                  </ion-label>
-                } @else {
-                  <span>{{ item.translationKey | translate }}</span>
-                }
-              </ion-item>
-            }
-            @case ('header') {
-              <ion-item lines="none">
-                <h4>{{ item.translationKey | translate }}</h4>
-              </ion-item>
-            }
-            @case ('divider') {
-              <hr />
-            }
-          }
+      <div class="menu" role="menu" tabindex="-1" (keydown)="move($event)">
+        @for (item of actions(); track item.role; let first = $first) {
+          <button
+            type="button"
+            role="menuitem"
+            class="entry"
+            [class.entry-lines-none]="item.lines === 'none'"
+            [class.danger]="item.danger"
+            [tabIndex]="first ? 0 : -1"
+            (click)="choose(item.role)"
+          >
+            <ion-icon aria-hidden="true" [name]="item.icon" />
+            <span class="entry-text">
+              {{ item.translationKey | translate }}
+              @if (item.subtitleTranslationKey) {
+                <span class="entry-subtitle">{{
+                  item.subtitleTranslationKey | translate
+                }}</span>
+              }
+            </span>
+          </button>
         }
-      </ion-list>
+      </div>
+      <app-sheet-close-button />
     </ion-content>
   `,
   styles: `
@@ -159,36 +134,82 @@ interface ActionsPopoverOptions {
         background-color: var(--ion-color-light);
       }
     }
+
+    /*
+     * The rows of an Ionic list in md mode, as the menu showed before, in
+     * tokens: sizes follow the text size, colours follow the mode.
+     */
+    .menu {
+      padding-block: var(--bq-space-2);
+    }
+
+    .entry {
+      display: flex;
+      align-items: center;
+      gap: var(--bq-space-8);
+      box-sizing: border-box;
+      width: calc(100% - 2 * var(--bq-space-4));
+      min-height: var(--bq-space-12);
+      margin-inline: var(--bq-space-4);
+      padding: 0.625rem var(--bq-space-4);
+      border: 0;
+      border-bottom: 1px solid var(--ion-item-border-color);
+      background: transparent;
+      color: var(--bq-text-primary);
+      font: inherit;
+      font-size: var(--bq-type-body);
+      text-align: start;
+    }
+
+    .entry:active {
+      background: var(--bq-surface-mid);
+    }
+
+    .entry:last-child,
+    .entry-lines-none {
+      border-bottom: 0;
+    }
+
+    ion-icon {
+      flex-shrink: 0;
+      font-size: 1.5em;
+      color: var(--bq-text-secondary);
+    }
+
+    .entry-subtitle {
+      display: block;
+      font-size: var(--bq-type-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    .danger,
+    .danger ion-icon {
+      color: var(--bq-text-accent);
+    }
   `,
   imports: [
     TranslatePipe,
     IonHeader,
     IonContent,
-    IonList,
-    IonItem,
     IonIcon,
-    IonLabel,
+    SheetCloseButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ActionsPopoverComponent {
   private readonly modalController = inject(ModalController);
 
-  componentId = input.required<string>();
-  items = input.required<PopoverItem[]>();
+  public readonly componentId = input.required<string>();
+  public readonly items = input.required<PopoverAction[]>();
 
-  visibleItems = computed(() =>
-    this.items().filter((item) => {
-      const visible =
-        typeof item.visible === 'function' ? item.visible() : item.visible;
-      return visible !== false;
-    }),
-  );
+  protected readonly actions = computed(() => this.items().filter(isVisible));
 
   constructor() {
     // Icons referenced by any caller/user must be registered here
     addIcons({
       analyticsOutline,
+      archiveOutline,
+      cafeOutline,
       cameraOutline,
       copyOutline,
       download,
@@ -196,11 +217,15 @@ export class ActionsPopoverComponent {
       heart,
       heartOutline,
       imagesOutline,
+      listOutline,
+      pencilOutline,
       powerOutline,
       qrCodeOutline,
+      reorderThreeOutline,
       shareSocialOutline,
       snowOutline,
       thermometerOutline,
+      trashOutline,
       trophy,
       trophyOutline,
       wifiOutline,
@@ -226,11 +251,7 @@ export class ActionsPopoverComponent {
     );
     await popover.present();
     const { role } = await popover.onWillDismiss();
-    return opts.items.some(
-      (item) => item.itemType === 'action' && item.role === role,
-    )
-      ? role
-      : undefined;
+    return opts.items.some((item) => item.role === role) ? role : undefined;
   }
 
   private static create(
@@ -255,6 +276,9 @@ export class ActionsPopoverComponent {
           : 'none',
     });
   }
+
+  /** Arrow keys, Home and End move between the entries (menu pattern). */
+  protected readonly move = moveInMenu;
 
   async choose(role: string): Promise<void> {
     await this.modalController.dismiss(undefined, role, this.componentId());

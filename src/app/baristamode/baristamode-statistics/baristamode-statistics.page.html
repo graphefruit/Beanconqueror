@@ -14,7 +14,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ totalBrewsCount }}
+              {{ totals().count }}
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.TOTAL_BREWS" | translate }}
@@ -27,7 +27,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ averageAbsoluteOffset | number : '1.2-2' }}g
+              {{ totals().averageOffset | number : '1.2-2' }}g
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.AVG_OFFSET" | translate }}
@@ -40,7 +40,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ overallHitRate | number : '1.1-1' }}%
+              {{ totals().hitRate | number : '1.1-1' }}%
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.HIT_RATE" | translate }}
@@ -53,7 +53,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ averageBrewTime | number : '1.1-1' }}s
+              {{ totals().averageTime | number : '1.1-1' }}s
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.AVG_TIME" | translate }}
@@ -66,7 +66,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ (totalWaterIntake / 1000) | number : '1.2-2' }} L
+              {{ (totals().waterIntake / 1000) | number : '1.2-2' }} L
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.ALL_TIME_WATER" | translate }}
@@ -79,7 +79,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ (totalLiquidProduced / 1000) | number : '1.2-2' }} kg
+              {{ (totals().liquidProduced / 1000) | number : '1.2-2' }} kg
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.ALL_TIME_LIQUID" | translate }}
@@ -92,7 +92,7 @@
     <div class="divider-line"></div>
 
     <!-- Segment Filter Section -->
-    <ion-segment [(ngModel)]="segment" (ionChange)="onSegmentChange()" [scrollable]="true" class="ion-margin-bottom font-medium">
+    <ion-segment [(ngModel)]="segment" [scrollable]="true" class="ion-margin-bottom font-medium">
       <ion-segment-button value="DAILY">
         <ion-label>{{ "BARISTAMODE_STATISTICS.DAILY" | translate }}</ion-label>
       </ion-segment-button>
@@ -109,14 +109,15 @@
 
     <!-- Active Time Window Metrics -->
     <div appTabPanel>
-    @if (totalBrewsCount > 0) {
+    @if (totals().count > 0) {
+      @let active = window().totals;
       <div>
         <ion-row>
           <ion-col size="6" class="ion-text-center">
             <ion-card class="dashboard-stats-card ion-no-margin">
               <ion-card-header class="ion-no-padding ion-no-margin">
                 <div class="card-title-text stat-value">
-                  {{ activeBrewsCount }}
+                  {{ active.count }}
                 </div>
                 <div class="card-subtitle-text stat-label">
                   {{ "BARISTAMODE_STATISTICS.TOTAL_BREWS" | translate }}
@@ -129,7 +130,7 @@
             <ion-card class="dashboard-stats-card ion-no-margin">
               <ion-card-header class="ion-no-padding ion-no-margin">
                 <div class="card-title-text stat-value">
-                  {{ activeAvgTime | number : '1.1-1' }}s
+                  {{ active.averageTime | number : '1.1-1' }}s
                 </div>
                 <div class="card-subtitle-text stat-label">
                   {{ "BARISTAMODE_STATISTICS.AVG_TIME" | translate }}
@@ -142,7 +143,7 @@
             <ion-card class="dashboard-stats-card ion-no-margin">
               <ion-card-header class="ion-no-padding ion-no-margin">
                 <div class="card-title-text stat-value">
-                  {{ activeAvgOffset | number : '1.2-2' }}g
+                  {{ active.averageOffset | number : '1.2-2' }}g
                 </div>
                 <div class="card-subtitle-text stat-label">
                   {{ "BARISTAMODE_STATISTICS.AVG_OFFSET" | translate }}
@@ -155,7 +156,7 @@
             <ion-card class="dashboard-stats-card ion-no-margin">
               <ion-card-header class="ion-no-padding ion-no-margin">
                 <div class="card-title-text stat-value">
-                  {{ activeHitRate | number : '1.1-1' }}%
+                  {{ active.hitRate | number : '1.1-1' }}%
                 </div>
                 <div class="card-subtitle-text stat-label">
                   {{ "BARISTAMODE_STATISTICS.HIT_RATE" | translate }}

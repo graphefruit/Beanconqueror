@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
-  Input,
-  OnInit,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -19,7 +20,6 @@ import {
   IonSegment,
   IonSegmentButton,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -27,7 +27,6 @@ import moment from 'moment';
 
 import { Bean } from '../../../classes/bean/bean';
 import { GreenBean } from '../../../classes/green-bean/green-bean';
-import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { BeanFreezeInformationComponent } from '../../../components/beans/bean-freeze-information/bean-freeze-information.component';
 import { BeanGeneralInformationComponent } from '../../../components/beans/bean-general-information/bean-general-information.component';
@@ -43,20 +42,27 @@ import { BEAN_MIX_ENUM } from '../../../enums/beans/mix';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { ServerBean } from '../../../models/bean/serverBean';
 import { RequiredFields } from '../../../services/a11y/required-fields.service';
+import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import {
+  hasBeanName,
+  hasSortInformation,
+} from '../../../stores/beans/bean-form-rules';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'beans-add',
   templateUrl: './beans-add.component.html',
   styleUrls: ['./beans-add.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -79,131 +85,92 @@ import { UIToast } from '../../../services/uiToast';
     IonCol,
   ],
 })
-export class BeansAddComponent implements OnInit {
+export class BeansAddComponent {
   private readonly requiredFields = inject(RequiredFields);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly beanCommands = inject(BeanCommands);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
-  private readonly platform = inject(Platform);
-  readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly uiImage = inject(UIImage);
+  private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly settingsCommands = inject(SettingsCommands);
 
   public static readonly COMPONENT_ID = 'bean-add';
-  public data: Bean = new Bean();
-  @Input() private readonly bean_template: Bean;
-  @Input() private readonly reuse_attachments: boolean = false;
-  @Input() private readonly server_bean: ServerBean;
-  @Input() private readonly user_shared_bean: Bean;
+  public readonly data: Bean = new Bean();
+  /** A bean to repeat, or one read from a code, a share or a photo. */
+  public readonly bean_template = input<Bean>();
+  /** The photos of the template are its own and are not copied. */
+  public readonly reuse_attachments = input(false);
+  /** Passed with a scanned code; its photos are not taken over yet. */
+  public readonly server_bean = input<ServerBean>();
+  public readonly user_shared_bean = input<Bean>();
+  public readonly hide_toast_message = input(false);
+  /** The green bean the new bean was roasted from. */
+  public readonly greenBean = input<GreenBean>();
 
-  @Input() private hide_toast_message: boolean;
-  @Input() private greenBean: GreenBean;
+  /**
+   * The tabs start from the bean once it is filled in from the template or
+   * the green bean; they do not follow later changes made from here.
+   */
+  public readonly loaded = signal(false);
+  private readonly settings = this.settingsStore.settings;
+  public readonly showRoast = computed(
+    () => this.loaded() && this.data.bean_roast_information?.bean_uuid !== '',
+  );
+  public readonly showFrozen = computed(
+    () => this.settings().freeze_coffee_beans,
+  );
+  public readonly showSorts = computed(
+    () => this.settings().bean_manage_parameters.bean_information === true,
+  );
+  public readonly segment = signal('general');
 
-  public bean_segment = 'general';
-  public settings: Settings = undefined;
-
-  private initialBeanData: string = '';
-  private disableHardwareBack;
-
-  public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
-    if (this.settings.security_check_when_going_back === true) {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        async () => {
-          // Only go back after confirmation
-          await this.confirmDismiss();
-        },
-      );
-    }
-  }
+  private initialBeanData = '';
+  private readonly discardGuard = injectDiscardGuard({
+    question: 'PAGE_BEANS_DISCARD_CONFIRM',
+    changed: () => JSON.stringify(this.data) !== this.initialBeanData,
+    close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data),
+  });
 
   private async checkIfInformationAreSetButNotDisplayed() {
     try {
-      const params = this.settings.bean_manage_parameters;
-      if (this.data.bean_information.length > 0) {
-        const info: IBeanInformation = this.data.bean_information[0];
-        let hasDataSet: boolean = false;
-        if (info.country && info.country !== '') {
-          hasDataSet = true;
+      if (
+        this.data.bean_information.length > 0 &&
+        this.settings().bean_manage_parameters.bean_information === false &&
+        hasSortInformation(this.data.bean_information[0])
+      ) {
+        //Woopsi doopsi, user hasn't enabled the bean_information, lets display him a popover
+        //#623
+        const choice = await this.uiAlert.showConfirm(
+          'BEAN_POPUP_YOU_DONT_SEE_EVERYTHING_DESCRIPTION',
+          'INFORMATION',
+          true,
+        );
+        if (choice !== 'YES') {
+          return;
         }
-        if (info.region && info.region !== '') {
-          hasDataSet = true;
-        }
-        if (info.farm && info.farm !== '') {
-          hasDataSet = true;
-        }
-        if (info.farmer && info.farmer !== '') {
-          hasDataSet = true;
-        }
-        if (info.elevation && info.elevation !== '') {
-          hasDataSet = true;
-        }
-        if (info.harvest_time && info.harvest_time !== '') {
-          hasDataSet = true;
-        }
-        if (info.variety && info.variety !== '') {
-          hasDataSet = true;
-        }
-        if (info.processing && info.processing !== '') {
-          hasDataSet = true;
-        }
-        if (info.certification && info.certification !== '') {
-          hasDataSet = true;
-        }
-        if (info.percentage && info.percentage > 0) {
-          hasDataSet = true;
-        }
-        if (info.purchasing_price && info.purchasing_price > 0) {
-          hasDataSet = true;
-        }
-        if (info.fob_price && info.fob_price > 0) {
-          hasDataSet = true;
-        }
-
-        if (params.bean_information === false && hasDataSet === true) {
-          //Woopsi doopsi, user hasn't enabled the bean_information, lets display him a popover
-          //#623
-          const choice = await this.uiAlert.showConfirm(
-            'BEAN_POPUP_YOU_DONT_SEE_EVERYTHING_DESCRIPTION',
-            'INFORMATION',
-            true,
-          );
-          if (choice !== 'YES') {
-            return;
-          }
-          this.settings.bean_manage_parameters.bean_information = true;
-          await this.uiSettingsStorage.update(this.settings);
-        }
+        await this.settingsCommands.change({
+          bean_manage_parameters: { bean_information: true },
+        });
       }
-    } catch (ex) {}
+    } catch {
+      // Only a hint; the bean can be added without it.
+    }
   }
 
   public async ionViewWillEnter() {
     this.uiAnalytics.trackEvent(BEAN_TRACKING.TITLE, BEAN_TRACKING.ACTIONS.ADD);
 
-    // It just can be a bean template (bean will be repeated, or a green bean, both is not working)
-    // TODO how to handle roasting beans which wil be repeated?
-    if (this.bean_template) {
-      await this.__loadBean(this.bean_template);
-      await this.checkIfInformationAreSetButNotDisplayed();
-    }
-
-    // Download images after loading the bean, else they would be copied :O
-    if (this.server_bean && this.platform.is('capacitor')) {
-      if (this.server_bean.attachment.length > 0) {
-        // await this.uiAlert.showLoadingSpinner();
-        // this.uiAlert.setLoadingSpinnerMessage('QR.IMAGES_GETTING_DOWNLOADED');
-        // We don't support attachments yet.
-        // const newMapper = new BeanMapper();
-        // await newMapper.downloadAndAttachAttachments(this.data, this.server_bean.attachment);
-        // await this.uiAlert.hideLoadingSpinner();
-      }
+    const template = this.bean_template();
+    if (template) {
+      await this.__loadBean(template);
     }
 
     // Add one empty bean information, rest is being updated on start
@@ -212,66 +179,53 @@ export class BeansAddComponent implements OnInit {
       this.data.bean_information.push(beanInformation);
     }
 
-    if (this.greenBean) {
-      this.loadGreenBeanInformation();
-    }
+    this.loadGreenBeanInformation();
     this.initialBeanData = JSON.stringify(this.data);
+    this.loaded.set(true);
+    if (template) {
+      await this.checkIfInformationAreSetButNotDisplayed();
+    }
   }
 
   public async addBean() {
-    if (this.__formValid()) {
+    if (hasBeanName(this.data)) {
       await this.__addBean();
     } else {
-      await this.requiredFields.report(
-        this.host,
-        () => (this.bean_segment = 'general'),
+      await this.requiredFields.report(this.host, () =>
+        this.segment.set('general'),
       );
     }
   }
 
   private loadGreenBeanInformation() {
-    if (this.greenBean) {
-      this.data.bean_roast_information.bean_uuid = this.greenBean.config.uuid;
-      this.data.bean_information = this.greenBean.bean_information;
+    const greenBean = this.greenBean();
+    if (greenBean) {
+      this.data.bean_roast_information.bean_uuid = greenBean.config.uuid;
+      // The form edits the sorts in place; the green bean keeps its own.
+      this.data.bean_information = this.uiHelper.cloneData(
+        greenBean.bean_information,
+      );
 
-      this.data.name = this.greenBean.name;
-      this.data.cupping_points = this.greenBean.cupping_points;
-      this.data.ean_article_number = this.greenBean.ean_article_number;
-      this.data.url = this.greenBean.url;
-      this.data.decaffeinated = this.greenBean.decaffeinated;
-      this.data.aromatics = this.greenBean.aromatics;
-      this.data.note = this.greenBean.note;
+      this.data.name = greenBean.name;
+      this.data.cupping_points = greenBean.cupping_points;
+      this.data.ean_article_number = greenBean.ean_article_number;
+      this.data.url = greenBean.url;
+      this.data.decaffeinated = greenBean.decaffeinated;
+      this.data.aromatics = greenBean.aromatics;
+      this.data.note = greenBean.note;
       this.data.beanMix = 'SINGLE_ORIGIN' as BEAN_MIX_ENUM;
       this.data.roastingDate = moment().format();
     }
   }
 
-  public async confirmDismiss(): Promise<void> {
-    if (
-      this.settings.security_check_when_going_back === false ||
-      JSON.stringify(this.data) === this.initialBeanData
-    ) {
-      this.dismiss();
-      return;
-    }
-
-    const choice = await this.uiAlert.showConfirm(
-      'PAGE_BEANS_DISCARD_CONFIRM',
-      'SURE_QUESTION',
-      true,
-    );
-    if (choice === 'YES') {
-      this.dismiss();
-    }
+  public confirmDismiss(): Promise<void> {
+    return this.discardGuard.confirmDismiss();
   }
 
   public async __addBean() {
-    if (this.data.frozenDate && this.data.frozenId === '') {
-      this.data.frozenId = this.uiBeanHelper.generateFrozenId();
-    }
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiBeanStorage.addAndConfirm(this.data),
+        this.beanCommands.add(this.data),
       ))
     ) {
       return;
@@ -317,28 +271,18 @@ export class BeansAddComponent implements OnInit {
       });
     }
 
-    if (eventsToTrack.length > 0) {
-      this.uiAnalytics.trackBulkEvents(eventsToTrack);
-    }
-
-    if (impressionsToTrack.length > 0) {
-      this.uiAnalytics.trackBulkContentImpressions(impressionsToTrack);
-    }
+    void this.uiAnalytics.trackBulkEvents(eventsToTrack);
+    void this.uiAnalytics.trackBulkContentImpressions(impressionsToTrack);
 
     this.uiBeanHelper.logUsedBeanParameters();
     this.dismiss('saved');
-    if (!this.hide_toast_message) {
-      this.uiToast.showInfoToast('TOAST_BEAN_ADDED_SUCCESSFULLY');
+    if (!this.hide_toast_message()) {
+      void this.uiToast.showInfoToast('TOAST_BEAN_ADDED_SUCCESSFULLY');
     }
   }
 
   public dismiss(role?: string): void {
-    try {
-      if (this.settings.security_check_when_going_back === true) {
-        this.disableHardwareBack.unsubscribe();
-      }
-    } catch (ex) {}
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -373,14 +317,16 @@ export class BeansAddComponent implements OnInit {
     this.data.cupping_points = _bean.cupping_points;
     this.data.roast_range = _bean.roast_range;
 
-    if (!this.user_shared_bean && !this.reuse_attachments) {
+    if (!this.user_shared_bean() && !this.reuse_attachments()) {
       const copyAttachments = [];
       for (const attachment of _bean.attachments) {
         try {
           const newPath: string =
             await this.uiFileHelper.duplicateInternalFile(attachment);
           copyAttachments.push(newPath);
-        } catch (ex) {}
+        } catch {
+          // A photo that cannot be copied is left out of the new bean.
+        }
       }
       this.data.attachments = copyAttachments;
     } else {
@@ -397,15 +343,5 @@ export class BeansAddComponent implements OnInit {
     }
 
     this.data.qr_code = _bean.qr_code;
-  }
-
-  private __formValid(): boolean {
-    let valid: boolean = true;
-    const name: string = this.data.name;
-    if (name === undefined || name.trim() === '') {
-      valid = false;
-    }
-
-    return valid;
   }
 }

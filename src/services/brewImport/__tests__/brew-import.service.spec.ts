@@ -9,6 +9,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
+import { hasLegacyVessel } from '../../../stores/vessels/vessel-migration-rules';
 import { decodeHandoffPayload } from '../../intentHandler/brew-handoff.decoder';
 import { UIAlert } from '../../uiAlert';
 import { UIBeanStorage } from '../../uiBeanStorage';
@@ -234,11 +235,11 @@ describe('BrewImportService', () => {
     ]);
     brewStorage = new MemoryBrewStorage();
     fileHelper = jasmine.createSpyObj('UIFileHelper', [
-      'writeInternalFileFromText',
+      'replaceInternalFileFromText',
       'deleteInternalFile',
     ]);
     uiLog = jasmine.createSpyObj('UILog', ['log', 'error']);
-    fileHelper.writeInternalFileFromText.and.resolveTo();
+    fileHelper.replaceInternalFileFromText.and.resolveTo();
     fileHelper.deleteInternalFile.and.resolveTo();
 
     uiAlert = jasmine.createSpyObj('UIAlert', ['showConfirm']);
@@ -377,6 +378,13 @@ describe('BrewImportService', () => {
     expect(result.brew.coffee_blooming_time).toBe(35);
     expect(result.brew.note).toBe('A completed brew');
     expect(result.brew.config.unix_timestamp).toBe(1789907696);
+  });
+
+  it('gives the brew no vessel: a shared brew carries none', () => {
+    const { brew } = service.build(envelope());
+
+    expect(brew.vessel).toBe('');
+    expect(hasLegacyVessel(JSON.parse(JSON.stringify(brew)))).toBeFalse();
   });
 
   it('carries a rating across and leaves an unrated brew at zero', () => {
@@ -1166,6 +1174,60 @@ describe('BrewImportService', () => {
     expect(millStorage.add.calls.count()).toBe(0);
   });
 
+  it('takes a merged grinder by its name to the grinder it went to, with its burrs', () => {
+    const target = entry(new Mill(), 'DF64 Gen 2', 'mill-df64');
+    target.burrs = [
+      {
+        config: { uuid: 'mill-df64', unix_timestamp: 1 },
+        name: 'Original',
+        archived: false,
+      },
+      {
+        config: { uuid: 'mill-ssp', unix_timestamp: 1 },
+        name: 'SSP',
+        archived: false,
+      },
+    ] as Mill['burrs'];
+    const merged = entry(new Mill(), 'Any grinder', 'mill-ssp');
+    merged.finished = true;
+    mills = [target, merged];
+
+    const result = service.build(envelope());
+
+    expect(result.brew.mill).toBe('mill-df64');
+    expect(result.brew.mill_burr).toBe('mill-ssp');
+    expect(result.brew.note).not.toContain('Grinder');
+    expect(service.canCreateMillFromHandoff(envelope())).toBeFalse();
+  });
+
+  it('prefers the merged grinder of that exact name over a longer active name', () => {
+    // "Any grinder" was merged into "Any grinder Studio"; the widened model
+    // search would find the target, but only with its built-in burrs.
+    const target = entry(new Mill(), 'Any grinder Studio', 'mill-studio');
+    target.burrs = [
+      {
+        config: { uuid: 'mill-studio', unix_timestamp: 1 },
+        name: 'Original',
+        archived: false,
+      },
+      {
+        config: { uuid: 'mill-any', unix_timestamp: 1 },
+        name: 'Any',
+        archived: false,
+        grind_scale: { kind: 'text' },
+      },
+    ] as Mill['burrs'];
+    const merged = entry(new Mill(), 'Any grinder', 'mill-any');
+    merged.finished = true;
+    mills = [target, merged];
+
+    const result = service.build(envelope());
+
+    expect(result.brew.mill).toBe('mill-studio');
+    expect(result.brew.mill_burr).toBe('mill-any');
+    expect(result.brew.note).not.toContain('Grinder');
+  });
+
   it('links a grinder the user named with the model, from a maker-only hint', () => {
     // The sending machine knows its maker and not its model; the user types
     // the model. Neither name is wrong, and before this the two never met.
@@ -1670,7 +1732,7 @@ describe('BrewImportService', () => {
     expect(loaded.config.unix_timestamp).toBe(1789907696);
     expect(loaded.flow_profile).toBe('brews/saved-brew_flow_profile.json');
     expect(loaded.customInformation.imported).toEqual(envelope().imported);
-    expect(fileHelper.writeInternalFileFromText.calls.allArgs()).toEqual([
+    expect(fileHelper.replaceInternalFileFromText.calls.allArgs()).toEqual([
       [jasmine.any(String), 'brews/saved-brew_flow_profile.json'],
     ]);
   });
@@ -1684,11 +1746,13 @@ describe('BrewImportService', () => {
 
     expect(result.brew.flow_profile).toBe('');
     expect(loaded.flow_profile).toBe('');
-    expect(fileHelper.writeInternalFileFromText.calls.count()).toBe(0);
+    expect(fileHelper.replaceInternalFileFromText.calls.count()).toBe(0);
   });
 
   it('skips the flow profile and still imports figures when writing flow content fails', async () => {
-    fileHelper.writeInternalFileFromText.and.rejectWith(new Error('disk full'));
+    fileHelper.replaceInternalFileFromText.and.rejectWith(
+      new Error('disk full'),
+    );
 
     const result = await service.import(envelope());
 
@@ -1715,7 +1779,7 @@ describe('BrewImportService', () => {
     expect(error.brewUuid).toBe('saved-brew');
     expect(error.beanUuid).toBe('bean-1');
     expect(error.rolledBack).toBeTrue();
-    expect(fileHelper.writeInternalFileFromText.calls.count()).toBe(0);
+    expect(fileHelper.replaceInternalFileFromText.calls.count()).toBe(0);
     expect(brewStorage.update).not.toHaveBeenCalled();
     expect(brewStorage.removeByObject).not.toHaveBeenCalled();
   });
@@ -1821,7 +1885,7 @@ describe('BrewImportService', () => {
 
     expect(brewStorage.addAndConfirm.calls.count()).toBe(0);
     expect(brewStorage.update.calls.count()).toBe(0);
-    expect(fileHelper.writeInternalFileFromText.calls.count()).toBe(0);
+    expect(fileHelper.replaceInternalFileFromText.calls.count()).toBe(0);
   });
 
   it('loads existing brews without imported provenance from storage', () => {

@@ -1,16 +1,16 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { suggestionField } from './support/beans';
 import { contrast, firstColour } from './support/colour';
-import { completeFirstRun } from './support/first-run';
-import { openFromProfile } from './support/profile';
+import { startWithSkippedFirstRun } from './support/first-run';
+import { showScreen } from './support/navigation';
 
 /**
  * The basic form controls stay operable by role and expose their state to
- * assistive technology: checkboxes, radios and switches report checked,
- * sliders move with the arrow keys, and text fields have a visible label and
- * announce a missing required value. In light and dark, every state of a
+ * assistive technology: radios report checked, sliders move with the arrow
+ * keys, and text fields have a visible label. The required bean name, the
+ * favourites switch of the bean filter and the settings checkboxes are checked
+ * by their unit tests. In light and dark, every state of a
  * control stands out from its surroundings (WCAG 1.4.11, 3:1) and the choice
  * is never marked by colour alone.
  */
@@ -66,19 +66,7 @@ async function segmentColours(tab: Locator) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
-});
-
-test('a settings checkbox can be switched on and off', async ({ page }) => {
-  await openFromProfile(page, 'Settings');
-
-  const fastRepeat = page.getByRole('checkbox', { name: /^Fast brew repeat/ });
-  await expect(fastRepeat).not.toBeChecked();
-  await fastRepeat.click();
-  await expect(fastRepeat).toBeChecked();
-  await fastRepeat.click();
-  await expect(fastRepeat).not.toBeChecked();
+  await startWithSkippedFirstRun(page);
 });
 
 test('a choice list marks the picked option as checked', async ({ page }) => {
@@ -114,48 +102,9 @@ test('the add-bean form labels its fields and its rating slider follows the arro
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(rating).toHaveAttribute('aria-valuenow', '2');
+  await expect(rating).toHaveAttribute('aria-valuetext', '2 of 5');
   await page.keyboard.press('ArrowLeft');
   await expect(rating).toHaveAttribute('aria-valuenow', '1');
-});
-
-test('leaving the required bean name empty is announced as an error', async ({
-  page,
-}) => {
-  await openAddBean(page);
-
-  const name = textField(page, /^Name/);
-  await expect(name).not.toHaveAttribute('aria-invalid', 'true');
-  await name.click();
-  await suggestionField(page, 'Roaster').click();
-
-  await expect(name).toHaveAttribute('aria-invalid', 'true');
-  await expect(name).toHaveAccessibleDescription(
-    'Please enter a name for these beans.',
-  );
-
-  await name.fill('Ethiopia Guji');
-  await suggestionField(page, 'Roaster').click();
-  await expect(name).not.toHaveAttribute('aria-invalid', 'true');
-});
-
-test('the favourites filter switch can be turned on and off', async ({
-  page,
-}) => {
-  await openAddBean(page);
-  await textField(page, /^Name/).fill('Ethiopia Guji');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-
-  await page
-    .getByRole('button', { name: /filter/i })
-    .first()
-    .click();
-  const favourites = page.getByRole('switch', { name: 'Only favorites' });
-  await expect(favourites).not.toBeChecked();
-  await favourites.click();
-  await expect(favourites).toBeChecked();
-  await favourites.click();
-  await expect(favourites).not.toBeChecked();
 });
 
 for (const dark of [false, true]) {
@@ -164,10 +113,12 @@ for (const dark of [false, true]) {
   test(`the chosen segment is an outlined pill on the track (${theme})`, async ({
     page,
   }) => {
-    await page.getByRole('tab', { name: 'Beans' }).click();
+    // The lists and the statistics have no segments any more (V5 T3, V5-11 b);
+    // the fields of the template still switch between list and preview.
+    await showScreen(page, '/home/profile/fields/template');
     await setDark(page, dark);
-    const chosen = page.getByRole('tab', { name: /^Available/ });
-    const other = page.getByRole('tab', { name: /^Archive/ });
+    const chosen = page.getByRole('tab', { name: 'Fields', exact: true });
+    const other = page.getByRole('tab', { name: 'Preview', exact: true });
     await expect(chosen).toHaveAttribute('aria-selected', 'true');
 
     const selected = await segmentColours(chosen);

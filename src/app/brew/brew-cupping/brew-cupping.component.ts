@@ -3,8 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
-  ViewChild,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -30,7 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
-import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { CuppingRadarComponent } from '../../../components/cupping-radar/cupping-radar.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -40,19 +40,28 @@ import { IconButtonDirective } from '../../../directive/icon-button.directive';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBrew } from '../../../interfaces/brew/iBrew';
+import { ICupping } from '../../../interfaces/cupping/iCupping';
+import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
-import { BrewFlavorPickerComponent } from '../brew-flavor-picker/brew-flavor-picker.component';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { StoredBrew } from '../../../stores/brews/brew-overview-rules';
+import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
+import {
+  BrewFlavorPickerComponent,
+  FlavorPickerResult,
+} from '../brew-flavor-picker/brew-flavor-picker.component';
 
 @Component({
   selector: 'brew-cupping',
   templateUrl: './brew-cupping.component.html',
   styleUrls: ['./brew-cupping.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -78,52 +87,51 @@ import { BrewFlavorPickerComponent } from '../brew-flavor-picker/brew-flavor-pic
 })
 export class BrewCuppingComponent {
   private readonly modalController = inject(ModalController);
-  uiHelper = inject(UIHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly beanStore = inject(BeanStore);
+  private readonly uiLog = inject(UILog);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly beanCommands = inject(BeanCommands);
 
   public static readonly COMPONENT_ID = 'brew-cup';
-  public segment: string = 'flavor';
+  public readonly segment = signal('flavor');
 
   public data: Bean | Brew = undefined;
+  private saving = false;
+  // What the dialog shows; every change also lands in `data`, which is saved.
+  public readonly flavor = signal<IFlavor | undefined>(undefined);
+  public readonly cupping = signal<ICupping | undefined>(undefined);
 
-  public settings: Settings;
-
-  @ViewChild('radar', { static: false }) public radar: CuppingRadarComponent;
-  @Input('brew') public brew: IBrew;
-  @Input('bean') public bean: IBean;
+  public readonly brew = input<IBrew>();
+  public readonly bean = input<IBean>();
 
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-
     // Moved from ionViewDidEnter, because of Ionic issues with ion-range
     addIcons({ addOutline, trashOutline });
   }
 
-  public segmentChanged() {
-    // Timeout else the viewchilds are not ready.
-    setTimeout(() => {
-      if (this.segment === 'cupping') {
-        this.loadCupping();
-      }
-    }, 50);
+  public deleteCustomFlavor(_index: number) {
+    const flavor = this.data.cupped_flavor;
+    this.setFlavor({
+      ...flavor,
+      custom_flavors: flavor.custom_flavors.filter((_, i) => i !== _index),
+    });
   }
-  public saveCuppingValues() {
-    this.data.cupping = this.radar.getCuppingValues();
+  public deletePredefinedFlavor(_key: string) {
+    const predefined = { ...this.data.cupped_flavor.predefined_flavors };
+    delete predefined[_key];
+    this.setFlavor({
+      ...this.data.cupped_flavor,
+      predefined_flavors: predefined,
+    });
   }
 
-  public loadCupping() {
-    this.radar.setCuppingValues(this.data.cupping);
-  }
-
-  public deleteCustomFlavor(_index) {
-    this.data.cupped_flavor.custom_flavors.splice(_index, 1);
-  }
-  public deletePredefinedFlavor(_key) {
-    delete this.data.cupped_flavor.predefined_flavors[_key];
+  public setCupping(_cupping: ICupping) {
+    this.data.cupping = _cupping;
+    this.cupping.set(_cupping);
   }
 
   public async tasteFlavors() {
@@ -133,44 +141,63 @@ export class BrewCuppingComponent {
       componentProps: { flavor: this.data.cupped_flavor },
     });
     await modal.present();
-    const { data } = await modal.onWillDismiss();
-    if (data !== undefined && data.hasOwnProperty('customFlavors')) {
-      this.data.cupped_flavor.custom_flavors = data.customFlavors;
-      this.data.cupped_flavor.predefined_flavors = data.selectedFlavors;
+    const { data } = await modal.onWillDismiss<
+      FlavorPickerResult | { dismissed: true }
+    >();
+    if (data !== undefined && 'customFlavors' in data) {
+      this.setFlavor({
+        custom_flavors: data.customFlavors,
+        predefined_flavors: data.selectedFlavors,
+      });
     }
   }
 
   public ionViewWillEnter() {
-    if (this.brew) {
+    if (this.brew()) {
       this.uiAnalytics.trackEvent(
         BREW_TRACKING.TITLE,
         BREW_TRACKING.ACTIONS.CUPPING,
       );
-      this.data = new Brew();
-      const copy: IBrew = this.uiHelper.cloneData(
-        this.uiBrewStorage.getByUUID(this.brew.config.uuid),
-      );
-      this.data.initializeByObject(copy);
+      // Brews have no store with reads by uuid yet.
+      const stored = this.uiBrewStorage.getByUUID(this.brew().config.uuid);
+      this.data = stored && toLegacyBrew(stored as StoredBrew);
     } else {
       this.uiAnalytics.trackEvent(
         BEAN_TRACKING.TITLE,
         BEAN_TRACKING.ACTIONS.CUPPING,
       );
-      this.data = new Bean();
-      const copyBean: IBean = this.uiHelper.cloneData(
-        this.uiBeanStorage.getByUUID(this.bean.config.uuid),
-      );
-      this.data.initializeByObject(copyBean);
+      const stored = this.beanStore.byUuid().get(this.bean().config.uuid);
+      this.data = stored && toLegacyBean(stored);
     }
+    if (this.data === undefined) {
+      this.uiLog.error('BrewCuppingComponent - entry not found, closing');
+      void this.dismiss();
+      return;
+    }
+    this.flavor.set(this.data.cupped_flavor);
+    this.cupping.set(this.data.cupping);
   }
 
-  public async updateBrew() {
-    if (this.data instanceof Brew) {
-      await this.uiBrewStorage.update(this.data);
-    } else {
-      await this.uiBeanStorage.update(this.data);
-    }
+  private setFlavor(_flavor: IFlavor) {
+    this.data.cupped_flavor = _flavor;
+    this.flavor.set(_flavor);
+  }
 
+  /** Stays open when the cupping was not saved, so nothing of it is lost. */
+  public async updateBrew() {
+    if (this.saving) {
+      return;
+    }
+    this.saving = true;
+    const { config, cupping, cupped_flavor } = this.data;
+    const commands =
+      this.data instanceof Brew ? this.brewCommands : this.beanCommands;
+    const saved = await storedOrReported(this.uiAlert, () =>
+      commands.setCupping(config.uuid, cupping, cupped_flavor),
+    ).finally(() => (this.saving = false));
+    if (!saved) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_BREW_EDITED_SUCCESSFULLY');
     this.dismiss();
   }

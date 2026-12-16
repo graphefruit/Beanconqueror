@@ -4,6 +4,11 @@ import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
 import { EXPERIENCE_MODE_ENUM } from '../enums/settings/experienceMode';
 import { ISettings } from '../interfaces/settings/iSettings';
+import {
+  applyPatch,
+  NEW_INSTALL_SETTINGS,
+  newInstallationSettings,
+} from '../stores/settings/settings-rules';
 
 @Service()
 export class UISettingsStorage extends StorageClass {
@@ -12,7 +17,7 @@ export class UISettingsStorage extends StorageClass {
    */
   public static instance: UISettingsStorage;
   private settings: Settings = new Settings();
-  private isSettingsInitialized: number = -1;
+  private isSettingsInitialized = -1;
   private settingsIsTakenOver: () => void;
   /** Resolves when `isSettingsInitialized` is set, also after a failed read. */
   private readonly settingsTakenOver = new Promise<void>((resolve) => {
@@ -35,7 +40,7 @@ export class UISettingsStorage extends StorageClass {
     }
     super.storageReady().then(
       async () => {
-        const entries: Array<any> = this.getAllEntries();
+        const entries: any[] = this.getAllEntries();
         if (entries.length > 0) {
           // We already had some settings here.
           if (this.settings === undefined) {
@@ -46,7 +51,7 @@ export class UISettingsStorage extends StorageClass {
           this.settingsIsTakenOver();
         } else {
           // Take the new settings obj.
-          await this.chooseExperienceModeForNewSettings();
+          await this.startNewSettings();
           const data: any = await super.add(this.settings);
           this.settings = new Settings();
           this.settings.initializeByObject(data);
@@ -90,7 +95,7 @@ export class UISettingsStorage extends StorageClass {
 
     await super.storageReady().then(
       async () => {
-        const entries: Array<any> = this.getAllEntries();
+        const entries: any[] = this.getAllEntries();
         if (entries.length > 0) {
           // We already had some settings here.
 
@@ -98,7 +103,7 @@ export class UISettingsStorage extends StorageClass {
           this.settings = new Settings();
           this.settings.initializeByObject(entries[0]);
         } else {
-          await this.chooseExperienceModeForNewSettings();
+          await this.startNewSettings();
           const data: any = await super.add(this.settings);
           this.settings = new Settings();
           this.settings.initializeByObject(data);
@@ -110,11 +115,20 @@ export class UISettingsStorage extends StorageClass {
     );
   }
   /**
-   * When the app picks the advanced mode on its own, the note about the
-   * mode is still to be shown.
+   * Settings created now start with the values of a new installation. When
+   * the app picks the advanced mode on its own, the note about the mode is
+   * still to be shown. Only a new installation gets the brew fields sorted
+   * by topic: when just the settings went missing, the first sorting backs up
+   * the data first, which needs no flat list stored yet.
    */
-  private async chooseExperienceModeForNewSettings(): Promise<void> {
+  private async startNewSettings(): Promise<void> {
     const mode = await this.experienceModeForNewSettings();
+    applyPatch(
+      this.settings,
+      mode === EXPERIENCE_MODE_ENUM.BEGINNER
+        ? newInstallationSettings()
+        : NEW_INSTALL_SETTINGS,
+    );
     this.settings.user.experience_mode = mode;
     this.settings.user.mode_hint_pending =
       mode === EXPERIENCE_MODE_ENUM.ADVANCED;

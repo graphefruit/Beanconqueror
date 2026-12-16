@@ -9,6 +9,7 @@ import { DeviceIdentityService } from '../services/deviceIdentity/device-identit
 import type { UIAlert as UIAlertService } from '../services/uiAlert';
 import { UILog } from '../services/uiLog';
 import { UIStorage } from '../services/uiStorage';
+import { StoreHub, writesInTurn } from '../stores/core/store-hub';
 import {
   copyChangeInfo,
   isChangeTrackedCollection,
@@ -66,14 +67,31 @@ interface StoredEntry {
   config: IConfig;
 }
 
+/** A change of a collection, sent after it was saved or read anew. */
+export interface StorageEvent {
+  readonly type: 'ADD' | 'UPDATE' | 'DELETE' | 'REINITIALIZE';
+  /** The entries the change concerns; none means the whole collection. */
+  readonly uuids: readonly string[];
+  /**
+   * The one entry added or updated by itself, for the brew list, which still
+   * reads it; a write of several entries names them in `uuids` only.
+   */
+  readonly uuid?: string;
+}
+
+/** One entry left the collection; `id` is its uuid. */
+export interface StorageRemoval {
+  readonly id: string;
+}
+
 export abstract class StorageClass {
   protected uiStorage = inject(UIStorage);
   protected uiLog = inject(UILog);
   protected deviceIdentity = inject(DeviceIdentityService);
   protected deletionJournal = inject(DeletionJournalService);
 
-  private removeObjSubject = new Subject<any>();
-  private eventSubject = new Subject<any>();
+  private removeObjSubject = new Subject<StorageRemoval>();
+  private eventSubject = new Subject<StorageEvent>();
   public readonly DB_PATH: string;
   protected storedData: Array<any> = [];
 
@@ -103,8 +121,6 @@ export abstract class StorageClass {
 
   private static messagesShown = 0;
 
-  private lastWrite: Promise<unknown> = Promise.resolve();
-
   protected constructor(protected dbPath: string) {
     this.DB_PATH = dbPath;
   }
@@ -119,7 +135,11 @@ export abstract class StorageClass {
     return Math.floor(Date.now() / 1000);
   }
 
-  protected prepareEntryForStorage(_entry: any): any {
+  /**
+   * The entry as it is stored, for adding and replacing alike. `_stored` is
+   * the entry it replaces; undefined when it is added.
+   */
+  protected prepareEntryForStorage(_entry: any, _stored?: unknown): any {
     return _entry;
   }
 
@@ -209,13 +229,12 @@ export abstract class StorageClass {
    * Writes of one collection run one after the other. Each changes the
    * entries in memory, saves all of them and takes its change back when the
    * save failed; a write in between would be saved or taken back with it.
-   * So a write never waits for another write of its collection.
+   * A write must not wait for another write of its own collection, which
+   * starts only after it. None starts while an import reloads the stores,
+   * until the collection was read anew.
    */
-  private __inTurn<T>(_write: () => Promise<T>): Promise<T> {
-    const result = this.lastWrite.then(_write);
-    this.lastWrite = result.catch(() => undefined);
-    return result;
-  }
+  private readonly __storeHub = inject(StoreHub);
+  private readonly __inTurn = writesInTurn(this.__storeHub, this);
 
   public async initializeStorage() {
     await this.__initializeStorage();
@@ -254,6 +273,9 @@ export abstract class StorageClass {
     this.isInitialized = -1;
     try {
       await this.__initializeStorage();
+      if (this.isRead()) {
+        this.__storeHub.wasReadAnew(this);
+      }
     } finally {
       // Also when the entries could not be read: the ones read before are
       // gone, so the typed storages have to drop their cached objects.
@@ -420,7 +442,11 @@ export abstract class StorageClass {
       return false;
     }
     try {
-      let updatedObj = this.prepareEntryForStorage(_obj);
+      const uuid = _obj?.config?.uuid;
+      const replaced = this.storedData.find(
+        (entry) => entry.config.uuid === uuid,
+      );
+      let updatedObj = this.prepareEntryForStorage(_obj, replaced);
       let didUpdate: boolean = false;
       for (let i = 0; i < this.storedData.length; i++) {
         if (this.storedData[i].config.uuid === updatedObj.config.uuid) {
@@ -647,7 +673,8 @@ export abstract class StorageClass {
    * ones from before. Objects the caller changed beforehand stay changed.
    *
    * Events are sent and deletion notes written only after the save: one
-   * event for the call, naming the replaced and added entries in `uuids`.
+   * event for the call, naming the replaced, added and removed entries in
+   * `uuids`.
    */
   public applyChanges<T>(
     _changes: StorageChanges<T>,
@@ -675,9 +702,15 @@ export abstract class StorageClass {
         }
       }
       for (const [position, update] of updates.entries()) {
+        const at = firstIndex.get((update as StoredEntry)?.config?.uuid);
         const prepared: StoredEntry =
           position < toPrepare.length
-            ? this.prepareEntryForStorage(update)
+            ? this.prepareEntryForStorage(
+                update,
+                at === undefined
+                  ? undefined
+                  : (replacements.get(at) ?? data[at]),
+              )
             : (update as StoredEntry);
         const index = firstIndex.get(prepared.config.uuid);
         if (index === undefined) {
@@ -770,15 +803,16 @@ export abstract class StorageClass {
     for (const { entry } of removed) {
       this.__sendRemoveMessage(entry.config.uuid);
     }
-    const uuids = [...replaced.map(({ entry }) => entry), ...added].map(
-      (_entry) => _entry.config.uuid,
-    );
-    if (uuids.length === 0) {
+    const kept = [...replaced.map(({ entry }) => entry), ...added];
+    if (kept.length === 0) {
       this.__sendEvent('DELETE');
     } else {
+      // The removed entries are named too, so caches of them are dropped.
       this.eventSubject.next({
         type: replaced.length + removed.length > 0 ? 'UPDATE' : 'ADD',
-        uuids,
+        uuids: [...kept, ...removed.map(({ entry }) => entry)].map(
+          (_entry) => _entry.config.uuid,
+        ),
       });
     }
     if (removed.length > 0) {
@@ -804,11 +838,11 @@ export abstract class StorageClass {
     this.__sendEvent('UPDATE');
   }
 
-  public attachOnRemove(): Observable<any> {
+  public attachOnRemove(): Observable<StorageRemoval> {
     return this.removeObjSubject.asObservable();
   }
 
-  public attachOnEvent(): Observable<any> {
+  public attachOnEvent(): Observable<StorageEvent> {
     return this.eventSubject.asObservable();
   }
 
@@ -818,15 +852,14 @@ export abstract class StorageClass {
 
   /**
    * `_uuid` names the entry that was added or updated. Events about the
-   * whole collection (DELETE, REINITIALIZE, backfills) carry none; the one
-   * event of applyChanges() names its entries in `uuids` instead.
+   * whole collection (DELETE, REINITIALIZE, backfills) carry none.
    */
-  private __sendEvent(_type: string, _uuid?: string) {
-    if (_uuid === undefined) {
-      this.eventSubject.next({ type: _type });
-    } else {
-      this.eventSubject.next({ type: _type, uuid: _uuid });
-    }
+  private __sendEvent(_type: StorageEvent['type'], _uuid?: string) {
+    this.eventSubject.next(
+      _uuid === undefined
+        ? { type: _type, uuids: [] }
+        : { type: _type, uuids: [_uuid], uuid: _uuid },
+    );
   }
 
   public getDBPath(): string {

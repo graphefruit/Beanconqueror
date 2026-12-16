@@ -3,6 +3,7 @@ import {
   Component,
   inject,
   OnInit,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -26,7 +27,7 @@ import { UILog } from '../../../../services/uiLog';
   selector: 'log-text',
   templateUrl: './log-text.component.html',
   styleUrls: ['./log-text.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
@@ -44,10 +45,16 @@ export class LogTextComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly uiLog = inject(UILog);
 
-  public logString: string = '';
+  public readonly logString = signal('');
 
-  public ngOnInit() {
-    this.logString = JSON.stringify(this.uiLog.getLogs());
+  public ngOnInit(): void {
+    this.logString.set(JSON.stringify(this.uiLog.getLogs()));
+    this.uiLog.loadEarlier().then(
+      () => this.logString.set(JSON.stringify(this.uiLog.getLogs())),
+      // The entries of this session still help.
+      (error: unknown) =>
+        this.uiLog.error('Logs - earlier log entries not read', error),
+    );
   }
 
   public dismiss(): void {

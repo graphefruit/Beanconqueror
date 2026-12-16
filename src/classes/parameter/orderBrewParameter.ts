@@ -36,6 +36,13 @@ export class OrderBrewParameter implements IOrderBrewParameter {
     attachments: number;
   };
 
+  /**
+   * All fields as one list, written beside the parts once the fields were
+   * sorted as one list. Not set here: settings and preparations without it
+   * keep the order of their parts.
+   */
+  public fields?: string[];
+
   constructor() {
     this.before = {
       bean_type: 1,

@@ -281,7 +281,7 @@ describe('StorageClass writing several entries with one save', () => {
       expect(storage.getByUUID('c')).toBe(kept[2]);
       expect(stored()).toEqual(entries());
       // Lets the typed storages drop their cached objects.
-      expect(events).toEqual([{ type: 'UPDATE' }]);
+      expect(events).toEqual([{ type: 'UPDATE', uuids: [] }]);
       expect(StorageClass.getMessagesShown() - shown).toBe(1);
     });
 
@@ -403,7 +403,7 @@ describe('StorageClass writing several entries with one save', () => {
       expect(stored()).toEqual([entry('there', 1)]);
       // One attempt to save, and so one message.
       expect(db.set.calls.count()).toBe(1);
-      expect(events).toEqual([{ type: 'UPDATE' }]);
+      expect(events).toEqual([{ type: 'UPDATE', uuids: [] }]);
       expect(StorageClass.getMessagesShown() - shown).toBe(1);
 
       // The next write of the collection does not store them either.
@@ -440,7 +440,7 @@ describe('StorageClass writing several entries with one save', () => {
         grind_weight: '18,5' as unknown as number,
         note: 'changed',
       };
-      delete change.vessel_name;
+      delete change.vessel;
       now = T0 + 1000;
 
       const result = await brews.applyChanges({ updateStored: [change] });
@@ -449,7 +449,7 @@ describe('StorageClass writing several entries with one save', () => {
       const storedBrew = (db.values.get('BREWS') as Brew[])[0];
       expect(storedBrew).toEqual(brews.getRawEntries()[0] as Brew);
       expect(storedBrew.grind_weight as unknown).toBe('18,5');
-      expect('vessel_name' in storedBrew).toBeFalse();
+      expect('vessel' in storedBrew).toBeFalse();
       expect(storedBrew.note).toBe('changed');
       expect(storedBrew.config).toEqual({
         ...before.config,
@@ -502,7 +502,10 @@ describe('StorageClass writing several entries with one save', () => {
       expect(stored()[0].config.rev).toBe(5);
       expect(result.added).toEqual(stored().slice(2));
       expect(events).toEqual([
-        { type: 'UPDATE', uuids: ['original', ...uuidsOf(result.added)] },
+        {
+          type: 'UPDATE',
+          uuids: ['original', ...uuidsOf(result.added), 'doomed'],
+        },
       ]);
       expect(removed).toEqual(['doomed']);
       expect(db.writes('DELETION_JOURNAL')).toBe(1);
@@ -541,7 +544,7 @@ describe('StorageClass writing several entries with one save', () => {
       expect(list.every((_entry, i) => _entry === kept[i])).toBeTrue();
       expect(list).toEqual(entries());
       expect(stored()).toEqual(entries());
-      expect(events).toEqual([{ type: 'UPDATE' }]);
+      expect(events).toEqual([{ type: 'UPDATE', uuids: [] }]);
       expect(removed).toEqual([]);
       expect(db.journal()).toEqual([]);
     });

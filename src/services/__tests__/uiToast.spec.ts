@@ -1,20 +1,37 @@
 import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  createEnvironmentInjector,
+  DestroyRef,
+  EnvironmentInjector,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { ToastButton, ToastController } from '@ionic/angular';
 
+import { StateChangeListener } from '@capacitor/screen-reader';
 import { TranslateService } from '@ngx-translate/core';
 
+import {
+  advance,
+  drainMicrotasks,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../test-utils/fake-clock';
 import {
   AnnouncementPoliteness,
   LIVE_REGION,
   LiveRegion,
 } from '../a11y/live-region';
-import { UIToast } from '../uiToast';
+import {
+  SCREEN_READER,
+  ScreenReaderSource,
+} from '../a11y/screen-reader-state.service';
+import {
+  INFO_TOAST_DURATION_MS,
+  INFO_TOAST_DURATION_SCREEN_READER_MS,
+  UIToast,
+  UNDO_TOAST_MS,
+  UNDO_TOAST_SCREEN_READER_MS,
+} from '../uiToast';
 
 const TRANSLATIONS: Record<string, string> = {
   TOAST_BREW_ADDED_SUCCESSFULLY: 'Brew added successfully',
@@ -23,6 +40,9 @@ const TRANSLATIONS: Record<string, string> = {
   CANCEL: 'Cancel',
   SAVE_NOW: 'Save now',
   CLOSE: 'Schließen',
+  TOAST_UNDO_BUTTON: 'Undo',
+  TOAST_UNDONE_A11Y: 'Undone',
+  RESET_DONE: 'Reset: {{name}}',
 };
 
 class FakeLiveRegion implements LiveRegion {
@@ -40,11 +60,14 @@ class FakeLiveRegion implements LiveRegion {
 interface FakeToast extends HTMLElement {
   message: string;
   buttons?: ToastButton[];
+  duration: number;
   present: jasmine.Spy<() => Promise<void>>;
   onDidDismiss: () => Promise<{ role?: string }>;
   /** aria-live of the toast's own live region when present() was called. */
   liveWhenPresented?: string | null;
   close(role: string): void;
+  dismiss: (data?: unknown, role?: string) => Promise<boolean>;
+  positionAnchor?: HTMLElement;
 }
 
 function createToast(withShadowRoot = true): FakeToast {
@@ -66,6 +89,10 @@ function createToast(withShadowRoot = true): FakeToast {
   });
   toast.onDidDismiss = () => dismissed;
   toast.close = (role) => close({ role });
+  toast.dismiss = (_data, role) => {
+    close({ role });
+    return Promise.resolve(true);
+  };
   return toast;
 }
 
@@ -74,13 +101,24 @@ describe('UIToast', () => {
   let toasts: FakeToast[];
   let withShadowRoot: boolean;
 
-  function createService(): UIToast {
+  beforeEach(() => {
+    installFakeClock();
+  });
+
+  afterEach(() => {
+    uninstallFakeClock();
+  });
+
+  function createService(
+    screenReader: ScreenReaderSource | null = null,
+  ): UIToast {
     liveRegion = new FakeLiveRegion();
     toasts = [];
     withShadowRoot = true;
     TestBed.configureTestingModule({
       providers: [
         { provide: LIVE_REGION, useValue: liveRegion },
+        { provide: SCREEN_READER, useValue: screenReader },
         {
           provide: TranslateService,
           useValue: {
@@ -94,10 +132,17 @@ describe('UIToast', () => {
         {
           provide: ToastController,
           useValue: {
-            create: (options: { message: string; buttons?: ToastButton[] }) => {
+            create: (options: {
+              message: string;
+              buttons?: ToastButton[];
+              duration: number;
+              positionAnchor?: HTMLElement;
+            }) => {
               const toast = createToast(withShadowRoot);
               toast.message = options.message;
+              toast.positionAnchor = options.positionAnchor;
               toast.buttons = options.buttons;
+              toast.duration = options.duration;
               toasts.push(toast);
               return Promise.resolve(toast);
             },
@@ -114,11 +159,11 @@ describe('UIToast', () => {
       ?.getAttribute('aria-live');
   }
 
-  it('announces an info toast once and politely, with its own live region turned off', fakeAsync(() => {
+  it('announces an info toast once and politely, with its own live region turned off', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts.length).toBe(1);
     expect(toasts[0].present).toHaveBeenCalledTimes(1);
@@ -127,81 +172,468 @@ describe('UIToast', () => {
     expect(liveRegion.heard).toEqual([
       { message: 'Brew added successfully', politeness: 'polite' },
     ]);
-  }));
+  });
 
-  it('announces a message it is told not to translate as it is', fakeAsync(() => {
+  it('announces a message it is told not to translate as it is', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('Could not read the logs', false);
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts[0].message).toBe('Could not read the logs');
     expect(liveRegion.heard).toEqual([
       { message: 'Could not read the logs', politeness: 'polite' },
     ]);
-  }));
+  });
 
-  it('announces a toast at the bottom the same way', fakeAsync(() => {
+  it('says what it is told to say in place of the message it shows', async () => {
+    const uiToast = createService();
+
+    void uiToast.showInfoToast(
+      'Scale connected - Pearl / AA:BB',
+      false,
+      'Pearl, connected',
+    );
+    await drainMicrotasks();
+
+    expect(toasts[0].message).toBe('Scale connected - Pearl / AA:BB');
+    expect(liveRegion.heard).toEqual([
+      { message: 'Pearl, connected', politeness: 'polite' },
+    ]);
+  });
+
+  it('leaves the head of the screen on top free, title and close button', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string, className = '') => {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div', 'ion-page');
+    const pageHead = place(page, 'ion-header');
+    const hiddenPage = place(document.body, 'div', 'ion-page ion-page-hidden');
+    place(hiddenPage, 'ion-header');
+    // A modal comes after the pages; one that is closed is not shown.
+    const modal = place(document.body, 'div', 'modal');
+    const modalHead = place(modal, 'ion-header');
+    const closed = place(document.body, 'div', 'modal');
+    closed.style.display = 'none';
+    place(closed, 'ion-header');
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(modalHead);
+
+      modal.remove();
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[1].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, hiddenPage, modal, closed].forEach((element) => element.remove());
+    }
+  });
+
+  it('places a toast below the head of the page, not of a sheet that is closing', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string) => {
+      const element = document.createElement(tag);
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div');
+    const pageHead = place(page, 'ion-header');
+    // The menu of a card: a sheet at the foot of the screen. The action
+    // chosen in it runs while it slides away, which Ionic marks this way.
+    const sheet = place(document.body, 'ion-modal');
+    place(sheet, 'ion-header');
+    sheet.style.pointerEvents = 'none';
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, sheet].forEach((element) => element.remove());
+    }
+  });
+
+  it('announces a toast at the bottom the same way', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToastBottom('VISUALIZER.CONNECTION.SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts[0].message).toBe('Connected to Visualizer');
     expect(toasts[0].liveWhenPresented).toBe('off');
     expect(liveRegion.heard).toEqual([
       { message: 'Connected to Visualizer', politeness: 'polite' },
     ]);
-  }));
+  });
 
-  it('names the close button of info toasts in the app language', fakeAsync(() => {
+  it('closes info toasts with a symbol named in the app language, not a letter X', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
     void uiToast.showInfoToastBottom('VISUALIZER.CONNECTION.SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     for (const toast of toasts) {
       expect(toast.buttons).toEqual([
         jasmine.objectContaining({
-          text: 'X',
+          icon: 'close-outline',
           role: 'cancel',
           htmlAttributes: { 'aria-label': 'Schließen' },
         }),
       ]);
     }
-  }));
+  });
 
-  it('still announces a toast that has no shadow root', fakeAsync(() => {
+  it('still announces a toast that has no shadow root', async () => {
     const uiToast = createService();
     withShadowRoot = false;
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts[0].present).toHaveBeenCalledTimes(1);
     expect(liveRegion.heard.length).toBe(1);
-  }));
+  });
 
-  it('announces the automatic save countdown once, not every second', fakeAsync(() => {
+  it('announces the automatic save countdown once, not every second', async () => {
     const uiToast = createService();
     let role: string | undefined;
 
     void uiToast.showAutomaticSaveTimer(3).then((result) => (role = result));
-    flushMicrotasks();
+    await drainMicrotasks();
     const [toast] = toasts;
     expect(toast.liveWhenPresented).toBe('off');
 
-    tick(1000);
+    await advance(1000);
     expect(toast.message).toBe('Saving brew in 2');
-    tick(2000);
+    await advance(2000);
     expect(toast.message).toBe('Saving brew in 0');
     toast.close('timeout');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(role).toBe('timeout');
     expect(liveRegion.heard).toEqual([
       { message: 'Saving brew in 3', politeness: 'polite' },
     ]);
-  }));
+  });
+
+  it('offers to undo and tells whether it was chosen', async () => {
+    const uiToast = createService();
+
+    const undone = uiToast.showUndoToast('RESET_DONE', { name: 'Scale' });
+    await drainMicrotasks();
+    const [toast] = toasts;
+    expect(toast.message).toBe('Reset: Scale');
+    expect(toast.duration).toBe(UNDO_TOAST_MS);
+    expect(toast.liveWhenPresented).toBe('off');
+    expect(toast.buttons).toEqual([
+      { text: 'Undo', role: 'undo' },
+      jasmine.objectContaining({ role: 'cancel' }),
+    ]);
+    // Said with the button, which a screen reader user has to find in time.
+    expect(liveRegion.heard).toEqual([
+      { message: 'Reset: Scale, Undo', politeness: 'polite' },
+    ]);
+
+    toast.close('undo');
+    expect(await undone).toBeTrue();
+  });
+
+  it('says briefly that the change was taken back', () => {
+    const uiToast = createService();
+
+    uiToast.announceUndone();
+
+    expect(liveRegion.heard).toEqual([
+      { message: 'Undone', politeness: 'polite' },
+    ]);
+  });
+
+  it('resolves false when the undo toast times out', async () => {
+    const uiToast = createService();
+
+    const undone = uiToast.showUndoToast('RESET_DONE');
+    await drainMicrotasks();
+    toasts[0].close('timeout');
+
+    expect(await undone).toBeFalse();
+  });
+
+  describe('an info toast with a key or for a screen', () => {
+    it('takes the place of the one with the same key still shown', async () => {
+      const uiToast = createService();
+      const options = { key: 'hint' };
+
+      void uiToast.showInfoToast('First', false, undefined, options);
+      await drainMicrotasks();
+      const firstDismiss = spyOn(toasts[0], 'dismiss').and.callThrough();
+      void uiToast.showInfoToast('Other', false);
+      void uiToast.showInfoToast('Second', false, undefined, options);
+      await drainMicrotasks();
+
+      expect(firstDismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+      const secondDismiss = spyOn(toasts[2], 'dismiss').and.callThrough();
+      toasts[1].close('cancel');
+      toasts[2].close('cancel');
+      await drainMicrotasks();
+      void uiToast.showInfoToast('Third', false, undefined, options);
+      await drainMicrotasks();
+
+      // Gone already, so there is nothing to replace.
+      expect(secondDismiss).not.toHaveBeenCalled();
+      expect(toasts.map((toast) => toast.message)).toEqual([
+        'First',
+        'Other',
+        'Second',
+        'Third',
+      ]);
+    });
+
+    it('closes with its screen, and shows none for a screen already closed', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+
+      void uiToast.showInfoToast('Hint', false, undefined, { until });
+      await drainMicrotasks();
+      const dismiss = spyOn(toasts[0], 'dismiss').and.callThrough();
+      injector.destroy();
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+
+      await uiToast.showInfoToast('Late', false, undefined, { until });
+      expect(toasts[1].present).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('an undo toast for a screen', () => {
+    it('closes without Undo when the screen closes', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+
+      const undone = uiToast.showUndoToast('RESET_DONE', undefined, {
+        until: injector.get(DestroyRef),
+      });
+      await drainMicrotasks();
+      injector.destroy();
+
+      expect(await undone).toBeFalse();
+    });
+
+    it('leaves the screen alone once the toast is gone', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+
+      const undone = uiToast.showUndoToast('RESET_DONE', undefined, { until });
+      await drainMicrotasks();
+      toasts[0].close('undo');
+      expect(await undone).toBeTrue();
+      const dismiss = spyOn(toasts[0], 'dismiss');
+      injector.destroy();
+
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    it('leaves the buttons at the foot of the screen free', async () => {
+      const uiToast = createService();
+      const footer = document.createElement('ion-footer');
+
+      void uiToast.showUndoToast('RESET_DONE', undefined, { above: footer });
+      await drainMicrotasks();
+
+      expect(toasts[0].positionAnchor).toBe(footer);
+    });
+
+    it('stands above the "+" of the list shown, not above one away or hidden', async () => {
+      const uiToast = createService();
+      const page = (hidden: boolean) => {
+        const element = document.createElement('div');
+        element.className = hidden ? 'ion-page ion-page-hidden' : 'ion-page';
+        const add = document.createElement('app-add-button');
+        add.style.display = 'block';
+        add.style.height = '56px';
+        element.append(add);
+        document.body.append(element);
+        return { element, add };
+      };
+      const below = page(true);
+      const shown = page(false);
+      try {
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[0].positionAnchor).toBe(shown.add);
+
+        shown.add.classList.add('away');
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[1].positionAnchor).toBeUndefined();
+      } finally {
+        below.element.remove();
+        shown.element.remove();
+      }
+    });
+
+    it('shows no toast for a screen that is already closed', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+      injector.destroy();
+
+      expect(
+        await uiToast.showUndoToast('RESET_DONE', undefined, { until }),
+      ).toBeFalse();
+      expect(toasts.filter((toast) => toast.present.calls.any())).toEqual([]);
+    });
+
+    it('shows no toast for a screen that closes while the toast is made', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const controller = TestBed.inject(ToastController);
+      const create = controller.create.bind(controller);
+      spyOn(controller, 'create').and.callFake((options) => {
+        injector.destroy();
+        return create(options);
+      });
+
+      expect(
+        await uiToast.showUndoToast('RESET_DONE', undefined, {
+          until: injector.get(DestroyRef),
+        }),
+      ).toBeFalse();
+      expect(toasts[0].present).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with a screen reader', () => {
+    let stateChange: StateChangeListener | undefined;
+
+    function screenReader(
+      enabled: Promise<{ value: boolean }>,
+    ): ScreenReaderSource {
+      stateChange = undefined;
+      return {
+        speak: jasmine.createSpy('speak'),
+        isEnabled: jasmine.createSpy('isEnabled').and.returnValue(enabled),
+        addListener: jasmine
+          .createSpy('addListener')
+          .and.callFake((_event: string, listener: StateChangeListener) => {
+            stateChange = listener;
+            return Promise.resolve({ remove: () => Promise.resolve() });
+          }),
+      };
+    }
+
+    async function durationsOfInfoToasts(uiToast: UIToast): Promise<number[]> {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      void uiToast.showInfoToastBottom('VISUALIZER.CONNECTION.SUCCESSFULLY');
+      await drainMicrotasks();
+      return toasts.splice(0).map((toast) => toast.duration);
+    }
+
+    it('keeps the short duration where the state is not known (web)', async () => {
+      const uiToast = createService(null);
+
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
+        INFO_TOAST_DURATION_MS,
+        INFO_TOAST_DURATION_MS,
+      ]);
+    });
+
+    it('shows info toasts longer while it is on', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: true })),
+      );
+      await drainMicrotasks();
+
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
+        INFO_TOAST_DURATION_SCREEN_READER_MS,
+        INFO_TOAST_DURATION_SCREEN_READER_MS,
+      ]);
+    });
+
+    it('follows the screen reader being turned on and off', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: false })),
+      );
+      await drainMicrotasks();
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
+        INFO_TOAST_DURATION_MS,
+        INFO_TOAST_DURATION_MS,
+      ]);
+
+      stateChange({ value: true });
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
+        INFO_TOAST_DURATION_SCREEN_READER_MS,
+        INFO_TOAST_DURATION_SCREEN_READER_MS,
+      ]);
+
+      stateChange({ value: false });
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
+        INFO_TOAST_DURATION_MS,
+        INFO_TOAST_DURATION_MS,
+      ]);
+    });
+
+    it('tells in seconds how long Undo is offered, off and on', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: false })),
+      );
+      await drainMicrotasks();
+      expect(uiToast.undoSeconds()).toBe(UNDO_TOAST_MS / 1000);
+
+      stateChange({ value: true });
+      expect(uiToast.undoSeconds()).toBe(UNDO_TOAST_SCREEN_READER_MS / 1000);
+    });
+
+    it('keeps the undo toast longer while it is on', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: true })),
+      );
+      await drainMicrotasks();
+
+      void uiToast.showUndoToast('RESET_DONE');
+      await drainMicrotasks();
+
+      expect(toasts[0].duration).toBe(UNDO_TOAST_SCREEN_READER_MS);
+      toasts[0].close('cancel');
+      await drainMicrotasks();
+    });
+
+    it('does not change the duration of the automatic save countdown', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: true })),
+      );
+      await drainMicrotasks();
+
+      void uiToast.showAutomaticSaveTimer(3);
+      await drainMicrotasks();
+
+      expect(toasts[0].duration).toBe(3000);
+      toasts[0].close('cancel');
+      await advance(3000);
+    });
+  });
 });

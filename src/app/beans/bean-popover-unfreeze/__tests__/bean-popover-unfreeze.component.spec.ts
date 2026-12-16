@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { Bean } from '../../../../classes/bean/bean';
+import { BeanRoastInformation } from '../../../../classes/bean/beanRoastInformation';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -11,8 +12,10 @@ import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { BeanPopoverUnfreezeComponent } from '../bean-popover-unfreeze.component';
 
@@ -427,6 +430,29 @@ describe('BeanPopoverUnfreezeComponent', () => {
       expect(storedOriginal().cost).toBe(12);
     });
 
+    itKnownWrong(
+      'splits the green beans of a roast by weight, so the roast uses them once',
+      'the part keeps all green beans of the bag, which then count twice',
+      async () => {
+        await open({
+          bean_roast_information: Object.assign(new BeanRoastInformation(), {
+            bean_uuid: 'green',
+            green_bean_weight: 300,
+          }),
+        });
+        component.unfreezeWeight = 100;
+
+        await component.save();
+
+        expect(storedParts()[0].bean_roast_information.green_bean_weight).toBe(
+          120,
+        );
+        expect(storedOriginal().bean_roast_information.green_bean_weight).toBe(
+          180,
+        );
+      },
+    );
+
     it('rounds the shares of the cost to two digits without losing a cent', async () => {
       await open({ cost: 10, weight: 300 });
       component.unfreezeWeight = 100;
@@ -665,7 +691,7 @@ describe('BeanPopoverUnfreezeComponent', () => {
         ]);
       });
 
-      it('skips a photo that cannot be read, without a word, and copies the others', async () => {
+      it('skips a photo that cannot be read, without a word to the user but logged, and copies the others', async () => {
         readPhoto.and.callFake((_path: string) =>
           _path === 'gone.jpg'
             ? Promise.reject(new Error('File does not exist'))
@@ -684,6 +710,9 @@ describe('BeanPopoverUnfreezeComponent', () => {
         expect(showInfoToast.calls.allArgs()).toEqual([
           ['TOAST_BEAN_PARTIALLY_UNFROZEN_SUCCESSFULLY'],
         ]);
+        expect(
+          (TestBed.inject(UILog).error as jasmine.Spy).calls.allArgs(),
+        ).toEqual([['Unfreeze bean - Photo not read', jasmine.any(Error)]]);
       });
 
       it('copies nothing for a bag without photos', async () => {

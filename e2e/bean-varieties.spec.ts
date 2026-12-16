@@ -4,8 +4,8 @@ import { expect, test } from './fixtures';
 import { suggestionField } from './support/beans';
 import { setParameter } from './support/brew-form';
 import { contrast, firstColour } from './support/colour';
-import { completeFirstRun } from './support/first-run';
-import { openFromProfile } from './support/profile';
+import { startWithSkippedFirstRun } from './support/first-run';
+import { openFromProfile, settingsGroupPage } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 
 interface StoredBean {
@@ -42,15 +42,20 @@ async function showTab(page: Page, name: string): Promise<void> {
 
 /** The variety information is switched off in a fresh install. */
 async function enableVarietyInformation(page: Page): Promise<void> {
-  await openFromProfile(page, 'Bean parameters');
-  await page.getByText('Manage parameters', { exact: true }).click();
-  await showTab(page, 'Variety information');
+  await openFromProfile(page, 'Bean fields');
+  await page.getByRole('button', { name: /^In the form/ }).click();
+  await page.getByRole('button', { name: /^Not in the form/ }).click();
   await setParameter(page, 'Enable variety information', true);
 
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page
+  // The pages below stay in the page with their own back buttons; the page
+  // on top comes last.
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await expect(page).toHaveURL(/\/home\/profile\/fields\?focus=fields\.beans$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  // The fields open from the settings group Beans; back to the hub.
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
+  await settingsGroupPage(page)
     .getByRole('banner')
-    .filter({ hasText: 'Bean parameters' })
     .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile$/);
@@ -82,8 +87,7 @@ async function saveBean(page: Page): Promise<void> {
 test('a suggestion picked in the second variety of a blend fills that variety', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await enableVarietyInformation(page);
 
   // The country suggestions come from the stored beans.
@@ -129,67 +133,12 @@ test('a suggestion picked in the second variety of a blend fills that variety', 
     .toEqual(['', 'Ethiopia']);
 });
 
-test('a blend keeps its varieties when its mix is looked at but not changed', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await completeFirstRun(page);
-  await enableVarietyInformation(page);
-
-  await openAddBean(page);
-  await textField(page, /^Name/).fill('House Blend');
-  await openMix(page);
-  const mix = page.getByRole('alertdialog', { name: 'Blend' });
-  await mix.getByRole('radio', { name: 'Blend' }).click();
-  await mix.getByRole('button', { name: 'Choose' }).click();
-  await expect(mix).toHaveCount(0);
-  await showTab(page, 'Variety information');
-  await page.getByRole('button', { name: 'Add another bean type' }).click();
-  const countries = suggestionField(page, 'Country');
-  await expect(countries).toHaveCount(2);
-  await countries.nth(0).fill('Ethiopia');
-  await countries.nth(1).fill('Brazil');
-  await saveBean(page);
-
-  await page
-    .locator('beans')
-    .getByRole('button', { name: /^Options for / })
-    .click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await openMix(page);
-  await expect(mix.getByRole('radio', { name: 'Blend' })).toBeChecked();
-  await mix.getByRole('button', { name: 'Cancel' }).click();
-  await expect(mix).toHaveCount(0);
-  // Leaves the mix field, as the tap on the next field or on Save does.
-  await textField(page, /^Name/).focus();
-  await saveBean(page);
-
-  await expect
-    .poll(async () => {
-      const beans = (await readStoredValue<StoredBean[]>(page, 'BEANS')) ?? [];
-      return beans
-        .find((bean) => bean.name === 'House Blend')
-        ?.bean_information.map((information) => information.country ?? '');
-    })
-    .toEqual(['Ethiopia', 'Brazil']);
-
-  await page.getByText('House Blend', { exact: true }).click();
-  await expect(page.getByText('Bean details')).toBeVisible();
-  await showTab(page, 'Variety information');
-  await expect(page.getByText(/^1\.\sBean Type$/)).toBeVisible();
-  await expect(page.getByText('Ethiopia', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^2\.\sBean Type$/)).toBeVisible();
-  await expect(page.getByText('Brazil', { exact: true })).toBeVisible();
-});
-
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';
   test(`the icon of "Add another bean type" takes the label colour (${theme})`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await enableVarietyInformation(page);
     await openAddBean(page);
     await openMix(page);

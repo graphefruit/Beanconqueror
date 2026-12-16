@@ -1,6 +1,11 @@
+import { Capacitor } from '@capacitor/core';
 import { CapgoLLM } from '@capgo/capacitor-llm';
 
 import { textSummary } from '../../classes/log/logSummary';
+import {
+  AndroidNativeCalls,
+  BCAndroidNativeCalls,
+} from '../../native/android-native-calls-plugin';
 
 /**
  * Local type extension — the native Swift plugin already supports `instructions`
@@ -63,38 +68,106 @@ export function isNullLikeValue(value: string | null | undefined): boolean {
 }
 
 /**
- * Extract JSON from an LLM response that may contain markdown code blocks.
+ * Extract JSON from an LLM response that may wrap it in markdown code blocks
+ * or surround it with explanations.
  *
  * @param response Raw LLM response text
- * @returns Parsed JSON object, or null if parsing fails
+ * @returns Parsed JSON value, or null if no JSON can be found
  */
 export function extractJsonFromResponse<T = unknown>(
   response: string,
 ): T | null {
-  try {
-    let jsonStr = response.trim();
+  const whole = tryParseJson(response);
+  if (whole.ok) {
+    return whole.value as T;
+  }
 
-    // Extract JSON from markdown code blocks if present
-    const jsonMatch = /```(?:json)?\s*([\s\S]*?)```/.exec(jsonStr);
-    if (jsonMatch) {
-      jsonStr = jsonMatch[1].trim();
+  // Models add prose, fences or several snippets around the answer; the
+  // longest parseable snippet is the answer, short ones like "[1]" are noise.
+  let best: { length: number; value: unknown } | null = null;
+  for (let start = 0; start < response.length; start++) {
+    if (response[start] !== '{' && response[start] !== '[') {
+      continue;
     }
+    const end = findClosingBracket(response, start);
+    if (end === -1) {
+      continue;
+    }
+    const candidate = tryParseJson(response.slice(start, end + 1));
+    if (candidate.ok) {
+      if (!best || end + 1 - start > best.length) {
+        best = { length: end + 1 - start, value: candidate.value };
+      }
+      start = end;
+    }
+  }
+  return best ? (best.value as T) : null;
+}
 
-    return JSON.parse(jsonStr) as T;
+function tryParseJson(text: string): { ok: boolean; value?: unknown } {
+  try {
+    return { ok: true, value: JSON.parse(text) };
   } catch {
-    return null;
+    return { ok: false };
   }
 }
 
+/** Index of the bracket closing the one at `start`, ignoring brackets in strings; -1 if none. */
+function findClosingBracket(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (char === '\\') {
+        i++;
+      } else if (char === '"') {
+        inString = false;
+      }
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === '{' || char === '[') {
+      depth++;
+    } else if (char === '}' || char === ']') {
+      depth--;
+      if (depth === 0) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
 /**
- * Send a prompt to the LLM and return the response.
- * Handles model setup, chat creation, listeners, timeout, and cleanup.
+ * Send a prompt to the on-device LLM of the current platform and return the response.
  *
  * @param prompt The prompt to send
  * @param options Configuration options
  * @returns The LLM response text, or empty string on timeout/error
  */
 export async function sendLLMPrompt(
+  prompt: string,
+  options: LLMCommunicationOptions = {},
+): Promise<string> {
+  switch (Capacitor.getPlatform()) {
+    case 'ios':
+      return sendAppleIntelligencePrompt(prompt, options);
+    case 'android':
+      return sendGeminiNanoPrompt(prompt, options);
+    default:
+      return '';
+  }
+}
+
+/**
+ * Send a prompt to Apple Intelligence (iOS) and return the response.
+ * Handles model setup, chat creation, listeners, timeout, and cleanup.
+ *
+ * @param prompt The prompt to send
+ * @param options Configuration options
+ * @returns The LLM response text, or empty string on timeout/error
+ */
+async function sendAppleIntelligencePrompt(
   prompt: string,
   options: LLMCommunicationOptions = {},
 ): Promise<string> {
@@ -170,4 +243,41 @@ export async function sendLLMPrompt(
   });
 
   return responsePromise;
+}
+
+/**
+ * Send a prompt to Gemini Nano (Android) and return the response.
+ *
+ * @param prompt The prompt to send
+ * @param options Configuration options
+ * @param generate Native generate call, replaceable in tests
+ * @returns The LLM response text, or empty string on timeout/error
+ */
+export async function sendGeminiNanoPrompt(
+  prompt: string,
+  options: LLMCommunicationOptions = {},
+  generate: BCAndroidNativeCalls['geminiNanoGenerate'] = (generateOptions) =>
+    AndroidNativeCalls.geminiNanoGenerate(generateOptions),
+): Promise<string> {
+  const { timeoutMs = 15000, instructions, logger } = options;
+
+  logger?.log('[Gemini Nano] prompt: ' + textSummary(prompt));
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<string>((resolve) => {
+    timeoutHandle = setTimeout(() => {
+      logger?.log('LLM timeout');
+      resolve('');
+    }, timeoutMs);
+  });
+  const generatePromise = generate({ prompt, instructions, timeoutMs }).then(
+    ({ text }) => text,
+    (e) => {
+      logger?.error('[Gemini Nano] error: ' + e);
+      return '';
+    },
+  );
+  const response = await Promise.race([generatePromise, timeoutPromise]);
+  clearTimeout(timeoutHandle);
+  logger?.log('[Gemini Nano] response: ' + textSummary(response));
+  return response;
 }

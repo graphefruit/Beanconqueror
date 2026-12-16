@@ -1,0 +1,53 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.chips {
+  display: flex;
+  align-items: flex-start;
+}
+
+// Maximized, the chips are the header strip; embedded they sit on the card.
+.chips.header {
+  background-color: var(--ion-header-background-color);
+}
+
+.chip-list {
+  flex: 1 1 auto;
+}
+
+.chart {
+  flex: 1 1 auto;
+  // Embedded in a page that grows with its content it keeps this height.
+  min-height: 150px;
+  overflow: hidden;
+}
+
+.slider {
+  flex: none;
+  min-height: 72px;
+  background: var(--ion-color-light);
+
+  ion-item:last-child {
+    top: -10px;
+  }
+}
+
+ion-label {
+  display: block;
+  position: relative;
+  top: 5px;
+}
+
+ion-badge {
+  vertical-align: top;
+  --color: black;
+  color: black;
+}
+
+.hint {
+  flex: 1 1 auto;
+  padding: 16px;
+}

@@ -3,6 +3,10 @@
 # See https://pnpm.io/settings#minimumreleaseage and
 # https://pnpm.io/supply-chain-security
 minimumReleaseAge: 10080
+# One-off for Ionic 9.1.0; remove after 2026-12-16 when the release is 7 days old.
+minimumReleaseAgeExclude:
+  - '@ionic/angular@9.1.0'
+  - '@ionic/core@9.1.0'
 
 # Print an error for unreviewed build scripts
 strictDepBuilds: true
@@ -15,15 +19,17 @@ allowBuilds:
   esbuild: true
   lmdb: true
   msgpackr-extract: true
-  sharp: false # As recommended by https://github.com/lovell/sharp/blob/7b4c4762432b14c62676e860c8034b5cd326f464/docs/src/content/docs/install.md?plain=1#L23
 
-# @aparajita/capacitor-dark-mode 6.0.0 (latest release) still declares the
-# Capacitor 7 packages as dependencies. Resolve them to the Capacitor 8 packages
-# of the app so that only one Capacitor runtime is bundled and the vulnerable
-# Capacitor 7 native packages are not installed.
+patchedDependencies:
+  # Keys code instrumented for coverage by its path too: git worktrees share the
+  # build cache, and a cached file would otherwise report another checkout's path.
+  '@angular/build@22.3.0': patches/@angular__build@22.3.0.patch
+  # Settles the speech calls cut off by stop() on Android, as iOS does.
+  '@capacitor-community/text-to-speech@8.0.2': patches/@capacitor-community__text-to-speech@8.0.2.patch
+  # Imports UIKit in a header that compiled only through the CocoaPods prefix header.
+  'skwas-cordova-plugin-datetimepicker@3.0.2': patches/skwas-cordova-plugin-datetimepicker@3.0.2.patch
+
 overrides:
-  '@aparajita/capacitor-dark-mode>@capacitor/android': '$@capacitor/android'
-  '@aparajita/capacitor-dark-mode>@capacitor/app': '$@capacitor/app'
-  '@aparajita/capacitor-dark-mode>@capacitor/core': '$@capacitor/core'
-  '@aparajita/capacitor-dark-mode>@capacitor/ios': '$@capacitor/ios'
-  '@aparajita/capacitor-dark-mode>@capacitor/status-bar': '$@capacitor/status-bar'
+  # engine.io-client (via @meticulous-home/espresso-api) still pins ws ~8.21, which
+  # has a memory-exhaustion DoS fixed in 8.23 (same major).
+  'ws@^8': ^8.23.0

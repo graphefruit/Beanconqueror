@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, NgZone, Service } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Service } from '@angular/core';
 
 /**
  * Ionic overlays that are modal, with the prefix of their lifecycle events
@@ -31,6 +31,9 @@ const UNRENDERED = new Set(['LINK', 'META', 'SCRIPT', 'STYLE', 'TEMPLATE']);
 
 /** Marks the focus guards, which are neither overlay nor page. */
 const FOCUS_GUARD = 'data-overlay-focus-guard';
+
+/** Ionic's own opt-out of its focus trap, read from the overlay on top. */
+const NO_FOCUS_TRAP = 'ion-disable-focus-trap';
 
 /** What Ionic hides behind an overlay that blocks the page. */
 const VIEW_CONTAINER = 'ion-router-outlet, #ion-view-container-root';
@@ -93,11 +96,12 @@ function childOfRootHolding(root: Element, element: Element): Element | null {
  * title is no part of the name. The dialog role sits on a wrapper inside the
  * modal's shadow root, out of reach of `aria-labelledby` from the title, and
  * Ionic reads `aria-label` of the host only before the content exists. A
- * name given at creation (`htmlAttributes`) is kept.
+ * name given at creation (`htmlAttributes`) is kept, unless the title
+ * changed (`again`).
  */
-function nameDialogAfterTitle(modal: HTMLElement): void {
+export function nameDialogAfterTitle(modal: HTMLElement, again = false): void {
   const dialog = modal.shadowRoot?.querySelector('[role="dialog"]');
-  if (!dialog || dialog.hasAttribute('aria-label')) {
+  if (!dialog || (!again && dialog.hasAttribute('aria-label'))) {
     return;
   }
   const title = (
@@ -108,6 +112,41 @@ function nameDialogAfterTitle(modal: HTMLElement): void {
     .trim();
   if (title) {
     dialog.setAttribute('aria-label', title);
+  }
+}
+
+/** Title, subtitle and message of an alert, in reading order. */
+const ALERT_TEXT = '.alert-title, .alert-sub-title, .alert-message';
+
+/** Properties of an Ionic alert host that decide where Ionic puts focus. */
+interface AlertHost extends HTMLElement {
+  buttons?: unknown[];
+  inputs?: unknown[];
+}
+
+/**
+ * Ionic makes the dialog wrapper of an alert focusable, and TalkBack reads
+ * text inside a focusable element only as part of that element, which has no
+ * text of its own here: swiping went from the page straight to the buttons.
+ * Title, subtitle and message become focusable themselves, outside the tab
+ * order, so screen readers reach each one.
+ *
+ * An alert with a single button and nothing to fill in gets focus on that
+ * button right after it opened, and a screen reader would say only "OK".
+ * Focus moves on to the first text then, so the alert is read from the top.
+ * Other alerts keep focus on the wrapper, which is named after the title.
+ */
+function exposeAlertText(alert: AlertHost): void {
+  const texts = [...alert.querySelectorAll<HTMLElement>(ALERT_TEXT)].filter(
+    (text) => text.textContent?.trim(),
+  );
+  for (const text of texts) {
+    text.tabIndex = -1;
+  }
+  const first = texts[0];
+  if (first && alert.buttons?.length === 1 && !alert.inputs?.length) {
+    // After Ionic, which focuses the button once this event has run.
+    setTimeout(() => first.focus());
   }
 }
 
@@ -141,17 +180,21 @@ function nameDialogAfterTitle(modal: HTMLElement): void {
  * -1, which keeps the tab order from entering it from outside. So two empty
  * guards, focusable but hidden from assistive technology, sit right before
  * and after such an overlay on top.
+ *
+ * An overlay that starts to close lets go of focus right away
+ * (`releaseFocus`).
  */
 @Service()
 export class OverlayStackA11yService {
   private readonly document = inject(DOCUMENT);
-  private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Overlays from willPresent until didDismiss. */
   private readonly presented = new Set<OverlayHost>();
   /** Presented overlays that are closing (after willDismiss). */
   private readonly leaving = new Set<OverlayHost>();
+  /** Closing overlays whose focus trap is switched off here. */
+  private readonly untrapped = new Set<OverlayHost>();
   /** Elements made inert here, with the attribute values they had before. */
   private readonly concealed = new Map<Element, SavedAttributes>();
   private observer?: MutationObserver;
@@ -168,20 +211,17 @@ export class OverlayStackA11yService {
     if (this.observer) {
       return;
     }
-    // Nothing here changes Angular state, so no change detection is needed.
-    this.zone.runOutsideAngular(() => {
-      this.observer = new MutationObserver((records) => {
-        this.adoptForeignChanges(records);
-        this.update();
-      });
-      for (const guard of this.focusGuards) {
-        guard.addEventListener('focus', this.onFocusGuardFocus);
-      }
-      for (const type of LIFECYCLE_EVENTS) {
-        // Capture: before listeners of the overlay itself move focus.
-        this.document.addEventListener(type, this.onLifecycleEvent, true);
-      }
+    this.observer = new MutationObserver((records) => {
+      this.adoptForeignChanges(records);
+      this.update();
     });
+    for (const guard of this.focusGuards) {
+      guard.addEventListener('focus', this.onFocusGuardFocus);
+    }
+    for (const type of LIFECYCLE_EVENTS) {
+      // Capture: before listeners of the overlay itself move focus.
+      this.document.addEventListener(type, this.onLifecycleEvent, true);
+    }
     this.destroyRef.onDestroy(() => this.stop());
   }
 
@@ -200,6 +240,9 @@ export class OverlayStackA11yService {
       guard.remove();
     }
     this.guarded = undefined;
+    for (const overlay of [...this.untrapped]) {
+      this.trapFocusAgain(overlay);
+    }
     this.presented.clear();
     this.leaving.clear();
   }
@@ -221,21 +264,48 @@ export class OverlayStackA11yService {
     ) {
       nameDialogAfterTitle(overlay);
     }
+    if (overlay.localName === 'ion-alert' && phase === 'DidPresent') {
+      exposeAlertText(overlay);
+    }
     switch (phase) {
       case 'WillPresent':
         this.presented.add(overlay);
         this.leaving.delete(overlay);
+        this.trapFocusAgain(overlay);
         break;
       case 'WillDismiss':
         this.leaving.add(overlay);
+        this.releaseFocus(overlay);
         break;
       case 'DidDismiss':
         this.presented.delete(overlay);
         this.leaving.delete(overlay);
+        this.trapFocusAgain(overlay);
         break;
     }
     this.update();
   };
+
+  /**
+   * Ionic counts a closing overlay as the one on top until its animation has
+   * ended, and its focus trap pulls any focus that lands outside back into
+   * it. When WebKit moves focus to the sheet under a closing calendar, the
+   * sheet sends it on to its drag handle, the trap pulls it back, and so on
+   * until the call stack overflows. A closing overlay holds no focus anyway:
+   * Ionic gives it back to the opener once it is closed.
+   */
+  private releaseFocus(overlay: OverlayHost): void {
+    if (!overlay.classList.contains(NO_FOCUS_TRAP)) {
+      overlay.classList.add(NO_FOCUS_TRAP);
+      this.untrapped.add(overlay);
+    }
+  }
+
+  private trapFocusAgain(overlay: OverlayHost): void {
+    if (this.untrapped.delete(overlay)) {
+      overlay.classList.remove(NO_FOCUS_TRAP);
+    }
+  }
 
   private update(): void {
     const root = this.document.querySelector('ion-app') ?? this.document.body;
@@ -247,6 +317,7 @@ export class OverlayStackA11yService {
       if (!overlay.isConnected) {
         this.presented.delete(overlay);
         this.leaving.delete(overlay);
+        this.untrapped.delete(overlay);
       }
     }
 

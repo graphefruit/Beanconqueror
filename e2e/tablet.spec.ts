@@ -1,17 +1,27 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRunWithBrew } from './support/first-brew';
-import { completeFirstRun } from './support/first-run';
+import { setDarkTheme, settle } from './support/axe';
+import { openBeanChooser } from './support/beans';
+import { startWithFirstBrew } from './support/first-brew';
+import { startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
-  openImportSheet,
-  openTab,
+  measureSplit,
+  openBeanMenuSheet,
   shortenViewportForKeyboard,
   waitForAnimations,
 } from './support/layout';
-import { openFromProfile } from './support/profile';
+import { MILLS, startWithMills } from './support/mills';
+import { openTab } from './support/navigation';
+import {
+  preparationCards,
+  preparationNames,
+  startWithPreparations,
+} from './support/preparations';
+import { openFromProfile, profileHub, showProfileHub } from './support/profile';
+import { fakeCamera, fakeNfc, openScan } from './support/scan';
 
 /**
  * Tablet layout rules (tablet projects in playwright.config.ts): content sits in a centred
@@ -28,7 +38,7 @@ async function expectTabletLayout(page: Page): Promise<void> {
   expect(layout.overflowing, 'horizontal scrolling').toEqual([]);
   expect(layout.blocks.length).toBeGreaterThan(0);
 
-  const columnLeft = (layout.viewportWidth - layout.maxWidth) / 2;
+  const columnLeft = layout.pageLeft + (layout.pageWidth - layout.maxWidth) / 2;
   const columnRight = columnLeft + layout.maxWidth;
   for (const block of layout.blocks) {
     expect(block.left, `${block.name} left edge`).toBeGreaterThanOrEqual(
@@ -50,7 +60,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'home',
     open: async (page) => {
       await expect(
-        page.getByRole('button', { name: 'Add brew' }),
+        page.getByRole('button', { name: 'New brew' }),
       ).toBeVisible();
     },
   },
@@ -62,15 +72,8 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'beans',
     open: async (page) => {
       await openTab(page, 'Beans');
-      await expect(page.getByRole('tab', { name: /^Available/ })).toBeVisible();
-    },
-  },
-  {
-    name: 'settings',
-    open: async (page) => {
-      await openFromProfile(page, 'Settings');
       await expect(
-        page.getByRole('button', { name: /^Language Settings/ }),
+        page.getByRole('heading', { level: 1, name: 'Beans' }),
       ).toBeVisible();
     },
   },
@@ -89,20 +92,69 @@ for (const area of areas) {
   test(`${area.name} keeps its content in the centred column`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await area.open(page);
 
     await expectTabletLayout(page);
   });
 }
 
+/** From this width the Profile tab shows the hub beside its group (TabletLayoutService). */
+const SPLIT_MIN_WIDTH = 900;
+
+test('settings keep their content in the centred column, or beside the hub on a wide tablet', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  if (page.viewportSize()!.width < SPLIT_MIN_WIDTH) {
+    await openFromProfile(page, 'General');
+    await expect(
+      page.getByRole('button', { name: /^Language Settings/ }),
+    ).toBeVisible();
+    await expectTabletLayout(page);
+    return;
+  }
+
+  await showProfileHub(page);
+  await profileHub(page)
+    .getByRole('button', { name: /^General/ })
+    .click();
+  const group = profileHub(page).getByRole('region');
+  await expect(
+    group.getByRole('button', { name: /^Language Settings/ }),
+  ).toBeVisible();
+  await waitForAnimations(page);
+
+  // The hub and its group fill the width side by side (K5 tablet frame); each
+  // column keeps only its card gutter, the group gets what the hub leaves,
+  // and neither scrolls sideways.
+  const split = await measureSplit(group);
+  expect(split.hub.left).toBeGreaterThanOrEqual(-1);
+  expect(split.group.right).toBeLessThanOrEqual(split.viewportWidth + 1);
+  expect(split.hubCardLeft).toBeGreaterThanOrEqual(split.cardInset - 1);
+  expect(split.groupCardRight).toBeLessThanOrEqual(
+    split.viewportWidth - split.cardInset + 1,
+  );
+  expect(split.group.left).toBeGreaterThanOrEqual(split.hub.right - 1);
+  expect(split.group.right - split.group.left).toBeGreaterThan(
+    split.hub.right - split.hub.left,
+  );
+  expect([split.hub.sideways, split.group.sideways]).toEqual([false, false]);
+  expect(split.outside, 'rows of the group outside its pane').toBe(0);
+  const layout = await measureLayout(page);
+  expect(layout.overflowing, 'horizontal scrolling').toEqual([]);
+  for (const button of layout.blockButtons) {
+    expect(button.width, `"${button.name}" width`).toBeLessThanOrEqual(
+      layout.buttonMaxWidth + 1,
+    );
+  }
+});
+
 test('a sheet opens as a centred panel narrower than the screen', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
-  await openImportSheet(page);
+  await startWithFirstBrew(page);
+  await openBeanMenuSheet(page);
 
   const panel = await measureSheet(page);
   expect(panel.width).toBeLessThanOrEqual(panel.sheetMaxWidth + 1);
@@ -114,10 +166,10 @@ test('a sheet opens as a centred panel narrower than the screen', async ({
 test('a single full-width action in a sheet stops at the button limit', async ({
   page,
 }) => {
-  await page.goto('/');
   // The filter and sort controls only show once there is a bean.
-  await completeFirstRunWithBrew(page);
-  await openTab(page, 'Beans');
+  await startWithFirstBrew(page);
+  // The bean chooser keeps the sheet; the bean list has "Sort and filter".
+  await openBeanChooser(page);
   await page.getByRole('button', { name: 'Filter beans' }).click();
 
   // The host element: the button role sits on the native button in its shadow root.
@@ -152,19 +204,203 @@ test('a single full-width action in a sheet stops at the button limit', async ({
 test('the column and the sheet panel stay while the keyboard shortens the viewport', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await startWithFirstBrew(page);
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
   // An open on-screen keyboard shrinks the viewport height, not the screen. Ionic sizes
   // overlays only from a 600px tall viewport, so the panel width must come from the rule.
   await shortenViewportForKeyboard(page, 400);
 
   await expectTabletLayout(page);
 
-  await openImportSheet(page);
+  await openBeanMenuSheet(page);
   const panel = await measureSheet(page);
   expect(panel.width).toBeLessThanOrEqual(panel.sheetMaxWidth + 1);
   expect(
     Math.abs(panel.left - (panel.viewportWidth - panel.right)),
   ).toBeLessThan(2);
+});
+
+test('grinders: the list beside the detail, edited in the right column, asks before changes are lost', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithMills(page);
+  const card = (name: string) =>
+    page.getByRole('button', { name: new RegExp(`^${name}( ?, |$)`) });
+  const detail = page.getByRole('region', { name: MILLS.electric });
+
+  // The first grinder by name is shown and marked in the list.
+  await expect(card(MILLS.electric)).toHaveAttribute('aria-current', 'true');
+  await expect(
+    detail.getByRole('heading', { level: 2, name: MILLS.electric }),
+  ).toBeVisible();
+
+  await card(MILLS.hand).click();
+  await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');
+  await expect(card(MILLS.electric)).not.toHaveAttribute('aria-current');
+  const hand = page.getByRole('region', { name: MILLS.hand });
+  await hand.getByRole('button', { name: 'Edit', exact: true }).click();
+
+  // The form takes the place of the detail; the list stays.
+  const form = page.getByRole('region', { name: 'Edit grinder' });
+  const title = form.getByRole('heading', { level: 2, name: 'Edit grinder' });
+  await expect(title).toBeFocused();
+  await expect(card(MILLS.unused)).toBeVisible();
+  // The grinder being edited stays marked in the list.
+  await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');
+  await form
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .fill('Dropped');
+
+  // Another grinder with changes asks; "No" keeps the input.
+  await card(MILLS.unused).click();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  await expect(
+    form.getByRole('textbox', { name: 'Name', exact: true }),
+  ).toHaveValue('Dropped');
+  await card(MILLS.unused).click();
+  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await expect(page.getByRole('region', { name: MILLS.unused })).toBeVisible();
+  await expect(card(MILLS.unused)).toBeFocused();
+
+  // Closing without changes goes back to the detail, with the focus on Edit.
+  const unused = page.getByRole('region', { name: MILLS.unused });
+  await unused.getByRole('button', { name: 'Edit', exact: true }).click();
+  await form.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(
+    unused.getByRole('button', { name: 'Edit', exact: true }),
+  ).toBeFocused();
+  await expect(card(MILLS.hand)).toBeVisible();
+});
+
+test('methods: the list beside the detail, a card chooses the method shown', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithPreparations(page);
+  const head = (index: number) =>
+    preparationCards(page).nth(index).getByRole('button').first();
+
+  // The first method is shown and marked in the list.
+  await expect(head(0)).toHaveAttribute('aria-current', 'true');
+  // Read only once the list is drawn: the names are not awaited.
+  const [first, second] = await preparationNames(page);
+  await expect(
+    page
+      .getByRole('region', { name: first })
+      .getByRole('heading', { level: 2, name: first }),
+  ).toBeVisible();
+
+  await head(1).click();
+  await expect(head(1)).toHaveAttribute('aria-current', 'true');
+  await expect(head(0)).not.toHaveAttribute('aria-current');
+  await expect(page.getByRole('region', { name: second })).toBeVisible();
+});
+
+test('"Scan pack" dims the whole camera picture around the finder, not only the column', async ({
+  page,
+  native,
+}) => {
+  await fakeCamera(native);
+  await fakeNfc(native, 'none');
+  await startWithSkippedFirstRun(page);
+  await openScan(page, 'Scan pack, camera');
+  await expect(
+    page.getByText('Point the camera at the QR code on the pack.'),
+  ).toBeAttached();
+  // The page fades in inside the shadow root of ion-modal, which
+  // waitForAnimations does not see; half faded, the dimming reads too light.
+  await settle(page);
+
+  // The camera lies behind the transparent page; the browser shows white
+  // there. Beside the column, as beside the finder, the picture is dimmed.
+  // The finder is a picture without a role.
+  const box = await page.evaluate(() => {
+    const { x, y, width, height } = document
+      .querySelector('app-bean-scan .finder')!
+      .getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const viewport = page.viewportSize()!;
+  const shot = await page.screenshot({
+    clip: { x: 0, y: box.y + box.height / 2, width: viewport.width, height: 1 },
+  });
+  const brightness = await page.evaluate(
+    async ({ data, xs }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const scale = image.width / innerWidth;
+      return xs.map((x) => {
+        const [r, g, b] = context.getImageData(
+          Math.round(x * scale),
+          0,
+          1,
+          1,
+        ).data;
+        return (r + g + b) / 3;
+      });
+    },
+    {
+      data: shot.toString('base64'),
+      xs: [8, box.x - 8, box.x + box.width / 2, viewport.width - 8],
+    },
+  );
+  const [edge, besideFinder, inFinder, otherEdge] = brightness;
+  expect(inFinder, 'the finder stays clear').toBeGreaterThan(200);
+  expect(besideFinder).toBeLessThan(100);
+  expect(edge).toBeLessThan(100);
+  expect(otherEdge).toBeLessThan(100);
+});
+
+test('"Enter code" over the camera dims it like any dialog and keeps its edge', async ({
+  page,
+  native,
+}) => {
+  await fakeCamera(native);
+  await fakeNfc(native, 'none');
+  await startWithSkippedFirstRun(page);
+  await openScan(page, 'Scan pack, camera');
+  await page.getByRole('button', { name: 'Enter code' }).click();
+  await expect(
+    page.getByRole('textbox', { name: 'Code or link', disabled: false }),
+  ).toBeFocused();
+  await waitForAnimations(page);
+
+  // Ionic drops the backdrop of a modal over another modal.
+  const dialog = () =>
+    page.evaluate(() => {
+      const modal = document.querySelector('ion-modal#bean-scan-code-sheet')!;
+      const backdrop = modal.shadowRoot!.querySelector('ion-backdrop')!;
+      const content = modal.shadowRoot!.querySelector('[part~="content"]')!;
+      const style = getComputedStyle(content);
+      return {
+        dimming: Number(getComputedStyle(backdrop).opacity),
+        border: style.borderTopWidth,
+        edge: style.boxShadow,
+      };
+    });
+  const light = await dialog();
+  expect(light.dimming).toBeGreaterThan(0.3);
+  expect(light.border).toBe('0px');
+
+  // In dark mode the scrim and the dialog are close, so a hairline on top
+  // keeps its edge without adding to its height.
+  await setDarkTheme(page, true);
+  const dark = await dialog();
+  expect(dark.border).toBe('0px');
+  expect(dark.edge).toMatch(/0px -1px 0px/);
 });

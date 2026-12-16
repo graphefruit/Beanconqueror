@@ -7,11 +7,14 @@ import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { errorSummary } from '../../classes/log/logSummary';
 import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { Visualizer } from '../../classes/visualizer/visualizer';
+import { BaristamodeBrewCommands } from '../../stores/baristamode/baristamode-brew-commands';
+import { BrewCommands } from '../../stores/brews/brew-commands';
+import { shownBurrName } from '../../stores/mills/burr-rules';
+import { BrewBeanNames } from '../brewBeanNames/brew-bean-names';
 import { UIAlert } from '../uiAlert';
-import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBrewHelper } from '../uiBrewHelper';
-import { UIBrewStorage } from '../uiBrewStorage';
 import { UIFileHelper } from '../uiFileHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -21,12 +24,13 @@ import { UIToast } from '../uiToast';
 export class VisualizerService {
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly baristamodeBrewCommands = inject(BaristamodeBrewCommands);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAlert = inject(UIAlert);
+  private readonly beanNames = inject(BrewBeanNames);
 
   private async readFlowProfile(
     _brew: Brew | BaristamodeBrew,
@@ -54,7 +58,7 @@ export class VisualizerService {
   }
 
   public async importShotWithSharedCode(_shareCode: string): Promise<void> {
-    let errorOccured: boolean = true;
+    let errorOccured = true;
     try {
       const url =
         'https://visualizer.coffee/api/shots/shared?' +
@@ -73,9 +77,9 @@ export class VisualizerService {
       ) {
         let visualizerRespData;
         if (isArrayResp) {
-          visualizerRespData = responseJSON[0]['brewdata'];
+          visualizerRespData = responseJSON[0].brewdata;
         } else {
-          visualizerRespData = responseJSON['brewdata'];
+          visualizerRespData = responseJSON.brewdata;
         }
         if (
           visualizerRespData.application === 'BEANCONQUEROR' &&
@@ -99,35 +103,43 @@ export class VisualizerService {
     }
   }
 
+  /** The shot of `brew` with its bean, water, method and grinder, as visualizer.coffee reads it. */
+  public toVisualizer(brew: Brew, flow: BrewFlow): Visualizer {
+    const vS = new Visualizer();
+    vS.mapBrew(brew);
+    try {
+      if (brew.tds > 0) {
+        vS.brew.ey = Number(brew.getExtractionYield());
+      }
+    } catch {}
+
+    vS.mapBean(brew.getBean());
+    vS.mapBeanShares(this.beanNames.view(brew).sharesText);
+    vS.mapWater(brew.getWater());
+    vS.mapPreparation(brew.getPreparation());
+    vS.mapMill(brew.getMill(), shownBurrName(brew.getMill(), brew));
+    vS.brewFlow = flow;
+    return vS;
+  }
+
   public async uploadToVisualizer(
     _brew: Brew,
-    _showToast: boolean = true,
+    _showToast = true,
   ): Promise<void> {
     if (!_brew.flow_profile) {
       return;
     }
 
     const settings: Settings = this.uiSettingsStorage.getSettings();
-    const vS: Visualizer = new Visualizer();
+    let vS: Visualizer | undefined;
     try {
-      vS.mapBrew(_brew);
-      try {
-        if (_brew.tds > 0) {
-          vS.brew.ey = Number(_brew.getExtractionYield());
-        }
-      } catch (ex) {}
-
-      vS.mapBean(_brew.getBean());
-      vS.mapWater(_brew.getWater());
-      vS.mapPreparation(_brew.getPreparation());
-      vS.mapMill(_brew.getMill());
-      vS.brewFlow = await this.readFlowProfile(_brew);
+      vS = this.toVisualizer(_brew, await this.readFlowProfile(_brew));
       // Put the actual visualizer id into the request if we stored one
-      if (_brew.customInformation && _brew.customInformation.visualizer_id) {
+      if (_brew.customInformation?.visualizer_id) {
         vS.visualizerId = _brew.customInformation.visualizer_id;
       }
-    } catch (ex) {}
-    if (vS.brewFlow === null || vS.brewFlow === undefined) {
+    } catch {}
+    if (!vS?.brewFlow) {
       const errorMessage =
         'Cannot upload visualizer shot because the data does not contain any brewflow';
       this.uiLog.error(errorMessage);
@@ -161,8 +173,16 @@ export class VisualizerService {
             JSON.stringify(responseJson),
         );
       }
+      // Also on the brew at hand: a caller that saves it later keeps the id.
       _brew.customInformation.visualizer_id = visualizerId;
-      await this.uiBrewStorage.update(_brew);
+      if (
+        !(await this.brewCommands.setVisualizerId(
+          _brew.config.uuid,
+          visualizerId,
+        ))
+      ) {
+        throw new Error('Visualizer id not saved');
+      }
 
       if (_showToast === true) {
         this.uiToast.showInfoToastBottom('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
@@ -179,13 +199,14 @@ export class VisualizerService {
           'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
         );
       }
+      // eslint-disable-next-line preserve-caught-error -- the cause quotes the server's answer, which stays out of the log
       throw new Error('Upload visualizer shot failed: ' + summary);
     }
   }
 
   public async uploadBaristamodeBrewToVisualizer(
     _brew: BaristamodeBrew,
-    _showToast: boolean = true,
+    _showToast = true,
   ): Promise<void> {
     if (!_brew.flow_profile) {
       return;
@@ -237,10 +258,13 @@ export class VisualizerService {
             JSON.stringify(responseJson),
         );
       }
-      _brew.customInformation.visualizer_id = visualizerId;
-      await this.uiBaristamodeBrewStorage.update(_brew);
-
-      if (_showToast === true) {
+      const stored = await storedOrReported(this.uiAlert, () =>
+        this.baristamodeBrewCommands.setVisualizerId(
+          _brew.config.uuid,
+          visualizerId,
+        ),
+      );
+      if (stored && _showToast === true) {
         this.uiToast.showInfoToastBottom('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
       }
       return;
@@ -255,6 +279,7 @@ export class VisualizerService {
           'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
         );
       }
+      // eslint-disable-next-line preserve-caught-error -- the cause quotes the server's answer, which stays out of the log
       throw new Error('Upload visualizer shot failed: ' + summary);
     }
   }

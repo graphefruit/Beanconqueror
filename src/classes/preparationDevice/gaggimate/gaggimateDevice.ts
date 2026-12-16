@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 
 import { CapacitorHttp, HttpResponse } from '@capacitor/core';
-import { padStart } from 'lodash';
 import moment from 'moment';
 
 import { IGaggimateParams } from '../../../interfaces/preparationDevices/gaggimate/iGaggimateParams';
@@ -237,7 +236,7 @@ export class GaggimateDevice extends PreparationDevice {
 
   public async getShotSlog(id: number) {
     const response = await fetch(
-      this.connectionURL + `/api/history/${padStart(String(id), 6, '0')}.slog`,
+      this.connectionURL + `/api/history/${String(id).padStart(6, '0')}.slog`,
     );
 
     const buffer = await response.arrayBuffer();
@@ -425,7 +424,11 @@ export class GaggimateDevice extends PreparationDevice {
         values.doseIn = Number(_brew.grind_weight);
       }
       values.grindSetting = String(_brew.grind_size ?? '').trim();
-      values.beanType = String(_brew.getBean()?.name ?? '').trim();
+      values.beanType = _brew
+        .getBeans()
+        .map((_bean) => String(_bean?.name ?? '').trim())
+        .filter((_name) => _name !== '')
+        .join(' + ');
       values.notes = String(_brew.note ?? '').trim();
 
       const changed = await this.addMissingShotNotes(params.shotId, values);
@@ -441,10 +444,6 @@ export class GaggimateDevice extends PreparationDevice {
 
   private logError(...args: any[]) {
     UILog.getInstance().error('Gaggimate device:', ...args);
-  }
-
-  public get maxShotVersionSupported(): number {
-    return this.parser.MAX_SHOT_VERSION_SUPPORTED;
   }
 
   public getLatestShotsToImport(): number {

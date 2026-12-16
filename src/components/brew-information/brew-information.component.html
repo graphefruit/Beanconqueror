@@ -1,4 +1,12 @@
-@if(layout === 'brew') {
+@let settings = this.settings();
+@let brew = this.brew();
+@let bean = this.bean();
+@let beans = this.beans();
+@let singleBean = this.singleBean();
+@let preparation = this.preparation();
+@let mill = this.mill();
+@let importedProvenanceChip = this.importedProvenanceChip();
+@if(layout() === 'brew') {
   <div style="margin-left:10px;margin-right:10px;" #brewInformationContainer>
 
     @if (brew.flow_profile) {
@@ -10,8 +18,8 @@
           <!--Z-index -1 to let it scroll all good-->
           <ion-card class='long-card brew-layout' [class.best-brew]="brew.best_brew" [class.favourite-brew]="brew.favourite" style='z-index:-1'>
             <ion-card-content class='no-ion-col-vertical-padding ion-padding-top' >
-              @if (informationContainerWidth) {
-                <graph-display-card [staticChart]="true" [chartWidth]='informationContainerWidth' [chartHeight]='informationContainerHeight' [flowProfilePath]='brew.flow_profile' />
+              @if (informationContainerWidth()) {
+                <graph-display-card [chartHeight]='informationContainerHeight()' [flowProfilePath]='brew.flow_profile' />
               }
             </ion-card-content>
           </ion-card>
@@ -25,7 +33,7 @@
   </div>
 } @else {
   <ion-card class='long-card dashboard-layout' [class.best-brew]="brew.best_brew" [class.favourite-brew]="brew.favourite" tappable (click)='showBrew()' (long-press)='longPressEditBrew($event)'>
-    <ion-card-content class='no-ion-padding no-ion-margin' #card>
+    <ion-card-content class='no-ion-padding no-ion-margin'>
       <ion-grid class='ion-no-padding'>
         <ion-row>
           <ion-col size='3' size-xs='4'>
@@ -63,14 +71,14 @@
                             <ion-icon [attr.aria-label]="'A11Y.HAS_GRAPH' | translate" name='analytics-outline'
                             style='top: 3px;position: relative;margin-right:5px;' />
                           }
-                          @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
+                          @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
                             <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='snow-outline'
                              />
                           }
-                          @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
+                          @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
                             (<ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;' name='snow-outline' />)
                           }
-                          {{ bean?.name }}
+                          {{ beans.name }}
                         </ion-col>
                       </ion-item>
                       <ion-item lines='none'>
@@ -88,7 +96,7 @@
                   <ion-col size='2'>
                     @if ((brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.IS_ARCHIVED)===false) {
                       <ion-button (click)='showBrewActions($event)'
-                        [attr.aria-label]="'A11Y.BREW_OPTIONS_FOR' | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']) }"
+                        [attr.aria-label]="(beans.fullName ? 'A11Y.BREW_OPTIONS_FOR_BEAN' : 'A11Y.BREW_OPTIONS_FOR') | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']), bean: beans.fullName }"
                         class='button-top-absolute' color='accent'
                         fill='clear' tappable>
                         <ion-icon aria-hidden="true" name='beanconqueror-dots' slot='icon-only' />
@@ -116,7 +124,7 @@
 <ng-template #brewCardTemplate>
   @let choosenImageDisplayingType = $safeNavigationMigration(settings?.brew_display_image_type);
   <ion-card class='long-card brew-layout' [class.best-brew]="brew.best_brew" [class.favourite-brew]="brew.favourite" tappable (click)='showBrew()' (long-press)='longPressEditBrew($event)'>
-    <ion-card-content #card class='no-ion-col-vertical-padding ion-padding-top' [ngClass]="brew.flow_profile?'add-bottom-spacing':''">
+    <ion-card-content class='no-ion-col-vertical-padding ion-padding-top' [ngClass]="brew.flow_profile?'add-bottom-spacing':''">
       <ion-grid class='no-padding-bottom' style='padding-top:0px;'>
         <ion-row style='min-height:60px;'>
 
@@ -168,29 +176,29 @@
                     </span></ion-title>
                 </ion-col>
                 <ion-col size='2'>
-                  <ion-button (click)='showBrewActions($event)' [attr.aria-label]="'A11Y.BREW_OPTIONS_FOR' | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']) }" class='button-top-absolute' color='accent' fill='clear'>
+                  <ion-button (click)='showBrewActions($event)' [attr.aria-label]="(beans.fullName ? 'A11Y.BREW_OPTIONS_FOR_BEAN' : 'A11Y.BREW_OPTIONS_FOR') | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']), bean: beans.fullName }" class='button-top-absolute' color='accent' fill='clear'>
                     <ion-icon aria-hidden="true" name='beanconqueror-dots' slot='icon-only' />
                   </ion-button>
                 </ion-col>
               </ion-row>
               <ion-row>
-                <ion-col [size]='brew?.rating>0 ? (uiHasCustomRatingRange? 10:8) :12'>
+                <ion-col [size]='brew?.rating>0 ? (customRatingRange() ? 10:8) :12'>
                   <div class='ion-no-padding font-size-20 ion-title brew-title'>
-                    @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
+                    @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
                       <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='snow-outline'
                        />
                     }
-                    @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
+                    @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
                       (<ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;' name='snow-outline' />)
                     }
-                    {{ bean?.name }}@if (bean?.roaster) {
-                    <span class='font-size-16'>&nbsp;({{ bean?.roaster }})</span>
+                    {{ beans.name }}@if (beans.roaster) {
+                    <span class='font-size-16'>&nbsp;({{ beans.roaster }})</span>
                   }
                 </div>
               </ion-col>
               @if ((settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.rating,
                 $safeNavigationMigration(preparation?.visible_list_view_parameters.rating),
-                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0 && uiHasCustomRatingRange === false)) {
+                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0 && customRatingRange() === false)) {
                 <ion-col
                   size='4'>
                   <ngx-stars #brewStars [color]="'#BFB9B0'" [initialStars]='brew.rating' [maxStars]='5'
@@ -199,7 +207,7 @@
               }
               @if ((settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.rating,
                 $safeNavigationMigration(preparation?.visible_list_view_parameters.rating),
-                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0  && uiHasCustomRatingRange === true)) {
+                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0  && customRatingRange() === true)) {
                 <ion-col
                   size='2' class='ion-text-right'>
                   <ion-badge>{{ brew.rating | toFixed: 2 }}</ion-badge>
@@ -209,10 +217,10 @@
           </ion-grid>
         </ion-col>
       </ion-row>
-      @if (collapsed) {
+      @if (collapsed()) {
         <div style='height:10px;'></div>
       }
-      @if (!collapsed) {
+      @if (!collapsed()) {
         <ion-row>
           <ion-col>
             <hr />
@@ -255,18 +263,15 @@
         }
       }
     </ion-grid>
-    @if (!collapsed) {
+    @if (!collapsed()) {
       <ion-grid class='no-ion-col-vertical-padding limit-grid-overflow'>
         <ion-row class='ion-padding-bottom-half'>
-          @if ((settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.method_of_preparation,
-            $safeNavigationMigration(preparation?.visible_list_view_parameters.method_of_preparation),
-            $safeNavigationMigration(preparation?.use_custom_parameters)])) {
-            <ion-col size='6'>
-              <ion-label class='card-headline'>{{ "BREW_DATA_PREPARATION_METHOD" | translate }}</ion-label>
-              <br />
-              <ion-text>{{ preparation?.name }}</ion-text>
-            </ion-col>
-          }
+          <!-- The method has no switch of its own: always shown. -->
+          <ion-col size='6'>
+            <ion-label class='card-headline'>{{ "BREW_DATA_PREPARATION_METHOD" | translate }}</ion-label>
+            <br />
+            <ion-text>{{ preparation?.name }}</ion-text>
+          </ion-col>
           @if ((settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.mill,
             $safeNavigationMigration(preparation?.visible_list_view_parameters.mill),
             $safeNavigationMigration(preparation?.use_custom_parameters)])) {
@@ -281,15 +286,19 @@
             <br />
             @if (preparation?.style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
               <ion-text>
-                {{ $safeNavigationMigration(brew?.grind_weight) | number : '.0-2' }}gr
-                / {{ brew.brew_quantity | number : '.0-2' }}{{ brewQuantityEnum[brew?.brew_quantity_type] }}&nbsp;({{brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}})
+                {{ $safeNavigationMigration(brew?.grind_weight) | toFixed: 2 }}g
+                / {{ brew.brew_quantity | toFixed: 2 }}{{ units().water }}&nbsp;({{brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}})
               </ion-text>
             }
             @if (preparation?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
               <ion-text>
-                {{ $safeNavigationMigration(brew?.grind_weight) | number : '.0-2' }}gr
-                / {{ brew.brew_beverage_quantity | number : '.0-2' }}{{ brewQuantityEnum[brew?.brew_beverage_quantity_type] }}&nbsp;({{brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}})
+                {{ $safeNavigationMigration(brew?.grind_weight) | toFixed: 2 }}g
+                / {{ brew.brew_beverage_quantity | toFixed: 2 }}{{ units().beverage }}&nbsp;({{brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}})
               </ion-text>
+            }
+            @if (beanDose()) {
+              <br />
+              <ion-text>{{ beanDose() }}</ion-text>
             }
           </ion-col>
           @if (brew?.brew_time && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.brew_time,
@@ -301,21 +310,18 @@
               <ion-text>{{brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BREW_TIME}}</ion-text>
             </ion-col>
           }
-          @if ((brew?.grind_size != '' && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.grind_size,
+          @if ((brew?.grind_size !== '' || brew?.mill_speed > 0) && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.grind_size,
             $safeNavigationMigration(preparation?.visible_list_view_parameters.grind_size),
-            $safeNavigationMigration(preparation?.use_custom_parameters)])) ||  (brew?.mill_speed > 0 && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.mill_speed,
-            $safeNavigationMigration(preparation?.visible_list_view_parameters.mill_speed),
-            $safeNavigationMigration(preparation?.use_custom_parameters)]))) {
+            $safeNavigationMigration(preparation?.use_custom_parameters)])) {
             <ion-col size='6'>
               <ion-label class='card-headline'>{{ 'BREW_DATA_GRIND_SIZE' | translate }}</ion-label>
               <br />
-              <ion-text>@if (brew?.grind_size != '' && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.grind_size,
-                $safeNavigationMigration(preparation?.visible_list_view_parameters.grind_size),
-                $safeNavigationMigration(preparation?.use_custom_parameters)])) {
+              <ion-text>@if (brew?.grind_size !== '') {
                 <span>{{ brew?.grind_size }}</span>
-                }@if (brew?.mill_speed > 0 && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.mill_speed,
-                $safeNavigationMigration(preparation?.visible_list_view_parameters.mill_speed),
-                $safeNavigationMigration(preparation?.use_custom_parameters)])) {
+                @if (brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BURR_NAME; as burr) {
+                  <span>&nbsp;·&nbsp;{{ burr }}</span>
+                }
+                }@if (brew?.mill_speed > 0) {
                 <span>&nbsp;&#64;&nbsp;{{ brew?.mill_speed }}</span>
               }</ion-text>
             </ion-col>
@@ -363,13 +369,14 @@
               <ion-text>{{ brew?.mill_timer }}</ion-text>
             </ion-col>
           }
-          @if (brew?.vessel_name !== '' && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.vessel,
+          @let vessel = brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_VESSEL;
+          @if (vessel && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.vessel,
             $safeNavigationMigration(preparation?.visible_list_view_parameters.vessel),
             $safeNavigationMigration(preparation?.use_custom_parameters)])) {
             <ion-col size='6'>
-              <ion-label class='card-headline'>{{ "BREW_DATA_VESSEL_NAME_WEIGHT" | translate }}</ion-label>
+              <ion-label class='card-headline'>{{ "BREW_DATA_VESSEL" | translate }}</ion-label>
               <br />
-              <ion-text>{{ brew?.vessel_name }} / {{ brew?.vessel_weight }}</ion-text>
+              <ion-text>{{ vessel | vesselText }}</ion-text>
             </ion-col>
           }
           @if (brew?.brew_temperature_time > 0 && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.brew_temperature_time,
@@ -426,7 +433,7 @@
               <ion-text>{{ brew?.coffee_concentration }}</ion-text>
             </ion-col>
           }
-          @if (bean?.roastingDate && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.bean_age_by_brew_date,
+          @if (singleBean?.roastingDate && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.bean_age_by_brew_date,
             $safeNavigationMigration(preparation?.visible_list_view_parameters.bean_age_by_brew_date),
             $safeNavigationMigration(preparation?.use_custom_parameters)])) {
             <ion-col size='6'>
@@ -453,7 +460,7 @@
             <ion-col size='12'>
               <ion-label class='card-headline'>{{ 'BREW_DATA_FLAVOR' | translate }}</ion-label>
               <br />
-              <ion-text class='ion-text-wrap'>{{ uiCuppedBrewFlavors }}</ion-text>
+              <ion-text class='ion-text-wrap'>{{ cuppedFlavors() }}</ion-text>
             </ion-col>
           }
           @if (brew?.note != '' && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.note,

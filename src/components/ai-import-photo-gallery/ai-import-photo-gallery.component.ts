@@ -2,11 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   ElementRef,
   inject,
-  ViewChild,
+  signal,
+  viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
@@ -49,14 +50,18 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
 import { HeaderDismissButtonComponent } from '../header/header-dismiss-button.component';
 import { HeaderComponent } from '../header/header.component';
 
+/** The swiper element, as far as the gallery uses it. */
+interface GallerySlides {
+  swiper?: { update(): void; slideTo(index: number): void };
+}
+
 @Component({
   selector: 'ai-import-photo-gallery',
   templateUrl: './ai-import-photo-gallery.component.html',
   styleUrls: ['./ai-import-photo-gallery.component.scss'],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     TranslatePipe,
     AsyncImageComponent,
     IonHeader,
@@ -82,13 +87,14 @@ export class AiImportPhotoGalleryComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  public photoPaths: string[] = [];
-  public attachPhotos = false;
+  public readonly photoPaths = signal<readonly string[]>([]);
+  public readonly attachPhotos = signal(false);
   public readonly maxPhotos: number = 4;
 
-  @ViewChild('photoSlides', { static: false })
-  public photoSlides: ElementRef | undefined;
+  private readonly photoSlides =
+    viewChild<ElementRef<GallerySlides>>('photoSlides');
 
   constructor() {
     addIcons({
@@ -110,7 +116,7 @@ export class AiImportPhotoGalleryComponent {
    * Actual errors (permission issues, storage failures) are logged for debugging.
    */
   public async addPhoto(): Promise<void> {
-    if (this.photoPaths.length >= this.maxPhotos) {
+    if (this.photoPaths().length >= this.maxPhotos) {
       return;
     }
 
@@ -143,11 +149,7 @@ export class AiImportPhotoGalleryComponent {
             );
 
             if (fileUri.path) {
-              this.photoPaths.push(fileUri.path);
-              this.updateSlider();
-
-              // Slide to the newly added photo
-              this.focusOnNewPhoto();
+              this.addPath(fileUri.path);
             }
           }
         } catch (e: any) {
@@ -198,9 +200,7 @@ export class AiImportPhotoGalleryComponent {
     );
 
     if (fileUri.path) {
-      this.photoPaths.push(fileUri.path);
-      this.updateSlider();
-      this.focusOnNewPhoto();
+      this.addPath(fileUri.path);
     }
   }
 
@@ -237,12 +237,13 @@ export class AiImportPhotoGalleryComponent {
    * Remove a photo at the given index
    */
   public async removePhoto(index: number): Promise<void> {
-    if (index < 0 || index >= this.photoPaths.length) {
+    const paths = this.photoPaths();
+    if (index < 0 || index >= paths.length) {
       return;
     }
-    const path = this.photoPaths[index];
-    const wasLastPhoto = this.photoPaths.length === 1;
-    const wasAtEnd = index === this.photoPaths.length - 1;
+    const path = paths[index];
+    const wasLastPhoto = paths.length === 1;
+    const wasAtEnd = index === paths.length - 1;
 
     try {
       await this.uiFileHelper.deleteInternalFile(path);
@@ -250,7 +251,7 @@ export class AiImportPhotoGalleryComponent {
       // File may not exist, continue anyway
     }
 
-    this.photoPaths.splice(index, 1);
+    this.photoPaths.update((current) => current.filter((p) => p !== path));
     this.updateSlider();
 
     // Slide to appropriate photo after removal
@@ -262,12 +263,12 @@ export class AiImportPhotoGalleryComponent {
    */
   public startAnalysis(): void {
     this.uiLog.log(
-      `AI Import Gallery: Starting analysis with ${this.photoPaths.length} photos: ${JSON.stringify(this.photoPaths)}`,
+      `AI Import Gallery: Starting analysis with ${this.photoPaths().length} photos: ${JSON.stringify(this.photoPaths())}`,
     );
     this.modalCtrl.dismiss(
       {
-        photoPaths: this.photoPaths,
-        attachPhotos: this.attachPhotos,
+        photoPaths: [...this.photoPaths()],
+        attachPhotos: this.attachPhotos(),
       },
       'confirm',
       AiImportPhotoGalleryComponent.COMPONENT_ID,
@@ -279,7 +280,7 @@ export class AiImportPhotoGalleryComponent {
    */
   public async cancel(): Promise<void> {
     // Clean up all saved photos on cancel
-    for (const path of this.photoPaths) {
+    for (const path of this.photoPaths()) {
       try {
         await this.uiFileHelper.deleteInternalFile(path);
       } catch (e) {
@@ -293,16 +294,16 @@ export class AiImportPhotoGalleryComponent {
     );
   }
 
-  /**
-   * Slide to the newly added photo in the gallery
-   */
-  private focusOnNewPhoto(): void {
-    setTimeout(() => {
-      if (this.photoSlides?.nativeElement?.swiper) {
-        const lastIndex = this.photoPaths.length - 1;
-        this.photoSlides.nativeElement.swiper.slideTo(lastIndex);
-      }
-    }, 300); // Allow swiper update to complete
+  /** Adds a stored photo and slides to it. */
+  private addPath(path: string): void {
+    this.photoPaths.update((current) => [...current, path]);
+    this.updateSlider();
+    this.later(() => {
+      // Allow swiper update to complete
+      this.photoSlides()?.nativeElement.swiper?.slideTo(
+        this.photoPaths().length - 1,
+      );
+    }, 300);
   }
 
   /**
@@ -316,15 +317,13 @@ export class AiImportPhotoGalleryComponent {
     if (wasLastPhoto) {
       return;
     }
-    setTimeout(() => {
-      if (this.photoSlides?.nativeElement?.swiper) {
-        const newIndex = wasAtEnd ? removedIndex - 1 : removedIndex;
-        const targetIndex = Math.max(
-          0,
-          Math.min(newIndex, this.photoPaths.length - 1),
-        );
-        this.photoSlides.nativeElement.swiper.slideTo(targetIndex);
-      }
+    this.later(() => {
+      const newIndex = wasAtEnd ? removedIndex - 1 : removedIndex;
+      const targetIndex = Math.max(
+        0,
+        Math.min(newIndex, this.photoPaths().length - 1),
+      );
+      this.photoSlides()?.nativeElement.swiper?.slideTo(targetIndex);
     }, 300);
   }
 
@@ -332,10 +331,23 @@ export class AiImportPhotoGalleryComponent {
    * Update the swiper after adding/removing photos
    */
   private updateSlider(): void {
-    if (this.photoSlides) {
-      setTimeout(() => {
-        this.photoSlides.nativeElement.swiper?.update();
+    if (this.photoSlides()) {
+      this.later(() => {
+        this.photoSlides()?.nativeElement.swiper?.update();
       }, 250);
     }
+  }
+
+  /** Runs `step` after `ms`, unless the gallery is closed before. */
+  private later(step: () => void, ms: number): void {
+    // A file operation can outlast the gallery, and a closed view takes no more listeners.
+    if (this.destroyRef.destroyed) {
+      return;
+    }
+    const id = setTimeout(() => {
+      unregister();
+      step();
+    }, ms);
+    const unregister = this.destroyRef.onDestroy(() => clearTimeout(id));
   }
 }

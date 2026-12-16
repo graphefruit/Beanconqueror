@@ -1,12 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
   inject,
-  Input,
-  OnInit,
-  ViewChild,
+  input,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -22,6 +23,13 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { UpdateLine, updateLines, UpdatePlatform } from './update-description';
+
+interface UpdateNews {
+  readonly version: string;
+  readonly lines: UpdateLine[];
+}
+
 @Component({
   selector: 'app-update-popover',
   templateUrl: './update-popover.component.html',
@@ -35,90 +43,55 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
     IonCol,
     IonButton,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
-export class UpdatePopoverComponent implements OnInit {
+export class UpdatePopoverComponent {
   private readonly modalController = inject(ModalController);
-  private translate = inject(TranslateService);
+  private readonly translate = inject(TranslateService);
   private readonly platform = inject(Platform);
 
-  @Input() public versions: Array<string>;
+  public readonly versions = input.required<string[]>();
 
-  public slide: number = 1;
-  @ViewChild('slider', { static: false }) public updateSlider:
-    ElementRef | undefined;
-  @ViewChild('updateContent', { static: false })
-  public updateContentElement: IonContent;
+  public readonly slide = signal(1);
+  private readonly updateSlider = viewChild<ElementRef>('slider');
+  private readonly updateContentElement =
+    viewChild<IonContent>('updateContent');
 
-  public isAndroid() {
-    return this.platform.is('android');
-  }
-  public isIOS() {
-    return this.platform.is('ios');
-  }
+  private readonly platformName: UpdatePlatform = this.platform.is('android')
+    ? 'android'
+    : this.platform.is('ios')
+      ? 'ios'
+      : 'other';
+
+  public readonly news = computed<UpdateNews[]>(() =>
+    this.versions().map((version) => ({
+      version,
+      lines: updateLines(
+        this.translate.instant(
+          'UPDATE_TEXT_TITLE_TITLE.' + version + '.DESCRIPTION',
+        ),
+        this.platformName,
+      ),
+    })),
+  );
+
   public nextSlide() {
-    this.updateContentElement.scrollToTop(250);
-    this.slide = this.slide + 1;
-    if (this.updateSlider?.nativeElement.swiper.allowSlideNext) {
-      this.updateSlider?.nativeElement.swiper.slideNext();
+    void this.updateContentElement()?.scrollToTop(250);
+    this.slide.update((slide) => slide + 1);
+    const swiper = this.updateSlider()?.nativeElement.swiper;
+    if (swiper?.allowSlideNext) {
+      swiper.slideNext();
     }
   }
+
   public finish() {
-    this.dismiss();
-  }
-
-  public ngOnInit() {
-    this.__triggerUpdate();
-  }
-
-  private __triggerUpdate() {
-    // Fix, specialy on new devices which will see 2 update screens, the slider was white
-    setTimeout(() => {
-      // TODO this.updateSlider.update();
-    });
-  }
-
-  public dismiss() {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
       undefined,
       'update-popover',
     );
-  }
-
-  public getDescription(_version: string): Array<string> {
-    const translatedStr: any = this.translate.instant(
-      'UPDATE_TEXT_TITLE_TITLE.' + _version + '.DESCRIPTION',
-    );
-    return [...translatedStr];
-  }
-
-  public getDesc(_description: string) {
-    if (_description.startsWith('[ANDROID]')) {
-      if (this.isAndroid()) {
-        return _description.replace('[ANDROID]', '');
-      } else {
-        return '';
-      }
-    } else if (_description.startsWith('[IOS]')) {
-      if (this.isIOS()) {
-        return _description.replace('[IOS]', '');
-      } else {
-        return '';
-      }
-    }
-    return _description;
-  }
-
-  public canRenderDesc(_description: string): boolean {
-    if (_description.startsWith('[ANDROID]')) {
-      return this.isAndroid();
-    } else if (_description.startsWith('[IOS]')) {
-      return this.isIOS();
-    }
-    return true;
   }
 }

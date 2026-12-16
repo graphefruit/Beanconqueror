@@ -1,12 +1,13 @@
-import { DecimalPipe } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
-  HostListener,
   inject,
   Input,
   OnInit,
+  signal,
   ViewChild,
 } from '@angular/core';
 
@@ -33,15 +34,19 @@ import { Graph } from '../../classes/graph/graph';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
+import { StarsNameDirective } from '../../directive/stars-name.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../enums/brews/brewFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewFieldVisiblePipe } from '../../pipes/brew/brewFieldVisible';
 import { BrewFunction } from '../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { ToFixedPipe } from '../../pipes/toFixed';
+import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { BrewBeansView } from '../../stores/brews/brew-bean-names';
+import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-card.component';
 
 @Component({
@@ -51,8 +56,8 @@ import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-c
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgxStarsModule,
+    StarsNameDirective,
     GraphDisplayCardComponent,
-    DecimalPipe,
     TranslatePipe,
     FormatDatePipe,
     ToFixedPipe,
@@ -73,6 +78,7 @@ export class BrewGraphReferenceCardComponent implements OnInit {
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   protected readonly uiBrewHelper = inject(UIBrewHelper);
   protected readonly uiHelper = inject(UIHelper);
+  private readonly beanNames = inject(BrewBeanNames);
 
   @Input() public brew: Brew;
   @Input() public graph: Graph;
@@ -87,29 +93,38 @@ export class BrewGraphReferenceCardComponent implements OnInit {
   @ViewChild('ionItemEl', { read: ElementRef, static: false })
   public ionItemEl: ElementRef;
 
+  /** Only for a single bean: roaster and roast date belong to one. */
   public bean: Bean;
+  public beans: BrewBeansView;
   public preparation: Preparation;
   public mill: Mill;
 
   public isGraph: boolean;
   public isCustomRatingRange: boolean;
 
+  /**
+   * The width of the card's content, measured from its row. A signal: read
+   * from the layout in the template it changed while the chooser was checked.
+   */
+  protected readonly contentWidth = signal(0);
+
   constructor() {
     addIcons({ trophy, heart, analyticsOutline });
-  }
-
-  public getElementOffsetWidth() {
-    if (this.ionItemEl?.nativeElement?.offsetWidth) {
-      return this.ionItemEl?.nativeElement?.offsetWidth - 50;
-    }
-    return 0;
+    const observer = new ResizeObserver(() => {
+      const width = this.ionItemEl?.nativeElement?.offsetWidth ?? 0;
+      this.contentWidth.set(width > 0 ? width - 50 : 0);
+    });
+    afterNextRender(() => observer.observe(this.ionItemEl.nativeElement));
+    inject(DestroyRef).onDestroy(() => observer.disconnect());
   }
 
   public async ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
 
     if (this.brew) {
-      this.bean = this.brew.getBean();
+      this.beans = this.beanNames.view(this.brew);
+      this.bean =
+        this.beans.shares.length === 0 ? this.brew.getBean() : undefined;
       this.preparation = this.brew.getPreparation();
       this.mill = this.brew.getMill();
     }
@@ -125,15 +140,10 @@ export class BrewGraphReferenceCardComponent implements OnInit {
     return false;
   }
   public hasCustomRatingRange(): boolean {
-    if (this.settings) {
-      // #379
-      if (Number(this.settings.brew_rating) !== 5) {
-        return true;
-      } else if (Number(this.settings.brew_rating_steps) !== 1) {
-        return true;
-      }
-    }
-    return false;
+    return (
+      !!this.settings &&
+      !ratingAsStars(this.settings.brew_rating, this.settings.brew_rating_steps)
+    );
   }
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;

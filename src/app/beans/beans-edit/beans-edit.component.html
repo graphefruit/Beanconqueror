@@ -3,66 +3,56 @@
     <app-header-dismiss-button header-slot="start" (dismissed)="confirmDismiss()" />
   </app-header>
 </ion-header>
-@if (bean) {
-  <ion-content>
-    <ion-segment scrollable="true" [(ngModel)]="bean_segment" class="ion-padding-vertical" style="padding-top:0px;">
-      @if (data?.bean_roast_information?.bean_uuid != '') {
-        <ion-segment-button value="roastinformation">
-          <ion-label>{{"BEAN_TAB_ROAST_INFORMATION" | translate }}
-          </ion-label>
-        </ion-segment-button>
-      }
-      <ion-segment-button value="general">
-        <ion-label>{{"BEAN_TAB_GENERAL_INFORMATION" | translate }}
+<ion-content>
+  <ion-segment scrollable="true" [ngModel]="segment()" (ngModelChange)="segment.set($event)" class="ion-padding-vertical" style="padding-top:0px;">
+    @if (showRoast()) {
+      <ion-segment-button value="roastinformation">
+        <ion-label>{{"BEAN_TAB_ROAST_INFORMATION" | translate }}
         </ion-label>
       </ion-segment-button>
-      @if (settings.freeze_coffee_beans) {
-        <ion-segment-button value="frozen">
-          <ion-label>{{"BEAN_TAB_FROZEN_INFORMATION" | translate }}
-          </ion-label>
-        </ion-segment-button>
+    }
+    <ion-segment-button value="general">
+      <ion-label>{{"BEAN_TAB_GENERAL_INFORMATION" | translate }}
+      </ion-label>
+    </ion-segment-button>
+    @if (showFrozen()) {
+      <ion-segment-button value="frozen">
+        <ion-label>{{"BEAN_TAB_FROZEN_INFORMATION" | translate }}
+        </ion-label>
+      </ion-segment-button>
+    }
+    @if (showSorts()) {
+      <ion-segment-button value="sortinformation">
+        <ion-label>{{"BEAN_TAB_SORT_INFORMATION" | translate }}
+        </ion-label>
+      </ion-segment-button>
+    }
+  </ion-segment>
+  <div appTabPanel>
+    @switch (segment()) {
+      @case ('roastinformation') {
+        <div>
+          <bean-roast-information [data]="data()" />
+        </div>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.bean_information)) {
-        <ion-segment-button value="sortinformation">
-          <ion-label>{{"BEAN_TAB_SORT_INFORMATION" | translate }}
-          </ion-label>
-        </ion-segment-button>
+      @case ('general') {
+        <div>
+          <bean-general-information [data]="data()" />
+        </div>
       }
-    </ion-segment>
-    <div appTabPanel>
-      @switch (bean_segment) {
-        @case ('roastinformation') {
-          <div>
-            @if (data) {
-              <bean-roast-information [(data)]="data" />
-            }
-          </div>
-        }
-        @case ('general') {
-          <div>
-            @if (data) {
-              <bean-general-information [(data)]="data" />
-            }
-          </div>
-        }
-        @case ('frozen') {
-          <div>
-            @if (data) {
-              <bean-freeze-information [(data)]="data" />
-            }
-          </div>
-        }
-        @case ('sortinformation') {
-          <div>
-            @if (data) {
-              <bean-sort-information [(data)]="data" />
-            }
-          </div>
-        }
+      @case ('frozen') {
+        <div>
+          <bean-freeze-information [data]="data()" />
+        </div>
       }
-    </div>
-  </ion-content>
-}
+      @case ('sortinformation') {
+        <div>
+          <bean-sort-information [data]="data()" />
+        </div>
+      }
+    }
+  </div>
+</ion-content>
 <ion-footer class="ion-no-border">
   <ion-row>
     <ion-col>

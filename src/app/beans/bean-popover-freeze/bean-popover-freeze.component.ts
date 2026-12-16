@@ -44,11 +44,11 @@ import { PickerFieldDirective } from '../../../directive/picker-field.directive'
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
+import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { KeysPipe } from '../../../pipes/keys';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { sumUsedBeanWeight } from '../../../services/beanUsage/used-bean-weight';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
@@ -58,6 +58,17 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { parseBagGrams } from '../../../stores/beans/bean-form-rules';
+import {
+  bagsUpTo,
+  BeanAmount,
+  splitBean,
+} from '../../../stores/beans/bean-split-rules';
+import {
+  BeanUsage,
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../stores/beans/bean-usage.store';
 import { BeanPopoverFrozenListComponent } from '../bean-popover-frozen-list/bean-popover-frozen-list.component';
 
 declare var cordova;
@@ -85,6 +96,7 @@ declare var cordova;
     IonRange,
     RangeNameDirective,
     IonSelect,
+    SelectLabelDirective,
     IonSelectOption,
     IonTextarea,
     IonIcon,
@@ -103,6 +115,7 @@ export class BeanPopoverFreezeComponent implements OnInit {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly platform = inject(Platform);
   private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly beanUsage = inject(BeanUsageStore);
   readonly uiHelper = inject(UIHelper);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiAlert = inject(UIAlert);
@@ -161,9 +174,7 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public getUsedWeightCount(): number {
-    return sumUsedBeanWeight(
-      this.uiBeanHelper.getAllBrewsForThisBean(this.bean.config.uuid),
-    );
+    return this.__usage().grams;
   }
 
   public async dismiss(): Promise<void> {
@@ -263,9 +274,11 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   private __hasBrews(): boolean {
-    return (
-      this.uiBeanHelper.getAllBrewsForThisBean(this.bean.config.uuid).length > 0
-    );
+    return this.__usage().brews > 0;
+  }
+
+  private __usage(): BeanUsage {
+    return this.beanUsage.usage().get(this.bean.config.uuid) ?? NO_USAGE;
   }
 
   /**
@@ -310,11 +323,18 @@ export class BeanPopoverFreezeComponent implements OnInit {
    * photos copied for the bags are deleted again.
    */
   private async __freezeBags(_deleteOriginal: boolean): Promise<boolean> {
-    const totalActualBeanWeight = this.bean.weight;
-    let totalGreenBeanWeight = 0;
-    if (this.bean.bean_roast_information.green_bean_weight > 0) {
-      totalGreenBeanWeight = this.bean.bean_roast_information.green_bean_weight;
-    }
+    const hasGreenWeight =
+      this.bean.bean_roast_information.green_bean_weight > 0;
+    const split = splitBean(
+      {
+        weight: this.bean.weight,
+        cost: this.bean.cost,
+        greenWeight: hasGreenWeight
+          ? this.bean.bean_roast_information.green_bean_weight
+          : 0,
+      },
+      this.addedBags.map((bag) => bag.weight),
+    );
 
     const copyAttachments: Array<string> = [];
     if (this.copyAttachments) {
@@ -366,7 +386,9 @@ export class BeanPopoverFreezeComponent implements OnInit {
               img.src = fileBase64;
             });
           }
-        } catch (error) {}
+        } catch (error) {
+          this.uiLog.error('Freeze bean - Photo not read', error);
+        }
       }
     }
 
@@ -378,34 +400,19 @@ export class BeanPopoverFreezeComponent implements OnInit {
     // A copy: the bean of this dialog changes only once all is stored.
     const original: Bean = this.uiHelper.cloneData(this.bean);
     if (!this.__isUsedUp() || this.__hasBrews()) {
-      // Because we had already maybe some brews, we take the bean weight, and subtract it with the spill over, because just using the spill over would not take previus brews into account
-      const oldWeight = this.uiHelper.toFixedIfNecessary(this.bean.weight, 1);
-      original.weight = this.uiHelper.toFixedIfNecessary(
-        this.bean.weight - this.getActualFreezingQuantity(),
-        1,
-      );
-      try {
-        original.cost = this.uiHelper.toFixedIfNecessary(
-          (this.bean.cost * original.weight) / oldWeight,
-          2,
-        );
-      } catch (ex) {
-        original.cost = 0;
-      }
-      if (totalGreenBeanWeight > 0) {
-        const percentageBeanWeightShare =
-          original.weight / totalActualBeanWeight;
+      // The rest is taken from the whole bean weight, so the brewed part
+      // stays with the original.
+      original.weight = split.rest.weight;
+      original.cost = split.rest.cost;
+      if (hasGreenWeight) {
         original.bean_roast_information.green_bean_weight =
-          this.uiHelper.toFixedIfNecessary(
-            totalGreenBeanWeight * percentageBeanWeightShare,
-            2,
-          );
+          split.rest.greenWeight;
       }
       original.frozenGroupId = groupBeanId;
     } else if (!_deleteOriginal) {
       //Reset the weight to zero atleast.
       original.weight = 0;
-      if (totalGreenBeanWeight > 0) {
+      if (hasGreenWeight) {
         original.bean_roast_information.green_bean_weight = 0;
       }
     }
@@ -414,14 +421,13 @@ export class BeanPopoverFreezeComponent implements OnInit {
     let saved = false;
     try {
       const bags: Array<Bean> = [];
-      for (const bag of this.addedBags) {
+      for (const [index, bag] of this.addedBags.entries()) {
         bags.push(
           await this.__createNewFrozenBean(
-            bag.weight,
+            split.bags[index],
             bag.type,
             groupBeanId,
-            totalActualBeanWeight,
-            totalGreenBeanWeight,
+            hasGreenWeight,
             copyAttachments,
             copiedFiles,
           ),
@@ -452,6 +458,9 @@ export class BeanPopoverFreezeComponent implements OnInit {
     this.bean.bean_roast_information.green_bean_weight =
       original.bean_roast_information.green_bean_weight;
     this.bean.frozenGroupId = original.frozenGroupId;
+    // The template reads the bean weight, and a change after an await asks
+    // for no render by itself.
+    this.changeDetectorRef.markForCheck();
     return true;
   }
 
@@ -473,11 +482,10 @@ export class BeanPopoverFreezeComponent implements OnInit {
 
   /** The bean for one bag, not stored yet; its photos are copied already. */
   private async __createNewFrozenBean(
-    _freezingWeight: number,
+    _share: BeanAmount,
     _freezingType: BEAN_FREEZING_STORAGE_ENUM,
     _groupBeanId: string,
-    _totalBeanWeight: number,
-    _totalGreenBeanWeight: number,
+    _hasGreenWeight: boolean,
     _copyAttachments: Array<string>,
     _copiedFiles: Array<string>,
   ): Promise<Bean> {
@@ -503,26 +511,10 @@ export class BeanPopoverFreezeComponent implements OnInit {
       }
     }
 
-    if (this.bean.cost !== 0) {
-      try {
-        const newCost = this.uiHelper.toFixedIfNecessary(
-          (this.bean.cost * _freezingWeight) / this.bean.weight,
-          2,
-        );
-        clonedBean.cost = newCost;
-      } catch (ex) {
-        clonedBean.cost = 0;
-      }
-    }
-    clonedBean.weight = this.uiHelper.toFixedIfNecessary(_freezingWeight, 1);
-
-    if (this.bean.bean_roast_information.green_bean_weight > 0) {
-      const percentageBeanWeightShare = clonedBean.weight / _totalBeanWeight;
-      clonedBean.bean_roast_information.green_bean_weight =
-        this.uiHelper.toFixedIfNecessary(
-          _totalGreenBeanWeight * percentageBeanWeightShare,
-          2,
-        );
+    clonedBean.cost = _share.cost;
+    clonedBean.weight = _share.weight;
+    if (_hasGreenWeight) {
+      clonedBean.bean_roast_information.green_bean_weight = _share.greenWeight;
     }
 
     clonedBean.config = new Config();
@@ -571,12 +563,13 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public isAddingBagDisabled() {
-    if (this.freezePartialBagGrams <= 0) {
+    const grams = parseBagGrams(this.freezePartialBagGrams);
+    if (grams <= 0) {
       return true;
     }
     if (
       this.uiHelper.toFixedIfNecessary(
-        Number(this.freezePartialBagGrams) + this.getActualFreezingQuantity(),
+        grams + this.getActualFreezingQuantity(),
         1,
       ) > this.leftOverBeanBagWeight
     ) {
@@ -586,16 +579,17 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public addOnePartialBag() {
-    this.addedBags.push({
-      weight: Number(this.freezePartialBagGrams),
-      type: this.frozenStorage,
-    });
+    const grams = parseBagGrams(this.freezePartialBagGrams);
+    if (grams <= 0) {
+      return;
+    }
+    this.addedBags.push({ weight: grams, type: this.frozenStorage });
 
     const leftFreezingCount = this.uiHelper.toFixedIfNecessary(
       this.leftOverBeanBagWeight - this.getActualFreezingQuantity(),
       1,
     );
-    if (leftFreezingCount < this.freezePartialBagGrams) {
+    if (leftFreezingCount < grams) {
       this.freezePartialBagGrams = this.uiHelper.toFixedIfNecessary(
         leftFreezingCount,
         1,
@@ -604,24 +598,19 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public addMaxPartialBags() {
-    while (true) {
-      this.addedBags.push({
-        weight: Number(this.freezePartialBagGrams),
-        type: this.frozenStorage,
-      });
-
-      const leftFreezingCount = this.uiHelper.toFixedIfNecessary(
-        this.leftOverBeanBagWeight - this.getActualFreezingQuantity(),
-        1,
-      );
-      if (leftFreezingCount < this.freezePartialBagGrams) {
-        this.freezePartialBagGrams = this.uiHelper.toFixedIfNecessary(
-          leftFreezingCount,
-          1,
-        );
-        break;
-      }
+    const grams = parseBagGrams(this.freezePartialBagGrams);
+    if (grams <= 0) {
+      return;
     }
+    const { count, left } = bagsUpTo(
+      this.leftOverBeanBagWeight,
+      this.getActualFreezingQuantity(),
+      grams,
+    );
+    for (let i = 0; i < count; i++) {
+      this.addedBags.push({ weight: grams, type: this.frozenStorage });
+    }
+    this.freezePartialBagGrams = left;
   }
 
   public deleteBag(_index) {

@@ -1,5 +1,11 @@
-import { IMill } from '../../interfaces/mill/iMill';
+import {
+  IGrindScale,
+  IMill,
+  IMillBurr,
+  ISpeedRange,
+} from '../../interfaces/mill/iMill';
 import { Config } from '../objectConfig/objectConfig';
+import { storedFields } from '../storedFields';
 
 export class Mill implements IMill {
   public name: string;
@@ -9,6 +15,12 @@ export class Mill implements IMill {
   public attachments: Array<string>;
   public has_adjustable_speed: boolean;
   public has_timer: boolean;
+  // Only set when stored, so older grinders keep none.
+  declare public model?: string;
+  declare public grind_scale?: IGrindScale;
+  declare public speed_range?: ISpeedRange;
+  declare public burrs?: IMillBurr[];
+  declare public bluetooth?: boolean;
 
   constructor() {
     this.name = '';
@@ -23,7 +35,7 @@ export class Mill implements IMill {
   }
 
   public initializeByObject(millObj: IMill): void {
-    Object.assign(this, millObj);
+    Object.assign(this, storedFields(this, millObj));
   }
 
   public hasPhotos(): boolean {

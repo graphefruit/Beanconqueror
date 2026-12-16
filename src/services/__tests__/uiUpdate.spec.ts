@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
+import { FAILED_DATA_UPDATE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
@@ -15,6 +16,7 @@ import { MemoryDatabase } from '../../test-utils/memory-database';
 import { BrewReferencesService } from '../brewReferences/brew-references.service';
 import { ChangeTrackingMigrationService } from '../changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from '../changeTracking/duplicate-entries-migration.service';
+import { ShareService } from '../shareService/share-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -322,7 +324,10 @@ describe('UIUpdate running a data update again at the next start', () => {
       providers: [
         ...database.providers(),
         UIUpdate,
-        { provide: UIBrewStorage, useValue: { getAllEntries: () => [] } },
+        {
+          provide: UIBrewStorage,
+          useValue: { getAllEntries: () => [], getRawEntries: () => [] },
+        },
         { provide: UIMillStorage, useValue: { getAllEntries: () => [] } },
         {
           provide: UIPreparationStorage,
@@ -454,6 +459,10 @@ describe('UIUpdate change info migration', () => {
           },
         },
         { provide: UIHelper, useValue: {} },
+        {
+          provide: UIExportImportHelper,
+          useValue: { writeBackupBeforeMigration: () => Promise.resolve(true) },
+        },
       ],
     });
     uiUpdate = TestBed.inject(UIUpdate);
@@ -576,6 +585,10 @@ describe('UIUpdate duplicate entries migration', () => {
           },
         },
         { provide: UIHelper, useValue: {} },
+        {
+          provide: UIExportImportHelper,
+          useValue: { writeBackupBeforeMigration: () => Promise.resolve(true) },
+        },
       ],
     });
     uiUpdate = TestBed.inject(UIUpdate);
@@ -732,6 +745,10 @@ describe('UIUpdate foreign brew tools update', () => {
           },
         },
         { provide: UIHelper, useValue: {} },
+        {
+          provide: UIExportImportHelper,
+          useValue: { writeBackupBeforeMigration: () => Promise.resolve(true) },
+        },
       ],
     });
     uiUpdate = TestBed.inject(UIUpdate);
@@ -842,7 +859,6 @@ interface StoredEntry {
 describe('UIUpdate standard grinder', () => {
   let database: MemoryDatabase;
   let uiUpdate: UIUpdate;
-  let backup: jasmine.Spy;
 
   /** A brew as it was stored before there were grinders. */
   function brewBefore(_uuid: string, _mill: string, _created: number) {
@@ -863,9 +879,6 @@ describe('UIUpdate standard grinder', () => {
 
   beforeEach(() => {
     database = new MemoryDatabase();
-    backup = jasmine
-      .createSpy('writeBackupBeforeMigration')
-      .and.resolveTo(true);
     const settings = new Settings();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -889,7 +902,7 @@ describe('UIUpdate standard grinder', () => {
         { provide: UIHelper, useValue: {} },
         {
           provide: UIExportImportHelper,
-          useValue: { writeBackupBeforeMigration: backup },
+          useValue: { writeBackupBeforeMigration: () => Promise.resolve(true) },
         },
       ],
     });
@@ -964,35 +977,6 @@ describe('UIUpdate standard grinder', () => {
       'standard',
       '',
     ]);
-    expect(backup).toHaveBeenCalledTimes(1);
-  });
-
-  it('UPDATE_19 stays open and changes nothing when the backup could not be written', async () => {
-    const mill = {
-      ...(JSON.parse(JSON.stringify(new Mill())) as object),
-      name: 'Standard',
-      config: { uuid: 'standard', unix_timestamp: 10 },
-    };
-    const brews = [brewBefore('old', '', 5)];
-    await start(brews, [mill]);
-    backup.and.resolveTo(false);
-
-    expect(await runUpdate(uiUpdate, 'UPDATE_19')).toBeFalse();
-
-    expect(stored('BREWS')).toEqual(brews);
-  });
-
-  it('UPDATE_19 writes no backup when no brew is to be repaired', async () => {
-    const mill = {
-      ...(JSON.parse(JSON.stringify(new Mill())) as object),
-      name: 'Standard',
-      config: { uuid: 'standard', unix_timestamp: 10 },
-    };
-    await start([brewBefore('new', '', 20)], [mill]);
-
-    expect(await runUpdate(uiUpdate, 'UPDATE_19')).toBeTrue();
-
-    expect(backup).not.toHaveBeenCalled();
   });
 
   it('UPDATE_19 stays open when the brews could not be stored', async () => {
@@ -1005,5 +989,493 @@ describe('UIUpdate standard grinder', () => {
     database.failingWrites.add('BREWS');
 
     expect(await runUpdate(uiUpdate, 'UPDATE_19')).toBeFalse();
+  });
+});
+
+describe('UIUpdate backup before the data updates 16 to 20', () => {
+  let version: Version;
+  let dataState: 'data' | 'empty' | 'unknown';
+  let saveVersion: jasmine.Spy;
+  let uiUpdate: UIUpdate;
+  /** The backup and the updates, in the order they were called. */
+  let calls: string[];
+  let backedUp: boolean;
+  let backup: jasmine.Spy;
+  let update16Done: boolean;
+  /** The values of UIStorage. */
+  let stored: Map<string, unknown>;
+  let confirm: jasmine.Spy;
+  let shareLogs: jasmine.Spy;
+
+  function step(_name: string, _result: () => boolean) {
+    return jasmine.createSpy(_name).and.callFake(() => {
+      calls.push(_name);
+      return Promise.resolve(_result());
+    });
+  }
+
+  beforeEach(() => {
+    version = new Version();
+    dataState = 'data';
+    saveVersion = jasmine.createSpy('saveVersion').and.resolveTo(true);
+    calls = [];
+    backedUp = true;
+    backup = step('backup', () => backedUp);
+    update16Done = true;
+    stored = new Map();
+    confirm = jasmine.createSpy('confirm').and.resolveTo('NO');
+    shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        UIUpdate,
+        {
+          provide: UIExportImportHelper,
+          useValue: {
+            writeBackupBeforeMigration: backup,
+          },
+        },
+        {
+          provide: ChangeTrackingMigrationService,
+          useValue: { run: step('UPDATE_16', () => update16Done) },
+        },
+        {
+          provide: DuplicateEntriesMigrationService,
+          useValue: { run: step('UPDATE_17', () => true) },
+        },
+        {
+          provide: BrewReferencesService,
+          useValue: {
+            removeForeignTools: step('UPDATE_18', () => true),
+            repairStandardMill: step('UPDATE_19', () => true),
+            moveVesselsIntoList: step('UPDATE_20', () => true),
+          },
+        },
+        {
+          provide: UiVersionStorage,
+          useValue: {
+            getVersion: () => version,
+            saveVersion,
+          },
+        },
+        {
+          provide: UILog,
+          useValue: {
+            log: () => undefined,
+            info: () => undefined,
+            error: () => undefined,
+          },
+        },
+        { provide: UIBrewStorage, useValue: {} },
+        { provide: UIBeanStorage, useValue: {} },
+        { provide: UIPreparationStorage, useValue: {} },
+        { provide: UIMillStorage, useValue: {} },
+        { provide: UISettingsStorage, useValue: {} },
+        { provide: Platform, useValue: { is: () => true } },
+        { provide: ModalController, useValue: {} },
+        { provide: UIFileHelper, useValue: {} },
+        {
+          provide: UIAlert,
+          useValue: {
+            showLoadingSpinner: () => Promise.resolve(),
+            hideLoadingSpinner: () => Promise.resolve(),
+            isLoadingSpinnerShown: () => false,
+            showConfirmWithYesNoTranslation: confirm,
+          },
+        },
+        { provide: ShareService, useValue: { shareLogs } },
+        { provide: TranslateService, useValue: {} },
+        {
+          provide: UIStorage,
+          useValue: {
+            getDataState: () => Promise.resolve(dataState),
+            get: (_key: string) => Promise.resolve(stored.get(_key) ?? null),
+            set: (_key: string, _value: unknown) => {
+              stored.set(_key, structuredClone(_value));
+              return Promise.resolve(true);
+            },
+            remove: (_key: string) => {
+              stored.delete(_key);
+              return Promise.resolve();
+            },
+          },
+        },
+        { provide: UIHelper, useValue: {} },
+      ],
+    });
+    uiUpdate = TestBed.inject(UIUpdate);
+  });
+
+  function markDone(_upTo: number) {
+    for (let i = 1; i <= _upTo; i++) {
+      version.pushUpdatedDataVersion(`UPDATE_${i}`);
+    }
+  }
+
+  it('writes one backup before the first of them changes entries', async () => {
+    markDone(15);
+
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual(['backup', ...UPDATES]);
+    expect(version.checkIfDataVersionWasUpdated('UPDATE_20')).toBeTrue();
+  });
+
+  it('writes the backup before the first one still open', async () => {
+    markDone(18);
+
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual(['backup', 'UPDATE_19', 'UPDATE_20']);
+    expect(backup).toHaveBeenCalledOnceWith('UPDATE_19', true);
+  });
+
+  it('runs none of them when the backup could not be written, and tries again at the next start', async () => {
+    markDone(15);
+    backedUp = false;
+
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual(['backup']);
+    for (const update of UPDATES) {
+      expect(version.checkIfDataVersionWasUpdated(update)).toBeFalse();
+    }
+    expect(saveVersion).not.toHaveBeenCalled();
+
+    backedUp = true;
+    calls = [];
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual(['backup', ...UPDATES]);
+  });
+
+  it('backs up and updates nothing when the data cannot be read, and tries again at the next start', async () => {
+    markDone(15);
+    dataState = 'unknown';
+
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual([]);
+    expect(saveVersion).not.toHaveBeenCalled();
+
+    dataState = 'data';
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual(['backup', ...UPDATES]);
+  });
+
+  it('writes no backup when they are all done', async () => {
+    markDone(20);
+
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual([]);
+  });
+
+  it('writes no backup for an empty database', async () => {
+    markDone(15);
+    dataState = 'empty';
+
+    await uiUpdate.checkUpdate();
+
+    expect(calls).toEqual(UPDATES);
+  });
+
+  it('reports done once every update ran at the start', async () => {
+    markDone(15);
+
+    expect(await uiUpdate.checkUpdate()).toBe('done');
+  });
+
+  it('reports the first update still open', async () => {
+    markDone(15);
+    update16Done = false;
+
+    expect(await uiUpdate.checkUpdate()).toBe('open:UPDATE_16');
+  });
+
+  it('reports an update as open while its version is not stored', async () => {
+    markDone(15);
+    saveVersion.and.resolveTo(false);
+
+    expect(await uiUpdate.checkUpdate()).toBe('open:UPDATE_16');
+  });
+
+  it('reports done once a later save stored every update', async () => {
+    markDone(15);
+    saveVersion.and.returnValues(
+      Promise.resolve(false),
+      Promise.resolve(true),
+      Promise.resolve(true),
+      Promise.resolve(true),
+      Promise.resolve(true),
+    );
+
+    expect(await uiUpdate.checkUpdate()).toBe('done');
+  });
+
+  it('reports an update as open when storing its version throws', async () => {
+    markDone(15);
+    saveVersion.and.rejectWith(new Error('not stored'));
+
+    expect(await uiUpdate.checkUpdate()).toBe('open:UPDATE_16');
+  });
+
+  it('reports a backup that could not be written', async () => {
+    markDone(15);
+    backedUp = false;
+
+    expect(await uiUpdate.checkUpdate()).toBe('backup_failed');
+  });
+
+  it('reports nothing when no update was open, the data is empty or cannot be read', async () => {
+    markDone(20);
+    expect(await uiUpdate.checkUpdate()).toBeUndefined();
+
+    version = new Version();
+    markDone(15);
+    dataState = 'empty';
+    expect(await uiUpdate.checkUpdate()).toBeUndefined();
+
+    version = new Version();
+    markDone(15);
+    dataState = 'unknown';
+    expect(await uiUpdate.checkUpdate()).toBeUndefined();
+  });
+
+  it('writes no backup for UPDATE_18 and UPDATE_20 opened again by an import', async () => {
+    markDone(20);
+
+    await uiUpdate.checkUpdate(true);
+
+    expect(calls).toEqual(['UPDATE_18', 'UPDATE_20']);
+  });
+
+  it('writes one backup after an import of data with updates still open', async () => {
+    markDone(16);
+
+    await uiUpdate.checkUpdate(true);
+
+    expect(calls).toEqual([
+      'backup',
+      'UPDATE_17',
+      'UPDATE_18',
+      'UPDATE_19',
+      'UPDATE_20',
+    ]);
+  });
+
+  it('writes a new backup after an import, a kept one holds other data', async () => {
+    markDone(16);
+
+    await uiUpdate.checkUpdate(true);
+
+    expect(backup).toHaveBeenCalledOnceWith('UPDATE_17', false);
+  });
+
+  it('tells the user once when the same update stayed open at the second start in a row', async () => {
+    markDone(15);
+    update16Done = false;
+
+    await uiUpdate.checkUpdate();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(stored.get(FAILED_DATA_UPDATE_STORAGE_KEY)).toEqual({
+      update: 'UPDATE_16',
+      starts: 1,
+    });
+
+    await uiUpdate.checkUpdate();
+    expect(confirm).toHaveBeenCalledOnceWith(
+      'DATA_UPDATE_FAILED',
+      'DATA_UPDATE_FAILED_TITLE',
+      'SHARE_LOGS',
+      'OK',
+      true,
+    );
+    expect(shareLogs).not.toHaveBeenCalled();
+
+    await uiUpdate.checkUpdate();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    // One backup for all these starts: the first open update stayed the same.
+    expect(backup).toHaveBeenCalledTimes(3);
+    expect(backup.calls.allArgs()).toEqual([
+      ['UPDATE_16', true],
+      ['UPDATE_16', true],
+      ['UPDATE_16', true],
+    ]);
+
+    update16Done = true;
+    await uiUpdate.checkUpdate();
+    expect(stored.has(FAILED_DATA_UPDATE_STORAGE_KEY)).toBeFalse();
+  });
+
+  it('backs up before an update up to UPDATE_15 and gives the hint when it stayed open', async () => {
+    markDone(14);
+    spyOn(
+      uiUpdate as unknown as {
+        __checkUpdateForDataVersion: (_update: string) => Promise<boolean>;
+      },
+      '__checkUpdateForDataVersion',
+    ).and.callFake((_update: string) =>
+      Promise.resolve(_update !== 'UPDATE_15'),
+    );
+
+    await uiUpdate.checkUpdate();
+    await uiUpdate.checkUpdate();
+
+    expect(backup.calls.allArgs()).toEqual([
+      ['UPDATE_15', true],
+      ['UPDATE_15', true],
+    ]);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(stored.get(FAILED_DATA_UPDATE_STORAGE_KEY)).toEqual({
+      update: 'UPDATE_15',
+      starts: 2,
+    });
+  });
+
+  it('shares the logs from the hint when the user wants to', async () => {
+    markDone(15);
+    update16Done = false;
+    stored.set(FAILED_DATA_UPDATE_STORAGE_KEY, {
+      update: 'UPDATE_16',
+      starts: 1,
+    });
+    confirm.and.resolveTo('YES');
+
+    await uiUpdate.checkUpdate();
+
+    expect(shareLogs).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not count a start at which the backup failed, the user was told then', async () => {
+    markDone(15);
+    backedUp = false;
+    stored.set(FAILED_DATA_UPDATE_STORAGE_KEY, {
+      update: 'UPDATE_16',
+      starts: 1,
+    });
+
+    await uiUpdate.checkUpdate();
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(stored.get(FAILED_DATA_UPDATE_STORAGE_KEY)).toEqual({
+      update: 'UPDATE_16',
+      starts: 1,
+    });
+  });
+
+  it('keeps the start going when the count cannot be stored', async () => {
+    markDone(15);
+    update16Done = false;
+    stored.set(FAILED_DATA_UPDATE_STORAGE_KEY, {
+      update: 'UPDATE_16',
+      starts: 1,
+    });
+    spyOn(TestBed.inject(UIStorage), 'set').and.rejectWith(
+      new Error('write failed'),
+    );
+
+    await expectAsync(uiUpdate.checkUpdate()).toBeResolved();
+
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+const UPDATES = [
+  'UPDATE_16',
+  'UPDATE_17',
+  'UPDATE_18',
+  'UPDATE_19',
+  'UPDATE_20',
+];
+
+describe('UIUpdate update screen at the start', () => {
+  let version: Version;
+  let createModal: jasmine.Spy;
+  let saveVersion: jasmine.Spy;
+  let logError: jasmine.Spy;
+  let native: boolean;
+
+  /** 'hangs' when the check does not settle: the start would stop there. */
+  function outcome(_check: Promise<void>): Promise<string> {
+    return Promise.race([
+      _check.then(
+        () => 'resolved',
+        () => 'rejected',
+      ),
+      new Promise<string>((resolve) => setTimeout(() => resolve('hangs'), 500)),
+    ]);
+  }
+
+  beforeEach(() => {
+    version = new Version();
+    native = false;
+    createModal = jasmine.createSpy('ModalController.create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+    });
+    saveVersion = jasmine.createSpy('saveVersion').and.resolveTo(true);
+    logError = jasmine.createSpy('error');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        UIUpdate,
+        {
+          provide: UiVersionStorage,
+          useValue: { getVersion: () => version, saveVersion },
+        },
+        { provide: ModalController, useValue: { create: createModal } },
+        { provide: Platform, useValue: { is: () => native } },
+        {
+          provide: UILog,
+          useValue: { log: () => undefined, error: logError },
+        },
+        ...[
+          UIBrewStorage,
+          UIMillStorage,
+          UIBeanStorage,
+          UIPreparationStorage,
+          UISettingsStorage,
+          UIFileHelper,
+          UIAlert,
+          TranslateService,
+          UIStorage,
+          UIHelper,
+          ChangeTrackingMigrationService,
+          DuplicateEntriesMigrationService,
+        ].map((token) => ({ provide: token, useValue: {} })),
+      ],
+    });
+  });
+
+  it('shows the screens not seen yet and stores them as seen', async () => {
+    await TestBed.inject(UIUpdate).checkUpdateScreen();
+
+    expect(createModal).toHaveBeenCalledTimes(1);
+    expect(saveVersion).toHaveBeenCalledOnceWith(version);
+    expect(version.whichUpdateScreensShallBeDisplayed('8.8.0')).toEqual([]);
+  });
+
+  it('lets the start go on and logs when the screen cannot be opened', async () => {
+    createModal.and.rejectWith(new Error('no modal'));
+
+    expect(await outcome(TestBed.inject(UIUpdate).checkUpdateScreen())).toBe(
+      'resolved',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(saveVersion).not.toHaveBeenCalled();
+  });
+
+  it('lets the start go on and logs when the app version cannot be read', async () => {
+    // The web build of the App plugin throws on getInfo.
+    native = true;
+
+    expect(await outcome(TestBed.inject(UIUpdate).checkUpdateScreen())).toBe(
+      'resolved',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(createModal).not.toHaveBeenCalled();
   });
 });

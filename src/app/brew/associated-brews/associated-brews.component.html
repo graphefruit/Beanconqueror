@@ -2,16 +2,22 @@
   <app-header [title]="'NAV_BREWS' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
+  @if (narrowed()) {
+    <div class="filter">
+      <button type="button" class="filter-chip" [attr.aria-label]="'BREWS_FILTER_REMOVE' | translate: { filter: narrowLabel() }" (click)="removeNarrowing()">
+        <span class="filter-text">{{ narrowLabel() }}</span>
+        <ion-icon name="close-outline" aria-hidden="true" />
+      </button>
+    </div>
+  }
 </ion-header>
-<ion-content #associatedBrewsComponent>
-    @if(associatedBrews?.length > 0) {
-      <!--We stay at 100vh, because else ALL brew instances are rendered with 100vh just the needed once are rendered - very strange -->
-      <ag-virtual-scroll #openScrollAssociatedBrews [items]="associatedBrews"  [height]="'100vh'" [min-row-height]="180">
-        @for(brew of openScrollAssociatedBrews.items; track brew.config.uuid) {
-          <brew-information [collapsed]="isCollapsed" (brewAction)="brewAction()"
-                            [brew]="brew" />
-        }
-      </ag-virtual-scroll>
+<ion-content>
+    @if(rows().length > 0) {
+      <app-virtual-list [items]="rows()" [itemKey]="rowKey" [estimateSize]="180" [clearOfAddButton]="false">
+        <ng-template [appVirtualRow]="rows()" let-row>
+          <brew-information [collapsed]="false" [forBean]="forBean()" [brew]="row | brewOfRow: shownWith()" />
+        </ng-template>
+      </app-virtual-list>
     } @else {
       <div class="ion-padding ion-text-center">
         <div>

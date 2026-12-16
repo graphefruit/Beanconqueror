@@ -1,8 +1,5 @@
 import { Brew } from '../../../classes/brew/brew';
-import {
-  getUsedBeanWeightPerBean,
-  sumUsedBeanWeight,
-} from '../used-bean-weight';
+import { usedBeanWeight } from '../used-bean-weight';
 
 function brew(bean: string, beanWeightIn: number, grindWeight: number): Brew {
   const entry = new Brew();
@@ -75,20 +72,13 @@ describe('used-bean-weight', () => {
 
   for (const testCase of cases) {
     it(`matches the previous rule: ${testCase.name}`, () => {
-      const usedPerBean = getUsedBeanWeightPerBean(testCase.brews);
-
-      expect(Object.fromEntries(usedPerBean)).toEqual(testCase.expected);
-      for (const beanUuid of Object.keys(testCase.expected)) {
-        const previous = previousUsedWeight(testCase.brews, beanUuid);
-        expect(usedPerBean.get(beanUuid)).toEqual(previous);
-        expect(
-          sumUsedBeanWeight(testCase.brews.filter((e) => e.bean === beanUuid)),
-        ).toEqual(previous);
+      for (const [beanUuid, expected] of Object.entries(testCase.expected)) {
+        const used = testCase.brews
+          .filter((e) => e.bean === beanUuid)
+          .reduce((sum, e) => sum + usedBeanWeight(e), 0);
+        expect(used).toEqual(expected);
+        expect(used).toEqual(previousUsedWeight(testCase.brews, beanUuid));
       }
     });
   }
-
-  it('sums nothing to zero', () => {
-    expect(sumUsedBeanWeight([])).toBe(0);
-  });
 });

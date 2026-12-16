@@ -5,7 +5,8 @@ import { ModalController } from '@ionic/angular';
 import { GreenBeanAddComponent } from '../app/roasting-section/green-beans/green-bean-add/green-bean-add.component';
 import { GreenBeanDetailComponent } from '../app/roasting-section/green-beans/green-bean-detail/green-bean-detail.component';
 import { GreenBeanEditComponent } from '../app/roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
-import { GreenBean } from '../classes/green-bean/green-bean';
+import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
+import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
 
 /**
@@ -26,7 +27,7 @@ export class UIGreenBeanHelper {
     await modal.onWillDismiss();
   }
 
-  public async repeatGreenBean(_greenBean: GreenBean) {
+  public async repeatGreenBean(_greenBean: DeepReadonly<IGreenBean>) {
     const modal = await this.modalController.create({
       component: GreenBeanAddComponent,
       id: GreenBeanAddComponent.COMPONENT_ID,
@@ -36,7 +37,7 @@ export class UIGreenBeanHelper {
     await modal.onWillDismiss();
   }
 
-  public async editGreenBean(_greenBean: GreenBean) {
+  public async editGreenBean(_greenBean: DeepReadonly<IGreenBean>) {
     const modal = await this.modalController.create({
       component: GreenBeanEditComponent,
       id: GreenBeanEditComponent.COMPONENT_ID,
@@ -46,7 +47,7 @@ export class UIGreenBeanHelper {
     await modal.onWillDismiss();
   }
 
-  public async detailGreenBean(_greenBean: GreenBean) {
+  public async detailGreenBean(_greenBean: DeepReadonly<IGreenBean>) {
     const modal = await this.modalController.create({
       component: GreenBeanDetailComponent,
       id: GreenBeanDetailComponent.COMPONENT_ID,

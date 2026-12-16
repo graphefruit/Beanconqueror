@@ -1,11 +1,6 @@
 import { PeripheralData } from './ble.types';
 import { Logger } from './common/logger';
-import {
-  celciusToFahrenheit,
-  fahrenheitToCelcius,
-  Temperature,
-  TemperatureDevice,
-} from './temperatureBluetoothDevice';
+import { TemperatureDevice } from './temperatureBluetoothDevice';
 
 declare var ble: any;
 

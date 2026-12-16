@@ -5,7 +5,8 @@ import { ModalController } from '@ionic/angular';
 import { RoastingMachineAddComponent } from '../app/roasting-section/roasting-machine/roasting-machine-add/roasting-machine-add.component';
 import { RoastingMachineDetailComponent } from '../app/roasting-section/roasting-machine/roasting-machine-detail/roasting-machine-detail.component';
 import { RoastingMachineEditComponent } from '../app/roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component';
-import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
+import { IRoastingMachine } from '../interfaces/roasting-machine/iRoastingMachine';
+import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
 
 /**
@@ -29,7 +30,9 @@ export class UIRoastingMachineHelper {
     await modal.onWillDismiss();
   }
 
-  public async editRoastingMachine(_roastingMachine: RoastingMachine) {
+  public async editRoastingMachine(
+    _roastingMachine: DeepReadonly<IRoastingMachine>,
+  ) {
     const modal = await this.modalController.create({
       component: RoastingMachineEditComponent,
       id: RoastingMachineEditComponent.COMPONENT_ID,
@@ -39,7 +42,9 @@ export class UIRoastingMachineHelper {
     await modal.onWillDismiss();
   }
 
-  public async detailRoastingMachine(_roastingMachine: RoastingMachine) {
+  public async detailRoastingMachine(
+    _roastingMachine: DeepReadonly<IRoastingMachine>,
+  ) {
     const modal = await this.modalController.create({
       component: RoastingMachineDetailComponent,
       id: RoastingMachineDetailComponent.COMPONENT_ID,

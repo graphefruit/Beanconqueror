@@ -1,14 +1,14 @@
-import { Type } from '@angular/core';
+import { isSignal, signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
 import de from '../../assets/i18n/de.json';
+import en from '../../assets/i18n/en.json';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
-import MILL_TRACKING from '../../data/tracking/millTracking';
-import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
@@ -19,17 +19,15 @@ import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
 import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
-import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { MemoryDatabase, uuidsOf } from '../../test-utils/memory-database';
 import { GreenBeanInformationComponent } from '../green-bean-information/green-bean-information.component';
-import { MillInformationCardComponent } from '../mill-information-card/mill-information-card.component';
-import { PreparationInformationCardComponent } from '../preparation-information-card/preparation-information-card.component';
 
 type Entry = Record<string, unknown> & { config: { uuid: string } };
 type Seed = Record<string, Entry[]>;
@@ -46,7 +44,7 @@ interface Card {
   key: string;
   input: string;
   delete: string;
-  command: 'deleteMill' | 'deletePreparation' | 'deleteGreenBean';
+  command: 'deleteGreenBean';
   question: string;
   toast: string;
   tracking: { TITLE: string; ACTIONS: { DELETE: string } };
@@ -56,48 +54,7 @@ interface Card {
   removed: [key: string, uuids: string[]][];
 }
 
-const brewsBy = (field: string): Entry[] => [
-  entry('other-1', { [field]: 'kept' }),
-  entry('brew-1', { [field]: 'doomed' }),
-  entry('brew-2', { [field]: 'doomed' }),
-  entry('other-2', { [field]: 'kept' }),
-  entry('brew-3', { [field]: 'doomed' }),
-  entry('other-3', {}),
-];
-
 const CARDS: Card[] = [
-  {
-    name: 'mill',
-    component: MillInformationCardComponent,
-    key: 'MILL',
-    input: 'mill',
-    delete: 'delete',
-    command: 'deleteMill',
-    question: 'DELETE_MILL_QUESTION',
-    toast: 'TOAST_MILL_DELETED_SUCCESSFULLY',
-    tracking: MILL_TRACKING,
-    seed: {
-      MILL: [entry('kept'), entry('doomed')],
-      BREWS: brewsBy('mill'),
-    },
-    removed: [['BREWS', ['brew-1', 'brew-2', 'brew-3']]],
-  },
-  {
-    name: 'preparation',
-    component: PreparationInformationCardComponent,
-    key: 'PREPARATION',
-    input: 'preparation',
-    delete: 'deletePreparation',
-    command: 'deletePreparation',
-    question: 'DELETE_PREPARATION_METHOD_QUESTION',
-    toast: 'TOAST_PREPARATION_DELETED_SUCCESSFULLY',
-    tracking: PREPARATION_TRACKING,
-    seed: {
-      PREPARATION: [entry('doomed'), entry('kept')],
-      BREWS: brewsBy('method_of_preparation'),
-    },
-    removed: [['BREWS', ['brew-1', 'brew-2', 'brew-3']]],
-  },
   {
     name: 'green bean',
     component: GreenBeanInformationComponent,
@@ -211,13 +168,24 @@ for (const card of CARDS) {
             provide: UISettingsStorage,
             useValue: {
               getSettings: () => settings,
-              saveSettings: step('filters reset', Promise.resolve()),
+              saveSettings: () => Promise.resolve(true),
+            },
+          },
+          {
+            provide: SettingsStore,
+            useValue: {
+              settings: signal(settings),
+              // The card resets the filters through SettingsCommands.
+              update: (change: (draft: ISettings) => void) => {
+                steps.push('filters reset');
+                change(settings);
+                return Promise.resolve(true);
+              },
             },
           },
           ...[
             ModalController,
             UIBeanHelper,
-            UIMillHelper,
             UIPreparationHelper,
             UIGreenBeanHelper,
             UIBrewHelper,
@@ -240,12 +208,16 @@ for (const card of CARDS) {
       const component = TestBed.runInInjectionContext(
         () => new card.component() as Record<string, unknown>,
       );
-      component[card.input] = (
-        storages[card.key].getAllEntries() as Entry[]
-      ).find((_entry) => _entry.config.uuid === 'doomed');
+      const doomed = (storages[card.key].getAllEntries() as Entry[]).find(
+        (_entry) => _entry.config.uuid === 'doomed',
+      );
+      // A signal input is read as a function, as the host would set it.
+      component[card.input] = isSignal(component[card.input])
+        ? signal(doomed)
+        : doomed;
       deleteEntry = (component[card.delete] as () => Promise<void>).bind(
         component,
-      ) as () => Promise<void>;
+      );
     });
 
     it('asks first and deletes nothing without a yes', async () => {
@@ -253,10 +225,12 @@ for (const card of CARDS) {
 
       await deleteEntry();
 
+      // Three brews go along with each of them.
       expect(showConfirm).toHaveBeenCalledOnceWith(
-        card.question,
+        `${card.question}_OTHER`,
         'SURE_QUESTION',
         true,
+        { count: 3 },
       );
       expect(steps).toEqual([]);
       expect(database.set).not.toHaveBeenCalled();
@@ -403,15 +377,32 @@ for (const card of CARDS) {
   });
 }
 
-describe('the German question before deleting an entry with dependents', () => {
+describe('the question before deleting an entry with dependents', () => {
   // What goes along is what DeleteCommands deletes with the entry.
   for (const [key, entry] of [
-    ['DELETE_MILL_QUESTION', 'Mühle'],
+    ['DELETE_BEAN_QUESTION', 'Bohne'],
     ['DELETE_GREEN_BEAN_QUESTION', 'Rohkaffee'],
   ] as const) {
-    it(`names the ${entry} in ${key} and says that the dependents are deleted as well`, () => {
-      expect(de[key].startsWith(`${entry} löschen?`)).toBeTrue();
-      expect(de[key]).toContain('ebenfalls gelöscht');
+    for (const [language, texts] of [
+      ['en', en],
+      ['de', de],
+    ] as const) {
+      it(`names the number of brews in ${key} in ${language}`, () => {
+        for (const form of ['ONE', 'OTHER'] as const) {
+          expect(texts[`${key}_${form}`]).toContain('{{count}}');
+        }
+        expect(texts[`${key}_NONE`]).not.toContain('{{count}}');
+      });
+    }
+
+    it(`names the ${entry} in German and says that the dependents are deleted`, () => {
+      for (const form of ['NONE', 'ONE', 'OTHER'] as const) {
+        const text = de[`${key}_${form}`];
+        expect(text.startsWith(`${entry} löschen?`)).toBeTrue();
+        expect(text).toContain('gelöscht');
+        // The old texts said "abgeändert" while the brews were deleted.
+        expect(text).not.toContain('abgeändert');
+      }
     });
   }
 });

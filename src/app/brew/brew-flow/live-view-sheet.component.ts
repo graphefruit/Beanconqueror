@@ -1,0 +1,131 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  Signal,
+} from '@angular/core';
+
+import {
+  IonCheckbox,
+  IonContent,
+  IonItem,
+  IonList,
+  IonToggle,
+} from '@ionic/angular';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import type { LiveCurve } from '../../../components/brews/brew-brewing-graph/live-series-state';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+
+/** What the sheet "View" shows and changes in the live view. */
+export interface LiveViewControls {
+  readonly curves: Signal<readonly LiveCurve[]>;
+  readonly graphOnly: Signal<boolean>;
+  /** The camera beside the graph; undefined where it is not offered (iOS only). */
+  readonly camera: Signal<boolean | undefined>;
+  toggleCurve(key: string): void;
+  setGraphOnly(on: boolean): void;
+  toggleCamera(): void;
+  chooseReference(): void;
+}
+
+/**
+ * The sheet "View" of the live view: the curves as boxes with
+ * a short line in their colour, then "Graph only", the reference graph and
+ * the camera on cards of their own. A change shows at once behind the sheet.
+ */
+@Component({
+  selector: 'app-live-view-sheet',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    TranslatePipe,
+    IonCheckbox,
+    IonContent,
+    IonItem,
+    IonList,
+    IonToggle,
+    SheetHeadComponent,
+  ],
+  styleUrl: './live-view-sheet.component.scss',
+  template: `
+    <app-sheet-head
+      [title]="'LIVE.VIEW' | translate"
+      (closed)="close($event)"
+    />
+    <ion-content>
+      @let curves = controls().curves();
+      @if (curves.length) {
+        <h2 class="bq-section-title">{{ 'LIVE.CURVES' | translate }}</h2>
+        <ion-list class="bq-rows" inset>
+          @for (curve of curves; track curve.key) {
+            <ion-item lines="full">
+              <ion-checkbox
+                justify="start"
+                label-placement="end"
+                [attr.data-curve]="curve.key"
+                [checked]="curve.visible"
+                (ionChange)="controls().toggleCurve(curve.key)"
+                ><span class="curve"
+                  ><span
+                    class="sample"
+                    aria-hidden="true"
+                    [style.border-color]="curve.color"
+                  ></span
+                  >{{ curve.name }}</span
+                ></ion-checkbox
+              >
+            </ion-item>
+          }
+        </ion-list>
+      }
+      <ion-list class="bq-rows" inset>
+        <ion-item>
+          <ion-toggle
+            justify="space-between"
+            data-setting="graphOnly"
+            [checked]="controls().graphOnly()"
+            (ionChange)="controls().setGraphOnly($event.detail.checked)"
+            >{{ 'LIVE.GRAPH_ONLY' | translate }}</ion-toggle
+          >
+        </ion-item>
+      </ion-list>
+      <ion-list class="bq-rows" inset>
+        <ion-item
+          button
+          detail="true"
+          data-setting="reference"
+          (click)="chooseReference($event.target)"
+          >{{ 'A11Y.CHOOSE_REFERENCE_GRAPH' | translate }}</ion-item
+        >
+      </ion-list>
+      @let camera = controls().camera();
+      @if (camera !== undefined) {
+        <ion-list class="bq-rows" inset>
+          <ion-item>
+            <ion-toggle
+              justify="space-between"
+              data-setting="camera"
+              [checked]="camera"
+              (ionChange)="controls().toggleCamera()"
+              >{{ 'LIVE.CAMERA' | translate }}</ion-toggle
+            >
+          </ion-item>
+        </ion-list>
+      }
+    </ion-content>
+  `,
+})
+export class LiveViewSheetComponent {
+  public readonly controls = input.required<LiveViewControls>();
+
+  /** The reference is chosen in a sheet of its own, so this one goes first. */
+  protected async chooseReference(from: EventTarget | null): Promise<void> {
+    await this.close(from);
+    this.controls().chooseReference();
+  }
+
+  protected async close(from: EventTarget | null): Promise<void> {
+    await (from as HTMLElement | null)?.closest('ion-modal')?.dismiss();
+  }
+}

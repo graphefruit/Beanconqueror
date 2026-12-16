@@ -134,11 +134,9 @@ describe('UIFileHelper', () => {
           'a.bin.part',
           Directory.Data,
         ),
-      writeExternalFileFromBase64ForSharing: () =>
-        fileHelper.writeExternalFileFromBase64ForSharing(BYTES_BASE64, 'a.bin'),
+      writeFileForSharing: () =>
+        fileHelper.writeFileForSharing(BYTES_BASE64, 'a.bin'),
       deleteFile: () => fileHelper.deleteFile('a.txt', Directory.Data),
-      deleteExternalSharedFile: () =>
-        fileHelper.deleteExternalSharedFile('a.txt'),
       listAutomaticBackupFiles: () => fileHelper.listAutomaticBackupFiles(),
       deleteOldAutomaticBackups: () => fileHelper.deleteOldAutomaticBackups(),
       duplicateInternalFile: () => fileHelper.duplicateInternalFile('a.txt'),
@@ -178,8 +176,8 @@ describe('UIFileHelper', () => {
       readInternalFileAsUint8Array: () =>
         fileHelper.readInternalFileAsUint8Array('a.txt'),
       readInternalJSONFile: () => fileHelper.readInternalJSONFile('a.json'),
-      writeInternalFileFromText: () =>
-        fileHelper.writeInternalFileFromText('text', 'a.txt'),
+      replaceInternalFileFromText: () =>
+        fileHelper.replaceInternalFileFromText('text', 'a.txt'),
       writeInternalFileFromBase64: () =>
         fileHelper.writeInternalFileFromBase64(BYTES_BASE64, 'a.bin'),
       replaceInternalFileFromBlob: () =>
@@ -214,19 +212,18 @@ describe('UIFileHelper', () => {
   describe('text files', () => {
     beforeEach(setupAndroid);
 
-    it('reads back the text it wrote and gives the relative path', async () => {
+    it('reads back the text it wrote', async () => {
       const text = 'Größe: 18,5 g – Ærø ☕ 👍\nzweite Zeile';
 
-      const path = await fileHelper.writeInternalFileFromText(text, 'note.txt');
+      await fileHelper.replaceInternalFileFromText(text, 'note.txt');
 
-      expect(path).toBe('note.txt');
       expect(await fileHelper.readInternalFileAsText('note.txt')).toBe(text);
       // A leading slash names the same file.
       expect(await fileHelper.readInternalFileAsText('/note.txt')).toBe(text);
     });
 
     it('writes into the app data directory', async () => {
-      await fileHelper.writeInternalFileFromText('text', 'note.txt');
+      await fileHelper.replaceInternalFileFromText('text', 'note.txt');
 
       const file = await Filesystem.stat({
         path: 'note.txt',
@@ -237,11 +234,60 @@ describe('UIFileHelper', () => {
     });
 
     it('replaces an existing file', async () => {
-      await fileHelper.writeInternalFileFromText('first', 'note.txt');
-      await fileHelper.writeInternalFileFromText('second', 'note.txt');
+      await fileHelper.replaceInternalFileFromText('first', 'note.txt');
+      await fileHelper.replaceInternalFileFromText('second', 'note.txt');
 
       expect(await fileHelper.readInternalFileAsText('note.txt')).toBe(
         'second',
+      );
+      expect(await namesIn('', Directory.Data)).toEqual(['note.txt']);
+    });
+
+    it('writes to a .part file and renames it when complete', async () => {
+      const write = spyOn(
+        FilesystemWeb.prototype,
+        'writeFile',
+      ).and.callThrough();
+      const rename = spyOn(FilesystemWeb.prototype, 'rename').and.callThrough();
+
+      await fileHelper.replaceInternalFileFromText('graph', 'graphs/a.json');
+
+      expect(write.calls.argsFor(0)[0].path).toBe('graphs/a.json.part');
+      expect(rename).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({
+          from: 'graphs/a.json.part',
+          to: 'graphs/a.json',
+        }),
+      );
+      expect(await namesIn('graphs', Directory.Data)).toEqual(['a.json']);
+    });
+
+    it('leaves the file from before when writing fails', async () => {
+      await fileHelper.replaceInternalFileFromText('before', 'note.txt');
+      spyOn(fileHelper, 'writeFileFromText').and.rejectWith(
+        new Error('disk full'),
+      );
+
+      await expectAsync(
+        fileHelper.replaceInternalFileFromText('after', 'note.txt'),
+      ).toBeRejectedWithError('disk full');
+      expect(await fileHelper.readInternalFileAsText('note.txt')).toBe(
+        'before',
+      );
+    });
+
+    it('leaves the file from before when the app ends while writing', async () => {
+      await fileHelper.replaceInternalFileFromText('before', 'note.txt');
+      // As when the system ends the app: half the data, no renaming.
+      spyOn(FilesystemWeb.prototype, 'rename').and.rejectWith(
+        new Error('app ended'),
+      );
+
+      await expectAsync(
+        fileHelper.replaceInternalFileFromText('after', 'note.txt'),
+      ).toBeRejected();
+      expect(await fileHelper.readInternalFileAsText('note.txt')).toBe(
+        'before',
       );
       expect(await namesIn('', Directory.Data)).toEqual(['note.txt']);
     });
@@ -276,8 +322,9 @@ describe('UIFileHelper', () => {
     // On a device the plugin answers with base64 unless it is asked for text;
     // the web implementation gives back what was written either way.
     it('asks the plugin for UTF-8 text', async () => {
+      await fileHelper.replaceInternalFileFromText('text', 'note.txt');
+      // Renaming reads the file in the web implementation.
       const read = spyOn(FilesystemWeb.prototype, 'readFile').and.callThrough();
-      await fileHelper.writeInternalFileFromText('text', 'note.txt');
 
       await fileHelper.readInternalFileAsText('note.txt');
       await fileHelper.readInternalFileAsBase64('note.txt');
@@ -296,6 +343,104 @@ describe('UIFileHelper', () => {
       await expectAsync(
         fileHelper.readInternalFileAsText('blob.bin'),
       ).toBeRejectedWithError(Error, /returned a Blob/);
+    });
+  });
+
+  describe('replacing a file and keeping a copy', () => {
+    const PATH = 'brews/a_flow_profile.json';
+    const COPY = 'brews/a_flow_profile.before-cut.json';
+
+    beforeEach(async () => {
+      setupAndroid();
+      await fileHelper.replaceInternalFileFromText('original', PATH);
+    });
+
+    it('writes the new text and keeps the file from before', async () => {
+      await fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY);
+
+      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('cut');
+      expect(await fileHelper.readInternalFileAsText(COPY)).toBe('original');
+      expect(await namesIn('brews', Directory.Data)).toEqual([
+        'a_flow_profile.before-cut.json',
+        'a_flow_profile.json',
+      ]);
+    });
+
+    it('keeps only the copy from before the last replacing', async () => {
+      await fileHelper.replaceInternalFileKeepingCopy('first cut', PATH, COPY);
+      await fileHelper.replaceInternalFileKeepingCopy('second cut', PATH, COPY);
+
+      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('second cut');
+      expect(await fileHelper.readInternalFileAsText(COPY)).toBe('first cut');
+      expect((await namesIn('brews', Directory.Data)).length).toBe(2);
+    });
+
+    it('replaces an older copy where copying refuses an existing file', async () => {
+      await fileHelper.replaceInternalFileKeepingCopy('first cut', PATH, COPY);
+      // As on iOS: copying onto a file that exists fails.
+      spyOn(FilesystemWeb.prototype, 'copy').and.callFake(async (options) => {
+        const name = options.to.split('/').pop();
+        if ((await namesIn('brews', Directory.Data)).includes(name)) {
+          throw new Error('file exists');
+        }
+        const { data } = await Filesystem.readFile({
+          path: options.from,
+          directory: options.directory,
+          encoding: Encoding.UTF8,
+        });
+        await Filesystem.writeFile({
+          path: options.to,
+          directory: options.toDirectory,
+          data,
+          encoding: Encoding.UTF8,
+        });
+        return { uri: options.to };
+      });
+
+      await fileHelper.replaceInternalFileKeepingCopy('second cut', PATH, COPY);
+
+      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('second cut');
+      expect(await fileHelper.readInternalFileAsText(COPY)).toBe('first cut');
+    });
+
+    it('leaves the file as it was when the copy cannot be made', async () => {
+      spyOn(FilesystemWeb.prototype, 'copy').and.rejectWith(
+        new Error('disk full'),
+      );
+
+      await expectAsync(
+        fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY),
+      ).toBeRejectedWithError('disk full');
+      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('original');
+    });
+
+    it('leaves the file as it was when writing fails', async () => {
+      spyOn(fileHelper, 'writeFileFromText').and.rejectWith(
+        new Error('disk full'),
+      );
+
+      await expectAsync(
+        fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY),
+      ).toBeRejectedWithError('disk full');
+      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('original');
+    });
+
+    it('puts the copy back when renaming fails after the file was removed', async () => {
+      const rename = spyOn(FilesystemWeb.prototype, 'rename');
+      rename.and.callFake(async () => {
+        rename.and.callThrough();
+        // As on Android and iOS: the old file is gone before the move.
+        await Filesystem.deleteFile({ path: PATH, directory: Directory.Data });
+        throw new Error('rename failed');
+      });
+
+      await expectAsync(
+        fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY),
+      ).toBeRejectedWithError('rename failed');
+      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('original');
+      expect(await namesIn('brews', Directory.Data)).toEqual([
+        'a_flow_profile.json',
+      ]);
     });
   });
 
@@ -330,22 +475,6 @@ describe('UIFileHelper', () => {
       ]);
     });
 
-    it('writes the file for sharing into the external directory', async () => {
-      const result = await fileHelper.writeExternalFileFromBase64ForSharing(
-        BYTES_BASE64,
-        'share.png',
-      );
-
-      expect(result).toEqual({
-        path: 'share.png',
-        fullpath: '/EXTERNAL/share.png',
-      });
-      expect(
-        await fileHelper.readFileAsBase64('share.png', Directory.External),
-      ).toBe(BYTES_BASE64);
-      expect(await namesIn('', Directory.Data)).toEqual([]);
-    });
-
     it('gives the bytes of a file', async () => {
       await fileHelper.writeInternalFileFromBase64(BYTES_BASE64, 'photo.png');
 
@@ -372,6 +501,26 @@ describe('UIFileHelper', () => {
       ]);
       expect(stat.calls.allArgs().map(([options]) => options.path)).toEqual([
         'photo.png',
+      ]);
+    });
+
+    it('reads a photo stored with "Cloud/" in front of the name', async () => {
+      await fileHelper.writeInternalFileFromBase64(BYTES_BASE64, 'photo.png');
+
+      expect(await fileHelper.readInternalFileAsBase64('Cloud/photo.png')).toBe(
+        BYTES_BASE64,
+      );
+    });
+
+    it('asks for a "Cloud/" photo found nowhere as before', async () => {
+      const read = spyOn(FilesystemWeb.prototype, 'readFile').and.callThrough();
+
+      await expectAsync(
+        fileHelper.readInternalFileAsBase64('/Cloud/missing.png'),
+      ).toBeRejected();
+
+      expect(read.calls.allArgs().map(([options]) => options.path)).toEqual([
+        'Cloud/missing.png',
       ]);
     });
 
@@ -454,7 +603,7 @@ describe('UIFileHelper', () => {
 
     it('parses the file', async () => {
       const data = { BREWS: [{ name: 'Früh', grind_weight: 18.5 }], n: null };
-      await fileHelper.writeInternalFileFromText(
+      await fileHelper.replaceInternalFileFromText(
         JSON.stringify(data),
         'Beanconqueror.json',
       );
@@ -466,7 +615,10 @@ describe('UIFileHelper', () => {
     });
 
     it('logs and rejects when the file is not JSON', async () => {
-      await fileHelper.writeInternalFileFromText('{"BREWS": [', 'broken.json');
+      await fileHelper.replaceInternalFileFromText(
+        '{"BREWS": [',
+        'broken.json',
+      );
 
       await expectAsync(
         fileHelper.readInternalJSONFile('broken.json'),
@@ -475,7 +627,7 @@ describe('UIFileHelper', () => {
     });
 
     it('logs and rejects when the file is empty', async () => {
-      await fileHelper.writeInternalFileFromText('', 'empty.json');
+      await fileHelper.replaceInternalFileFromText('', 'empty.json');
 
       await expectAsync(
         fileHelper.readInternalJSONFile('empty.json'),
@@ -491,8 +643,9 @@ describe('UIFileHelper', () => {
     });
 
     it('known gap: a leading slash is not removed from the name', async () => {
+      await fileHelper.replaceInternalFileFromText('{}', 'data.json');
+      // Renaming reads the file in the web implementation.
       const read = spyOn(FilesystemWeb.prototype, 'readFile').and.callThrough();
-      await fileHelper.writeInternalFileFromText('{}', 'data.json');
 
       await fileHelper.readInternalJSONFile('/data.json');
       await fileHelper.readInternalFileAsText('/data.json');
@@ -507,7 +660,7 @@ describe('UIFileHelper', () => {
     beforeEach(setupAndroid);
 
     it('tells whether a file exists', async () => {
-      await fileHelper.writeInternalFileFromText('text', 'note.txt');
+      await fileHelper.replaceInternalFileFromText('text', 'note.txt');
 
       expect(
         await fileHelper.fileExists({
@@ -531,7 +684,7 @@ describe('UIFileHelper', () => {
     });
 
     it('gives the file in the app data directory', async () => {
-      await fileHelper.writeInternalFileFromText('zip', 'backup.zip');
+      await fileHelper.replaceInternalFileFromText('zip', 'backup.zip');
 
       const file = await fileHelper.statInternalFile('/backup.zip');
 
@@ -544,7 +697,7 @@ describe('UIFileHelper', () => {
     });
 
     it('renames a file in the app data directory', async () => {
-      await fileHelper.writeInternalFileFromText('zip', 'backup.zip.part');
+      await fileHelper.replaceInternalFileFromText('zip', 'backup.zip.part');
 
       await fileHelper.renameInternalFile('backup.zip.part', 'backup.zip');
 
@@ -559,8 +712,8 @@ describe('UIFileHelper', () => {
     });
 
     it('deletes the file and leaves the others', async () => {
-      await fileHelper.writeInternalFileFromText('a', 'a.txt');
-      await fileHelper.writeInternalFileFromText('b', 'b.txt');
+      await fileHelper.replaceInternalFileFromText('a', 'a.txt');
+      await fileHelper.replaceInternalFileFromText('b', 'b.txt');
 
       await fileHelper.deleteInternalFile('a.txt');
 
@@ -571,19 +724,6 @@ describe('UIFileHelper', () => {
         }),
       ).toBeFalse();
       expect(await namesIn('', Directory.Data)).toEqual(['b.txt']);
-    });
-
-    it('deletes a shared file from the external directory only', async () => {
-      await fileHelper.writeExternalFileFromBase64ForSharing(
-        BYTES_BASE64,
-        'share.png',
-      );
-      await fileHelper.writeInternalFileFromBase64(BYTES_BASE64, 'share.png');
-
-      await fileHelper.deleteExternalSharedFile('share.png');
-
-      expect(await namesIn('', Directory.External)).toEqual([]);
-      expect(await namesIn('', Directory.Data)).toEqual(['share.png']);
     });
 
     it('rejects deleting a file that does not exist', async () => {
@@ -618,8 +758,8 @@ describe('UIFileHelper', () => {
         'taken-2' as Uuid,
         'free' as Uuid,
       );
-      await fileHelper.writeInternalFileFromText('1', 'brew_taken-1.jpg');
-      await fileHelper.writeInternalFileFromText('2', 'brew_taken-2.jpg');
+      await fileHelper.replaceInternalFileFromText('1', 'brew_taken-1.jpg');
+      await fileHelper.replaceInternalFileFromText('2', 'brew_taken-2.jpg');
 
       expect(await fileHelper.generateInternalPath('brew', '.jpg')).toBe(
         'brew_free.jpg',
@@ -649,7 +789,7 @@ describe('UIFileHelper', () => {
 
     it('copies a text file with its content', async () => {
       const profile = '{"weight":[{"t":"00:01","v":2.5}]}';
-      await fileHelper.writeInternalFileFromText(profile, 'flow.json');
+      await fileHelper.replaceInternalFileFromText(profile, 'flow.json');
 
       const copy = await fileHelper.duplicateInternalFile('flow.json');
 
@@ -672,12 +812,23 @@ describe('UIFileHelper', () => {
     });
 
     it('known gap: a name without a dot gives its last letter as extension', async () => {
-      await fileHelper.writeInternalFileFromText('text', 'notes');
+      await fileHelper.replaceInternalFileFromText('text', 'notes');
 
       const copy = await fileHelper.duplicateInternalFile('notes');
 
       expect(copy).toMatch(new RegExp(`^duplicate_${UUID}s$`));
       expect(await fileHelper.readInternalFileAsText(copy)).toBe('text');
+    });
+
+    it('copies a photo stored with "Cloud/" in front of the name', async () => {
+      await fileHelper.writeInternalFileFromBase64(BYTES_BASE64, 'photo.png');
+
+      const copy = await fileHelper.duplicateInternalFile('/Cloud/photo.png');
+
+      expect(copy).toMatch(new RegExp(`^duplicate_${UUID}\\.png$`));
+      expect(await fileHelper.readInternalFileAsBase64(copy)).toBe(
+        BYTES_BASE64,
+      );
     });
 
     it('rejects and copies nothing when the file does not exist', async () => {
@@ -931,7 +1082,10 @@ describe('UIFileHelper', () => {
       });
 
       it('keeps the complete internal backup when renaming fails after the one before was deleted', async () => {
-        await fileHelper.writeInternalFileFromText('zip', 'Beanconqueror.zip');
+        await fileHelper.replaceInternalFileFromText(
+          'zip',
+          'Beanconqueror.zip',
+        );
         failMoving();
 
         await expectAsync(
@@ -1191,7 +1345,10 @@ describe('UIFileHelper', () => {
       it('leaves files in other folders alone', async () => {
         today(2026, 3, 20);
         await writeExported(...backupsOf('01_2020', 1, 9));
-        await fileHelper.writeInternalFileFromText('zip', backup('01_01_2020'));
+        await fileHelper.replaceInternalFileFromText(
+          'zip',
+          backup('01_01_2020'),
+        );
         await fileHelper.writeFileFromText(
           'zip',
           'Download/' + backup('01_01_2020'),
@@ -1266,15 +1423,29 @@ describe('UIFileHelper', () => {
         expect(await exported()).toEqual(['other']);
       });
 
-      // Unlike listAutomaticBackupFiles, a folder that is only missing
-      // counts as an error here.
-      it('logs and rejects when the folder cannot be read, also when it is missing (OS-PLUG-FILE-0008)', async () => {
-        const error = errorWithCode('OS-PLUG-FILE-0008');
+      // On a first start the folder is not there yet.
+      it('does nothing and logs no error when the folder is missing (OS-PLUG-FILE-0008)', async () => {
+        const deleteFile = spyOn(FilesystemWeb.prototype, 'deleteFile');
+        spyOn(FilesystemWeb.prototype, 'readdir').and.rejectWith(
+          errorWithCode('OS-PLUG-FILE-0008'),
+        );
+
+        await expectAsync(
+          fileHelper.deleteOldAutomaticBackups(),
+        ).toBeResolved();
+        expect(deleteFile).not.toHaveBeenCalled();
+        expect(uiLog.error).not.toHaveBeenCalled();
+      });
+
+      it('logs and rejects when the folder cannot be read', async () => {
+        const deleteFile = spyOn(FilesystemWeb.prototype, 'deleteFile');
+        const error = errorWithCode('OS-PLUG-FILE-0007');
         spyOn(FilesystemWeb.prototype, 'readdir').and.rejectWith(error);
 
         await expectAsync(
           fileHelper.deleteOldAutomaticBackups(),
         ).toBeRejectedWith(error);
+        expect(deleteFile).not.toHaveBeenCalled();
         expect(uiLog.error).toHaveBeenCalledTimes(1);
       });
     });
@@ -1525,20 +1696,33 @@ describe('UIFileHelper', () => {
       );
     });
 
-    it('keeps the "Cloud/" folder on Android', async () => {
+    it('finds a photo with the "Cloud/" in front of the name on Android, preferring the file as stored', async () => {
       setupAndroid();
       await fileHelper.writeInternalFileFromBase64(BYTES_BASE64, 'photo.png');
+      await fileHelper.writeInternalFileFromBase64(BYTES_BASE64, 'other.png');
       await fileHelper.writeInternalFileFromBase64(
         BYTES_BASE64,
         'Cloud/other.png',
       );
 
       expect(
+        urlOf(await fileHelper.getInternalFileSrc('/Cloud/photo.png')),
+      ).toBe('/DATA/photo.png');
+      expect(
         urlOf(await fileHelper.getInternalFileSrc('Cloud/other.png')),
       ).toBe('/DATA/Cloud/other.png');
-      await expectAsync(
-        fileHelper.getInternalFileSrc('Cloud/photo.png'),
-      ).toBeRejected();
+    });
+
+    it('finds a photo kept in a "Cloud/" folder on iOS when there is none without it', async () => {
+      setupIos();
+      await fileHelper.writeInternalFileFromBase64(
+        BYTES_BASE64,
+        'Cloud/photo.png',
+      );
+
+      expect(
+        urlOf(await fileHelper.getInternalFileSrc('Cloud/photo.png')),
+      ).toBe('/DOCUMENTS/Cloud/photo.png');
     });
 
     it('logs and rejects when the file does not exist', async () => {
@@ -1548,6 +1732,68 @@ describe('UIFileHelper', () => {
         fileHelper.getInternalFileSrc('missing.png'),
       ).toBeRejectedWithError('Entry does not exist.');
       expect(uiLog.error).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('files to share', () => {
+    for (const [platform, setupPlatform] of [
+      ['Android', setupAndroid],
+      ['iOS', setupIos],
+    ] as const) {
+      it(`writes them into the share folder of the cache on ${platform}`, async () => {
+        setupPlatform();
+
+        const result = await fileHelper.writeFileForSharing(
+          BYTES_BASE64,
+          'Beanconqueror_1.png',
+        );
+
+        expect(result).toEqual({
+          path: 'share/Beanconqueror_1.png',
+          fullpath: '/CACHE/share/Beanconqueror_1.png',
+        });
+        expect(
+          await fileHelper.readFileAsBase64(result.path, Directory.Cache),
+        ).toBe(BYTES_BASE64);
+        expect(await namesIn('', Directory.Data)).toEqual([]);
+      });
+    }
+
+    it('keeps each file until the share folder is cleared', async () => {
+      setupAndroid();
+      await fileHelper.writeFileForSharing(BYTES_BASE64, 'a.png');
+      await fileHelper.writeFileForSharing(BYTES_BASE64, 'b.json');
+
+      expect(await namesIn('share', Directory.Cache)).toEqual([
+        'a.png',
+        'b.json',
+      ]);
+    });
+
+    it('clears only the share folder and leaves the rest of the cache', async () => {
+      setupAndroid();
+      const other = await fileHelper.createTempCacheDirectory('import');
+      await Filesystem.writeFile({
+        path: other.path + '/Beanconqueror.json',
+        data: '{}',
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      });
+      await fileHelper.writeFileForSharing(BYTES_BASE64, 'a.png');
+
+      await fileHelper.clearShareDirectory();
+
+      expect(await namesIn('', Directory.Cache)).toEqual([other.path]);
+      expect(await namesIn(other.path, Directory.Cache)).toEqual([
+        'Beanconqueror.json',
+      ]);
+    });
+
+    it('does not fail when there is nothing to clear', async () => {
+      setupAndroid();
+
+      await expectAsync(fileHelper.clearShareDirectory()).toBeResolved();
+      expect(uiLog.info).toHaveBeenCalled();
     });
   });
 
@@ -1584,6 +1830,63 @@ describe('UIFileHelper', () => {
       await expectAsync(
         fileHelper.createTempCacheDirectory('import'),
       ).toBeRejected();
+    });
+  });
+
+  describe('removeStaleTempDirs', () => {
+    const NOW = 1700000000000;
+    const HOUR = 60 * 60 * 1000;
+
+    beforeEach(setupAndroid);
+
+    async function folder(_name: string): Promise<void> {
+      await Filesystem.writeFile({
+        path: `${_name}/Beanconqueror.zip`,
+        directory: Directory.Cache,
+        data: 'zip',
+        encoding: Encoding.UTF8,
+        recursive: true,
+      });
+    }
+
+    it('removes the folders of imports and exports older than an hour, with what they hold', async () => {
+      await folder(`tempDirimport${NOW - HOUR - 1}`);
+      await folder(`tempDirsafExport${NOW - 2 * HOUR}`);
+      await folder(`tempDirexport${NOW - HOUR}`);
+      await folder(`tempDirimport${NOW - 1000}`);
+
+      await fileHelper.removeStaleTempDirs(NOW);
+
+      expect(await namesIn('', Directory.Cache)).toEqual([
+        `tempDirexport${NOW - HOUR}`,
+        `tempDirimport${NOW - 1000}`,
+      ]);
+    });
+
+    it('leaves the other folders and files of the cache', async () => {
+      await folder('share');
+      await folder('tempDirwithouttime');
+      await folder('tempDir');
+
+      await fileHelper.removeStaleTempDirs(NOW);
+
+      expect(await namesIn('', Directory.Cache)).toEqual([
+        'share',
+        'tempDir',
+        'tempDirwithouttime',
+      ]);
+    });
+
+    it('logs and does not reject when the cache cannot be read', async () => {
+      const error = new Error('no cache');
+      spyOn(FilesystemWeb.prototype, 'readdir').and.rejectWith(error);
+
+      await expectAsync(fileHelper.removeStaleTempDirs(NOW)).toBeResolved();
+
+      expect(uiLog.error).toHaveBeenCalledWith(
+        'Could not remove old cache folders',
+        error,
+      );
     });
   });
 });

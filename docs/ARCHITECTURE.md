@@ -19,17 +19,18 @@ Contents:
 
 ### Platform and stack
 
-| Concern          | Choice                                                                                        | Where                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Framework        | Angular 22, standalone components, bootstrapped without NgModules                             | `package.json`, `src/main.ts`                                                    |
-| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                          | `tsconfig.json`                                                                  |
-| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                           | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
-| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE, NFC)                             | `capacitor.config.ts`, `package.json`                                            |
-| Storage          | Ionic Storage (IndexedDB first)                                                               | `src/main.ts`, `src/services/uiStorage.ts`                                       |
-| i18n             | ngx-translate, JSON files per language                                                        | `src/main.ts`, `src/assets/i18n/`                                                |
-| Charts           | Chart.js                                                                                      | `src/app/app.component.ts` (`Chart.register`)                                    |
-| Change detection | zone.js (`provideZoneChangeDetection()`); existing components `ChangeDetectionStrategy.Eager` | `src/main.ts`, `src/polyfills.ts`                                                |
-| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                       | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
+| Concern          | Choice                                                                                             | Where                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Framework        | Angular 22, standalone components, bootstrapped without NgModules                                  | `package.json`, `src/main.ts`                                                    |
+| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                               | `tsconfig.json`                                                                  |
+| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
+| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                       | `capacitor.config.ts`, `package.json`                                            |
+| Storage          | Ionic Storage (IndexedDB first)                                                                    | `src/main.ts`, `src/services/uiStorage.ts`                                       |
+| i18n             | ngx-translate, JSON files per language                                                             | `src/main.ts`, `src/assets/i18n/`                                                |
+| Charts           | Chart.js                                                                                           | `src/app/app.component.ts` (`Chart.register`)                                    |
+| Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                     | `src/components/brews/graph/`                                                    |
+| Change detection | zoneless (`provideZonelessChangeDetection()`); existing components `ChangeDetectionStrategy.Eager` | `src/main.ts`, `src/classes/angular/check-no-changes.ts`                         |
+| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                            | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
 
 ### Supported platforms
 
@@ -37,11 +38,11 @@ The app runs in the system WebView, so Angular's browser support sets the minimu
 platform versions. Angular 22 supports the browsers that are "Baseline widely
 available" on 2026-05-07: Chrome, Edge and Firefox 119+, Safari and iOS 17+.
 
-| Platform | Minimum                                                             | Where                                                                            |
-| -------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Web      | Chrome, Edge, Firefox 119+, Safari 17+                              | `.browserslistrc`                                                                |
-| iOS      | iOS 17.0 (WKWebView is Safari of the same version)                  | `IPHONEOS_DEPLOYMENT_TARGET` in `ios/App/App.xcodeproj`, `ios/App/Podfile`       |
-| Android  | Android 8.0 (`minSdkVersion = 26`) with Android System WebView 119+ | `android/variables.gradle`, `android.minWebViewVersion` in `capacitor.config.ts` |
+| Platform | Minimum                                                             | Where                                                                                       |
+| -------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Web      | Chrome, Edge, Firefox 119+, Safari 17+                              | `.browserslistrc`                                                                           |
+| iOS      | iOS 17.0 (WKWebView is Safari of the same version)                  | `IPHONEOS_DEPLOYMENT_TARGET` in `ios/App/App.xcodeproj`, `ios/App/CapApp-SPM/Package.swift` |
+| Android  | Android 8.0 (`minSdkVersion = 26`) with Android System WebView 119+ | `android/variables.gradle`, `android.minWebViewVersion` in `capacitor.config.ts`            |
 
 On Android the WebView is updated through Google Play independently of the
 system: Android 8 and 9 get WebView versions up to 138, Android 10 and later the
@@ -75,9 +76,10 @@ sequenceDiagram
     App->>App: (native only) UIExportImportHelper.checkBackup()
     App->>Storage: initializeStorage() for all 11 collections
     App->>Storage: Promise.all(storageReady())
+    App->>App: __setDeviceLanguage(), so messages of the migrations are in the app language
     App->>Update: __checkUpdate() → UIUpdate.checkUpdate() (migrations)
     App->>Storage: DeleteCommands.finishInterrupted()
-    App->>App: __initApp(): language, analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s), startup view
+    App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s), startup view
     App->>Helper: setAppReady(1)
     App->>App: AttachmentManifestService.start() (background, native only)
 ```
@@ -109,6 +111,13 @@ layer").
 ```
 
 - Tabs: `src/app/home/home.page.html`, child routes in `src/app/home/home.routes.ts`.
+- Main navigation: one landmark named `A11Y.MAIN_NAVIGATION`. Phones and
+  portrait tablets show the tab bar; tablets (`bq-tablet`) from a 900 px wide
+  viewport show the navigation rail (`src/components/nav-rail/`,
+  `--bq-nav-rail-width`) at the start edge instead (`src/app/home/home.page.scss`).
+  Both read their sections from `homeNavItems` (`src/app/home/home-nav.ts`); a
+  rail link selects its tab through `IonTabs.select`, so each section keeps its
+  stack. E2E tests reach a section through `e2e/support/navigation.ts`.
 - Top-level routes are lazy (`loadComponent`/`loadChildren`) except `/home`
   (`src/app/app.routes.ts`).
 - There is no side menu. The profile tab (`src/app/profile/profile.page.*`) is
@@ -133,6 +142,7 @@ layer").
 | ------------------------------ | --------------------------------------------------------------------------------------------- |
 | `src/app/`                     | Pages and the components that belong to one page (e.g. `src/app/brew/brew-add/`)              |
 | `src/components/`              | Components shared between pages (cards, brew form parts, header, timer)                       |
+| `src/components/ui/`           | Shared building blocks of the redesign; created with the first one ([Layers](#layers))        |
 | `src/popover/`                 | Popovers and small modals (welcome, update, loading, device chooser)                          |
 | `src/classes/`                 | Data model classes (`Bean`, `Brew`, `Settings`, …), device drivers, `StorageClass`            |
 | `src/classes/changeTracking/`  | Change info of stored entries, attachment references, local-only storage keys (no Angular)    |
@@ -140,7 +150,7 @@ layer").
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
-| `src/stores/`                  | Signal stores for new code, one per collection, reading on top of `StorageClass`              |
+| `src/stores/`                  | Per feature: signal store, pure `*-rules.ts` and `*-commands.ts` (the write path)             |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
 | `src/data/`                    | Static data (cupping flavors, default graph colors, tracking names)                           |
 | `src/theme/`                   | Global theme: `variables.scss` (Ionic palette), `bq-tokens.scss` (design tokens)              |
@@ -155,7 +165,8 @@ layer").
 - Component and directive selectors use the `app` prefix (`eslint.config.mjs`);
   older code does not always follow it, which is why the rule is a warning.
 - ESLint errors that already existed are recorded in `eslint-suppressions.json`;
-  the file may only shrink (`DEVELOPING.md`).
+  suppressions may only shrink; freezing happens only in the separate commit of a newly
+  enabled rule; `pnpm check:ratchets` enforces this in CI (`DEVELOPING.md`).
 - Formatting and import order come from Prettier (`package.json`, `prettier`),
   run on staged files by lint-staged.
 - Unit tests live in a `__tests__` folder next to the code they test
@@ -167,6 +178,23 @@ layer").
   `inject()`. Several legacy services also expose
   a static `instance` or `getInstance()` for code that cannot inject
   (e.g. `src/services/uiBeanStorage.ts`, `src/services/uiAlert.ts`).
+
+### Glossary
+
+| Term                  | Meaning                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| Page                  | A routed screen in `src/app/<feature>/`; reads stores and opens other screens                  |
+| Screen                | What the user sees as one view: a page, a modal or a sheet                                     |
+| Building block        | Shared presentation in `src/components/ui/`: data in through `input()`, out through `output()` |
+| Store                 | Signal store of one collection in `src/stores/<feature>/`, reading on top of `StorageClass`    |
+| Rules                 | Pure functions in a `*-rules.ts` next to the store, with a spec and without Angular            |
+| Commands              | `*-commands.ts` next to the store: the only way new code changes stored data                   |
+| Runner                | Runs a user action around a command: dialog, confirmation, toast, tracking, error message      |
+| Helper                | Legacy `ui*Helper.ts` service that opens screens; new code opens them from the page            |
+| Storage               | `StorageClass`, the `UI*Storage` services and `UIStorage`: what reads and writes the database  |
+| Suppression           | An existing lint error frozen in `eslint-suppressions.json`; the count may only fall           |
+| Characterisation test | A test that pins today's output of code before it moves                                        |
+| Known wrong spec      | `itKnownWrong()` (`src/test-utils/known-wrong.ts`): the right behaviour where the app is wrong |
 
 ## 2. Data
 
@@ -187,7 +215,7 @@ UIStorage                            (src/services/uiStorage.ts)
    get/set by key with retries, export/import, STORAGE_CHANGED event
         │
         ▼
-@ionic/storage  ─ driver order: IndexedDB → Cordova SQLite → localStorage   (src/main.ts)
+@ionic/storage  ─ driver order: IndexedDB → localStorage   (src/classes/angular/app-storage.ts)
    database name "__baristaDB"
 ```
 
@@ -220,13 +248,16 @@ UIStorage                            (src/services/uiStorage.ts)
     being read and before it was read for the first time. Every write stores
     the whole array, so a write on a list that was not read would replace
     the stored entries.
-  - After an import, `SettingsPage.__reinitializeStorages` reads every
+  - After an import, `BackupCommands.reinitializeStorages` reads every
     collection again, also after one that could not be read, and then
     rejects naming those. A collection left with the entries from before
     the import would store them over the imported ones with its next write.
   - `UIStorage.getDataState()` tells whether the database holds data of a
     used installation: `'data'`, `'empty'` or `'unknown'` when it could not
-    be read. It reads with the attempts of `get` (reconnecting after 11),
+    be read. `'data'` when `VERSION` lists a done data update or, as
+    `VERSION` can be lost or be of a very old app, brews, beans,
+    preparations or mills are stored; these are only read when `VERSION`
+    lists none. It reads with the attempts of `get` (reconnecting after 11),
     but shows no dialog itself. `checkDatabaseReadable`, `checkBackup` and
     `saveAutomaticBackups` neither import nor write a backup for
     `'unknown'`.
@@ -278,8 +309,7 @@ writes:
     caller changes inside them before `update()` is already in the stored
     entry and stays there after a failed save; the next save of the
     collection stores it without new change info. Callers that change
-    nested values work on a copy with a list of its own, as the tool dialog
-    of a preparation does (`preparation-edit-tool.component.ts`).
+    nested values work on a copy with a list of its own.
   - A caller of `add` that goes on without the answer works with an entry
     that is not stored. Whatever follows the add (files named after the
     entry, changes to other entries, a toast) uses `addAndConfirm`. The
@@ -289,8 +319,9 @@ writes:
   that could not be saved, `saveSettings()`/`saveVersion()` store it with the
   next call (`StorageClass.storeOnlyEntry`).
 - The forms that add or edit a bean, green bean, mill, preparation, water or
-  roasting machine, the forms that add or edit a brew, the form that adds a
-  graph and the tool dialog of a preparation save through `storedOrReported()`
+  roasting machine, the forms that add or edit a brew, the forms that add or
+  edit a graph (`graphSavedOrReported()`, which also tells when the flow
+  profile file could not be written) and the tool dialog of a preparation save through `storedOrReported()`
   (`src/classes/storedOrReported.ts`). Only when the entry was stored they
   show their toast, delete the files of removed photos and close. Otherwise
   the form stays open with what was entered and the user gets one message:
@@ -342,8 +373,8 @@ writes:
   the bean of the dialog is the one from before, the user gets one message
   (`storedOrReported()`) and the dialog stays open; unfreezing the whole bag
   does the same with its single write. Marking a best brew
-  (`brew-information`) saves the brew and the one that loses the mark with
-  one `updateMany`. The Excel import (`uiExcel.ts`) stores the beans of a
+  (`BrewCommands.setBestBrew`) saves the brew and the one that loses the mark
+  with one `applyChanges`. The Excel import (`uiExcel.ts`) stores the beans of a
   file with one `addMany`: all of them or none, so no import is partly
   stored, and it shows its own message only when the collection stayed
   silent.
@@ -351,21 +382,24 @@ writes:
   `DELETE` event and one journal write. `DeleteCommands`
   (`src/stores/delete-commands.ts`) deletes with it what takes other entries
   along: a bean, a mill or a preparation with its brews, and a green bean with
-  the beans roasted from it and their brews. After checking that the entry
+  the beans roasted from it and their brews, and a single brew. After checking that the entry
   exists and all collections take writes, each collection is saved once, the
   brews first and the entry last. A command resolves false when nothing or
   not all was deleted, and the card then shows a message instead of the
-  toast. A water and a roasting machine take nothing along. Their cards
-  (`water-information-card`, `roasting-machine-information-card`) first
-  check that the collection of the entry takes writes, take the entry out
+  toast. The cards ask, delete and report through one function,
+  `confirmAndDelete()` (`src/stores/delete-flow.ts`). A water and a roasting
+  machine take nothing along.
+  `WaterCommands.delete` (`src/stores/waters/water-commands.ts`) and the
+  card `roasting-machine-information-card` first check that the collection of the entry takes writes, take the entry out
   of all brews or beans naming it with one `updateMany`, then remove it.
   Brews or beans that could not be saved keep naming it, in memory as well,
   since the cards hand over changed copies. Only when the entry cannot be
   removed after they were saved, it is left with nothing naming it and can
   be deleted again. The cards show `ERROR_OCCURED` unless a collection has
   reported the failure. Deleting a tool of a preparation
-  (`preparation-edit-tool`) works the same way: one save of the brews, then
-  one of the preparation, and the dialog stays open when one of them fails.
+  (`PreparationCommands.deleteTool`) works the same way: one save of the
+  brews, then one of the preparation, and the tool dialog stays open when one
+  of them fails.
   - A refused write changes nothing. A save that fails for good ends in the
     iOS database dialog of `UIStorage.set`, which only reloads the app: the
     save does not return, the stored entries are the ones from before. Only
@@ -511,8 +545,12 @@ New code reads a collection through a store in `src/stores/`, not through the
 nothing on disk and only reads; writes still go through the `ui*Storage`
 services and come back to the store as events. `BeanStore`
 (`src/stores/beans/bean.store.ts`) is the first store; the bean list
-(`src/app/beans/beans.page.ts`) and the bean card
-(`src/components/bean-information/`) read it.
+(`src/app/beans/beans.page.ts`), the bean card
+(`src/components/bean-information/`), the bean details
+(`src/app/beans/beans-detail/`) and the filter sheet
+(`src/app/beans/bean-filter/`) read it. Reading the store leaves the cached
+instances of the `ui*Storage` services as they are; legacy code that sorted
+them in place changed the order for every other reader.
 
 ```
 legacy code ──▶ UIBeanStorage (StorageClass) ──▶ UIStorage
@@ -546,14 +584,209 @@ new code ◀─signal── CollectionStore      entries
   each change and gives brew count, grams used and last brew per bean, by the
   rule of `src/services/beanUsage/used-bean-weight.ts`.
   `BrewUsageStore` (`src/stores/brews/brew-usage.store.ts`) does the same per
-  grinder and per preparation method for their cards: brew count, weights,
+  grinder, preparation method and water for their cards: brew count, weights,
   different beans and the last brew.
+  `BrewListStore` (`src/stores/brews/brew-list.store.ts`) gives the brew
+  list one row per stored brew with the fields filter, sort and search need,
+  split into current and archived by the rules of
+  `src/stores/brews/brew-list-rules.ts`. A card builds its `Brew` from the
+  stored entry of its row only when it is shown (`brewOfRow` pipe).
+  The brew card, the rating dialog, the cut in the brew details and the
+  Visualizer upload write through `BrewCommands`
+  (`src/stores/brews/brew-commands.ts`: repeat, favourite, best brew,
+  rating, Visualizer id, cut flow profile). Each command changes a copy of
+  the brew as it is stored when it runs, never the brew on the screen, and
+  resolves whether it was saved; the callers show their toast only then.
+  The list and the Home tab follow the change through the storage event, not
+  through `brewAction`; the brews of a bean (`associated-brews`) still read
+  their brews again on `brewAction`.
+  The brew filter keeps the filter being edited in a signal and takes its
+  options (pressure profiles, top of the rating range, whether the chosen
+  methods have tools) from the rows of `BrewListStore` and the
+  `PreparationStore`. The brew details hold the shown brew in a signal and
+  lay out its fields from `SettingsStore` and `PreparationStore`, without
+  subscriptions of their own.
+- A brew can be made with more than one bean: `bean` stays the first bean
+  and `grind_weight`/`bean_weight_in` the total dose, `bean_parts` adds the
+  share of each bean only from two beans on. Readers that need the beans of
+  a brew or the grams of one ask `src/stores/brews/brew-bean-rules.ts`
+  (`beanUuidsOfBrew`, `doseOfBeanInBrew`), not `bean`; those rules read data
+  that a version without parts changed so that `bean` and the totals win.
+  Writers save through `normalizeBeanParts`; deleting a bean keeps the brews
+  that have another bean (`brewsAfterDeletedBeans`), in the same save as the
+  brews it deletes. Loops over all brews check `hasBeanParts` first and read
+  a single bean as before, without building parts. A brew counts as archived
+  by its beans only when all of them are (`beansArchiveMark`). The list rows
+  and statistic facts keep `beans` only for a brew of several, built once;
+  filter, search and ratings read it, so a filter pass creates nothing per
+  row. Legacy code with brew instances asks `Brew.getBeans()`.
+- The statistics (`src/stores/statistics/statistic.store.ts`) have one
+  `computed` per number and per chart, keyed by the fixed card ids of
+  `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
+  switched off is not worked out. Places and switches are stored in
+  `statistics.cards` as an object by card id (`cardOrder` ignores unknown ids
+  and appends new cards shown), the choice of beans in
+  `statistics.bean_scope` ("available" is `isActiveBean`, the rule of the
+  bean list and the widget). Sentences and tables come from
+  `statistic-chart-rules.ts`; the brews per day are summed up per month in the
+  table from 62 days on. General and the overview count the grinders and
+  preparation methods its pages Grinders and Preparations chart, those used
+  in the period (archived ones only when counted in); the profile counts the
+  ones not archived, whatever the period. The period is not stored: entering the
+  statistics from outside starts with all time (`StatisticRangeStore.enter`).
 - Rules on store data are pure functions with the time as a parameter
-  (`src/stores/beans/bean-rules.ts`); each gives the result of the method of
-  the same name on `Bean`.
-- The bean card shows the stored bean with the uuid of its input, so it also
-  follows changes its host has not passed on. Its actions hand the legacy
+  (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
+  name, the rule gives its result.
+- The bean card and the bean details show the stored bean with the uuid of
+  their input, so they also follow changes their host has not passed on
+  (the details after an edit). Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- A field that opens a chooser (bean, grinder, water, method, tool, roasting
+  machine) carries one directive, `EntityPickerDirective`
+  (`src/directive/entity-picker.directive.ts`, `appEntityPicker="<kind>"` on an
+  `ngModel` or `formControl`): it opens the chooser of that kind and shows the
+  names of the chosen uuids in the field; a new kind is one entry in its table.
+- `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
+  grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
+  details read it. The page sorts a copy by name in the order of the language
+  (`src/stores/mills/mill-rules.ts`); the list that `UIMillStorage` hands to
+  legacy code keeps its stored order unless legacy code sorts it. The grinder
+  chooser (`mill-modal-select`, opened only by `appEntityPicker="mill"`)
+  reads the store too, but sorts by the character codes of the upper-case
+  name, as it always has (`millChoices`); several chosen grinders come back
+  in stored order. Showing the
+  photos hands legacy code a changeable copy (`toLegacyMill`); the edit form
+  takes the entry and edits a copy of its own. The grinder area writes only
+  through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
+  archive) and deletes through `DeleteCommands`; a write that fails tells
+  the user once (`storedOrReported`) and shows no success.
+  The brew form picks the grinder with `withBurrs`: from two active burrs
+  on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
+  and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a
+  new brew sets grind size, speed and timer from `millChangeFill`
+  (`prefill-rules.ts`, read from the brews of that grinder), leaves the
+  fields the user has changed or that are hidden, lets only the grind size
+  follow when a brew is repeated, and announces the result once; an edited
+  brew keeps its values. No UI file but the app start imports
+  `UIMillStorage` (ESLint).
+- `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
+  holds the roasting machines; their page, cards, details, edit form and the
+  chooser (`roasting-machine-modal-select`, opened only by
+  `appEntityPicker="roasting-machine"`) read it. The page sorts a copy by
+  name, the chooser keeps the stored order (`roasting-machine-rules.ts`). A
+  card counts the roasts from the `BeanStore`. The roasting machine area
+  writes only through `RoastingMachineCommands`
+  (`roasting-machine-commands.ts`: add, edit, archive, delete); deleting takes
+  the machine out of the beans roasted on it with one save, then removes it,
+  and leaves the beans. A write that fails tells the user once
+  (`storedOrReported`) and shows no success.
+- `GreenBeanStore` (`src/stores/green-beans/green-bean.store.ts`) holds the
+  green beans; their page, cards and details read it. The page sorts a copy
+  by name and then by the sort of its tab (`green-bean-rules.ts`); a card and
+  the details count the roasts from the `BeanStore`. Archiving on a card goes
+  through `GreenBeanCommands`, deleting through `DeleteCommands`. The add and
+  edit forms save through `GreenBeanCommands` (add, edit) with the general tab
+  of the green bean and the varieties tab of the bean form; the edit form
+  works on a copy of the stored green bean, and repeating one copies its
+  varieties (`repeatedGreenBean`), so cancelling changes nothing stored.
+- `WaterStore` (`src/stores/waters/water.store.ts`) holds the waters; the
+  water page (`src/app/water-section/water/water.page.ts`), its cards and the
+  water details read it. The page sorts a copy by name
+  (`src/stores/waters/water-rules.ts`), and the cards take brew count and
+  quantity from `BrewUsageStore`. The water chooser (`water-modal-select`,
+  opened only by `appEntityPicker="water"`) reads the store too and lists
+  the waters by name like the page (`waterLists`), as users saw once the page
+  had sorted the shared legacy list; several chosen waters come back by name
+  as well. Showing the photos hands legacy code a
+  changeable copy (`toLegacyWater`); the edit form takes the entry and edits
+  a copy of its own. The water area writes only through `WaterCommands`
+  (`src/stores/waters/water-commands.ts`: add, edit, archive, delete); a
+  write that fails tells the user once (`storedOrReported`) and shows no
+  success.
+- `BaristamodeBrewStore` (`src/stores/baristamode/baristamode-brew.store.ts`)
+  holds the shots of the barista mode, their own collection
+  (`BARISTAMODE_BREWS`), not brews. The shot list sorts a copy newest first
+  (`baristamode-brew-rules.ts`); the shot card still takes a copy
+  (`toLegacyShot`) to format and upload it. The statistics compute their numbers and
+  charts with `baristamode-stats-rules.ts`, one pass over the shots per value
+  and the time as a parameter; a week bucket is the ISO week, also across the
+  turn of the year. Shots are written only through `BaristamodeBrewCommands`
+  (`baristamode-brew-commands.ts`): recording a shot stores it, then its flow
+  profile file named by its uuid, and says when the graph could not be kept;
+  deleting removes the shot, then its file unless another stored shot still
+  points to it; the Visualizer id is set on the stored shot alone.
+- `PreparationStore` (`src/stores/preparations/preparation.store.ts`) holds
+  the preparation methods; the method page
+  (`src/app/preparation/preparation.page.ts`), its cards and the method
+  details read it. Segment, sort and search of the page are pure rules
+  (`src/stores/preparations/preparation-rules.ts`) that
+  `PreparationSortFilterHelperService` uses as well; the page takes its sort
+  from `SettingsStore` and shows the stored order when no sort is chosen,
+  whatever order legacy code leaves in the list of `UIPreparationStorage`.
+  The method chooser (`preparation-modal-select`, opened only by
+  `appEntityPicker="preparation"`) reads the store too, in the order of
+  the page for each segment (`preparationChoices`); several chosen methods
+  come back by name. The edit form takes the entry and edits a copy of its
+  own; the other dialogs of the card get a changeable copy
+  (`toLegacyPreparation`). Adding, editing, copying and archiving a method go
+  through `PreparationCommands` (`src/stores/preparations/preparation-commands.ts`),
+  deleting through `DeleteCommands`; a write that fails tells the user once
+  (`storedOrReported`) and shows no success. The tool dialog
+  (`preparation-edit-tool`) stores a changed tool at once through
+  `PreparationCommands.saveTool`, into the stored method and without the
+  form's other changes, and deletes one through `deleteTool`: the brews of
+  the method lose the tool as stored (`brewsWithoutTool`), nothing else of
+  them changes. Sorting the tools changes the form's copy, which its "Save"
+  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  `appEntityPicker="preparation-tool"`) reads the store and returns the
+  tools in their stored order. The custom parameters dialog
+  (`preparation-custom-parameters`) edits a copy of the entry; it and its
+  tabs (`src/components/parameter`, shared with the brew parameters of the
+  settings) store each change at once through
+  `PreparationCommands.saveCustomParameters`, which takes only the custom
+  parameter fields, so the brew form reads them from the stored method. The
+  brew parameter pages (`src/app/brew-parameter`) give the same tabs the
+  settings of their own `SettingsEditor` (`provideSettingsEditor` in
+  `custom-parameter-editor.ts`): a tab stores only the switched field or the
+  order of the moved phase, and shows the stored value again when that
+  fails. The brew form reads the settings instance, which the store updates
+  in place. The
+  device connection (`preparation-connected-device`) edits a copy of the
+  entry and stores each change at once through
+  `PreparationCommands.saveConnectedDevice`, which takes only the
+  connection; then it turns on the settings a machine needs through
+  `SettingsStore`. Address and defaults are completed by
+  `preparation-device-rules.ts`. A failed Bluetooth search or connection
+  check is reported. The barista mode still passes its `Preparation`, which
+  takes on the stored connection when the dialog closes.
+- The profile hub (`src/app/profile/profile.page.ts`) counts the active
+  methods, grinders and waters from their stores and lists the optional
+  sections from `SettingsStore` (`src/stores/profile-hub-rules.ts`). The
+  section switches (`src/app/profile/sections/`) save through the
+  `SettingsEditor` of the settings page; switching water on records the
+  water in the brew parameters with the same save, then in every method that
+  lacks it through `PreparationCommands.recordWater`, with one save.
+- `GraphStore` (`src/stores/graphs/graph.store.ts`) holds the graphs of the
+  graph library; the graph page (`src/app/graph-section/graph/graph.page.ts`)
+  and its cards read it. The page splits and sorts a copy by name
+  (`src/stores/graphs/graph-rules.ts`), so the list that `UIGraphStorage`
+  hands to legacy code keeps its stored order. The edit form takes the entry
+  and edits a copy of its own. The graph library writes only through
+  `GraphCommands` (`src/stores/graphs/graph-commands.ts`). The profile file
+  of a graph is always `graphs/<uuid>_flow_profile.json`
+  (`Graph.getGraphPath()`), because brews that use it as reference and the
+  import read it there. Adding stores the graph, writes the file under its
+  new uuid and saves the path; a failure takes the graph back. Editing
+  replaces the file in place and keeps the one from before beside it until
+  the graph is saved, and moves it back when that save fails. Deleting
+  removes the entry first, then its file. The browser build has no file system and stores no
+  profile file.
+- The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
+  aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
+  and takes changes back from their outputs. Score, radar axes, the aroma
+  search and what the picker hands back are pure rules
+  (`src/stores/cupping/cupping-rules.ts`). Saving still goes through the
+  legacy storages.
 
 ### Files on the file system
 
@@ -605,6 +838,9 @@ flowchart LR
   (`EXPORT_CHUNKING_CONFIG`). The first chunk stays in `Beanconqueror.json`.
 - `getJSONFromZIPArrayBufferContent()` reads the main file and appends the
   chunk files in order.
+- `BackupCommands.prepare()` (`src/stores/settings/backup-commands.ts`) sets
+  every collection the file lacks to an empty list, so an import replaces all
+  collections of the device, also grinders and barista brews.
 - `UIStorage.import()` (`src/services/uiStorage.ts`) first exports the current
   data as a safety backup, then writes every imported key except the
   local-only ones. If that fails, it writes the safety backup back and removes
@@ -791,7 +1027,7 @@ stored. Barista mode brews carry no tools.
   saved, nothing is recorded and the next start runs it again. After a
   failed save the brews and the filters are the ones from before.
 - It runs on every backup imported in the settings as well: after such an
-  import `SettingsPage.__reinitializeStorages` calls `checkUpdate(true)`,
+  import `BackupCommands.reinitializeStorages` calls `checkUpdate(true)`,
   which stores `UPDATE_18` as not run before the migrations run, also when
   the `VERSION` entry of the backup lists it. A run that fails after an
   import is therefore repeated at the next start. A backup restored at the
@@ -804,7 +1040,7 @@ stored. Barista mode brews carry no tools.
 `UPDATE_1` adds the grinder "Standard" when there are brews but no grinder
 and points every brew at it (`BrewReferencesService.addStandardMill()`); an
 import in the settings does the same afterwards
-(`SettingsPage.__addStandardMillAfterImport`). Up to now both stored the brews
+(`BackupCommands.importBackup`). Up to now both stored the brews
 with an empty grinder instead of its uuid: `add()` stores a copy, and the uuid
 was read from the object passed in. The brews are now written first, in one
 save and without touching their change info, with the uuid the grinder then
@@ -834,26 +1070,49 @@ is not recorded when the save failed. A second run finds nothing more to
 change. The log line carries numbers only (brews, repaired, grinders named
 "Standard").
 
-Before the brews are stored, and only when there are brews to repair, the
-current data is written into a backup file
-(`UIExportImportHelper.writeBackupBeforeMigration()`): the same file as
-before an import (`PreImportBackupService`, folder `pre-import`), so it is
-listed with the backups to import. When it cannot be written, nothing is
-changed, an alert says so and asks to check the free storage
-(`MIGRATION_BACKUP_FAILED`), and `UPDATE_19` is not recorded; it runs again,
-with the backup, at the next start. In the browser no file is written and
-the repair runs (as an import does). No older backup is removed for it; the
-next completed import keeps the newest ones (`removeOldBackups`). When the
-brews then cannot be saved, the save alert (`STORAGE_SAVE_FAILED`) shows and
-every start writes another backup until a save works: while the database
-does not store, those files can be the only copy of the data, so none is
-deleted.
+#### Backup before the first open update
+
+Before the first open update runs, whichever it is, `checkUpdate()` writes
+the current data into a backup file, once for all of them
+(`UIExportImportHelper.writeBackupBeforeMigration()`), so no update, also
+none added later, changes data that is not backed up. The content is that of the backup before
+an import, the file is its own: `pre-import/Beanconqueror_pre_migration_<first open update>_<UTC>.zip`
+(`PreImportBackupService.writeBeforeMigration()`). It is listed with the
+backups to import as "Data before the update to 9.0", can be shared from
+there like every backup in that list, and is never deleted by the app: the
+rotation after an import (`removeOldBackups`) only deletes the backups before
+an import. When a file for the same first open update is there already, from
+a start whose updates did not finish, no other is written, so failing starts
+do not fill the storage. For data without any done update that file is kept
+only when the last start noted `UPDATE_1` as still open (`FAILED_DATA_UPDATE`,
+`keepsEarlierMigrationBackup()`): `VERSION` can be lost again after the updates
+ran, and an older file would then not hold the current data. After an
+import in the settings a new file is always written: the data was just
+replaced, and a file kept from an earlier start holds other data. It is written under a name ending in `.part` and
+renamed when complete, so a full storage leaves no backup that looks complete.
+
+When it cannot be written, none of the updates runs, an alert says so and
+asks to check the free storage (`MIGRATION_BACKUP_FAILED`), and none is
+recorded; they run again, with the backup, at the next start. In the browser
+no file is written and the updates run (as an import does). No backup is
+written for an empty database (`getDataState()` not `'data'`), nor when the
+only open one is `UPDATE_18` opened again by an import in the settings: the
+imported file holds that data, and the data before the import was backed up
+already. When `getDataState()` is `'unknown'` (the database could not be
+read), neither the backup nor an update runs at that start.
+
+When the same update stays open at two starts in a row, the user is told
+once that the data from before it is backed up, with the choice to share the
+logs (`DATA_UPDATE_FAILED`). The count is stored under `FAILED_DATA_UPDATE`,
+a key of this installation only that is never exported
+(`LOCAL_ONLY_STORAGE_KEYS`); the rules are `nextFailedDataUpdate()` and
+`showsFailedDataUpdateHint()`.
 
 The backup runs during the start, before the home screen. On a Pixel 2 XL
 (debug build, 30,000 brews, three cold starts each) the home screen showed
-after about 6.4 s with the repair and the backup (2.7 MB) and after about
-2.5 s on the starts after it. That is paid once per installation with such
-brews, and on every start while the backup cannot be written.
+after about 6.4 s with the `UPDATE_19` repair and the backup (2.7 MB) and
+after about 2.5 s on the starts after it. That is paid once per installation
+with data, and on every start while the backup cannot be written.
 
 At every start, after the migrations, `logMissingReferences()` of the same
 service writes one log line with the number of brews that refer to a bean, a
@@ -861,9 +1120,10 @@ grinder or a preparation that is not stored. It changes nothing, reads the
 stored entries once, logs no uuids or names and counts only when all four
 collections are read.
 
-A new migration touches two places in `src/services/uiUpdate.ts`: the
-`updateVersions` array in `checkUpdate()` and a new `case` in
-`__updateDataVersion()`. It writes entries with `{ touch: false }` (or
+A new migration touches two places: `DATA_UPDATES` in
+`src/services/dataUpdates/data-update-rules.ts` and a new `case` in
+`__updateDataVersion()` of `src/services/uiUpdate.ts`. It changes no files
+(see "Data updates change no files" in DEVELOPING.md). It writes entries with `{ touch: false }` (or
 `backfillWithoutTouch()`), so a migration does not count as a change by the
 user; `UPDATE_18` is the exception described above. It reads the answer of
 every write and is not recorded when one was not stored. The synthetic test data lists the migrations it counts as applied
@@ -911,7 +1171,13 @@ imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-impo
 `/baristamode` (`src/app/baristamode/`) is a separate interface with barista,
 brews and statistics pages (`baristamode.routes.ts`) and its own collection
 `BARISTAMODE_BREWS`. The profile hub lists it once an active Sanremo YOU
-preparation exists (`src/app/profile/profile.page.ts`).
+preparation exists (`src/app/profile/profile.page.ts`). The machine screen
+(`barista/barista.page.ts`) preselects bean, machine and grinder from the
+stores (`src/stores/baristamode/barista-rules.ts`). The machine's socket
+reports no change, so the screen reads it every 250 ms into a signal; the
+scale follows the Bluetooth events. The chips, the reconnect card and the
+announcement of a changed connection follow these signals, which the OnPush
+tab shell needs: a plain field would not be shown until the next tap.
 
 ### Limits in the browser
 
@@ -963,7 +1229,9 @@ file maps them onto Ionic's variables at the end.
 - Headings: `<app-header [heading]="true">` exposes the screen title as the
   level-1 heading (`src/components/header/header.component.ts`); sections below
   it use real heading elements (e.g. `h2` in `src/app/profile/profile.page.html`).
-- Tabs are reachable by keyboard (`src/app/home/home.page.html`).
+- Tabs and the links of the navigation rail are reachable by keyboard; the
+  rail marks the section shown with `aria-current="page"`, and focus stays on
+  the link after a switch (`e2e/nav-rail.spec.ts`).
 - Tab order follows the markup: no positive `tabindex` (the axe scan reports
   one); a button beside a field comes right after it
   (`e2e/reading-order.spec.ts`, `e2e/bean-add.spec.ts`).
@@ -974,6 +1242,10 @@ file maps them onto Ionic's variables at the end.
   A toggle keeps one name and tells its state with `aria-pressed`
   (`e2e/brew-list-toolbar.spec.ts`), one that shows or hides content with
   `aria-expanded` (bean group, barista graph; `e2e/bean-list.spec.ts`).
+  An `ion-item` that is a choice or such a switch gets both through
+  `ItemButtonDirective` (`src/directive/item-button.directive.ts`, the bean
+  sort; `e2e/a11y-bean-filter.spec.ts`), because Ionic's own `button` items
+  do not pass the state on to the button inside them.
   `ion-back-button` is named through a translated `aria-label` in each header;
   Ionic reads it once when the page opens (`e2e/language.spec.ts`).
 - Icons: `ion-icon` is an image to assistive technology. One that only
@@ -994,6 +1266,17 @@ file maps them onto Ionic's variables at the end.
   region of the Angular CDK (`LIVE_REGION` in `src/services/a11y/live-region.ts`),
   never from live regions of their own (`src/services/uiToast.ts`,
   `src/services/uiAlert.ts`). Covered by `e2e/announcements.spec.ts`.
+  Info toasts stay longer while a screen reader is on (`ScreenReaderState` in
+  `src/services/a11y/screen-reader-state.service.ts`).
+- Spoken brew values: `TextToSpeechService` (iOS and Android) hands them to
+  the screen reader while it is on, so its voice and rate apply and only one
+  voice speaks: to VoiceOver through `ScreenReader.speak`, to TalkBack through
+  `Announcer` (assertive). Otherwise the native
+  `@capacitor-community/text-to-speech` speaks them in the app language with
+  the rate and pitch from the settings (`speech-options.ts`), and
+  `speechSynthesis` only in the browser. Each announcement cuts off what the
+  screen reader is still reading, including the user's navigation; the time
+  holds back the weight briefly (`DEVELOPING.md`).
 - axe baseline: `e2e/accessibility.spec.ts` scans the main areas in light and
   dark against WCAG 2.2 AA; known violations live in
   `e2e/accessibility-baseline.json`, which may only shrink (`DEVELOPING.md`).
@@ -1019,7 +1302,9 @@ variables are outside its reach.
 sets the class `bq-tablet` on `<html>` when the shortest screen side is at least
 600 px (like Android's `sw600dp`). `src/app/app.scss` then limits content to
 `--bq-content-max-width` (720 px) and buttons and sheets to their own maximum
-widths. Covered by `e2e/tablet.spec.ts`.
+widths. From a 900 px wide viewport the navigation rail takes
+`--bq-nav-rail-width` at the start edge and the column is centred in the page
+beside it. Covered by `e2e/tablet.spec.ts` and `e2e/nav-rail.spec.ts`.
 
 ### System bars and ThemeService
 
@@ -1087,31 +1372,82 @@ flowchart LR
   so the reading order of screen readers and the Tab key matches the screen;
   the CSS `order` property is no longer used for it.
 
-### zone.js and change detection workarounds
+### Zoneless change detection
 
-The app depends on zone.js for change detection (`src/polyfills.ts`,
-`provideZoneChangeDetection()` in `src/main.ts`); almost all state is plain
-mutable fields. Counts at the time of writing:
+The app runs without zone.js (`provideZonelessChangeDetection()` in `src/main.ts`, no
+polyfill in the build). Ionic 9 supports it; `zone.js` is an optional peer dependency of
+`@ionic/angular` and is loaded only by the unit tests. A template value updates after a
+signal, `markForCheck`, a view being added or removed, a template event or a navigation;
+`NgZone.run` and `runOutsideAngular` have no effect.
 
-| Pattern                                      | Occurrences           | Files |
-| -------------------------------------------- | --------------------- | ----- |
-| `detectChanges()`                            | 40                    | 34    |
-| `markForCheck()`                             | 6                     | 2     |
-| `ngZone.run(` / `zone.run(`                  | 5                     | 3     |
-| `runOutsideAngular`                          | 23                    | 6     |
-| `setTimeout(` (many used to defer an update) | 193                   | 79    |
-| `ChangeDetectionStrategy.OnPush`             | 2 of 163 components   | 2     |
-| `ChangeDetectionStrategy.Eager`              | 161 of 163 components | 161   |
-| `signal(` / `computed(`                      | 25                    | 6     |
+Counts on 2026-11-29, in `src`, `*.ts` without `*.spec.ts`:
 
-Re-count with, for example:
-`grep -rE "detectChanges\(" src --include='*.ts' --exclude='*.spec.ts' | wc -l`.
+| Pattern (`grep -E`)                           | Lines                 | Files |
+| --------------------------------------------- | --------------------- | ----- |
+| `detectChanges\(`                             | 5                     | 3     |
+| `markForCheck\(`                              | 20                    | 5     |
+| `[zZ]one\.run\(`                              | 0                     | 0     |
+| `runOutsideAngular`                           | 0                     | 0     |
+| `inject\(NgZone\)\|: NgZone`                  | 0                     | 0     |
+| `setTimeout\(` (many used to defer an update) | 110                   | 55    |
+| `ChangeDetectionStrategy\.OnPush`             | 159 of 186 components | 159   |
+| `ChangeDetectionStrategy\.Eager`              | 27 of 186 components  | 27    |
+| `\b(signal\|computed)(<.*>)?\(`               | 532                   | 139   |
+
+Components are counted with `@Component\(`; every one names its strategy.
+`pnpm -s count:eager` prints 28: it also counts a test component in a spec.
+
+Re-count a row with, for example:
+`grep -rE 'detectChanges\(' src --include='*.ts' --exclude='*.spec.ts' | wc -l`
+(files: `grep -rlE`).
+
+Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
+Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
+within the next change detection run.
+
+The other native callbacks and event sources, and whether what they change reaches a
+template. Only a signal, `markForCheck`, a view being added or removed, a
+template event or a navigation schedules change detection; a callback that only logs,
+stores, toggles a class on the document or talks to a device needs none of them.
+
+| Source                                                                                        | What runs                                                                                                         | Template fields it sets                                                                                     |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `QuickAction` `quickAction` (`AppComponent`, iOS)                                             | `QuickActionService.open`: opens a form as a modal and navigates                                                  | none; the new modal view and the navigation schedule change detection                                       |
+| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                                         | none; the app state is read only by `CoffeeBluetoothDevicesService`                                         |
+| `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                                          | none here; device events: see the brew form below                                                           |
+| `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                                           | none; navigates only                                                                                        |
+| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                                                | none; closes the alert only, the form keeps its values                                                      |
+| `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                                        | none; released by the popover's own buttons, not when it is destroyed                                       |
+| `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                                                    | moved with the brew form                                                                                    |
+| `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                                              | none here; as `resume`                                                                                      |
+| `setTimeout` 5 s (`AppComponent.initialDataTrackings`)                                        | sends counts to analytics                                                                                         | none                                                                                                        |
+| `LLM` `textFromAi`, `aiFinished`, time limit (`sendLLMPrompt`)                                | resolve the returned promise                                                                                      | none; the callers set the spinner message (queue below) and open the bean form                              |
+| `App` `pause`, `appStateChange` (`AutomaticBackupService`, `WidgetSnapshotService`, `UILog`)  | write a waiting backup, widget snapshot or log file                                                               | none                                                                                                        |
+| `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                                                    | none                                                                                                        |
+| `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                                                 | signal `dark`                                                                                               |
+| `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
+| `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                                              | signals `cannotRead`, `noCode`; the page closes                                                             |
+| `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners                      | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`                                  |
+| `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                                              | signal `camera`                                                                                             |
+| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | loading popover: signal (`shownMessage`); brew filter and brew form: plain fields, moved with the brew form |
+
+The five popovers with an empty back handler are data corruption found, analytics,
+please activate analytics, QR code scanner and welcome.
+
+`EventQueueService` stays an event bus: a signal keeps only the last value, so two
+events in one task, as two storage changes, would arrive as one.
+
+Plain fields that change without notifying Angular are reported by an exhaustive, periodic
+`checkNoChanges` in the development build (`CHECK_NO_CHANGES` in
+`src/environments/environment.ts`, never in production) as NG0100 in the console. See
+DEVELOPING.md, "Finding values that change without a signal".
 
 Since Angular 22, `OnPush` is the default. The update migration set
 `ChangeDetectionStrategy.Eager` (the former default) on every component that had no
 strategy, so their behaviour did not change. ESLint reports `Eager` as an error
 (`@angular-eslint/prefer-on-push-component-change-detection`); the existing components are
 recorded in `eslint-suppressions.json`, so only new components fail.
+`pnpm -s count:eager` prints how many `Eager` components are left.
 
 Angular 22 also changed optional chaining in templates: `a?.b` now yields `undefined`
 instead of `null` when `a` is missing. The update migration wrapped the existing
@@ -1131,21 +1467,41 @@ conditions). With default change detection they run on every cycle. The
 `src/pipes/bean/beanFunction.ts`) were introduced to move some of these calls
 into pure pipes.
 
-### ag-virtual-scroll
+### Virtual lists
 
-Long lists (brews, beans, preparations, grinders, water, green beans, graphs,
-barista mode brews and several selection modals, 16 templates) use the
-third-party `ag-virtual-scroll` (`~1.20.2`, `package.json`). It renders only the
-visible rows, so list tests must scroll to reach entries, and its behaviour with
-dynamic row heights (larger text, tablets) has to be checked when a list
-changes. It updates its rows on scroll events of its own, which do not reach
-an `OnPush` parent: such a parent takes the rows from `(onItemsRender)` into a
-signal, as the bean list does.
+Long lists render only the rows near the screen. Every list (beans, brews,
+the profile lists, barista mode brews and the lists in dialogs: bean chooser,
+bean lists of a group and of frozen beans, brews of an entry, reference graph
+chooser, shot imports) uses the building block `app-virtual-list`
+(`src/components/virtual-list/`) on `@tanstack/angular-virtual`: the nearest
+`ion-content` scrolls (in a dialog the dialog's), every row is measured by a
+`ResizeObserver` (photos, flow graphs drawn later, opened groups, larger text,
+the customizing) and its height is kept per key (`itemKey`) while the items
+are rebuilt, so a reload leaves the list where it is. Content marked
+`virtualListHead` (segments, search) stays at the top; a list on a page with
+a floating add button ends with room for it (`clearOfAddButton`, on by
+default). `scrollToKey`, `scrollToTop` and `anchor()`/`restore()` (pure
+functions in `virtual-list-anchor.ts`) move it; `scrollToKey` leaves a row
+that is shown and brings one cut off clear of the head and the add button. A
+changed `estimateSize` keeps the measured heights (each segment its own);
+`measure()` forgets them when all rows change height, as on collapsing.
+`endReached` reports that the last row is rendered, for lists that load in
+pages (Meticulous shot import). The rows form a list for screen readers
+(`role="list"`, each row `listitem` with `aria-setsize`/`aria-posinset` of all
+items). The host is marked `data-virtual-list` for the tests
+(`e2e/support/virtual-list.ts`).
+
+Bean and brew list keep each segment's place in memory and bring the card of
+an action, edit or new entry on the screen; search, filter, sort and
+collapsing start from the top. The other lists start from the top on a
+segment change, a search or a sort.
 
 ## 6. Target picture for new code
 
-New code, and legacy code that is being rebuilt, follows these rules. Existing
-code is not changed only to satisfy them.
+New code, and legacy code that is being rebuilt, follows these rules and the
+[relaunch rules](../DEVELOPING.md#relaunch-rules). Existing code is not changed
+only to satisfy them, except as preparation for a redesigned screen, in a change
+of its own.
 
 - **Domain logic in plain TypeScript.** Calculations, filtering, sorting and
   data access live in services or repositories without Ionic imports, so they
@@ -1171,12 +1527,57 @@ example that already uses OnPush, signal inputs and `computed()`;
 `src/brew-session/rules/brewFieldLayout.ts` is an example of domain logic in
 plain TypeScript that two views share.
 
+### Layers
+
+Imports point down only (rule R4 in [DEVELOPING.md](../DEVELOPING.md#relaunch-rules)):
+
+```
+page, screen, building block    src/app/<feature>/, src/components/ui/
+        │
+commands, runners, helpers      src/stores/<feature>/*-commands.ts
+        │
+store                           src/stores/<feature>/*.store.ts
+        │
+storage                         StorageClass, UI*Storage, UIStorage, src/services/ports/
+        │
+rules, data classes, interfaces src/stores/**/*-rules.ts, src/classes/, src/interfaces/
+```
+
+- A page reads stores and writes through commands; a building block gets its
+  data through `input()` and injects nothing but the `TranslatePipe`.
+- Rules, data classes and interfaces import no service, no store and no UI;
+  what they need comes in as a parameter.
+- Storage knows no store, no helper and no UI; errors go up as a result or a
+  signal.
+- Commands, runners and helpers import no screen class; the page or the overlay
+  helper opens screens.
+  Example: `BrewActionRunner` (`src/stores/brews/brew-action-runner.ts`) runs
+  the actions of the brew card; the card opens the menu and the share screen.
+- Data changes reach the UI through store signals, not through
+  `EventQueueService` or `attachOnEvent` (rule R3).
+
+Legacy code breaks these rules in known places: data classes fetch services
+with `getInstance()`, the `ui*Helper.ts` services import the screens that
+inject them, and `UIAlert` reaches storage back through its popovers. The
+legacy areas are described in [section 5](#5-known-legacy-areas).
+
+### Names and places
+
+- New files are kebab-case, without a `ui` prefix and without a `Helper`
+  suffix. New private members are marked `private` and have no `__` prefix.
+- Stored field names (`bean_uuid`) are never renamed, and neither are the
+  existing lookup methods.
+- Screens live in `src/app/<feature>/`; store, rules and commands in
+  `src/stores/<feature>/`; building blocks in `src/components/ui/`. Existing
+  rules files stay where they are until the file moves for another reason.
+- Unit tests in redesigned folders live in `__tests__/` only.
+
 ## 7. Testing rules
 
 | Area                                                      | Rule                                                                                         |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | New code                                                  | At least 80 % of each file's statements and lines covered by unit tests (Karma/Jasmine).     |
-| New screens                                               | Every user flow covered by Playwright, including an axe scan, dark mode and 200 % text size. |
+| New screens                                               | States as TestBed tests; per area one Playwright journey with axe, dark mode and 200 % text. |
 | Legacy code                                               | Characterisation tests only where code is rebuilt; they pin the current behaviour first.     |
 | Foundation (storage, migrations, backup/import, settings) | Every change comes with tests, regardless of size.                                           |
 | Performance                                               | Within the budgets below.                                                                    |
@@ -1196,34 +1597,32 @@ check against the synthetic test data.
 Browser test conventions (fixtures, native boundary, axe baseline) are described
 in `DEVELOPING.md`.
 
-### Coverage of new code
+### Coverage
 
-New code is listed in `NEW_CODE` at the top of `src/karma.conf.js`, as globs
-relative to the repository root. `pnpm test:coverage` runs the unit tests with
-coverage (CI runs it instead of `pnpm test`) and fails when a TypeScript file
-matched by the list
+`pnpm test:coverage` runs the unit tests with coverage (CI runs it instead of
+`pnpm test`) and fails when a TypeScript file under `src/`
 
 - has less than 80 % of its statements or of its lines covered, or
 - is not loaded by any unit test.
 
-Every file has to reach the threshold on its own. Spec files, helpers in
-`__tests__` folders and files without code of their own (only types,
-re-exports or an `export default` value without functions) are not checked,
-whether a test loads them or not. Legacy code has no threshold; the overall figure in
-the summary includes it. The HTML report lands in `coverage/`, which is not
-committed.
+Every file has to reach the threshold on its own; a new file needs no entry
+anywhere. Spec files, helpers in `__tests__` folders and files without code of
+their own (only types, re-exports or an `export default` value without
+functions) are not checked, whether a test loads them or not. The HTML report
+lands in `coverage/`, which is not committed.
 
-Every new code structure **must** be added to the list in the commit that
-creates it:
+Old code below the threshold is frozen in `tools/coverage-old-code.json`. The
+list only shrinks:
 
-- a new folder: its glob, e.g. `'src/services/<feature>/**'`;
-- a new file in a folder that is not listed: its path, e.g.
-  `'src/services/theme/theme-plugins.ts'`.
+- an entry that reaches 80 % or no longer exists fails the run until it is
+  removed;
+- `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
+  list where the branch left it.
 
-An entry that matches no file fails the run as well, so a renamed or removed
-folder cannot drop out of the check unnoticed. Only code under `src/` can be
-listed: the test build instruments nothing else, so the test tooling in `e2e/`
-and `tools/` is outside this rule.
+`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review
+the diff, it may only remove lines. Only code under `src/` is checked: the test
+build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
+outside this rule.
 
 ### Performance budgets
 
@@ -1232,7 +1631,7 @@ has about 7,000 brews and 600 beans, so the data sets have 7,000 brews and
 15,000 as headroom, each with 1,000 beans (generated by
 `e2e/support/synthetic-data.ts` as the data of an installation whose
 migrations have all run, change info included). `pnpm e2e:perf` checks app start, the brew
-list (open and scroll to the end), search, the bean list, statistics, export and
+list (open and scroll 300 screens), search, the bean list, statistics, export and
 import in an emulated Pixel 2 XL with 4x CPU throttling against
 `e2e/perf/budgets.ts`. How to run it and how to measure the same flows on the
 device is described in `DEVELOPING.md`. Opening the brew form is not covered

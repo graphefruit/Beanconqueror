@@ -1,0 +1,42 @@
+import { WATER_TYPES } from '../../enums/water/waterTypes';
+import { IWater } from '../../interfaces/water/iWater';
+import { ListSegment } from '../core/archive-list';
+import { archiveLists } from '../core/archive-rules';
+import { TypePicture } from '../core/list-picture';
+import { DeepReadonly } from '../core/read-only';
+
+/** Rules about waters for new code, as pure functions of store data. */
+
+type WaterFields<K extends keyof IWater> = Pick<DeepReadonly<IWater>, K>;
+
+/**
+ * The current and the archived waters, each by name in the order of the
+ * language, for the water page and the water chooser. The chooser used to
+ * show the shared legacy list, which the water page sorted in place. Unlike
+ * the grinders, a water counts as archived whenever `finished` is truthy, as
+ * the page has always done.
+ */
+export function waterLists<W extends WaterFields<'name' | 'finished'>>(
+  waters: readonly W[],
+): Record<ListSegment, W[]> {
+  return archiveLists(waters, (water) => !!water.finished);
+}
+
+/**
+ * The picture of a profile on its tile, over the drawing of water: its
+ * packing, made small for lists (V4 K3: 96 px); custom water has none and
+ * shows the drawing alone.
+ */
+export function waterPicture(type: WATER_TYPES | undefined): TypePicture {
+  const icon = 'beanconqueror-water';
+  const profile = Object.values(WATER_TYPES).find(
+    (known) => known === type && known !== WATER_TYPES.CUSTOM_WATER,
+  );
+  if (!profile) {
+    return { icon };
+  }
+  return {
+    icon,
+    image: `assets/img/water-presets/${profile.toLowerCase().replaceAll('_', '-')}.png`,
+  };
+}

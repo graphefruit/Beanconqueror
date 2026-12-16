@@ -7,7 +7,9 @@ import {
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../enums/brews/brewDisplayImageType';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { BREW_VIEW_ENUM } from '../../enums/settings/brewView';
+import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { STARTUP_VIEW_ENUM } from '../../enums/settings/startupView';
+import { THEME_MODE_ENUM } from '../../enums/settings/themeMode';
 import { VISUALIZER_SERVER_ENUM } from '../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { IBeanPageFilter } from '../bean/iBeanPageFilter';
@@ -17,9 +19,16 @@ import { IBrewPageFilter } from '../brew/iBrewPageFilter';
 import { IBrewPageSort } from '../brew/iBrewPageSort';
 import { IConfig } from '../objectConfig/iObjectConfig';
 import { IBeanParameter } from '../parameter/iBeanParameter';
-import { IBrewParameter } from '../parameter/iBrewParameter';
+import {
+  IBrewParameter,
+  IListViewBrewParameter,
+} from '../parameter/iBrewParameter';
+import { ICardView } from '../parameter/iCardView';
 import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
+import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
+import { IKnownBluetoothDevice } from './iKnownBluetoothDevice';
+import { IScaleSetup } from './iScaleSetup';
 import { IStatisticsSettings } from './iStatisticsSettings';
 import { IUserProfile } from './iUserProfile';
 
@@ -47,6 +56,8 @@ export interface ISettings {
   brew_view: BREW_VIEW_ENUM;
   startup_view: STARTUP_VIEW_ENUM;
   date_format: string;
+  theme_mode: THEME_MODE_ENUM;
+  reduce_motion: boolean;
   statistics: IStatisticsSettings;
   user: IUserProfile;
 
@@ -54,11 +65,15 @@ export interface ISettings {
   manage_parameters: IBrewParameter;
   default_last_coffee_parameters: IBrewParameter;
   repeat_coffee_parameters: IBrewParameter;
-  visible_list_view_parameters: IBrewParameter;
+  visible_list_view_parameters: IListViewBrewParameter;
+  /** The views of the brew card of the template; missing as delivered. */
+  card_view?: ICardView<keyof IListViewBrewParameter>;
   brew_order: IOrderBrewParameter;
 
   bean_manage_parameters: IBeanParameter;
   bean_visible_list_view_parameters: IBeanParameter;
+  /** The views of the bean card; missing as delivered. */
+  bean_card_view?: ICardView<keyof IBeanParameter>;
   matomo_analytics: boolean;
   matomo_analytics_id: string;
   matomo_analytics_last_question: number;
@@ -82,6 +97,11 @@ export interface ISettings {
   show_archived_preparations: boolean;
   show_archived_green_beans: boolean;
   show_archived_waters: boolean;
+  /** The sort of the vessel list, which the vessel chooser follows. */
+  vessel_list_order: {
+    sort: 'name' | 'lastUsed' | 'brews' | 'own';
+    reversed: boolean;
+  };
   show_archived_graphs: boolean;
 
   freeze_coffee_beans: boolean;
@@ -121,6 +141,11 @@ export interface ISettings {
     OPEN: IBeanPageSort;
     ARCHIVED: IBeanPageSort;
     FROZEN: IBeanPageSort;
+  };
+
+  preparation_sort: {
+    OPEN: IPreparationPageSort;
+    ARCHIVED: IPreparationPageSort;
   };
 
   brew_sort: {
@@ -193,13 +218,11 @@ export interface ISettings {
   welcome_page_showed: boolean;
 
   wake_lock: boolean;
-  security_check_when_going_back: boolean;
 
   config: IConfig;
 
   scale_id: string;
   scale_type: ScaleType;
-  scale_log: boolean;
   bluetooth_scale_stay_connected: boolean;
   bluetooth_scale_tare_on_brew: boolean;
   bluetooth_scale_tare_on_start_timer: boolean;
@@ -218,14 +241,11 @@ export interface ISettings {
   bluetooth_scale_first_drip_threshold: number;
   bluetooth_scale_espresso_just_one_cup: boolean;
   bluetooth_scale_acaia_connection_mode: string;
-  graph_threshold_frequency_update: boolean;
-  graph_threshold_frequency_interval: number;
 
   maximize_hide_value_cards_on_maximize_screen: boolean;
 
   pressure_id: string;
   pressure_type: PressureType;
-  pressure_log: boolean;
   pressure_threshold_active: boolean;
   pressure_threshold_bar: number;
   pressure_stay_connected: boolean;
@@ -234,7 +254,6 @@ export interface ISettings {
 
   temperature_id: string;
   temperature_type: TemperatureType;
-  temperature_log: boolean;
   temperature_threshold_active: boolean;
   temperature_threshold_temp: number;
   temperature_stay_connected: boolean;
@@ -242,7 +261,17 @@ export interface ISettings {
   refractometer_id: string;
   refractometer_type: RefractometerType;
   refractometer_stay_connected: boolean;
-  refractometer_log: boolean;
+  refractometer_test_type: TEST_TYPE_ENUM;
+  refractometer_auto_test: boolean;
+  refractometer_test_number: number;
+
+  /** Devices found and connected before; the ones in use are the *_id fields. */
+  known_bluetooth_devices: IKnownBluetoothDevice[];
+  /**
+   * The scales by what they are used for; missing in settings from before
+   * two scales, where the scale in use is the one for everything.
+   */
+  scale_setups?: IScaleSetup[];
 
   currency: string;
   brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;
@@ -266,8 +295,14 @@ export interface ISettings {
   show_backup_issues: boolean;
 
   text_to_speech_active: boolean;
+  text_to_speech_interval_rate: number;
   text_to_speech_rate: number;
   text_to_speech_pitch: number;
+  text_to_speech_weight: boolean;
+  text_to_speech_whole_grams: boolean;
+  text_to_speech_brew_time: boolean;
+  text_to_speech_brew_time_interval: number;
+  text_to_speech_brew_start_end: boolean;
 
   haptic_feedback_active: boolean;
   haptic_feedback_brew_started: boolean;
@@ -278,4 +313,6 @@ export interface ISettings {
   brew_timer_show_minutes: boolean;
 
   bluetooth_devices_show_connection_messages: boolean;
+  /** Whether the scales, sensors and machines write their log. */
+  bluetooth_log: boolean;
 }

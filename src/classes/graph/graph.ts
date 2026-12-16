@@ -1,5 +1,6 @@
 import { IGraph } from '../../interfaces/graph/iGraph';
 import { Config } from '../objectConfig/objectConfig';
+import { storedFields } from '../storedFields';
 
 export class Graph implements IGraph {
   public name: string;
@@ -17,7 +18,7 @@ export class Graph implements IGraph {
   }
 
   public initializeByObject(graphObj: IGraph): void {
-    Object.assign(this, graphObj);
+    Object.assign(this, storedFields(this, graphObj));
   }
   public getGraphPath() {
     const savingPath = 'graphs/' + this.config.uuid + '_flow_profile.json';

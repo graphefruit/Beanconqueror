@@ -1,0 +1,56 @@
+// The colours that change with light and dark mode. They are mixins with
+// plain values, not only values on :root, because the shared picture of a
+// brew is drawn in either mode, whichever the app shows
+// (brew-share.component.scss).
+
+$espresso-900: #211914;
+$espresso-1000: #2a211a;
+// Dark page: darker than the cards, so they stand off it and text on it gains
+// contrast (white 18.7:1, against 17.3:1 on espresso-900).
+$espresso-1100: #16110e;
+$cream-300: #e1d1bf;
+$cream-200: #ead9c4;
+$white: #ffffff;
+$text-secondary-light: #4a382c;
+$text-accent-light: #9e2d45;
+// #EA495B misses AA on dark cards (4.2:1); #FF7A88 reaches 6.3:1.
+$text-accent-dark: #ff7a88;
+// A warning that is no error on the dark page (amber).
+$warn-dark: #f2b866;
+
+@mixin light {
+  --bq-surface-page: #{$cream-200};
+  --bq-surface-card: #{$white};
+  --bq-text-primary: #{$espresso-900};
+  --bq-text-secondary: #{$text-secondary-light};
+  --bq-text-accent: #{$text-accent-light};
+}
+
+@mixin dark {
+  --bq-surface-page: #{$espresso-1100};
+  --bq-surface-card: #{$espresso-1000};
+  --bq-text-primary: #{$white};
+  --bq-text-secondary: #{$cream-300};
+  --bq-text-accent: #{$text-accent-dark};
+}
+
+// The roles of the drawings of methods, grinders and water (V4 2.12) on their sand
+// tile. The SVGs fill their areas with them (style="fill:var(--il-holz,…)").
+// A tile of a list keeps them in dark mode too (V5 T10): never a dark tile.
+// Metal deep and its shadow keep the outline of a grinder 3:1 off the sand.
+@mixin illustration-light {
+  --il-kachel: #f3e9dc;
+  --il-glas: #ffffff;
+  --il-metall-hell: #d9c8b6;
+  --il-metall-dunkel: #b5a08c;
+  --il-metall-tief: #8c7a6b;
+  --il-metall-schatten: #6b5a4c;
+  --il-holz: #b07a4f;
+  --il-holz-dunkel: #825634;
+  --il-akzent: var(--bq-action-primary);
+  --il-tinte: #211914;
+  --il-kante: #7a5f4a;
+  --il-wasser: #5b88a8;
+  --il-wasser-tief: #4a7390;
+  --il-wasser-hell: #c9dce8;
+}

@@ -1,6 +1,7 @@
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { Config } from '../objectConfig/objectConfig';
+import { storedFields } from '../storedFields';
 
 export class GreenBean implements IGreenBean {
   public name: string;
@@ -39,15 +40,6 @@ export class GreenBean implements IGreenBean {
     this.rating = 0;
   }
   public initializeByObject(beanObj: IGreenBean): void {
-    Object.assign(this, beanObj);
-  }
-
-  public beanAgeInDays(): number {
-    const today = Date.now();
-    let millisecondsSinceRoasting = today - Date.parse(this.date);
-    if (isNaN(millisecondsSinceRoasting)) {
-      millisecondsSinceRoasting = 0;
-    }
-    return Math.floor(millisecondsSinceRoasting / (1000 * 60 * 60 * 24));
+    Object.assign(this, storedFields(this, beanObj));
   }
 }

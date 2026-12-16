@@ -1,4 +1,5 @@
 export interface IFlavor {
-  predefined_flavors: {};
-  custom_flavors: Array<string>;
+  /** Whether an aroma of the aroma wheel is ticked, by the aroma's value. */
+  predefined_flavors: Record<string, boolean>;
+  custom_flavors: string[];
 }

@@ -1,0 +1,21 @@
+<app-section-title>{{ 'INFO_HELP.LOGS_RECORDING' | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item lines="none">
+    <ion-toggle id="logs.bluetooth" justify="space-between" [checked]="settings().bluetooth_log"
+      [helperText]="'SETTINGS_ROW.BLUETOOTH_LOG_HINT' | translate"
+      (ionChange)="devices.switchLog($event.detail.checked, editor)">{{ 'SETTINGS_ROW.BLUETOOTH_LOG' | translate }}</ion-toggle>
+  </ion-item>
+</ion-list>
+<app-section-title>{{ 'INFO_HELP.SECTION_SUPPORT' | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <div class="bq-block" role="listitem">
+    <ion-button class="bq-primary" color="accent" (click)="share()">
+      <ion-icon slot="start" name="share-outline" aria-hidden="true" />
+      {{ 'INFO_HELP.SHARE_LOGS' | translate }}
+    </ion-button>
+    <p class="bq-state">{{ 'INFO_HELP.SHARE_HINT' | translate }}</p>
+  </div>
+  <ion-item [rowLink]="viewLink" detail="true" lines="none">
+    <ion-label>{{ 'INFO_HELP.VIEW_LOGS' | translate }}</ion-label>
+  </ion-item>
+</ion-list>

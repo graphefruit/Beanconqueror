@@ -4,15 +4,20 @@ import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { BEANS } from './support/bean-data';
 import {
-  LIST_HEIGHT_ERROR,
+  beanCard,
+  beanCardHead,
+  dialogsClosed,
   showBeanSegment,
   startWithBeans,
 } from './support/beans';
+import { brewCardHead, brewCards } from './support/brew-list';
 import {
   headingOutline,
   headingsInButtons,
   outlineProblems,
 } from './support/headings';
+import { showScreen as show } from './support/navigation';
+import { preparationCards, preparationNames } from './support/preparations';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
@@ -27,66 +32,104 @@ import { startsWith, text, type Language } from './support/texts';
 /** The app's text for a key, in the language under test. */
 type Texts = (key: string, params?: Record<string, string>) => string;
 
-/** Every screen of the app that can be reached without a device. */
-const ROUTES = [
-  '/home/dashboard',
-  '/home/brews',
-  '/home/beans',
-  '/home/profile',
-  '/home/profile/preparations',
-  '/home/profile/mills',
-  '/home/profile/water',
-  '/home/profile/graph',
-  '/home/profile/sections',
-  '/home/profile/statistic',
-  '/home/profile/brew-parameter',
-  '/home/profile/brew-parameter/manage',
-  '/home/profile/brew-parameter/sort',
-  '/home/profile/brew-parameter/default',
-  '/home/profile/brew-parameter/listview',
-  '/home/profile/brew-parameter/repeat',
-  '/home/profile/bean-parameter',
-  '/home/profile/bean-parameter/manage',
-  '/home/profile/bean-parameter/listview',
-  '/home/profile/settings',
-  '/home/profile/info',
-  '/home/profile/info/contact',
-  '/home/profile/info/about',
-  '/home/profile/info/credits',
-  '/home/profile/info/thanks',
-  '/home/profile/info/logs',
-  '/home/profile/info/licences',
-  '/home/profile/info/privacy',
-  '/home/profile/info/terms',
-  '/home/profile/info/impressum',
-  '/home/profile/info/cookie',
-  '/roasting-section/dashboard',
-  '/roasting-section/roasting-machine',
-  '/helper/brew-ratio',
-  '/helper/water-hardness',
-  '/baristamode/barista',
-  '/baristamode/brews',
-  '/baristamode/statistics',
+/**
+ * Every screen of the app that can be reached without a device, in parts: one walk through all
+ * 36 screens took 85 s, more than a shard could balance.
+ */
+const SCREENS: {
+  part: string;
+  routes: string[];
+  prepare?: (page: Page, t: Texts) => Promise<void>;
+}[] = [
+  {
+    part: 'Home and the lists',
+    // The walk starts on Home: showing it again would wait for a screen change.
+    routes: [
+      '/home/brews',
+      '/home/dashboard',
+      '/home/beans',
+      '/home/profile',
+      '/home/profile/preparations',
+      '/home/profile/mills',
+      '/home/profile/water',
+      '/home/profile/graph',
+      '/home/profile/statistic',
+      '/home/profile/statistic/beans',
+      '/home/profile/statistic/beans/customize',
+    ],
+  },
+  {
+    part: 'the fields',
+    routes: [
+      '/home/profile/fields',
+      '/home/profile/fields/template',
+      '/home/profile/fields/beans/form',
+      '/home/profile/fields/beans/card',
+    ],
+  },
+  {
+    part: 'the settings',
+    routes: [
+      '/home/profile/settings/geraete',
+      '/home/profile/settings/bruehen',
+      '/home/profile/settings/bohnen',
+      '/home/profile/settings/daten',
+      '/home/profile/settings/allgemein',
+      '/home/profile/settings/darstellung',
+      '/home/profile/settings/datenschutz',
+      '/home/profile/settings/info',
+    ],
+  },
+  {
+    part: 'the information',
+    routes: [
+      '/home/profile/info/contact',
+      '/home/profile/info/about',
+      '/home/profile/info/logs',
+      '/home/profile/info/logs/view',
+      '/home/profile/info/licences',
+      '/home/profile/info/privacy',
+      '/home/profile/info/terms',
+      '/home/profile/info/impressum',
+      '/home/profile/info/cookie',
+    ],
+  },
+  {
+    part: 'roasting, the helpers and the barista mode',
+    routes: [
+      '/roasting-section/dashboard',
+      '/roasting-section/roasting-machine',
+      '/helper',
+      '/helper/brew-ratio',
+      '/helper/water-hardness',
+      '/baristamode/barista',
+      '/baristamode/brews',
+      '/baristamode/statistics',
+    ],
+    // Lists without entries in the data set get one through their form.
+    prepare: async (page, t) => {
+      await show(page, '/roasting-section/dashboard');
+      await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
+      await addNamed(page, t, 'Kenya AA');
+      await show(page, '/roasting-section/roasting-machine');
+      await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
+      await addNamed(page, t, 'Kaffeeröster 1');
+    },
+  },
 ];
 
-/** The card components of the lists; a card in a bean group is level 3. */
+/**
+ * The card components of the lists. The redesigned cards (beans, brews,
+ * grinders, methods, waters) are one button each, without heading.
+ */
 const LIST_CARDS: Record<string, string> = {
-  '/home/brews': 'brew-information',
-  '/home/beans': 'bean-information:not(bean-information bean-information)',
-  '/home/profile/preparations': 'preparation-information-card',
-  '/home/profile/mills': 'mill-information-card',
-  '/home/profile/water': 'water-information-card',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
   '/roasting-section/dashboard': 'green-bean-information',
   '/roasting-section/roasting-machine': 'roasting-machine-information-card',
 };
 
-async function start(
-  page: Page,
-  language: Language,
-  { welcome = false } = {},
-): Promise<void> {
+async function start(page: Page, language: Language): Promise<void> {
   const data = generateDataSet({
     brews: 20,
     beans: 6,
@@ -94,7 +137,7 @@ async function start(
     endDate: new Date('2026-11-01T18:00:00Z'),
   });
   data.SETTINGS[0].language = language;
-  data.SETTINGS[0].welcome_page_showed = !welcome;
+  data.SETTINGS[0].welcome_page_showed = true;
   // The data set has no graphs; the list of graphs needs some.
   const graphs = ['Blooming', 'Turbo'].map((name, index) => ({
     name,
@@ -106,36 +149,11 @@ async function start(
   await seedDatabase(page, { ...data, GRAPH: graphs });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', language);
-  if (!welcome) {
-    // The start-up navigation to Home would undo an earlier one.
-    await expect(page).toHaveURL(/\/home\/dashboard$/);
-    await expect(
-      page.getByRole('heading', { level: 1, name: text(language, 'OVERVIEW') }),
-    ).toBeVisible();
-  }
-}
-
-/** Shows a screen the way the router does, without a reload. */
-async function show(page: Page, route: string): Promise<void> {
-  const shown = page.locator('[data-e2e-shown]');
-  await page
-    .getByRole('heading', { level: 1 })
-    .evaluateAll((headings) =>
-      headings
-        .filter((heading) => heading.checkVisibility())
-        .forEach((heading) => heading.setAttribute('data-e2e-shown', '')),
-    );
-  await page.evaluate((path) => {
-    history.pushState({}, '', path);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }, route);
-  await expect(page).toHaveURL(new RegExp(`${route}$`));
-  // The URL changes at once, the screen only after the router and the
-  // transition; until then the checks would see the screen before.
-  await expect(shown.filter({ visible: true })).toHaveCount(0);
-  await shown.evaluateAll((headings) =>
-    headings.forEach((heading) => heading.removeAttribute('data-e2e-shown')),
-  );
+  // The start-up navigation to Home would undo an earlier one.
+  await expect(page).toHaveURL(/\/home\/dashboard$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: text(language, 'OVERVIEW') }),
+  ).toBeVisible();
 }
 
 async function expectOutline(page: Page, view: string): Promise<void> {
@@ -168,111 +186,63 @@ async function addBy(page: Page, buttonName: string): Promise<void> {
     .click();
 }
 
-// The barista mode keeps the screen on; the browser refuses that without a tap.
-test.use({ allowedConsoleErrors: [/Wake Lock permission request denied/] });
-
 for (const language of ['en', 'de'] as const) {
   test.describe(language, () => {
     const t: Texts = (key, params) => text(language, key, params);
 
-    test('every screen has its title as the one level-1 heading', async ({
+    for (const { part, routes, prepare } of SCREENS) {
+      test(`every screen of ${part} has its title as the one level-1 heading`, async ({
+        page,
+      }) => {
+        // Every screen shown by popstate stays in Ionic's stack (since Ionic
+        // 9.0.13), so the later checks walk a larger page.
+        test.setTimeout(90_000);
+        await start(page, language);
+        await prepare?.(page, t);
+
+        for (const route of routes) {
+          await show(page, route);
+          await expectOutline(page, route);
+          const card = LIST_CARDS[route];
+          if (card) {
+            const cards = visible(page.locator(card));
+            await expect(cards.first()).toBeVisible();
+            // The virtual scroll may recycle a card while the loop runs.
+            await expect(async () => {
+              for (const each of await cards.all()) {
+                await expect(
+                  each.getByRole('heading', { level: 2 }),
+                  `each card on ${route} has its title as the one level-2 heading`,
+                ).toHaveCount(1, { timeout: 1000 });
+              }
+            }).toPass();
+          }
+        }
+      });
+    }
+
+    test('the detail page of a preparation method has its title as the one level-1 heading', async ({
       page,
     }) => {
-      test.slow();
       await start(page, language);
-      // Lists without entries in the data set get one through their form.
-      await show(page, '/roasting-section/dashboard');
-      await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
-      await addNamed(page, t, 'Kenya AA');
-      await show(page, '/roasting-section/roasting-machine');
-      await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
-      await addNamed(page, t, 'Kaffeeröster 1');
-
-      for (const route of ROUTES) {
-        await show(page, route);
-        await expectOutline(page, route);
-        const card = LIST_CARDS[route];
-        if (card) {
-          const cards = visible(page.locator(card));
-          await expect(cards.first()).toBeVisible();
-          // The virtual scroll may recycle a card while the loop runs.
-          await expect(async () => {
-            for (const each of await cards.all()) {
-              await expect(
-                each.getByRole('heading', { level: 2 }),
-                `each card on ${route} has its title as the one level-2 heading`,
-              ).toHaveCount(1, { timeout: 1000 });
-            }
-          }).toPass();
-        }
-      }
-    });
-
-    test('figures on Home are no headings', async ({ page }) => {
-      await start(page, language);
-      const main = page.locator('dashboard').getByRole('main');
+      await show(page, '/home/profile/preparations');
+      // The first card opens; "Details" in its sheet "More actions" shows the
+      // method on a page of its own.
+      const card = preparationCards(page).first();
+      await expect(card).toBeVisible();
+      const [name] = await preparationNames(page);
+      await card.getByRole('button').first().click();
+      await addBy(page, t('A11Y.OPTIONS_FOR', { name }));
+      await page
+        .getByRole('menuitem', { name: t('DETAIL'), exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
+      // The sheet slides out after its action started.
+      await dialogsClosed(page);
       await expect(
-        main.getByRole('heading', {
-          level: 2,
-          name: t('PAGE_HOME_LAST_BREWS'),
-        }),
+        page.getByRole('heading', { level: 1, name, exact: true }),
       ).toBeVisible();
-      await expect(
-        main.getByRole('heading', {
-          name: t('PAGE_HOME_TOTAL_BREWS'),
-          exact: true,
-        }),
-      ).toHaveCount(0);
-      // The last brews are the cards below "Last brews".
-      await expect(main.getByRole('heading', { level: 3 })).not.toHaveCount(0);
-    });
-
-    // The sentence on top of the card that explains the parameter pages is
-    // a description, not a title; the tiles are buttons named by their title.
-    const PARAMETER_PAGES = [
-      {
-        route: '/home/profile/brew-parameter',
-        screen: 'brew-parameter',
-        description: [
-          'BREW_PARAMETER_CUSTOMIZE_TITLE',
-          'BREW_PARAMETER_CUSTOMIZE_DESCRIPTION',
-        ],
-        tiles: [
-          'NAV_MANAGE_PARAMETERS',
-          'NAV_SORT_PARAMETERS',
-          'NAV_DEFAULT_PARAMETERS',
-          'NAV_REPEAT_PARAMETERS',
-          'NAV_LIST_VIEW_CUSTOM_PARAMETERS',
-        ],
-      },
-      {
-        route: '/home/profile/bean-parameter',
-        screen: 'app-bean-parameter',
-        description: [
-          'BEAN_PARAMETER_CUSTOMIZE_TITLE',
-          'BEAN_PARAMETER_CUSTOMIZE_DESCRIPTION',
-        ],
-        tiles: ['NAV_MANAGE_PARAMETERS', 'NAV_LIST_VIEW_CUSTOM_PARAMETERS'],
-      },
-    ];
-
-    test('the parameter pages describe their tiles without headings', async ({
-      page,
-    }) => {
-      await start(page, language);
-      for (const { route, screen, description, tiles } of PARAMETER_PAGES) {
-        await show(page, route);
-        const main = page.locator(screen).getByRole('main');
-        for (const key of description) {
-          await expect(main.getByText(t(key), { exact: true })).toBeVisible();
-        }
-        await expect(main.getByRole('heading')).toHaveCount(0);
-        for (const key of tiles) {
-          await expect(
-            main.getByRole('button', { name: t(key), exact: true }),
-          ).toBeVisible();
-        }
-      }
+      await expectOutline(page, 'the preparation method detail page');
     });
 
     const dialogs: {
@@ -289,12 +259,20 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'bean details',
         route: '/home/beans',
-        open: (page, t) =>
-          details(
+        open: async (page, t) => {
+          // "…" is at the end of an opened card.
+          await visible(page.getByRole('listitem'))
+            .first()
+            .getByRole('button')
+            .first()
+            .click();
+          await details(
             page,
             startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
             t('DETAIL'),
-          ),
+          );
+        },
+        sections: ['BEAN_SORT_MORE_INFORMATION'],
       },
       {
         name: 'add brew',
@@ -304,73 +282,60 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'brew details',
         route: '/home/brews',
-        open: (page, t) =>
-          details(
+        open: async (page, t) => {
+          // "…" is at the end of an opened card (V5 T1).
+          await brewCardHead(brewCards(page).first()).click();
+          await details(
             page,
-            startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
-            t('POPOVER_BREWS_OPTION_DETAIL'),
+            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
+            t('DETAIL'),
+          );
+        },
+      },
+      {
+        // The sheets "Sort beans" and "Filter beans" are left to the bean
+        // chooser of a brew.
+        name: 'sort and filter beans',
+        route: '/home/beans',
+        open: async (page, t) => {
+          await visible(
+            page.getByRole('button', {
+              name: startsWith(t('LIST_FILTER_TITLE')),
+            }),
+          )
+            .first()
+            .click();
+        },
+      },
+      {
+        name: 'sort and filter brews',
+        route: '/home/brews',
+        open: (page, t) =>
+          addBy(
+            page,
+            t('LIST_FILTER_SAY', { order: t('BREW_LIST_ORDER_NEWEST') }),
           ),
       },
       {
-        name: 'sort beans',
-        route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.SORT_BEANS')),
-        sections: ['SORT_ORDER', 'SORT_AFTER', 'EXTEND_SORT_AFTER'],
-      },
-      {
-        name: 'sort brews',
-        route: '/home/brews',
-        open: (page, t) => addBy(page, t('A11Y.SORT_BREWS')),
-      },
-      {
-        name: 'filter beans',
-        route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.FILTER_BEANS')),
-      },
-      {
-        name: 'filter brews',
-        route: '/home/brews',
-        open: (page, t) => addBy(page, t('A11Y.FILTER_BREWS')),
-      },
-      {
-        name: 'add preparation method',
+        name: 'add preparation',
         route: '/home/profile/preparations',
         open: (page, t) => addBy(page, t('ADD_PREPARATION')),
       },
       {
-        name: 'preparation method details',
+        name: 'sort and filter preparation methods',
         route: '/home/profile/preparations',
         open: (page, t) =>
-          details(
+          addBy(
             page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
+            t('LIST_FILTER_SAY', {
+              order: t('PREPARATION_LIST_ORDER_RECENT'),
+            }),
           ),
       },
       {
-        name: 'sort preparation methods',
-        route: '/home/profile/preparations',
-        open: (page, t) => addBy(page, t('A11Y.SORT_PREPARATIONS')),
-      },
-      {
-        name: 'grinder details',
-        route: '/home/profile/mills',
-        open: (page, t) =>
-          details(
-            page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
-          ),
-      },
-      {
-        name: 'water details',
+        name: 'add water',
         route: '/home/profile/water',
-        open: (page, t) =>
-          details(
-            page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
-          ),
+        open: (page, t) => addBy(page, t('ADD_WATER')),
       },
       {
         name: 'grinder choice in the brew form',
@@ -406,16 +371,6 @@ for (const language of ['en', 'de'] as const) {
         }
       });
     }
-
-    test('the welcome dialog has the title of its step as the one level-1 heading', async ({
-      page,
-    }) => {
-      await start(page, language, { welcome: true });
-      await expect(
-        page.getByRole('heading', { level: 1, name: t('WELCOME_PAGE_TITLE') }),
-      ).toBeVisible();
-      await expectOutline(page, 'welcome');
-    });
   });
 }
 
@@ -427,7 +382,7 @@ async function details(
   await visible(page.getByRole('button', { name: options }))
     .first()
     .click();
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 async function addNamed(
@@ -443,23 +398,20 @@ async function addNamed(
 }
 
 test.describe('bean groups', () => {
-  test.use({ allowedConsoleErrors: [LIST_HEIGHT_ERROR] });
-
-  test('the beans of a group are level-3 headings below the group card', async ({
+  test('the card of a frozen bag opens its portions without adding headings', async ({
     page,
   }) => {
     await startWithBeans(page);
     await showBeanSegment(page, 'Frozen');
-    await visible(page.getByRole('button', { name: /^Beans in the group / }))
-      .first()
-      .click();
+    const bag = beanCard(page, BEANS.portion).first();
+    await beanCardHead(page, BEANS.portion).click();
 
-    const group = visible(
-      page.locator('bean-information:not(bean-information bean-information)'),
-    ).filter({ has: page.locator('bean-information') });
-    await expect(
-      group.getByRole('heading', { level: 3, name: new RegExp(BEANS.portion) }),
-    ).not.toHaveCount(0);
-    await expectOutline(page, 'frozen beans with an open group');
+    await expect(beanCardHead(page, BEANS.portion)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(bag.getByRole('list')).toBeVisible();
+    await expect(bag.getByRole('heading')).toHaveCount(0);
+    await expectOutline(page, 'frozen beans with an open bag');
   });
 });

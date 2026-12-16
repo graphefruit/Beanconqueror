@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
+  input,
   OnInit,
+  signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 
 import {
   IonButton,
@@ -30,10 +32,9 @@ import {
   trashOutline,
 } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { Graph } from '../../../../classes/graph/graph';
 import { GraphDisplayCardComponent } from '../../../../components/graph-display-card/graph-display-card.component';
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
@@ -43,15 +44,19 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../../services/uiGraphHelper';
-import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
-import { UIHelper } from '../../../../services/uiHelper';
 import { UIToast } from '../../../../services/uiToast';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import {
+  GraphCommands,
+  graphSavedOrReported,
+} from '../../../../stores/graphs/graph-commands';
+import { toLegacyGraph } from '../../../../stores/graphs/graph.store';
 
 @Component({
   selector: 'app-graph-edit',
   templateUrl: './graph-edit.component.html',
   styleUrls: ['./graph-edit.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     GraphDisplayCardComponent,
@@ -74,27 +79,33 @@ import { UIToast } from '../../../../services/uiToast';
 })
 export class GraphEditComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiGraphStorage = inject(UIGraphStorage);
-  private readonly uiHelper = inject(UIHelper);
+  private readonly graphCommands = inject(GraphCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly platform = inject(Platform);
   private readonly uiGraphHelper = inject(UIGraphHelper);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
-  private readonly translate = inject(TranslateService);
 
   public static COMPONENT_ID = 'graph-edit';
-  public data: Graph = new Graph();
+  public readonly graph = input.required<DeepReadonly<IGraph>>();
+  public readonly graphName = signal('');
+  public readonly graphNote = signal('');
+  public readonly flowData = signal<BrewFlow | undefined>(undefined);
+  public readonly saveDisabled = computed(
+    () => !this.graphName() || this.flowData() === undefined,
+  );
 
-  public flowData: BrewFlow = undefined;
-
-  private flowDataHasBeenChanged: boolean = false;
-
-  @Input() private graph: IGraph;
+  private flowDataHasBeenChanged = false;
 
   constructor() {
     addIcons({ cloudUploadOutline, informationCircleOutline, trashOutline });
+  }
+
+  public ngOnInit(): void {
+    this.graphName.set(this.graph().name);
+    this.graphNote.set(this.graph().note);
+    void this.readFlowProfile();
   }
 
   public ionViewWillEnter(): void {
@@ -102,39 +113,27 @@ export class GraphEditComponent implements OnInit {
       GRAPH_TRACKING.TITLE,
       GRAPH_TRACKING.ACTIONS.EDIT,
     );
-    this.data = this.uiHelper.copyData(this.graph);
-    this.readFlowProfile();
   }
 
-  public async editGraph(form) {
+  public async editGraph(form: NgForm): Promise<void> {
     if (form.valid) {
       await this.__editGraph();
     }
   }
 
-  public saveDisabled(): boolean {
+  public async __editGraph(): Promise<void> {
+    const graph = toLegacyGraph(this.graph());
+    graph.name = this.graphName();
+    graph.note = this.graphNote();
+    // Only a profile the user replaced is written anew.
+    const flow = this.flowDataHasBeenChanged ? this.flowData() : undefined;
     if (
-      this.data.name === undefined ||
-      this.data.name === '' ||
-      this.flowData === undefined
+      !(await graphSavedOrReported(this.uiAlert, () =>
+        this.graphCommands.edit(graph, flow),
+      ))
     ) {
-      return true;
+      return;
     }
-    return false;
-  }
-
-  public async __editGraph() {
-    if (this.flowDataHasBeenChanged === true) {
-      // Resave the new flow because a user has updated to a new one.
-      try {
-        const flowPath: string = await this.uiGraphHelper.saveGraph(
-          this.data.config.uuid,
-          this.flowData,
-        );
-        this.data.flow_profile = flowPath;
-      } catch (ex) {}
-    }
-    await this.uiGraphStorage.update(this.data);
     this.uiToast.showInfoToast('TOAST_GRAPH_EDITED_SUCCESSFULLY');
     this.uiAnalytics.trackEvent(
       GRAPH_TRACKING.TITLE,
@@ -142,71 +141,48 @@ export class GraphEditComponent implements OnInit {
     );
     this.dismiss();
   }
-  public async showGraph() {
-    await this.uiGraphHelper.detailGraphRawData(this.flowData);
+
+  public async showGraph(): Promise<void> {
+    await this.uiGraphHelper.detailGraphRawData(this.flowData());
   }
 
-  private async readDummyFlowProfile(): Promise<any> {
-    return (
-      await import('../../../../assets/BeanconquerorFlowTestDataFifth.json')
-    ).default;
-  }
-
-  private async readFlowProfile() {
+  private async readFlowProfile(): Promise<void> {
     if (!this.platform.is('capacitor')) {
-      this.flowData = await this.readDummyFlowProfile();
+      const dummy = (
+        await import('../../../../assets/BeanconquerorFlowTestDataFifth.json')
+      ).default;
+      this.flowData.set(dummy as BrewFlow);
       return;
     }
-
-    if (this.data.flow_profile !== '') {
+    const path = this.graph().flow_profile;
+    if (path !== '') {
       try {
-        const jsonParsed = await this.uiFileHelper.readInternalJSONFile(
-          this.data.flow_profile,
+        this.flowData.set(
+          (await this.uiFileHelper.readInternalJSONFile(path)) as BrewFlow,
         );
-        this.flowData = jsonParsed;
-      } catch (ex) {}
+      } catch {
+        // Without its profile the graph cannot be saved until one is chosen.
+      }
     }
   }
 
-  public async uploadGraph() {
-    try {
-      if (!this.platform.is('capacitor')) {
-        this.flowData = await this.readDummyFlowProfile();
-        return;
-      }
-
-      const data: any = await this.uiGraphHelper.chooseGraph();
-      if (
-        data &&
-        (data?.weight || data?.pressureFlow || data?.temperatureFlow)
-      ) {
-        // Export from a normal flow data
-        this.flowData = data as BrewFlow;
-      } else {
-        // Export from graph object
-        if (
-          data &&
-          (data?.DATA?.weight ||
-            data?.DATA?.pressureFlow ||
-            data?.DATA?.temperatureFlow)
-        ) {
-          this.flowData = data.DATA as BrewFlow;
-          if (data.NAME) {
-            this.data.name = data.NAME;
-          }
-          if (data.NOTE) {
-            this.data.note = data.NOTE;
-          }
-        } else {
-          this.uiAlert.showMessage(
-            this.translate.instant('INVALID_FILE_FORMAT'),
-          );
-        }
-      }
-    } catch (ex) {}
+  public async uploadGraph(): Promise<void> {
+    const file = await this.uiGraphHelper.chooseFlowProfile();
+    if (!file) {
+      return;
+    }
+    this.flowData.set(file.flow);
+    this.flowDataHasBeenChanged = true;
+    if (file.name) {
+      this.graphName.set(file.name);
+    }
+    if (file.note) {
+      this.graphNote.set(file.note);
+    }
   }
-  public async deleteGraph() {
-    this.flowData = undefined;
+
+  public deleteGraph(): void {
+    this.flowData.set(undefined);
     this.flowDataHasBeenChanged = true;
   }
 
@@ -219,5 +195,4 @@ export class GraphEditComponent implements OnInit {
       GraphEditComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
 }

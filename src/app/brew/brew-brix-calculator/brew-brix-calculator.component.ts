@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -41,13 +36,14 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
     IonButton,
   ],
 })
-export class BrewBrixCalculatorComponent implements OnInit {
+export class BrewBrixCalculatorComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
 
   public static COMPONENT_ID = 'brew-brix-calculator';
 
-  public brix: number = 0;
+  // The text field hands back what was typed, a decimal comma included.
+  public brix: number | string = 0;
 
   public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
@@ -57,7 +53,12 @@ export class BrewBrixCalculatorComponent implements OnInit {
   }
 
   public async setBrix() {
-    const brix: number = this.brix;
+    const brix = parseFloat(String(this.brix).replace(',', '.'));
+    if (Number.isNaN(brix)) {
+      // Unreadable input must not overwrite the TDS already entered.
+      this.dismiss();
+      return;
+    }
 
     let tdsValue: number = (0.0036 * brix + 0.7897) * brix - 0.0071;
     if (tdsValue < 0) {
@@ -83,5 +84,4 @@ export class BrewBrixCalculatorComponent implements OnInit {
       BrewBrixCalculatorComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
 }

@@ -1,0 +1,50 @@
+.hints {
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+
+  p {
+    margin: 0 0 var(--bq-space-1);
+  }
+}
+
+// Close stands at the end, so the title starts at the edge of the content.
+:host ion-toolbar.bq-head--sheet ion-title {
+  padding-inline-start: var(--bq-gutter);
+}
+
+.label,
+.sub {
+  display: block;
+  white-space: normal;
+}
+
+.sub {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.fixed {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--bq-space-3);
+  min-width: 0;
+  padding-block: var(--bq-space-2);
+
+  // The hint takes a line of its own below "In the form · always".
+  .sub {
+    flex-basis: 100%;
+  }
+}
+
+.always {
+  flex: none;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

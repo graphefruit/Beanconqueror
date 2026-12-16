@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { PageFocusService } from '../page-focus.service';
+import { FOCUS_LOST_EVENT, PageFocusService } from '../page-focus.service';
 
 /**
  * Screens and overlays are plain elements in the page; each test fires the
@@ -66,17 +66,22 @@ describe('PageFocusService', () => {
     return new Promise((resolve) => setTimeout(resolve));
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     root = document.createElement('div');
     document.body.append(root);
     profile = screen('Profile', 'Settings');
     settingsLink = profile.querySelector('button');
     settings = screen('Settings', 'Back');
     show(settings, false);
-    const tabBar = document.createElement('ion-tab-bar');
+    const tabBar = document.createElement('ion-tab-bar') as HTMLElement & {
+      componentOnReady?: () => Promise<unknown>;
+    };
     homeTab = document.createElement('button');
     tabBar.append(homeTab);
     root.append(tabBar);
+    // Once another test has rendered Ionic's tab bar, its tabs can only take
+    // focus after it has rendered here, too.
+    await tabBar.componentOnReady?.();
     TestBed.inject(PageFocusService).start();
   });
 
@@ -194,6 +199,19 @@ describe('PageFocusService', () => {
     expect(document.activeElement).toBe(homeTab);
   });
 
+  it('leaves focus on a link of the navigation rail', () => {
+    const rail = document.createElement('app-nav-rail');
+    const brews = document.createElement('a');
+    brews.href = '/home/brews';
+    rail.append(brews);
+    root.append(rail);
+    brews.focus();
+
+    navigate(profile, settings);
+
+    expect(document.activeElement).toBe(brews);
+  });
+
   it('leaves focus alone while a dialog is open', async () => {
     await presented('ion-modal');
     settingsLink.focus();
@@ -260,6 +278,78 @@ describe('PageFocusService', () => {
       expect(document.activeElement).toBe(settingsLink);
     });
 
+    describe('that the app opened without a tap', () => {
+      let now: number;
+
+      beforeEach(() => {
+        now = 0;
+        spyOn(performance, 'now').and.callFake(() => now);
+      });
+
+      it('leaves focus alone instead of moving it to the control tapped long before', async () => {
+        settingsLink.click();
+        now = 5000;
+        const loading = await presented('ion-loading');
+        fire(loading, 'ionLoadingWillPresent');
+        const title = spyOn(heading(profile), 'focus');
+
+        dismissed(loading, 'ionLoadingDidDismiss');
+        await afterDismiss();
+
+        expect(document.activeElement).toBe(document.body);
+        expect(title).not.toHaveBeenCalled();
+      });
+
+      it('puts focus back on the control that had it when the dialog opened', async () => {
+        settingsLink.focus();
+        now = 5000;
+        const alert = await presented('ion-alert');
+        fire(alert, 'ionAlertWillPresent');
+        settingsLink.blur();
+
+        dismissed(alert, 'ionAlertDidDismiss');
+        await afterDismiss();
+
+        expect(document.activeElement).toBe(settingsLink);
+      });
+
+      it('puts focus on the control tapped to save after an error shown long after under the wait', async () => {
+        settingsLink.click();
+        const loading = await presented('ion-loading');
+        fire(loading, 'ionLoadingWillPresent');
+        now = 5000;
+        const alert = await presented('ion-alert');
+        fire(alert, 'ionAlertWillPresent');
+        const ok = document.createElement('button');
+        alert.append(ok);
+        ok.focus();
+        dismissed(loading, 'ionLoadingDidDismiss');
+        await afterDismiss();
+
+        dismissed(alert, 'ionAlertDidDismiss');
+        await afterDismiss();
+
+        expect(document.activeElement).toBe(settingsLink);
+      });
+
+      it('puts focus on the control tapped to save after an error shown long after the wait', async () => {
+        settingsLink.click();
+        const loading = await presented('ion-loading');
+        fire(loading, 'ionLoadingWillPresent');
+        now = 3000;
+        dismissed(loading, 'ionLoadingDidDismiss');
+        await afterDismiss();
+        now = 5000;
+        const alert = await presented('ion-alert');
+        fire(alert, 'ionAlertWillPresent');
+
+        dismissed(alert, 'ionAlertDidDismiss');
+        await afterDismiss();
+
+        expect(document.activeElement).toBe(settingsLink);
+      });
+    });
+
     it('puts focus on the control that opened the menu the dialog came from', async () => {
       settingsLink.click();
       const sheet = await presented('ion-action-sheet');
@@ -277,6 +367,76 @@ describe('PageFocusService', () => {
       expect(document.activeElement).toBe(settingsLink);
     });
 
+    it('puts focus on the control that opened the menu once the content of the menu is gone', async () => {
+      settingsLink.click();
+      const menu = await presented('ion-modal');
+      fire(menu, 'ionModalWillPresent');
+      const content = document.createElement('div');
+      const remove = document.createElement('button');
+      content.append(remove);
+      menu.append(content);
+      remove.click();
+      const alert = await presented('ion-alert');
+      fire(alert, 'ionAlertWillPresent');
+      const yes = document.createElement('button');
+      alert.append(yes);
+      yes.focus();
+      // Angular takes the content out of the menu that closes.
+      content.remove();
+      dismissed(menu, 'ionModalDidDismiss');
+      await afterDismiss();
+
+      dismissed(alert, 'ionAlertDidDismiss');
+      await afterDismiss();
+
+      expect(document.activeElement).toBe(settingsLink);
+    });
+
+    it('forgets the menu of a dialog that opens again from outside a menu', async () => {
+      homeTab.click();
+      const menu = await presented('ion-modal');
+      fire(menu, 'ionModalWillPresent');
+      const remove = document.createElement('button');
+      menu.append(remove);
+      remove.click();
+      const alert = await presented('ion-alert');
+      fire(alert, 'ionAlertWillPresent');
+      dismissed(menu, 'ionModalDidDismiss');
+      // An inline dialog stays in the page, hidden, and opens again.
+      fire(alert, 'ionAlertDidDismiss');
+      alert.classList.add('overlay-hidden');
+      await afterDismiss();
+      expect(document.activeElement).toBe(homeTab);
+      homeTab.blur();
+
+      settingsLink.click();
+      alert.classList.remove('overlay-hidden');
+      fire(alert, 'ionAlertWillPresent');
+      settingsLink.remove();
+      dismissed(alert, 'ionAlertDidDismiss');
+      await afterDismiss();
+
+      expect(document.activeElement).toBe(heading(profile));
+    });
+
+    it('leaves focus to a list that puts it on the entry at the place of the one deleted', async () => {
+      settingsLink.click();
+      const alert = await presented('ion-alert');
+      fire(alert, 'ionAlertWillPresent');
+      settingsLink.remove();
+      const list = (event: Event) => {
+        event.preventDefault();
+        homeTab.focus();
+      };
+      document.addEventListener(FOCUS_LOST_EVENT, list);
+
+      dismissed(alert, 'ionAlertDidDismiss');
+      await afterDismiss();
+      document.removeEventListener(FOCUS_LOST_EVENT, list);
+
+      expect(document.activeElement).toBe(homeTab);
+    });
+
     it('takes the title when the control tapped to open it is gone', async () => {
       settingsLink.click();
       const alert = await presented('ion-alert');
@@ -287,6 +447,70 @@ describe('PageFocusService', () => {
       await afterDismiss();
 
       expect(document.activeElement).toBe(heading(profile));
+    });
+
+    describe('from a dialog that takes focus as the one above closes', () => {
+      /** A form dialog that gets focus itself while the picker above closes. */
+      async function form(control: HTMLElement): Promise<HTMLElement> {
+        const modal = await presented('ion-modal');
+        modal.tabIndex = -1;
+        modal.append(control);
+        return modal;
+      }
+
+      async function closePickerWhileFormTakesFocus(
+        modal: HTMLElement,
+      ): Promise<void> {
+        const picker = await presented('ion-modal');
+        fire(picker, 'ionModalWillPresent');
+        modal.focus();
+        dismissed(picker, 'ionModalDidDismiss');
+        await afterDismiss();
+      }
+
+      it('puts focus back on the field that opened the picker', async () => {
+        // Stand-ins for ion-item and ion-input, which other tests define.
+        const item = document.createElement('div');
+        item.className = 'ion-focusable';
+        item.innerHTML = '<span><input readonly /></span>';
+        const modal = await form(item);
+        const field = item.querySelector('input');
+        field.focus();
+        // ion-input passes the click on its field on to itself.
+        field.click();
+        field.parentElement.dispatchEvent(
+          new MouseEvent('click', { bubbles: true }),
+        );
+
+        await closePickerWhileFormTakesFocus(modal);
+
+        expect(document.activeElement).toBe(field);
+      });
+
+      it('puts focus back on a control in a shadow root', async () => {
+        const select = document.createElement('div');
+        const button = document.createElement('button');
+        select.attachShadow({ mode: 'open' }).append(button);
+        const modal = await form(select);
+        button.click();
+
+        await closePickerWhileFormTakesFocus(modal);
+
+        expect(select.shadowRoot.activeElement).toBe(button);
+      });
+
+      it('leaves focus on another dialog the app opened', async () => {
+        const button = document.createElement('button');
+        const modal = await form(button);
+        button.click();
+        const other = await form(document.createElement('button'));
+
+        await closePickerWhileFormTakesFocus(other);
+
+        // Ionic, once defined, may move focus on into that dialog.
+        expect(other.contains(document.activeElement)).toBe(true);
+        expect(modal.contains(document.activeElement)).toBe(false);
+      });
     });
 
     it('leaves focus alone while another dialog is open', async () => {

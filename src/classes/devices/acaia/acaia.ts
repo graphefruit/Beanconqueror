@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { memoize } from 'lodash';
 
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { setupValues } from '../../../stores/settings/scale-role-rules';
 import { Characteristic } from '../ble.types';
 import { DEBUG } from '../common/constants';
 import { Logger } from '../common/logger';
@@ -33,6 +34,7 @@ export enum EventType {
   TIMER_RESET,
   TARE,
   SETTINGS,
+  BATTERY,
 }
 
 const log = (...args: any) => {
@@ -94,6 +96,25 @@ class DecoderWorker {
 let HEARTBEAT_INTERVAL = 1000;
 let CONNECTION_MODE: string = 'V2';
 
+/**
+ * The heartbeat and connection mode of the Acaia scale `deviceId`: its own,
+ * else the global setting; the defaults while the settings cannot be read.
+ */
+export function acaiaValuesFor(deviceId: string): {
+  heartbeat: number;
+  mode: string;
+} {
+  try {
+    const values = setupValues(
+      UISettingsStorage.getInstance().getSettings(),
+      deviceId,
+    );
+    return { heartbeat: values.acaiaHeartbeat, mode: values.acaiaMode };
+  } catch {
+    return { heartbeat: 1000, mode: 'V2' };
+  }
+}
+
 export class AcaiaScale {
   private readonly device_id: string;
   private rx_char_uuid: string;
@@ -141,13 +162,9 @@ export class AcaiaScale {
 
     this.logger = new Logger();
 
-    try {
-      // #548
-      const uiSettingsStorage = UISettingsStorage.getInstance();
-      const settingsInst = uiSettingsStorage.getSettings();
-      HEARTBEAT_INTERVAL = settingsInst.acaia_heartbeat_command_delay;
-      CONNECTION_MODE = settingsInst.bluetooth_scale_acaia_connection_mode;
-    } catch (ex) {}
+    // #548
+    ({ heartbeat: HEARTBEAT_INTERVAL, mode: CONNECTION_MODE } =
+      acaiaValuesFor(device_id));
     // TODO(mike1808): make it to work with new Lunar and Pyxis by auto-detecting service and char uuid
     this.logger.info(
       'received characteristics: ',
@@ -213,7 +230,6 @@ export class AcaiaScale {
       this.messageParseCallback(_data);
     });
     this.logger.log('Subscribing to notifications', {
-      device_id: this.device_id,
       weight_uuid: this.weight_uuid,
       char_uuid: this.rx_char_uuid,
     });
@@ -280,7 +296,6 @@ export class AcaiaScale {
         this.logger.debug(
           'We cant disconnect because one of the characteristics is missing' +
             JSON.stringify({
-              device_id: this.device_id,
               weight: this.weight_uuid,
               char_uuid: this.tx_char_uuid,
             }),
@@ -322,8 +337,7 @@ export class AcaiaScale {
     return true;
   }
 
-  // @ts-ignore
-  public resetTimer() {
+  public resetTimer(): boolean | void {
     if (!this.connected) {
       return false;
     }
@@ -367,7 +381,6 @@ export class AcaiaScale {
         foundTx = true;
       }
       this.logger.log('findBleeUIDS', {
-        device_id: this.device_id,
         weight_uuid: this.weight_uuid,
         char_uuid: this.rx_char_uuid,
         isPyxis: this.isPyxisStyle,
@@ -420,7 +433,7 @@ export class AcaiaScale {
         this.units = msg.units;
         this.auto_off = msg.autoOff;
         this.beep_on = msg.beepOn;
-        this.callback(EventType.SETTINGS);
+        this.callback(EventType.SETTINGS, this.battery);
       } else if (msg.type === MessageType.MESSAGE) {
         if (msg.msgType === ScaleMessageType.WEIGHT) {
           this.weight = msg.weight;
@@ -518,17 +531,17 @@ export class AcaiaScale {
     });
   }
 
-  private async ident() {
+  private async ident(): Promise<void> {
     if (
       Capacitor.getPlatform() === 'android' ||
       (CONNECTION_MODE === 'V1' && Capacitor.getPlatform() === 'ios')
     ) {
-      return new Promise((resolve) => {
+      await new Promise<void>((resolve) => {
         this.write(encodeId(this.isPyxisStyle), true);
         setTimeout(() => {
           this.write(encodeNotificationRequest(), true);
           setTimeout(() => {
-            resolve(true);
+            resolve();
           }, 50);
         }, 100);
       });
@@ -548,13 +561,11 @@ export class AcaiaScale {
     }
   }
 
-  // @ts-ignore
-  private heartbeat() {
+  private heartbeat(): false | void {
     if (!this.connected) {
       return false;
     }
-    // @ts-ignore
-    setTimeout(async () => {
+    setTimeout(async (): Promise<boolean | void> => {
       try {
         if (!this.connected) {
           return false;

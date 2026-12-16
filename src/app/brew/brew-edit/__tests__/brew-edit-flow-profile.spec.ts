@@ -8,7 +8,7 @@ describe('BrewEditComponent flow profile file', () => {
   let component: BrewEditComponent;
   let uiFileHelper: jasmine.SpyObj<any>;
   let uiImage: jasmine.SpyObj<any>;
-  let uiBrewStorage: jasmine.SpyObj<any>;
+  let brewCommands: jasmine.SpyObj<any>;
   let brewBrewing: jasmine.SpyObj<any>;
   let modalController: jasmine.SpyObj<any>;
   let uiAlert: jasmine.SpyObj<Pick<UIAlert, 'showMessage'>>;
@@ -55,13 +55,12 @@ describe('BrewEditComponent flow profile file', () => {
       brew: stored,
       data: new Brew(),
       settings: {
-        security_check_when_going_back: false,
         visualizer_active: false,
       },
       brewBrewing,
       uiFileHelper,
       uiImage,
-      uiBrewStorage,
+      brewCommands,
       uiBrewHelper: jasmine.createSpyObj('UIBrewHelper', [
         'cleanInvisibleBrewData',
       ]),
@@ -95,8 +94,8 @@ describe('BrewEditComponent flow profile file', () => {
     uiImage = jasmine.createSpyObj('UIImage', {
       deleteRemovedPhotos: Promise.resolve(),
     });
-    uiBrewStorage = jasmine.createSpyObj('UIBrewStorage', ['update']);
-    uiBrewStorage.update.and.callFake((_brew: Brew) => {
+    brewCommands = jasmine.createSpyObj('BrewCommands', ['update']);
+    brewCommands.update.and.callFake((_brew: Brew) => {
       calls.push('store');
       storedFlowProfile = _brew.flow_profile;
       return Promise.resolve(true);
@@ -164,7 +163,7 @@ describe('BrewEditComponent flow profile file', () => {
 
   it('keeps the file when the brew could not be stored', async () => {
     resetGraph();
-    uiBrewStorage.update.and.resolveTo(false);
+    brewCommands.update.and.resolveTo(false);
 
     await component.updateBrew();
 
@@ -177,13 +176,13 @@ describe('BrewEditComponent flow profile file', () => {
     expect(uiImage.deleteRemovedPhotos).toHaveBeenCalledOnceWith(
       component.data,
     );
-    expect(uiBrewStorage.update).toHaveBeenCalledBefore(
+    expect(brewCommands.update).toHaveBeenCalledBefore(
       uiImage.deleteRemovedPhotos,
     );
   });
 
   it('keeps the photos removed in the form when the brew could not be stored', async () => {
-    uiBrewStorage.update.and.resolveTo(false);
+    brewCommands.update.and.resolveTo(false);
 
     await component.updateBrew();
 
@@ -215,7 +214,7 @@ describe('BrewEditComponent flow profile file', () => {
     component.settings.visualizer_active = true;
     component.settings.visualizer_upload_automatic = true;
     component_.uiAnalytics.trackEvent.calls.reset();
-    uiBrewStorage.update.and.resolveTo(false);
+    brewCommands.update.and.resolveTo(false);
 
     await component.updateBrew();
 
@@ -247,14 +246,30 @@ describe('BrewEditComponent flow profile file', () => {
     expect(brewBrewing.saveFlowProfile).not.toHaveBeenCalled();
   });
 
-  it('leaves brew and file alone when editing is cancelled after a reset', async () => {
+  it('leaves brew and file alone when editing is left after a reset', async () => {
     resetGraph();
 
-    await component.confirmDismiss();
+    component.dismiss();
 
     expect(modalController.dismiss).toHaveBeenCalledTimes(1);
-    expect(uiBrewStorage.update).not.toHaveBeenCalled();
+    expect(brewCommands.update).not.toHaveBeenCalled();
     expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
     expect(component.brew.flow_profile).toBe(STORED_PATH);
+  });
+
+  // Fields switched off since keep their values: editing empties nothing.
+  it('keeps every value of the edited brew when saving', async () => {
+    component.data.note = 'Sweet';
+    component.data.rating = 4;
+
+    await component.updateBrew();
+
+    const { uiBrewHelper } = component as unknown as {
+      uiBrewHelper: { cleanInvisibleBrewData: jasmine.Spy };
+    };
+    expect(uiBrewHelper.cleanInvisibleBrewData).not.toHaveBeenCalled();
+    expect(brewCommands.update).toHaveBeenCalledWith(
+      jasmine.objectContaining({ note: 'Sweet', rating: 4 }),
+    );
   });
 });

@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
-  OnInit,
+  input,
+  linkedSignal,
+  signal,
 } from '@angular/core';
 
 import {
@@ -25,22 +27,27 @@ import { chevronDownOutline, chevronUpOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Settings } from '../../../classes/settings/settings';
+import { SheetCloseButtonComponent } from '../../../components/sheet-close-button/sheet-close-button.component';
+import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
-import { BeanFieldVisiblePipe } from '../../../pipes/bean/beanFieldVisible';
-import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import {
+  chooseSortAfter,
+  chooseSortOrder,
+  extendedBeanSorts,
+  MAIN_BEAN_SORTS,
+} from '../../../stores/beans/bean-sheet-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-bean-sort',
   templateUrl: './bean-sort.component.html',
   styleUrls: ['./bean-sort.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    BeanFieldVisiblePipe,
+    ItemButtonDirective,
     IonHeader,
     IonContent,
     IonList,
@@ -52,39 +59,34 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
     IonIcon,
     IonLabel,
     IonButton,
+    SheetCloseButtonComponent,
   ],
 })
-export class BeanSortComponent implements OnInit {
+export class BeanSortComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiHelper = inject(UIHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsStore = inject(SettingsStore);
 
   public static readonly COMPONENT_ID = 'bean-sort';
-  public beanSortAfterEnum = BEAN_SORT_AFTER;
-  public beanSortOrderEnum = BEAN_SORT_ORDER;
-  public filter: IBeanPageSort = {
-    sort_order: BEAN_SORT_ORDER.UNKOWN,
-    sort_after: BEAN_SORT_AFTER.UNKOWN,
-  };
+  protected readonly beanSortOrderEnum = BEAN_SORT_ORDER;
+  protected readonly mainSorts = MAIN_BEAN_SORTS;
 
-  @Input('bean_sort') public bean_sort: any;
+  public readonly bean_sort = input.required<IBeanPageSort>();
 
-  public extendedSortActive: boolean = false;
+  /** The sort as chosen in the sheet so far. */
+  protected readonly sort = linkedSignal(() => ({ ...this.bean_sort() }));
+  protected readonly extendedSortActive = signal(false);
 
-  public settings: Settings;
+  /** The further criteria; of the dates only those the bean form asks for. */
+  protected readonly extendedSorts = computed(() =>
+    extendedBeanSorts(this.settingsStore.settings().bean_manage_parameters),
+  );
 
   constructor() {
     addIcons({ chevronDownOutline, chevronUpOutline });
   }
 
-  public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
-    this.filter = this.uiHelper.copyData(this.bean_sort);
-    this.__reloadFilterSettings();
-  }
-
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         bean_sort: undefined,
       },
@@ -94,9 +96,9 @@ export class BeanSortComponent implements OnInit {
   }
 
   public useFilter() {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
-        bean_sort: this.uiHelper.copyData(this.filter),
+        bean_sort: { ...this.sort() },
       },
       undefined,
       BeanSortComponent.COMPONENT_ID,
@@ -104,41 +106,22 @@ export class BeanSortComponent implements OnInit {
   }
 
   public resetFilter() {
-    this.filter = {
+    this.sort.set({
       sort_order: BEAN_SORT_ORDER.UNKOWN,
       sort_after: BEAN_SORT_AFTER.UNKOWN,
-    };
+    });
     this.useFilter();
   }
 
-  public setSortOrder(_order: any) {
-    this.filter.sort_order = _order;
-    /**Preset the first sort if nothing is selected yet**/
-    if (this.filter.sort_after === BEAN_SORT_AFTER.UNKOWN) {
-      this.filter.sort_after = BEAN_SORT_AFTER.NAME;
-    }
+  public setSortOrder(order: BEAN_SORT_ORDER) {
+    this.sort.update((sort) => chooseSortOrder(sort, order));
   }
 
-  public setSortAfter(_sort: any) {
-    this.filter.sort_after = _sort;
-    if (this.filter.sort_order === BEAN_SORT_ORDER.UNKOWN) {
-      this.filter.sort_order = BEAN_SORT_ORDER.ASCENDING;
-    }
+  public setSortAfter(after: BEAN_SORT_AFTER) {
+    this.sort.update((sort) => chooseSortAfter(sort, after));
   }
 
   public toggleExtendSort() {
-    this.extendedSortActive = !this.extendedSortActive;
-  }
-
-  public isSortActive(_sort: any) {
-    return this.filter.sort_after === _sort;
-  }
-
-  public isOrderActive(_order: any) {
-    return this.filter.sort_order === _order;
-  }
-
-  private __reloadFilterSettings() {
-    /* Empty for no particular reason */
+    this.extendedSortActive.update((active) => !active);
   }
 }

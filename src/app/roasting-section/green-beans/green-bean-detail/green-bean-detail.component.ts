@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -25,9 +27,6 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Bean } from '../../../../classes/bean/bean';
-import { GreenBean } from '../../../../classes/green-bean/green-bean';
-import { Settings } from '../../../../classes/settings/settings';
 import { BeanInformationComponent } from '../../../../components/bean-information/bean-information.component';
 import { BeanDetailSortInformationComponent } from '../../../../components/beans/detail/bean-detail-sort-information/bean-detail-sort-information.component';
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
@@ -37,14 +36,18 @@ import { TabPanelDirective } from '../../../../directive/tab-panel.directive';
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { FormatDatePipe } from '../../../../pipes/formatDate';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { BeanStore } from '../../../../stores/beans/bean.store';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { roastedFrom } from '../../../../stores/green-beans/green-bean-rules';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+
+type DetailSegment = 'general' | 'sortinformation' | 'linked';
 
 @Component({
   selector: 'app-green-bean-detail',
   templateUrl: './green-bean-detail.component.html',
   styleUrls: ['./green-bean-detail.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -71,52 +74,32 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 })
 export class GreenBeanDetailComponent {
   private readonly modalController = inject(ModalController);
-  private uiBeanHelper = inject(UIBeanHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiSettings = inject(UISettingsStorage);
+  private readonly beanStore = inject(BeanStore);
+  private readonly settingsStore = inject(SettingsStore);
 
   public static readonly COMPONENT_ID = 'green-bean-detail';
-  public data: GreenBean = new GreenBean();
-  @Input() public greenBean: IGreenBean;
-  public visibleIndex: any = {};
+  public readonly greenBean = input.required<DeepReadonly<IGreenBean>>();
 
-  public bean_segment = 'general';
+  public readonly segment = signal<DetailSegment>('general');
 
-  public linkedRoasts: Array<Bean> = [];
+  protected readonly dateFormat = computed(
+    () => this.settingsStore.settings().date_format,
+  );
+  /** The beans roasted from the green bean, in stored order. */
+  protected readonly linkedRoasts = computed(() =>
+    roastedFrom(this.beanStore.entries(), this.greenBean().config.uuid),
+  );
 
-  public settings: Settings;
-
-  constructor() {
-    this.settings = this.uiSettings.getSettings();
-  }
-
-  public async ionViewWillEnter() {
+  public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.DETAIL,
     );
-    this.data = new GreenBean();
-    this.data.initializeByObject(this.greenBean);
-    // Add one empty bean information, rest is being updated on start
-    this.loadRelatedRoastedBeans();
-  }
-
-  private loadRelatedRoastedBeans() {
-    this.linkedRoasts = this.getRelatedRoastedBeans();
-  }
-
-  private getRelatedRoastedBeans(): Array<Bean> {
-    return this.uiBeanHelper.getAllRoastedBeansForThisGreenBean(
-      this.greenBean.config.uuid,
-    );
-  }
-
-  public async beanAction(): Promise<void> {
-    this.loadRelatedRoastedBeans();
   }
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },

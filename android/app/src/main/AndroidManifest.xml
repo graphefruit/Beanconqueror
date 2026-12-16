@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Machines in the Wi-Fi (Meticulous, Sanremo YOU, GaggiMate, Xenia, barista mode): from
+         target SDK 37 a runtime permission that has to be granted before the first connection. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Capacitor Geolocation plugin -->
     <!-- (see https://capacitorjs.com/docs/apis/geolocation#android) -->
     <!-- Removing the maxSdkVersion is required, as otherwise the manifest merging algorithm
@@ -22,17 +25,6 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
 
-    <!-- Remove health-related permissions and queries that are added by the Cordova Health plugin.
-         We don't use this plugin on Android, so we can remove these -->
-    <queries>
-      <package android:name="com.google.android.apps.fitness" tools:node="remove" />
-    </queries>
-
-    <uses-permission android:name="android.gms.permission.ACTIVITY_RECOGNITION" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" tools:node="remove" />
-    <uses-permission android:name="android.permission.BODY_SENSORS" tools:node="remove" />
-    <!-- End of removed entries for Cordova Health plugin -->
-
     <!-- Remove the need of autofocus, which came with the latest camera plugin we don't use on android at all -->
     <uses-feature android:name="android.hardware.camera.autofocus"  tools:node="remove" />
 
@@ -42,6 +34,8 @@
     <!--UseCleartexttraffic is needed, cause some machine api's are http:// only -->
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -51,7 +45,7 @@
         android:hardwareAccelerated="true">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale"
             android:exported="true"
             android:label="@string/title_activity_main"
             android:launchMode="singleTask"
@@ -60,6 +54,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
             <!-- ionic-plugin-deeplinks -->
             <intent-filter>
@@ -76,10 +71,32 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:host="beanconqueror.com" android:pathPrefix="/app/roaster/bean" android:scheme="https" />
+                <!-- Same paths as applinks in the iOS apple-app-site-association: every page below /app/
+                     hands its link to the app. The start page stays in the browser, otherwise every visit
+                     to the website would open the app; filters cannot match the query. -->
+                <data android:host="beanconqueror.com" android:pathPrefix="/app/" android:scheme="https" />
             </intent-filter>
             <!-- ionic-plugin-deeplinks end -->
+            <!-- NFC tags written by the app. Android checks this filter before it opens the link in
+                 the browser, so it needs no verified App Link and also works for debug builds.
+                 MainActivity hands its link on as a VIEW intent, so the app opens it like any link. -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:host="beanconqueror.com" android:pathPrefix="/app/nfc" android:scheme="https" />
+            </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".BrewWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bq_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

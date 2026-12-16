@@ -44,7 +44,6 @@ export const routes: Routes = withAppReadyResolver([
   },
   {
     path: 'helper',
-    loadComponent: () => import('./helper/helper.page'),
     loadChildren: () => import('./helper/helper.routes'),
   },
   {
@@ -54,13 +53,13 @@ export const routes: Routes = withAppReadyResolver([
   },
   // Former pages of the side menu, kept for existing links.
   movedToProfile('statistic'),
-  movedToProfile('settings'),
+  { path: 'settings', redirectTo: '/home/profile', pathMatch: 'full' },
   movedToProfile('info'),
   movedToProfile('info/:page'),
-  movedToProfile('brew-parameter'),
-  movedToProfile('brew-parameter/:page'),
-  movedToProfile('bean-parameter'),
-  movedToProfile('bean-parameter/:page'),
+  movedToProfile('brew-parameter', 'fields'),
+  movedToProfile('brew-parameter/:page', 'fields'),
+  movedToProfile('bean-parameter', 'fields'),
+  movedToProfile('bean-parameter/:page', 'fields'),
   movedToProfile('water-section', 'water'),
   movedToProfile('water-section/water', 'water'),
   movedToProfile('graph-section', 'graph'),

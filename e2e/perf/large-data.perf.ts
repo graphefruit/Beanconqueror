@@ -5,16 +5,22 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
-import { tabName } from '../support/beans';
+import { beanAction } from '../support/beans';
+import { brewField, brewList, fillBrewField } from '../support/brew-form';
+import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
+import { importSheet } from '../support/import-sheet';
+import { openFromProfile } from '../support/profile';
+import { statisticScreen } from '../support/statistics';
 import { readStoredValue } from '../support/stored-values';
 import {
-  generateDataSet,
   isOpenBrew,
   NOTE_SEARCH_TERM,
   withBrewsLeftWithoutStandardMill,
+  withBusyBean,
   type SyntheticDataSet,
 } from '../support/synthetic-data';
+import { VIRTUAL_LIST } from '../support/virtual-list';
 import { BUDGETS, FIXED_DELAYS, type Budget, type PerfTier } from './budgets';
 import {
   busyNote,
@@ -24,11 +30,11 @@ import {
   markFileChange,
   measureMachineLoad,
   report,
-  scrollListToEnd,
-  seedDatabase,
+  scrollListBy,
   throttleCpu,
   waitUntilSettled,
 } from './perf';
+import { dataSet, END_DATE, startWithData, tabBar } from './start';
 
 /**
  * How the app copes with the data of long-time users: start, lists, search, statistics, export
@@ -40,26 +46,63 @@ import {
 const TIERS = (process.env.PERF_TIERS?.split(',').map(Number) ??
   Object.keys(BUDGETS).map(Number)) as PerfTier[];
 
-// The data ends at the start of today (UTC), so the newest brews are from yesterday and "time
-// since the last brew" and the analytics reminder behave like for an active user. Within one day
-// the data is the same on every run.
-const END_DATE = new Date(new Date().setUTCHours(0, 0, 0, 0));
-
-const dataSets = new Map<PerfTier, { data: SyntheticDataSet; json: string }>();
-function dataSet(tier: PerfTier) {
-  let entry = dataSets.get(tier);
-  if (!entry) {
-    const data = generateDataSet({ brews: tier, endDate: END_DATE });
-    entry = { data, json: JSON.stringify(data) };
-    dataSets.set(tier, entry);
-  }
-  return entry;
+/** The row of a page in the overview of the statistics. */
+function statisticRow(page: Page, name: string) {
+  return page
+    .locator('statistic')
+    .getByRole('button', { name: new RegExp(`^${name}\\b`) });
 }
 
-function tabBar(page: Page) {
-  return page.getByRole('tablist').filter({
-    has: page.getByRole('tab', { name: 'Home', exact: true }),
-  });
+/**
+ * Chooses "Custom" from the first day of the month of the first brew to today on a page of the
+ * statistics, and closes the sheet; the tap on Close is the input that is measured.
+ */
+async function chooseWholeStock(
+  page: Page,
+  brews: readonly { config: { unix_timestamp: number } }[],
+): Promise<void> {
+  const first = new Date(
+    Math.min(...brews.map((brew) => brew.config.unix_timestamp)) * 1000,
+  );
+  const month = first.toLocaleString('en-US', { month: 'long' });
+  const shown = `${month} ${first.getFullYear()}`;
+  await statisticScreen(page, 'page')
+    .getByRole('button', { name: /^Period\b/ })
+    .click();
+  const sheet = statisticScreen(page, 'period sheet');
+  await sheet.getByRole('radio', { name: /^Custom\b/ }).click();
+  await sheet.getByRole('button', { name: /^From\b/ }).click();
+  const visible = { visible: true };
+  // The button over the calendar names the month it shows.
+  const header = page
+    .getByRole('button', { name: 'Show month and year selection' })
+    .filter(visible);
+  // About five years back, a month at a time. Ionic scrolls to the month before the one it has
+  // settled on, so a tap during that scroll gets lost: each tap waits until the header changes.
+  for (let step = 0; step < 80; step++) {
+    const current = (await header.innerText()).trim();
+    if (current === shown) {
+      break;
+    }
+    await page
+      .getByRole('button', { name: 'Previous month' })
+      .filter(visible)
+      .click();
+    await expect(header).not.toHaveText(current);
+  }
+  await expect(header).toHaveText(shown);
+  await page
+    .getByRole('button', { name: new RegExp(`${month} 1\\b`) })
+    .filter(visible)
+    .click();
+  await expect(
+    sheet.getByRole('button', { name: /^From\b/ }),
+  ).toHaveAccessibleName(
+    new RegExp(
+      `${first.toLocaleString('en-US', { month: 'short' })} 1, ${first.getFullYear()}`,
+    ),
+  );
+  await sheet.getByRole('button', { name: 'Close' }).click();
 }
 
 /** Brews of the bean that the deletion test removes. */
@@ -67,9 +110,8 @@ const BREWS_OF_DELETED_BEAN = 200;
 const DELETED_BEAN_NAME = 'Bean with many brews';
 
 /**
- * The data set of `tier` in which one available bean has `BREWS_OF_DELETED_BEAN` brews: the
- * newest brews of other beans are moved to it, as the generated beans have far fewer. Built per
- * call, so the data of the other tests stays as it is.
+ * The data set of `tier` in which one available bean has `BREWS_OF_DELETED_BEAN` brews of only
+ * this bean (`withBusyBean`). Built per call, so the data of the other tests stays as it is.
  */
 function dataSetWithBusyBean(tier: PerfTier) {
   const base = dataSet(tier).data;
@@ -77,50 +119,25 @@ function dataSetWithBusyBean(tier: PerfTier) {
   if (!bean) {
     throw new Error('the data set has no available bean');
   }
-  const uuid = bean.config.uuid;
-  let missing =
-    BREWS_OF_DELETED_BEAN - base.BREWS.filter((b) => b.bean === uuid).length;
-  const brews = [...base.BREWS];
-  for (let i = brews.length - 1; i >= 0 && missing > 0; i--) {
-    if (brews[i].bean !== uuid) {
-      brews[i] = { ...brews[i], bean: uuid };
-      missing--;
-    }
-  }
-  expect(brews.filter((b) => b.bean === uuid)).toHaveLength(
-    BREWS_OF_DELETED_BEAN,
-  );
-  const data: SyntheticDataSet = {
-    ...base,
-    BEANS: base.BEANS.map((b) =>
-      b === bean ? { ...b, name: DELETED_BEAN_NAME } : b,
-    ),
-    BREWS: brews,
-  };
+  const data = withBusyBean(base, bean.config.uuid, BREWS_OF_DELETED_BEAN, {
+    name: DELETED_BEAN_NAME,
+  });
   return { data, json: JSON.stringify(data) };
 }
 
-/** Seeds the database, throttles the CPU and starts the app until the home screen is interactive. */
-async function startWithData(
-  page: Page,
-  tier: PerfTier,
-  testInfo: TestInfo,
-  { data, json } = dataSet(tier),
-) {
-  await measureMachineLoad(testInfo, 'before');
-  await installPerfObserver(page);
-  await seedDatabase(page, data, json);
-  await throttleCpu(page);
-  await page.goto('/');
-  const start = await waitUntilSettled(
-    page,
-    { selector: '.card-title-text', text: String(tier) },
-    'navigation',
-  );
-  return { data, start };
-}
+/**
+ * Screen heights the brew list test scrolls: fewer than the list of 7,000 brews has, so every
+ * tier scrolls the same distance in a few seconds instead of up to two minutes to its end.
+ */
+const SCROLL_SCREENS = 300;
+
+/** The export test waits for the download this long beyond the export budget. */
+const EXPORT_TIMEOUT_RESERVE = 10_000;
 
 const delays: Partial<Record<keyof Budget, number>> = FIXED_DELAYS;
+
+/** `sleep(50)` in `BrewAddComponent` after the spinner shows, before the brew is stored. */
+const BREW_SAVE_DELAY = 50;
 
 /** Compares a value with its budget, after taking off the app's fixed wait in that flow. */
 function checkBudget(
@@ -208,28 +225,18 @@ for (const tier of TIERS) {
       }
     });
 
-    test('brew list opens and scrolls to the end', async ({
+    test(`brew list opens and scrolls ${SCROLL_SCREENS} screens`, async ({
       page,
     }, testInfo) => {
       const { data } = await startWithData(page, tier, testInfo);
       const open = data.BREWS.filter((b) => isOpenBrew(data, b));
       const newest = open[open.length - 1];
-      const oldest = open[0];
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      const list = await waitUntilSettled(
-        page,
-        { selector: `ag-virtual-scroll [id="brew-${newest.config.uuid}"]` },
-        'input',
-      );
-      await expect(
-        page.getByRole('tab', { name: tabName(`Current ( ${open.length} )`) }),
-      ).toBeVisible();
-      const scroll = await scrollListToEnd(
-        page,
-        `brew-${newest.config.uuid}`,
-        `brew-${oldest.config.uuid}`,
-      );
+      // The newest current brew is the first card of the one list.
+      const first = `${VIRTUAL_LIST} app-brew-card[data-brew="${newest.config.uuid}"]`;
+      const list = await waitUntilSettled(page, { selector: first }, 'input');
+      const scroll = await scrollListBy(page, first, SCROLL_SCREENS);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'brew list', {
         open: list.settled,
@@ -243,7 +250,7 @@ for (const tier of TIERS) {
       });
       if (checkBudgets) {
         checkBudget('brewListOpen', list.settled, budget, testInfo);
-        checkBudget('brewListScroll', scroll.duration, budget, testInfo);
+        checkBudget('brewListScroll', scroll.perScreen, budget, testInfo);
         checkBudget(
           'brewListScrollLongestFrame',
           scroll.longestFrame,
@@ -261,25 +268,37 @@ for (const tier of TIERS) {
       );
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      await expect(
-        page.getByRole('tab', { name: tabName(`Current ( ${open.length} )`) }),
-      ).toBeVisible();
-      const searchField = page.getByRole('searchbox', { name: 'Search' });
+      await expect(brewList(page).getByRole('listitem').first()).toBeVisible();
+      const searchField = brewList(page).getByRole('searchbox');
       // The budget starts after the field's debounce, so FIXED_DELAYS has to match it.
       expect(
-        await page
-          .locator('ion-searchbar', { has: searchField })
-          .evaluate((field) => (field as { debounce?: number }).debounce),
+        await searchField.evaluate(
+          (field) =>
+            (field.closest('ion-searchbar') as { debounce?: number } | null)
+              ?.debounce ?? 0,
+        ),
       ).toBe(FIXED_DELAYS.search);
       await searchField.fill(NOTE_SEARCH_TERM);
+      // The line below the search shows up with the hits; before, nothing narrowed the list.
       const search = await waitUntilSettled(
         page,
-        {
-          selector: 'ion-segment-button',
-          text: `${matches.length} / ${open.length}`,
-        },
+        { selector: 'brew app-filter-line' },
         'input',
       );
+      // The archived hits count too where the settings show the archive.
+      const hits = [
+        matches,
+        data.BREWS.filter((b) =>
+          b.note.toLowerCase().includes(NOTE_SEARCH_TERM),
+        ),
+      ]
+        .map((list) => list.length.toLocaleString('en-US'))
+        .join('|');
+      await expect(
+        brewList(page).getByRole('button', {
+          name: new RegExp(`^(${hits}) of `),
+        }),
+      ).toBeVisible();
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'search', {
         ...search,
@@ -290,6 +309,62 @@ for (const tier of TIERS) {
       }
     });
 
+    // Saving writes the brew collection, and adding checks whether the bean's package is used
+    // up, over all brews. No budget yet: it is set from the first runs on an idle machine.
+    test('saving a new brew', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
+      // The floating button of the Brews page: while the tab change still runs, the add button
+      // in the header of Home is the visible one, and it is hidden a moment later.
+      await brewList(page).getByRole('button', { name: 'New brew' }).click();
+      await expect(brewField(page, 'Creation Date')).toBeVisible();
+      const save = page.getByRole('button', { name: 'Save' });
+      // A trial click waits until the form has finished sliding in.
+      await save.click({ trial: true });
+      await save.click();
+      // From the tap until the toast says so and the main thread is quiet.
+      const saved = await waitUntilSettled(
+        page,
+        { selector: 'ion-toast' },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew save', {
+        ...saved,
+        work: saved.settled - BREW_SAVE_DELAY,
+      });
+      expect((await readStoredValue<unknown[]>(page, 'BREWS'))?.length).toBe(
+        tier + 1,
+      );
+    });
+
+    test('saving an edited brew', async ({ page }, testInfo) => {
+      const { data } = await startWithData(page, tier, testInfo);
+      const open = data.BREWS.filter((b) => isOpenBrew(data, b));
+      const newest = open[open.length - 1];
+
+      await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
+      const card = brewCardOf(page, newest.config.uuid);
+      await brewCardHead(card).click();
+      await card.getByRole('button', { name: 'Edit', exact: true }).click();
+      const grams = Math.round(newest.grind_weight) + 1;
+      await fillBrewField(page, /^Dose/, String(grams));
+      await page.getByRole('button', { name: 'Save' }).click();
+      const saved = await waitUntilSettled(
+        page,
+        { selector: 'ion-toast' },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew edit', { ...saved });
+      const brews = await readStoredValue<
+        { config: { uuid: string }; grind_weight: number }[]
+      >(page, 'BREWS');
+      expect(
+        brews?.find((b) => b.config.uuid === newest.config.uuid)?.grind_weight,
+      ).toBe(grams);
+    });
+
     test('bean list opens', async ({ page }, testInfo) => {
       const { data } = await startWithData(page, tier, testInfo);
       const available = data.BEANS.filter((b) => !b.finished).length;
@@ -297,12 +372,10 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
       const beans = await waitUntilSettled(
         page,
-        { selector: 'ag-virtual-scroll bean-information' },
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
         'input',
       );
-      await expect(
-        page.getByRole('tab', { name: new RegExp(`, ${available} in total$`) }),
-      ).toBeVisible();
+      expect(available).toBeGreaterThan(0);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'bean list', { ...beans });
       if (checkBudgets) {
@@ -345,12 +418,12 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
       const beans = await waitUntilSettled(
         page,
-        { selector: 'ag-virtual-scroll bean-information' },
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
         'input',
       );
       await expect(
-        page.locator('ag-virtual-scroll bean-information').first(),
-      ).toHaveId(`bean-${byLastUse[0].uuid}`);
+        page.locator(`${VIRTUAL_LIST} app-bean-card`).first(),
+      ).toHaveAttribute('data-bean', byLastUse[0].uuid);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'bean list by last use', { ...beans });
       if (checkBudgets) {
@@ -372,18 +445,18 @@ for (const tier of TIERS) {
       const searchField = page.getByRole('searchbox').filter({ visible: true });
       await searchField.fill(DELETED_BEAN_NAME);
       await searchField.blur();
-      const card = page.locator('bean-information').filter({ visible: true });
+      const card = page.locator('app-bean-card').filter({ visible: true });
       await expect(card).toHaveCount(1);
-      await card.getByRole('button', { name: /^Options for / }).click();
-      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await beanAction(page, DELETED_BEAN_NAME, 'Delete');
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Yes' })
         .click();
-      // From the answer until the list has lost the bean and the main thread is quiet.
+      // From the answer until the list has lost the bean and the main thread is quiet: the line
+      // below the search counts no hit any more.
       const deleted = await waitUntilSettled(
         page,
-        { selector: 'ion-segment-button', text: `0 / ${available - 1}` },
+        { selector: 'beans app-filter-line', text: '0 of ' },
         'input',
       );
       await expect(card).toHaveCount(0);
@@ -414,24 +487,23 @@ for (const tier of TIERS) {
       const brews = brewsOf(mill.config.uuid);
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Grinders/ }).click();
-      const card = page
-        .locator('mill-information-card')
-        .filter({ hasText: mill.name });
-      await card.getByRole('button', { name: /^Options for / }).click();
-      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await page.getByRole('button', { name: /^Grinders/ }).click();
+      const card = page.getByRole('listitem').filter({ hasText: mill.name });
+      await card.getByRole('button', { expanded: false }).first().click();
+      await card.getByRole('button', { name: /^More actions for / }).click();
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
       await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Yes' })
+        .getByRole('button', { name: `Delete grinder and ${brews} brews` })
         .click();
-      // From the answer until the toast says that the grinder is deleted and the main thread is
-      // quiet.
-      const deleted = await waitUntilSettled(
-        page,
-        { selector: 'ion-toast' },
-        'input',
-      );
       await expect(card).toHaveCount(0);
+      // Undo is offered first; closing the message deletes at once. From then until the spinner
+      // over the deletion is gone.
+      const started = Date.now();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(page.locator('ion-loading')).toHaveCount(0, {
+        timeout: 120_000,
+      });
+      const deleted = { settled: Date.now() - started };
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'grinder delete', {
         deletedBrews: brews,
@@ -470,25 +542,21 @@ for (const tier of TIERS) {
       expect(brews).toBeGreaterThan(tier / 10);
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Water/ }).click();
-      const card = page
-        .locator('water-information-card')
-        .filter({ hasText: water.name });
-      // The options button of the card has no name of its own.
-      await card.locator('ion-button').click();
-      await page.getByRole('button', { name: 'Delete', exact: true }).click();
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Yes' })
-        .click();
-      // From the answer until the toast says that the water is deleted and the main thread is
-      // quiet.
-      const deleted = await waitUntilSettled(
-        page,
-        { selector: 'ion-toast' },
-        'input',
-      );
+      await page.getByRole('button', { name: /^Water/ }).click();
+      const card = page.getByRole('listitem').filter({ hasText: water.name });
+      await card.getByRole('button', { expanded: false }).first().click();
+      await card.getByRole('button', { name: /^More actions for / }).click();
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+      await page.getByRole('button', { name: 'Delete anyway' }).click();
       await expect(card).toHaveCount(0);
+      // Undo is offered first; closing the message deletes at once. From then until the spinner
+      // over the deletion is gone.
+      const started = Date.now();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(page.locator('ion-loading')).toHaveCount(0, {
+        timeout: 120_000,
+      });
+      const deleted = { settled: Date.now() - started };
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'water delete', {
         changedBrews: brews,
@@ -516,52 +584,105 @@ for (const tier of TIERS) {
     test('statistics open and draw the brew charts', async ({
       page,
     }, testInfo) => {
-      await startWithData(page, tier, testInfo);
+      const { data } = await startWithData(page, tier, testInfo);
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Statistics/ }).click();
+      await page.getByRole('button', { name: /^Statistics/ }).click();
+      // The overview counts the brews of all time beside the page Brews.
       const general = await waitUntilSettled(
         page,
-        { selector: 'ion-card-header', text: tier.toLocaleString('en-US') },
+        {
+          selector: 'statistic ion-list.pages ion-label',
+          text: tier.toLocaleString('en-US'),
+        },
         'input',
       );
-      // The statistics segment; the hidden tab bar has a "Brews" tab as well, and a role
-      // query scoped to the segment's tablist never resolved here.
-      await page.locator('ion-segment-button[value="BREWS"]').click();
+      await statisticRow(page, 'Brews').click();
       const charts = await waitUntilSettled(
         page,
-        { selector: 'canvas', drawn: true },
+        { selector: 'statistic-section app-statistic-card .columns' },
         'input',
       );
-      // The app waits before it draws, so charts that count as shown earlier are not the charts.
-      expect(
-        charts.visible,
-        'brew charts shown before the fixed wait is over',
-      ).toBeGreaterThanOrEqual(FIXED_DELAYS.statisticsBrewCharts);
+      // "Custom" over the whole stock (V5 T11 point 31): every day with brews as a column, the
+      // table by month.
+      await chooseWholeStock(page, data.BREWS);
+      const customCharts = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section app-statistic-card .columns' },
+        'input',
+      );
+      await page
+        .getByRole('button', { name: 'Brews per day as a table' })
+        .click();
+      const dayTable = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section table', text: 'Mean per day' },
+        'input',
+      );
+      await page
+        .getByRole('button', { name: 'Back to Statistics' })
+        .filter({ visible: true })
+        .click();
+      await statisticRow(page, 'Beans').click();
+      const beanCharts = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section app-statistic-card .bars' },
+        'input',
+      );
+      await page.getByRole('radio', { name: 'In stock' }).click();
+      const activeCharts = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section .stock-value' },
+        'input',
+      );
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'statistics', {
         open: general.settled,
         openLongestTask: general.longestTask,
         brewCharts: charts.settled,
-        brewChartsWork: charts.settled - FIXED_DELAYS.statisticsBrewCharts,
         brewChartsLongestTask: charts.longestTask,
-        brewChartsFirstDraw: charts.firstDraw ?? 0,
-        brewChartsLastDraw: charts.lastDraw ?? 0,
+        brewChartsCustom: customCharts.settled,
+        dayTable: dayTable.settled,
+        beanCharts: beanCharts.settled,
+        beanChartsActive: activeCharts.settled,
       });
       if (checkBudgets) {
         checkBudget('statisticsOpen', general.settled, budget, testInfo);
         checkBudget('statisticsBrewCharts', charts.settled, budget, testInfo);
+        checkBudget(
+          'statisticsBrewCharts',
+          customCharts.settled,
+          budget,
+          testInfo,
+        );
+        checkBudget('statisticsDayTable', dayTable.settled, budget, testInfo);
+        checkBudget(
+          'statisticsBeanCharts',
+          beanCharts.settled,
+          budget,
+          testInfo,
+        );
+        checkBudget(
+          'statisticsBeanCharts',
+          activeCharts.settled,
+          budget,
+          testInfo,
+        );
       }
     });
 
     test('export builds the backup ZIP', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
-      await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Settings/ }).click();
+      await openFromProfile(page, 'Data & backup');
 
+      const exportButton = page.getByRole('button', { name: /^Export now/ });
+      await expect(exportButton).toBeVisible();
+      // A missing or slow download fails within seconds of its budget, not after minutes.
       const [download] = await Promise.all([
-        page.waitForEvent('download', { timeout: 300_000 }),
-        page.getByRole('button', { name: /^Export Export just/ }).click(),
+        page.waitForEvent('download', {
+          timeout: (budget?.export ?? 300_000) + EXPORT_TIMEOUT_RESERVE,
+        }),
+        exportButton.click(),
       ]);
       // From the tap on Export until the app hands the ZIP to the browser.
       const duration = await downloadAfterInput(page);
@@ -603,12 +724,11 @@ for (const tier of TIERS) {
       await page.goto('/');
       await completeFirstRun(page);
       await throttleCpu(page);
-      await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Settings/ }).click();
+      await openFromProfile(page, 'Data & backup');
 
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
-        page.getByRole('button', { name: 'Import', exact: true }).click(),
+        page.getByRole('button', { name: /^Import from file/ }).click(),
       ]);
       await markFileChange(chooser, 'import');
       await chooser.setFiles({
@@ -616,21 +736,19 @@ for (const tier of TIERS) {
         mimeType: 'application/zip',
         buffer: zip,
       });
-      // The app reads the file, asks whether to replace all data, and then imports. The time of
-      // the person answering is left out: from the file until the question is on screen, plus
-      // from the answer until the success message is on screen.
+      // The app reads the file, asks in a sheet whether to replace all data, and then imports.
+      // The time of the person answering is left out: from the file until the question is on
+      // screen, plus from the answer until the success message is on screen.
       const read = await waitUntilSettled(
         page,
-        { selector: 'ion-alert', text: 'Replace all data with the import?' },
+        { selector: 'app-import-sheet', text: 'Replace all data?' },
         { mark: 'import' },
       );
-      await page
-        .getByRole('alertdialog', { name: 'Replace all data with the import?' })
-        .getByRole('button', { name: 'Yes' })
-        .click();
+      const sheet = importSheet(page);
+      await sheet.getByRole('button', { name: 'Back up and replace' }).click();
       const written = await waitUntilSettled(
         page,
-        { selector: 'ion-alert', text: 'Import successful' },
+        { selector: 'app-import-sheet', text: 'Import successful' },
         'input',
       );
       const imported = {
@@ -648,7 +766,7 @@ for (const tier of TIERS) {
         checkBudget('import', imported.visible, budget, testInfo);
       }
 
-      await page.getByRole('button', { name: 'Ok' }).click();
+      await sheet.getByRole('button', { name: 'Done', exact: true }).click();
       // The imported brews are there after a restart.
       await page.goto('/');
       await expect(

@@ -1,14 +1,11 @@
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY } from 'rxjs';
 
-/** The loader is a plain spy object, not a TranslateLoader with methods. */
+/** Without the currentLang signal: the app reads the language through getCurrentLang(). */
 export type MockTranslateService = Omit<
   jasmine.SpyObj<TranslateService>,
-  'currentLang' | 'currentLoader'
-> & {
-  currentLang: string;
-  currentLoader: { getTranslation: jasmine.Spy };
-};
+  'currentLang'
+>;
 
 /**
  * Create a mock TranslateService for testing.
@@ -16,20 +13,17 @@ export type MockTranslateService = Omit<
 export function createMockTranslateService(
   translations: Record<string, any> = {},
 ): MockTranslateService {
-  const loaderSpy = jasmine.createSpyObj('TranslateLoader', ['getTranslation']);
-  loaderSpy.getTranslation.and.callFake((lang: string) => {
-    return of(translations[lang] || {});
-  });
-
-  const spy = jasmine.createSpyObj('TranslateService', [
+  const spy = jasmine.createSpyObj<TranslateService>('TranslateService', [
     'instant',
     'getLangs',
-  ]) as MockTranslateService;
+    'getCurrentLang',
+  ]);
 
   spy.instant.and.callFake((key: string) => translations[key] || key);
   spy.getLangs.and.returnValue([]);
-  spy.currentLang = 'en';
-  spy.currentLoader = loaderSpy;
+  spy.getCurrentLang.and.returnValue('en');
+  // `appLanguage()` follows it; the language never changes here.
+  Object.assign(spy, { onLangChange: EMPTY });
 
   return spy;
 }
@@ -46,7 +40,13 @@ export function createMockUILog(): jasmine.SpyObj<any> & {
   const errors: string[] = [];
   const debugLogs: string[] = [];
 
-  const spy = jasmine.createSpyObj('UILog', ['log', 'error', 'debug']);
+  const spy = jasmine.createSpyObj('UILog', [
+    'log',
+    'info',
+    'error',
+    'debug',
+    'warn',
+  ]);
   spy.log.and.callFake((msg: string) => logs.push(msg));
   spy.error.and.callFake((msg: string) => errors.push(msg));
   spy.debug.and.callFake((msg: string) => debugLogs.push(msg));

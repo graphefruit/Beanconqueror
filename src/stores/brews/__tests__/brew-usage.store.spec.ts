@@ -5,7 +5,13 @@ import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
-import { BrewUsageStore, buildEquipmentUsage } from '../brew-usage.store';
+import { StoreHub } from '../../core/store-hub';
+import { lastUseOf } from '../brew-usage-rules';
+import {
+  BrewUsageStore,
+  buildBrewsByRef,
+  buildEquipmentUsage,
+} from '../brew-usage.store';
 
 function storedBrew(fields: Partial<IBrew>, at = 0): object {
   const brew = new Brew();
@@ -17,7 +23,7 @@ function storedBrew(fields: Partial<IBrew>, at = 0): object {
 /** What the cards computed from brew instances before. */
 function legacyUsage(
   stored: readonly object[],
-  key: 'mill' | 'method_of_preparation',
+  key: 'mill' | 'method_of_preparation' | 'water',
   uuid: string,
 ) {
   const brews = stored
@@ -50,7 +56,10 @@ function legacyUsage(
 
 describe('buildEquipmentUsage', () => {
   const stored = [
-    storedBrew({ mill: 'm1', method_of_preparation: 'p1', bean: 'a' }, 300),
+    storedBrew(
+      { mill: 'm1', method_of_preparation: 'p1', bean: 'a', water: 'w1' },
+      300,
+    ),
     storedBrew(
       {
         mill: 'm2',
@@ -58,6 +67,7 @@ describe('buildEquipmentUsage', () => {
         bean: 'b',
         grind_weight: 0.1,
         brew_quantity: 250,
+        water: 'w1',
       },
       100,
     ),
@@ -69,6 +79,7 @@ describe('buildEquipmentUsage', () => {
         grind_weight: 0.2,
         brew_quantity: 300,
         brew_beverage_quantity: 36.4,
+        water: 'w2',
       },
       500,
     ),
@@ -90,6 +101,7 @@ describe('buildEquipmentUsage', () => {
   for (const [key, uuids] of [
     ['mill', ['m1', 'm2', 'm3', '']],
     ['method_of_preparation', ['p1', 'p2', 'p3', '']],
+    ['water', ['w1', 'w2', '']],
   ] as const) {
     for (const uuid of uuids) {
       it(`matches the cards of before for ${key} "${uuid}"`, () => {
@@ -106,6 +118,25 @@ describe('buildEquipmentUsage', () => {
     }
   }
 
+  it('adds weights and quantities stored as text instead of joining them', () => {
+    const usage = buildEquipmentUsage(
+      [
+        { mill: 'm', grind_weight: '16', brew_quantity: '250' },
+        { mill: 'm', grind_weight: '15,5', brew_beverage_quantity: '36.5' },
+        {
+          mill: 'm',
+          grind_weight: '',
+          brew_quantity: 'abc',
+          mill_speed: '800',
+        },
+      ],
+      'mill',
+    ).get('m');
+
+    expect(usage.grindWeight).toBe(31.5);
+    expect(usage.quantity).toBe(286.5);
+  });
+
   it('has no entry for a grinder without brews', () => {
     expect(buildEquipmentUsage(stored, 'mill').get('unused')).toBeUndefined();
   });
@@ -118,6 +149,80 @@ describe('buildEquipmentUsage', () => {
 
     expect(usage.brews).toBe(2);
     expect(usage.lastBrew.config as { unix_timestamp: number }).toBeNull();
+  });
+
+  it('skips a stored brew that is no object', () => {
+    const brew = storedBrew({ mill: 'm', grind_weight: 15 }, 7);
+    const usage = buildEquipmentUsage([null, undefined, 7, brew], 'mill');
+
+    expect([...usage.keys()]).toEqual(['m']);
+    expect(usage.get('m').brews).toBe(1);
+    expect(usage.get('m').grindWeight).toBe(15);
+    expect(usage.get('m').lastBrew).toBe(brew as Record<string, unknown>);
+  });
+});
+
+describe('lastUseOf', () => {
+  const usageOf = (brews: object[]) =>
+    buildEquipmentUsage(brews, 'method_of_preparation').get('v60');
+
+  it('is the time of the last brew', () => {
+    expect(
+      lastUseOf(
+        usageOf([
+          { method_of_preparation: 'v60', config: { unix_timestamp: 300 } },
+          { method_of_preparation: 'v60', config: { unix_timestamp: 500 } },
+        ]),
+      ),
+    ).toBe(500);
+  });
+
+  it('is -1 for a last brew without its time and nothing without brews', () => {
+    expect(
+      lastUseOf(usageOf([{ method_of_preparation: 'v60', config: null }])),
+    ).toBe(-1);
+    expect(lastUseOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('buildBrewsByRef', () => {
+  const stored: unknown[] = [
+    storedBrew({ bean: 'a', mill: 'm1', method_of_preparation: 'p1' }),
+    storedBrew({ bean: 'b', mill: 'm1', water: 'w1' }),
+    storedBrew({ bean: 'a', mill: 'm2', water: 'w1' }),
+    // Fields missing, as in brews of older versions.
+    { config: { uuid: 'x' } },
+  ];
+
+  for (const key of [
+    'bean',
+    'mill',
+    'method_of_preparation',
+    'water',
+  ] as const) {
+    it(`groups the brews by ${key} as the helpers of before filtered them`, () => {
+      const legacy = stored.map((entry) => {
+        const brew = new Brew();
+        brew.initializeByObject(entry as IBrew);
+        return brew;
+      });
+      const byRef = buildBrewsByRef(stored, key);
+
+      for (const ref of new Set(legacy.map((brew) => brew[key]))) {
+        expect(byRef.get(ref)?.map((entry) => stored.indexOf(entry))).toEqual(
+          legacy.flatMap((brew, i) => (brew[key] === ref ? [i] : [])),
+        );
+      }
+      expect(byRef.get('unknown')).toBeUndefined();
+    });
+  }
+
+  it('skips a stored brew that is no object', () => {
+    const byRef = buildBrewsByRef([null, undefined, 7, ...stored], 'bean');
+
+    expect([...byRef.values()].flat()).toEqual(
+      jasmine.arrayWithExactContents(stored),
+    );
   });
 });
 
@@ -150,7 +255,63 @@ describe('BrewUsageStore', () => {
     expect(store.byMill().get('m')?.brews).toBe(2);
     expect(store.byMill().get('m')?.brews).toBe(2);
     expect(store.byPreparation().get('q')?.brews).toBe(1);
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(store.byWater().get('')?.brews).toBe(2);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('builds new instances of the brews of one bean, grinder, method or water', async () => {
+    const store = TestBed.inject(BrewUsageStore);
+    expect(store.brewsOf('bean', 'a')).toEqual([]);
+    await source.load([
+      storedBrew({ bean: 'a', mill: 'm', water: 'w' }, 1),
+      storedBrew({ bean: 'b', method_of_preparation: 'p' }, 2),
+    ]);
+
+    const [brew] = store.brewsOf('bean', 'a');
+    expect(brew).toBeInstanceOf(Brew);
+    expect(brew.config.unix_timestamp).toBe(1);
+    expect(store.brewsOf('mill', 'm').length).toBe(1);
+    expect(store.brewsOf('method_of_preparation', 'p').length).toBe(1);
+    expect(store.brewsOf('water', 'w').length).toBe(1);
+    expect(store.brewsOf('bean', 'a')[0]).not.toBe(brew);
+
+    source.change([storedBrew({ bean: 'b' })]);
+
+    expect(store.brewsOf('bean', 'a')).toEqual([]);
+    expect(store.brewsOf('bean', 'b').length).toBe(1);
+  });
+
+  it('hands out the stored brews of a grinder as they are, without building brews', async () => {
+    const store = TestBed.inject(BrewUsageStore);
+    expect(store.storedBrewsOf('mill', 'm')).toEqual([]);
+    const stored = storedBrew({ mill: 'm', grind_size: '24' }, 1);
+    await source.load([stored, storedBrew({ mill: 'n' })]);
+
+    const brews = store.storedBrewsOf('mill', 'm');
+
+    expect(brews.length).toBe(1);
+    expect(brews[0]).not.toBeInstanceOf(Brew);
+    expect(brews[0]).toEqual(stored);
+  });
+
+  it('keeps the brews read before while the stores reload', async () => {
+    const store = TestBed.inject(BrewUsageStore);
+    await source.load([storedBrew({ bean: 'a' })]);
+    expect(store.brewsOf('bean', 'a').length).toBe(1);
+
+    let reread!: () => void;
+    const reload = TestBed.inject(StoreHub).reload(
+      () =>
+        new Promise<void>((resolve) => {
+          reread = resolve;
+        }),
+    );
+    source.reread([]);
+
+    expect(store.brewsOf('bean', 'a').length).toBe(1);
+    reread();
+    await reload;
+    expect(store.brewsOf('bean', 'a')).toEqual([]);
   });
 
   it('reads the brews again when they could not be read at first', async () => {
@@ -158,7 +319,9 @@ describe('BrewUsageStore', () => {
     expect(store.byMill().size).toBe(0);
 
     await source.fail();
-    source.entries = [storedBrew({ mill: 'm' })];
+    expect(store.byMill().size).toBe(0);
+
+    source.reread([storedBrew({ mill: 'm' })]);
 
     expect(store.byMill().get('m')?.brews).toBe(1);
   });

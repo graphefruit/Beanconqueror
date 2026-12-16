@@ -20,6 +20,11 @@
     "useDefineForClassFields": false,
     // Defaults that changed in TypeScript 6, set to the values of TypeScript 5.
     "strict": false,
+    "strictBindCallApply": true,
+    "noImplicitThis": true,
+    "noFallthroughCasesInSwitch": true,
+    "strictFunctionTypes": true,
+    "noImplicitReturns": true,
     "noUncheckedSideEffectImports": false,
     "types": ["*"]
   },

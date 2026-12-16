@@ -1,73 +1,563 @@
 import {
-  ChangeDetectorRef,
-  createEnvironmentInjector,
-  EnvironmentInjector,
-  runInInjectionContext,
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  signal,
+  WritableSignal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { Subject } from 'rxjs';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { Observable, Subject } from 'rxjs';
 
+import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
+import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
+import { FilterSheetComponent } from '../../../components/ui/filter-sheet/filter-sheet.component';
+import { VirtualListComponent } from '../../../components/virtual-list/virtual-list.component';
+import { BREW_ACTION } from '../../../enums/brews/brewAction';
+import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
+import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
+import { ISettings } from '../../../interfaces/settings/iSettings';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIMillStorage } from '../../../services/uiMillStorage';
+import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { UIToast } from '../../../services/uiToast';
+import { UIVesselStorage } from '../../../services/uiVesselStorage';
+import { UIWaterStorage } from '../../../services/uiWaterStorage';
+import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
+import { toPlainData } from '../../../stores/core/read-only';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BrewCardComponent } from '../brew-card/brew-card.component';
+import { BrewMenu } from '../brew-menu';
 import { BrewPage } from '../brew.page';
 
-describe('BrewPage - changes of the brews', () => {
-  let brewEvents: Subject<unknown>;
+@Component({
+  selector: 'app-brew-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class BrewCardStubComponent {
+  readonly brew = input<Brew>();
+  readonly expanded = input(false);
+  readonly menuOpen = input(false);
+}
 
-  beforeEach(() => {
-    brewEvents = new Subject();
-    const settings = new Settings();
+/** The stored brews, with the uuid in the event as the storage sends it. */
+class FakeBrews {
+  public entries: unknown[] = [];
+  public listeners = 0;
+  private readonly events = new Subject<{ type: string; uuid?: string }>();
+
+  public getRawEntries(): readonly unknown[] {
+    return this.entries;
+  }
+
+  public attachOnEvent() {
+    return new Observable<{ type: string; uuid?: string }>((subscriber) => {
+      this.listeners++;
+      const subscription = this.events.subscribe(subscriber);
+      return () => {
+        this.listeners--;
+        subscription.unsubscribe();
+      };
+    });
+  }
+
+  public storageReady(): Promise<unknown> {
+    return Promise.resolve();
+  }
+
+  public isRead(): boolean {
+    return true;
+  }
+
+  public change(entries: unknown[], uuid?: string): void {
+    this.entries = entries;
+    this.events.next({ type: 'UPDATE', uuid });
+  }
+}
+
+function storedBrew(uuid: string, at: number, bean = 'bean') {
+  return {
+    bean,
+    mill: 'mill',
+    method_of_preparation: 'prep',
+    config: { uuid, unix_timestamp: at },
+  };
+}
+
+describe('BrewPage', () => {
+  let brews: FakeBrews;
+  let settings: WritableSignal<ISettings>;
+  let saved: boolean;
+  let addBrew: jasmine.Spy;
+  let toast: jasmine.SpyObj<UIToast>;
+  let menu: jasmine.SpyObj<BrewMenu>;
+  let waters: FakeStoreSource;
+  let vessels: FakeStoreSource;
+
+  beforeEach(async () => {
+    brews = new FakeBrews();
+    const beans = new FakeStoreSource();
+    const mills = new FakeStoreSource();
+    const preparations = new FakeStoreSource();
+    waters = new FakeStoreSource();
+    vessels = new FakeStoreSource();
+    settings = signal(toPlainData(new Settings()) as ISettings);
+    saved = true;
+    addBrew = jasmine.createSpy('addBrew').and.resolveTo();
+    toast = jasmine.createSpyObj<UIToast>('UIToast', [
+      'showUndoToast',
+      'announceUndone',
+    ]);
+    toast.showUndoToast.and.resolveTo(false);
+    menu = jasmine.createSpyObj<BrewMenu>('BrewMenu', ['pick', 'run']);
+    menu.pick.and.resolveTo(BREW_ACTION.CUPPING);
+    menu.run.and.resolveTo();
+    TestBed.overrideComponent(BrewPage, {
+      remove: { imports: [BrewCardComponent] },
+      add: { imports: [BrewCardStubComponent] },
+    });
     TestBed.configureTestingModule({
       providers: [
+        provideTranslateService(),
+        provideRouter([]),
+        { provide: UIBrewStorage, useValue: brews },
+        { provide: UIBeanStorage, useValue: beans },
+        { provide: UIMillStorage, useValue: mills },
+        { provide: UIPreparationStorage, useValue: preparations },
+        { provide: UIWaterStorage, useValue: waters },
+        { provide: UIVesselStorage, useValue: vessels },
         {
-          provide: UIBrewStorage,
-          useValue: { attachOnEvent: () => brewEvents.asObservable() },
+          provide: SettingsStore,
+          useValue: {
+            settings,
+            update: (change: (draft: ISettings) => void) => {
+              if (!saved) {
+                return Promise.resolve(false);
+              }
+              const draft = toPlainData(settings());
+              change(draft);
+              settings.set(draft);
+              return Promise.resolve(true);
+            },
+          },
         },
         {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings },
+          provide: UIBrewHelper,
+          useValue: { addBrew, longPressAddBrew: addBrew },
         },
-        { provide: ChangeDetectorRef, useValue: {} },
+        { provide: UIToast, useValue: toast },
+        {
+          provide: UIAlert,
+          useValue: { showMessage: jasmine.createSpy().and.resolveTo() },
+        },
+        { provide: BrewMenu, useValue: menu },
         { provide: ModalController, useValue: {} },
-        { provide: UIHelper, useValue: {} },
-        { provide: UIBrewHelper, useValue: {} },
+        {
+          provide: TabletLayoutService,
+          useValue: { tablet: signal(false), split: signal(false) },
+        },
+        { provide: ReducedMotion, useValue: { on: signal(false) } },
+        { provide: Announcer, useValue: { announce: jasmine.createSpy() } },
       ],
     });
+    await beans.load([
+      { name: 'Open', config: { uuid: 'bean' }, finished: false },
+      { name: 'Done', config: { uuid: 'done' }, finished: true },
+    ]);
+    await mills.load([{ name: 'Mill', config: { uuid: 'mill' } }]);
+    await preparations.load([
+      { name: 'V60', config: { uuid: 'prep' }, tools: [] },
+    ]);
+    await waters.load([{ name: 'Tap', config: { uuid: 'water' } }]);
+    await vessels.load([{ name: 'Carafe', config: { uuid: 'vessel' } }]);
   });
 
-  it('builds the list once per change, however often the page was entered', () => {
-    const page = TestBed.runInInjectionContext(() => new BrewPage());
-    const load = spyOn(page, 'loadBrews').and.stub();
+  function useLanguage(language: 'en' | 'de'): void {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation(language, language === 'en' ? en : de);
+    translate.use(language);
+  }
 
-    page.ionViewWillEnter();
-    page.ionViewWillEnter();
-    page.ionViewWillEnter();
-    load.calls.reset();
-    brewEvents.next({ type: 'UPDATE', obj: { config: { uuid: 'changed' } } });
+  function page(): BrewPage {
+    return TestBed.createComponent(BrewPage).componentInstance;
+  }
 
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(
-      (page as unknown as { lastInteractedBrewId: string })
-        .lastInteractedBrewId,
-    ).toBe('changed');
+  function render() {
+    const fixture = TestBed.createComponent(BrewPage);
+    fixture.detectChanges();
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  /** The cards and rows of the list, by their keys. */
+  const keys = (shown: BrewPage) => shown.rows().map((row) => row.key);
+
+  function setFilter(values: Partial<ISettings['brew_filter']['OPEN']>): void {
+    const filter = { ...settings().brew_filter.OPEN, ...values };
+    settings.set({
+      ...settings(),
+      brew_filter: { ...settings().brew_filter, OPEN: filter },
+    });
+  }
+
+  it('lists the current brews newest first, the archive as its last row, and follows the store', () => {
+    const shown = page();
+    brews.change([
+      storedBrew('a', 1),
+      storedBrew('b', 2, 'done'),
+      storedBrew('c', 3),
+    ]);
+
+    expect(keys(shown)).toEqual(['c', 'a', 'archive-row']);
+    brews.change([storedBrew('a', 1), storedBrew('d', 4)]);
+    expect(keys(shown)).toEqual(['d', 'a']);
+
+    // Where the settings hide the archive, it neither shows nor counts.
+    brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
+    settings.set({ ...settings(), show_archived_brews: false });
+    expect(keys(shown)).toEqual(['a']);
+  });
+
+  it('shows the archive, which counts as a filter', () => {
+    useLanguage('en');
+    const shown = page();
+    brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
+
+    shown.showArchive();
+
+    expect(keys(shown)).toEqual(['b']);
+    expect(shown.filterWords()).toBe('1 filter');
+    expect(shown.status()).toBe('1 of 2 brews');
+  });
+
+  it('searches all brews and lists the archived hits under their head', () => {
+    useLanguage('en');
+    const shown = page();
+    brews.change([
+      { ...storedBrew('a', 1), note: 'Juicy' },
+      storedBrew('b', 2),
+      { ...storedBrew('c', 3, 'done'), note: 'juicy too' },
+    ]);
+
+    shown.search('JUICY');
+
+    expect(keys(shown)).toEqual(['a', 'archive-head', 'c']);
+    expect(shown.narrowed()).toBeTrue();
+    expect(shown.filterWords()).toBe('');
+    expect(shown.status()).toBe('2 of 3 brews');
+  });
+
+  it('suggests the bean the search names and sets it as a filter', async () => {
+    useLanguage('de');
+    const shown = page();
+    brews.change([storedBrew('a', 1), storedBrew('b', 2)]);
+
+    shown.search('op');
+    expect(shown.suggestions()).toEqual([
+      {
+        key: '0',
+        field: 'Bohnensorte',
+        before: '',
+        match: 'Op',
+        after: 'en',
+        count: '2',
+      },
+    ]);
+
+    await shown.suggest('0');
+
+    expect(settings().brew_filter.OPEN.bean).toEqual(['bean']);
+    expect(shown.query()).toBe('');
+    expect(shown.filterWords()).toBe('1 Filter');
+    expect(shown.suggestions()).toEqual([]);
+  });
+
+  it('names the field of a suggestion anew when the language of the app changes', () => {
+    useLanguage('de');
+    const shown = page();
+    brews.change([storedBrew('a', 1), storedBrew('b', 2)]);
+    shown.search('op');
+    expect(shown.suggestions()[0].field).toBe('Bohnensorte');
+
+    useLanguage('en');
+
+    expect(shown.suggestions()[0].field).toBe('Bean Type');
+  });
+
+  it('suggests and offers entries older versions stored with names as number or null', async () => {
+    const source = (token: unknown) =>
+      TestBed.inject(
+        token as typeof UIBeanStorage,
+      ) as unknown as FakeStoreSource;
+    await source(UIBeanStorage).load([
+      { name: 1910, config: { uuid: 'bean' } },
+      { name: null, config: { uuid: 'nameless' } },
+    ]);
+    await source(UIMillStorage).load([
+      { name: 1905, config: { uuid: 'mill' } },
+    ]);
+    await source(UIPreparationStorage).load([
+      { name: null, config: { uuid: 'prep' }, tools: [] },
+    ]);
+    const shown = page();
+    brews.change([storedBrew('a', 1), storedBrew('b', 2, 'nameless')]);
+
+    shown.search('19');
+    expect(shown.suggestions().map((one) => one.match)).toEqual(['19', '19']);
+
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    await shown.openFilter();
+    const [, , model] = open.calls.mostRecent().args;
+    const labels = (key: string) =>
+      model.facets
+        ?.find((facet) => facet.key === key)
+        ?.options.map((option) => option.label);
+    expect(labels('bean')).toEqual(['', '1910']);
+    expect(labels('mill')).toEqual(['1905']);
+    expect(labels('method_of_preparation')).toEqual(['']);
+  });
+
+  it('keeps what the sheet chose: filter and sort stored, the archive for this visit', async () => {
+    const shown = page();
+    brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: BREW_SORT_AFTER.BEAN_NAME,
+      reversed: false,
+      only: ['favourite', 'archive'],
+      picked: [],
+      facets: { mill: ['mill'] },
+    });
+
+    await shown.openFilter();
+
+    const [, tablet, model, state] = open.calls.mostRecent().args;
+    expect(tablet).toBeFalse();
+    expect(state.sort).toBe(BREW_SORT_AFTER.BREW_DATE);
+    // Best brews only where the settings mark them.
+    expect(model.only.map((one) => one.value)).toEqual([
+      'favourite',
+      'chart_data',
+      'archive',
+    ]);
+    expect(model.facets?.map((facet) => facet.key)).toEqual([
+      'bean',
+      'method_of_preparation',
+      'mill',
+      'rating',
+    ]);
+    expect(settings().brew_sort.OPEN).toEqual({
+      sort_after: BREW_SORT_AFTER.BEAN_NAME,
+      sort_order: BREW_SORT_ORDER.ASCENDING,
+    });
+    expect(settings().brew_filter.OPEN.favourite).toBeTrue();
+    expect(settings().brew_filter.OPEN.mill).toEqual(['mill']);
+    expect(shown.filters()).toBe(3);
+
+    open.and.resolveTo(undefined);
+    await shown.openFilter();
+    expect(settings().brew_filter.OPEN.favourite).toBeTrue();
+  });
+
+  it('counts in the sheet what its choice would show', async () => {
+    useLanguage('en');
+    const shown = page();
+    brews.change([
+      { ...storedBrew('a', 1), favourite: true },
+      storedBrew('b', 2),
+    ]);
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    await shown.openFilter();
+    const [, , model, state] = open.calls.mostRecent().args;
+
+    expect(model.result(state)).toBe('2 brews');
+    expect(model.result({ ...state, only: ['favourite'] })).toBe('1 brew');
+    expect(model.only[0].count).toBe(1);
+  });
+
+  it('resets the filters with undo', async () => {
+    const shown = page();
+    brews.change([storedBrew('a', 1)]);
+    setFilter({ favourite: true });
+    toast.showUndoToast.and.resolveTo(true);
+
+    await shown.resetFilters();
+
+    expect(toast.showUndoToast.calls.count()).toBe(1);
+    expect(settings().brew_filter.OPEN.favourite).toBeTrue();
+    expect(toast.announceUndone.calls.count()).toBe(1);
+
+    toast.showUndoToast.and.resolveTo(false);
+    await shown.resetFilters();
+    expect(settings().brew_filter.OPEN).toEqual(
+      new Settings().GET_BREW_FILTER(),
+    );
+  });
+
+  it('keeps the filter where it cannot be stored', async () => {
+    const shown = page();
+    brews.change([storedBrew('a', 1)]);
+    setFilter({ favourite: true });
+    saved = false;
+
+    await shown.resetFilters();
+
+    expect(settings().brew_filter.OPEN.favourite).toBeTrue();
+    expect(toast.showUndoToast.calls.count()).toBe(0);
+  });
+
+  it('offers the first brew in an empty list and a reset where filters leave none', async () => {
+    useLanguage('en');
+    const shown = page();
+    expect(shown.empty()).toEqual(
+      jasmine.objectContaining({
+        text: 'No brews added yet',
+        action: 'Add the first brew',
+      }),
+    );
+    await shown.emptyAction();
+    expect(addBrew).toHaveBeenCalled();
+
+    brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
+    setFilter({ bean: ['done'] });
+    expect(shown.empty()).toEqual(
+      jasmine.objectContaining({
+        text: 'No brew matches the filters.',
+        note: '1 matching brew is in the archive.',
+        action: 'Reset filters',
+        main: true,
+      }),
+    );
+  });
+
+  it('opens one card at a time and runs its actions and its sheet', async () => {
+    const shown = page();
+    const brew = new Brew();
+
+    shown.toggle('a');
+    expect(shown.open()).toBe('a');
+    shown.toggle('b');
+    expect(shown.open()).toBe('b');
+    shown.toggle('b');
+    expect(shown.open()).toBeNull();
+
+    await shown.act(brew, BREW_ACTION.TOGGLE_FAVOURITE);
+    expect(menu.run.calls.mostRecent().args).toEqual([
+      brew,
+      BREW_ACTION.TOGGLE_FAVOURITE,
+    ]);
+
+    const picked = shown.more(brew, 'a');
+    expect(shown.menuFor()).toBe('a');
+    await picked;
+    expect(shown.menuFor()).toBeNull();
+    expect(menu.run.calls.mostRecent().args).toEqual([
+      brew,
+      BREW_ACTION.CUPPING,
+    ]);
+
+    menu.run.calls.reset();
+    menu.pick.and.resolveTo(undefined);
+    await shown.more(brew, 'a');
+    expect(menu.run.calls.count()).toBe(0);
+  });
+
+  it('brings a changed brew on the screen', () => {
+    brews.change([storedBrew('a', 1), storedBrew('b', 2)]);
+    const scrollToKey = spyOn(VirtualListComponent.prototype, 'scrollToKey');
+    render();
+
+    brews.change([storedBrew('a', 1), storedBrew('b', 3)], 'b');
+    expect(scrollToKey).toHaveBeenCalledOnceWith('b');
+
+    scrollToKey.calls.reset();
+    brews.change([storedBrew('a', 1)], 'gone');
+    expect(scrollToKey).not.toHaveBeenCalled();
+  });
+
+  // A new value builds the brews of the cards shown again (BrewOfRowPipe).
+  it('tells the cards when settings or names they show change', () => {
+    const shown = page();
+    const first = shown.shownWith();
+    expect(shown.shownWith()).toBe(first);
+
+    const visible = settings().visible_list_view_parameters;
+    settings.set({
+      ...settings(),
+      visible_list_view_parameters: { ...visible, mill: !visible.mill },
+    });
+    const second = shown.shownWith();
+    expect(second).not.toBe(first);
+
+    waters.change([{ name: 'Spring', config: { uuid: 'water' } }]);
+    expect(shown.shownWith()).not.toBe(second);
+    const third = shown.shownWith();
+
+    // A vessel edited elsewhere shows at once on every card.
+    vessels.change([{ name: 'Jug', config: { uuid: 'vessel' } }]);
+    expect(shown.shownWith()).not.toBe(third);
   });
 
   it('stops listening when the page is destroyed', () => {
-    const injector = createEnvironmentInjector(
-      [],
-      TestBed.inject(EnvironmentInjector),
+    const fixture = TestBed.createComponent(BrewPage);
+    const listening = brews.listeners;
+
+    fixture.destroy();
+
+    expect(brews.listeners).toBe(listening - 1);
+  });
+
+  it('adds a brew, and with a preset on a long press', async () => {
+    const shown = page();
+    const event = new Event('long-press', { cancelable: true });
+
+    await shown.add();
+    await shown.longPressAdd(event);
+
+    expect(addBrew).toHaveBeenCalledTimes(2);
+    expect(event.defaultPrevented).toBeTrue();
+  });
+
+  it('searches only once typing pauses, not on every keystroke', async () => {
+    brews.change([storedBrew('a', 1)]);
+    const { fixture, element } = render();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const field = element.querySelector<HTMLElement & { debounce?: number }>(
+      'app-list-head ion-searchbar',
     );
-    runInInjectionContext(injector, () => new BrewPage());
-    expect(brewEvents.observed).toBeTrue();
+    expect(field?.debounce).toBeGreaterThanOrEqual(250);
+  });
 
-    injector.destroy();
+  it('names its head, its search and its filter button with the sort', async () => {
+    useLanguage('de');
+    brews.change([storedBrew('a', 1)]);
+    const { fixture, element } = render();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(brewEvents.observed).toBeFalse();
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe('Brühungen');
+    expect(
+      element
+        .querySelector('app-list-head .filter')
+        ?.getAttribute('aria-label'),
+    ).toBe('Sortieren und filtern, sortiert nach Neueste zuerst');
+    expect(
+      element
+        .querySelector('app-add-button button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Neue Brühung');
   });
 });

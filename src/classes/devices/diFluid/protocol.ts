@@ -86,11 +86,11 @@ export namespace diFluid {
     export namespace action {
       export enum deviceStatus {
         'Power Down' = 0,
-        'Charging',
+        Charging,
         'Low Power Mode 1',
         'Low Battery Shutdown',
-        'Startup',
-        'Idle',
+        Startup,
+        Idle,
         'Show Device Information',
         'Tare In Progress',
         'OTA In Progress',
@@ -159,7 +159,7 @@ export namespace diFluid {
        * Known Errors -
        * {@link diFluid.R2.action.errorClass}
        */
-      'Error' = 254,
+      Error = 254,
       /** Unknown Errors */
       'Error Unknown',
     }
@@ -246,11 +246,11 @@ export namespace diFluid {
    * @typeParam cmd - the command identifier, maps to varying command enumerators within the appropriate device's namespace
    * @typeParam data - the data in Uint8Array format
    */
-  export type status = {
+  export interface status {
     func: func;
     cmd: number;
     data: Uint8Array;
-  };
+  }
 
   /**
    * @remarks
@@ -350,11 +350,7 @@ export namespace diFluid {
    * @see {@link https://github.com/DiFluid/difluid-sdk-demo/blob/master/docs/difluid-protocol.md | Protocol Documentation}
    */
   export function parseRawStatus(rawStatus: Uint8Array): status {
-    try {
-      dataSafetyCheck(rawStatus);
-    } catch (err) {
-      throw err;
-    }
+    dataSafetyCheck(rawStatus);
 
     return {
       func: rawStatus[2],

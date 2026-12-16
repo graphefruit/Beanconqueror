@@ -3,7 +3,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 import { Platform } from '@ionic/angular';
 
-import { Capacitor, CapacitorException } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import {
   Directory,
   Encoding,
@@ -14,7 +14,9 @@ import {
 import { Share } from '@capacitor/share';
 import moment from 'moment';
 
+import { readAsDataUrl } from '../classes/readAsDataUrl';
 import { InstanceClass } from './instanceClass';
+import { photoPathCandidates } from './photoPath/photo-path';
 import { UILog } from './uiLog';
 
 /**
@@ -29,6 +31,9 @@ const AUTOMATIC_BACKUPS_KEPT = AUTOMATIC_BACKUP_DAYS_KEPT + 1;
 
 const AUTOMATIC_BACKUP_FILE_NAME =
   /^Beanconqueror_automatic_export_(\d{2}_\d{2}_\d{4})\.zip$/;
+
+/** Only files to share are kept in this folder of the cache. */
+const SHARE_DIRECTORY = 'share';
 
 export interface CreateTempCacheDirectoryResult {
   path: string;
@@ -144,7 +149,7 @@ export class UIFileHelper extends InstanceClass {
   public async readInternalFileAsBase64(fileName: string): Promise<string> {
     this.uiLog.debug('readInternalFileAsBase64 for fileName:', fileName);
     return this.readFileAsBase64(
-      this.normalizeFileName(fileName),
+      await this.resolvePhotoPath(fileName),
       this.getDataDirectory(),
     );
   }
@@ -248,17 +253,31 @@ export class UIFileHelper extends InstanceClass {
   }
 
   /**
-   * This function is just for ANDROID uses and share plugin.
-   * The share plugin cant access internal files, so we need to write it external
-   * @param base64
-   * @param path
+   * Writes a file the share dialog hands to another app. It stays in the
+   * cache until the next share or app start, because the receiving app, for
+   * example a mail app, can read it after the dialog has closed.
    */
-  public async writeExternalFileFromBase64ForSharing(
+  public async writeFileForSharing(
     base64: string,
-    path: string,
+    name: string,
   ): Promise<{ path: string; fullpath: string }> {
-    this.uiLog.debug('writeExternalFileFromBase64 for path', path);
-    return this.writeFileFromBase64(base64, path, Directory.External);
+    const path = SHARE_DIRECTORY + '/' + name;
+    this.uiLog.debug('writeFileForSharing for path', path);
+    return this.writeFileFromBase64(base64, path, Directory.Cache);
+  }
+
+  /** Removes what earlier shares left behind. Never rejects. */
+  public async clearShareDirectory(): Promise<void> {
+    try {
+      await Filesystem.rmdir({
+        path: SHARE_DIRECTORY,
+        directory: Directory.Cache,
+        recursive: true,
+      });
+    } catch (ex) {
+      // Also when there was nothing to remove.
+      this.uiLog.info('clearShareDirectory: nothing removed', ex);
+    }
   }
 
   public async writeFileFromBlob(
@@ -273,7 +292,7 @@ export class UIFileHelper extends InstanceClass {
       directory,
     );
 
-    const base64 = await this.blobToBase64(blob);
+    const base64 = (await readAsDataUrl(blob)).replace('data:*/*;base64', '');
     return this.writeFileFromBase64(base64, path, directory);
   }
 
@@ -291,8 +310,23 @@ export class UIFileHelper extends InstanceClass {
    * deleted while there still is a file at `path`: after a failed move it is
    * the only one left.
    */
-  public async replaceFileFromBlob(
+  public replaceFileFromBlob(
     blob: Blob,
+    path: string,
+    unfinishedPath: string,
+    directory: Directory,
+  ): Promise<void> {
+    return this.__replaceFile(
+      () => this.writeFileFromBlob(blob, unfinishedPath, directory),
+      path,
+      unfinishedPath,
+      directory,
+    );
+  }
+
+  /** `write` puts the new data at `unfinishedPath`. */
+  private async __replaceFile(
+    write: () => Promise<unknown>,
     path: string,
     unfinishedPath: string,
     directory: Directory,
@@ -301,7 +335,7 @@ export class UIFileHelper extends InstanceClass {
       this.deleteFile(unfinishedPath, directory).catch(() => undefined);
     await deleteUnfinished();
     try {
-      await this.writeFileFromBlob(blob, unfinishedPath, directory);
+      await write();
     } catch (error) {
       await deleteUnfinished();
       throw error;
@@ -333,6 +367,57 @@ export class UIFileHelper extends InstanceClass {
       unfinishedPath,
       this.getDataDirectory(),
     );
+  }
+
+  /**
+   * Writes the text file at `path` as replaceFileFromBlob does, through
+   * `path + '.part'`: when the app ends while it writes, a file from before
+   * stays complete.
+   */
+  public async replaceInternalFileFromText(
+    text: string,
+    path: string,
+  ): Promise<void> {
+    const directory = this.getDataDirectory();
+    const unfinishedPath = path + '.part';
+    await this.__replaceFile(
+      () => this.writeFileFromText(text, unfinishedPath, directory),
+      path,
+      unfinishedPath,
+      directory,
+    );
+  }
+
+  /**
+   * Replaces the text file at `path` as replaceInternalFileFromText does and
+   * keeps the file from before at `copyPath`, in place of an older copy.
+   * Rejects without touching `path` when the copy cannot be made. When the
+   * replacing fails and leaves no file at `path`, the copy is moved back there.
+   */
+  public async replaceInternalFileKeepingCopy(
+    text: string,
+    path: string,
+    copyPath: string,
+  ): Promise<void> {
+    const directory = this.getDataDirectory();
+    await this.__copyInternalFile(path, copyPath);
+    try {
+      await this.replaceInternalFileFromText(text, path);
+    } catch (error) {
+      if (!(await this.fileExists({ path, directory }))) {
+        // When moving fails too, the file from before stays at copyPath.
+        await this.renameInternalFile(copyPath, path)
+          .then(() => this.deleteFile(path + '.part', directory))
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  private async __copyInternalFile(from: string, to: string): Promise<void> {
+    const directory = this.getDataDirectory();
+    await this.deleteFile(to, directory).catch(() => undefined);
+    await Filesystem.copy({ from, to, directory, toDirectory: directory });
   }
 
   public async renameInternalFile(from: string, to: string): Promise<void> {
@@ -386,14 +471,6 @@ export class UIFileHelper extends InstanceClass {
     return path;
   }
 
-  public async writeInternalFileFromText(
-    text: string,
-    path: string,
-  ): Promise<string> {
-    this.uiLog.debug('writeInternalFileFromText for path', path);
-    return this.writeFileFromText(text, path, this.getDataDirectory());
-  }
-
   public async generateInternalPath(
     prefix: string,
     fileExtension: string,
@@ -442,15 +519,6 @@ export class UIFileHelper extends InstanceClass {
   public async deleteInternalFile(path: string): Promise<void> {
     this.uiLog.debug('deleteInternalFile for path', path);
     await this.deleteFile(path, this.getDataDirectory());
-  }
-
-  /**
-   * This function is just used for android sharing
-   * @param path
-   */
-  public async deleteExternalSharedFile(path: string): Promise<void> {
-    this.uiLog.debug('deleteExternalSharedFile for path', path);
-    await this.deleteFile(path, Directory.External);
   }
 
   public async listAutomaticBackupFiles(): Promise<FileInfo[]> {
@@ -505,58 +573,41 @@ export class UIFileHelper extends InstanceClass {
   public async deleteOldAutomaticBackups(): Promise<void> {
     this.uiLog.debug('deleteOldAutomaticBackups starting');
 
-    if (!this.platform.is('capacitor')) {
-      throw new Error(
-        'File system operations are only supported on native platforms.',
-      );
-    }
+    const today = moment();
+    const outdated = (await this.listAutomaticBackupFiles())
+      .map((directoryEntry) => ({
+        directoryEntry,
+        day: moment(
+          AUTOMATIC_BACKUP_FILE_NAME.exec(directoryEntry.name)?.[1],
+          'DD_MM_YYYY',
+          true,
+        ),
+      }))
+      .filter(
+        (backup) => backup.day.isValid() && !backup.day.isAfter(today, 'day'),
+      )
+      .sort((a, b) => b.day.valueOf() - a.day.valueOf())
+      .slice(AUTOMATIC_BACKUPS_KEPT);
 
-    try {
-      const exportDir = await Filesystem.readdir({
-        path: 'Download/Beanconqueror_export/',
-        directory: Directory.External,
-      });
-
-      const today = moment();
-      const outdated = exportDir.files
-        .filter((directoryEntry) => directoryEntry.type === 'file')
-        .map((directoryEntry) => ({
-          directoryEntry,
-          day: moment(
-            AUTOMATIC_BACKUP_FILE_NAME.exec(directoryEntry.name)?.[1],
-            'DD_MM_YYYY',
-            true,
-          ),
-        }))
-        .filter(
-          (backup) => backup.day.isValid() && !backup.day.isAfter(today, 'day'),
-        )
-        .sort((a, b) => b.day.valueOf() - a.day.valueOf())
-        .slice(AUTOMATIC_BACKUPS_KEPT);
-
-      for (const { directoryEntry } of outdated) {
-        try {
-          this.uiLog.info(
-            'Deleting outdated backup file',
-            directoryEntry.name,
-            'at URI',
-            directoryEntry.uri,
-          );
-          await Filesystem.deleteFile({ path: directoryEntry.uri });
-        } catch (error) {
-          this.uiLog.error(
-            'Could not remove automated backup file at',
-            directoryEntry.uri,
-            '; Error:',
-            error,
-          );
-          // don't rethrow, continue with all the other files instead
-          continue;
-        }
+    for (const { directoryEntry } of outdated) {
+      try {
+        this.uiLog.info(
+          'Deleting outdated backup file',
+          directoryEntry.name,
+          'at URI',
+          directoryEntry.uri,
+        );
+        await Filesystem.deleteFile({ path: directoryEntry.uri });
+      } catch (error) {
+        this.uiLog.error(
+          'Could not remove automated backup file at',
+          directoryEntry.uri,
+          '; Error:',
+          error,
+        );
+        // don't rethrow, continue with all the other files instead
+        continue;
       }
-    } catch (error) {
-      this.uiLog.error('Error occured in deleteOldAutomaticBackups', error);
-      throw error;
     }
   }
 
@@ -601,6 +652,7 @@ export class UIFileHelper extends InstanceClass {
       );
     } else {
       this.exportFileInBrowser(fileName, blob);
+      return undefined;
     }
   }
 
@@ -626,6 +678,7 @@ export class UIFileHelper extends InstanceClass {
       return exportUri;
     } else {
       this.exportFileInBrowser(exportPath.fileName, blob);
+      return undefined;
     }
   }
 
@@ -707,7 +760,7 @@ export class UIFileHelper extends InstanceClass {
     );
     await this.makeParentDirsInternal(newPath);
     const result = await Filesystem.copy({
-      from: path,
+      from: await this.resolvePhotoPath(path),
       directory: this.getDataDirectory(),
       to: newPath,
       toDirectory: this.getDataDirectory(),
@@ -765,16 +818,7 @@ export class UIFileHelper extends InstanceClass {
       return '';
     }
     try {
-      let fileName = this.normalizeFileName(filePath);
-
-      if (this.platform.is('ios')) {
-        // After switching to iOS cloud, the fullPath saves the Cloud path actualy with, so we need to delete this one :)
-        const searchForCloud = 'Cloud/';
-        if (fileName.startsWith(searchForCloud)) {
-          fileName = fileName.substring(searchForCloud.length);
-        }
-      }
-
+      const fileName = await this.resolvePhotoPath(filePath);
       const fileOptions = {
         path: fileName,
         directory: this.getDataDirectory(),
@@ -794,6 +838,24 @@ export class UIFileHelper extends InstanceClass {
       // still reject after logging
       throw error;
     }
+  }
+
+  /**
+   * Where a stored photo path is found in the app data directory
+   * (photoPathCandidates). When it is found nowhere, the first candidate, so a
+   * missing file fails as before.
+   */
+  public async resolvePhotoPath(path: string): Promise<string> {
+    const candidates = photoPathCandidates(path, this.platform.is('ios'));
+    if (candidates.length > 1) {
+      const directory = this.getDataDirectory();
+      for (const candidate of candidates) {
+        if (await this.fileExists({ path: candidate, directory })) {
+          return candidate;
+        }
+      }
+    }
+    return candidates[0];
   }
 
   /** The file in the app data directory, nothing when there is none. */
@@ -816,6 +878,32 @@ export class UIFileHelper extends InstanceClass {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Removes the folders of createTempCacheDirectory() older than an hour,
+   * which an import or export ended by closing the app leaves behind. Never
+   * rejects.
+   */
+  public async removeStaleTempDirs(now = Date.now()): Promise<void> {
+    try {
+      const { files } = await Filesystem.readdir({
+        path: '',
+        directory: Directory.Cache,
+      });
+      for (const { name } of files) {
+        const created = /^tempDir\D*(\d+)$/.exec(name)?.[1];
+        if (created !== undefined && now - Number(created) > 60 * 60 * 1000) {
+          await Filesystem.rmdir({
+            path: name,
+            directory: Directory.Cache,
+            recursive: true,
+          });
+        }
+      }
+    } catch (error) {
+      this.uiLog.error('Could not remove old cache folders', error);
     }
   }
 
@@ -850,17 +938,5 @@ export class UIFileHelper extends InstanceClass {
       array[i] = binaryString.charCodeAt(i);
     }
     return array;
-  }
-
-  private blobToBase64(blob: Blob): Promise<string> {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const dataUrl = reader.result as string;
-        const base64 = dataUrl.replace('data:*/*;base64', '');
-        resolve(base64);
-      };
-      reader.readAsDataURL(blob);
-    });
   }
 }

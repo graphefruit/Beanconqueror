@@ -3,6 +3,9 @@ import { inject, Service } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Chart, type Plugin } from 'chart.js';
 
+import { languageTag, numberText } from '../../stores/core/number-text';
+import { pluralKey } from '../../stores/core/plural-key';
+
 /** The part of a Chart.js data set a text alternative needs. */
 export interface ChartSeries {
   label?: string;
@@ -24,7 +27,7 @@ function labelText(label: unknown, language: string): string {
     return label.map((part) => labelText(part, language)).join(' ');
   }
   if (label instanceof Date) {
-    return label.toLocaleDateString(language);
+    return label.toLocaleDateString(languageTag(language));
   }
   return typeof label === 'string' || typeof label === 'number'
     ? String(label).trim()
@@ -72,15 +75,7 @@ export function describeChart(
   language: string,
   t: Texts,
 ): string {
-  let format: Intl.NumberFormat;
-  try {
-    format = new Intl.NumberFormat(language.replace('_', '-'), {
-      maximumFractionDigits: 2,
-    });
-  } catch {
-    format = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
-  }
-  const number = (value: number) => format.format(value);
+  const number = (value: number) => numberText(value, language, { max: 2 });
   const parts: string[] = [];
   for (const each of series) {
     const points = pointsOf(each, labels, language);
@@ -97,7 +92,7 @@ export function describeChart(
     } else {
       const highest = points.reduce((a, b) => (b.value > a.value ? b : a));
       const lowest = points.reduce((a, b) => (b.value < a.value ? b : a));
-      values = t('A11Y.CHART_RANGE', {
+      values = t(pluralKey('A11Y.CHART_RANGE', points.length, language), {
         count: String(points.length),
         first: points[0].label,
         last: points[points.length - 1].label,

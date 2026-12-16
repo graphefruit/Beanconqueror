@@ -1,189 +1,137 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  ElementRef,
-  HostListener,
+  computed,
   inject,
-  OnInit,
-  ViewChild,
+  viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonBackButton,
+  IonButton,
   IonContent,
-  IonFab,
-  IonFabButton,
   IonHeader,
   IonIcon,
-  IonLabel,
-  IonSegment,
-  IonSegmentButton,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, waterOutline } from 'ionicons/icons';
+import { waterOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { AgVirtualScrollComponent } from 'ag-virtual-scroll';
 
-import { GreenBean } from '../../../classes/green-bean/green-bean';
-import { Settings } from '../../../classes/settings/settings';
-import { Water } from '../../../classes/water/water';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { WaterInformationCardComponent } from '../../../components/water-information-card/water-information-card.component';
-import { GREEN_BEAN_ACTION } from '../../../enums/green-beans/greenBeanAction';
-import { UIAlert } from '../../../services/uiAlert';
-import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { UIWaterHelper } from '../../../services/uiWaterHelper';
-import { UIWaterStorage } from '../../../services/uiWaterStorage';
+import { ActiveChipsComponent } from '../../../components/ui/active-chips/active-chips.component';
+import { AddButtonComponent } from '../../../components/ui/add-button/add-button.component';
+import { ArchiveRowComponent } from '../../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
+import { GroupHeadComponent } from '../../../components/ui/group-head/group-head.component';
+import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
+import { SplitViewComponent } from '../../../components/ui/split-view/split-view.component';
+import {
+  VirtualListComponent,
+  VirtualRowDirective,
+} from '../../../components/virtual-list/virtual-list.component';
+import { WATER_ACTION } from '../../../enums/water/waterActions';
+import { IWater } from '../../../interfaces/water/iWater';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { WaterActionRunner } from '../../../stores/waters/water-action-runner';
+import { waterLists } from '../../../stores/waters/water-rules';
+import { WaterStore } from '../../../stores/waters/water.store';
+import {
+  EquipmentKind,
+  EquipmentListPage,
+} from '../../equipment/equipment-list-page';
+import { SubordinateHeadingsDirective } from '../../profile/subordinate-headings.directive';
+import { WaterCardComponent } from './water-card/water-card.component';
+import { WaterDetailComponent } from './water-detail/water-detail.component';
+import { WaterFormComponent } from './water-form/water-form.component';
+import { WaterMenu } from './water-menu';
 
+type WaterEntry = DeepReadonly<IWater>;
+
+/**
+ * The waters in the list pattern of the equipment (`EquipmentListPage`,
+ * V4 K3, V5 T10): the current ones, ending with the row of the archive, a
+ * search, the card of each water and on a wide tablet its detail beside the
+ * list.
+ */
 @Component({
   selector: 'app-water',
   templateUrl: './water.page.html',
-  styleUrls: ['./water.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  // The equipment lists look alike.
+  styleUrl: '../../equipment/equipment-list.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page', '[class.bq-split-page]': 'columns()' },
   imports: [
-    FormsModule,
-    AgVirtualScrollComponent,
-    WaterInformationCardComponent,
+    NgTemplateOutlet,
+    VirtualListComponent,
+    VirtualRowDirective,
+    WaterCardComponent,
+    WaterDetailComponent,
+    WaterFormComponent,
+    SplitViewComponent,
+    SubordinateHeadingsDirective,
     TranslatePipe,
     HeaderComponent,
     IonHeader,
     IonBackButton,
+    IonButton,
     IonContent,
-    IonFab,
-    IonFabButton,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
     IonIcon,
+    ListHeadComponent,
+    AddButtonComponent,
+    ActiveChipsComponent,
+    EmptyStateComponent,
+    ArchiveRowComponent,
+    GroupHeadComponent,
   ],
 })
-export class WaterPage implements OnInit {
-  modalCtrl = inject(ModalController);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly uiWaterStorage = inject(UIWaterStorage);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiWaterHelper = inject(UIWaterHelper);
+export class WaterPage extends EquipmentListPage<WaterEntry, never> {
+  private readonly menu = inject(WaterMenu);
+  private readonly modalController = inject(ModalController);
+  private readonly settings = inject(SettingsStore).settings;
 
-  private waters: Water[] = [];
+  protected readonly kind: EquipmentKind<WaterEntry> = {
+    entries: inject(WaterStore).entries,
+    hidden: inject(WaterActionRunner).hidden,
+    lists: waterLists,
+    showArchive: computed(() => this.settings().show_archived_waters),
+    title: 'WATER_SECTION.NAV_WATER',
+    route: '/home/profile/water',
+    cardAttr: 'data-water',
+    texts: 'WATER_LIST',
+    usage: inject(BrewUsageStore).byWater,
+  };
+  protected readonly paneForm = viewChild(WaterFormComponent);
 
-  public openWaters: Water[] = [];
-  public finishedWaters: Water[] = [];
-
-  @ViewChild('waterContent', { read: ElementRef })
-  public waterContent: ElementRef;
-
-  @ViewChild('openScroll', { read: AgVirtualScrollComponent, static: false })
-  public openScroll: AgVirtualScrollComponent;
-  @ViewChild('archivedScroll', {
-    read: AgVirtualScrollComponent,
-    static: false,
-  })
-  public archivedScroll: AgVirtualScrollComponent;
-  public segment = 'open';
-
-  public settings: Settings;
-
-  public segmentScrollHeight: string = undefined;
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-    addIcons({ add, waterOutline });
+  public constructor() {
+    super();
+    addIcons({ waterOutline });
   }
 
-  public ionViewWillEnter(): void {
-    this.load();
+  protected openForm(water?: WaterEntry, copyOf?: WaterEntry): Promise<void> {
+    return WaterFormComponent.open(this.modalController, { water, copyOf });
   }
 
-  public load(): void {
-    this.__initialize();
-    this.changeDetectorRef.detectChanges();
-    this.retriggerScroll();
+  protected pick(
+    water: WaterEntry,
+    inDetail: boolean,
+  ): Promise<string | undefined> {
+    return this.menu.pick(water, inDetail);
   }
 
-  public segmentChanged() {
-    this.retriggerScroll();
-  }
-
-  @HostListener('window:resize')
-  @HostListener('window:orientationchange')
-  public onOrientationChange() {
-    this.retriggerScroll();
-  }
-  private retriggerScroll() {
-    setTimeout(() => {
-      const el = this.waterContent.nativeElement;
-      let scrollComponent: AgVirtualScrollComponent;
-      if (this.openScroll !== undefined) {
-        scrollComponent = this.openScroll;
-      } else {
-        scrollComponent = this.archivedScroll;
-      }
-
-      scrollComponent.el.style.height =
-        el.offsetHeight - scrollComponent.el.offsetTop + 'px';
-      this.segmentScrollHeight = scrollComponent.el.style.height;
-
-      // HACK: Manually trigger component refresh to work around initialization
-      //       bug. For some reason the scroll component sees its own height as
-      //       0 during initialization, which causes it to render 0 items. As
-      //       no changes to the component occur after initialization, no
-      //       re-render ever occurs. This forces one. The root cause for
-      //       this issue is currently unknown.
-      if (scrollComponent.items.length === 0) {
-        scrollComponent.refreshData();
-      }
-    }, 250);
-  }
-
-  public async triggerAction(
-    action: GREEN_BEAN_ACTION,
-    bean: GreenBean,
+  protected run(
+    water: WaterEntry,
+    role: string | undefined,
+    gone: () => void,
   ): Promise<void> {
-    this.load();
-  }
-
-  public async add() {
-    await this.uiWaterHelper.addWater();
-    this.load();
-  }
-
-  private __initializeView(_type: string) {
-    // sort latest to top.
-    const copyObj: Water[] = [...this.waters];
-    const isOpen: boolean = _type === 'open';
-    let sortedBeans: Water[];
-    if (isOpen) {
-      sortedBeans = copyObj.filter((w) => !w.finished);
-    } else {
-      sortedBeans = copyObj.filter((w) => w.finished);
-    }
-    if (isOpen) {
-      this.openWaters = sortedBeans;
-    } else {
-      this.finishedWaters = sortedBeans;
-    }
-    this.retriggerScroll();
-  }
-
-  public ngOnInit() {}
-
-  private __initialize(): void {
-    this.waters = this.uiWaterStorage
-      .getAllEntries()
-      .sort((a, b) => a.name.localeCompare(b.name));
-
-    this.openWaters = [];
-    this.finishedWaters = [];
-    this.__initializeView('open');
-    this.__initializeView('archiv');
+    // A copy opens where a new water does: beside the list on a tablet.
+    return (role as WATER_ACTION | undefined) === WATER_ACTION.DUPLICATE
+      ? this.add(water)
+      : this.menu.run(water, role, gone);
   }
 }
 

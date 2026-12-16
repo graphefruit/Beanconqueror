@@ -1,15 +1,16 @@
 import { Directive, HostListener, inject } from '@angular/core';
-import { NgModel } from '@angular/forms';
+import { NgControl } from '@angular/forms';
 
-@Directive({ selector: '[ngModel][remove-empty-number]' })
+@Directive({
+  selector:
+    '[ngModel][remove-empty-number], [formControl][remove-empty-number]',
+})
 export class RemoveEmptyNumberDirective {
-  private readonly model = inject(NgModel);
+  private readonly model = inject(NgControl);
 
   @HostListener('ionFocus')
   public focus(): void {
-    const val: any = this.model.control.value;
-    // Emit worked aswell but I don't know what its doing in depth
-    // this.ngModelChange.emit(parseFloat(val));
+    const val: any = this.model.value;
 
     if (
       val === null ||
@@ -18,7 +19,7 @@ export class RemoveEmptyNumberDirective {
       val === '0' ||
       val === ''
     ) {
-      this.model.control.setValue('');
+      this.model.control?.setValue('');
     }
   }
 }

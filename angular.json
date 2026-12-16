@@ -17,7 +17,6 @@
             },
             "statsJson": true,
             "index": "src/index.html",
-            "polyfills": ["src/polyfills.ts"],
             "tsConfig": "src/tsconfig.app.json",
             "assets": [
               {
@@ -73,8 +72,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "2mb",
-                  "maximumError": "20mb"
+                  "maximumWarning": "5187kb",
+                  "maximumError": "5659kb"
                 }
               ]
             },
@@ -106,7 +105,6 @@
           "builder": "@angular/build:karma",
           "options": {
             "main": "src/test.ts",
-            "polyfills": ["src/polyfills.ts"],
             "tsConfig": "src/tsconfig.spec.json",
             "karmaConfig": "src/karma.conf.js",
             "styles": [],
@@ -149,19 +147,10 @@
     }
   },
   "cli": {
-    "schematicCollections": [
-      "@ionic/angular-toolkit",
-      "@angular-eslint/schematics"
-    ],
+    "schematicCollections": ["@angular-eslint/schematics"],
     "analytics": false
   },
   "schematics": {
-    "@ionic/angular-toolkit:component": {
-      "styleext": "scss"
-    },
-    "@ionic/angular-toolkit:page": {
-      "styleext": "scss"
-    },
     "@schematics/angular:component": {
       "type": "component"
     },

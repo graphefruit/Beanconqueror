@@ -1,4 +1,4 @@
-import { inject, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -10,9 +10,7 @@ import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-pr
 import { BrewCuppingComponent } from '../app/brew/brew-cupping/brew-cupping.component';
 import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.component';
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
-import { BrewFlowComponent } from '../app/brew/brew-flow/brew-flow.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
-import { BrewSortComponent } from '../app/brew/brew-sort/brew-sort.component';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
@@ -26,11 +24,31 @@ import BREW_TRACKING from '../data/tracking/brewTracking';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
-import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
 import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
-import { sumUsedBeanWeight } from './beanUsage/used-bean-weight';
+import { buildBeanUsage } from '../stores/beans/bean-usage.store';
+import { BeanStore } from '../stores/beans/bean.store';
+import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
+import {
+  beansFromPreviousBrew,
+  hasBeanParts,
+  normalizeBeanParts,
+  repeatBeansState,
+} from '../stores/brews/brew-bean-rules';
+import { BrewNarrowing } from '../stores/brews/brew-list-rules';
+import {
+  brewFieldOrder,
+  brewFieldVisible,
+  clearsHiddenValue,
+  managedBrewParameters,
+  MeasuredBrewField,
+} from '../stores/brews/brew-visibility-rules';
+import { cuppingChartValues } from '../stores/cupping/cupping-rules';
+import { MillStore } from '../stores/mills/mill.store';
+import { PreparationStore } from '../stores/preparations/preparation.store';
+import { VesselStore } from '../stores/vessels/vessel.store';
+import { WaterStore } from '../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
@@ -60,6 +78,7 @@ export class UIBrewHelper {
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly injector = inject(Injector);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly translate = inject(TranslateService);
@@ -76,8 +95,6 @@ export class UIBrewHelper {
   // Set before a brew form or the preparation chooser in front of it is
   // created and reset once it is dismissed
   private brewFormOpen = false;
-
-  private settings: Settings;
 
   public static getInstance(): UIBrewHelper {
     if (UIBrewHelper.instance) {
@@ -124,11 +141,6 @@ export class UIBrewHelper {
       this.canBrewBoolean = undefined;
     });
 
-    this.uiSettingsStorage.attachOnEvent().subscribe(() => {
-      this.settings = this.uiSettingsStorage.getSettings();
-    });
-    this.settings = this.uiSettingsStorage.getSettings();
-
     if (UIBrewHelper.instance === undefined) {
       UIBrewHelper.instance = this;
     }
@@ -139,7 +151,11 @@ export class UIBrewHelper {
     _preparationField: boolean,
     _useCustomPreparation: boolean,
   ) {
-    return _useCustomPreparation ? _preparationField : _settingsField;
+    return brewFieldVisible(
+      _settingsField,
+      _preparationField,
+      _useCustomPreparation,
+    );
   }
 
   public fieldOrder(
@@ -147,7 +163,11 @@ export class UIBrewHelper {
     _preparationOrder: number,
     _useCustomPreparation: boolean,
   ) {
-    return _useCustomPreparation ? _preparationOrder : _settingsOrder;
+    return brewFieldOrder(
+      _settingsOrder,
+      _preparationOrder,
+      _useCustomPreparation,
+    );
   }
 
   public canBrew(): boolean {
@@ -165,7 +185,7 @@ export class UIBrewHelper {
     if (this.canBrew() === false) {
       this.uiAlert.presentCustomPopover(
         'CANT_START_NEW_BREW_TITLE',
-        'CANT_START_NEW_BREW_DESCRIPTION',
+        'CANT_START_NEW_BREW_WHERE_TO_ADD_MESSAGE',
         'UNDERSTOOD',
       );
       return false;
@@ -213,10 +233,11 @@ export class UIBrewHelper {
     const bean: Bean = _bean;
     if (bean.weight > 0) {
       const beanPackageWeight = bean.weight;
-      const brews: Array<Brew> = this.uiBrewStorage
-        .getAllEntries()
-        .filter((e) => e.getBean().config.uuid === bean.config.uuid);
-      const usedWeightCount = sumUsedBeanWeight(brews);
+      // Stored brews, without building 30,000 instances; a brew of several
+      // beans takes only its share of this one.
+      const usedWeightCount =
+        buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(bean.config.uuid)
+          ?.grams ?? 0;
 
       // 5 grams is threshold
       // If we just got 5 grams left, ask the user if he wants to archive his beans
@@ -240,24 +261,38 @@ export class UIBrewHelper {
     }
   }
 
+  /** Whether the beans of a brew let fast repeat brew it as it is. */
+  public repeatBeansState(_brew: Brew): 'open' | 'archived' | 'gone' {
+    return repeatBeansState(_brew, (_uuid) => {
+      const bean: IBean | undefined = this.uiBeanStorage.getByUUID(_uuid);
+      return bean;
+    });
+  }
+
   /**
-   * Returns nothing when the bean, the preparation or the mill of the brew
-   * was deleted: a copy without them could not be shown or repeated again.
+   * Returns nothing unless every bean is open and the preparation and the
+   * mill still exist: a copy without them would be another brew.
    */
   public copyBrewToRepeat(_brewToCopy: Brew): Brew | undefined {
-    const brewBean: IBean = this.uiBeanStorage.getByUUID(_brewToCopy.bean);
     const brewPreparation: IPreparation = this.uiPreparationStorage.getByUUID(
       _brewToCopy.method_of_preparation,
     );
     const brewMill: IMill = this.uiMillStorage.getByUUID(_brewToCopy.mill);
-    if (!brewBean || !brewPreparation || !brewMill) {
+    if (
+      this.repeatBeansState(_brewToCopy) !== 'open' ||
+      !brewPreparation ||
+      !brewMill
+    ) {
       return undefined;
     }
 
     const repeatBrew: Brew = new Brew();
-    if (!brewBean.finished) {
-      repeatBrew.bean = brewBean.config.uuid;
-    }
+    const beans = beansFromPreviousBrew(
+      _brewToCopy,
+      { bean_type: true, grind_weight: true, bean_weight_in: true },
+      () => true,
+    );
+    repeatBrew.bean = beans?.bean ?? '';
     repeatBrew.grind_size = _brewToCopy.grind_size;
 
     repeatBrew.grind_weight = _brewToCopy.grind_weight;
@@ -309,9 +344,12 @@ export class UIBrewHelper {
       _brewToCopy.brew_beverage_quantity_type;
     repeatBrew.water = _brewToCopy.water;
     repeatBrew.bean_weight_in = _brewToCopy.bean_weight_in;
-    repeatBrew.vessel_weight = _brewToCopy.vessel_weight;
-    repeatBrew.vessel_name = _brewToCopy.vessel_name;
+    repeatBrew.vessel = _brewToCopy.vessel;
     repeatBrew.flow_profile = '';
+
+    if (beans?.parts) {
+      Object.assign(repeatBrew, normalizeBeanParts(beans.parts));
+    }
 
     if (
       _brewToCopy.preparationDeviceBrew &&
@@ -381,147 +419,98 @@ export class UIBrewHelper {
     this.uiAnalytics.trackBulkEvents(eventsToTrack);
   }
 
-  public cleanInvisibleBrewData(brew: Brew) {
-    const settingsObj: Settings = this.uiSettingsStorage.getSettings();
-    let checkData: Settings | Preparation;
-    if (brew.getPreparation().use_custom_parameters === true) {
-      checkData = brew.getPreparation();
-    } else {
-      checkData = settingsObj;
-    }
+  /**
+   * Empties the values of fields that are switched off, except the times and
+   * quantities in `kept` (see `clearsHiddenValue`).
+   */
+  public cleanInvisibleBrewData(
+    brew: Brew,
+    kept: ReadonlySet<MeasuredBrewField> = new Set(),
+  ) {
+    const parameters = managedBrewParameters(
+      brew.getPreparation(),
+      this.uiSettingsStorage.getSettings(),
+    );
+    const clears = (key: MeasuredBrewField) =>
+      clearsHiddenValue(parameters, key, kept);
 
     const mill: Mill = brew.getMill();
+    // The parts of several beans hold their weights also when a weight is
+    // hidden; the totals follow from them.
+    const severalBeans = hasBeanParts(brew);
 
-    if (!checkData.manage_parameters.grind_size) {
+    if (!parameters.grind_size) {
       brew.grind_size = '';
     }
-    if (!checkData.manage_parameters.grind_weight) {
+    if (!parameters.grind_weight && !severalBeans) {
       brew.grind_weight = 0;
     }
 
-    if (!mill.has_timer || !checkData.manage_parameters.mill_timer) {
+    if (!mill.has_timer || !parameters.mill_timer) {
       brew.mill_timer = 0;
       brew.mill_timer_milliseconds = 0;
     }
-    if (!mill.has_adjustable_speed || !checkData.manage_parameters.mill_speed) {
+    if (!mill.has_adjustable_speed || !parameters.mill_speed) {
       brew.mill_speed = 0;
     }
-    if (!checkData.manage_parameters.pressure_profile) {
+    if (!parameters.pressure_profile) {
       brew.pressure_profile = '';
     }
-    if (!checkData.manage_parameters.brew_temperature) {
+    if (!parameters.brew_temperature) {
       brew.brew_temperature = 0;
     }
-    if (!checkData.manage_parameters.brew_temperature_time) {
+    if (clears('brew_temperature_time')) {
       brew.brew_temperature_time = 0;
       brew.brew_temperature_time_milliseconds = 0;
     }
-    if (!checkData.manage_parameters.brew_time) {
+    if (clears('brew_time')) {
       brew.brew_time = 0;
       brew.brew_time_milliseconds = 0;
     }
 
-    if (!checkData.manage_parameters.brew_quantity) {
+    if (clears('brew_quantity')) {
       brew.brew_quantity = 0;
     }
-    if (!checkData.manage_parameters.coffee_type) {
+    if (!parameters.coffee_type) {
       brew.coffee_type = '';
     }
-    if (!checkData.manage_parameters.coffee_concentration) {
+    if (!parameters.coffee_concentration) {
       brew.coffee_concentration = '';
     }
-    if (!checkData.manage_parameters.coffee_first_drip_time) {
+    if (clears('coffee_first_drip_time')) {
       brew.coffee_first_drip_time = 0;
       brew.coffee_first_drip_time_milliseconds = 0;
     }
-    if (!checkData.manage_parameters.coffee_blooming_time) {
+    if (clears('coffee_blooming_time')) {
       brew.coffee_blooming_time = 0;
       brew.coffee_blooming_time_milliseconds = 0;
     }
 
-    if (!checkData.manage_parameters.rating) {
+    if (!parameters.rating) {
       brew.rating = 0;
     }
-    if (!checkData.manage_parameters.note) {
+    if (!parameters.note) {
       brew.note = '';
     }
-    if (!checkData.manage_parameters.tds) {
+    if (!parameters.tds) {
       brew.tds = 0;
     }
-    if (!checkData.manage_parameters.brew_beverage_quantity) {
+    if (clears('brew_beverage_quantity')) {
       brew.brew_beverage_quantity = 0;
     }
-    if (!checkData.manage_parameters.method_of_preparation_tool) {
+    if (!parameters.method_of_preparation_tool) {
       brew.method_of_preparation_tools = [];
     }
-    if (!checkData.manage_parameters.water) {
+    if (!parameters.water) {
       brew.water = '';
     }
-    if (!checkData.manage_parameters.bean_weight_in) {
+    if (!parameters.bean_weight_in && !severalBeans) {
       brew.bean_weight_in = 0;
     }
-    if (!checkData.manage_parameters.vessel) {
-      brew.vessel_name = '';
-      brew.vessel_weight = 0;
+    if (!parameters.vessel) {
+      brew.vessel = '';
     }
-  }
-
-  public showSectionAfterBrew(_preparation: Preparation): boolean {
-    let checkData: Settings | Preparation;
-    if (_preparation.use_custom_parameters === true) {
-      checkData = _preparation;
-    } else {
-      checkData = this.settings;
-    }
-    return (
-      checkData.manage_parameters.brew_quantity ||
-      checkData.manage_parameters.coffee_type ||
-      checkData.manage_parameters.coffee_concentration ||
-      checkData.manage_parameters.rating ||
-      checkData.manage_parameters.note ||
-      checkData.manage_parameters.set_custom_brew_time ||
-      checkData.manage_parameters.attachments ||
-      checkData.manage_parameters.tds ||
-      checkData.manage_parameters.brew_beverage_quantity
-    );
-  }
-
-  public showSectionWhileBrew(_preparation: Preparation): boolean {
-    let checkData: Settings | Preparation;
-    if (_preparation.use_custom_parameters === true) {
-      checkData = _preparation;
-    } else {
-      checkData = this.settings;
-    }
-    return (
-      checkData.manage_parameters.pressure_profile ||
-      checkData.manage_parameters.brew_temperature_time ||
-      checkData.manage_parameters.brew_time ||
-      checkData.manage_parameters.coffee_blooming_time ||
-      checkData.manage_parameters.coffee_first_drip_time
-    );
-  }
-
-  public showSectionBeforeBrew(_preparation: Preparation): boolean {
-    let checkData: Settings | Preparation;
-    if (_preparation.use_custom_parameters === true) {
-      checkData = _preparation;
-    } else {
-      checkData = this.settings;
-    }
-    return (
-      checkData.manage_parameters.grind_size ||
-      checkData.manage_parameters.grind_weight ||
-      checkData.manage_parameters.brew_temperature ||
-      checkData.manage_parameters.method_of_preparation ||
-      checkData.manage_parameters.bean_type ||
-      checkData.manage_parameters.mill ||
-      checkData.manage_parameters.mill_speed ||
-      checkData.manage_parameters.mill_timer ||
-      checkData.manage_parameters.water ||
-      checkData.manage_parameters.bean_weight_in ||
-      checkData.manage_parameters.vessel
-    );
+    writeBeansToSave(brew);
   }
 
   public showCupping(_data: Brew): boolean {
@@ -540,12 +529,7 @@ export class UIBrewHelper {
   }
 
   public getCuppingChartData(_data: Brew | ICupping) {
-    let data: any;
-    if (_data instanceof Brew) {
-      data = _data.cupping;
-    } else {
-      data = _data;
-    }
+    const data: ICupping = _data instanceof Brew ? _data.cupping : _data;
     const cuppingData = {
       labels: [
         this.translate.instant('CUPPING_SCORE_DRY_FRAGRANCE'),
@@ -565,18 +549,7 @@ export class UIBrewHelper {
           strokeColor: 'rgba(220,220,220,1)',
           pointColor: 'rgba(220,220,220,1)',
           pointStrokeColor: '#fff',
-          data: [
-            data.dry_fragrance,
-            data.wet_aroma,
-            data.brightness,
-            data.flavor,
-            data.body,
-            data.finish,
-            data.sweetness,
-            data.clean_cup,
-            data.complexity,
-            data.uniformity,
-          ],
+          data: cuppingChartValues(data),
         },
       ],
     };
@@ -664,18 +637,17 @@ export class UIBrewHelper {
     }
   }
 
+  /** A new brew with `_preparation` chosen, as after the chooser. */
+  public async addBrewWithPreparation(_preparation: Preparation) {
+    if (this.canBrewIfNotShowMessage()) {
+      await this.openBrewForm({ loadSpecificLastPreparation: _preparation });
+    }
+  }
+
   public async addBrewFromVisualizerWithGraph(_brewFlow: BrewFlow) {
     if (this.canBrewIfNotShowMessage()) {
       await this.openBrewForm({ brew_flow_preset: _brewFlow });
     }
-  }
-  public async brewFlow() {
-    const modal = await this.modalController.create({
-      component: BrewFlowComponent,
-      id: BrewFlowComponent.COMPONENT_ID,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
   private findBeanByInternalShareCode(internalBeanShareCode: string) {
     const allEntries = this.uiBeanStorage.getAllEntries();
@@ -800,25 +772,17 @@ export class UIBrewHelper {
     });
     return promise;
   }
-  public async rateBrew(_brew: Brew): Promise<Brew> {
-    const promise: Promise<Brew> = new Promise(async (resolve, reject) => {
-      const modal = await this.modalController.create({
-        cssClass: 'popover-actions',
-        component: BrewRatingComponent,
-        id: BrewRatingComponent.COMPONENT_ID,
-        componentProps: { brew: _brew },
-        breakpoints: [0, 0.75, 1],
-        initialBreakpoint: 0.75,
-      });
-      await modal.present();
-      await modal.onWillDismiss();
-
-      const iBrew: IBrew = this.uiBrewStorage.getByUUID(_brew.config.uuid);
-      const returningBrew: Brew = new Brew();
-      returningBrew.initializeByObject(iBrew);
-      resolve(returningBrew);
+  public async rateBrew(_brew: Brew): Promise<void> {
+    const modal = await this.modalController.create({
+      cssClass: 'popover-actions',
+      component: BrewRatingComponent,
+      id: BrewRatingComponent.COMPONENT_ID,
+      componentProps: { brew: _brew },
+      breakpoints: [0, 0.75, 1],
+      initialBreakpoint: 0.75,
     });
-    return promise;
+    await modal.present();
+    await modal.onWillDismiss();
   }
   public async detailBrew(_brew: Brew) {
     const modal = await this.modalController.create({
@@ -840,41 +804,65 @@ export class UIBrewHelper {
     await modal.onWillDismiss();
   }
 
-  public async showSort(_sort: IBrewPageSort) {
-    const brewSort: IBrewPageSort = this.uiHelper.cloneData(_sort);
-
-    const modal = await this.modalController.create({
-      component: BrewSortComponent,
-      componentProps: { brew_sort: brewSort },
-      id: BrewSortComponent.COMPONENT_ID,
-      cssClass: 'popover-actions',
-      breakpoints: [0, 0.75, 1],
-      initialBreakpoint: 1,
-    });
-    await modal.present();
-    const modalData = await modal.onWillDismiss();
-    if (modalData?.data?.brew_sort !== undefined) {
-      return modalData.data.brew_sort;
-    } else {
-      return undefined;
-    }
-  }
-
   /**
    *
    * @param _uuid - the uuid of the bean, preparation or mill
    * @param type - bean, preparation, mill
    */
-  public async showAssociatedBrews(_uuid: string, _type: string) {
+  /**
+   * The brews of a bean, grinder, method or water; those of a grinder may
+   * be narrowed to a bean, preparation and burrs, named by `label` on the
+   * chip that removes the narrowing.
+   */
+  public async showAssociatedBrews(
+    _uuid: string,
+    _type: string,
+    narrowed?: { narrowing: BrewNarrowing; label: string },
+  ) {
+    const name = this.entriesOf(_type)().find(
+      (entry) => entry.config.uuid === _uuid,
+    )?.name;
     const modal = await this.modalController.create({
       component: AssociatedBrewsComponent,
       id: AssociatedBrewsComponent.COMPONENT_ID,
       componentProps: {
         uuid: _uuid,
         type: _type,
+        ...(narrowed
+          ? { narrowing: narrowed.narrowing, narrowLabel: narrowed.label }
+          : {}),
       },
+      // The title only says "Brews"; a screen reader tells whose they are.
+      htmlAttributes:
+        typeof name === 'string' && name !== ''
+          ? {
+              'aria-label': this.translate.instant('A11Y.BREWS_OF', { name }),
+            }
+          : undefined,
     });
     await modal.present();
     await modal.onWillDismiss();
+  }
+
+  /**
+   * The stored beans, mills, methods or waters named by `_type`. Each store
+   * is created with its first use, not with this helper at app start.
+   */
+  private entriesOf(_type: string): () => readonly {
+    readonly config: { readonly uuid: string };
+    readonly name: string;
+  }[] {
+    switch (_type) {
+      case 'preparation':
+        return this.injector.get(PreparationStore).entries;
+      case 'mill':
+        return this.injector.get(MillStore).entries;
+      case 'water':
+        return this.injector.get(WaterStore).entries;
+      case 'vessel':
+        return this.injector.get(VesselStore).entries;
+      default:
+        return this.injector.get(BeanStore).entries;
+    }
   }
 }

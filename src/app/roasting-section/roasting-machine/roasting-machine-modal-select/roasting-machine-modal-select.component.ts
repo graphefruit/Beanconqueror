@@ -1,9 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
-  OnInit,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -28,17 +29,22 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-machine';
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
 import { TabPanelDirective } from '../../../../directive/tab-panel.directive';
-import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
+import { ListSegment } from '../../../../stores/core/archive-list';
+import { byArchive } from '../../../../stores/roasting-machines/roasting-machine-rules';
+import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
+import {
+  selectionState,
+  selectResult,
+} from '../../../equipment/selection-state';
 
 @Component({
   selector: 'app-roasting-machine-modal-select',
   templateUrl: './roasting-machine-modal-select.component.html',
   styleUrls: ['./roasting-machine-modal-select.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -62,75 +68,55 @@ import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachine
     IonIcon,
   ],
 })
-export class RoastingMachineModalSelectComponent implements OnInit {
+export class RoastingMachineModalSelectComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
+  private readonly roastingMachineStore = inject(RoastingMachineStore);
 
   public static COMPONENT_ID = 'roasting-machine-modal-select';
-  public objs: RoastingMachine[] = [];
-  public multipleSelection = {};
-  public radioSelection: string;
-  public segment = 'open';
-  @Input() public multiple: boolean;
-  @Input() private selectedValues: string[];
-  @Input() public showFinished: boolean;
 
-  public ionViewDidEnter(): void {
-    this.objs = this.uiRoastingMachineStorage.getAllEntries();
-    if (this.multiple) {
-      for (const obj of this.objs) {
-        this.multipleSelection[obj.config.uuid] =
-          this.selectedValues.filter((e) => e === obj.config.uuid).length > 0;
-      }
+  // Set by the roasting machine overlay directive through the modal's
+  // componentProps.
+  public readonly multiple = input<boolean>(false);
+  public readonly selectedValues = input<readonly string[]>([]);
+  public readonly showFinished = input<boolean>(false);
+
+  public readonly segment = signal<ListSegment>('open');
+  private readonly selection = selectionState(() => this.selectedValues());
+  public readonly multipleSelection = this.selection.multipleSelection;
+  public readonly radioSelection = this.selection.radioSelection;
+  public readonly tick = this.selection.tick;
+
+  /** In stored order, unlike the machine page. */
+  private readonly lists = computed(() =>
+    byArchive(this.roastingMachineStore.entries()),
+  );
+  public readonly openEntries = computed(() => this.lists().open);
+  public readonly archivedEntries = computed(() => this.lists().archive);
+  public readonly showArchive = computed(
+    () => this.showFinished() === true && this.archivedEntries().length > 0,
+  );
+
+  public choose(): void {
+    const machines = this.roastingMachineStore.entries();
+    let chosen: typeof machines;
+    if (this.multiple()) {
+      chosen = this.selection.ticked(machines);
     } else {
-      if (this.selectedValues.length > 0) {
-        this.radioSelection = this.selectedValues[0];
+      const uuid = this.radioSelection();
+      chosen = machines.filter((machine) => machine.config.uuid === uuid);
+      if (chosen.length === 0) {
+        return;
       }
     }
-  }
-
-  public ngOnInit() {}
-
-  public getOpenEntries(): RoastingMachine[] {
-    return this.objs.filter((e) => !e.finished);
-  }
-
-  public getArchivedEntries(): RoastingMachine[] {
-    return this.objs.filter((e) => e.finished);
-  }
-
-  public async choose(): Promise<void> {
-    const chosenKeys: string[] = [];
-    if (this.multiple) {
-      for (const key in this.multipleSelection) {
-        if (this.multipleSelection[key] === true) {
-          chosenKeys.push(key);
-        }
-      }
-    } else {
-      chosenKeys.push(this.radioSelection);
-    }
-    let selected_text = '';
-
-    for (const val of chosenKeys) {
-      const mill: RoastingMachine =
-        this.uiRoastingMachineStorage.getByUUID(val);
-      selected_text += mill.name + ', ';
-    }
-
-    selected_text = selected_text.substr(0, selected_text.lastIndexOf(', '));
-    this.modalController.dismiss(
-      {
-        selected_values: chosenKeys,
-        selected_text: selected_text,
-      },
+    void this.modalController.dismiss(
+      selectResult(chosen),
       undefined,
       RoastingMachineModalSelectComponent.COMPONENT_ID,
     );
   }
 
-  public async dismiss(): Promise<void> {
-    this.modalController.dismiss(
+  public dismiss(): void {
+    void this.modalController.dismiss(
       undefined,
       undefined,
       RoastingMachineModalSelectComponent.COMPONENT_ID,

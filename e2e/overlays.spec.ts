@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 
 /**
  * Keyboard and screen reader users must land inside an overlay when it opens
@@ -27,8 +27,7 @@ async function expectFocusInside(overlay: Locator): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await page.getByRole('tab', { name: 'Beans' }).click();
 });
 

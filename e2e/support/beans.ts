@@ -5,9 +5,11 @@ import {
   type BeanDataOptions,
   type BeanDataSet,
 } from './bean-data';
-import { BREW_TEST_START } from './brew-form';
+import { openAddBrew } from './brew-form';
+import { mainNavItem } from './navigation';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
+import { BREW_TEST_START } from './test-start';
 
 /**
  * Helpers for the bean list, the bean cards and the bean dialogs. Elements are located by role
@@ -16,15 +18,6 @@ import { readStoredValue } from './stored-values';
 
 /** The time the bean tests set the browser clock to. */
 export const BEAN_TEST_NOW = BREW_TEST_START;
-
-/**
- * Known defect: when a segment with beans is shown for the first time or the list is collapsed,
- * the list changes its height during Angular's change detection. The development build, which
- * the tests run against, reports that on the console; nothing is visibly wrong. Tests that
- * switch segments or collapse the list allow exactly this message.
- */
-export const LIST_HEIGHT_ERROR =
-  /NG0100: ExpressionChangedAfterItHasBeenCheckedError.*'height'.*AgVirtualScrollComponent/;
 
 /** A bean as the app stores it; only the fields the tests read. */
 export interface StoredBean {
@@ -73,21 +66,28 @@ export async function startWithBeans(
 }
 
 export async function openBeansTab(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Beans', exact: true }).click();
+  await mainNavItem(page, 'Beans').click();
   await expect(
     page.getByRole('button', { name: 'Add bean' }).filter({ visible: true }),
   ).toHaveCount(1);
 }
 
-/**
- * One of the tabs "Available", "Frozen" and "Archive" above the list. Its name goes on with the
- * number of entries in words, see `tabName`.
- */
-export function beanSegment(
+/** The states of a bean the list shows: in stock, or ticked under "Filter" in the sheet. */
+export type BeanState = 'Available' | 'Frozen' | 'Archive';
+
+/** How many stored beans are in `state`; frozen counts only while not archived. */
+export async function beanStateCount(
   page: Page,
-  name: 'Available' | 'Frozen' | 'Archive',
-): Locator {
-  return page.getByRole('tab', { name: new RegExp(`^${name},`) });
+  state: BeanState,
+): Promise<number> {
+  const beans = await storedBeans(page);
+  return beans.filter((bean) => {
+    const frozen = !!bean.frozenDate && !bean.unfrozenDate;
+    if (bean.finished) {
+      return state === 'Archive';
+    }
+    return state === (frozen ? 'Frozen' : 'Available');
+  }).length;
 }
 
 /**
@@ -105,20 +105,61 @@ export function tabName(shown: string): string {
     : `${label}, ${count} of ${total} shown`;
 }
 
+/** The button that opens the sheet "Sort and filter" of the bean list. */
+export function beanFilterButton(page: Page): Locator {
+  return page
+    .getByRole('button', { name: /^Sort and filter/ })
+    .filter({ visible: true });
+}
+
+/**
+ * Opens the sheet "Sort and filter". Ionic slots its content into the dialog,
+ * so it is not found below the dialog's role; the page behind it is hidden
+ * from the roles, so the page is the scope of the sheet.
+ */
+export async function openBeanFilter(page: Page): Promise<Page> {
+  await beanFilterButton(page).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sort and filter' }),
+  ).toBeVisible();
+  return page;
+}
+
+/**
+ * Shows the beans of one state: in stock with no box ticked, else only the box of `name` under
+ * "Filter" in the sheet "Sort and filter" (V5-11 b).
+ */
 export async function showBeanSegment(
   page: Page,
-  name: 'Available' | 'Frozen' | 'Archive',
+  name: BeanState,
 ): Promise<void> {
-  await showTab(beanSegment(page, name));
+  const sheet = await openBeanFilter(page);
+  for (const box of ['Only favourites', 'Frozen', 'Archive'] as const) {
+    const checkbox = sheet.getByRole('checkbox', {
+      name: new RegExp(`^${box},`),
+    });
+    if ((await checkbox.count()) === 0) {
+      continue;
+    }
+    if ((await checkbox.isChecked()) !== (box === name)) {
+      await checkbox.click();
+    }
+  }
+  await sheet.getByRole('button', { name: /^Show / }).click();
+  await dialogsClosed(page);
 }
 
 /**
  * Selects a tab of a segment. Ionic layers the segment button over its inner tab, so the tap is
  * forced through to where a finger would land; during a transition it can get lost, so tap until
- * the tab is selected.
+ * the tab is selected. A forced tap skips Playwright's check of what is under the finger: right
+ * after typing further down, the dialog can still show that content where the tab will be, and
+ * the tap moved a slider there instead. So it first waits until the tab itself is under the tap.
  */
 export async function showTab(tab: Locator): Promise<void> {
   await expect(async () => {
+    await tab.scrollIntoViewIfNeeded();
+    expect(await tab.evaluate(isUnderItsCenter)).toBe(true);
     await tab.click({ force: true });
     await expect(tab).toHaveAttribute('aria-selected', 'true', {
       timeout: 1000,
@@ -127,36 +168,73 @@ export async function showTab(tab: Locator): Promise<void> {
 }
 
 /**
- * The cards of the list on screen. A card has neither a role nor a name yet, so it is found by
- * its element. Tab pages stay in the document, hence the filter.
+ * Whether a tap on the middle of the element reaches the component it belongs to. The tab can sit
+ * in the shadow root of the segment button while its label lies outside, so both are compared as
+ * the page sees them, by their outermost host.
  */
+function isUnderItsCenter(element: Element): boolean {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  let host = element;
+  while (host.getRootNode() instanceof ShadowRoot) {
+    host = (host.getRootNode() as ShadowRoot).host;
+  }
+  const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+  return !!hit && (host.contains(hit) || hit.contains(host));
+}
+
+/** The cards of the bean list on screen; the list renders the cards near the screen only. */
 export function beanCards(page: Page): Locator {
-  return page.locator('bean-information').filter({ visible: true });
+  return page.locator('app-bean-card').filter({ visible: true });
 }
 
 /**
- * The card of the bean with this name. The card of a group contains the cards of its further
- * members, so a name shared by a group matches several cards, the group's first.
+ * The card of the bean with this name: the button of its head is named by the name and, after a
+ * comma, what the card shows. A frozen bag of several portions has one card, of its first.
  */
 export function beanCard(page: Page, name: string): Locator {
-  return beanCards(page).filter({
-    has: page.locator('.ion-title').getByText(name),
+  return beanCards(page).filter({ has: beanHeadOf(page, name) });
+}
+
+/**
+ * The button of the head of a bean card, named by the name and what the card shows. Chrome puts
+ * a space after the last word of the name, which is a box of its own (as on the mill cards).
+ */
+function beanHeadOf(scope: Page | Locator, name: string): Locator {
+  return scope.getByRole('button', {
+    name: new RegExp(`^${escapeRegExp(name)} ?(,|$)`),
   });
 }
 
 /**
- * The names on the cards on screen, from top to bottom, without the icons in front of a name
- * (a thawed bean has its snowflake in brackets) and the "(Filter)" roast hint behind it.
+ * Opens the first bean card from the keyboard and returns its "More actions" button, which only
+ * an open card shows. On a phone turned sideways the tab bar covers the card.
  */
+export async function openFirstBeanCard(page: Page): Promise<Locator> {
+  const head = beanCards(page).first().getByRole('button').first();
+  await head.focus();
+  await page.keyboard.press('Enter');
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  return beanCards(page)
+    .first()
+    .getByRole('button', { name: /^More actions for / });
+}
+
+/** The head of the card of `name`, which opens and closes it. */
+export function beanCardHead(page: Page, name: string): Locator {
+  return beanHeadOf(beanCard(page, name).first(), name);
+}
+
+/** The names on the cards on screen, from top to bottom. */
 export async function beanNames(page: Page): Promise<string[]> {
-  const titles = await beanCards(page).locator('.ion-title').allInnerTexts();
-  return titles.map((title) =>
-    title
-      .replace(/\s+/g, ' ')
-      .replace(/^\s*\( ?\)/, '')
-      .replace(/\(\w+\)\s*$/, '')
-      .trim(),
-  );
+  return beanCards(page)
+    .locator('.title')
+    .evaluateAll((titles) =>
+      titles.map((title) =>
+        [...title.querySelectorAll('.first, .word')]
+          .map((word) => word.textContent ?? '')
+          .join(' '),
+      ),
+    );
 }
 
 /**
@@ -198,29 +276,67 @@ export async function findBean(page: Page, name: string): Promise<Locator> {
   return card;
 }
 
-/** Opens the menu of a bean card and picks an entry. */
+/**
+ * Opens the sheet "More actions" of a bean card by its "…", of a frozen bag that of its first
+ * portion, and picks an entry.
+ */
 export async function beanAction(
   page: Page,
   name: string,
   action: string,
 ): Promise<void> {
-  await beanCard(page, name)
-    .first()
-    .getByRole('button', { name: /^Options for / })
-    .first()
-    .click();
-  await page.getByRole('button', { name: action, exact: true }).click();
+  const card = beanCard(page, name).first();
+  const head = beanCardHead(page, name);
+  if ((await head.getAttribute('aria-expanded')) !== 'true') {
+    await head.click();
+  }
+  // The card of a frozen bag lists its portions, each with its own sheet.
+  const portion = card.getByRole('list').getByRole('button').first();
+  const more = card.getByRole('button', { name: /^More actions for / });
+  await expect(portion.or(more)).toBeVisible();
+  await ((await portion.count()) > 0 ? portion : more).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /**
- * Holds a finger on a card for longer than the 500 ms that make a long press. The time passes on
- * the browser clock, which the bean tests install.
+ * Holds a finger on a card for longer than a long press of the platform. The time passes on the
+ * browser clock, which the bean tests install.
  */
 export async function longPress(page: Page, card: Locator): Promise<void> {
-  const target = card.locator('ion-card').first();
+  // Found by its place: once the sheet opens, the page behind it has no
+  // roles, so a card found by its name is gone.
+  const index = await card
+    .first()
+    .evaluate((one) =>
+      [...document.querySelectorAll('app-bean-card')]
+        .filter((each) => each.checkVisibility())
+        .indexOf(one),
+    );
+  const target = beanCards(page).nth(index).locator('app-list-row').first();
   await target.dispatchEvent('touchstart');
-  await page.clock.runFor(600);
+  await page.clock.runFor(800);
   await target.dispatchEvent('touchend');
+}
+
+/**
+ * Opens the bean chooser of a new brew, which keeps the sheets "Filter beans" and "Sort beans"
+ * the bean list had before its sheet "Sort and filter".
+ */
+export async function openBeanChooser(page: Page): Promise<void> {
+  const beanField = 'Bean Type';
+  await mainNavItem(page, 'Brews').click();
+  await openAddBrew(page);
+  // While the form is still settling a tap can get lost.
+  await expect(async () => {
+    await page
+      .getByRole('button', {
+        name: new RegExp(`^${escapeRegExp(beanField)}, `),
+      })
+      .dispatchEvent('click', undefined, { timeout: 2000 });
+    await expect(page.locator('bean-modal-select')).toBeVisible({
+      timeout: 3000,
+    });
+  }).toPass();
 }
 
 /**
@@ -269,6 +385,20 @@ export async function dialogsClosed(page: Page): Promise<void> {
     page.locator('ion-modal, ion-alert, ion-action-sheet, ion-popover'),
   ).toHaveCount(0);
   await expect(page.locator(HIDDEN_PAGE)).toHaveCount(0);
+}
+
+/** Answers the question "Delete “name”?" asked before an entry without brews is deleted. */
+export async function answerDeleteQuestion(
+  page: Page,
+  name: string,
+  answer: 'Yes' | 'No',
+): Promise<void> {
+  await page
+    .getByRole('alertdialog')
+    .filter({ hasText: `Delete “${name}”?` })
+    .getByRole('button', { name: answer })
+    .click();
+  await dialogsClosed(page);
 }
 
 /** The filter of a segment as the app stores it when nothing is filtered. */

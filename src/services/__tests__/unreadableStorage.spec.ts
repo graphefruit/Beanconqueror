@@ -9,15 +9,12 @@ import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
-import {
-  ImportNotRolledBackError,
-  UIExportImportHelper,
-} from '../uiExportImportHelper';
+import { UIExportImportHelper } from '../uiExportImportHelper';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { UIStorage } from '../uiStorage';
+import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 import { UiVersionStorage } from '../uiVersionStorage';
 
 /**
@@ -26,7 +23,7 @@ import { UiVersionStorage } from '../uiVersionStorage';
  */
 function createDeviceDatabase(
   _initial: Record<string, unknown>,
-  _state: { readable: boolean },
+  _state: { readable: boolean; unreadableKeys?: string[] },
 ) {
   const data = new Map<string, unknown>(
     Object.entries(structuredClone(_initial)),
@@ -39,7 +36,7 @@ function createDeviceDatabase(
       return Promise.resolve();
     },
     get: (key: string) =>
-      _state.readable
+      _state.readable && !_state.unreadableKeys?.includes(key)
         ? Promise.resolve(data.has(key) ? structuredClone(data.get(key)) : null)
         : unreadable(),
     forEach: (cb: (value: unknown, key: string, i: number) => void) => {
@@ -126,7 +123,9 @@ describe('Checking the internal backup at start-up with a database that cannot b
           ? Promise.resolve()
           : new Promise<void>(() => undefined),
       );
-    const showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    const showMessageWithDetails = jasmine
+      .createSpy('showMessageWithDetails')
+      .and.resolveTo();
     const createModal = jasmine.createSpy('create').and.callFake(() =>
       Promise.resolve({
         present: () => Promise.resolve(),
@@ -184,13 +183,14 @@ describe('Checking the internal backup at start-up with a database that cannot b
           useValue: {
             showLoadingSpinner: () => Promise.resolve(),
             hideLoadingSpinner: () => Promise.resolve(),
-            showMessage,
+            showMessage: () => Promise.resolve(),
+            showMessageWithDetails,
             showIOSIndexedDBIssues,
           },
         },
         {
           provide: UIBrewStorage,
-          useValue: { getAllEntries: () => [{}] },
+          useValue: { getRawEntries: () => [{}] },
         },
         { provide: ModalController, useValue: { create: createModal } },
       ],
@@ -212,7 +212,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       replaceFileFromBlob,
       readFileAsUint8Array,
       showIOSIndexedDBIssues,
-      showMessage,
+      showMessageWithDetails,
       createModal,
     };
   }
@@ -387,31 +387,31 @@ describe('Checking the internal backup at start-up with a database that cannot b
     ['failed for another reason', 'IMPORT_UNSUCCESSFULLY'],
     ['failed and could not be rolled back', 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP'],
   ]) {
-    it(`says so and asks again when the import ${failure}`, async () => {
+    it(`says so with the error of the import and asks again when the import ${failure}`, async () => {
       const data = createLegacyData({ brews: 20, beans: 4 });
       const backupFile = await writeBackupFile(data);
-      const { helper, importBackup, showIOSIndexedDBIssues, showMessage } =
-        await startApp(data, { readable: false }, backupFile, [
-          INTERNAL_BACKUP_URI,
-          INTERNAL_BACKUP_URI,
-        ]);
+      const {
+        helper,
+        importBackup,
+        showIOSIndexedDBIssues,
+        showMessageWithDetails,
+      } = await startApp(data, { readable: false }, backupFile, [
+        INTERNAL_BACKUP_URI,
+        INTERNAL_BACKUP_URI,
+      ]);
+      const cause = new Error('file not readable');
       const failed =
         message === 'IMPORT_UNSUCCESSFULLY'
-          ? Promise.reject(new Error('file not readable'))
+          ? Promise.reject(cause)
           : message === 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP'
-            ? Promise.reject(new ImportNotRolledBackError(false))
-            : Promise.resolve({ BACKUP: true });
+            ? Promise.reject(new ImportNotRolledBackError(false, cause))
+            : Promise.resolve({ BACKUP: true, cause });
       failed.catch(() => undefined);
       importBackup.and.returnValues(failed, Promise.resolve({ BACKUP: false }));
 
       await helper.checkBackup();
 
-      expect(showMessage).toHaveBeenCalledOnceWith(
-        message,
-        undefined,
-        undefined,
-        true,
-      );
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(message, cause);
       expect(showIOSIndexedDBIssues).toHaveBeenCalledTimes(2);
       expect(importBackup).toHaveBeenCalledTimes(2);
     });
@@ -653,7 +653,7 @@ describe('A collection that could not be read', () => {
     expect(result.saved).toBeFalse();
     expect(database.BEANS).toEqual(stored());
     // Lets the typed storages drop the objects of the entries read before.
-    expect(events).toEqual([{ type: 'REINITIALIZE' }]);
+    expect(events).toEqual([{ type: 'REINITIALIZE', uuids: [] }]);
   });
 
   it('is not written while it is being read', async () => {
@@ -747,7 +747,9 @@ describe('UIStorage', () => {
 
   async function createStorage(
     _stored: Record<string, unknown>,
-    _state = { readable: true },
+    _state: { readable: boolean; unreadableKeys?: string[] } = {
+      readable: true,
+    },
   ) {
     const log = createLog();
     TestBed.resetTestingModule();
@@ -794,6 +796,61 @@ describe('UIStorage', () => {
 
       expect(await noUpdates.uiStorage.getDataState()).toBe('empty');
       expect(await noList.uiStorage.getDataState()).toBe('empty');
+    });
+
+    it('is "empty" when the collections are stored without entries', async () => {
+      const { uiStorage } = await createStorage({
+        VERSION: [{ updatedDataVersions: [] }],
+        BREWS: [],
+        BEANS: [],
+        PREPARATION: [],
+        MILL: [],
+      });
+
+      expect(await uiStorage.getDataState()).toBe('empty');
+    });
+
+    // VERSION can be lost by the IndexedDB issue of iOS or be of a very old
+    // app: the data updates must not take the entries for an empty database.
+    it('is "data" when entries are stored and no data update is noted as done', async () => {
+      const brews = await createStorage({
+        VERSION: [{ updatedDataVersions: [] }],
+        BREWS: [{}],
+      });
+      const beans = await createStorage({ VERSION: [{}], BEANS: [{}] });
+
+      expect(await brews.uiStorage.getDataState()).toBe('data');
+      expect(await beans.uiStorage.getDataState()).toBe('data');
+    });
+
+    it('is "data" when entries are stored without VERSION', async () => {
+      const preparations = await createStorage({ PREPARATION: [{}] });
+      const mills = await createStorage({ MILL: [{}] });
+
+      expect(await preparations.uiStorage.getDataState()).toBe('data');
+      expect(await mills.uiStorage.getDataState()).toBe('data');
+    });
+
+    it('is "data" when entries are stored beside a broken VERSION', async () => {
+      for (const version of ['broken', [null], [{ updatedDataVersions: 7 }]]) {
+        const { uiStorage } = await createStorage({
+          VERSION: version,
+          BREWS: [{}],
+        });
+
+        expect(await uiStorage.getDataState())
+          .withContext(JSON.stringify(version))
+          .toBe('data');
+      }
+    });
+
+    it('is "unknown" when a collection cannot be read and no data update is noted as done', async () => {
+      const { uiStorage } = await createStorage(
+        { VERSION: [{ updatedDataVersions: [] }], BREWS: [{}] },
+        { readable: true, unreadableKeys: ['BREWS'] },
+      );
+
+      expect(await uiStorage.getDataState()).toBe('unknown');
     });
 
     it('is "unknown" and not "empty" when the database cannot be read', async () => {

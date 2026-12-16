@@ -3,9 +3,15 @@ import { NavigationEnd, Router } from '@angular/router';
 
 import { AlertController } from '@ionic/angular';
 
+import { App } from '@capacitor/app';
+import { Device } from '@capacitor/device';
 import { TranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../classes/settings/settings';
+import {
+  CustomDimensionInput,
+  customDimensions,
+} from '../data/tracking/customDimensions/customDimensions';
 import { UIAlert } from './uiAlert';
 import { UIHelper } from './uiHelper';
 import { UILog } from './uiLog';
@@ -34,6 +40,7 @@ export class UIAnalytics {
   private matomoTracker: any = undefined;
   private matomoUrl: string = 'https://analytics-beanconqueror.com/matomo.php'; // Extracted from index.html
   private siteId: string = '2'; // Extracted from index.html
+  private systemInfo: CustomDimensionInput = {};
 
   public async initializeTracking(): Promise<any> {
     return new Promise(async (resolve, reject) => {
@@ -62,6 +69,8 @@ export class UIAnalytics {
       if (this.matomoTracker) {
         this.matomoTracker.setConsentGiven();
       }
+      // Device information is read only after consent.
+      await this.loadSystemInfo();
       await this._setUserId();
       this.canTrack = true;
     } catch (ex) {
@@ -141,6 +150,41 @@ export class UIAnalytics {
     }
   }
 
+  private async loadSystemInfo(): Promise<void> {
+    try {
+      const device = await Device.getInfo();
+      this.systemInfo = {
+        osVersion: device.osVersion,
+        platform: device.platform,
+      };
+      this.systemInfo.appVersion = (await App.getInfo()).version;
+    } catch (ex) {
+      // On the web there is no app version.
+    }
+  }
+
+  /** Read on every request, so a changed mode or language goes along. */
+  private currentDimensions(): Array<[number, string]> {
+    const settings: Settings = this.uiSettings.getSettings();
+    return customDimensions({
+      ...this.systemInfo,
+      mode: settings?.user?.experience_mode,
+      language: settings?.language,
+    });
+  }
+
+  private applyCustomDimensions() {
+    for (const [id, value] of this.currentDimensions()) {
+      this.trackCustomDimension(id, value);
+    }
+  }
+
+  private dimensionParams(): string {
+    return this.currentDimensions()
+      .map(([id, value]) => `&dimension${id}=${encodeURIComponent(value)}`)
+      .join('');
+  }
+
   public trackContentImpression(
     _contentName: string,
     _contentPiece: string,
@@ -148,6 +192,7 @@ export class UIAnalytics {
   ) {
     if (this.canTrack && this.matomoTracker) {
       try {
+        this.applyCustomDimensions();
         this.matomoTracker.trackContentImpression(
           _contentName,
           _contentPiece,
@@ -187,6 +232,7 @@ export class UIAnalytics {
 
     const settings = this.uiSettings.getSettings();
     const userId = settings.matomo_analytics_id;
+    const dimensions = this.dimensionParams();
 
     try {
       const requests = impressions.map((imp) => {
@@ -199,6 +245,7 @@ export class UIAnalytics {
         if (userId) {
           requestString += `&uid=${encodeURIComponent(userId)}`;
         }
+        requestString += dimensions;
         requestString += `&apiv=1`;
         requestString += `&rand=${Date.now()}`;
         return requestString;
@@ -268,6 +315,7 @@ export class UIAnalytics {
 
     const settings = this.uiSettings.getSettings();
     const userId = settings.matomo_analytics_id;
+    const dimensions = this.dimensionParams();
 
     try {
       const requests = events.map((event) => {
@@ -289,6 +337,7 @@ export class UIAnalytics {
         if (userId) {
           requestString += `&uid=${encodeURIComponent(userId)}`;
         }
+        requestString += dimensions;
         requestString += `&apiv=1`;
         requestString += `&rand=${Date.now()}`;
         return requestString;
@@ -350,6 +399,7 @@ export class UIAnalytics {
   private __trackPageFB(_pageName: string) {
     try {
       if (this.canTrack && this.matomoTracker) {
+        this.applyCustomDimensions();
         this.matomoTracker.setDocumentTitle(_pageName);
         this.matomoTracker.trackPageView(_pageName);
         this.uiLog.log('SUCCESS - Track Page - ' + _pageName);
@@ -368,6 +418,7 @@ export class UIAnalytics {
     if (this.canTrack && this.matomoTracker) {
       try {
         // Matomo JS tracker's trackEvent method signature: category, action, [name], [value]
+        this.applyCustomDimensions();
         this.matomoTracker.trackEvent(_category, _action, _name, _value);
         this.uiLog.log(
           `SUCCESS - Track event (JS) - Category:${_category} Action:${_action} Name:${_name || 'N/A'} Value:${_value === undefined ? 'N/A' : _value}`,

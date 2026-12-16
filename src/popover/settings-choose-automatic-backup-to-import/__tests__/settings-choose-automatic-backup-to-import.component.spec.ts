@@ -1,13 +1,18 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, provideIonicAngular } from '@ionic/angular';
 
 import { FileInfo } from '@capacitor/filesystem';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { PreImportBackupService } from '../../../services/preImportBackup/pre-import-backup.service';
+import { ShareService } from '../../../services/shareService/share-service.service';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
+  backupListEntry,
   fileSize,
   SettingsChooseAutomaticBackupToImportComponent,
 } from '../settings-choose-automatic-backup-to-import.component';
@@ -43,7 +48,16 @@ describe('Choosing an automatic backup file to import', () => {
     ),
   ];
 
-  async function listedFiles(_internalBackup?: FileInfo): Promise<FileInfo[]> {
+  const beforeDataUpdate = file(
+    'Beanconqueror_pre_migration_UPDATE_16_2026-11-10_10-00-00-000Z.zip',
+    700,
+    Date.UTC(2026, 10, 10, 10),
+  );
+
+  async function listedEntries(
+    _internalBackup?: FileInfo,
+    _beforeImport: FileInfo[] = beforeImport,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         { provide: ModalController, useValue: {} },
@@ -60,17 +74,46 @@ describe('Choosing an automatic backup file to import', () => {
         { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
         {
           provide: PreImportBackupService,
-          useValue: { list: () => Promise.resolve(beforeImport) },
+          useValue: { list: () => Promise.resolve(_beforeImport) },
         },
+        { provide: ShareService, useValue: {} },
+        { provide: UIAlert, useValue: {} },
       ],
     });
     const component = TestBed.runInInjectionContext(
       () => new SettingsChooseAutomaticBackupToImportComponent(),
     );
 
-    await component.ngOnInit();
-    return component.foundBackupFiles;
+    await TestBed.inject(ApplicationRef).whenStable();
+    return component.foundBackupFiles();
   }
+
+  async function listedFiles(_internalBackup?: FileInfo): Promise<FileInfo[]> {
+    return (await listedEntries(_internalBackup)).map((_entry) => _entry.file);
+  }
+
+  it('labels the backups written before the data updates or of a declined restore instead of showing their names', async () => {
+    const declined = file(
+      'Beanconqueror_declined_backup_2026-11-09_10-00-00-000Z.zip',
+      800,
+      Date.UTC(2026, 10, 9, 10),
+    );
+    const entries = await listedEntries(undefined, [
+      beforeDataUpdate,
+      declined,
+      ...beforeImport,
+    ]);
+
+    expect(
+      entries.map((_entry) => [_entry.file.name, _entry.titleKey]),
+    ).toEqual([
+      [beforeImport[1].name, undefined],
+      [automatic[0].name, undefined],
+      [beforeImport[0].name, undefined],
+      [beforeDataUpdate.name, 'BACKUP_BEFORE_DATA_UPDATE'],
+      [declined.name, 'BACKUP_DECLINED_AT_START'],
+    ]);
+  });
 
   it('offers the backups saved before an import too, the newest file first', async () => {
     expect(await listedFiles()).toEqual([
@@ -100,5 +143,260 @@ describe('Choosing an automatic backup file to import', () => {
     expect(fileSize(4410)).toBe('5kB');
     expect(fileSize(24718)).toBe('0.02MB');
     expect(fileSize(1021246)).toBe('0.97MB');
+  });
+
+  it('shows the day in the format of the settings and the local time', () => {
+    const backup = file(
+      'Beanconqueror.zip',
+      4410,
+      new Date(2026, 10, 27, 15, 23).getTime(),
+    );
+
+    expect(backupListEntry(backup, true, 'YYYY-MM-DD')).toEqual({
+      file: backup,
+      titleKey: undefined,
+      latest: true,
+      size: '5kB',
+      date: '2026-11-27 15:23',
+    });
+  });
+
+  it('marks only the internal backup as the latest one', async () => {
+    const internalBackup = file(
+      'Beanconqueror.zip',
+      200,
+      Date.UTC(2026, 10, 11, 10),
+    );
+
+    expect(
+      (await listedEntries(internalBackup)).map((_entry) => _entry.latest),
+    ).toEqual([true, false, false, false]);
+  });
+});
+
+type StencilElement = HTMLElement & {
+  componentOnReady?: () => Promise<unknown>;
+};
+
+/** Ionic moves the name of ion-button to the button in its shadow root. */
+function nameOf(_button: HTMLElement): string | null {
+  return (
+    _button.shadowRoot?.querySelector('button')?.getAttribute('aria-label') ??
+    _button.getAttribute('aria-label')
+  );
+}
+
+describe('Sharing a backup file from the list', () => {
+  const beforeImport = file(
+    'Beanconqueror_pre_import_2026-11-12_10-00-00-000Z.zip',
+    500,
+    new Date(2026, 10, 12, 11).getTime(),
+  );
+  const beforeDataUpdate = file(
+    'Beanconqueror_pre_migration_UPDATE_16_2026-11-10_10-00-00-000Z.zip',
+    700,
+    new Date(2026, 10, 10, 11, 5).getTime(),
+  );
+  const internalBackup = file(
+    'Beanconqueror.zip',
+    300,
+    new Date(2026, 10, 9, 8, 30).getTime(),
+  );
+  let shareStoredFile: jasmine.Spy;
+  let showMessage: jasmine.Spy;
+
+  beforeEach(() => {
+    shareStoredFile = jasmine.createSpy('shareStoredFile').and.resolveTo(true);
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    TestBed.configureTestingModule({
+      providers: [
+        provideIonicAngular(),
+        provideTranslateService(),
+        { provide: ModalController, useValue: {} },
+        {
+          provide: UIFileHelper,
+          useValue: {
+            listAutomaticBackupFiles: () => Promise.resolve([]),
+            statInternalFile: () => Promise.resolve(internalBackup),
+          },
+        },
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => ({ date_format: 'DD.MM.YYYY' }) },
+        },
+        {
+          provide: PreImportBackupService,
+          useValue: {
+            list: () => Promise.resolve([beforeImport, beforeDataUpdate]),
+          },
+        },
+        { provide: ShareService, useValue: { shareStoredFile } },
+        { provide: UIAlert, useValue: { showMessage } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      BACKUP_BEFORE_DATA_UPDATE: 'Data before the update to 9.0',
+      LATEST_AUTOMATIC_BACKUP: 'Latest automatic backup',
+      A11Y: {
+        SHARE_BACKUP_FILE: 'Share {{name}} from {{date}}',
+        SHARE_LATEST_BACKUP_FILE:
+          'Share {{name}}, the latest automatic backup, from {{date}}',
+      },
+    });
+    translate.use('en');
+  });
+
+  let component: SettingsChooseAutomaticBackupToImportComponent;
+
+  async function render(): Promise<HTMLElement> {
+    const fixture = TestBed.createComponent(
+      SettingsChooseAutomaticBackupToImportComponent,
+    );
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('names the share button of each backup by its label, day and time', async () => {
+    const element = await render();
+
+    const buttons = [
+      ...element.querySelectorAll<StencilElement>('ion-item ion-button'),
+    ];
+    await Promise.all(buttons.map((_button) => _button.componentOnReady?.()));
+    expect(buttons.map(nameOf)).toEqual([
+      'Share Beanconqueror.zip, the latest automatic backup, from 09.11.2026 08:30',
+      `Share ${beforeImport.name} from 12.11.2026 11:00`,
+      'Share Data before the update to 9.0 from 10.11.2026 11:05',
+    ]);
+    const labels = [...element.querySelectorAll('ion-item ion-label')].map(
+      (_label) =>
+        [..._label.children].map((_line) => _line.textContent).join(' '),
+    );
+    expect(labels).toEqual([
+      'Beanconqueror.zip Latest automatic backup 1kB - 09.11.2026 08:30',
+      `${beforeImport.name} 1kB - 12.11.2026 11:00`,
+      'Data before the update to 9.0 1kB - 10.11.2026 11:05',
+    ]);
+  });
+
+  it('shares the file of the backup and says nothing more when it was shared or the dialog closed', async () => {
+    const element = await render();
+
+    (element.querySelectorAll('ion-item ion-button')[2] as HTMLElement).click();
+    await Promise.resolve();
+
+    expect(shareStoredFile).toHaveBeenCalledOnceWith(beforeDataUpdate.uri);
+    expect(showMessage).not.toHaveBeenCalled();
+    // Sharing does not choose the backup for the import.
+    expect(component.importChoosenURI()).toBe('');
+  });
+
+  it('tells the user when the backup could not be shared', async () => {
+    shareStoredFile.and.resolveTo(false);
+    const component = TestBed.runInInjectionContext(
+      () => new SettingsChooseAutomaticBackupToImportComponent(),
+    );
+
+    await component.share(beforeImport.uri);
+
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'BACKUP_NOT_SHARED',
+      undefined,
+      undefined,
+      true,
+    );
+  });
+});
+
+describe('Answering the choice of a backup', () => {
+  const backup = file(
+    'Beanconqueror.zip',
+    300,
+    new Date(2026, 10, 9, 8, 30).getTime(),
+  );
+  let dismiss: jasmine.Spy;
+
+  beforeEach(() => {
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    TestBed.configureTestingModule({
+      providers: [
+        provideIonicAngular(),
+        provideTranslateService(),
+        { provide: ModalController, useValue: { dismiss } },
+        {
+          provide: UIFileHelper,
+          useValue: {
+            listAutomaticBackupFiles: () =>
+              Promise.reject(new Error('not listed')),
+            statInternalFile: () => Promise.resolve(backup),
+          },
+        },
+        { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
+        {
+          provide: PreImportBackupService,
+          useValue: { list: () => Promise.resolve([]) },
+        },
+        { provide: ShareService, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+      ],
+    });
+  });
+
+  async function render() {
+    const fixture = TestBed.createComponent(
+      SettingsChooseAutomaticBackupToImportComponent,
+    );
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  function importButton(_element: HTMLElement): HTMLIonButtonElement {
+    return _element.querySelectorAll<HTMLIonButtonElement>(
+      'ion-footer ion-button',
+    )[1];
+  }
+
+  it('still offers the other backups when the automatic ones cannot be listed', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+
+    expect(element.querySelector('h2')).toBeNull();
+    expect(
+      [...element.querySelectorAll('ion-item .field-label')].map(
+        (_label) => _label.textContent,
+      ),
+    ).toEqual([backup.name]);
+    expect(importButton(element).disabled).toBeTrue();
+  });
+
+  it('imports only after a backup was chosen, and the chosen one', async () => {
+    const fixture = await render();
+    const component = fixture.componentInstance;
+
+    component.importChoosenURI.set(backup.uri);
+    await fixture.whenStable();
+    expect(
+      importButton(fixture.nativeElement as HTMLElement).disabled,
+    ).toBeFalse();
+
+    await component.finish();
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { choosenURI: backup.uri },
+      undefined,
+      SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,
+    );
+  });
+
+  it('chooses none when closed', async () => {
+    const component = (await render()).componentInstance;
+
+    component.importChoosenURI.set(backup.uri);
+    await component.close();
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { choosenURI: '' },
+      undefined,
+      SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,
+    );
   });
 });

@@ -6,6 +6,7 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IAttachment } from '../../interfaces/server/iAttachment';
 import { ServerBean } from '../../models/bean/serverBean';
 import { UIFileHelper } from '../../services/uiFileHelper';
+import { roastShownAs } from '../../stores/beans/bean-rules';
 
 export class BeanMapper {
   constructor() {}
@@ -37,7 +38,7 @@ export class BeanMapper {
         newBean.beanMix = _userSharedBean.beanMix;
         newBean.roast = _userSharedBean.roast;
 
-        if (newBean.roast === ('CUSTOM_ROAST' as ROASTS_ENUM.CUSTOM_ROAST)) {
+        if (roastShownAs(newBean) === 'custom') {
           newBean.roast_custom = _userSharedBean.roast_custom;
         }
 
@@ -82,7 +83,10 @@ export class BeanMapper {
         newBean.weight = _serverResponse.weight;
         newBean.qr_code = _serverResponse.qr_code;
         newBean.cost = _serverResponse.cost;
-        newBean.cupping_points = _serverResponse.cupping_points + '';
+        // A number on the server, where 0 stands for none.
+        newBean.cupping_points = _serverResponse.cupping_points
+          ? String(_serverResponse.cupping_points)
+          : '';
         newBean.decaffeinated = _serverResponse.decaffeinated;
         newBean.ean_article_number = _serverResponse.ean_article_number;
         newBean.note = _serverResponse.note;
@@ -121,7 +125,7 @@ export class BeanMapper {
           13: 'CUSTOM_ROAST' as ROASTS_ENUM,
         }[_serverResponse.roast];
 
-        if (newBean.roast === ROASTS_ENUM.CUSTOM_ROAST) {
+        if (roastShownAs(newBean) === 'custom') {
           newBean.roast_custom = _serverResponse.roast_custom;
         }
 

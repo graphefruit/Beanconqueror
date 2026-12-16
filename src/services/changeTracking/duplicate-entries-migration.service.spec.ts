@@ -26,6 +26,7 @@ import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../uiRoastingMachineStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIStorage } from '../uiStorage';
+import { UIVesselStorage } from '../uiVesselStorage';
 import { UIWaterStorage } from '../uiWaterStorage';
 import { DuplicateEntriesMigrationService } from './duplicate-entries-migration.service';
 
@@ -65,6 +66,7 @@ const TRACKED_STORAGES = [
   UIMillStorage,
   UIPreparationStorage,
   UIWaterStorage,
+  UIVesselStorage,
   UIGreenBeanStorage,
   UIRoastingMachineStorage,
   UIGraphStorage,
@@ -155,7 +157,7 @@ async function startApp(_device: Device) {
   await settingsStorage.initializeStorage();
   await settingsStorage.storageReady();
 
-  const writeToDevice = uiStorage.set.bind(uiStorage) as UIStorage['set'];
+  const writeToDevice = uiStorage.set.bind(uiStorage);
   const set = spyOn(uiStorage, 'set').and.callThrough();
   /** Lets writes of one key fail, all others reach the device. */
   const failWritesOf = (_failingKey: string) =>
@@ -241,6 +243,32 @@ describe('DuplicateEntriesMigrationService', () => {
     }
     // The settings are only read.
     expect(device.data.get('SETTINGS')).toEqual(legacy.SETTINGS);
+  });
+
+  it('removes exactly the identical copies: each count after is the count before minus them', async () => {
+    const legacy = createDuplicatedData();
+    legacy.MILL.push(structuredClone(legacy.MILL[0]));
+    legacy.BREWS.push(
+      structuredClone(legacy.BREWS[3]),
+      structuredClone(legacy.BREWS[3]),
+    );
+    const device = createDeviceDatabase(legacy);
+    const app = await startApp(device);
+
+    expect(await app.migration.run()).toBeTrue();
+
+    for (const collection of ['BEANS', 'BREWS', 'MILL']) {
+      const before = (legacy[collection] as StoredEntry[]).map((_entry) =>
+        JSON.stringify(_entry),
+      );
+      const identicalCopies = before.filter(
+        (_entry, i) => before.indexOf(_entry) < i,
+      ).length;
+      expect(identicalCopies).withContext(collection).toBeGreaterThan(0);
+      expect(stored(device, collection).length)
+        .withContext(collection)
+        .toBe(before.length - identicalCopies);
+    }
   });
 
   it('keeps the change info and writes no deletion notes', async () => {

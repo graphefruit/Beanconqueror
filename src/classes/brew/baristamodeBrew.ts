@@ -1,6 +1,9 @@
 import moment from 'moment';
 
-import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
+import {
+  BREW_QUANTITY_TYPES_ENUM,
+  brewQuantityTypeName,
+} from '../../enums/brews/brewQuantityTypes';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { ICustomInformationBrew } from '../../interfaces/brew/ICustomInformationBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
@@ -33,6 +36,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
   // Inherits the saved json path
   public flow_profile: string;
+  public stopped_by_weight?: boolean;
 
   public desired_beverage_quantity: number;
   public water_volume_intake: number;
@@ -72,7 +76,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
   }
 
   public getBrewBeverageQuantityTypeName(): string {
-    return BREW_QUANTITY_TYPES_ENUM[this.brew_beverage_quantity_type];
+    return brewQuantityTypeName(this.brew_beverage_quantity_type);
   }
 
   private toFixedIfNecessary(value, dp) {
@@ -116,7 +120,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -150,7 +154,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -184,7 +188,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)

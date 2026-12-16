@@ -1,4 +1,3 @@
-import { BeanModalSelectComponent } from '../../../app/beans/bean-modal-select/bean-modal-select.component';
 import { BeanPopoverFreezeComponent } from '../../../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -39,42 +38,23 @@ describe('used bean weight of a single bag', () => {
     brew('open', 18.5),
     brew('deleted', 100),
   ];
-  const uiBeanHelper = {
-    getAllBrewsForThisBean: (uuid: string) =>
-      brews.filter((entry) => entry.bean === uuid),
-  };
 
-  it('is shown on the bean card', () => {
+  it('is shown on the bean card and in the bean selection', () => {
     expect(buildBeanUsage(brews).get('open')?.grams).toBe(53.5);
   });
 
   it('is used to freeze the rest of the bag', () => {
     const component = withFields(BeanPopoverFreezeComponent, {
       bean: bean('open', 250),
-      uiBeanHelper,
+      beanUsage: { usage: () => buildBeanUsage(brews) },
     });
 
     expect(component.getUsedWeightCount()).toBe(53.5);
   });
 
-  it('is shown and cached in the bean selection', () => {
-    const getAllBrewsForThisBean = jasmine
-      .createSpy('getAllBrewsForThisBean')
-      .and.callFake(uiBeanHelper.getAllBrewsForThisBean);
-    const component = withFields(BeanModalSelectComponent, {
-      uiUsedWeightCountCache: {},
-      uiBeanHelper: { getAllBrewsForThisBean },
-    });
-
-    expect(component.getUsedWeightCount(bean('open', 250))).toBe(53.5);
-    expect(component.getUsedWeightCount(bean('open', 250))).toBe(53.5);
-    expect(component.getUsedWeightCount(bean('unused', 250))).toBe(0);
-    expect(getAllBrewsForThisBean).toHaveBeenCalledTimes(2);
-  });
-
   it('marks a bag as consumed from five grams left', () => {
     const helper = withFields(UIBrewHelper, {
-      uiBrewStorage: { getAllEntries: () => brews },
+      uiBrewStorage: { getRawEntries: () => brews },
     });
 
     expect(helper.checkIfBeanPackageIsConsumed(bean('open', 58.5))).toBeTrue();

@@ -1,46 +1,59 @@
 import {
+  DestroyRef,
   Directive,
   ElementRef,
   EventEmitter,
   inject,
-  Input,
   OnInit,
   Output,
 } from '@angular/core';
 
 import { Subscription, timer } from 'rxjs';
 
-declare var window;
-@Directive({ selector: '[long-press]' })
+import { LongPressTime } from '../services/long-press-time';
+
+/** A mobile browser sends the click of a lifted finger within 300 ms. */
+const CLICK_AFTER_RELEASE_MS = 400;
+/** The click of a lifted finger comes without them; a new touch starts so. */
+const NEW_TOUCH = ['pointerdown', 'touchstart'];
+
+/**
+ * A long press of the time of the platform, or the context menu key
+ * or Shift+F10 on a keyboard, which ask for the same menu.
+ */
+@Directive({
+  selector: '[long-press]',
+  host: { '(keydown)': 'keyDown($event)' },
+})
 export class LongPressDirective implements OnInit {
   private elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly time = inject(LongPressTime).ms;
 
   private timerSub: Subscription;
 
-  @Input('long-press-delay') public delay?: number = 500;
   @Output('long-press') public longPress: EventEmitter<any> =
     new EventEmitter();
 
   /**
-   * The press that ended a long press may still end in a click on the host.
-   * Its click handler (the short tap action) must not run as well. Keyboard
-   * and screen reader activation is a click only and always gets through.
+   * Lifting the finger after a long press still ends in a click where the
+   * finger is: on the host (its short tap action), or on the backdrop or an
+   * entry of the sheet the long press just opened, which Ionic keeps
+   * clickable whatever the page does. However long the finger stays down,
+   * that one click is swallowed before anything sees it. A new touch has a
+   * click of its own and gets through, as do keyboard and screen reader
+   * activation, which are a click only.
    */
-  private clickEndsLongPress = false;
+  private guardTimer: ReturnType<typeof setTimeout> | undefined;
+  private guarding = false;
+  private readonly swallowClick = (ev: Event) => {
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    this.endGuard();
+  };
 
   constructor() {
-    // Capture: before the click handlers of the host.
-    this.elementRef.nativeElement.addEventListener(
-      'click',
-      (ev) => {
-        if (this.clickEndsLongPress) {
-          this.clickEndsLongPress = false;
-          ev.stopImmediatePropagation();
-          ev.preventDefault();
-        }
-      },
-      true,
-    );
+    // A sheet may outlive the host; the guard ends shortly after it.
+    inject(DestroyRef).onDestroy(() => this.released());
   }
 
   public ngOnInit() {
@@ -49,40 +62,22 @@ export class LongPressDirective implements OnInit {
     element.addEventListener(
       'touchstart',
       (ev) => {
-        this.timerSub = timer(this.delay).subscribe(() => {
-          this.emitLongPress(ev);
-          /* Best hack in my entire life. Thanks android
-           * Prevent the ghostclick in the next page when the long-press is fired
-           * */
-          const bodyEl = window.document.querySelector('body');
-          bodyEl.classList.add('disablePointerEvents');
-          setTimeout(() => {
-            this.clickEndsLongPress = false;
-            bodyEl.classList.remove('disablePointerEvents');
-            setTimeout(() => {
-              // you can use scale(1) or translate(0, 0), etc
-              bodyEl.style.setProperty('transform', 'translateZ(0)');
-              // this will remove the property 1 frame later
-              requestAnimationFrame(() => {
-                bodyEl.style.removeProperty('transform');
-              });
-            }, 25);
-          }, 750);
-        });
+        this.timerSub = timer(this.time()).subscribe(() =>
+          this.emitLongPress(ev),
+        );
       },
       { passive: true },
     );
 
-    for (const type of ['touchmove', 'touchend', 'touchcancel']) {
-      element.addEventListener(type, () => this.unsub(), { passive: true });
+    element.addEventListener('touchmove', () => this.unsub(), {
+      passive: true,
+    });
+    for (const type of ['touchend', 'touchcancel']) {
+      element.addEventListener(type, () => this.end(), { passive: true });
     }
 
-    element.onpointerup = () => {
-      this.unsub();
-    };
-    element.onpointercancel = () => {
-      this.unsub();
-    };
+    element.onpointerup = () => this.end();
+    element.onpointercancel = () => this.end();
     if (isTouch) {
       element.onpointerleave = () => {
         this.unsub();
@@ -90,10 +85,54 @@ export class LongPressDirective implements OnInit {
     }
   }
 
+  protected keyDown(event: KeyboardEvent): void {
+    if (
+      event.key === 'ContextMenu' ||
+      (event.shiftKey && event.key === 'F10')
+    ) {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.longPress.emit(event);
+      }
+    }
+  }
+
   private emitLongPress(ev: Event) {
-    this.clickEndsLongPress = true;
+    if (!this.guarding) {
+      this.guarding = true;
+      // Capture on the window: before the backdrop and every other listener.
+      window.addEventListener('click', this.swallowClick, true);
+      for (const type of NEW_TOUCH) {
+        window.addEventListener(type, this.endGuard, true);
+      }
+    }
     this.longPress.emit(ev);
   }
+
+  private end() {
+    this.unsub();
+    this.released();
+  }
+
+  /** The finger is up: its click comes now or not at all. */
+  private released() {
+    if (this.guarding) {
+      clearTimeout(this.guardTimer);
+      this.guardTimer = setTimeout(
+        () => this.endGuard(),
+        CLICK_AFTER_RELEASE_MS,
+      );
+    }
+  }
+
+  private readonly endGuard = () => {
+    clearTimeout(this.guardTimer);
+    window.removeEventListener('click', this.swallowClick, true);
+    for (const type of NEW_TOUCH) {
+      window.removeEventListener(type, this.endGuard, true);
+    }
+    this.guarding = false;
+  };
 
   private unsub() {
     if (this.timerSub && !this.timerSub.closed) {

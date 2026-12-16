@@ -1,9 +1,4 @@
 :host {
-  ion-tab-bar {
-    box-shadow: var(--bq-shadow-bar);
-    padding-top: var(--bq-space-3);
-  }
-
   ion-tab-button {
     --padding-start: 6px;
     --padding-end: 6px;
@@ -20,6 +15,33 @@
       --padding-end: 0px;
       /* stylelint-disable-next-line declaration-property-unit-disallowed-list -- Matches the tab label, which is capped at 14px. */
       line-height: 16px;
+    }
+  }
+
+  app-nav-rail {
+    display: none;
+  }
+}
+
+// Tablets (TabletLayoutService marks them by their screen, so the keyboard does
+// not bring the tab bar back) in landscape: the rail replaces the tab bar.
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) {
+    app-nav-rail {
+      display: block;
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+    }
+
+    ion-tabs {
+      inset-inline-start: var(--bq-nav-rail-width);
+      width: auto;
+    }
+
+    nav[slot='bottom'],
+    ion-tab-bar {
+      display: none;
     }
   }
 }

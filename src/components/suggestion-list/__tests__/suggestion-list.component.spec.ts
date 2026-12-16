@@ -1,18 +1,21 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { IonInput } from '@ionic/angular';
+import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   AnnouncementPoliteness,
   LIVE_REGION,
   LiveRegion,
 } from '../../../services/a11y/live-region';
+import { drainMicrotasks, withMockClock } from '../../../test-utils/fake-clock';
 import {
   matchSuggestions,
   splitAtMatch,
@@ -96,13 +99,17 @@ describe('SuggestionListComponent', () => {
   beforeEach(() => {
     liveRegion = new FakeLiveRegion();
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
-      providers: [{ provide: LIVE_REGION, useValue: liveRegion }],
+      imports: [HostComponent],
+      providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: liveRegion },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
-      SUGGESTIONS: 'Suggestions',
-      SUGGESTIONS_COUNT_ONE: '1 suggestion',
+      SUGGESTIONS_LIST_A11Y: 'Suggestions',
+      SUGGESTIONS_COUNT_ONE: '{{count}} suggestion',
       SUGGESTIONS_COUNT_OTHER: '{{count}} suggestions',
     });
     translate.use('en');
@@ -284,35 +291,270 @@ describe('SuggestionListComponent', () => {
     expect(listbox()).toBeNull();
   });
 
-  it('should close the list shortly after the field is left', fakeAsync(() => {
-    focus();
-    type('rös');
-    field().dispatchEvent(new CustomEvent('ionBlur', { bubbles: true }));
-    tick(100);
-    fixture.detectChanges();
-    expect(listbox()).not.toBeNull();
+  it(
+    'should close the list shortly after the field is left',
+    withMockClock(() => {
+      focus();
+      type('rös');
+      field().dispatchEvent(new CustomEvent('ionBlur', { bubbles: true }));
+      jasmine.clock().tick(100);
+      fixture.detectChanges();
+      expect(listbox()).not.toBeNull();
 
-    tick(50);
+      jasmine.clock().tick(50);
+      fixture.detectChanges();
+      expect(listbox()).toBeNull();
+    }),
+  );
+
+  it(
+    'should announce the number of suggestions when it changes',
+    withMockClock(() => {
+      focus();
+      type('rös');
+      type('röst');
+      expect(liveRegion.messages).toEqual(['3 suggestions']);
+
+      type('nord');
+      jasmine.clock().tick(3000);
+      expect(liveRegion.messages).toEqual(['3 suggestions', '2 suggestions']);
+
+      type('');
+      type('süd');
+      expect(liveRegion.messages).toEqual([
+        '3 suggestions',
+        '2 suggestions',
+        '1 suggestion',
+      ]);
+    }),
+  );
+});
+
+@Component({
+  template: `
+    <suggestion-list (picked)="picked.push($event)" [candidates]="candidates">
+      <ion-input class="name" />
+      <ion-input class="weight" />
+    </suggestion-list>
+  `,
+  imports: [SuggestionListComponent],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+})
+class PairHostComponent {
+  public readonly candidates = (): string[] => [
+    'Carafe',
+    'Carafe 350',
+    'Carafe',
+  ];
+  public readonly picked: string[] = [];
+}
+
+describe('SuggestionListComponent with a name and a weight field', () => {
+  let fixture: ComponentFixture<PairHostComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [PairHostComponent],
+      providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
+      ],
+    });
+    fixture = TestBed.createComponent(PairHostComponent);
     fixture.detectChanges();
+  });
+
+  function input(name: 'name' | 'weight'): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector(`.${name}`);
+  }
+
+  function send(name: 'name' | 'weight', type: string, value = ''): void {
+    Object.assign(input(name), { value });
+    input(name).dispatchEvent(new CustomEvent(type, { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function options(): string[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '[role="option"]',
+      ),
+      (option) => option.textContent.trim(),
+    );
+  }
+
+  it('suggests each candidate once for the first field and picks it', () => {
+    send('name', 'ionFocus');
+    send('name', 'ionInput', 'car');
+
+    expect(options()).toEqual(['Carafe', 'Carafe 350']);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelectorAll<HTMLElement>('[role="option"]')[1]
+      .click();
+
+    expect(fixture.componentInstance.picked).toEqual(['Carafe 350']);
+  });
+
+  it('suggests nothing for what is typed into the other field', () => {
+    send('weight', 'ionFocus');
+    send('weight', 'ionInput', '3');
+
+    expect(options()).toEqual([]);
+  });
+
+  it(
+    'closes the list when the focus moves on to the other field',
+    withMockClock(() => {
+      send('name', 'ionFocus');
+      send('name', 'ionInput', 'car');
+      send('name', 'ionBlur');
+      send('weight', 'ionFocus');
+      jasmine.clock().tick(150);
+      fixture.detectChanges();
+
+      expect(options()).toEqual([]);
+    }),
+  );
+
+  it('leaves the keys of the other field alone', () => {
+    send('name', 'ionFocus');
+    send('name', 'ionInput', 'car');
+    const key = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    });
+    input('weight').dispatchEvent(key);
+
+    expect(key.defaultPrevented).toBeFalse();
+  });
+});
+
+@Component({
+  template: `
+    <suggestion-list (picked)="value = $event" [candidates]="candidates">
+      <ion-input [value]="value" label="Roaster" />
+    </suggestion-list>
+  `,
+  imports: [SuggestionListComponent, IonInput],
+})
+class IonicHostComponent {
+  public value = '';
+  public readonly candidates = () => ['Rösterei Nord', 'Rösterei Süd'];
+}
+
+describe('SuggestionListComponent around an Ionic text field', () => {
+  let fixture: ComponentFixture<IonicHostComponent>;
+  let field: HTMLIonInputElement;
+  let native: HTMLInputElement;
+
+  beforeAll(() => {
+    defineInput();
+  });
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [IonicHostComponent],
+      providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
+      ],
+    });
+    fixture = TestBed.createComponent(IonicHostComponent);
+    fixture.detectChanges();
+    field = (fixture.nativeElement as HTMLElement).querySelector('ion-input');
+    native = await field.getInputElement();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  function type(value: string): void {
+    field.value = value;
+    field.dispatchEvent(new CustomEvent('ionInput', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function press(key: string): void {
+    native.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+  }
+
+  function listbox(): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="listbox"]',
+    );
+  }
+
+  function option(name: string): HTMLElement {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '[role="option"]',
+      ),
+    ).find((each) => each.textContent.trim() === name);
+  }
+
+  it('makes the native field a combobox that points to the list and its active option', async () => {
+    expect(native.getAttribute('role')).toBe('combobox');
+    expect(native.getAttribute('aria-autocomplete')).toBe('list');
+    expect(native.getAttribute('aria-expanded')).toBe('false');
+    expect(native.hasAttribute('aria-controls')).toBeFalse();
+
+    field.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true }));
+    type('rös');
+
+    expect(native.getAttribute('aria-expanded')).toBe('true');
+    expect(native.getAttribute('aria-controls')).toBe(listbox().id);
+    expect(native.hasAttribute('aria-activedescendant')).toBeFalse();
+
+    press('ArrowDown');
+    const north = option('Rösterei Nord');
+    expect(north.getAttribute('aria-selected')).toBe('true');
+    expect(native.getAttribute('aria-activedescendant')).toBe(north.id);
+
+    press('ArrowDown');
+    const south = option('Rösterei Süd');
+    expect(south.getAttribute('aria-selected')).toBe('true');
+    expect(north.getAttribute('aria-selected')).toBe('false');
+    expect(native.getAttribute('aria-activedescendant')).toBe(south.id);
+
+    press('Enter');
+    await fixture.whenStable();
+
     expect(listbox()).toBeNull();
-  }));
+    expect(native.getAttribute('aria-expanded')).toBe('false');
+    expect(native.hasAttribute('aria-controls')).toBeFalse();
+    expect(native.hasAttribute('aria-activedescendant')).toBeFalse();
+    expect(native.value).toBe('Rösterei Süd');
+  });
 
-  it('should announce the number of suggestions when it changes', fakeAsync(() => {
-    focus();
+  it('leaves the native field alone when it is gone before ion-input is ready', async () => {
+    const closed = TestBed.createComponent(IonicHostComponent);
+    closed.detectChanges();
+    const closedField = (closed.nativeElement as HTMLElement).querySelector(
+      'ion-input',
+    );
+    closed.destroy();
+    const closedNative = await closedField.getInputElement();
+    await drainMicrotasks();
+
+    expect(closedNative.hasAttribute('role')).toBeFalse();
+    expect(closedNative.hasAttribute('aria-expanded')).toBeFalse();
+  });
+
+  it('leaves the typed text in the field when Escape closes the list', async () => {
+    field.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true }));
+    native.value = 'rös';
     type('rös');
-    type('röst');
-    expect(liveRegion.messages).toEqual(['3 suggestions']);
+    press('Escape');
+    await fixture.whenStable();
 
-    type('nord');
-    tick(3000);
-    expect(liveRegion.messages).toEqual(['3 suggestions', '2 suggestions']);
-
-    type('');
-    type('süd');
-    expect(liveRegion.messages).toEqual([
-      '3 suggestions',
-      '2 suggestions',
-      '1 suggestion',
-    ]);
-  }));
+    expect(listbox()).toBeNull();
+    expect(native.getAttribute('aria-expanded')).toBe('false');
+    expect(native.value).toBe('rös');
+  });
 });

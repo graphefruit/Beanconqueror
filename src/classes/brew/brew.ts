@@ -2,11 +2,15 @@ import moment from 'moment';
 import { Subscription } from 'rxjs';
 
 import { BREW_GRAPH_TYPE } from '../../enums/brews/brewGraphType';
-import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
+import {
+  BREW_QUANTITY_TYPES_ENUM,
+  brewQuantityTypeName,
+} from '../../enums/brews/brewQuantityTypes';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { IBrewBeanPart } from '../../interfaces/brew/iBrewBeanPart';
 import { IBrewCoordinates } from '../../interfaces/brew/iBrewCoordinates';
 import { ICustomInformationBrew } from '../../interfaces/brew/ICustomInformationBrew';
 import { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
@@ -15,27 +19,38 @@ import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { IMill } from '../../interfaces/mill/iMill';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { IVessel } from '../../interfaces/vessel/iVessel';
 import { IWater } from '../../interfaces/water/iWater';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
+import {
+  beanPartsOfBrew,
+  beansArchiveMark,
+  beanUuidsOfBrew,
+  hasBeanParts,
+} from '../../stores/brews/brew-bean-rules';
+import { numberText } from '../../stores/core/number-text';
 import { Bean } from '../bean/bean';
 import { Mill } from '../mill/mill';
 import { Config } from '../objectConfig/objectConfig';
 import { Preparation } from '../preparation/preparation';
 import { PreparationTool } from '../preparation/preparationTool';
 import type { StorageClass } from '../storageClass';
+import { storedFields } from '../storedFields';
+import { Vessel } from '../vessel/vessel';
 import { Water } from '../water/water';
 import { CustomInformationBrew } from './customInformationBrew';
 import { PreparationDeviceBrew } from './preparationDeviceBrew';
 import { ReferenceGraph } from './referenceGraph';
 
-type BrewRelatedCache = 'preparations' | 'mills' | 'beans' | 'waters';
+type BrewRelatedCache =
+  'preparations' | 'mills' | 'beans' | 'waters' | 'vessels';
 
 /**
- * The bean, mill, preparation and water objects of the brews, one per uuid
+ * The bean, mill, preparation, water and vessel objects of the brews, one per uuid
  * and shared by all brews that use it.
  */
 export class BrewInstanceHelper {
@@ -45,16 +60,22 @@ export class BrewInstanceHelper {
   public static mills: any = {};
   public static beans: any = {};
   public static waters: any = {};
+  public static vessels: Record<string, Vessel | undefined> = {};
+
+  /** Reads a stored vessel; the app start sets it with `provideVesselLookup`. */
+  public static readVessel: (uuid: string) => IVessel | undefined = () =>
+    undefined;
 
   public static setEntryAmountBackToZero() {
     this.preparations = {};
     this.mills = {};
     this.beans = {};
     this.waters = {};
+    this.vessels = {};
   }
 
   /**
-   * Drops the cached objects a change of their storage concerns: the entry
+   * Drops the cached objects a change of their storage concerns: the entries
    * an event names, or the whole collection for events without one (delete,
    * read again).
    */
@@ -63,10 +84,11 @@ export class BrewInstanceHelper {
   ): Subscription[] {
     return Object.entries(_storages).map(([_cache, _storage]) =>
       _storage.attachOnEvent().subscribe((_event) => {
-        if (_event?.uuid === undefined) {
+        if (_event.uuids.length === 0) {
           this[_cache] = {};
-        } else {
-          delete this[_cache][_event.uuid];
+        }
+        for (const uuid of _event.uuids) {
+          delete this[_cache][uuid];
         }
       }),
     );
@@ -79,6 +101,8 @@ export class Brew implements IBrew {
   public method_of_preparation: string;
   // UUID
   public mill: string;
+  // Only set when stored, so brews of grinders without burrs keep none.
+  declare public mill_burr?: string;
   public mill_speed: number;
   public mill_timer: number;
   public mill_timer_milliseconds: number;
@@ -107,9 +131,10 @@ export class Brew implements IBrew {
   // UUID
   public water: string;
   public bean_weight_in: number;
+  public bean_parts?: IBrewBeanPart[];
 
-  public vessel_weight: number;
-  public vessel_name: string;
+  // UUID
+  public vessel: string;
 
   public coordinates: IBrewCoordinates;
 
@@ -202,8 +227,7 @@ export class Brew implements IBrew {
     this.favourite = false;
     this.best_brew = false;
     this.water = '';
-    this.vessel_name = '';
-    this.vessel_weight = 0;
+    this.vessel = '';
 
     this.flow_profile = '';
     this.reference_flow_profile = new ReferenceGraph();
@@ -213,29 +237,14 @@ export class Brew implements IBrew {
   }
 
   public initializeByObject(brewObj: IBrew): void {
-    Object.assign(this, brewObj);
-
-    if (this.cupping === undefined) {
-      this.cupping = {
-        body: 0,
-        brightness: 0,
-        clean_cup: 0,
-        complexity: 0,
-        cuppers_correction: 0,
-        dry_fragrance: 0,
-        finish: 0,
-        flavor: 0,
-        sweetness: 0,
-        uniformity: 0,
-        wet_aroma: 0,
-        notes: '',
-      };
-    }
-    if (this.cupped_flavor === undefined) {
-      this.cupped_flavor = {
-        predefined_flavors: {},
-        custom_flavors: [],
-      } as IFlavor;
+    // Years old stores hold null or numbers in text fields such as the grind
+    // size or the note; text methods on them threw and emptied lists.
+    Object.assign(this, storedFields(this, brewObj ?? {}));
+    // Its own parts, so that changing them in a form leaves the stored brew.
+    if (Array.isArray(brewObj?.bean_parts)) {
+      this.bean_parts = brewObj.bean_parts.map((_part) =>
+        _part !== null && typeof _part === 'object' ? { ..._part } : _part,
+      );
     }
   }
 
@@ -247,20 +256,40 @@ export class Brew implements IBrew {
   }
 
   public getBrewQuantityTypeName(): string {
-    return BREW_QUANTITY_TYPES_ENUM[this.brew_quantity_type];
+    return brewQuantityTypeName(this.brew_quantity_type);
   }
   public getBrewBeverageQuantityTypeName(): string {
-    return BREW_QUANTITY_TYPES_ENUM[this.brew_beverage_quantity_type];
+    return brewQuantityTypeName(this.brew_beverage_quantity_type);
   }
 
   public getBean(): Bean {
-    const uniqueCachingID = this.bean;
+    return this.beanOf(this.bean);
+  }
+
+  /**
+   * The beans of the brew in their order: the bean, or each of several that
+   * is still there.
+   */
+  public getBeans(): Bean[] {
+    const uuids = hasBeanParts(this) ? beanUuidsOfBrew(this) : [];
+    return uuids.length > 0
+      ? uuids.map((_uuid) => this.beanOf(_uuid))
+      : [this.getBean()];
+  }
+
+  /** The bean of `uuid` while it is stored; undefined when it is gone. */
+  public storedBean(uuid: string): Bean | undefined {
+    const bean = uuid === '' ? undefined : this.beanOf(uuid);
+    return bean?.config.uuid === uuid ? bean : undefined;
+  }
+
+  private beanOf(uuid: string): Bean {
     if (
-      BrewInstanceHelper.beans[uniqueCachingID] === undefined ||
-      BrewInstanceHelper.beans[uniqueCachingID].config.uuid !== this.bean
+      BrewInstanceHelper.beans[uuid] === undefined ||
+      BrewInstanceHelper.beans[uuid].config.uuid !== uuid
     ) {
       const iBean: IBean = this.getBeanStorageInstance().getByUUID(
-        this.bean,
+        uuid,
       ) as IBean;
       const bean: Bean = new Bean();
       // The bean can be gone, as after an import of data that was damaged:
@@ -268,9 +297,9 @@ export class Brew implements IBrew {
       if (iBean) {
         bean.initializeByObject(iBean);
       }
-      BrewInstanceHelper.beans[uniqueCachingID] = bean;
+      BrewInstanceHelper.beans[uuid] = bean;
     }
-    return BrewInstanceHelper.beans[uniqueCachingID];
+    return BrewInstanceHelper.beans[uuid];
   }
 
   /**We do this, else we get called all day and have performance downtimes **/
@@ -311,6 +340,24 @@ export class Brew implements IBrew {
       BrewInstanceHelper.mills[uniqueCachingID] = mill;
     }
     return BrewInstanceHelper.mills[uniqueCachingID];
+  }
+
+  /** The vessel of the brew; undefined without one or when it is gone. */
+  public getVessel(): Vessel | undefined {
+    const uuid = this.vessel;
+    if (!uuid) {
+      return undefined;
+    }
+    if (!Object.hasOwn(BrewInstanceHelper.vessels, uuid)) {
+      const stored = BrewInstanceHelper.readVessel(uuid);
+      let vessel: Vessel | undefined;
+      if (stored) {
+        vessel = new Vessel();
+        vessel.initializeByObject(stored);
+      }
+      BrewInstanceHelper.vessels[uuid] = vessel;
+    }
+    return BrewInstanceHelper.vessels[uuid];
   }
 
   public getWater(): Water {
@@ -426,9 +473,10 @@ export class Brew implements IBrew {
     return +parsedFloat.toFixed(dp);
   }
 
-  public getBrewRatio(): string {
+  /** "1 / 16.67" in `language`, the app language where it is shown. */
+  public getBrewRatio(language = 'en'): string {
     const grindWeight: number = this.grind_weight;
-    let brewQuantity: number = 0;
+    let brewQuantity: number;
 
     if (this.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
       brewQuantity = this.brew_quantity;
@@ -438,7 +486,11 @@ export class Brew implements IBrew {
     let ratio: string = '1 / ';
 
     if (brewQuantity > 0 && grindWeight > 0) {
-      ratio += (brewQuantity / grindWeight).toFixed(2);
+      ratio += numberText(brewQuantity / grindWeight, language, {
+        min: 2,
+        max: 2,
+        grouping: false,
+      });
     } else {
       ratio += '?';
     }
@@ -446,9 +498,10 @@ export class Brew implements IBrew {
     return ratio;
   }
 
-  public getGramsPerLiter() {
+  /** "60 g/l" in `language`, the app language where it is shown. */
+  public getGramsPerLiter(language = 'en') {
     const grindWeight: number = this.grind_weight;
-    let brewQuantity: number = 0;
+    let brewQuantity: number;
 
     if (this.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
       brewQuantity = this.brew_quantity;
@@ -456,12 +509,14 @@ export class Brew implements IBrew {
       brewQuantity = this.brew_beverage_quantity;
     }
 
-    let ratio: string = '';
+    let ratio: string;
 
     if (brewQuantity > 0 && grindWeight > 0) {
       ratio =
-        this.toFixedIfNecessary((grindWeight * 1000) / brewQuantity, 2) +
-        ' g/l';
+        numberText((grindWeight * 1000) / brewQuantity, language, {
+          max: 2,
+          grouping: false,
+        }) + ' g/l';
     } else {
       ratio = '? g/l';
     }
@@ -507,7 +562,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -541,7 +596,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -574,7 +629,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -607,7 +662,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -641,7 +696,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -686,11 +741,24 @@ export class Brew implements IBrew {
   }
 
   /**
-   * Return the caffeine amount in mg
+   * Return the caffeine amount in grams (0.8 % of the ground coffee)
    * https://coffee.stackexchange.com/a/324
    */
   public getCaffeineAmount(): number {
     return this.grind_weight * 0.008;
+  }
+
+  /** The caffeine of the brew, without the share of decaffeinated beans. */
+  public getCaffeinatedAmount(): number {
+    if (!hasBeanParts(this)) {
+      return this.getBean().decaffeinated || !(this.grind_weight > 0)
+        ? 0
+        : this.getCaffeineAmount();
+    }
+    const grams = beanPartsOfBrew(this)
+      .filter((_part) => !this.beanOf(_part.bean).decaffeinated)
+      .reduce((_sum, _part) => _sum + _part.grind_weight, 0);
+    return grams * 0.008;
   }
 
   public getFormattedCoffeeBrewTime(): string {
@@ -764,11 +832,19 @@ export class Brew implements IBrew {
   }
 
   public isArchived(): boolean {
-    const bean: Bean = this.getBean();
     const mill: Mill = this.getMill();
     const preparation: Preparation = this.getPreparation();
+    // With several beans, archived only when all of them are.
+    const beanFinished = hasBeanParts(this)
+      ? beansArchiveMark(
+          beanUuidsOfBrew(this),
+          (_uuid) =>
+            (this.getBeanStorageInstance().getByUUID(_uuid) as IBean)
+              ?.finished ?? false,
+        ) === true
+      : this.getBean().finished;
 
-    if (bean.finished || mill.finished || preparation.finished) {
+    if (beanFinished || mill.finished || preparation.finished) {
       return true;
     }
     return false;

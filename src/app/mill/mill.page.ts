@@ -1,179 +1,160 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  ElementRef,
-  HostListener,
+  computed,
   inject,
-  OnInit,
-  ViewChild,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonBackButton,
+  IonButton,
   IonContent,
-  IonFab,
-  IonFabButton,
   IonHeader,
   IonIcon,
-  IonLabel,
-  IonSegment,
-  IonSegmentButton,
-  ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { add } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { AgVirtualScrollComponent } from 'ag-virtual-scroll';
 
-import { Mill } from '../../classes/mill/mill';
-import { Settings } from '../../classes/settings/settings';
 import { HeaderComponent } from '../../components/header/header.component';
-import { MillInformationCardComponent } from '../../components/mill-information-card/mill-information-card.component';
-import { MILL_ACTION } from '../../enums/mills/millActions';
-import { UIAlert } from '../../services/uiAlert';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
+import { AddButtonComponent } from '../../components/ui/add-button/add-button.component';
+import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
+import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
+import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
+import {
+  VirtualListComponent,
+  VirtualRowDirective,
+} from '../../components/virtual-list/virtual-list.component';
+import { IMill } from '../../interfaces/mill/iMill';
 import { UIMillHelper } from '../../services/uiMillHelper';
-import { UIMillStorage } from '../../services/uiMillStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../stores/core/read-only';
+import { withoutMerged } from '../../stores/mills/merge-rules';
+import { MillActionRunner } from '../../stores/mills/mill-action-runner';
+import { millLists } from '../../stores/mills/mill-rules';
+import { MillStore } from '../../stores/mills/mill.store';
+import { RecentSearches } from '../../stores/recent-searches';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import {
+  EquipmentKind,
+  EquipmentListPage,
+} from '../equipment/equipment-list-page';
+import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
+import { MillCardComponent } from './mill-card/mill-card.component';
+import { MillDetailComponent } from './mill-detail/mill-detail.component';
+import {
+  MillFormComponent,
+  MillFormFocus,
+} from './mill-form/mill-form.component';
+import { MillMenu } from './mill-menu';
 
+type MillEntry = DeepReadonly<IMill>;
+
+/**
+ * The grinders in the list pattern of the equipment (`EquipmentListPage`,
+ * V5 T10); merging starts in a grinder's menu.
+ */
 @Component({
   selector: 'mill',
   templateUrl: './mill.page.html',
-  styleUrls: ['./mill.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  // The equipment lists look alike.
+  styleUrl: '../equipment/equipment-list.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page', '[class.bq-split-page]': 'columns()' },
   imports: [
-    FormsModule,
-    AgVirtualScrollComponent,
-    MillInformationCardComponent,
+    NgTemplateOutlet,
+    VirtualListComponent,
+    VirtualRowDirective,
+    MillCardComponent,
+    MillDetailComponent,
+    MillFormComponent,
+    SplitViewComponent,
+    SubordinateHeadingsDirective,
     TranslatePipe,
     HeaderComponent,
     IonHeader,
     IonBackButton,
+    IonButton,
     IonContent,
-    IonFab,
-    IonFabButton,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
     IonIcon,
+    ListHeadComponent,
+    AddButtonComponent,
+    ActiveChipsComponent,
+    EmptyStateComponent,
+    ArchiveRowComponent,
+    GroupHeadComponent,
   ],
 })
-export class MillPage implements OnInit {
-  modalCtrl = inject(ModalController);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly uiMillStorage = inject(UIMillStorage);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiAnalytics = inject(UIAnalytics);
+export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
+  private readonly settings = inject(SettingsStore).settings;
   private readonly uiMillHelper = inject(UIMillHelper);
+  private readonly menu = inject(MillMenu);
+  private readonly millStore = inject(MillStore);
 
-  public mills: Mill[] = [];
+  protected readonly kind: EquipmentKind<MillEntry> = {
+    entries: computed(() => withoutMerged(this.millStore.entries())),
+    hidden: inject(MillActionRunner).hidden,
+    lists: millLists,
+    showArchive: computed(() => this.settings().show_archived_mills),
+    title: 'NAV_MILL',
+    route: '/home/profile/mills',
+    cardAttr: 'data-mill',
+    texts: 'MILL_LIST',
+    usage: inject(BrewUsageStore).byMill,
+  };
+  protected readonly paneForm = viewChild(MillFormComponent);
+  /** The terms searched last, on this device only. */
+  public readonly recent = new RecentSearches('mill');
+  /** No grinder at all, not only none found or archived. */
+  protected readonly noneAtAll = computed(
+    () => !this.searching() && this.segment() === 'open',
+  );
 
-  public openMillsView: Mill[] = [];
-  public archiveMillsView: Mill[] = [];
-
-  @ViewChild('openScroll', { read: AgVirtualScrollComponent, static: false })
-  public openScroll: AgVirtualScrollComponent;
-  @ViewChild('archivedScroll', {
-    read: AgVirtualScrollComponent,
-    static: false,
-  })
-  public archivedScroll: AgVirtualScrollComponent;
-  @ViewChild('millContent', { read: ElementRef })
-  public millContent: ElementRef;
-
-  public settings: Settings;
-  public segment = 'open';
-  public segmentScrollHeight: string = undefined;
-
-  public constructor() {
-    addIcons({ add });
-    this.uiBrewStorage
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.loadMills());
+  protected async openForm(mill?: MillEntry): Promise<void> {
+    if (mill) {
+      await this.uiMillHelper.editMill(mill);
+    } else {
+      await this.uiMillHelper.addMill();
+    }
   }
 
-  public ngOnInit(): void {}
-
-  public segmentChanged() {
-    this.retriggerScroll();
+  protected pick(
+    mill: MillEntry,
+    inDetail: boolean,
+  ): Promise<string | undefined> {
+    return this.menu.pick(mill, inDetail);
   }
 
-  @HostListener('window:resize')
-  @HostListener('window:orientationchange')
-  public onOrientationChange() {
-    this.retriggerScroll();
+  protected run(
+    mill: MillEntry,
+    role: string | undefined,
+    gone: () => void,
+  ): Promise<void> {
+    return this.menu.run(
+      mill,
+      role,
+      gone,
+      (target) => void this.showMerged(target),
+    );
   }
-  private retriggerScroll() {
-    setTimeout(() => {
-      const el = this.millContent.nativeElement;
-      let scrollComponent: AgVirtualScrollComponent;
-      if (this.openScroll !== undefined) {
-        scrollComponent = this.openScroll;
+
+  /** After merging: the main grinder, beside the list or as its page. */
+  private async showMerged(target: string): Promise<void> {
+    if (await this.mayLeave()) {
+      if (this.split()) {
+        this.chosenEntry.set(target);
+        this.pane.set({ kind: 'detail' });
       } else {
-        scrollComponent = this.archivedScroll;
+        await this.navController.navigateForward([
+          '/home/profile/mills',
+          target,
+        ]);
       }
-
-      scrollComponent.el.style.height =
-        el.offsetHeight - scrollComponent.el.offsetTop + 'px';
-      this.segmentScrollHeight = scrollComponent.el.style.height;
-
-      // HACK: Manually trigger component refresh to work around initialization
-      //       bug. For some reason the scroll component sees its own height as
-      //       0 during initialization, which causes it to render 0 items. As
-      //       no changes to the component occur after initialization, no
-      //       re-render ever occurs. This forces one. The root cause for
-      //       this issue is currently unknown.
-      if (scrollComponent.items.length === 0) {
-        scrollComponent.refreshData();
-      }
-    }, 150);
-  }
-
-  public ionViewWillEnter(): void {
-    this.settings = this.uiSettingsStorage.getSettings();
-    this.__initializeMills();
-    this.retriggerScroll();
-  }
-
-  public getActiveMills(): Mill[] {
-    return this.openMillsView;
-  }
-
-  public getArchivedMills(): Mill[] {
-    return this.archiveMillsView;
-  }
-
-  public loadMills(): void {
-    this.__initializeMills();
-    this.changeDetectorRef.detectChanges();
-  }
-
-  public async millAction(action: MILL_ACTION, mill: Mill): Promise<void> {
-    this.loadMills();
-  }
-
-  public async add() {
-    await this.uiMillHelper.addMill();
-    this.loadMills();
-  }
-
-  private __initializeMills(): void {
-    this.openMillsView = [];
-    this.archiveMillsView = [];
-    this.mills = this.uiMillStorage
-      .getAllEntries()
-      .sort((a, b) => a.name.localeCompare(b.name));
-
-    this.openMillsView = this.mills.filter((e) => e.finished === false);
-    this.archiveMillsView = this.mills.filter((e) => e.finished === true);
+    }
   }
 }
 

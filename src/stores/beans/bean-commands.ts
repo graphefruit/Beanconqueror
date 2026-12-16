@@ -1,0 +1,118 @@
+import { inject, Service } from '@angular/core';
+
+import { IBean } from '../../interfaces/bean/iBean';
+import { ICupping } from '../../interfaces/cupping/iCupping';
+import { IFlavor } from '../../interfaces/flavor/iFlavor';
+import { newShareCode } from './bean-action-rules';
+import {
+  frozenFieldsOnEdit,
+  leftAloneInFrozenGroup,
+  needsFrozenId,
+  newFrozenId,
+} from './bean-form-rules';
+import { refreshFromQrCode } from './bean-rules';
+import { BeanStore, toLegacyBean } from './bean.store';
+
+/**
+ * The writes of the bean card and of the bean forms. Each resolves whether it
+ * was saved; asking, toasts and tracking stay with the caller. The card's
+ * writes change the bean as it is stored when the write runs.
+ */
+@Service()
+export class BeanCommands {
+  private readonly beans = inject(BeanStore);
+
+  public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.favourite = favourite;
+    });
+  }
+
+  /** With the rating and note the user gave when asked. */
+  public archive(uuid: string, rating: number, note: string): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.finished = true;
+      bean.rating = rating;
+      bean.note = note;
+    });
+  }
+
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.finished = false;
+    });
+  }
+
+  /** The day the package was opened, as the first brew of the bean sets it. */
+  public setOpenDate(uuid: string, openDate: string): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.openDate = openDate;
+    });
+  }
+
+  /** The tasting and aromas of the cupping dialog; the rest stays as stored. */
+  public setCupping(
+    uuid: string,
+    cupping: Readonly<ICupping>,
+    flavor: Readonly<IFlavor>,
+  ): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.cupping = structuredClone(cupping);
+      bean.cupped_flavor = structuredClone(flavor);
+    });
+  }
+
+  /**
+   * The code of the bean's QR code and NFC tag: the one it has, or a new one
+   * that is stored first. Undefined when it could not be saved.
+   */
+  public async shareCode(uuid: string): Promise<string | undefined> {
+    const code = this.beans.byUuid().get(uuid)?.internal_share_code;
+    if (code) {
+      return code;
+    }
+    const newCode = newShareCode(this.beans.entries());
+    let stored = '';
+    const saved = await this.beans.update(uuid, (bean) => {
+      bean.internal_share_code ||= newCode;
+      stored = bean.internal_share_code;
+    });
+    return saved ? stored : undefined;
+  }
+
+  /** The bean as the roaster's QR code describes it now; see `refreshFromQrCode`. */
+  public refreshFromQrCode(uuid: string, fromCode: IBean): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      Object.assign(bean, refreshFromQrCode(bean, fromCode));
+    });
+  }
+
+  /** Stores the bean of the add form as a new bean; `bean` stays as it is. */
+  public async add(bean: IBean): Promise<boolean> {
+    const stored = needsFrozenId(bean)
+      ? { ...bean, frozenId: newFrozenId() }
+      : bean;
+    return (await this.beans.add(stored)) !== undefined;
+  }
+
+  /**
+   * Stores the bean of the edit form in place of the stored one, with one
+   * save that also takes the bean it leaves alone out of its frozen group;
+   * `bean` stays as it is.
+   */
+  public saveEdit(bean: IBean): Promise<boolean> {
+    const edited: IBean = {
+      ...bean,
+      ...frozenFieldsOnEdit(bean, newFrozenId),
+    };
+    return this.beans.replace((stored) => {
+      const alone = leftAloneInFrozenGroup(edited, stored);
+      if (!alone) {
+        return [edited];
+      }
+      const ungrouped = toLegacyBean(alone);
+      ungrouped.frozenGroupId = '';
+      return [edited, ungrouped];
+    });
+  }
+}

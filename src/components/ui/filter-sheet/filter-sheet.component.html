@@ -1,0 +1,162 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    @if (facet(); as facet) {
+      <ion-buttons slot="start">
+        <ion-button #backButton class="back" [attr.aria-label]="'LIST_FILTER_BACK' | translate" (click)="back()">
+          <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+        </ion-button>
+      </ion-buttons>
+      <div class="head">
+        <h1 class="title">{{ facet.title }}</h1>
+        <ion-button class="reset bq-text" fill="clear" [disabled]="!facet.any" (click)="clearPage()">{{
+          'LIST_FILTER_NONE' | translate
+        }}</ion-button>
+      </div>
+    } @else {
+      <ion-buttons slot="start">
+        <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target, false)">
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      </ion-buttons>
+      <!-- In place of ion-title, which keeps one line: the title wraps, and
+           Reset moves below it once both no longer fit side by side. -->
+      <div class="head">
+        <h1 class="title">{{ 'LIST_FILTER_TITLE' | translate }}</h1>
+        <ion-button class="reset bq-text" fill="clear" [disabled]="!dirty()" (click)="reset()">{{
+          'LIST_FILTER_RESET' | translate
+        }}</ion-button>
+      </div>
+    }
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (facet(); as facet) {
+    @if (facet.searchable) {
+      <ion-searchbar
+        class="search bq-field"
+        [placeholder]="'LIST_FILTER_SEARCH_VALUES' | translate"
+        [searchName]="'LIST_FILTER_SEARCH_VALUES' | translate"
+        [value]="query()"
+        (ionInput)="query.set($event.detail.value ?? '')"
+      />
+    }
+    <!-- Always there, so a screen reader hears when the search finds nothing. -->
+    <p class="none" role="status">@if (facet.options.length === 0) {<span>{{ 'LIST_FILTER_SEARCH_NONE' | translate: { query: facet.query } }}</span>}</p>
+    <ion-list class="bq-rows">
+      @for (option of facet.options; track option.value) {
+        <ion-item lines="full">
+          <ion-checkbox justify="start" labelPlacement="end" [checked]="option.checked" (ionChange)="pick(option.value, $event.detail.checked)"
+            ><span class="visually-hidden">{{ option.say }}</span><span class="label" aria-hidden="true">{{ option.label }}</span
+            >@if (option.count !== undefined) {<span class="count" aria-hidden="true">{{ option.count }}</span>}</ion-checkbox
+          >
+        </ion-item>
+      }
+    </ion-list>
+  } @else {
+    <fieldset>
+      <legend class="legend">{{ 'LIST_FILTER_SORT' | translate }}</legend>
+      <ion-list class="bq-rows">
+        <ion-radio-group [value]="sort()" (ionChange)="chooseSort($event.detail.value)">
+          @for (option of model().sorts; track option.value) {
+            <ion-item lines="full">
+              <ion-radio [value]="option.value" justify="start" labelPlacement="end">{{ option.label }}</ion-radio>
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    </fieldset>
+    @if (arranging()) {
+      <!-- The custom sort has no order; it is set on a page of its own. -->
+      <ion-list class="bq-rows order">
+        <ion-item lines="full" button detail="true" class="arrange" (click)="close($event.target, true, true)">
+          {{ model().arrange?.label }}
+        </ion-item>
+      </ion-list>
+    } @else {
+      <fieldset class="order">
+        <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
+        <ion-list class="bq-rows">
+          <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
+            @for (label of orders(); track $index) {
+              <ion-item lines="full">
+                <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
+              </ion-item>
+            }
+          </ion-radio-group>
+        </ion-list>
+      </fieldset>
+    }
+    @if (states().length > 0) {
+      <fieldset class="apart states">
+        <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>
+        <ion-list class="bq-rows">
+          @for (state of states(); track state.value) {
+            <ion-item lines="full">
+              <ion-checkbox justify="start" labelPlacement="end" [checked]="state.checked" (ionChange)="tick(state.value, $event.detail.checked)"
+                ><!-- Said in one piece; spans in a row would be said with a pause before the comma. --><span class="visually-hidden">{{ state.label }}, {{ state.count }}</span
+                ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
+              >
+            </ion-item>
+          }
+        </ion-list>
+      </fieldset>
+    }
+    @if (groups().length > 0 || facetRows().length > 0) {
+      <section class="apart" aria-labelledby="filter-sheet-properties">
+        <h2 id="filter-sheet-properties" class="legend">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
+        @for (group of groups(); track group.title; let index = $index) {
+          @if (group.row) {
+            @let summary = group.chosen || ('LIST_FILTER_ALL_VALUES' | translate: { count: group.options.length });
+            <ion-list class="bq-rows group">
+              <ion-item #pageRow lines="none" button detail="true" class="facet" [id]="'filter-sheet-facet-' + index" (click)="openPage(index)"
+                ><span class="visually-hidden">{{ group.title }}, {{ summary }}</span
+                ><span class="facet-words" aria-hidden="true"
+                  ><span class="facet-title">{{ group.title }}</span
+                  ><span class="facet-chosen" [class.set]="!!group.chosen">{{ summary }}</span></span
+                ></ion-item
+              >
+            </ion-list>
+          } @else {
+            <div class="group" role="group" [attr.aria-labelledby]="'filter-sheet-group-' + index">
+              <h3 class="legend" [id]="'filter-sheet-group-' + index">{{ group.title }}</h3>
+              <div class="chips">
+                @for (option of group.options; track option.value) {
+                  <button type="button" class="chip" [attr.aria-pressed]="option.pressed" (click)="toggle(option.value)">
+                    {{ option.label }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        }
+        @if (facetRows().length > 0) {
+          <ion-list class="bq-rows">
+            @for (row of facetRows(); track row.facet.key) {
+              <ion-item lines="full" button detail="false" class="facet" aria-haspopup="dialog" (click)="openFacet(row.facet)">
+                <!-- Said in one piece; spans in a row would be said with a pause before the comma. -->
+                <span class="visually-hidden">{{ row.facet.title }}, {{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
+                <span class="facet-words" aria-hidden="true">
+                  <span class="facet-title">{{ row.facet.title }}</span>
+                  <span class="facet-chosen" [class.set]="row.chosen">{{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
+                </span>
+                <ion-icon slot="end" name="chevron-forward-outline" aria-hidden="true" />
+              </ion-item>
+            }
+          </ion-list>
+        }
+      </section>
+    }
+  }
+</ion-content>
+<ion-footer>
+  <div class="foot">
+    <!-- What it shows above "Show" (two words at most), which is
+         named with it; Ionic reads an aria-label once, the text follows. -->
+    <p class="result" aria-hidden="true">{{ result() }}</p>
+    <ion-button class="bq-primary" color="accent" expand="block" (click)="close($event.target, true)">
+      <span class="visually-hidden">{{ 'LIST_FILTER_APPLY' | translate: { result: result() } }}</span>
+      <span aria-hidden="true">{{ 'LIST_FILTER_SHOW_BUTTON' | translate }}</span>
+    </ion-button>
+    <span class="visually-hidden" role="status">{{ result() }}</span>
+  </div>
+</ion-footer>

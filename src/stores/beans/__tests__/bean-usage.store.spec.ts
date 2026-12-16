@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Brew } from '../../../classes/brew/brew';
 import { IBrew } from '../../../interfaces/brew/iBrew';
-import { sumUsedBeanWeight } from '../../../services/beanUsage/used-bean-weight';
+import { usedBeanWeight } from '../../../services/beanUsage/used-bean-weight';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
@@ -28,7 +28,7 @@ function legacyUsage(stored: readonly object[], bean: string) {
     .filter((brew) => brew.bean === bean);
   return {
     brews: brews.length,
-    grams: sumUsedBeanWeight(brews),
+    grams: brews.reduce((sum, brew) => sum + usedBeanWeight(brew), 0),
     lastBrewAt:
       brews.length > 0
         ? UIBrewHelper.sortBrews(brews)[0].config.unix_timestamp
@@ -51,8 +51,8 @@ describe('buildBeanUsage', () => {
     // A dose stored as text.
     { bean: 'd', bean_weight_in: '18', config: { unix_timestamp: 1 } },
     { bean: 'd', bean_weight_in: '17', config: { unix_timestamp: 2 } },
-    // A field that is stored as null is not a missing one: the brew belongs
-    // to no bean, and a weight of null adds nothing.
+    // A brew whose bean is stored as null belongs to no bean, as one
+    // without; a weight of null adds nothing.
     { bean: null, grind_weight: 4, config: { unix_timestamp: 900 } },
     { bean: 'e', bean_weight_in: null, grind_weight: 6, config: {} },
     { bean: 'e', bean_weight_in: 0, grind_weight: null, config: {} },
@@ -60,13 +60,37 @@ describe('buildBeanUsage', () => {
     { bean: 'f', grind_weight: 5 },
   ];
 
-  for (const bean of ['a', 'b', 'c', 'd', 'e', 'f', '']) {
+  // Legacy code joins doses stored as text ("d"); see the test below.
+  for (const bean of ['a', 'b', 'c', 'e', 'f', '']) {
     it(`matches legacy code for bean "${bean}"`, () => {
       const usage = buildBeanUsage(stored).get(bean);
 
       expect(usage).toEqual(legacyUsage(stored, bean));
     });
   }
+
+  it('skips a stored brew that is no object', () => {
+    const usage = buildBeanUsage([
+      null,
+      undefined,
+      7,
+      storedBrew({ bean: 'a', grind_weight: 15 }, 300),
+    ]);
+
+    expect([...usage.keys()]).toEqual(['a']);
+    expect(usage.get('a')).toEqual({ brews: 1, grams: 15, lastBrewAt: 300 });
+  });
+
+  it('deviates on purpose: adds weights stored as text, which legacy code joins', () => {
+    const usage = buildBeanUsage([
+      { bean: 'a', grind_weight: '16' },
+      { bean: 'a', grind_weight: '15,5', bean_weight_in: '' },
+      { bean: 'a', grind_weight: '15', bean_weight_in: '18' },
+    ]);
+
+    expect(usage.get('a').grams).toBe(49.5);
+    expect(buildBeanUsage(stored).get('d').grams).toBe(35);
+  });
 
   it('has no entry for a bean without brews', () => {
     expect(buildBeanUsage(stored).get('unused')).toBeUndefined();
@@ -147,18 +171,25 @@ describe('BeanUsageStore', () => {
       lastBrewAt: 2,
     });
     expect(store.usage().get('a')).toBe(store.usage().get('a'));
-    expect(read).toHaveBeenCalledTimes(3);
+    // Not before the brews were read: they are not known to be none.
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it('shows no usage when the brews cannot be read', async () => {
+  it('shows no usage when the brews could not be read', async () => {
     const store = TestBed.inject(BeanUsageStore);
-    // Reading the brews again empties them before the read fails.
-    source.entries = [storedBrew({ bean: 'a', grind_weight: 10 }, 1)];
-    expect(store.usage().size).toBe(1);
-    source.entries = [];
 
     await source.fail();
 
     expect(store.usage().size).toBe(0);
+  });
+
+  it('keeps the usage when the brews could not be read anew', async () => {
+    const store = TestBed.inject(BeanUsageStore);
+    await source.load([storedBrew({ bean: 'a', grind_weight: 10 }, 1)]);
+    const before = store.usage();
+
+    source.reread('unreadable');
+
+    expect(store.usage()).toBe(before);
   });
 });

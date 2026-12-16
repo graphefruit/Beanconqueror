@@ -6,7 +6,10 @@ import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
-import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
+import {
+  BeanUsageStore,
+  buildBeanUsage,
+} from '../../../stores/beans/bean-usage.store';
 import { UIBeanHelper } from '../../uiBeanHelper';
 import { UIHelper } from '../../uiHelper';
 import { BeanSortFilterHelperService } from '../bean-sort-filter-helper.service';
@@ -53,8 +56,7 @@ describe('BeanSortFilterHelperService - sort by remaining weight', () => {
 
   beforeEach(() => {
     const beanHelper = Object.create(UIBeanHelper.prototype);
-    beanHelper.allStoredBrews = [];
-    beanHelper.uiBrewStorage = { getAllEntries: () => brews };
+    beanHelper.beanUsage = { usage: () => buildBeanUsage(brews) };
 
     TestBed.configureTestingModule({
       providers: [

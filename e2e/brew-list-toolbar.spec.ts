@@ -1,67 +1,310 @@
-import { expect, test } from './fixtures';
-import { openFromProfile } from './support/profile';
-import { seedDatabase } from './support/seed';
-import { generateDataSet } from './support/synthetic-data';
+import type { Locator, Page } from '@playwright/test';
 
-/**
- * The three icon buttons above the brew list have names a screen reader can
- * speak, in the app language, and the collapse toggle tells its state.
+import { expect, test } from './fixtures';
+import { BEANS } from './support/bean-data';
+import { dialogsClosed } from './support/beans';
+import {
+  BREW_MILLS,
+  BREW_PREPARATIONS,
+  brewFilter,
+  brewFilterButton,
+  brewFilters,
+  brewFilterSheet,
+  brewPropertyRow,
+  brewPropertySheet,
+  brewSearch,
+  brewSorts,
+  createBrewListDataSet,
+  openBrewProperty,
+  PRESSURE_PROFILE,
+  shownBrews,
+  startWithBrews,
+  type BrewFilterSettings,
+  type BrewListDataSet,
+  type BrewListTestSettings,
+} from './support/brew-list';
+import { readStoredValue } from './support/stored-values';
+import { toast } from './support/toast';
+
+/*
+ * The head of the brew list (V5 T3) with the brews of `createBrewListDataSet`: the search, the
+ * one sheet "Sort and filter" and the line of the filters set. The page is tall enough that all
+ * brews are rendered at once.
  */
 
-test('the brew list buttons are named and the collapse toggle tells its state', async ({
+test.use({ viewport: { width: 390, height: 2000 } });
+
+const ALL_CURRENT = [
+  'favourite',
+  'best',
+  'blend',
+  // Made at the same second: the stored order, reversed with the descending order.
+  'sameTimeSecond',
+  'sameTimeFirst',
+];
+
+async function storedSettings(page: Page): Promise<BrewListTestSettings> {
+  const [settings] =
+    (await readStoredValue<BrewListTestSettings[]>(page, 'SETTINGS')) ?? [];
+  return settings;
+}
+
+/** The button of the sheet that shows what it chose: "Show 2 brews". */
+function applyButton(page: Page): Locator {
+  return brewFilterSheet(page).getByRole('button', { name: /^Show / });
+}
+
+const SORTS: {
+  after: string;
+  label: string;
+  other: string;
+  ascending: string[];
+}[] = [
+  {
+    after: 'BREW_DATE',
+    label: 'Date',
+    other: 'Newest first',
+    ascending: [
+      'sameTimeFirst',
+      'sameTimeSecond',
+      'blend',
+      'best',
+      'favourite',
+    ],
+  },
+  {
+    after: 'RATING',
+    label: 'Rating',
+    other: 'Best first',
+    ascending: [
+      'best',
+      'sameTimeFirst',
+      'sameTimeSecond',
+      'favourite',
+      'blend',
+    ],
+  },
+  {
+    // "Electric grinder" before "Hand grinder".
+    after: 'GRINDER',
+    label: 'Grinder',
+    other: 'Z to A',
+    ascending: [
+      'best',
+      'blend',
+      'favourite',
+      'sameTimeFirst',
+      'sameTimeSecond',
+    ],
+  },
+  {
+    // By character code of the upper-case names: "Ä" comes after "Z".
+    after: 'BEAN_NAME',
+    label: 'Bean Type',
+    other: 'Z to A',
+    ascending: [
+      'favourite',
+      'sameTimeSecond',
+      'sameTimeFirst',
+      'blend',
+      'best',
+    ],
+  },
+  {
+    after: 'PREPARATION',
+    label: 'Preparation',
+    other: 'Z to A',
+    ascending: [
+      'best',
+      'sameTimeFirst',
+      'favourite',
+      'blend',
+      'sameTimeSecond',
+    ],
+  },
+];
+
+for (const { after, label, other, ascending } of SORTS) {
+  test(`the brews sort by ${label}, both ways`, async ({ page }) => {
+    await startWithBrews(
+      page,
+      createBrewListDataSet({ brew_sort: brewSorts(after, 'ASCENDING') }),
+    );
+    await expect.poll(() => shownBrews(page)).toEqual(ascending);
+
+    await brewFilterButton(page).click();
+    await expect(
+      page.getByRole('radio', { name: label, exact: true }),
+    ).toBeChecked();
+    await page.getByRole('radio', { name: other, exact: true }).click();
+    await applyButton(page).click();
+    await dialogsClosed(page);
+    // Equal values keep the stored order, which the descending order reverses.
+    await expect.poll(() => shownBrews(page)).toEqual([...ascending].reverse());
+    await expect
+      .poll(async () => (await storedSettings(page)).brew_sort.OPEN)
+      .toEqual({ sort_after: after, sort_order: 'DESCENDING' });
+    // A sort is no filter.
+    await expect(
+      page.getByRole('button', { name: /^\d+ filters?, / }),
+    ).toHaveCount(0);
+  });
+}
+
+test('a stored unknown sort order shows no brews until a sort is chosen', async ({
   page,
 }) => {
-  await seedDatabase(page, generateDataSet({ brews: 12, beans: 3, seed: 5 }));
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Brews', exact: true }).click();
+  await startWithBrews(
+    page,
+    createBrewListDataSet({ brew_sort: brewSorts('UNKOWN', 'UNKOWN') }),
+  );
+  await expect(page.getByText('No brews added yet')).toBeVisible();
+  expect(await shownBrews(page)).toEqual([]);
 
-  await expect(
-    page.getByRole('button', { name: 'Filter brews', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Sort brews', exact: true }),
-  ).toBeVisible();
-
-  const collapse = page.getByRole('button', {
-    name: 'Collapse brew list items',
-  });
-  await expect(collapse).toHaveAttribute('aria-pressed', 'false');
-  await collapse.click();
-  await expect(collapse).toHaveAttribute('aria-pressed', 'true');
-  await collapse.click();
-  await expect(collapse).toHaveAttribute('aria-pressed', 'false');
-
-  // An active sort order is part of the name, as the icon shows it.
-  await page.getByRole('button', { name: 'Sort brews', exact: true }).click();
-  await page.getByText('Bean name', { exact: true }).click();
-  await page.getByRole('button', { name: 'Apply filter' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Sort brews (active)' }),
-  ).toBeVisible();
+  await brewFilterButton(page).click();
+  await applyButton(page).click();
+  await dialogsClosed(page);
+  await expect.poll(() => shownBrews(page)).toEqual(ALL_CURRENT);
 });
 
-test('the brew list buttons are named in the app language', async ({
+const FILTERS: {
+  what: string;
+  filter: (data: BrewListDataSet) => Partial<BrewFilterSettings>;
+  shown: string[];
+}[] = [
+  {
+    what: 'favourites',
+    filter: () => ({ favourite: true }),
+    shown: ['favourite'],
+  },
+  { what: 'best brews', filter: () => ({ best_brew: true }), shown: ['best'] },
+  {
+    what: 'a bean',
+    filter: (data) => ({
+      bean: [data.BEANS.find((bean) => bean.name === BEANS.alpha)!.config.uuid],
+    }),
+    shown: ['favourite', 'sameTimeSecond'],
+  },
+  {
+    what: 'a grinder',
+    filter: (data) => ({
+      mill: [
+        data.MILL.find((mill) => mill.name === BREW_MILLS.electric)!.config
+          .uuid,
+      ],
+    }),
+    shown: ['best', 'blend'],
+  },
+  {
+    what: 'a preparation method',
+    filter: (data) => ({
+      method_of_preparation: [
+        data.PREPARATION.find(
+          (preparation) => preparation.name === BREW_PREPARATIONS.espresso,
+        )!.config.uuid,
+      ],
+    }),
+    shown: ['best', 'sameTimeFirst'],
+  },
+  {
+    what: 'a rating range',
+    filter: () => ({ rating: { lower: 3, upper: 4 } }),
+    shown: ['favourite', 'sameTimeSecond', 'sameTimeFirst'],
+  },
+  {
+    what: 'a pressure profile',
+    filter: () => ({ profiles: [PRESSURE_PROFILE] }),
+    shown: ['best'],
+  },
+];
+
+for (const { what, filter, shown } of FILTERS) {
+  test(`a stored filter of ${what} shows the matching brews and counts them`, async ({
+    page,
+  }) => {
+    const data = createBrewListDataSet();
+    data.SETTINGS[0].brew_filter = brewFilters(filter(data));
+    await startWithBrews(page, data);
+    await expect.poll(() => shownBrews(page)).toEqual(shown);
+    await expect(
+      page.getByRole('button', {
+        name: `1 filter, ${shown.length} of 8 brews`,
+      }),
+    ).toBeVisible();
+    await expect(brewFilterButton(page)).toHaveAccessibleName(
+      'Sort and filter, sorted by Newest first, 1 filter set',
+    );
+  });
+}
+
+test('the sheet filters by a state and a property, stores the filter, and × resets it', async ({
   page,
 }) => {
-  await seedDatabase(page, generateDataSet({ brews: 12, beans: 3, seed: 5 }));
-  await page.goto('/');
+  await startWithBrews(page);
+  await brewFilterButton(page).click();
+  await page.getByRole('checkbox', { name: 'Favourites, 1' }).click();
+  await expect(applyButton(page)).toHaveAccessibleName('Show 1 brew');
+  await page.getByRole('checkbox', { name: 'Favourites, 1' }).click();
 
-  await openFromProfile(page, 'Settings');
-  // By keyboard: a pointer hits the select's own control instead of its button.
-  await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
-  await page.getByRole('radio', { name: 'German' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await brewPropertyRow(page, 'Grinder').click();
+  await brewPropertySheet(page, 'Grinder')
+    .getByRole('checkbox', { name: BREW_MILLS.electric })
+    .click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(brewPropertyRow(page, 'Grinder')).toHaveAccessibleName(
+    `Grinder, ${BREW_MILLS.electric}`,
+  );
+  await applyButton(page).click();
+  await dialogsClosed(page);
+  await expect.poll(() => shownBrews(page)).toEqual(['best', 'blend']);
+  const millUuid = (await storedSettings(page)).brew_filter.OPEN.mill;
+  expect(millUuid).toHaveLength(1);
+  // The archived brews keep the filter they had.
+  expect((await storedSettings(page)).brew_filter.ARCHIVED).toEqual(
+    brewFilter(),
+  );
 
-  await page.getByRole('button', { name: 'back' }).click();
-  await page.getByRole('tab', { name: 'Brühungen', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect.poll(() => shownBrews(page)).toEqual(ALL_CURRENT);
+  await expect(toast(page, 'Filters reset')).toBeVisible();
+  await expect
+    .poll(async () => (await storedSettings(page)).brew_filter.OPEN)
+    .toEqual(brewFilter());
+});
+
+test('the sheet of a property offers the current grinders by name', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await openBrewProperty(page, 'Grinder');
   await expect(
-    page.getByRole('button', { name: 'Brühungen filtern', exact: true }),
+    brewPropertySheet(page, 'Grinder').getByRole('checkbox'),
+  ).toHaveText([BREW_MILLS.electric, BREW_MILLS.hand]);
+});
+
+test('the search finds notes, preparation methods, roasters and origins, archived hits apart', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  for (const [text, shown, count] of [
+    ['fruity', ['favourite'], 1],
+    ['ESPRESSO', ['best', 'sameTimeFirst'], 2],
+    // The roaster of "Alpha Filter", also of the brew of the archived grinder.
+    ['nord', ['favourite', 'sameTimeSecond', 'archivedMill'], 3],
+    // A country of "Gamma Blend"; not the bean "Äthiopien Natural".
+    ['ethiopia', ['blend'], 1],
+  ] as const) {
+    await brewSearch(page).fill(text);
+    await expect.poll(() => shownBrews(page)).toEqual(shown);
+    // The live region announces the count too; only the line in the list counts.
+    await expect(
+      page
+        .getByRole('button')
+        .getByText(`${count} of 8 brews`, { exact: true }),
+    ).toBeVisible();
+  }
+  await brewSearch(page).fill('nord');
+  await expect(
+    page.getByRole('heading', { name: 'In the archive, 1 brew' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Brühungen sortieren', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Einträge der Brühliste einklappen' }),
-  ).toHaveAttribute('aria-pressed', 'false');
 });

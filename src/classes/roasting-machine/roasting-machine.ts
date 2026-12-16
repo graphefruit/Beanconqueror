@@ -1,5 +1,6 @@
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
 import { Config } from '../objectConfig/objectConfig';
+import { storedFields } from '../storedFields';
 
 export class RoastingMachine implements IRoastingMachine {
   public name: string;
@@ -16,6 +17,6 @@ export class RoastingMachine implements IRoastingMachine {
     this.finished = false;
   }
   public initializeByObject(roastingMachineObj: IRoastingMachine): void {
-    Object.assign(this, roastingMachineObj);
+    Object.assign(this, storedFields(this, roastingMachineObj));
   }
 }

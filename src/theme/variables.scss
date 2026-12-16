@@ -18,25 +18,17 @@
   --ion-color-primary-shade: #282013;
   --ion-color-primary-tint: #282013;
 
-  /** tertiary **/
-  --ion-color-tertiary: #7044ff;
-  --ion-color-tertiary-rgb: 112, 68, 255;
-  --ion-color-tertiary-contrast: #ffffff;
-  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
-  --ion-color-tertiary-shade: #633ce0;
-  --ion-color-tertiary-tint: #7e57ff;
-
   /** warning **/
   --ion-color-warning: #bd3d35;
-  --ion-color-warning-rgb: 255, 206, 0;
+  --ion-color-warning-rgb: 189, 61, 53;
   --ion-color-warning-contrast: #ffffff;
   --ion-color-warning-contrast-rgb: 255, 255, 255;
-  --ion-color-warning-shade: #e0b500;
-  --ion-color-warning-tint: #ffd31a;
+  --ion-color-warning-shade: #a6362f;
+  --ion-color-warning-tint: #c45049;
 
   /** dark **/
   --ion-color-dark: #222428;
-  --ion-color-dark-rgb: 34, 34, 34;
+  --ion-color-dark-rgb: 34, 36, 40;
   --ion-color-dark-contrast: #ffffff;
   --ion-color-dark-contrast-rgb: 255, 255, 255;
   --ion-color-dark-shade: #1e2023;
@@ -51,10 +43,13 @@
   --ion-color-medium-tint: #a2a4ab;
 
   --beanconqueror-highlight-color-item: #ae9f87;
-  // The text colour: 17.30:1 on white, 12.54:1 on cream, and white glyphs
-  // drawn on it by the custom icons keep 17.30:1.
+  // The text colour: 17.30:1 on white, 12.54:1 on cream. Custom icons draw
+  // their glyph on it in the glyph colour (17.30:1).
   --beanconqueror-icon-color: var(--bq-text-primary);
-  --beanconqueror-icon-color-inactive: #cccccc;
+  --beanconqueror-icon-glyph-color: var(--bq-palette-white);
+  // Inactive icons draw a white glyph on it: 4.54:1; the disc is 4.54:1 on
+  // white cards and 3.29:1 on the page.
+  --beanconqueror-icon-color-inactive: #767676;
   --beanconqueror-icon-star-full-color: #504027;
   --beanconqueror-icon-star-empty-color: #bfb9b0;
 
@@ -71,7 +66,7 @@
   --ion-color-inactive: #cccccc;
   --ion-color-inactive-rgb: 204, 204, 204;
   --ion-color-inactive-contrast: #cccccc;
-  --ion-color-inactive-contrast-rgb: 255, 255, 255;
+  --ion-color-inactive-contrast-rgb: 204, 204, 204;
   --ion-color-inactive-shade: #cccccc;
   --ion-color-inactive-tint: #cccccc;
 }
@@ -90,16 +85,8 @@
   --ion-color-base: var(--ion-color-inactive);
 }
 
-.ion-color-background-highlight {
-  background-color: var(--beanconqueror-background-highlight-color);
-}
-
-.ion-color-background-inactive {
-  background-color: var(--ion-color-inactive);
-}
-
 .text-color-inactive {
-  color: var(--ion-color-inactive);
+  color: var(--bq-text-secondary);
 }
 
 .ion-palette-dark {
@@ -113,13 +100,6 @@
   --ion-color-primary-contrast-rgb: 255, 255, 255;
   --ion-color-primary-shade: #313337;
   --ion-color-primary-tint: #4c4f54;
-
-  --ion-color-tertiary: #6a64ff;
-  --ion-color-tertiary-rgb: 106, 100, 255;
-  --ion-color-tertiary-contrast: #ffffff;
-  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
-  --ion-color-tertiary-shade: #5d58e0;
-  --ion-color-tertiary-tint: #7974ff;
 
   --ion-color-warning: #ffd534;
   --ion-color-warning-rgb: 255, 213, 52;
@@ -143,15 +123,62 @@
   --ion-color-medium-tint: #a2a4ab;
 
   --beanconqueror-highlight-color-item: #383a3e;
-  // Not the light dark-mode text colour: custom icons draw a white glyph on
-  // this colour (3.97:1 here, 1.38:1 on cream). 3.97:1 on cards, 4.36:1 on
-  // the page.
-  --beanconqueror-icon-color: #8b7e6a;
+  // Cream: 11.44:1 on cards, 13.58:1 on the page. White glyphs would fade on
+  // it (1.38:1), so the glyph turns espresso (12.54:1).
+  --beanconqueror-icon-color: var(--bq-palette-cream-200);
+  --beanconqueror-icon-glyph-color: var(--bq-palette-espresso-900);
+  // The disc fades into the cards (1.31:1), so inactive icons get an edge:
+  // 3.84:1 on cards, 4.56:1 on the page. Light mode needs none.
   --beanconqueror-icon-color-inactive: #363636;
+  --beanconqueror-icon-edge-inactive: var(--bq-border-strong);
   --beanconqueror-icon-star-full-color: #bdb5a8;
   --beanconqueror-icon-star-empty-color: #38342e;
-  --beanconqueror-background-highlight-color: #ffacab;
 
-  --ion-color-accent-secondary: #b88265;
   --ion-color-inactive: #555555;
+}
+
+// "Reduce motion" (ReducedMotion in src/services/a11y) stops the app's own
+// animations and transitions. Ionic's page changes and overlays run through
+// the Web Animations API, which this does not reach; they are turned off
+// through Ionic's config instead.
+// Two never-matching id selectors (#\#) lift the rule above any component
+// rule with up to one id, instead of !important (style ratchet).
+:root[data-pref-reduce-motion='true'] {
+  *:not(#\#):not(#\#),
+  *:not(#\#):not(#\#)::before,
+  *:not(#\#):not(#\#)::after {
+    animation: none;
+    transition: none;
+  }
+
+  // Inside these shadow roots Ionic stops the motion only for the system
+  // setting (ion-fab-button reads its config only when it renders, so it
+  // misses a change of the setting); the custom properties their transitions
+  // read reach in.
+  ion-segment-button {
+    --indicator-transition: none;
+  }
+
+  ion-toggle {
+    --handle-transition: none;
+  }
+
+  ion-checkbox,
+  ion-fab-button {
+    --transition: none;
+  }
+
+  // Without such a property, the parts Ionic exposes are the way in.
+  ion-select::part(label),
+  ion-select::part(icon),
+  ion-range::part(knob),
+  ion-range::part(pin) {
+    transition: none;
+  }
+
+  // Own rule: a browser without pseudo-elements after ::part() would drop a
+  // whole selector list containing it.
+  ion-range::part(knob)::before {
+    transition: none;
+  }
 }

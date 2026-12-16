@@ -2,6 +2,12 @@
 :host {
   display: block;
   height: 100%;
+  // The button of a mark lies on its label, in the coordinates of the graph.
+  .graph-host {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
   ion-item {
     --border-width: 0px;
     margin-left: 16px;
@@ -38,10 +44,6 @@
     ion-icon {
       color: var(--card-color) !important;
     }
-
-    ion-icon > div.icon-inner > svg.s-ion-icon > g {
-      fill: var(--card-color) !important;
-    }
   }
 
   .brew-information-panel-barista {
@@ -73,8 +75,6 @@
       color: black;
     }
   }
-
-
 
   .brew-information-panel {
     ion-icon {

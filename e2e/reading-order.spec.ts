@@ -8,11 +8,11 @@ import {
   brewAction,
   brewField,
   openAddBrew,
-  openBrewParameterPage,
-  setParameter,
+  openFieldsTemplate,
+  setInForm,
   WATER,
 } from './support/brew-form';
-import { completeFirstRunWithBrew } from './support/first-brew';
+import { startWithFirstBrew } from './support/first-brew';
 import { tabOrder } from './support/layout';
 
 /**
@@ -29,8 +29,6 @@ test.describe.configure({ timeout: 60_000 });
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: BREW_TEST_START });
-  await page.goto('/');
-  await completeFirstRunWithBrew(page);
 });
 
 async function top(locator: Locator): Promise<number> {
@@ -39,53 +37,28 @@ async function top(locator: Locator): Promise<number> {
   return box!.y;
 }
 
-/** Drags "Brew Temperature" above "Bean Type" in the global sort order. */
-async function sortBrewTemperatureFirst(page: Page): Promise<void> {
-  await openBrewParameterPage(page, 'Sort parameters');
-  // See brew-parameters.spec.ts: the drag handle has no accessible name yet.
-  const row = (label: string) =>
-    page.locator('ion-item').filter({
-      has: page.getByText(label, { exact: true }),
-    });
-  const handle = row('Brew Temperature').locator('ion-reorder');
-  const target = row('Bean Type');
-
-  // hover() waits until the page transition has settled.
-  await target.hover();
-  await handle.hover();
-  const from = (await handle.boundingBox())!;
-  const to = (await target.boundingBox())!;
-  const x = from.x + from.width / 2;
-  const startY = from.y + from.height / 2;
-  // Drop above the first row, which the group clamps to the first position.
-  const endY = to.y - 20;
-  await page.mouse.move(x, startY);
-  await page.mouse.down();
-  const steps = 12;
-  for (let i = 1; i <= steps; i++) {
-    await page.mouse.move(x, startY + ((endY - startY) * i) / steps);
-  }
-  // Ionic applies moves once per frame; release only after the row has
-  // visibly passed the first one, or the drop lands one row too low.
-  await expect(async () => {
-    expect(await top(row('Brew Temperature'))).toBeLessThan(await top(target));
-  }).toPass();
-  await page.mouse.up();
-  await expect(
-    page.getByRole('main').filter({ hasText: 'Before brewing' }),
-  ).toContainText(/Before brewing\s*Brew Temperature\s*Bean Type/);
-  await backToBrews(page);
+/**
+ * Starts with "Brew Temperature" sorted above "Bean Type" in the global
+ * order. The order is stored before the start rather than dragged: the drag
+ * itself is covered in brew-parameters.spec.ts, and in WebKit on CI it made
+ * these tests flaky.
+ */
+async function startWithBrewTemperatureFirst(page: Page): Promise<void> {
+  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+    data.SETTINGS[0].brew_order.before.brew_temperature = 0;
+  });
 }
 
-/** A section card ("Before brewing", …) of the dialog on top. */
-function section(page: Page, title: string): Locator {
+/** The dialog on top. */
+function topModal(page: Page): Locator {
   // Ionic projects modal content into the dialog through a slot, so the
-  // card is found below the modal element rather than its dialog role.
-  return page
-    .locator('ion-modal')
-    .last()
-    .locator('ion-card')
-    .filter({ has: page.getByText(title, { exact: true }) });
+  // cards are found below the modal element rather than its dialog role.
+  return page.locator('ion-modal').last();
+}
+
+/** The cards of the fields of the dialog on top, around the blocks. */
+function fieldCards(page: Page): Locator {
+  return topModal(page).locator('ion-card.brew-fields');
 }
 
 interface Row {
@@ -94,19 +67,15 @@ interface Row {
 }
 
 /**
- * The rows of a section in the order of the markup, with their position on
- * screen. The section title and the closing spacer are left out, and so are
- * rows without height (the brew graph while no device is connected), which
- * have no place on screen to compare.
+ * The rows of the fields in the order of the markup, with their position on
+ * screen. The closing spacers are left out, and so are rows without height,
+ * which have no place on screen to compare.
  */
-async function rowsOf(card: Locator): Promise<Row[]> {
-  return card.evaluate((element) =>
-    [...element.children]
-      .filter(
-        (row) =>
-          !row.querySelector('.ion-title') &&
-          !row.classList.contains('last-item'),
-      )
+async function rowsOf(cards: Locator): Promise<Row[]> {
+  return cards.evaluateAll((elements) =>
+    elements
+      .flatMap((element) => [...element.children])
+      .filter((row) => !row.classList.contains('last-item'))
       .map((row) => {
         const box = row.getBoundingClientRect();
         // Ionic keeps the label of inputs and selects in a property.
@@ -131,45 +100,43 @@ async function rowsOf(card: Locator): Promise<Row[]> {
 }
 
 /**
- * Expects a section to list its rows in the markup in the order they are
- * shown from top to bottom, and returns that order.
+ * Expects the fields to be listed in the markup in the order they are shown
+ * from top to bottom, one list without sections, and returns that order.
  */
-async function expectReadingOrder(
-  page: Page,
-  title: string,
-): Promise<string[]> {
-  const card = section(page, title);
-  await expect(card).toBeVisible();
-  const rows = await rowsOf(card);
+async function expectReadingOrder(page: Page): Promise<string[]> {
+  const cards = fieldCards(page);
+  await expect(cards.first()).toBeVisible();
+  for (const name of ['Before brewing', 'While brewing', 'After brewing']) {
+    await expect(topModal(page).getByText(name, { exact: true })).toHaveCount(
+      0,
+    );
+  }
+  const rows = await rowsOf(cards);
   const markup = rows.map((row) => row.label);
   const screen = [...rows]
     .sort((a, b) => a.top - b.top)
     .map((row) => row.label);
-  expect(markup, `${title}: markup order equals screen order`).toEqual(screen);
+  expect(markup, 'markup order equals screen order').toEqual(screen);
   return markup;
 }
 
 test('the brew form reads its fields in the sorted order', async ({
   page,
 }, testInfo) => {
-  await sortBrewTemperatureFirst(page);
+  await startWithBrewTemperatureFirst(page);
   await openAddBrew(page);
 
-  expect(await expectReadingOrder(page, 'Before brewing')).toEqual([
+  expect((await expectReadingOrder(page)).slice(0, 6)).toEqual([
     'Brew Temperature',
     'Bean Type',
-    'Ground Coffee (gr)',
+    'Dose (g)',
     'Grinder',
     'Grind Setting',
-    'Preparation method',
+    'Preparation',
   ]);
-  await expectReadingOrder(page, 'While brewing');
-  // Not sorted here, but the default order already shows the beverage
-  // quantity between the amount of water and the rating.
-  await expectReadingOrder(page, 'After brewing');
 
-  await testInfo.attach('before brewing (aria snapshot)', {
-    body: await section(page, 'Before brewing').ariaSnapshot(),
+  await testInfo.attach('brew form (aria snapshot)', {
+    body: await topModal(page).ariaSnapshot(),
     contentType: 'text/plain',
   });
 });
@@ -177,23 +144,21 @@ test('the brew form reads its fields in the sorted order', async ({
 test('the brew details read their fields in the sorted order', async ({
   page,
 }, testInfo) => {
-  await sortBrewTemperatureFirst(page);
+  await startWithBrewTemperatureFirst(page);
   await brewAction(page, 'Details');
 
-  expect(await expectReadingOrder(page, 'Before brewing')).toEqual([
+  expect((await expectReadingOrder(page)).slice(0, 7)).toEqual([
     'Brew Temperature:',
     'Bean Type:',
-    'Brew Ratio:',
-    'Ground Coffee (gr):',
+    'Brew ratio:',
+    'Dose (g):',
     'Grinder:',
     'Grind Setting:',
-    'Preparation method:',
+    'Preparation:',
   ]);
-  await expectReadingOrder(page, 'While brewing');
-  await expectReadingOrder(page, 'After brewing');
 
-  await testInfo.attach('before brewing (aria snapshot)', {
-    body: await section(page, 'Before brewing').ariaSnapshot(),
+  await testInfo.attach('brew details (aria snapshot)', {
+    body: await topModal(page).ariaSnapshot(),
     contentType: 'text/plain',
   });
 });
@@ -201,37 +166,38 @@ test('the brew details read their fields in the sorted order', async ({
 test('the brew graph stays in the brew form when the brew time is hidden', async ({
   page,
 }) => {
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Time', false);
+  await startWithFirstBrew(page, BREW_TEST_START);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Brew time', false);
   await backToBrews(page);
 
   await openAddBrew(page);
-  await expect(brewField(page, 'Time')).toHaveCount(0);
   await expect(brewField(page, 'Bloom Time / Pre-infusion')).toBeVisible();
   // The graph runs the brew with connected devices (scale, pressure, brew by
-  // weight); the section header reads it to offer its controls.
+  // weight) as a block beside the fields, with the timer that records the
+  // brew. The web build reports the scale as connected, so the block offers
+  // the controls of the graph.
+  await expect(topModal(page).locator('brew-brewing-graph')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Start timer' })).toBeVisible();
   await expect(
-    section(page, 'While brewing').locator('brew-brewing-graph'),
-  ).toHaveCount(1);
-  await expect(
-    page.getByRole('button', { name: 'Maximize controls' }),
+    page.getByRole('button', { name: 'Maximize flow graph' }),
   ).toBeVisible();
-  await expectReadingOrder(page, 'While brewing');
+  await expectReadingOrder(page);
 });
 
 test('Tab moves through the brew form in the sorted order', async ({
   page,
 }) => {
-  await sortBrewTemperatureFirst(page);
+  await startWithBrewTemperatureFirst(page);
   await openAddBrew(page);
 
   const fields = [
     brewField(page, 'Brew Temperature'),
     page.getByRole('button', { name: /^Bean Type, / }),
-    brewField(page, 'Ground Coffee (gr)'),
+    brewField(page, 'Dose (g)'),
     page.getByRole('button', { name: /^Grinder, / }),
     brewField(page, 'Grind Setting'),
-    page.getByRole('button', { name: /^Preparation method, / }),
+    page.getByRole('button', { name: /^Preparation, / }),
   ];
   const tops: number[] = [];
   for (const field of fields) {
@@ -251,12 +217,12 @@ test('Tab moves through the brew form in the sorted order', async ({
 test('Tab reaches the buttons beside a field right after the field', async ({
   page,
 }) => {
+  await startWithFirstBrew(page, BREW_TEST_START);
   await openAddBrew(page);
 
   const controls = [
     page.getByRole('button', { name: /^Bean Type, / }),
-    brewField(page, 'Ground Coffee (gr)'),
-    page.getByRole('button', { name: 'Brew ratio calculator' }),
+    brewField(page, 'Dose (g)'),
     page.getByRole('button', { name: /^Grinder, / }),
     brewField(page, WATER),
     brewField(page, BEVERAGE),
@@ -280,5 +246,5 @@ test('Tab reaches the buttons beside a field right after the field', async ({
   expect(
     await tabOrder(page, controls, 80),
     'controls in the order Tab reaches them',
-  ).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  ).toEqual([0, 1, 2, 3, 4, 5]);
 });

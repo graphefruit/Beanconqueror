@@ -1,73 +1,118 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-  waitForAsync,
-} from '@angular/core/testing';
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
-import { UIAlert } from '../../../services/uiAlert';
+import type { PhotoAction } from '../../../popover/photo-popover/photo-popover.component';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIImage } from '../../../services/uiImage';
+import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
-import { createMockUIAlert, createMockUIFileHelper } from '../../../test-utils';
+import { drainMicrotasks } from '../../../test-utils';
 import { AsyncImageComponent } from '../../async-image/async-image.component';
 import { PhotoAddComponent } from '../photo-add.component';
 
-/** The time the component waits before it refreshes the slider. */
-const SLIDER_REFRESH_DELAY = 250;
+/** A form with OnPush that binds the field both ways, as the edit forms do. */
+@Component({
+  template: '<photo-add [(data)]="entry" />',
+  imports: [PhotoAddComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class OnPushFormComponent {
+  public entry = new Bean();
+}
+
+/** The services the component uses, as spies. */
+type Spies = Record<string, jasmine.Spy>;
 
 describe('PhotoAddComponent', () => {
   let component: PhotoAddComponent;
   let fixture: ComponentFixture<PhotoAddComponent>;
-  let uiImage: jasmine.SpyObj<any>;
-  let uiFileHelper: jasmine.SpyObj<any>;
-  let uiAlert: jasmine.SpyObj<any>;
-  let uiToast: jasmine.SpyObj<any>;
-  let swiper: jasmine.SpyObj<any>;
-  let emitted: unknown[];
-  /** Ends the deletion of a file; one entry per file that is being deleted. */
-  let fileDeletions: { done: () => void; fail: (error: Error) => void }[];
+  let uiImage: Spies;
+  let uiFileHelper: Spies;
+  let uiToast: Spies;
+  let uiLog: Spies;
+  let announcer: Spies;
+  /** Ends the undo toast that is up longest: with "Undo" or without. */
+  let undoToasts: ((undo: boolean) => void)[];
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     uiImage = jasmine.createSpyObj('UIImage', [
-      'showOptionChooser',
-      'choosePhoto',
-      'takePhoto',
+      'pickPhotos',
       'removePhotoOnSave',
-      'reportPhotoNotAdded',
+      'openPhoto',
+      'photoAdded',
+      'wasAdded',
+      'deletePhoto',
     ]);
-    uiFileHelper = createMockUIFileHelper();
-    fileDeletions = [];
-    // On a device a file is deleted by the native side, which answers only
-    // after the view has been updated.
-    uiFileHelper.deleteInternalFile.and.callFake(
-      () =>
-        new Promise<void>((done, fail) => fileDeletions.push({ done, fail })),
+    // As UIImage: remembers the photos added, deletes through the file helper.
+    const added = new Set<string>();
+    uiImage.photoAdded.and.callFake((_entry: object, path: string) =>
+      added.add(path),
     );
-    uiAlert = createMockUIAlert();
-    uiToast = jasmine.createSpyObj('UIToast', ['showInfoToast']);
-    swiper = jasmine.createSpyObj('Swiper', ['update', 'slideTo']);
+    uiImage.wasAdded.and.callFake((_entry: object, path: string) =>
+      added.has(path),
+    );
+    uiImage.deletePhoto.and.callFake(
+      (_entry: object, path: string): Promise<void> =>
+        (uiFileHelper.deleteInternalFile(path) as Promise<void>).catch(
+          (error: unknown) => {
+            uiLog.warn('not deleted', error);
+          },
+        ),
+    );
+    uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
+      'deleteInternalFile',
+      'getInternalFileSrc',
+    ]);
+    uiFileHelper.deleteInternalFile.and.resolveTo();
+    uiFileHelper.getInternalFileSrc.and.resolveTo('');
+    uiLog = jasmine.createSpyObj('UILog', ['warn', 'debug']);
+    announcer = jasmine.createSpyObj('Announcer', ['announce']);
+    uiToast = jasmine.createSpyObj('UIToast', [
+      'showUndoToast',
+      'announceUndone',
+    ]);
+    undoToasts = [];
+    uiToast.showUndoToast.and.callFake(
+      (_message, _params, { until }: { until?: DestroyRef } = {}) =>
+        new Promise<boolean>((resolve) => {
+          undoToasts.push(resolve);
+          // Like UIToast: the toast closes with the form.
+          until?.onDestroy(() => resolve(false));
+        }),
+    );
 
-    TestBed.configureTestingModule({
-      imports: [PhotoAddComponent, TranslateModule.forRoot()],
+    await TestBed.configureTestingModule({
+      imports: [PhotoAddComponent],
       providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
         { provide: UIImage, useValue: uiImage },
         { provide: UIFileHelper, useValue: uiFileHelper },
-        { provide: UIAlert, useValue: uiAlert },
         { provide: UIToast, useValue: uiToast },
+        { provide: UILog, useValue: uiLog },
+        { provide: Announcer, useValue: announcer },
       ],
-    })
-      // Showing a photo needs the file system and plays no part here.
-      .overrideComponent(PhotoAddComponent, {
-        remove: { imports: [AsyncImageComponent] },
-      })
-      .compileComponents();
-  }));
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+  });
 
   /**
    * Shows the component for a bean with these photos, at the moment the form
@@ -79,470 +124,421 @@ describe('PhotoAddComponent', () => {
     bean.attachments = attachments;
     fixture = TestBed.createComponent(PhotoAddComponent);
     component = fixture.componentInstance;
-    component.data = bean;
-    emitted = [];
-    component.dataChange.subscribe((data) => emitted.push(data));
-    render();
-  }
-
-  /** Updates the view; the slider only exists while there is a photo. */
-  function render(): void {
+    fixture.componentRef.setInput('data', bean);
     fixture.detectChanges();
-    if (component.photoSlides) {
-      component.photoSlides.nativeElement.swiper = swiper;
-    }
   }
 
-  /** Lets the refreshes pass that the opening of the form starts. */
-  function settle(): void {
-    tick(2 * SLIDER_REFRESH_DELAY);
-    swiper.update.calls.reset();
+  const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const group = (): HTMLElement => element().querySelector('[role="group"]');
+  const buttons = (): HTMLButtonElement[] =>
+    Array.from(group().querySelectorAll('button'));
+  /** The photo buttons, without the button to add one, which comes last. */
+  const thumbs = (): HTMLButtonElement[] => buttons().slice(0, -1);
+  const addButton = (): HTMLButtonElement => buttons().at(-1);
+
+  /** The photos shown, in their order. */
+  function shown(): (string | undefined)[] {
+    return fixture.debugElement
+      .queryAll(By.directive(AsyncImageComponent))
+      .map((image) =>
+        (image.componentInstance as AsyncImageComponent).filePath(),
+      );
   }
 
-  /** The photo buttons as the user finds them: move left, move right, delete. */
-  function slideButtons(index: number): HTMLIonButtonElement[] {
-    const slide = fixture.nativeElement.querySelectorAll('swiper-slide')[index];
-    return Array.from(slide.querySelectorAll('ion-button'));
+  /** Taps photo `index` and closes the photo with `action`. */
+  async function tapPhoto(
+    index: number,
+    action: PhotoAction | undefined,
+  ): Promise<void> {
+    uiImage.openPhoto.and.resolveTo(action);
+    thumbs()[index].click();
+    await drainMicrotasks();
+    fixture.detectChanges();
   }
 
-  /** Taps "delete" on a photo; the view is updated before the file is gone. */
-  function tapDelete(index: number): void {
-    slideButtons(index)[2].click();
-    flushMicrotasks();
-    render();
+  async function endUndoToast(undo: boolean): Promise<void> {
+    undoToasts.shift()(undo);
+    await drainMicrotasks();
+    fixture.detectChanges();
   }
 
-  function fileDeleted(): void {
-    fileDeletions.shift().done();
-    flushMicrotasks();
-    render();
+  /** Taps "Add Photo" and picks `paths`. */
+  async function pick(paths: string[]): Promise<void> {
+    uiImage.pickPhotos.and.resolveTo(paths);
+    addButton().click();
+    await drainMicrotasks();
+    fixture.detectChanges();
   }
 
-  function fileNotDeleted(): void {
-    fileDeletions.shift().fail(new Error('no file'));
-    flushMicrotasks();
-    render();
-  }
+  describe('showing the photos', () => {
+    it('shows a button per photo and one to add a photo, in a group named by the count', () => {
+      open(['a.jpg', 'b.jpg', 'c.jpg']);
 
-  function choose(option: string): void {
-    uiImage.showOptionChooser.and.resolveTo(option);
-    fixture.nativeElement.querySelector('ion-item').click();
-    flushMicrotasks();
-    render();
-  }
+      expect(group().getAttribute('aria-label')).toBe('Photos, 3');
+      expect(thumbs().map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
+        [
+          'Photo 1 of 3, cover photo, open',
+          'Photo 2 of 3, open',
+          'Photo 3 of 3, open',
+        ],
+      );
+      expect(addButton().getAttribute('aria-label')).toBe('Add Photo');
+      // The visible text is part of the name (WCAG 2.5.3).
+      expect(addButton().textContent.trim()).toBe('Photo');
+      expect(shown()).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+      expect(element().querySelector('swiper-container')).toBeNull();
+    });
 
-  describe('opening', () => {
-    it('refreshes the slider once the photos are shown', fakeAsync(() => {
-      open(['a.jpg']);
-
-      tick(2 * SLIDER_REFRESH_DELAY - 1);
-      expect(swiper.update).not.toHaveBeenCalled();
-      tick(1);
-      expect(swiper.update).toHaveBeenCalledTimes(1);
-    }));
-
-    it('shows no slider without photos', fakeAsync(() => {
+    it('says that there is no photo yet', () => {
       open([]);
 
-      tick(2 * SLIDER_REFRESH_DELAY);
-      expect(component.photoSlides).toBeUndefined();
-      expect(
-        fixture.nativeElement.querySelector('swiper-container'),
-      ).toBeNull();
-    }));
+      expect(group().getAttribute('aria-label')).toBe('Photos, none yet');
+      expect(buttons()).toEqual([addButton()]);
+      expect(shown()).toEqual([]);
+    });
+
+    it('marks only the first photo as the cover photo', () => {
+      open(['a.jpg', 'b.jpg']);
+
+      const marked = thumbs().map(
+        (thumb) => thumb.querySelector('.cover-mark') !== null,
+      );
+      expect(marked).toEqual([true, false]);
+    });
+
+    it('shows an image symbol behind a photo whose file cannot be read', () => {
+      open(['missing.jpg']);
+
+      const symbol = thumbs()[0].querySelector('ion-icon.placeholder');
+      expect(symbol?.getAttribute('aria-hidden')).toBe('true');
+    });
   });
 
-  describe('deleting a photo of an entry that is not stored yet', () => {
-    it('removes the photo and its file and tells the form', fakeAsync(() => {
-      open(['a.jpg', 'b.jpg']);
-      settle();
+  describe('opening a photo', () => {
+    it('opens the tapped photo of the form in full', async () => {
+      open(['a.jpg', 'b.jpg', 'c.jpg'], 'bean-1');
 
-      tapDelete(0);
-      fileDeleted();
-      tick(SLIDER_REFRESH_DELAY);
+      await tapPhoto(1, undefined);
 
-      expect(component.data.attachments).toEqual(['b.jpg']);
-      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
-      expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith('IMAGE_DELETED');
-      expect(emitted).toEqual([component.data]);
-      expect(swiper.update).toHaveBeenCalledTimes(1);
-    }));
-
-    it('removes the photo also when its file cannot be deleted', fakeAsync(() => {
-      open(['a.jpg']);
-      settle();
-
-      tapDelete(0);
-      fileNotDeleted();
-      tick(SLIDER_REFRESH_DELAY);
-
-      expect(component.data.attachments).toEqual([]);
-      expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith(
-        'IMAGE_NOT_DELETED',
+      expect(uiImage.openPhoto).toHaveBeenCalledOnceWith(
+        ['a.jpg', 'b.jpg', 'c.jpg'],
+        1,
       );
-      expect(emitted).toEqual([]);
-      expect(
-        fixture.nativeElement.querySelector('swiper-container'),
-      ).toBeNull();
-    }));
+      expect(component.data().attachments).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+      expect(uiToast.showUndoToast).not.toHaveBeenCalled();
+    });
 
-    it('removes the last photo while the form still refreshes the slider after opening', fakeAsync(() => {
+    // WebKit does not focus a tapped button, so Ionic has no photo to give
+    // the focus back to.
+    it('puts the focus back on the photo when it is closed without a choice', async () => {
+      open(['a.jpg', 'b.jpg', 'c.jpg'], 'bean-1');
+
+      await tapPhoto(1, undefined);
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(thumbs()[1]);
+    });
+
+    it('keeps the photos when the photo cannot be opened', async () => {
       open(['a.jpg']);
-      tick(SLIDER_REFRESH_DELAY);
+      uiImage.openPhoto.and.rejectWith(new Error('no modal'));
 
-      tapDelete(0);
-      fileDeleted();
+      thumbs()[0].click();
+      await drainMicrotasks();
 
-      expect(() => tick(SLIDER_REFRESH_DELAY)).not.toThrow();
-      expect(component.data.attachments).toEqual([]);
-      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
-      expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith('IMAGE_DELETED');
-      expect(emitted).toEqual([component.data]);
-      expect(swiper.update).not.toHaveBeenCalled();
-    }));
+      expect(uiLog.warn).toHaveBeenCalledTimes(1);
+      expect(component.data().attachments).toEqual(['a.jpg']);
+    });
+  });
 
-    it('removes the last photo long after opening', fakeAsync(() => {
-      open(['a.jpg']);
-      tick(60_000);
-      swiper.update.calls.reset();
+  describe('making a photo the cover photo', () => {
+    it('puts it first in the form and leaves the stored entry as it is', async () => {
+      const stored = ['a.jpg', 'b.jpg', 'c.jpg'];
+      open(stored, 'bean-1');
 
-      tapDelete(0);
-      fileDeleted();
+      await tapPhoto(2, 'cover');
 
-      expect(() => tick(SLIDER_REFRESH_DELAY)).not.toThrow();
-      expect(component.data.attachments).toEqual([]);
-      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
-      expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith('IMAGE_DELETED');
-      expect(emitted).toEqual([component.data]);
-      expect(swiper.update).not.toHaveBeenCalled();
-    }));
+      expect(component.data().attachments).toEqual(['c.jpg', 'a.jpg', 'b.jpg']);
+      expect(shown()).toEqual(['c.jpg', 'a.jpg', 'b.jpg']);
+      // Cancelling the form keeps the order.
+      expect(stored).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+      expect(announcer.announce).toHaveBeenCalledOnceWith(
+        'Cover photo changed',
+      );
+    });
 
-    it('removes all photos one right after the other', fakeAsync(() => {
+    it('changes the list of the caller of a new entry', async () => {
+      const shared = ['a.jpg', 'b.jpg'];
+      open(shared);
+
+      await tapPhoto(1, 'cover');
+
+      expect(component.data().attachments).toBe(shared);
+      expect(shared).toEqual(['b.jpg', 'a.jpg']);
+    });
+
+    it('moves the focus to the new cover photo', async () => {
       open(['a.jpg', 'b.jpg']);
-      settle();
 
-      tapDelete(0);
-      fileDeleted();
-      tapDelete(0);
-      fileDeleted();
+      await tapPhoto(1, 'cover');
+      await fixture.whenStable();
 
-      expect(() => tick(SLIDER_REFRESH_DELAY)).not.toThrow();
-      expect(component.data.attachments).toEqual([]);
-      expect(uiFileHelper.deleteInternalFile.calls.allArgs()).toEqual([
-        ['a.jpg'],
-        ['b.jpg'],
-      ]);
-      expect(emitted.length).toBe(2);
-    }));
-
-    it('removes the last photo right after a photo was moved', fakeAsync(() => {
-      open(['a.jpg', 'b.jpg']);
-      settle();
-
-      slideButtons(0)[1].click();
-      render();
-      tapDelete(0);
-      fileDeleted();
-      tapDelete(0);
-
-      expect(() => tick(SLIDER_REFRESH_DELAY)).not.toThrow();
-      expect(component.data.attachments).toEqual([]);
-    }));
+      expect(document.activeElement).toBe(thumbs()[0]);
+      expect(thumbs()[0].getAttribute('aria-label')).toBe(
+        'Photo 1 of 2, cover photo, open',
+      );
+    });
   });
 
   describe('deleting a photo of a stored entry', () => {
-    it('takes the photo off the form and leaves its file to the save', fakeAsync(() => {
-      open(['a.jpg', 'b.jpg'], 'bean-1');
-      settle();
+    it('takes it off the form, offers Undo and leaves its file to the save', async () => {
+      const stored = ['a.jpg', 'b.jpg'];
+      open(stored, 'bean-1');
 
-      tapDelete(0);
-      tick(SLIDER_REFRESH_DELAY);
+      await tapPhoto(0, 'delete');
 
-      expect(component.data.attachments).toEqual(['b.jpg']);
-      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+      expect(component.data().attachments).toEqual(['b.jpg']);
+      expect(shown()).toEqual(['b.jpg']);
+      expect(stored).toEqual(['a.jpg', 'b.jpg']);
       expect(uiImage.removePhotoOnSave).toHaveBeenCalledOnceWith(
-        component.data,
+        component.data(),
         'a.jpg',
       );
-      expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith('IMAGE_DELETED');
-      expect(emitted).toEqual([component.data]);
-    }));
+      expect(uiToast.showUndoToast).toHaveBeenCalledOnceWith(
+        'PHOTO_REMOVED_UNDO',
+        undefined,
+        jasmine.objectContaining({ until: jasmine.anything() }),
+      );
 
-    it('leaves the photos of the stored entry as they are', fakeAsync(() => {
-      // The forms copy the entry, but not its list of photos.
-      const stored = ['a.jpg', 'b.jpg'];
+      await endUndoToast(false);
+
+      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+      expect(component.data().attachments).toEqual(['b.jpg']);
+    });
+
+    it('keeps the toast off the buttons at the foot of the form', async () => {
+      open(['a.jpg']);
+      const page = document.createElement('div');
+      page.className = 'ion-page';
+      const footer = document.createElement('ion-footer');
+      page.append(element(), footer);
+      document.body.append(page);
+
+      await tapPhoto(0, 'delete');
+
+      const options = uiToast.showUndoToast.calls.mostRecent().args[2] as {
+        above?: HTMLElement;
+      };
+      expect(options.above).toBe(footer);
+      page.remove();
+    });
+
+    it('puts the photo back where it was with Undo', async () => {
+      open(['a.jpg', 'b.jpg', 'c.jpg'], 'bean-1');
+
+      await tapPhoto(1, 'delete');
+      await endUndoToast(true);
+
+      expect(component.data().attachments).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+      expect(shown()).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+      expect(uiToast.announceUndone).toHaveBeenCalledTimes(1);
+      // The save skips photos the entry still shows (UIImage.deleteRemovedPhotos).
+      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+    });
+
+    it('deletes the file of a photo added in the form only once Undo is gone', async () => {
+      const stored = ['a.jpg'];
       open(stored, 'bean-1');
-      settle();
+      await pick(['added.jpg']);
+      expect(component.data().attachments).toEqual(['a.jpg', 'added.jpg']);
+      expect(uiImage.photoAdded).toHaveBeenCalledOnceWith(
+        component.data(),
+        'added.jpg',
+      );
 
-      tapDelete(0);
+      await tapPhoto(1, 'delete');
+      expect(component.data().attachments).toEqual(['a.jpg']);
+      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
 
-      expect(stored).toEqual(['a.jpg', 'b.jpg']);
-      expect(component.data.attachments).toEqual(['b.jpg']);
-    }));
+      await endUndoToast(false);
 
-    for (const option of ['TAKE', 'CHOOSE', 'CLIPBOARD']) {
-      it(`deletes the file of a photo that was added in the form (${option})`, fakeAsync(() => {
-        uiImage.takePhoto.and.resolveTo('added.jpg');
-        uiImage.choosePhoto.and.resolveTo(['added.jpg']);
-        spyOn(navigator.clipboard, 'read').and.rejectWith(new Error('no item'));
-        spyOn(navigator.clipboard, 'readText').and.resolveTo(
-          'data:image/jpeg;base64,AAAA',
-        );
-        uiFileHelper.generateInternalPath.and.resolveTo('added.jpg');
-        uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
-          path: 'added.jpg',
-        });
-        const stored = ['a.jpg'];
-        open(stored, 'bean-1');
-        settle();
-        choose(option);
-
-        expect(component.data.attachments).toEqual(['a.jpg', 'added.jpg']);
-        tapDelete(1);
-        fileDeleted();
-        tick(SLIDER_REFRESH_DELAY);
-
-        expect(component.data.attachments).toEqual(['a.jpg']);
-        expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
-          'added.jpg',
-        );
-        expect(uiImage.removePhotoOnSave).not.toHaveBeenCalled();
-        // A cancelled form must not leave the deleted file on the stored entry.
-        expect(stored).toEqual(['a.jpg']);
-      }));
-    }
-
-    it('leaves the order of the photos of the stored entry as it is', fakeAsync(() => {
-      const stored = ['a.jpg', 'b.jpg'];
-      open(stored, 'bean-1');
-      settle();
-
-      slideButtons(0)[1].click();
-      render();
-      tick(SLIDER_REFRESH_DELAY);
-
-      expect(component.data.attachments).toEqual(['b.jpg', 'a.jpg']);
-      expect(stored).toEqual(['a.jpg', 'b.jpg']);
-    }));
+      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
+        'added.jpg',
+      );
+      expect(uiImage.removePhotoOnSave).not.toHaveBeenCalled();
+      // A cancelled form must not leave the deleted file on the stored entry.
+      expect(stored).toEqual(['a.jpg']);
+    });
   });
 
-  describe('changing the photos of an entry that is not stored yet', () => {
-    it('keeps the list of the caller, who cleans up after a cancelled form', fakeAsync(() => {
-      uiImage.takePhoto.and.resolveTo('taken.jpg');
+  describe('deleting a photo of an entry that is not stored yet', () => {
+    it('deletes its file once the undo toast is gone', async () => {
+      open(['a.jpg', 'b.jpg']);
+
+      await tapPhoto(0, 'delete');
+      expect(component.data().attachments).toEqual(['b.jpg']);
+      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+
+      await endUndoToast(false);
+
+      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
+      expect(uiImage.removePhotoOnSave).not.toHaveBeenCalled();
+    });
+
+    it('never deletes the file of a photo that was put back', async () => {
+      open(['a.jpg', 'b.jpg']);
+
+      await tapPhoto(1, 'delete');
+      await endUndoToast(true);
+
+      expect(component.data().attachments).toEqual(['a.jpg', 'b.jpg']);
+      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+    });
+
+    it('deletes the file when the form closes while Undo is still offered', async () => {
+      open(['a.jpg']);
+      const entry = component.data();
+
+      await tapPhoto(0, 'delete');
+      fixture.destroy();
+      await drainMicrotasks();
+
+      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
+      expect(entry.attachments).toEqual([]);
+    });
+
+    it('keeps the photo off when its file cannot be deleted', async () => {
+      uiFileHelper.deleteInternalFile.and.rejectWith(new Error('no file'));
+      open(['a.jpg']);
+
+      await tapPhoto(0, 'delete');
+      await endUndoToast(false);
+
+      expect(component.data().attachments).toEqual([]);
+      expect(uiLog.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the list of the caller, who cleans up after a cancelled form', async () => {
       const shared = ['a.jpg', 'b.jpg'];
       open(shared);
-      settle();
 
-      tapDelete(0);
-      fileDeleted();
-      choose('TAKE');
-      tick(SLIDER_REFRESH_DELAY);
+      await tapPhoto(0, 'delete');
+      await endUndoToast(false);
+      await pick(['taken.jpg']);
 
       expect(shared).toEqual(['b.jpg', 'taken.jpg']);
-      expect(component.data.attachments).toBe(shared);
-    }));
+      expect(component.data().attachments).toBe(shared);
+    });
   });
 
-  describe('changing the order', () => {
-    it('moves a photo to the right and follows it', fakeAsync(() => {
+  describe('the focus after deleting', () => {
+    it('moves to the photo that took the place of the deleted one', async () => {
       open(['a.jpg', 'b.jpg', 'c.jpg']);
-      settle();
 
-      slideButtons(0)[1].click();
-      render();
-      tick(SLIDER_REFRESH_DELAY);
+      await tapPhoto(0, 'delete');
+      await fixture.whenStable();
 
-      expect(component.data.attachments).toEqual(['b.jpg', 'a.jpg', 'c.jpg']);
-      expect(swiper.slideTo).toHaveBeenCalledOnceWith(1, 200, false);
-      expect(swiper.update).toHaveBeenCalledTimes(1);
-      expect(emitted).toEqual([component.data]);
-    }));
+      expect(document.activeElement).toBe(thumbs()[0]);
+      expect(shown()[0]).toBe('b.jpg');
+    });
 
-    it('moves a photo to the left and follows it', fakeAsync(() => {
-      open(['a.jpg', 'b.jpg', 'c.jpg']);
-      settle();
-
-      slideButtons(2)[0].click();
-      render();
-      tick(SLIDER_REFRESH_DELAY);
-
-      expect(component.data.attachments).toEqual(['a.jpg', 'c.jpg', 'b.jpg']);
-      expect(swiper.slideTo).toHaveBeenCalledOnceWith(1, 200, false);
-      expect(emitted).toEqual([component.data]);
-    }));
-
-    it('offers no move beyond the first and the last photo', fakeAsync(() => {
+    it('moves to the photo before a deleted last one', async () => {
       open(['a.jpg', 'b.jpg']);
-      settle();
 
-      const disabled = [0, 1].map((index) =>
-        slideButtons(index).map((button) => button.disabled),
-      );
-      expect(disabled).toEqual([
-        [true, false, false],
-        [false, true, false],
-      ]);
-    }));
+      await tapPhoto(1, 'delete');
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(thumbs()[0]);
+    });
+
+    it('moves to the button to add a photo when no photo is left', async () => {
+      open(['a.jpg']);
+
+      await tapPhoto(0, 'delete');
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(addButton());
+    });
+  });
+
+  describe('photos the form puts on its entry', () => {
+    it('shows the photos a form copied after it opened', () => {
+      const form = TestBed.createComponent(OnPushFormComponent);
+      form.detectChanges();
+
+      // The green bean form copies the photos of its template after opening.
+      form.componentInstance.entry.attachments = ['copied.jpg'];
+      // The green bean form is checked whenever zone.js sees the copying end.
+      form.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+      form.detectChanges();
+
+      const shownInForm = form.debugElement
+        .queryAll(By.directive(AsyncImageComponent))
+        .map((image) =>
+          (image.componentInstance as AsyncImageComponent).filePath(),
+        );
+      expect(shownInForm).toEqual(['copied.jpg']);
+      form.destroy();
+    });
+
+    it('shows the photos of another entry the form switches to', () => {
+      open(['a.jpg']);
+      const other = new Bean();
+      other.attachments = ['b.jpg', 'c.jpg'];
+
+      fixture.componentRef.setInput('data', other);
+      fixture.detectChanges();
+
+      expect(shown()).toEqual(['b.jpg', 'c.jpg']);
+    });
+  });
+
+  describe('in a form with OnPush', () => {
+    it('puts a taken photo on the entry of the form and shows it', async () => {
+      uiImage.pickPhotos.and.resolveTo(['taken.jpg']);
+      const form = TestBed.createComponent(OnPushFormComponent);
+      const entry = form.componentInstance.entry;
+      form.detectChanges();
+
+      const add = Array.from<HTMLButtonElement>(
+        form.nativeElement.querySelectorAll('button'),
+      ).at(-1);
+      add.click();
+      await drainMicrotasks();
+      form.detectChanges();
+
+      expect(form.componentInstance.entry).toBe(entry);
+      expect(entry.attachments).toEqual(['taken.jpg']);
+      expect(
+        form.debugElement.queryAll(By.directive(AsyncImageComponent)).length,
+      ).toBe(1);
+      form.destroy();
+    });
   });
 
   describe('adding a photo', () => {
-    it('adds the photo taken with the camera', fakeAsync(() => {
-      uiImage.takePhoto.and.resolveTo('taken.jpg');
+    it('adds the photos picked after the others', async () => {
       open(['a.jpg']);
-      settle();
 
-      choose('TAKE');
-      tick(SLIDER_REFRESH_DELAY);
+      await pick(['one.jpg', 'two.jpg']);
 
-      expect(component.data.attachments).toEqual(['a.jpg', 'taken.jpg']);
-      expect(emitted).toEqual([component.data]);
-      expect(swiper.update).toHaveBeenCalledTimes(1);
-    }));
-
-    it('shows the first photo of a bean that had none', fakeAsync(() => {
-      uiImage.takePhoto.and.resolveTo('taken.jpg');
-      open([]);
-      settle();
-
-      choose('TAKE');
-      tick(SLIDER_REFRESH_DELAY);
-
-      expect(component.data.attachments).toEqual(['taken.jpg']);
-      expect(emitted).toEqual([component.data]);
-      expect(
-        fixture.nativeElement.querySelectorAll('swiper-slide').length,
-      ).toBe(1);
-    }));
-
-    it('leaves telling why the camera took no photo to the photo service', fakeAsync(() => {
-      const cause = new Error('User denied access');
-      uiImage.takePhoto.and.rejectWith(cause);
-      open([]);
-      settle();
-
-      choose('TAKE');
-
-      expect(uiImage.reportPhotoNotAdded).toHaveBeenCalledOnceWith(cause);
-      expect(component.data.attachments).toEqual([]);
-      expect(emitted).toEqual([]);
-    }));
-
-    it('adds all photos chosen from the library', fakeAsync(() => {
-      uiImage.choosePhoto.and.resolveTo(['one.jpg', 'two.jpg']);
-      open(['a.jpg']);
-      settle();
-
-      choose('CHOOSE');
-      tick(SLIDER_REFRESH_DELAY);
-
-      expect(component.data.attachments).toEqual([
+      expect(uiImage.pickPhotos).toHaveBeenCalledTimes(1);
+      expect(component.data().attachments).toEqual([
         'a.jpg',
         'one.jpg',
         'two.jpg',
       ]);
-      expect(emitted).toEqual([component.data]);
-    }));
-
-    it('changes nothing when no photo is chosen from the library', fakeAsync(() => {
-      uiImage.choosePhoto.and.resolveTo([]);
-      open(['a.jpg']);
-      settle();
-
-      choose('CHOOSE');
-      tick(SLIDER_REFRESH_DELAY);
-
-      expect(component.data.attachments).toEqual(['a.jpg']);
-      expect(emitted).toEqual([]);
-    }));
-
-    it('leaves telling why the library gave no photo to the photo service', fakeAsync(() => {
-      const cause = 'We found no file urls';
-      uiImage.choosePhoto.and.rejectWith(cause);
-      open([]);
-      settle();
-
-      choose('CHOOSE');
-
-      expect(uiImage.reportPhotoNotAdded).toHaveBeenCalledOnceWith(cause);
-      expect(emitted).toEqual([]);
-    }));
-
-    it('reads the clipboard when the user chooses it', fakeAsync(() => {
-      open([]);
-      settle();
-      const readClipboard = spyOn(component, 'addBase64ImageFromClipboard');
-
-      choose('CLIPBOARD');
-
-      expect(readClipboard).toHaveBeenCalledTimes(1);
-      expect(uiImage.takePhoto).not.toHaveBeenCalled();
-      expect(uiImage.choosePhoto).not.toHaveBeenCalled();
-    }));
-  });
-
-  // The clipboard plugin runs its browser implementation here, which reads
-  // `navigator.clipboard`.
-  describe('adding the image of the clipboard', () => {
-    function clipboardHolds(text: string): void {
-      spyOn(navigator.clipboard, 'read').and.rejectWith(new Error('no item'));
-      spyOn(navigator.clipboard, 'readText').and.resolveTo(text);
-    }
-
-    it('stores a PNG image as a photo', async () => {
-      const image = 'data:image/png;base64,AAAA';
-      clipboardHolds(image);
-      uiFileHelper.generateInternalPath.and.resolveTo('photo-1.png');
-      uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
-        path: 'stored/photo-1.png',
-      });
-      open([]);
-
-      await component.addBase64ImageFromClipboard();
-
-      expect(uiFileHelper.generateInternalPath).toHaveBeenCalledOnceWith(
-        'photo',
-        '.png',
-      );
-      expect(uiFileHelper.writeInternalFileFromBase64).toHaveBeenCalledOnceWith(
-        image,
-        'photo-1.png',
-      );
-      expect(component.data.attachments).toEqual(['stored/photo-1.png']);
-      // The form is not told about a photo from the clipboard.
-      expect(emitted).toEqual([]);
+      expect(shown()).toEqual(component.data().attachments);
+      expect(group().getAttribute('aria-label')).toBe('Photos, 3');
     });
 
-    it('stores any other image as a JPEG photo', async () => {
-      clipboardHolds('data:image/jpeg;base64,AAAA');
-      uiFileHelper.generateInternalPath.and.resolveTo('photo-1.jpg');
-      uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
-        path: 'stored/photo-1.jpg',
-      });
+    it('changes nothing when no photo was picked', async () => {
       open(['a.jpg']);
 
-      await component.addBase64ImageFromClipboard();
+      await pick([]);
 
-      expect(uiFileHelper.generateInternalPath).toHaveBeenCalledOnceWith(
-        'photo',
-        '.jpg',
-      );
-      expect(component.data.attachments).toEqual([
-        'a.jpg',
-        'stored/photo-1.jpg',
-      ]);
-    });
-
-    it('tells when the clipboard holds no image', async () => {
-      clipboardHolds('some text');
-      open([]);
-
-      await component.addBase64ImageFromClipboard();
-
-      expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
-        'NO_IMAGE_IN_CLIPBOARD',
-      );
-      expect(uiFileHelper.writeInternalFileFromBase64).not.toHaveBeenCalled();
-      expect(component.data.attachments).toEqual([]);
+      expect(component.data().attachments).toEqual(['a.jpg']);
+      expect(shown()).toEqual(component.data().attachments);
     });
   });
 });

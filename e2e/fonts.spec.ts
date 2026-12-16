@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
+import { chooseLanguage } from './support/settings';
 
 /**
  * Fonts Chromium actually rendered a piece of visible text with (DevTools
@@ -35,12 +36,11 @@ async function renderedFontsOfText(page: Page, text: string) {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
+  await openFromProfile(page, 'General');
 }
 
 test('English text is set in the bundled Inter font', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   const inter = await page.evaluate(async () => {
     await document.fonts.ready;
@@ -68,13 +68,9 @@ test('English text is set in the bundled Inter font', async ({ page }) => {
 });
 
 test('Japanese puts a Japanese system font first', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSettings(page);
-  // The select's label wrapper intercepts pointer clicks; keyboard opens it.
-  await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
-  await page.getByRole('radio', { name: 'Japanese' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await chooseLanguage(page, 'Japanese');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   const family = await page.evaluate(

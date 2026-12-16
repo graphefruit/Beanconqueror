@@ -26,6 +26,68 @@ describe('Settings', () => {
     expect(hydratedSettings.cloud_ai_prompt_appendix).toBe('');
   });
 
+  it('keeps the views of the brew and bean card of a backup, and stores none it was not given', () => {
+    const stored = {
+      ...JSON.parse(JSON.stringify(new Settings())),
+      card_view: { compact: ['rating'], order: ['tds'] },
+      bean_card_view: { detailed: ['cost'] },
+    } as Settings;
+    const settings = new Settings();
+
+    settings.initializeByObject(stored);
+
+    const saved = JSON.parse(JSON.stringify(settings));
+    expect(saved.card_view).toEqual({ compact: ['rating'], order: ['tds'] });
+    expect(saved.bean_card_view).toEqual({ detailed: ['cost'] });
+    expect(
+      Object.keys(JSON.parse(JSON.stringify(new Settings()))),
+    ).not.toContain('card_view');
+  });
+
+  it('loads stored settings that still hold the removed safety question switch', () => {
+    const stored = {
+      ...JSON.parse(JSON.stringify(new Settings())),
+      security_check_when_going_back: true,
+    } as Settings;
+    const settings = new Settings();
+
+    expect(() => settings.initializeByObject(stored)).not.toThrow();
+    expect(settings.wake_lock).toBeFalse();
+  });
+
+  describe('Bluetooth log', () => {
+    function stored(fields: Record<string, unknown>): Settings {
+      const saved = JSON.parse(JSON.stringify(new Settings())) as Record<
+        string,
+        unknown
+      >;
+      delete saved.bluetooth_log;
+      return { ...saved, ...fields } as unknown as Settings;
+    }
+
+    it('is off for a new installation', () => {
+      expect(new Settings().bluetooth_log).toBeFalse();
+    });
+
+    it('stays on for settings stored while a device log was on, also from a backup', () => {
+      const settings = new Settings();
+
+      settings.initializeByObject(stored({ temperature_log: true }));
+
+      expect(settings.bluetooth_log).toBeTrue();
+    });
+
+    it('stays off when it was switched off, whatever the device logs say', () => {
+      const settings = new Settings();
+
+      settings.initializeByObject(
+        stored({ scale_log: true, bluetooth_log: false }),
+      );
+
+      expect(settings.bluetooth_log).toBeFalse();
+    });
+  });
+
   for (const url of ['', undefined]) {
     it(`gives settings with the Visualizer address ${JSON.stringify(url)} the default server`, () => {
       const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
@@ -46,6 +108,68 @@ describe('Settings', () => {
     settings.initializeByObject(stored);
 
     expect(settings.visualizer_url).toBe('https://visualizer.example.com/');
+  });
+
+  describe('spoken brew values of settings saved before their switches', () => {
+    /** Settings as an older version saved them, with the given speech fields. */
+    function saved(speech: object): Settings {
+      const old = JSON.parse(JSON.stringify(new Settings()));
+      for (const field of [
+        'text_to_speech_weight',
+        'text_to_speech_whole_grams',
+        'text_to_speech_brew_time',
+        'text_to_speech_brew_time_interval',
+        'text_to_speech_brew_start_end',
+      ]) {
+        delete old[field];
+      }
+      const settings = new Settings();
+      settings.initializeByObject({ ...old, ...speech });
+      return settings;
+    }
+
+    const switches = (settings: Settings) => ({
+      weight: settings.text_to_speech_weight,
+      wholeGrams: settings.text_to_speech_whole_grams,
+      time: settings.text_to_speech_brew_time,
+      every: settings.text_to_speech_brew_time_interval,
+      startAndEnd: settings.text_to_speech_brew_start_end,
+      weightEveryMs: settings.text_to_speech_interval_rate,
+    });
+
+    it('say the weight, the time every 5 s, start and end as before', () => {
+      const settings = saved({
+        text_to_speech_active: true,
+        text_to_speech_interval_rate: 400,
+      });
+
+      expect(settings.text_to_speech_active).toBeTrue();
+      expect(switches(settings)).toEqual({
+        weight: true,
+        wholeGrams: false,
+        time: true,
+        every: 5,
+        startAndEnd: true,
+        weightEveryMs: 400,
+      });
+    });
+  });
+
+  describe('pitch of the voice', () => {
+    it('is normal for a new installation', () => {
+      expect(new Settings().text_to_speech_pitch).toBe(1);
+    });
+
+    it('keeps a stored pitch outside the range the voice takes', () => {
+      const settings = new Settings();
+
+      settings.initializeByObject({
+        ...JSON.parse(JSON.stringify(new Settings())),
+        text_to_speech_pitch: 3,
+      });
+
+      expect(settings.text_to_speech_pitch).toBe(3);
+    });
   });
 
   describe('user profile', () => {
@@ -172,5 +296,63 @@ describe('Settings', () => {
         expect(hydrated.user.mode_hint_pending).toBeFalse();
       });
     }
+  });
+
+  it('moves stored graph colours at a former default, keeps chosen ones', () => {
+    const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+    stored.graph_colors.weight.active.light = '#cdc2ac';
+    stored.graph_colors.pressure.active.light = '#ff00ff';
+    const settings = new Settings();
+
+    settings.initializeByObject(stored);
+
+    expect(settings.graph_colors.weight.active.light).toBe(
+      new Settings().graph_colors.weight.active.light,
+    );
+    expect(settings.graph_colors.pressure.active.light).toBe('#ff00ff');
+  });
+
+  describe('lag of the brew by weight webhook', () => {
+    it('starts a new installation at half a second', () => {
+      expect(new Settings().brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+    });
+
+    it('starts settings saved before the webhook at half a second', () => {
+      const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+      Reflect.deleteProperty(stored, 'brew_by_weight_webhook');
+      const settings = new Settings();
+
+      settings.initializeByObject(stored);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+    });
+
+    for (const lag of [0, 0.65]) {
+      it(`keeps a stored lag of ${lag} s`, () => {
+        const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+        stored.brew_by_weight_webhook.learnedLagTime = lag;
+        const settings = new Settings();
+
+        settings.initializeByObject(stored);
+
+        expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(lag);
+      });
+    }
+  });
+
+  describe('live view on start', () => {
+    it('opens the live view on start in a new installation', () => {
+      expect(new Settings().bluetooth_scale_maximize_on_start_timer).toBe(true);
+    });
+
+    it('keeps a stored choice to stay in the form', () => {
+      const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+      stored.bluetooth_scale_maximize_on_start_timer = false;
+      const settings = new Settings();
+
+      settings.initializeByObject(stored);
+
+      expect(settings.bluetooth_scale_maximize_on_start_timer).toBe(false);
+    });
   });
 });

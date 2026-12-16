@@ -1,0 +1,421 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import { dialogsClosed } from './support/beans';
+import { chooseInBrewSelect } from './support/brew-form';
+import {
+  BREW_MILLS,
+  brewCard,
+  brewCardHead,
+  brewCardHeart,
+  brewCardOf,
+  brewCards,
+  brewList,
+  brewSearch,
+  brewUuidOf,
+  createBrewListDataSet,
+  openBrewMenu,
+  sheetWithHeading,
+  shownBrews,
+  startWithBrews,
+  storedBrew,
+  type BrewName,
+} from './support/brew-list';
+import { currentMainNavItem, openTab } from './support/navigation';
+import { seedDatabase } from './support/seed';
+import { readStoredValue } from './support/stored-values';
+import { generateDataSet } from './support/synthetic-data';
+import { toast } from './support/toast';
+import { isUncovered, scrollToEnd } from './support/virtual-list';
+
+/**
+ * The brew list (V5 T1–T3): the current brews newest first, the archive as
+ * its last row, one card open at a time with its actions at its end, a
+ * heart of its own on every card, the sheet "More actions" of "…" and of a
+ * long press, and the search that suggests values as filters.
+ */
+
+// Tall enough that the list renders all brews of the data set.
+test.use({ viewport: { width: 390, height: 2000 } });
+
+const CURRENT: BrewName[] = [
+  'favourite',
+  'best',
+  'blend',
+  'sameTimeSecond',
+  'sameTimeFirst',
+];
+const ARCHIVED: BrewName[] = [
+  'archivedBean',
+  'archivedMill',
+  'archivedPreparation',
+];
+
+/** The line of the filters set: "1 filter, 3 of 8 brews". */
+function filterLine(page: Page, name: string): Locator {
+  return page.getByRole('button', { name, exact: true });
+}
+
+function archiveRow(page: Page): Locator {
+  return page.getByRole('button', { name: /^Archive, \d+ brews?$/ });
+}
+
+test('the current brews come newest first, the archive is the last row and a filter', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
+  await expect(
+    page.getByRole('button', { name: /^\d+ filters?, / }),
+  ).toHaveCount(0);
+
+  await archiveRow(page).click();
+  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
+  await expect(filterLine(page, '1 filter, 3 of 8 brews')).toBeVisible();
+  // An archived brew keeps its menu, without the fast repeat.
+  await openBrewMenu(page, 'archivedBean');
+  await expect(
+    page.getByRole('menuitem', { name: 'Repeat', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: 'Fast brew repeat', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialogsClosed(page);
+
+  await filterLine(page, 'Reset filters').click();
+  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
+});
+
+test('without the archive setting only the current brews are listed', async ({
+  page,
+}) => {
+  await startWithBrews(
+    page,
+    createBrewListDataSet({ show_archived_brews: false }),
+  );
+  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
+  await expect(archiveRow(page)).toHaveCount(0);
+});
+
+test('stored grinders of the same uuid and an archive mark that is no yes or no', async ({
+  page,
+}) => {
+  const data = createBrewListDataSet();
+  const electric = data.MILL.find((mill) => mill.name === BREW_MILLS.electric)!;
+  const [template] = data.BREWS;
+  const odd = 'brew-0000-4000-8000-list00000009';
+  await startWithBrews(page, {
+    ...data,
+    MILL: [
+      ...data.MILL,
+      // A later, archived copy of a current grinder: the first one counts.
+      { ...electric, finished: true },
+      // As an import may leave it.
+      {
+        ...electric,
+        name: 'Imported grinder',
+        finished: null,
+        config: { ...electric.config, uuid: 'mill-imported' },
+      },
+    ],
+    BREWS: [
+      ...data.BREWS,
+      {
+        ...template,
+        mill: 'mill-imported',
+        config: { ...template.config, uuid: odd },
+      },
+    ],
+  });
+  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
+  // The brew of the imported grinder is in neither list, but counts in the total.
+  await archiveRow(page).click();
+  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
+  await expect(filterLine(page, '1 filter, 3 of 9 brews')).toBeVisible();
+});
+
+test('brews and beans in the forms older versions stored them', async ({
+  page,
+}) => {
+  const data = createBrewListDataSet();
+  await startWithBrews(page, {
+    ...data,
+    // Long used installations keep the grind size as a number, empty texts as null.
+    BREWS: data.BREWS.map((brew, index) => ({
+      ...brew,
+      grind_size: index % 2 === 0 ? 37.5 : null,
+      note: null,
+    })),
+    BEANS: data.BEANS.map((bean, index) => ({
+      ...bean,
+      note: null,
+      aromatics: null,
+      url: null,
+      ean_article_number: null,
+      cupping_points: index % 2 === 0 ? 88 : '',
+    })),
+  });
+  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
+  await expect(
+    brewCard(page, 'favourite').getByText('37.5', { exact: true }),
+  ).toBeVisible();
+});
+
+for (const { width, textSize } of [
+  { width: 390, textSize: '100%' },
+  { width: 320, textSize: '100%' },
+  { width: 320, textSize: '200%' },
+]) {
+  test.describe(`at ${width} pt and ${textSize}`, () => {
+    test.use({ viewport: { width, height: 2000 }, textSize });
+
+    test('the heart has a tap of its own, away from the arrow of the card', async ({
+      page,
+    }) => {
+      await startWithBrews(page);
+      const card = brewCard(page, 'favourite');
+      const target = (await brewCardHeart(card).boundingBox())!;
+      const arrow = (await card.locator('.chevron').boundingBox())!;
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      // The gap between the two boxes, across or down (≥ 8 pt).
+      const apart = Math.max(
+        arrow.x - (target.x + target.width),
+        target.x - (arrow.x + arrow.width),
+        arrow.y - (target.y + target.height),
+        target.y - (arrow.y + arrow.height),
+      );
+      expect(apart).toBeGreaterThanOrEqual(8);
+      // The heart is not part of the button that opens the card.
+      await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'true');
+      expect(await isUncovered(brewCardHeart(card))).toBe(true);
+    });
+  });
+}
+
+test('the heart sets and takes the favourite, the card stays closed', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  const card = brewCard(page, 'blend');
+  await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'false');
+
+  await brewCardHeart(card).click();
+  await expect
+    .poll(async () => (await storedBrew(page, 'blend'))?.favourite)
+    .toBe(true);
+  await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'true');
+  await expect(brewCardHead(card)).toHaveAttribute('aria-expanded', 'false');
+  // Said as the toast shows it.
+  await expect(toast(page, 'Favourite added')).toBeVisible();
+
+  await brewCardHeart(card).click();
+  await expect
+    .poll(async () => (await storedBrew(page, 'blend'))?.favourite)
+    .toBe(false);
+});
+
+test('one card is open at a time, with Edit, Repeat and "…" at its end', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  const first = brewCard(page, 'favourite');
+  const second = brewCard(page, 'best');
+
+  await brewCardHead(first).click();
+  await expect(brewCardHead(first)).toHaveAttribute('aria-expanded', 'true');
+  const bar = first.getByRole('group', { name: /^Actions for / });
+  await expect(bar.getByRole('button')).toHaveText(['Edit', 'Repeat', '']);
+  await expect(
+    bar.getByRole('button', { name: /^More actions for / }),
+  ).toBeVisible();
+
+  await brewCardHead(second).click();
+  await expect(brewCardHead(second)).toHaveAttribute('aria-expanded', 'true');
+  await expect(brewCardHead(first)).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('"…" and a long press open the sheet of the brew, named with its date', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await openBrewMenu(page, 'blend');
+  const dialog = page.getByRole('dialog', { name: 'Gamma Blend' });
+  await expect(dialog).toBeVisible();
+  // The line below the title shows date and time; the dialog is described by it.
+  await expect(dialog).toHaveAccessibleDescription(/ · \d\d:\d\d$/);
+  const sheet = sheetWithHeading(page, 'Gamma Blend');
+  await expect(sheet.getByText(/^\d\d:\d\d$/)).toBeVisible();
+  await expect(sheet.getByRole('menuitem')).toHaveText([
+    'Details',
+    'Edit',
+    'Repeat',
+    'Fast brew repeat',
+    'Best brew',
+    'Rating',
+    'Cupping',
+    'Share as image',
+    'Delete',
+  ]);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialogsClosed(page);
+
+  const head = await brewCardHead(brewCard(page, 'best')).elementHandle();
+  await head!.dispatchEvent('touchstart');
+  await page.clock.runFor(600);
+  await head!.dispatchEvent('touchend');
+  await expect(
+    page.getByRole('dialog', { name: 'Äthiopien Natural' }),
+  ).toBeVisible();
+});
+
+test('the search suggests a bean as a filter and counts what it finds', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await brewSearch(page).fill('gam');
+
+  const suggestion = page
+    .getByRole('group', { name: 'Suggestions' })
+    .getByRole('button');
+  await expect(suggestion).toHaveCount(1);
+  await expect(suggestion).toHaveAccessibleName('Bean Type, Gamma Blend, 1');
+  await expect(page.getByText('1 of 8 brews', { exact: true })).toBeVisible();
+
+  await suggestion.click();
+  await expect(brewSearch(page)).toHaveValue('');
+  await expect.poll(() => shownBrews(page)).toEqual(['blend']);
+  await expect(filterLine(page, '1 filter, 1 of 8 brews')).toBeVisible();
+});
+
+/*
+ * Many brews: the list renders only the cards near the screen.
+ */
+
+async function showManyBrews(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedDatabase(
+    page,
+    generateDataSet({
+      brews: 40,
+      beans: 10,
+      archivedBeanShare: 0.5,
+      endDate: new Date('2026-11-01T18:00:00Z'),
+    }),
+  );
+  await page.goto('/');
+  await openTab(page, 'Brews');
+  await expect(brewCards(page).first()).toBeVisible();
+}
+
+function scrollTop(page: Page): Promise<number> {
+  return brewList(page).evaluate(
+    (element) =>
+      element.closest('ion-content')?.shadowRoot?.querySelector('.inner-scroll')
+        ?.scrollTop ?? -1,
+  );
+}
+
+test('the list stays with the brew after a card action and returns to the top for a search', async ({
+  page,
+}) => {
+  await showManyBrews(page);
+  const firstUuid = await brewUuidOf(brewCards(page).first());
+  await scrollToEnd(brewList(page));
+  const lastUuid = (await brewUuidOf(brewCards(page).last()))!;
+  const last = brewCardOf(page, lastUuid);
+  await expect(last).toBeInViewport();
+
+  await brewCardHeart(last).click();
+  await expect
+    .poll(async () => {
+      const brews = await readStoredValue<
+        { config: { uuid: string }; favourite: boolean }[]
+      >(page, 'BREWS');
+      return brews?.find((brew) => brew.config.uuid === lastUuid)?.favourite;
+    })
+    .toBe(true);
+
+  await expect(last).toBeInViewport();
+  await expect(brewCardOf(page, firstUuid)).toHaveCount(0);
+  await expect.poll(() => isUncovered(brewCardHeart(last))).toBe(true);
+
+  await brewSearch(page).fill('e');
+  await expect.poll(() => scrollTop(page)).toBe(0);
+  await expect(brewCards(page).first()).toBeInViewport();
+});
+
+test('a brew added on Home is on the screen when the list is shown again', async ({
+  page,
+}) => {
+  await showManyBrews(page);
+  await scrollToEnd(brewList(page));
+  const before = await readStoredValue<{ config: { uuid: string } }[]>(
+    page,
+    'BREWS',
+  );
+  const known = new Set(before?.map((brew) => brew.config.uuid));
+
+  await openTab(page, 'Home');
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'New brew' })
+    .filter({ visible: true })
+    .click();
+  // A new brew starts with the method used last; the V60 has an amount of water.
+  await chooseInBrewSelect(page, 'Preparation', 'V60');
+  await page.getByRole('textbox', { name: 'Dose (g)' }).fill('18');
+  await page.getByRole('textbox', { name: /^Amount of water/ }).fill('300');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(currentMainNavItem(page, 'Brews')).toBeVisible();
+
+  let added: string | undefined;
+  await expect
+    .poll(async () => {
+      const brews = await readStoredValue<{ config: { uuid: string } }[]>(
+        page,
+        'BREWS',
+      );
+      added = brews?.find((brew) => !known.has(brew.config.uuid))?.config.uuid;
+      return added;
+    })
+    .toBeDefined();
+  await expect(brewCardOf(page, added)).toBeInViewport();
+});
+
+/** The card that holds the focus, by its brew. */
+function focusedCard(page: Page): Promise<string | null | undefined> {
+  return page.evaluate(() =>
+    document.activeElement?.closest('app-brew-card')?.getAttribute('data-brew'),
+  );
+}
+
+async function deleteBrew(page: Page, uuid: string): Promise<void> {
+  const card = brewCardOf(page, uuid);
+  await brewCardHead(card).click();
+  await card.getByRole('button', { name: /^More actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Yes' })
+    .click();
+  await expect(card).toHaveCount(0);
+}
+
+test('a deleted brew passes the focus on to the brew at its place', async ({
+  page,
+}) => {
+  await showManyBrews(page);
+  const uuids = await brewCards(page).evaluateAll((rows) =>
+    rows.map((row) =>
+      row.querySelector('app-brew-card')?.getAttribute('data-brew'),
+    ),
+  );
+
+  await deleteBrew(page, uuids[1]!);
+  await expect.poll(() => focusedCard(page)).toBe(uuids[2]);
+});

@@ -63,17 +63,11 @@ ion-content {
 ion-icon {
   color: var(--beanconqueror-icon-color);
 }
-// A list with the floating add button over its end scrolls on past it (56px
-// is the size of Ionic's button), so the last entry can be read and opened.
-ag-virtual-scroll.clear-of-fab {
-  box-sizing: border-box;
-  padding-bottom: calc(56px + 2 * var(--bq-space-4));
-}
 // Icons on a coral fill take its label colour (5.22:1) rather than the global
-// icon colour (3.31:1 on coral light, 1.31:1 dark).
+// icon colour (3.31:1 on coral light, 3.78:1 dark).
 ion-button.button-solid.ion-color-accent ion-icon,
 ion-fab-button ion-icon {
-  color: var(--bq-text-on-accent);
+  color: var(--bq-action-primary-contrast);
 }
 .ion-page {
   padding-bottom: constant(safe-area-inset-bottom);
@@ -209,12 +203,12 @@ ion-label {
     white-space: normal;
   }
 }
-ion-modal {
+ion-modal:not(.bq-sheet) {
   --min-height: 100% !important;
 }
 // Sheets keep Ionic's own width (full width on phones), so tablets can show
 // them as a narrower panel.
-ion-modal:not(.modal-sheet) {
+ion-modal:not(.modal-sheet, .bq-sheet) {
   --min-width: 100% !important;
 }
 
@@ -223,9 +217,6 @@ ion-modal:not(.modal-sheet) {
 }
 .margin-top-5 {
   margin-top: 5px;
-}
-ion-list.no-label-margin ion-label {
-  margin: 0px !important;
 }
 
 pre {
@@ -249,18 +240,6 @@ ion-tab-button {
   position: absolute;
   top: 0;
   right: 10px;
-  background: rgba(255, 255, 255, 0.8);
-}
-.position-absolute-button-sort-left {
-  position: absolute;
-  top: 0px;
-  left: 0px;
-  background: rgba(255, 255, 255, 0.8);
-}
-.position-absolute-button-sort-right {
-  position: absolute;
-  top: 0;
-  left: 70px;
   background: rgba(255, 255, 255, 0.8);
 }
 // Choice dialogs draw their own radios and checkboxes; they follow ion-radio
@@ -304,8 +283,8 @@ ion-alert {
 
   ion-tab-bar {
     --border: 0px;
-    padding-bottom: 12px;
-    padding-bottom: constant(safe-area-inset-bottom);
+    box-shadow: var(--bq-shadow-bar);
+    padding-block-start: var(--bq-space-3);
     padding-bottom: env(safe-area-inset-bottom);
   }
 
@@ -364,7 +343,7 @@ ion-alert {
         line-height: var(--bq-leading-caption);
         text-overflow: inherit;
         overflow: inherit;
-        color: var(--ion-color-step-600, #666666);
+        color: var(--bq-text-secondary);
       }
     }
   }
@@ -412,6 +391,10 @@ ion-alert {
     box-shadow: none;
     -webkit-box-shadow: none;
     color: var(--ion-text-color);
+    // The options button reaches past the card edge. With Ionic's "hidden" the card is a scroll
+    // container, so focusing the button (Ionic gives focus back after a dialog) shifts the card
+    // sideways. "clip" cuts off the same way but never scrolls.
+    overflow: clip;
   }
 
   ion-item {
@@ -539,10 +522,6 @@ ion-alert {
     }
   }
 
-  .icon-black {
-    color: black;
-  }
-
   span.swiper-pagination-bullet.swiper-pagination-bullet-active {
     width: 15px;
     border-radius: 6px;
@@ -553,12 +532,19 @@ ion-alert {
   }
 
   @media (min-width: 768px) {
-    ion-content {
+    // Sheets keep the edges of a phone sheet; :where adds no weight.
+    ion-content:where(:not(ion-modal.bq-sheet *)) {
       --padding-start: 2.5%;
       --padding-end: 2.5%;
     }
 
-    ion-footer {
+    // The tabs and search of a list, in the header, line up with the list.
+    ion-header .list-head {
+      padding-left: 2.5%;
+      padding-right: 2.5%;
+    }
+
+    ion-footer:where(:not(ion-modal.bq-sheet *)) {
       padding-left: 2.5%;
       padding-right: 2.5%;
     }
@@ -569,16 +555,15 @@ ion-alert {
     &.bq-tablet {
       // Screens and full-screen modals keep their bars full width and
       // put content and footer actions in a centred column, so lines, cards and
-      // forms stay readable. Barista mode and the live brew chart are made for
-      // wide screens and keep the full width. The menu is no page and keeps the
-      // rule above.
+      // forms stay readable. Barista mode, the live brew chart and sheets keep
+      // their own width and edges. The menu is no page (rule above).
       .ion-page:not(
         app-baristamode,
         app-barista,
         app-baristamode-brews,
         app-baristamode-statistics,
         brew-flow
-      ) {
+      ):where(:not(ion-modal.bq-sheet *)) {
         // Resolved where it is used: the percentage is the page width.
         --bq-content-inset: max(
           var(--bq-content-gutter),
@@ -590,7 +575,8 @@ ion-alert {
           --padding-end: var(--bq-content-inset);
         }
 
-        > ion-footer {
+        > ion-footer,
+        > ion-header .list-head {
           padding-left: var(--bq-content-inset);
           padding-right: var(--bq-content-inset);
         }
@@ -664,7 +650,19 @@ ion-alert {
     font-weight: bold;
     letter-spacing: 0.03em;
 
-    --height: 75px;
+    --min-height: 75px;
+  }
+  // With large text the buttons go below the message instead of squeezing it
+  // to a few letters.
+  ion-toast::part(container) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  ion-toast::part(content) {
+    min-width: min(100%, 6em);
+  }
+  ion-toast::part(button) {
+    text-transform: none;
   }
   ion-toast::part(button cancel) {
     color: var(--bq-toast-text);
@@ -698,7 +696,7 @@ ion-alert {
     }
   }
 
-  .star-half {
+  .bean-display .star-half {
     -webkit-mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-half.svg') !important;
     mask-image: url('../assets/custom-ion-icons/beanconqueror-bean-rating-half.svg') !important;
     background-color: var(--beanconqueror-icon-star-full-color) !important;
@@ -725,7 +723,6 @@ ion-alert {
     .star-full {
       -webkit-mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-full.svg') !important;
       mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-full.svg') !important;
-      margin-left: -3px;
     }
 
     .star-empty {
@@ -733,6 +730,14 @@ ion-alert {
       mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-empty.svg') !important;
     }
 
+    // The star icon is 15.317px wide: the half on the side of the full stars is full.
+    .star-half {
+      mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-full.svg');
+      background-image: linear-gradient(90deg, var(--beanconqueror-icon-star-full-color) 7.66px, var(--beanconqueror-icon-star-empty-color) 7.66px);
+    }
+    .star-half:dir(rtl) {
+      background-image: linear-gradient(90deg, var(--beanconqueror-icon-star-empty-color) 7.66px, var(--beanconqueror-icon-star-full-color) 7.66px);
+    }
     /** Fix for iphone 5 - beans would be to near **/
     .star-half,
     .star-full,
@@ -750,17 +755,10 @@ ion-alert {
     .star-half,
     .star-full,
     .star-empty {
-      margin-right: 5px;
+      margin-right: -2px;
       width: 20px !important;
       height: 18px !important;
       background-size: contain !important;
-    }
-
-    /** Fix for iphone 5 - beans would be to near **/
-    .star-half,
-    .star-full,
-    .star-empty {
-      margin-right: -2px;
     }
   }
 
@@ -892,27 +890,8 @@ ion-alert {
   ion-checkbox.ion-touched.ion-invalid {
     --border-color: var(--bq-control-error);
   }
-  .disablePointerEvents {
-    pointer-events: none;
-  }
 }
 
-ion-segment.tabs {
-  display: flex;
-  flex-direction: row;
-  flex-grow: 1;
-
-  padding-top: 0px;
-
-  ion-segment-button {
-    width: 100%;
-
-    // Full label colour: faded, the count misses AA on the segment track.
-    .value {
-      font-size: var(--bq-type-caption);
-    }
-  }
-}
 .select-max-width {
   max-width: 100%;
   width: 100%;
@@ -928,10 +907,6 @@ ion-segment.tabs {
     max-width: 100%;
     width: 90%;
   }
-}
-
-.js-plotly-plot .plotly .main-svg {
-  shape-rendering: optimizeSpeed;
 }
 
 swiper-container {
@@ -1159,6 +1134,16 @@ ion-chip.trace-chip.trace-active {
   }
 }
 
+// A graph that opens its large view: a plain button around the picture.
+.graph-preview-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
 .no-overflow-ellipsis {
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1189,9 +1174,6 @@ Somehow i've found out that ionic is rendering this media-tags and setting box-s
   }
 }
 
-.svg-container > svg:first-child {
-  background: var(--ion-color-graph-background) !important;
-}
 // Alerts are scoped, not shadow, so their parts are styled by class; :root
 // outweighs Ionic's scoped rules without !important.
 :root ion-alert {
@@ -1213,7 +1195,7 @@ Somehow i've found out that ionic is rendering this media-tags and setting box-s
   }
 
   // The technical cause of an error, set apart below the message
-  // (UIAlert.showMessageWithDetails).
+  // (UIAlert.showMessageWithDetails), or a list (showMessageWithList).
   .alert-details {
     margin-top: 12px;
     padding-top: 8px;
@@ -1221,8 +1203,13 @@ Somehow i've found out that ionic is rendering this media-tags and setting box-s
     font-size: 0.875em;
     overflow-wrap: anywhere;
 
-    p {
+    p,
+    ul {
       margin: 0;
+    }
+
+    ul {
+      padding-inline-start: 1.25em;
     }
   }
 
@@ -1286,7 +1273,8 @@ $bq-focus-double-ring:
   ion-input.has-focus,
   ion-textarea.has-focus,
   ion-chip:focus-visible,
-  ion-icon[role='button']:focus-visible {
+  ion-icon[role='button']:focus-visible,
+  .graph-preview-button:focus-visible {
     @include bq-focus-outline;
   }
 
@@ -1307,9 +1295,11 @@ $bq-focus-double-ring:
   }
 
   // A screen title takes focus after navigation so screen readers read it;
-  // it cannot be operated and gets no ring.
+  // it cannot be operated and gets no ring. Nor do the texts of an alert
+  // (OverlayStackA11yService).
   [role='heading'][tabindex='-1']:focus,
-  h1[tabindex='-1']:focus {
+  h1[tabindex='-1']:focus,
+  ion-alert :is(.alert-title, .alert-sub-title, .alert-message):focus {
     outline: none;
   }
 

@@ -21,7 +21,7 @@ import 'moment/locale/el';
 import 'moment/locale/cs';
 import 'moment/locale/ja';
 
-import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
+import { DomSanitizer } from '@angular/platform-browser';
 
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AppLauncher } from '@capacitor/app-launcher';
@@ -120,16 +120,6 @@ export class UIHelper {
     } catch (error) {
       this.uiToast.showInfoToastBottom('COPIED_TO_CLIPBOARD_UNSUCCESSFULLY');
     }
-  }
-  public generateShortUUID(): string {
-    return 'xxxxxx'.replace(/[xy]/g, (c) => {
-      const r =
-          ((crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) *
-            16) |
-          0,
-        v = c === 'x' ? r : (r & 0x3) | 0x8;
-      return v.toString(16);
-    });
   }
 
   public showAlert(_message, _title?: string) {
@@ -285,27 +275,12 @@ export class UIHelper {
     return promise;
   }
 
+  // Both reject where the screen cannot be kept on, e.g. in a browser before the first tap.
   public deviceKeepAwake() {
-    try {
-      KeepAwake.keepAwake();
-    } catch (ex) {}
+    KeepAwake.keepAwake().catch(() => undefined);
   }
   public deviceAllowSleepAgain() {
-    try {
-      KeepAwake.allowSleep();
-    } catch (ex) {}
-  }
-
-  public convertToNumber(event: any): number {
-    let eventInput: any = event;
-    if (eventInput === '') {
-      return eventInput;
-    }
-    if (eventInput.indexOf(',')) {
-      eventInput = eventInput.replace(/,/g, '.');
-    }
-
-    return parseFloat(eventInput);
+    KeepAwake.allowSleep().catch(() => undefined);
   }
 
   public openExternalWebpage(_url: string) {

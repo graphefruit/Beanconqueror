@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import {
   IonContent,
@@ -14,8 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-roasting-section',
   templateUrl: './roasting-section.page.html',
-  styleUrls: ['./roasting-section.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonContent,
@@ -26,10 +25,6 @@ import { TranslatePipe } from '@ngx-translate/core';
     IonLabel,
   ],
 })
-export class RoastingSectionPage implements OnInit {
-  constructor() {}
-
-  public ngOnInit() {}
-}
+export class RoastingSectionPage {}
 
 export default RoastingSectionPage;

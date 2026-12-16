@@ -1,12 +1,21 @@
 apply plugin: 'com.android.application'
 
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def cordovaAndroidVersion = rootProject.ext.cordovaAndroidVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
+
 android {
     namespace = "com.beanconqueror"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.beanconqueror.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
         versionCode 80802
         versionName "8.8.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -18,8 +27,8 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         // Only for the device measurements (DEVELOPING.md, "Device tests"; `./gradlew assembleMeasure`):
@@ -27,7 +36,7 @@ android {
         // on through its own copy of capacitor.config.json (see below). Never published.
         measure {
             initWith release
-            signingConfig signingConfigs.debug
+            signingConfig = signingConfigs.debug
             matchingFallbacks = ['release']
         }
     }
@@ -64,15 +73,11 @@ androidComponents {
     }
 }
 
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
-}
-
 dependencies {
     // Custom dependencies for custom native code
     implementation "androidx.documentfile:documentfile:1.1.0"
+    implementation "com.google.mlkit:genai-prompt:1.0.0-beta5"
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
 
     // Default config from Capacitor
     implementation fileTree(include: ['*.jar'], dir: 'libs')
@@ -80,10 +85,11 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Only to call org.apache.cordova.LOG; the plugins module ships it at runtime.
+    compileOnly "org.apache.cordova:framework:$cordovaAndroidVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

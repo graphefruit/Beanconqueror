@@ -4,7 +4,6 @@ import {
   Component,
   inject,
   ViewChild,
-  ViewEncapsulation,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 
@@ -23,7 +22,6 @@ import { Device } from '@capacitor/device';
 import { Keyboard } from '@capacitor/keyboard';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
-import { TranslateService } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
 import { filter } from 'rxjs/operators';
@@ -32,6 +30,7 @@ import { register } from 'swiper/element/bundle';
 import { Bean } from '../classes/bean/bean';
 import { BrewInstanceHelper } from '../classes/brew/brew';
 import {
+  BluetoothTypes,
   Logger,
   PressureType,
   RefractometerType,
@@ -42,65 +41,94 @@ import {
 import { Mill } from '../classes/mill/mill';
 import { Preparation } from '../classes/preparation/preparation';
 import { Settings } from '../classes/settings/settings';
+import { storedOrReported } from '../classes/storedOrReported';
 import { Water } from '../classes/water/water';
-import CustomDimensionsTracking from '../data/tracking/customDimensions/customDimensionsTracking';
 import SettingsTracking from '../data/tracking/settingsTracking';
 import STARTUP_TRACKING from '../data/tracking/startupTracking';
 import TrackContentImpression from '../data/tracking/trackContentImpression/trackContentImpression';
 import { STARTUP_VIEW_ENUM } from '../enums/settings/startupView';
 import { environment } from '../environments/environment';
 import { beanconquerorIcons } from '../generated/icon-registry';
+import { KnownDeviceKind } from '../interfaces/settings/iKnownBluetoothDevice';
+import { QuickAction } from '../native/quick-action-plugin';
 import { AnalyticsPopoverComponent } from '../popover/analytics-popover/analytics-popover.component';
-import { MeticulousHelpPopoverComponent } from '../popover/meticulous-help-popover/meticulous-help-popover.component';
 import { PleaseActivateAnalyticsPopoverComponent } from '../popover/please-activate-analytics-popover/please-activate-analytics-popover.component';
 import { WelcomePopoverComponent } from '../popover/welcome-popover/welcome-popover.component';
 import { ChartTextAlternative } from '../services/a11y/chart-text-alternative.service';
 import { IonicLabelsService } from '../services/a11y/ionic-labels.service';
 import { OverlayStackA11yService } from '../services/a11y/overlay-stack-a11y.service';
 import { PageFocusService } from '../services/a11y/page-focus.service';
+import { ReducedMotion } from '../services/a11y/reduced-motion.service';
 import { AndroidPlatformService } from '../services/androidPlatform/android-platform.service';
 import { AttachmentManifestService } from '../services/attachmentManifest/attachment-manifest.service';
 import { BrewReferencesService } from '../services/brewReferences/brew-references.service';
 import { CoffeeBluetoothDevicesService } from '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { DataUpdateSignal } from '../services/dataUpdates/data-update-rules';
 import { DeletionJournalService } from '../services/deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../services/deviceIdentity/device-identity.service';
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
+import { HapticService } from '../services/hapticService/haptic.service';
+import { StartLanguageService } from '../services/i18n/start-language.service';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
 import { IosPlatformService } from '../services/iosPlatform/ios-platform.service';
+import {
+  isQuickActionType,
+  QuickActionService,
+} from '../services/quickAction/quick-action.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { OverlayBackdrop } from '../services/theme/overlay-backdrop.service';
 import { ThemeService } from '../services/theme/theme.service';
 import { UIAlert } from '../services/uiAlert';
 import { UIAnalytics } from '../services/uiAnalytics';
 import { UIBaristamodeBrewStorage } from '../services/uiBaristamodeBrewStorage';
-import { UIBeanHelper } from '../services/uiBeanHelper';
 import { UIBeanStorage } from '../services/uiBeanStorage';
 import { UIBrewHelper } from '../services/uiBrewHelper';
 import { UIBrewStorage } from '../services/uiBrewStorage';
 import { UIExportImportHelper } from '../services/uiExportImportHelper';
+import { UIFileHelper } from '../services/uiFileHelper';
 import { UIGraphStorage } from '../services/uiGraphStorage.service';
 import { UIGreenBeanStorage } from '../services/uiGreenBeanStorage';
 import { UIHelper } from '../services/uiHelper';
 import { UILog } from '../services/uiLog';
-import { UIMillHelper } from '../services/uiMillHelper';
 import { UIMillStorage } from '../services/uiMillStorage';
-import { UIPreparationHelper } from '../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../services/uiSettingsStorage';
 import { UIStorage } from '../services/uiStorage';
 import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
+import { UIVesselStorage } from '../services/uiVesselStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
+import {
+  StartupTarget,
+  startupTarget,
+} from '../stores/baristamode/barista-rules';
 import { DeleteCommands } from '../stores/delete-commands';
+import { DeviceState } from '../stores/devices/device-state';
+import {
+  ConnectedDevice,
+  recordConnected,
+} from '../stores/settings/known-device-rules';
+import {
+  differentRoles,
+  readSetups,
+  scaleOnStart,
+  scaleTypeOf,
+  setupValues,
+} from '../stores/settings/scale-role-rules';
+import { SettingsStore } from '../stores/settings/settings.store';
+import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
 declare var window;
 
 register();
 
+/** After this a start view that is still loading counts as failed. */
+const STARTUP_VIEW_TIMEOUT_MS = 15000;
+
 @Component({
   selector: 'app-root',
   templateUrl: 'app.component.html',
-  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonApp, IonRouterOutlet],
 })
@@ -118,9 +146,10 @@ export class AppComponent implements AfterViewInit {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAlert = inject(UIAlert);
-  private _translate = inject(TranslateService);
+  private readonly startLanguage = inject(StartLanguageService);
   private readonly documentLanguage = inject(DocumentLanguageService);
   private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly overlayBackdrop = inject(OverlayBackdrop);
   private readonly overlayStackA11y = inject(OverlayStackA11yService);
   private readonly ionicLabels = inject(IonicLabelsService);
   private readonly chartTextAlternative = inject(ChartTextAlternative);
@@ -134,11 +163,11 @@ export class AppComponent implements AfterViewInit {
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly intentHandlerService = inject(IntentHandlerService);
   private readonly uiWaterStorage = inject(UIWaterStorage);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiMillHelper = inject(UIMillHelper);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
+  private readonly quickActions = inject(QuickActionService);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
+  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiGraphStorage = inject(UIGraphStorage);
   private readonly uiStorage = inject(UIStorage);
   private readonly deviceIdentity = inject(DeviceIdentityService);
@@ -148,6 +177,12 @@ export class AppComponent implements AfterViewInit {
   private readonly iosPlatformService = inject(IosPlatformService);
   private readonly themeService = inject(ThemeService);
   private readonly deleteCommands = inject(DeleteCommands);
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly deviceState = inject(DeviceState);
+  // Created at start so the first page change already heeds "reduce motion".
+  private readonly reducedMotion = inject(ReducedMotion);
+  // Created at start so Ionic's own haptics follow the app's setting.
+  private readonly haptics = inject(HapticService);
 
   @ViewChild(IonRouterOutlet, { static: false })
   public routerOutlet: IonRouterOutlet;
@@ -155,6 +190,7 @@ export class AppComponent implements AfterViewInit {
   constructor() {
     this.documentLanguage.start();
     this.tabletLayout.start();
+    this.overlayBackdrop.start();
     this.overlayStackA11y.start();
     this.ionicLabels.start();
     this.chartTextAlternative.start();
@@ -164,15 +200,8 @@ export class AppComponent implements AfterViewInit {
       // Touch DB Factory to make sure, it is properly initialized even on iOS 14.6
       const _db = window.indexedDB;
     } catch (ex) {}
-    try {
-      // Touch DB Factory to make sure, it is properly initialized even on iOS 14.6
-      const _db = window.sqlitePlugin;
-    } catch (ex) {}
 
-    if (this.platform.is('capacitor')) {
-      // Just support deeplinks on devices.
-      this.intentHandlerService.attachOnHandleOpenUrl();
-    }
+    this.intentHandlerService.attachOnHandleOpenUrl();
 
     // We do want to add all the paths to the custom icons though
     this.addAllCustomIcons();
@@ -196,18 +225,11 @@ export class AppComponent implements AfterViewInit {
 
   public ngAfterViewInit(): void {
     this.uiLog.log('Platform ready, init app');
+    // Not awaited: the start does not wait for the earlier log to be read.
+    void this.uiLog.startFileLog();
 
     Chart.register(...registerables);
     this.__appReady();
-  }
-
-  public isAndroid() {
-    try {
-      const isAndroid: boolean = this.platform.is('android');
-      return isAndroid;
-    } catch (ex) {
-      return false;
-    }
   }
 
   private __appReady(): void {
@@ -296,35 +318,16 @@ export class AppComponent implements AfterViewInit {
       Logger.disableLog();
 
       if (this.platform.is('ios')) {
-        this.uiLog.log(`iOS Device - attach to home icon pressed`);
-        // Thanks to the solution here: https://forum.ionicframework.com/t/how-to-implement-quick-actions-home-screen-for-ionic-capacitor-app/235690/2
-        window.handleQuickAction = (type: any) => {
-          this.uiHelper.isBeanconqurorAppReady().then(async () => {
-            const payloadType = type;
-            try {
-              this.uiAnalytics.trackEvent(
-                STARTUP_TRACKING.TITLE,
-                STARTUP_TRACKING.ACTIONS.FORCE_TOUCH.CATEGORY,
-                payloadType.toUpperCase(),
-              );
-              this.uiLog.log(`iOS Device - Home icon was pressed`);
-            } catch (ex) {}
-            if (payloadType === 'Brew') {
-              await this.__trackNewBrew();
-            } else if (!this.uiBrewHelper.canOpenBrewFormIfNotShowMessage()) {
-              // A new form and the change of tab would cover the open brew.
-            } else if (payloadType === 'Bean') {
-              await this.__trackNewBean();
-            } else if (payloadType === 'Preparation') {
-              await this.__trackNewPreparation();
-            } else if (payloadType === 'Mill') {
-              await this.__trackNewMill();
-            }
-          });
-        };
+        // A quick action that started the app is kept natively until this listener exists.
+        void QuickAction.addListener('quickAction', ({ type }) => {
+          void this.handleQuickAction(type);
+        });
       }
 
       if (this.platform.is('capacitor')) {
+        // Not awaited, it never rejects. Only the own folder: the cache also
+        // holds the folders of imports and exports.
+        void this.uiFileHelper.clearShareDirectory();
         try {
           await this.uiExportImportHelper.checkBackup();
         } catch (ex) {}
@@ -343,6 +346,7 @@ export class AppComponent implements AfterViewInit {
         await this.uiGreenBeanStorage.initializeStorage();
         await this.uiRoastingMachineStorage.initializeStorage();
         await this.uiWaterStorage.initializeStorage();
+        await this.uiVesselStorage.initializeStorage();
         await this.uiGraphStorage.initializeStorage();
         await this.uiBaristamodeBrewStorage.initializeStorage();
 
@@ -361,6 +365,7 @@ export class AppComponent implements AfterViewInit {
         const roastingMachineStorageCallback =
           this.uiRoastingMachineStorage.storageReady();
         const waterStorageCallback = this.uiWaterStorage.storageReady();
+        const vesselStorageCallback = this.uiVesselStorage.storageReady();
         const graphStorageCallback = this.uiGraphStorage.storageReady();
         const baristamodeBrewStorageCallback =
           this.uiBaristamodeBrewStorage.storageReady();
@@ -375,25 +380,11 @@ export class AppComponent implements AfterViewInit {
           greenBeanStorageCallback,
           roastingMachineStorageCallback,
           waterStorageCallback,
+          vesselStorageCallback,
           graphStorageCallback,
           baristamodeBrewStorageCallback,
         ]).then(
-          async () => {
-            this.uiLog.log('App finished loading');
-            this.uiExportImportHelper.allCollectionsRead();
-            await this.__checkUpdate();
-            this.brewReferences.logMissingReferences();
-            // After the data updates, which can still change uuids.
-            await this.deleteCommands.finishInterrupted();
-            await this.__initApp();
-            this.uiHelper.setAppReady(1);
-            try {
-              // Not awaited: builds in the background after the app is ready.
-              void this.attachmentManifest.start();
-            } catch {
-              this.uiLog.info('Attachment manifest could not be started');
-            }
-          },
+          () => this.__finishStart(),
           async () => {
             await this.uiAlert.showAppShetItSelfMessage();
             this.uiLog.error('App finished loading, but errors occured');
@@ -404,6 +395,42 @@ export class AppComponent implements AfterViewInit {
         this.uiLog.error('App finished loading, but errors occured');
       }
     });
+  }
+
+  /**
+   * The start once every collection is read. A step that fails is reported,
+   * and the app still gets ready: every route waits for that (app.routes.ts),
+   * so the screen would stay white.
+   */
+  private async __finishStart(): Promise<void> {
+    let failed = false;
+    try {
+      this.uiLog.log('App finished loading');
+      this.uiExportImportHelper.allCollectionsRead();
+      // The data updates can show a message, which is then in the
+      // language of the app.
+      await this.startLanguage.useDeviceLanguage();
+      const dataUpdate = await this.__checkUpdate();
+      this.brewReferences.logMissingReferences();
+      // After the data updates, which can still change uuids.
+      await this.deleteCommands.finishInterrupted();
+      await this.__initApp(dataUpdate);
+    } catch (ex) {
+      failed = true;
+      this.uiLog.error('App could not finish starting', ex);
+    } finally {
+      this.uiHelper.setAppReady(1);
+    }
+    void this.__checkStartupView();
+    try {
+      // Not awaited: builds in the background after the app is ready.
+      void this.attachmentManifest.start();
+    } catch {
+      this.uiLog.info('Attachment manifest could not be started');
+    }
+    if (failed) {
+      await this.uiAlert.showAppShetItSelfMessage();
+    }
   }
 
   /**
@@ -435,137 +462,15 @@ export class AppComponent implements AfterViewInit {
       .join(' - ');
   }
 
-  private async __checkUpdate() {
+  private async __checkUpdate(): Promise<DataUpdateSignal | undefined> {
     try {
-      await this.uiUpdate.checkUpdate();
-    } catch (ex) {}
+      return await this.uiUpdate.checkUpdate();
+    } catch {
+      return undefined;
+    }
   }
 
-  public showRoastingSection() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    return settings.show_roasting_section;
-  }
-
-  public showWaterSection() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    return settings.show_water_section;
-  }
-
-  public showGraphSection() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    return settings.show_graph_section;
-  }
-
-  private async __setDeviceLanguage(): Promise<any> {
-    return new Promise(async (resolve, _reject) => {
-      const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (this.platform.is('capacitor')) {
-        try {
-          this.uiLog.info('Its a mobile device, try to set language now');
-
-          if (
-            settings.language === null ||
-            settings.language === undefined ||
-            settings.language === ''
-          ) {
-            try {
-              // Run other functions after getting device default lang
-              const normalizedSystemLanguage = navigator.language
-                .toLowerCase()
-                .replace('_', '-');
-              this.uiLog.log(
-                `Found system language: ${normalizedSystemLanguage}`,
-              );
-              const systemLanguage = normalizedSystemLanguage.split('-')[0];
-
-              let settingLanguage: string;
-              if (
-                normalizedSystemLanguage.startsWith('zh-tw') ||
-                normalizedSystemLanguage.includes('-hant')
-              ) {
-                settingLanguage = 'zh_TW';
-              } else if (systemLanguage === 'de') {
-                settingLanguage = 'de';
-              } else if (systemLanguage === 'es') {
-                settingLanguage = 'es';
-              } else if (systemLanguage === 'tr') {
-                settingLanguage = 'tr';
-              } else if (systemLanguage === 'zh') {
-                settingLanguage = 'zh';
-              } else if (systemLanguage === 'fr') {
-                settingLanguage = 'fr';
-              } else if (systemLanguage === 'id') {
-                settingLanguage = 'id';
-              } else if (systemLanguage === 'nl') {
-                settingLanguage = 'nl';
-              } else if (systemLanguage === 'no') {
-                settingLanguage = 'no';
-              } else if (systemLanguage === 'pt') {
-                settingLanguage = 'pt';
-              } else if (systemLanguage === 'el') {
-                settingLanguage = 'el';
-              } else if (systemLanguage === 'cs') {
-                settingLanguage = 'cs';
-              } else if (systemLanguage === 'ja') {
-                settingLanguage = 'ja';
-              } else {
-                settingLanguage = 'en';
-              }
-              this.uiLog.log(`Setting language: ${settingLanguage}`);
-              settings.language = settingLanguage;
-              await this.uiSettingsStorage.saveSettings(settings);
-              await this._translate.use(settingLanguage).toPromise();
-              this.uiHelper.setMomentLocale(settingLanguage);
-              resolve(undefined);
-            } catch (ex) {
-              this.uiLog.error('Exception occured when setting language', ex);
-              await this._translate.use('en').toPromise();
-              moment.locale('en');
-              resolve(undefined);
-            }
-          } else {
-            this.uiLog.info('Language settings already existing, set language');
-            const settingLanguage: string = settings.language;
-            this.uiLog.log(`Setting language: ${settingLanguage}`);
-            await this._translate.use(settingLanguage).toPromise();
-            this.uiHelper.setMomentLocale(settingLanguage);
-            resolve(undefined);
-          }
-        } catch (ex) {
-          this.uiLog.error('Exception occured when setting language', ex);
-          settings.language = 'en';
-          await this.uiSettingsStorage.saveSettings(settings);
-          await this._translate.use('en').toPromise();
-          moment.locale('en');
-          resolve(undefined);
-        }
-      } else {
-        this.uiLog.info(
-          'Cant set language for device, because no cordova device',
-        );
-        if (
-          settings.language !== null &&
-          settings.language !== undefined &&
-          settings.language !== ''
-        ) {
-          this.uiLog.info(`Set language from settings: ${settings.language}`);
-          await this._translate.use(settings.language).toPromise();
-          this.uiHelper.setMomentLocale(settings.language);
-          resolve(undefined);
-        } else {
-          this.uiLog.info(
-            `Set default language from settings, because no settings set: en `,
-          );
-          settings.language = 'en';
-          await this.uiSettingsStorage.saveSettings(settings);
-          await this._translate.use('en').toPromise();
-          this.uiHelper.setMomentLocale(settings.language);
-          resolve(undefined);
-        }
-      }
-    });
-  }
-
+  /** Opens the chosen start view, Home with a message if it does not open. */
   private async __checkStartupView() {
     const settings: Settings = this.uiSettingsStorage.getSettings();
     if (settings.startup_view !== STARTUP_VIEW_ENUM.HOME_PAGE) {
@@ -575,27 +480,61 @@ export class AppComponent implements AfterViewInit {
         settings.startup_view,
       );
     }
-    switch (settings.startup_view) {
-      case STARTUP_VIEW_ENUM.HOME_PAGE:
-        this.router.navigate(['/home/dashboard'], { replaceUrl: true });
-        break;
-      case STARTUP_VIEW_ENUM.BREW_PAGE:
-        this.router.navigate(['/home/brews'], { replaceUrl: true });
-        break;
-      case STARTUP_VIEW_ENUM.ADD_BREW:
-        await this.__trackNewBrew();
-        this.router.navigate(['/home/brews'], { replaceUrl: true });
-        break;
-      case STARTUP_VIEW_ENUM.BEANS_PAGE:
-        this.router.navigate(['/home/beans'], { replaceUrl: true });
-        break;
+    const target = startupTarget(
+      settings.startup_view,
+      this.uiPreparationStorage.getAllEntries(),
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLate = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), STARTUP_VIEW_TIMEOUT_MS);
+    });
+    let opened: boolean;
+    try {
+      opened = await Promise.race([
+        // false means a later navigation took over, which is not a failure.
+        this.router
+          .navigate(this.__startupPath(target), { replaceUrl: true })
+          .then(() => true),
+        tooLate,
+      ]);
+    } catch (ex) {
+      this.uiLog.error(`Start view could not be opened: ${ex}`);
+      opened = false;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!opened) {
+      this.uiLog.error('Start view did not open, Home is shown instead');
+      await this.router.navigate(['/home/dashboard'], { replaceUrl: true });
+      void this.uiAlert.showMessage(
+        'STARTUP_VIEW_NOT_OPENED',
+        undefined,
+        undefined,
+        true,
+      );
+      return;
+    }
+    if (target.view === STARTUP_VIEW_ENUM.ADD_BREW) {
+      await this.__trackNewBrew();
     }
   }
 
-  private async __initApp() {
-    this.__registerBack();
+  private __startupPath(target: StartupTarget): string[] {
+    switch (target.view) {
+      case STARTUP_VIEW_ENUM.SANREMO_YOU:
+        return preparationMachineLink(target.preparation);
+      case STARTUP_VIEW_ENUM.BREW_PAGE:
+      case STARTUP_VIEW_ENUM.ADD_BREW:
+        return ['/home/brews'];
+      case STARTUP_VIEW_ENUM.BEANS_PAGE:
+        return ['/home/beans'];
+      default:
+        return ['/home/dashboard'];
+    }
+  }
 
-    await this.__setDeviceLanguage();
+  private async __initApp(_dataUpdate: DataUpdateSignal | undefined) {
+    this.__registerBack();
 
     await this.uiAnalytics.initializeTracking();
     await this.themeService.initialize();
@@ -603,13 +542,54 @@ export class AppComponent implements AfterViewInit {
     await this.__checkAnalyticsInformationPage();
     await this.uiUpdate.checkUpdateScreen();
 
-    await this.__checkMeticulousHelpPage();
-
     await this.__checkPleaseActivateAnalyticsPage();
 
     // #281 - Connect smartscale before checking the startup view
-    setTimeout(async () => {
+    this.deviceState.setStartConnectionRunning(true);
+    setTimeout(() => {
       // Just connect after 5 seconds, to get some time, and maybe handle all the connection errors
+      void this.__connectSavedDevicesAtStart();
+    }, 3000);
+
+    const settings = this.uiSettingsStorage.getSettings();
+
+    this.uiAnalytics.trackEvent(
+      SettingsTracking.TITLE,
+      SettingsTracking.ACTIONS.USED_LANGUAGE,
+      settings.language,
+    );
+    if (_dataUpdate !== undefined) {
+      this.uiAnalytics.trackEvent(
+        STARTUP_TRACKING.TITLE,
+        STARTUP_TRACKING.ACTIONS.DATA_UPDATE.CATEGORY,
+        _dataUpdate,
+      );
+    }
+    if (settings.bluetooth_log) {
+      Logger.enableLog();
+    } else {
+      Logger.disableLog();
+    }
+
+    //this.__instanceAppRating();
+    this.__attachOnDevicePause();
+    this.__attachOnDeviceResume();
+
+    BrewInstanceHelper.forgetOnChange({
+      beans: this.uiBeanStorage,
+      mills: this.uiMillStorage,
+      preparations: this.uiPreparationStorage,
+      waters: this.uiWaterStorage,
+      vessels: this.uiVesselStorage,
+    });
+
+    await this.initialDataTrackings();
+  }
+
+  /** The start connection: a scan for the saved devices first, then their connections. */
+  private async __connectSavedDevicesAtStart() {
+    this.deviceState.setStartConnectionRunning(true);
+    try {
       if (this.platform.is('ios')) {
         const checkDevices = this.uiSettingsStorage.getSettings();
         const pressure_id: string = checkDevices.pressure_id;
@@ -625,43 +605,13 @@ export class AppComponent implements AfterViewInit {
       }
       await this.__checkBluetoothDevices();
       await sleep(500);
-      this.__connectPressureDevice();
-      this.__connectSmartScale();
-      this.__connectTemperatureDevice();
-      this.__connectRefractometerDevice();
-    }, 3000);
-
-    const settings = this.uiSettingsStorage.getSettings();
-
-    this.uiAnalytics.trackEvent(
-      SettingsTracking.TITLE,
-      SettingsTracking.ACTIONS.USED_LANGUAGE,
-      settings.language,
-    );
-    if (
-      settings.scale_log === true ||
-      settings.pressure_log === true ||
-      settings.temperature_log === true ||
-      settings.refractometer_log === true
-    ) {
-      Logger.enableLog();
-    } else {
-      Logger.disableLog();
+      this.__connectPressureDevice(true);
+      this.__connectSmartScale(true);
+      this.__connectTemperatureDevice(true);
+      this.__connectRefractometerDevice(true);
+    } finally {
+      this.deviceState.setStartConnectionRunning(false);
     }
-
-    await this.__checkStartupView();
-    //this.__instanceAppRating();
-    this.__attachOnDevicePause();
-    this.__attachOnDeviceResume();
-
-    BrewInstanceHelper.forgetOnChange({
-      beans: this.uiBeanStorage,
-      mills: this.uiMillStorage,
-      preparations: this.uiPreparationStorage,
-      waters: this.uiWaterStorage,
-    });
-
-    await this.initialDataTrackings();
   }
 
   private async __checkBluetoothDevices() {
@@ -672,7 +622,7 @@ export class AppComponent implements AfterViewInit {
 
     const searchIds: Array<any> = [];
 
-    const scale_id: string = settings.scale_id;
+    const scale_id: string = this.__startScale().id;
 
     const refractometer_id: string = settings.refractometer_id;
 
@@ -702,17 +652,49 @@ export class AppComponent implements AfterViewInit {
     } catch (ex) {}
   }
 
-  private __connectSmartScale() {
+  /**
+   * The scale connected after the start: with two scales the one for
+   * everything, else the one used last, which the app then wants; with one
+   * scale the stored one, as before. None once a brew or the user already
+   * looks for a scale (connectScale): the start must not take it over.
+   */
+  private __startScale(): { id: string; type: ScaleType } {
     const settings = this.uiSettingsStorage.getSettings();
-    const scale_id: string = settings.scale_id;
-    const scale_type: ScaleType = settings.scale_type;
-    this.uiLog.log(`Connect smartscale? ${scale_id}`);
+    const setups = readSetups(settings);
+    if (!differentRoles(setups)) {
+      return { id: settings.scale_id, type: settings.scale_type };
+    }
+    if (this.deviceState.scaleSearch()) {
+      return { id: '', type: settings.scale_type };
+    }
+    const id = scaleOnStart(setups, settings.scale_id)?.id ?? '';
+    this.bleManager.useScale(id);
+    return { id, type: scaleTypeOf(settings, id) };
+  }
+
+  /** The scale the app wants now, with its type; see CoffeeBluetoothDevicesService.scaleTarget. */
+  private __currentScale(): { id: string; type: ScaleType } {
+    const settings = this.uiSettingsStorage.getSettings();
+    const id = this.bleManager.scaleTarget();
+    return { id, type: scaleTypeOf(settings, id) ?? settings.scale_type };
+  }
+
+  private __connectSmartScale(_coldStart = false) {
+    const { id: scale_id, type: scale_type } = _coldStart
+      ? this.__startScale()
+      : this.__currentScale();
+    this.uiLog.log(`Connect smartscale? Saved: ${!!scale_id}`);
     if (scale_id !== undefined && scale_id !== '') {
       this.bleManager.autoConnectScale(
         scale_type,
         scale_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.SCALE,
+          type: scale_type,
+          id: scale_id,
+          device: () => this.bleManager.getScale(),
+        }),
         () => {},
       );
     } else {
@@ -720,18 +702,23 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private __connectPressureDevice() {
+  private __connectPressureDevice(_coldStart = false) {
     const settings = this.uiSettingsStorage.getSettings();
     const pressure_id: string = settings.pressure_id;
     const pressure_type: PressureType = settings.pressure_type;
 
-    this.uiLog.log(`Connect pressure device? ${pressure_id}`);
+    this.uiLog.log(`Connect pressure device? Saved: ${!!pressure_id}`);
     if (pressure_id !== undefined && pressure_id !== '') {
       this.bleManager.autoConnectPressureDevice(
         pressure_type,
         pressure_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.PRESSURE,
+          type: pressure_type,
+          id: pressure_id,
+          device: () => this.bleManager.getPressureDevice(),
+        }),
         () => {},
       );
     } else {
@@ -739,18 +726,23 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private __connectTemperatureDevice() {
+  private __connectTemperatureDevice(_coldStart = false) {
     const settings = this.uiSettingsStorage.getSettings();
     const temperature_id: string = settings.temperature_id;
     const temperature_type: TemperatureType = settings.temperature_type;
 
-    this.uiLog.log(`Connect temperature device? ${temperature_id}`);
+    this.uiLog.log(`Connect temperature device? Saved: ${!!temperature_id}`);
     if (temperature_id !== undefined && temperature_id !== '') {
       this.bleManager.autoConnectTemperatureDevice(
         temperature_type,
         temperature_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.TEMPERATURE,
+          type: temperature_type,
+          id: temperature_id,
+          device: () => this.bleManager.getTemperatureDevice(),
+        }),
         () => {},
       );
     } else {
@@ -758,18 +750,25 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private __connectRefractometerDevice() {
+  private __connectRefractometerDevice(_coldStart = false) {
     const settings = this.uiSettingsStorage.getSettings();
     const refractometer_id: string = settings.refractometer_id;
     const refractometer_type: RefractometerType = settings.refractometer_type;
 
-    this.uiLog.log(`Connect refractometer device? ${refractometer_id}`);
+    this.uiLog.log(
+      `Connect refractometer device? Saved: ${!!refractometer_id}`,
+    );
     if (refractometer_id !== undefined && refractometer_id !== '') {
       this.bleManager.autoConnectRefractometerDevice(
         refractometer_type,
         refractometer_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.TDS,
+          type: refractometer_type,
+          id: refractometer_id,
+          device: () => this.bleManager.getRefractometerDevice(),
+        }),
         () => {},
       );
     } else {
@@ -777,17 +776,70 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
+  /**
+   * The first connection after a cold start is noted in the known devices.
+   * Later connections of the same chain and those after a resume write
+   * nothing: they come during brews, and the resume after the file picker
+   * of an import would write the settings from before the import back.
+   */
+  private __noteFirstConnection(
+    _coldStart: boolean,
+    _connected: {
+      kind: KnownDeviceKind;
+      type: string;
+      id: string;
+      device: () => { device_name?: string } | undefined;
+    },
+  ): () => void {
+    let noted = !_coldStart;
+    return () => {
+      if (noted) {
+        return;
+      }
+      noted = true;
+      const device: ConnectedDevice = {
+        kind: _connected.kind,
+        type: _connected.type ?? '',
+        id: _connected.id,
+        name: _connected.device()?.device_name ?? '',
+        platform: this.platform.is('ios')
+          ? 'ios'
+          : this.platform.is('android')
+            ? 'android'
+            : '',
+      };
+      this.settingsStore
+        .update((draft) =>
+          recordConnected(draft, device, Math.floor(Date.now() / 1000)),
+        )
+        .catch((ex: unknown) =>
+          this.uiLog.error('Known Bluetooth device not noted', ex),
+        );
+    };
+  }
+
+  /** Only the scale in use, by its own "stay connected". */
+  private __pauseScale() {
+    const scale_id = this.bleManager.scaleTarget();
+    const settings = this.uiSettingsStorage.getSettings();
+    if (scale_id && !setupValues(settings, scale_id).stayConnected) {
+      // Don't show message on device pause.
+      this.bleManager.disconnect(scale_id, false);
+    }
+  }
+
+  private __resumeScale() {
+    const settings = this.uiSettingsStorage.getSettings();
+    if (!setupValues(settings, this.bleManager.scaleTarget()).stayConnected) {
+      this.__connectSmartScale();
+    }
+  }
+
   private __attachOnDevicePause() {
     App.addListener('pause', async () => {
       this.uiHelper.setActualAppState(false);
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (settings.bluetooth_scale_stay_connected === false) {
-        const decent_scale_id: string = settings.scale_id;
-        if (decent_scale_id !== undefined && decent_scale_id !== '') {
-          // Don't show message on device pause.
-          this.bleManager.disconnect(settings.scale_id, false);
-        }
-      }
+      this.__pauseScale();
 
       if (settings.pressure_stay_connected === false) {
         const pressure_id: string = settings.pressure_id;
@@ -827,9 +879,7 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setActualAppState(true);
       this.uiLog.log('App resumed');
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (settings.bluetooth_scale_stay_connected === false) {
-        this.__connectSmartScale();
-      }
+      this.__resumeScale();
       if (settings.pressure_stay_connected === false) {
         this.__connectPressureDevice();
       }
@@ -896,31 +946,12 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private async __checkMeticulousHelpPage() {
-    return;
-    const settings = this.uiSettingsStorage.getSettings();
-
-    if (settings.meticulous_help_was_shown === false) {
-      if (
-        this.uiBrewStorage.getAllEntries().length > 10 ||
-        this.uiBeanStorage.getAllEntries().length > 5
-      ) {
-        const modal = await this.modalCtrl.create({
-          component: MeticulousHelpPopoverComponent,
-          id: MeticulousHelpPopoverComponent.POPOVER_ID,
-        });
-        await modal.present();
-        await modal.onWillDismiss();
-      }
-    }
-  }
-
   private async __checkPleaseActivateAnalyticsPage() {
     const settings = this.uiSettingsStorage.getSettings();
     if (settings.matomo_analytics === false) {
       if (
-        this.uiBrewStorage.getAllEntries().length >= 100 ||
-        this.uiBeanStorage.getAllEntries().length >= 20
+        this.uiBrewStorage.getRawEntries().length >= 100 ||
+        this.uiBeanStorage.getRawEntries().length >= 20
       ) {
         let pleaseAsk: boolean = false;
         if (settings.matomo_analytics_last_question === 0) {
@@ -961,19 +992,19 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private async __trackNewBean() {
-    await this.uiBeanHelper.addBean();
-    this.router.navigate(['/'], { replaceUrl: true });
-  }
-
-  private async __trackNewPreparation() {
-    await this.uiPreparationHelper.addPreparation();
-    this.router.navigate(['/'], { replaceUrl: true });
-  }
-
-  private async __trackNewMill() {
-    await this.uiMillHelper.addMill();
-    this.router.navigate(['/'], { replaceUrl: true });
+  private async handleQuickAction(type: string) {
+    await this.uiHelper.isBeanconqurorAppReady();
+    try {
+      this.uiAnalytics.trackEvent(
+        STARTUP_TRACKING.TITLE,
+        STARTUP_TRACKING.ACTIONS.FORCE_TOUCH.CATEGORY,
+        type.toUpperCase(),
+      );
+      this.uiLog.log(`iOS Device - Home icon was pressed`);
+    } catch {}
+    if (isQuickActionType(type)) {
+      await this.quickActions.open(type);
+    }
   }
 
   private __registerBack() {
@@ -1006,6 +1037,7 @@ export class AppComponent implements AfterViewInit {
       settings.matomo_analytics === true &&
       settings.matomo_initial_data_tracked === false
     ) {
+      let tracked = false;
       try {
         await this.uiAlert.showLoadingSpinner();
 
@@ -1014,8 +1046,8 @@ export class AppComponent implements AfterViewInit {
         const preparations: Array<Preparation> =
           this.uiPreparationStorage.getAllEntries();
         const waters: Array<Water> = this.uiWaterStorage.getAllEntries();
-        const brewsCount = this.uiBrewStorage.getAllEntries().length;
-        const beansCountFromStorage = this.uiBeanStorage.getAllEntries().length;
+        const brewsCount = this.uiBrewStorage.getRawEntries().length;
+        const beansCountFromStorage = this.uiBeanStorage.getRawEntries().length;
 
         for (const bean of beans) {
           if (bean.roaster) {
@@ -1065,31 +1097,29 @@ export class AppComponent implements AfterViewInit {
           contentPiece: beansCountFromStorage.toString(),
         });
 
-        if (impressionsToTrack.length > 0) {
-          const didTrack =
-            await this.uiAnalytics.trackBulkContentImpressions(
-              impressionsToTrack,
-            );
-          if (didTrack) {
-            const currentSettings = this.uiSettingsStorage.getSettings();
-            currentSettings.matomo_initial_data_tracked = true;
-            await this.uiSettingsStorage.update(currentSettings);
-          }
-        } else {
-          // If there's nothing to track, still mark as tracked
-          const currentSettings = this.uiSettingsStorage.getSettings();
-          currentSettings.matomo_initial_data_tracked = true;
-          await this.uiSettingsStorage.update(currentSettings);
-        }
+        // With nothing to track it is marked as tracked as well.
+        tracked =
+          impressionsToTrack.length === 0 ||
+          (await this.uiAnalytics.trackBulkContentImpressions(
+            impressionsToTrack,
+          )) === true;
       } catch (ex) {
         this.uiLog.error('Error during initial bulk data trackings: ', ex);
       } finally {
         await this.uiAlert.hideLoadingSpinner();
       }
+      if (tracked) {
+        // Not saved, the data is tracked again at the next start.
+        await storedOrReported(this.uiAlert, () =>
+          this.settingsStore.update((draft) => {
+            draft.matomo_initial_data_tracked = true;
+          }),
+        );
+      }
     } else if (settings.matomo_analytics === true) {
       setTimeout(() => {
-        const brewsCount = this.uiBrewStorage.getAllEntries().length;
-        const beansCountFromStorage = this.uiBeanStorage.getAllEntries().length;
+        const brewsCount = this.uiBrewStorage.getRawEntries().length;
+        const beansCountFromStorage = this.uiBeanStorage.getRawEntries().length;
         impressionsToTrack.push({
           contentName: TrackContentImpression.STATISTICS_BREWS_COUNT,
           contentPiece: brewsCount.toString(),

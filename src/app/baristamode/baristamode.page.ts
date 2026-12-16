@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import {
   IonContent,
@@ -16,8 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-baristamode',
   templateUrl: './baristamode.page.html',
-  styleUrls: ['./baristamode.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonContent,
@@ -28,10 +27,8 @@ import { TranslatePipe } from '@ngx-translate/core';
     IonLabel,
   ],
 })
-export class BaristamodePage implements OnInit {
-  public ngOnInit(): void {}
-
-  constructor() {
+export class BaristamodePage {
+  public constructor() {
     addIcons({ waterOutline, statsChartOutline });
   }
 }

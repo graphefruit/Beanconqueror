@@ -3,12 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ContentChild,
+  contentChild,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
   input,
-  OnDestroy,
   output,
   signal,
 } from '@angular/core';
@@ -21,6 +21,7 @@ import {
   Announcer,
   ProgressAnnouncement,
 } from '../../services/a11y/announcer.service';
+import { pluralKey } from '../../stores/core/plural-key';
 
 /** The most suggestions shown at once. */
 export const SUGGESTION_LIMIT = 8;
@@ -85,9 +86,11 @@ export function splitAtMatch(
 let nextListId = 0;
 
 /**
- * Suggests values for the text field placed inside it, as a combobox with a
- * listbox below the field: arrow keys move through the suggestions, Enter
- * picks one, Escape closes the list. The number of suggestions is announced.
+ * Suggests values for the first text field placed inside it, as a combobox
+ * with a listbox below the field: arrow keys move through the suggestions,
+ * Enter picks one, Escape closes the list. The number of suggestions is
+ * announced. Other fields placed inside it, such as a weight next to a name,
+ * do not open the list.
  */
 @Component({
   selector: 'suggestion-list',
@@ -96,15 +99,16 @@ let nextListId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonItem, TranslatePipe],
   host: {
-    '(ionFocus)': 'onFocus()',
+    '(ionFocus)': 'onFocus($event)',
     '(ionInput)': 'onInput($event)',
-    '(ionBlur)': 'onBlur()',
+    '(ionBlur)': 'onBlur($event)',
     '(keydown)': 'onKeydown($event)',
     '(click)': 'onClick($event)',
   },
 })
-export class SuggestionListComponent implements AfterContentInit, OnDestroy {
+export class SuggestionListComponent implements AfterContentInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
 
@@ -115,7 +119,7 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
   public readonly candidates = input.required<() => readonly string[]>();
   public readonly picked = output<string>();
 
-  @ContentChild(IonInput) private field?: IonInput;
+  private readonly field = contentChild(IonInput);
 
   public readonly listId = `suggestion-list-${nextListId++}`;
   public readonly results = signal<readonly string[]>([]);
@@ -152,10 +156,14 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
         active >= 0 ? this.optionId(active) : null,
       );
     });
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.closeTimer);
+      this.announcement?.end();
+    });
   }
 
   public ngAfterContentInit(): void {
-    const field = this.field;
+    const field = this.field();
     if (!field) {
       return;
     }
@@ -165,6 +173,10 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
       .whenDefined('ion-input')
       .then(() => field.getInputElement())
       .then((nativeInput) => {
+        // A dialog closed right after opening is gone before ion-input is ready.
+        if (this.destroyRef.destroyed) {
+          return;
+        }
         nativeInput.setAttribute('role', 'combobox');
         nativeInput.setAttribute('aria-autocomplete', 'list');
         this.nativeInput.set(nativeInput);
@@ -174,23 +186,21 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
       .catch(() => undefined);
   }
 
-  public ngOnDestroy(): void {
-    clearTimeout(this.closeTimer);
-    this.announcement?.end();
-  }
-
   public optionId(index: number): string {
     return `${this.listId}-${index}`;
   }
 
-  public onFocus(): void {
+  public onFocus(event: Event): void {
+    if (!this.fromField(event)) {
+      return;
+    }
     clearTimeout(this.closeTimer);
     this.focused = true;
     this.pool = [...new Set(this.candidates()())];
   }
 
   public onInput(event: Event): void {
-    if (!this.focused) {
+    if (!this.focused || !this.fromField(event)) {
       return;
     }
     const value = (event.target as { value?: unknown } | null)?.value;
@@ -200,7 +210,10 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
     this.show(matchSuggestions(this.pool, this.query()));
   }
 
-  public onBlur(): void {
+  public onBlur(event: Event): void {
+    if (!this.fromField(event)) {
+      return;
+    }
     clearTimeout(this.closeTimer);
     this.closeTimer = setTimeout(() => {
       this.focused = false;
@@ -210,7 +223,7 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
 
   public onKeydown(event: KeyboardEvent): void {
     const count = this.results().length;
-    if (count === 0) {
+    if (count === 0 || !this.fromField(event)) {
       return;
     }
     const active = this.activeIndex();
@@ -265,6 +278,11 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
     this.close();
   }
 
+  private fromField(event: Event): boolean {
+    const field = this.host.nativeElement.querySelector('ion-input');
+    return !field || field.contains(event.target as Node | null);
+  }
+
   private show(results: string[]): void {
     this.results.set(results);
     this.activeIndex.set(-1);
@@ -273,9 +291,11 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
       return;
     }
     const message = this.translate.instant(
-      results.length === 1
-        ? 'SUGGESTIONS_COUNT_ONE'
-        : 'SUGGESTIONS_COUNT_OTHER',
+      pluralKey(
+        'SUGGESTIONS_COUNT',
+        results.length,
+        this.translate.getCurrentLang() ?? 'en',
+      ),
       { count: results.length },
     );
     if (this.announcement) {

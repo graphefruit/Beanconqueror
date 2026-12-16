@@ -1,7 +1,7 @@
-import { DestroyRef, DOCUMENT, inject, NgZone, Service } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Service } from '@angular/core';
 
 /** Overlays that hold focus while they are open; toasts never take it. */
-const OVERLAYS =
+export const OVERLAYS =
   'ion-modal, ion-popover, ion-alert, ion-action-sheet, ion-loading';
 
 const OVERLAY_EVENT_PREFIXES = [
@@ -21,6 +21,19 @@ const FOCUSABLE =
 
 const LEVEL_1_HEADING = 'h1, [role="heading"][aria-level="1"]';
 
+/**
+ * Fired on the document, cancelable, before focus goes to the title of the
+ * screen because the control a dialog came from is gone: a list whose entry
+ * was deleted puts focus on the entry at its place instead and cancels it.
+ */
+export const FOCUS_LOST_EVENT = 'appfocuslost';
+
+/**
+ * How long after a tap an overlay that opens counts as opened by it; enough
+ * for a dialog built after an await, short of the next tap.
+ */
+const TAP_OPENS_WITHIN_MS = 1000;
+
 /** On screen and not hidden from assistive technology. */
 function isShown(element: Element): boolean {
   return (
@@ -30,9 +43,11 @@ function isShown(element: Element): boolean {
   );
 }
 
+const OPEN_OVERLAY = `:is(${OVERLAYS}):not(.overlay-hidden)`;
+
 /** Whether `root` holds an overlay that is open or still opening. */
 function hasOpenOverlay(root: ParentNode): boolean {
-  return root.querySelector(`:is(${OVERLAYS}):not(.overlay-hidden)`) !== null;
+  return root.querySelector(OPEN_OVERLAY) !== null;
 }
 
 /** The title of the screen on show, outside the overlays. */
@@ -101,14 +116,18 @@ function focusHeading(heading: HTMLElement, document: Document): void {
  *
  * - A new screen: its title, the level-1 heading, so its name is read out.
  * - Back on a screen: the control that led away from it, e.g. the list entry.
- * - A tab of the tab bar: the tab keeps focus, as in the tabs pattern.
+ * - A tab of the tab bar or a link of the navigation rail: it keeps focus, as
+ *   in the tabs pattern.
  * - A dialog closed: Ionic gives focus back to the control that had focus
  *   when it opened. WebKit does not focus a button that is tapped, nor does
  *   VoiceOver on iOS when it activates one, so there Ionic has nothing to
  *   give it back to: the control last clicked or focused before the dialog
- *   opened takes it then. If that control is gone with a menu that opened
- *   the dialog, the control that opened the menu does; if that is gone too,
- *   e.g. the card of an entry just deleted, the title of the screen.
+ *   opened takes it then, if it was tapped just before or still had focus.
+ *   If that control is gone with a menu that opened the dialog, the control
+ *   that opened the menu does; if that is gone too, e.g. the card of an entry
+ *   just deleted, the entry at its place in the list (`FOCUS_LOST_EVENT`) or
+ *   else the title of the screen. A dialog the app opened by itself,
+ *   e.g. a wait, leaves focus where it is.
  *
  * Nothing is announced through the live region: moving focus makes the
  * screen reader read the title, and an announcement would repeat it.
@@ -116,7 +135,6 @@ function focusHeading(heading: HTMLElement, document: Document): void {
 @Service()
 export class PageFocusService {
   private readonly document = inject(DOCUMENT);
-  private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Per screen, the element that had focus when the user left it. */
@@ -125,8 +143,16 @@ export class PageFocusService {
   private navigating = false;
   /** The control last clicked or focused. */
   private lastControl: HTMLElement | undefined;
-  /** Per overlay, the control that opened it. */
-  private readonly openedBy = new WeakMap<Element, HTMLElement>();
+  /** When the last click came, from `performance.now()`. */
+  private lastClickAt = Number.NEGATIVE_INFINITY;
+  /** Per overlay, the control that opened it; null when none did. */
+  private readonly openedBy = new WeakMap<Element, HTMLElement | null>();
+  /**
+   * Per overlay, the menu that held the control that opened it. Angular takes
+   * the content out of a menu as it closes, and the control no longer leads
+   * to its menu then.
+   */
+  private readonly openedFrom = new WeakMap<Element, Element>();
   /**
    * Focus moved to a screen that is still coming in: the screen, the element
    * that had focus before and the one remembered for the screen.
@@ -156,13 +182,10 @@ export class PageFocusService {
         this.onDismissed,
       ]),
     ];
-    // Focus is no Angular state; no change detection needed.
-    this.zone.runOutsideAngular(() => {
-      for (const [type, listener] of listeners) {
-        // Capture: the view events do not bubble.
-        this.document.addEventListener(type, listener, true);
-      }
-    });
+    for (const [type, listener] of listeners) {
+      // Capture: the view events do not bubble.
+      this.document.addEventListener(type, listener, true);
+    }
     this.destroyRef.onDestroy(() => {
       for (const [type, listener] of listeners) {
         this.document.removeEventListener(type, listener, true);
@@ -199,7 +222,7 @@ export class PageFocusService {
     }
     const active = this.document.activeElement;
     if (
-      active?.closest('ion-tab-bar') ||
+      active?.closest('ion-tab-bar, app-nav-rail') ||
       hasOpenOverlay(this.document) ||
       (active !== this.document.body && page.contains(active))
     ) {
@@ -254,7 +277,15 @@ export class PageFocusService {
   };
 
   private readonly onClick = (event: Event): void => {
-    this.lastControl = clickedControl(event);
+    const control = clickedControl(event);
+    const active = focusedElement(this.document);
+    this.lastClickAt = performance.now();
+    // ion-input passes a click on its field on to itself, which then goes to
+    // the item around it: the field with focus stays the control.
+    this.lastControl =
+      active instanceof HTMLElement && control?.contains(active)
+        ? active
+        : control;
   };
 
   private readonly onFocusIn = (event: Event): void => {
@@ -266,13 +297,24 @@ export class PageFocusService {
 
   private readonly onPresent = (event: Event): void => {
     const overlay = event.target;
+    if (!(overlay instanceof Element)) {
+      return;
+    }
     const control = this.lastControl;
-    if (
-      overlay instanceof Element &&
+    const opener =
       control &&
-      !overlay.contains(inPage(control))
-    ) {
-      this.openedBy.set(overlay, control);
+      !overlay.contains(inPage(control)) &&
+      (performance.now() - this.lastClickAt <= TAP_OPENS_WITHIN_MS ||
+        control === focusedElement(this.document) ||
+        this.openerOfOpenOverlay(control))
+        ? control
+        : null;
+    this.openedBy.set(overlay, opener);
+    const menu = opener && inPage(opener).closest(OVERLAYS);
+    if (menu) {
+      this.openedFrom.set(overlay, menu);
+    } else {
+      this.openedFrom.delete(overlay);
     }
   };
 
@@ -281,11 +323,28 @@ export class PageFocusService {
     const overlay = event.target;
     setTimeout(() => {
       const active = this.document.activeElement;
+      const opener =
+        overlay instanceof Element ? this.openedBy.get(overlay) : undefined;
       if (
-        (active && active !== this.document.body && isShown(active)) ||
-        (overlay instanceof Element && this.focusOpener(overlay)) ||
+        (active &&
+          active !== this.document.body &&
+          isShown(active) &&
+          // As the dialog above closes, focus can land on the host of the
+          // dialog under it (Ionic when that one finishes opening late,
+          // WebKit when the focused dialog is removed): not a real choice.
+          !(
+            opener &&
+            active.matches(OVERLAYS) &&
+            active.contains(inPage(opener))
+          )) ||
+        (overlay instanceof Element &&
+          (this.openedBy.get(overlay) === null || this.focusOpener(overlay))) ||
         hasOpenOverlay(this.document)
       ) {
+        return;
+      }
+      const lost = new Event(FOCUS_LOST_EVENT, { cancelable: true });
+      if (!this.document.dispatchEvent(lost)) {
         return;
       }
       const heading = shownHeading(this.document);
@@ -294,6 +353,16 @@ export class PageFocusService {
       }
     });
   };
+
+  /**
+   * Whether `control` opened an overlay still open, e.g. the wait while
+   * saving, under which an error message can come long after the tap.
+   */
+  private openerOfOpenOverlay(control: HTMLElement): boolean {
+    return [...this.document.querySelectorAll(OPEN_OVERLAY)].some(
+      (overlay) => this.openedBy.get(overlay) === control,
+    );
+  }
 
   /**
    * Focuses the control that opened `overlay`, or, when that control was in a
@@ -312,7 +381,7 @@ export class PageFocusService {
       if (moveFocus(control, this.document)) {
         return true;
       }
-      current = inPage(control).closest(OVERLAYS);
+      current = this.openedFrom.get(current) ?? null;
     }
     return false;
   }

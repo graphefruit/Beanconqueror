@@ -1,69 +1,23 @@
 <ion-header>
-  <app-header [title]="'EDIT_PREPARATION_CUSTOM_PARAMETERS' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
+  <app-header singleLine [title]="'PREPARATION_DETAIL_FIELDS_SECTION' | translate">
+    <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="dismiss()">
+      <ion-icon slot="icon-only" name="beanconqueror-chevron-back" aria-hidden="true" />
+    </ion-button>
   </app-header>
 </ion-header>
 <ion-content>
-
-  <ion-card>
-    <ion-card-content>
-      <ion-item lines="none">
-        <ion-checkbox label-placement='start' (ionChange)="save()" [(ngModel)]="data.use_custom_parameters" >
-          <div class='ion-label'>{{"ENABLE_PREPARATION_CUSTOM_PARAMETERS" | translate}}</div>
-        </ion-checkbox>
-      </ion-item>
-    </ion-card-content>
-  </ion-card>
-  @if (data.use_custom_parameters) {
-    <div>
-      <ion-segment scrollable="true" [(ngModel)]="segment"  class="ion-padding-vertical">
-        <ion-segment-button value="manage">
-          <ion-label>{{"CUSTOM_MANAGE_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="default">
-          <ion-label>{{"CUSTOM_DEFAULT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="sort">
-          <ion-label>{{"CUSTOM_SORT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="view">
-          <ion-label>{{"CUSTOM_LIST_VIEW_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="repeat">
-          <ion-label>{{"CUSTOM_REPEAT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-      </ion-segment>
-      <div appTabPanel>
-        @switch (segment) {
-          @case ('manage') {
-            <div>
-              <manage-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('default') {
-            <div>
-              <default-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('sort') {
-            <div>
-              <sort-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('view') {
-            <div>
-              <list-view-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('repeat') {
-            <div>
-              <repeat-custom-parameter [data]="data" />
-            </div>
-          }
-        }
-      </div>
-    </div>
-  }
+  <app-brew-fields-editor
+    [data]="data"
+    [follows]="follows()"
+    [version]="version()"
+    (changed)="changed()"
+  >
+    @if (!following()) {
+      <ion-list class="bq-rows back-to-template" inset>
+        <ion-item lines="none" button (click)="backToTemplate()">
+          {{ 'FIELDS_BACK_TO_TEMPLATE' | translate }}
+        </ion-item>
+      </ion-list>
+    }
+  </app-brew-fields-editor>
 </ion-content>
-<!--Needs to be empty-->
-<ion-footer />

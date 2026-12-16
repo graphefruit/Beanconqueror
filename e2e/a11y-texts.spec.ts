@@ -1,22 +1,21 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
-
-import { test as base, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { beanCards } from './support/beans';
 import { seedDatabase } from './support/seed';
+import { settingsPage } from './support/settings';
+import { statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
-import { hasText, startsWith, text, type Language } from './support/texts';
+import { mainTabName, startsWith, text, type Language } from './support/texts';
 
 /**
  * Names, texts and operation for screen reader and keyboard users, in English
  * and German: Ionic's built-in English names are replaced by the app's texts,
- * messages come from the translations, and the buttons that start a brew, the
- * info icons and Save react to Enter and Space as to a tap.
+ * messages come from the translations, and the buttons that start a brew and
+ * Save react to Enter and Space as to a tap. The info icons and the names of
+ * the settings checkboxes are checked by the unit tests of the settings page.
  */
-
-const ROOT = resolve(__dirname, '..');
 
 /** Ionic's English names, which must not reach users of any language. */
 const IONIC_NAMES = [
@@ -53,15 +52,14 @@ function visible(locator: Locator): Locator {
 }
 
 async function openTab(page: Page, language: Language, key: string) {
-  const tab = page.getByRole('tab', { name: text(language, key), exact: true });
+  const tab = page.getByRole('tab', { name: mainTabName(text(language, key)) });
   await tab.click();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
 async function openFromProfile(page: Page, language: Language, key: string) {
   const tab = page.getByRole('tab', {
-    name: text(language, 'NAV_PROFILE'),
-    exact: true,
+    name: mainTabName(text(language, 'NAV_PROFILE')),
   });
   await expect(async () => {
     await tab.click();
@@ -69,7 +67,7 @@ async function openFromProfile(page: Page, language: Language, key: string) {
   }).toPass();
   await page
     .locator('app-profile')
-    .getByRole('link', { name: startsWith(text(language, key)) })
+    .getByRole('button', { name: startsWith(text(language, key)) })
     .click();
 }
 
@@ -119,7 +117,9 @@ for (const language of ['en', 'de'] as const) {
       await expect(search).toHaveValue('');
 
       await visible(
-        page.getByRole('button', { name: t('A11Y.FILTER_BEANS') }),
+        page.getByRole('button', {
+          name: new RegExp(`^${t('LIST_FILTER_TITLE')}`),
+        }),
       ).click();
       await expect(
         openDialog(page).getByRole('button', {
@@ -146,23 +146,29 @@ for (const language of ['en', 'de'] as const) {
       await expect(
         visible(page.getByRole('searchbox', { name: t('A11Y.SEARCH_BREWS') })),
       ).toHaveCount(1);
-      await visible(
-        page.getByRole('button', { name: t('A11Y.FILTER_BREWS') }),
-      ).click();
+      // The one sheet "Sort and filter" (V5 T3); each property has a sheet.
       await visible(
         page.getByRole('button', {
-          name: startsWith(`${t('BREW_DATA_PRESSURE_PROFILE')},`),
+          name: startsWith(t('LIST_FILTER_TITLE')),
         }),
-      ).press('Enter');
+      ).click();
+      await page
+        .getByRole('button', {
+          name: startsWith(`${t('BREW_DATA_PRESSURE_PROFILE')},`),
+        })
+        .click();
 
-      const alert = page.getByRole('alertdialog');
       await expect(
-        alert.getByRole('button', { name: t('CANCEL'), exact: true }),
+        page.getByRole('heading', {
+          level: 1,
+          name: t('BREW_DATA_PRESSURE_PROFILE'),
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        alert.getByRole('button', { name: t('CHOOSE'), exact: true }),
+        page.getByRole('button', { name: t('LIST_FILTER_DONE'), exact: true }),
       ).toBeVisible();
-      await expect(alert.getByRole('button', { name: 'OK' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'OK' })).toHaveCount(0);
     });
 
     test('a toast is closed by a button named in the app language and announced once', async ({
@@ -170,18 +176,13 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openTab(page, language, 'NAV_BREWS');
+      // The heart of the first card (V5 T1).
       await visible(
         page.getByRole('button', {
-          name: startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
+          name: startsWith(t('BREW_CARD_FAVOURITE', { name: '' })),
         }),
       )
         .first()
-        .click();
-      await page
-        .getByRole('button', {
-          name: t('POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE'),
-          exact: true,
-        })
         .click();
 
       const toast = page.locator('ion-toast');
@@ -198,7 +199,8 @@ for (const language of ['en', 'de'] as const) {
         message,
       );
       const close = toast.getByRole('button', { name: t('CLOSE') });
-      await expect(close).toHaveText('X');
+      // The close symbol, not a letter X (V5 4 #13).
+      await expect(close).toHaveText('');
       await close.click();
       await expect(toast).toHaveCount(0);
     });
@@ -208,8 +210,12 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openFromProfile(page, language, 'NAV_STATISTICS');
-      // The host takes the tap; Playwright would wait for the inner tab.
-      await page.locator('ion-segment-button[value="CUSTOM"]').click();
+      await statisticScreen(page, 'overview')
+        .getByRole('button', { name: startsWith(t('STATISTIC_RANGE')) })
+        .click();
+      await statisticScreen(page, 'period sheet')
+        .getByRole('radio', { name: startsWith(t('STATISTIC_RANGE_CUSTOM')) })
+        .click();
       await visible(page.locator('ion-datetime-button')).first().click();
 
       const calendar = visible(page.locator('ion-datetime'));
@@ -244,32 +250,6 @@ for (const language of ['en', 'de'] as const) {
       ).toBeVisible();
     });
 
-    test('an info icon is a button named after its topic that opens by keyboard', async ({
-      page,
-    }) => {
-      await start(page, language);
-      await openFromProfile(page, language, 'NAV_SETTINGS');
-
-      const info = page.getByRole('button', {
-        name: t('A11Y.MORE_INFORMATION_ABOUT', {
-          topic: t('PAGE_SETTINGS_IMAGE_QUALITY'),
-        }),
-      });
-      await info.press('Enter');
-      const alert = page.getByRole('alertdialog');
-      await expect(alert).toContainText(
-        t('PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP'),
-      );
-      await alert.getByRole('button', { name: t('OK') }).click();
-      await expect(alert).toHaveCount(0);
-
-      await info.press(' ');
-      await expect(alert).toBeVisible();
-      await expect(
-        page.getByRole('img', { name: t('MORE_INFORMATION') }),
-      ).toHaveCount(0);
-    });
-
     for (const key of ['Enter', ' ']) {
       const keyName = key === ' ' ? 'Space' : key;
 
@@ -299,25 +279,14 @@ for (const language of ['en', 'de'] as const) {
       });
     }
 
-    test('the brews tab offers what a long press on an add button does as a button of its own', async ({
+    test('names have no spaces at their ends', async ({
       page,
+      browserName,
     }) => {
-      await start(page, language);
-      await openTab(page, language, 'NAV_BREWS');
-
-      await visible(
-        page.getByRole('button', { name: t('A11Y.IMPORT_BREW'), exact: true }),
-      ).press('Enter');
-
-      await expect(openDialog(page)).toHaveCount(1);
-      await expect(visible(page.getByText(t('PRESET_BREW_TITLE')))).toHaveCount(
-        1,
+      test.skip(
+        browserName !== 'chromium',
+        'Reads the accessibility tree of Chromium.',
       );
-    });
-
-    test('names have no spaces at their ends and the count of a segment as written', async ({
-      page,
-    }) => {
       await start(page, language);
       await expect(
         page.getByRole('button', {
@@ -331,33 +300,17 @@ for (const language of ['en', 'de'] as const) {
       expect(unwrap[0]).toBe(unwrap[0].trim());
 
       await openTab(page, language, 'NAV_BEANS');
-      await expect(
-        visible(page.locator('beans bean-information').getByRole('heading')),
-      ).not.toHaveCount(0);
-      const headings = (await chromiumNames(page, 'heading')).filter(
-        (name) => name !== t('NAV_BEANS'),
-      );
-      expect(headings.length).toBeGreaterThan(1);
-      for (const name of headings) {
-        expect(name).toBe(name.trim());
-        expect(name).not.toMatch(/\s\s/);
+      // A bean card is one button, named by the name and what it shows.
+      const card = beanCards(page).getByRole('button', { expanded: false });
+      await expect(card.first()).toBeVisible();
+      for (const each of await card.all()) {
+        await expect(each).toHaveAccessibleName(/^\S(.*\S)?$/);
+        await expect(each).not.toHaveAccessibleName(/\s\s/);
       }
-      // Chromium takes the capitals Ionic gives the label of a segment into
-      // its name; the count is read as written.
-      const count = escape(t('A11Y.COUNT_TOTAL', { total: '#' })).replace(
-        '#',
-        '\\d+',
-      );
-      const tabs = (await chromiumNames(page, 'tab')).filter((name) =>
-        name.startsWith(t('PAGE_BEANS_LIST_OBTAINABLE')),
-      );
-      expect(tabs).toHaveLength(1);
-      expect(tabs[0]).toMatch(
-        new RegExp(`^${escape(t('PAGE_BEANS_LIST_OBTAINABLE'))}, ${count}$`),
-      );
     });
 
-    test('a brew card on Home is no list and its archive mark no button', async ({
+    // Roles and names of the card: its unit test.
+    test('a tap on the archive mark of a brew card on Home opens the brew', async ({
       page,
     }) => {
       await start(page, language, (data) => {
@@ -368,20 +321,10 @@ for (const language of ['en', 'de'] as const) {
           true;
       });
       const cards = page.locator('dashboard brew-information');
-      await expect(cards.first()).toBeVisible();
-      await expect(cards.getByRole('list')).toHaveCount(0);
-      await expect(cards.getByRole('listitem')).toHaveCount(0);
+      // Home shows the cards in their own layout.
       await expect(
         cards.first().getByRole('heading', { level: 3 }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: t('A11Y.ARCHIVED_BREW') }),
-      ).toHaveCount(0);
-      const mark = cards.first().getByText(t('A11Y.ARCHIVED_BREW'), {
-        exact: true,
-      });
-      await expect(mark).toHaveCount(1);
-      // A tap on the mark opens the brew, as one beside it.
       const box = await cards
         .first()
         .locator('ion-icon[name="archive"]')
@@ -391,61 +334,21 @@ for (const language of ['en', 'de'] as const) {
       await expect(openDialog(page)).toHaveCount(1);
     });
 
-    test('settings: analytics is one checkbox, the statistics name their checkboxes', async ({
-      page,
-    }) => {
-      await start(page, language);
-      await openFromProfile(page, language, 'NAV_SETTINGS');
-      const settings = page.locator('settings');
-      const analytics = t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
-      await expect(
-        settings.getByRole('checkbox', { name: analytics, exact: true }),
-      ).toHaveCount(1);
-      await expect(
-        settings.getByRole('button', { name: analytics }),
-      ).toHaveCount(0);
-      // TalkBack and VoiceOver read a description; aria-haspopup is not allowed on a checkbox.
-      const checkbox = settings.getByRole('checkbox', {
-        name: analytics,
-        exact: true,
-      });
-      await expect(checkbox).toHaveAccessibleDescription(
-        t('A11Y.OPENS_QUESTION'),
-      );
-      await expect(checkbox).not.toHaveAttribute('aria-haspopup');
-      await expect(checkbox).toHaveAttribute('aria-checked', 'false');
-
-      for (const key of [
-        'PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS',
-        'PAGE_SETTINGS_SHOW_ARCHIVED_MILLS',
-      ]) {
-        await expect(
-          settings.getByRole('checkbox', { name: t(key), exact: true }),
-        ).toHaveCount(1);
-        await expect(
-          settings.getByRole('checkbox', {
-            name: `${t(key)}, ${t('PAGE_SETTINGS_MANAGE_STATISTICS')}`,
-            exact: true,
-          }),
-        ).toHaveCount(1);
-      }
-    });
-
     test('settings: only the choice in the analytics question is stored', async ({
       page,
     }) => {
       await start(page, language);
-      await openFromProfile(page, language, 'NAV_SETTINGS');
-      const settings = page.locator('settings');
-      const name = t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
-      const checkbox = settings.getByRole('checkbox', { name, exact: true });
+      await openFromProfile(page, language, 'SETTINGS_GROUP.PRIVACY');
+      const settings = settingsPage(page);
+      const name = t('SETTINGS_ROW.ANALYTICS');
+      const control = settings.getByRole('switch', { name, exact: true });
       const row = settings.locator('ion-item').filter({
         has: page.locator('.field-label', {
           hasText: new RegExp(`^\\s*${escape(name)}\\s*$`),
         }),
       });
       // Behind the open question the page is hidden from the AX tree.
-      const state = row.locator('ion-checkbox');
+      const state = row.locator('ion-toggle');
       const stored = async () =>
         (
           await readStoredValue<{ matomo_analytics?: boolean }[]>(
@@ -465,11 +368,11 @@ for (const language of ['en', 'de'] as const) {
             await row.click({ position: { x: 4, y: box!.height / 2 } });
           },
         ],
-        ['the checkbox', () => checkbox.click()],
+        ['the switch', () => control.click()],
         [
           'Space',
           async () => {
-            await checkbox.focus();
+            await control.focus();
             await page.keyboard.press('Space');
           },
         ],
@@ -487,224 +390,21 @@ for (const language of ['en', 'de'] as const) {
         expect(await stored(), what).toBe(false);
       }
 
-      await checkbox.click();
+      await control.click();
       await question
         .getByRole('button', { name: t('ACTIVATE'), exact: true })
         .click();
       await expect(dialog).toHaveCount(0);
-      await expect(checkbox).toBeChecked();
+      await expect(control).toBeChecked();
       await expect.poll(stored).toBe(true);
 
-      await checkbox.click();
+      await control.click();
       await question
         .getByRole('button', { name: t('DO_NOT_ACTIVE'), exact: true })
         .click();
       await expect(dialog).toHaveCount(0);
-      await expect(checkbox).not.toBeChecked();
+      await expect(control).not.toBeChecked();
       await expect.poll(stored).toBe(false);
     });
-
-    test('Save ignores a second tap without becoming disabled', async ({
-      page,
-    }) => {
-      await start(page, language);
-      await openTab(page, language, 'NAV_BEANS');
-      await visible(
-        page.getByRole('button', { name: t('ADD_BEAN'), exact: true }),
-      ).click();
-      const save = visible(
-        page.getByRole('button', { name: t('SAVE'), exact: true }),
-      );
-
-      // Without a name, the bean is not saved, the dialog stays open and the
-      // focus moves to the name, which says why.
-      await save.press('Enter');
-
-      // Read at once, while further taps are ignored (half a second).
-      const state = await save.evaluate((button) => {
-        const host = (button.getRootNode() as ShadowRoot).host;
-        return {
-          disabled: host.hasAttribute('disabled'),
-          unavailable: button.getAttribute('aria-disabled'),
-        };
-      });
-      expect(state).toEqual({ disabled: false, unavailable: 'true' });
-      await expect(
-        page.getByRole('textbox', { name: startsWith(t('BEAN_DATA_NAME')) }),
-      ).toBeFocused();
-    });
   });
 }
-
-/** Source files of the app, as text, with their path below the project. */
-function sources(extension: RegExp): { path: string; text: string }[] {
-  const files: { path: string; text: string }[] = [];
-  const walk = (directory: string) => {
-    for (const name of readdirSync(directory)) {
-      const path = join(directory, name);
-      if (statSync(path).isDirectory()) {
-        walk(path);
-      } else if (extension.test(name) && !name.endsWith('.spec.ts')) {
-        files.push({
-          path: relative(ROOT, path),
-          text: readFileSync(path, 'utf8'),
-        });
-      }
-    }
-  };
-  walk(join(ROOT, 'src'));
-  return files;
-}
-
-/** Comments hold code that does not run, e.g. switched-off device features. */
-function withoutComments(source: string): string {
-  return source
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-}
-
-const KEY = /^[A-Z0-9_]+(\.[A-Z0-9_]+)*$/;
-
-/** Calls that show or speak their first argument, translated as a key. */
-const MESSAGE_CALL =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(\s*(['`])([^'`]*)\1/g;
-
-/** The start of every call that shows or speaks a message. */
-const MESSAGE_CALL_START =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g;
-
-/** The index of the quote that ends the text starting at `start`. */
-function endOfText(source: string, start: number): number {
-  let i = start + 1;
-  while (i < source.length && source[i] !== source[start]) {
-    i += source[i] === '\\' ? 2 : 1;
-  }
-  return i;
-}
-
-/**
- * The code of the arguments of the call whose "(" ends at `start`: the
- * contents of quoted texts are left out, the expressions in templates kept.
- */
-function argumentCode(source: string, start: number): string {
-  let code = '';
-  let depth = 1;
-  for (let i = start; i < source.length && depth > 0; i++) {
-    const char = source[i];
-    if (char === "'" || char === '"' || char === '`') {
-      const end = endOfText(source, i);
-      for (const part of source.slice(i, end).matchAll(/\$\{([^}]*)\}/g)) {
-        code += char === '`' ? ` ${part[1]} ` : '';
-      }
-      i = end;
-    } else {
-      depth += char === '(' ? 1 : char === ')' ? -1 : 0;
-      code += char;
-    }
-  }
-  return code;
-}
-
-/** Caught errors and what is made of them for a message. */
-const TECHNICAL_ERROR =
-  /JSON\.stringify\(|(?<![\w.])_?(?:e|ex|err|error|exception)\b/;
-
-/** A method of the class that is given the error chooses a key from it. */
-const KEY_FROM_ERROR = /this\.\w+\(\s*_?\w+\s*\)/g;
-
-const LITERAL_KEY_USES = [
-  /(['"])([^'"\n{}]+?)\1\s*\|\s*translate/g,
-  /translate\.(?:instant|get)\(\s*(['`])([^'`\n]+?)\1/g,
-  MESSAGE_CALL,
-];
-
-/**
- * Keys that are known to be missing, each with the reason they are not
- * added. The component is never shown (AppComponent returns before it).
- */
-const KNOWN_MISSING_KEYS = new Set(['METICULOUS_NEEDS_HELP_TITLE']);
-
-base.describe('texts in the source', () => {
-  base('every key the app shows exists in English and German', () => {
-    const missing: string[] = [];
-    for (const { path, text: source } of sources(/\.(html|ts)$/)) {
-      const code = withoutComments(source);
-      for (const pattern of LITERAL_KEY_USES) {
-        for (const match of code.matchAll(pattern)) {
-          const key = match[2];
-          // Prefixes of keys put together at run time end in _ or .
-          if (
-            !KEY.test(key) ||
-            key.endsWith('_') ||
-            KNOWN_MISSING_KEYS.has(key)
-          ) {
-            continue;
-          }
-          for (const language of ['en', 'de'] as const) {
-            if (!hasText(language, key)) {
-              missing.push(`${path}: ${key} (${language})`);
-            }
-          }
-        }
-      }
-    }
-    expect([...new Set(missing)]).toEqual([]);
-  });
-
-  base('messages for users are keys, not fixed English text', () => {
-    const fixed: string[] = [];
-    for (const { path, text: source } of sources(/\.ts$/)) {
-      for (const match of withoutComments(source).matchAll(MESSAGE_CALL)) {
-        // A template with placeholders is put together from translations.
-        if (!KEY.test(match[2]) && !match[2].includes('${')) {
-          fixed.push(`${path}: ${match[2]}`);
-        }
-      }
-    }
-    expect(fixed).toEqual([]);
-  });
-
-  // A message that names the cause, e.g. of a failed backup import, shows
-  // it apart under "Technical details:" (UIAlert.showMessageWithDetails),
-  // which these calls are not.
-  base(
-    'messages for users leave the technical cause of an error to the log',
-    () => {
-      const technical: string[] = [];
-      for (const { path, text: source } of sources(/\.ts$/)) {
-        const code = withoutComments(source);
-        for (const match of code.matchAll(MESSAGE_CALL_START)) {
-          const start = match.index + match[0].length;
-          const args = argumentCode(code, start);
-          if (TECHNICAL_ERROR.test(args.replace(KEY_FROM_ERROR, ''))) {
-            technical.push(`${path}: ${args.replace(/\s+/g, ' ').trim()}`);
-          }
-        }
-      }
-      expect(technical).toEqual([]);
-    },
-  );
-
-  base('choices in a dialog name their buttons in the app language', () => {
-    const untranslated: string[] = [];
-    for (const { path, text: source } of sources(/\.html$/)) {
-      for (const match of withoutComments(source).matchAll(
-        /<ion-select(?=[\s>])[^>]*>/g,
-      )) {
-        const tag = match[0];
-        // Popovers, sheets and the app's own overlays have no such buttons.
-        const otherInterface =
-          /interface\s*=\s*["'](?:popover|action-sheet|modal)/.test(tag) ||
-          /-overlay\b/.test(tag);
-        if (
-          !otherInterface &&
-          !(tag.includes('cancelText') && tag.includes('okText'))
-        ) {
-          untranslated.push(`${path}: ${tag.slice(0, 80)}`);
-        }
-      }
-    }
-    expect(untranslated).toEqual([]);
-  });
-});

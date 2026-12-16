@@ -13,9 +13,11 @@ import {
   isOpenBrew,
   type SyntheticDataSet,
 } from '../support/synthetic-data';
+import { VIRTUAL_LIST } from '../support/virtual-list';
 import {
   APKS,
   brewSaved,
+  BUILDS,
   clearAppData,
   closeApp,
   coldStart,
@@ -51,12 +53,6 @@ const TIERS = (process.env.DEVICE_TIERS ?? '0,7000,15000')
   .split(',')
   .map(Number);
 const RUNS = Number(process.env.DEVICE_RUNS ?? 5);
-const BUILDS = (process.env.DEVICE_BUILDS ?? 'debug').split(',').map((name) => {
-  if (name !== 'debug' && name !== 'release') {
-    throw new Error(`DEVICE_BUILDS: unknown build ${name}`);
-  }
-  return name;
-});
 
 // As in the browser measurements: the data ends at the start of today (UTC).
 const END_DATE = new Date(new Date().setUTCHours(0, 0, 0, 0));
@@ -111,7 +107,7 @@ async function measure(series: Series, data: SyntheticDataSet): Promise<void> {
     app.page,
     open.length > 0
       ? {
-          selector: `ag-virtual-scroll [id="brew-${open[open.length - 1].config.uuid}"]`,
+          selector: `${VIRTUAL_LIST} [id="brew-${open[open.length - 1].config.uuid}"]`,
         }
       : { selector: 'ion-segment-button', text: '( 0 )' },
     'input',
@@ -120,12 +116,10 @@ async function measure(series: Series, data: SyntheticDataSet): Promise<void> {
   report(series, 'memory after brew list', { ...(await memory(app)) });
 
   await app.page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .click();
-  await app.page
-    .getByRole('textbox', { name: 'Ground Coffee (gr)' })
-    .fill('18');
+  await app.page.getByRole('textbox', { name: 'Dose (g)' }).fill('18');
   await leaveTextField(app.page);
   await app.page.getByRole('button', { name: 'Save' }).click();
   report(series, 'save brew', { ...(await brewSaved(app.page)) });
@@ -138,7 +132,7 @@ async function measure(series: Series, data: SyntheticDataSet): Promise<void> {
   await tab(page, 'beans').click();
   const beans = await waitUntilSettled(
     page,
-    { selector: 'ag-virtual-scroll bean-information' },
+    { selector: `${VIRTUAL_LIST} bean-information` },
     'input',
   );
   await expect(
@@ -148,7 +142,7 @@ async function measure(series: Series, data: SyntheticDataSet): Promise<void> {
 
   await tab(page, 'profile').click();
   await page.getByRole('link', { name: /^Settings/ }).click();
-  await page.getByRole('button', { name: /^Export Export just/ }).click();
+  await page.getByRole('button', { name: /^Export / }).click();
   await expect
     .poll(
       () =>

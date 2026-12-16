@@ -1,18 +1,16 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
-  ElementRef,
-  HostListener,
   inject,
   Input,
   OnInit,
-  ViewChild,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
   IonCol,
   IonContent,
   IonFooter,
@@ -29,7 +27,6 @@ import {
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { AgVirtualScrollComponent } from 'ag-virtual-scroll';
 
 import { Brew } from '../../../classes/brew/brew';
 import { Graph } from '../../../classes/graph/graph';
@@ -38,6 +35,10 @@ import { BrewGraphReferenceCardComponent } from '../../../components/brew-graph-
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import {
+  VirtualListComponent,
+  VirtualRowDirective,
+} from '../../../components/virtual-list/virtual-list.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
 import { UIAlert } from '../../../services/uiAlert';
@@ -47,7 +48,14 @@ import { UIGraphHelper } from '../../../services/uiGraphHelper';
 import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
 import { UIHelper } from '../../../services/uiHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { beanUuidsOfBrew } from '../../../stores/brews/brew-bean-rules';
 import { BrewFilterComponent } from '../brew-filter/brew-filter.component';
+
+/** A row of the list: a graph, or a brew with its graph. */
+interface ReferenceRow {
+  readonly brew?: Brew;
+  readonly graph?: Graph;
+}
 
 @Component({
   selector: 'app-brew-choose-graph-reference',
@@ -56,7 +64,8 @@ import { BrewFilterComponent } from '../brew-filter/brew-filter.component';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule,
-    AgVirtualScrollComponent,
+    VirtualListComponent,
+    VirtualRowDirective,
     BrewGraphReferenceCardComponent,
     TranslatePipe,
     HeaderComponent,
@@ -70,7 +79,6 @@ import { BrewFilterComponent } from '../brew-filter/brew-filter.component';
     IonSegmentButton,
     IonLabel,
     IonRadioGroup,
-    IonCard,
     IonSearchbar,
     SearchbarNameDirective,
     IonFooter,
@@ -88,6 +96,7 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiHelper = inject(UIHelper);
   private readonly platform = inject(Platform);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   public static COMPONENT_ID: string = 'brew-choose-graph-reference';
   public brew_segment: string = 'brews-open';
@@ -95,6 +104,14 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
   public graphOpenView: Array<Graph> = [];
   public openBrewsView: Array<Brew> = [];
   public archiveBrewsView: Array<Brew> = [];
+  /** The rows of the selected segment. */
+  public shownRows: ReferenceRow[] = [];
+  public readonly rowKey = (row: ReferenceRow): string =>
+    (row.brew ?? row.graph).config.uuid;
+
+  private readonly content = viewChild.required(IonContent);
+  private readonly list =
+    viewChild<VirtualListComponent<ReferenceRow>>(VirtualListComponent);
 
   public graphsOpen: Array<Graph> = [];
   public brewsOpen: Array<Brew> = [];
@@ -113,26 +130,6 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
   @Input() public brew: Brew;
 
   public settings: Settings = undefined;
-  @ViewChild('openScroll', { read: AgVirtualScrollComponent, static: false })
-  public openScroll: AgVirtualScrollComponent;
-  @ViewChild('archivedScroll', {
-    read: AgVirtualScrollComponent,
-    static: false,
-  })
-  public archivedScroll: AgVirtualScrollComponent;
-  @ViewChild('graphOpenScroll', {
-    read: AgVirtualScrollComponent,
-    static: false,
-  })
-  public graphOpenScroll: AgVirtualScrollComponent;
-
-  @ViewChild('brewContent', { read: ElementRef })
-  public brewContent: ElementRef;
-
-  @ViewChild('footerContent', { read: ElementRef })
-  public footerContent: ElementRef;
-
-  public segmentScrollHeight: string = undefined;
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
@@ -154,12 +151,20 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
   }
 
   public segmentChanged() {
-    this.retriggerScroll();
+    this.showSegment();
+    void this.content().scrollToTop();
   }
-  @HostListener('window:resize')
-  @HostListener('window:orientationchange')
-  public onOrientationChange() {
-    this.retriggerScroll();
+
+  private showSegment(): void {
+    if (this.brew_segment === 'graphs-open') {
+      this.shownRows = this.graphOpenView.map((graph) => ({ graph }));
+      return;
+    }
+    const brews =
+      this.brew_segment === 'brews-open'
+        ? this.openBrewsView
+        : this.archiveBrewsView;
+    this.shownRows = brews.map((brew) => ({ brew }));
   }
 
   public async addOwnGraph() {
@@ -184,44 +189,8 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
       }
     }
     this.__initializeBrews();
-  }
-
-  private retriggerScroll() {
-    setTimeout(() => {
-      const el = this.brewContent.nativeElement;
-
-      const footerEl = this.footerContent.nativeElement;
-
-      let scrollComponent: AgVirtualScrollComponent;
-      if (this.openScroll !== undefined) {
-        scrollComponent = this.openScroll;
-      } else if (this.archivedScroll !== undefined) {
-        scrollComponent = this.archivedScroll;
-      } else if (this.graphOpenScroll !== undefined) {
-        scrollComponent = this.graphOpenScroll;
-      }
-      if (!scrollComponent) {
-        return;
-      }
-
-      scrollComponent.el.style.height =
-        el.offsetHeight -
-        footerEl.offsetHeight -
-        15 -
-        scrollComponent.el.offsetTop +
-        'px';
-      this.segmentScrollHeight = scrollComponent.el.style.height;
-
-      // HACK: Manually trigger component refresh to work around initialization
-      //       bug. For some reason the scroll component sees its own height as
-      //       0 during initialization, which causes it to render 0 items. As
-      //       no changes to the component occur after initialization, no
-      //       re-render ever occurs. This forces one. The root cause for
-      //       this issue is currently unknown.
-      if (scrollComponent.items.length === 0) {
-        scrollComponent.refreshData();
-      }
-    }, 150);
+    // The graph form was a modal of its own; nothing else refreshes this one.
+    this.changeDetectorRef.markForCheck();
   }
 
   public ionViewDidEnter() {
@@ -237,14 +206,14 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
     this.__initializeBrewView('brews-open');
     this.__initializeBrewView('brews-archiv');
     this.__initializeGraphView('graphs-open');
-
-    this.retriggerScroll();
+    this.showSegment();
   }
   public research() {
     this.__initializeBrewView('brews-open');
     this.__initializeBrewView('brews-archiv');
     this.__initializeGraphView('graphs-open');
-    this.retriggerScroll();
+    this.showSegment();
+    this.list()?.scrollToTop();
   }
 
   public async showFilter(_type: string) {
@@ -287,7 +256,7 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
 
   public isFilterActive(_type: string) {
     let checkingFilter: IBrewPageFilter;
-    let checkingFilterText: string = '';
+    let checkingFilterText: string;
     if (_type === 'brews-open') {
       checkingFilter = this.openBrewsFilter;
       checkingFilterText = this.openBrewsFilterText;
@@ -338,10 +307,11 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
     let brewsFilters: Array<Brew>;
 
     const isOpen: boolean = _type === 'brews-open';
+    // A brew of several beans is archived by them only when all of them are.
     if (isOpen) {
       brewsFilters = brewsCopy.filter(
         (e) =>
-          e.getBean().finished === !isOpen &&
+          e.getBeans().some((_bean) => _bean.finished === false) &&
           e.getMill().finished === !isOpen &&
           e.getPreparation().finished === !isOpen,
       );
@@ -351,7 +321,7 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
     } else {
       brewsFilters = brewsCopy.filter(
         (e) =>
-          e.getBean().finished === !isOpen ||
+          e.getBeans().every((_bean) => _bean.finished === true) ||
           e.getMill().finished === !isOpen ||
           e.getPreparation().finished === !isOpen,
       );
@@ -385,8 +355,8 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
       );
     }
     if (filter.bean.length > 0) {
-      brewsFilters = brewsFilters.filter(
-        (e) => filter.bean.filter((z) => z === e.bean).length > 0,
+      brewsFilters = brewsFilters.filter((e) =>
+        beanUuidsOfBrew(e).some((_uuid) => filter.bean.includes(_uuid)),
       );
     }
     if (filter.profiles.length > 0) {
@@ -448,8 +418,13 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
         (e) =>
           e.note.toLowerCase().includes(searchText) ||
           e.getPreparation().name.toLowerCase().includes(searchText) ||
-          e.getBean().name.toLowerCase().includes(searchText) ||
-          e.getBean().roaster.toLowerCase().includes(searchText),
+          e
+            .getBeans()
+            .some(
+              (_bean) =>
+                _bean.name.toLowerCase().includes(searchText) ||
+                _bean.roaster.toLowerCase().includes(searchText),
+            ),
       );
     }
 

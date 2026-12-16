@@ -1,0 +1,19 @@
+// Heading, card and rows are the building blocks of _bq-blocks.scss.
+:host {
+  display: block;
+}
+
+.known-name {
+  font-weight: 600;
+  color: var(--bq-text-primary);
+}
+
+ion-label p {
+  color: var(--bq-text-secondary);
+}
+
+// The id of a device on iOS has no space to wrap at; the name keeps to one
+// line (bq-oneline).
+ion-label {
+  overflow-wrap: anywhere;
+}

@@ -1,127 +1,143 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  forwardRef,
   inject,
-  Input,
-  OnInit,
-  ViewChild,
+  input,
+  signal,
 } from '@angular/core';
-import { NgForm } from '@angular/forms';
 
 import {
-  IonCard,
-  IonCardContent,
-  IonCol,
+  IonButton,
+  IonButtons,
   IonContent,
-  IonFooter,
-  IonGrid,
   IonHeader,
   IonIcon,
-  IonRow,
-  ModalController,
+  IonModalToken,
+  IonSearchbar,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { chevronBackOutline, closeOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
-import { HeaderComponent } from '../../../components/header/header.component';
+import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import {
+  TypeGridComponent,
+  TypeGridGroup,
+} from '../../../components/ui/type-grid/type-grid.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
-import { KeysPipe } from '../../../pipes/keys';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { PreparationAddTypeComponent } from '../preparation-add-type/preparation-add-type.component';
+import { styleKey } from '../../../stores/preparations/preparation-list-rules';
+import { preparationPicture } from '../../../stores/preparations/preparation-rules';
+import {
+  machineLink,
+  typeGroups,
+  typeNameKey,
+  typesMatching,
+} from '../../../stores/preparations/preparation-type-rules';
+import { PreparationFormComponent } from '../preparation-edit/preparation-form.component';
 
+/**
+ * "New method": the types as a grid of pictures in their groups, with a
+ * search; a type opens the form of a new method of it in the same dialog.
+ * With `current` it is "Change type" of the form: the chosen type closes it
+ * with that type (role `choose`).
+ */
 @Component({
-  selector: 'preparation-add',
-  templateUrl: './preparation-add.component.html',
-  styleUrls: ['./preparation-add.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  selector: 'app-preparation-add',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    KeysPipe,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonHeader,
+    TypeGridComponent,
+    // The form opens this grid to change its type.
+    forwardRef(() => PreparationFormComponent),
+    IonButton,
+    IonButtons,
     IonContent,
-    IonGrid,
-    IonRow,
-    IonCol,
-    IonCard,
-    IonCardContent,
+    IonHeader,
     IonIcon,
-    IonFooter,
+    IonSearchbar,
+    SearchbarNameDirective,
+    IonTitle,
+    IonToolbar,
   ],
+  templateUrl: './preparation-add.component.html',
+  styleUrl: './preparation-add.component.scss',
 })
-export class PreparationAddComponent implements OnInit {
-  private readonly modalController = inject(ModalController);
+export class PreparationAddComponent {
+  private readonly hostModal = inject(IonModalToken, { optional: true });
+  private readonly translate = inject(TranslateService);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static COMPONENT_ID = 'preparation-add';
-  public data: Preparation = new Preparation();
+  public static readonly COMPONENT_ID = 'preparation-add';
 
-  public preparation_types_enum = PREPARATION_TYPES;
+  public readonly hide_toast_message = input(false);
+  /** Change type: the type of the method; unset when adding one. */
+  public readonly current = input<PREPARATION_TYPES | undefined>(undefined);
+  /** Change type: the name of the method, for the sentence above the grid. */
+  public readonly methodName = input('');
 
-  public ENVIRONMENT = environment;
+  protected readonly chosenType = signal<PREPARATION_TYPES | undefined>(
+    undefined,
+  );
+  protected readonly query = signal('');
 
-  @ViewChild('addPreparationForm', { static: false })
-  public preparationForm: NgForm;
+  private readonly nameOf = (type: PREPARATION_TYPES): string =>
+    this.translate.instant(typeNameKey(type)) as string;
 
-  @Input() private hide_toast_message: boolean;
+  protected readonly groups = computed<TypeGridGroup[]>(() =>
+    typesMatching(
+      typeGroups(environment.FEATURES_ACTIVE),
+      this.query(),
+      this.nameOf,
+    ).map(({ group, types }) => ({
+      title: this.translate.instant(styleKey(group)) as string,
+      tiles: types.map((type) => {
+        const link = machineLink(type);
+        return {
+          value: type,
+          name: this.nameOf(type),
+          sub: link
+            ? (this.translate.instant(
+                `PREPARATION_FORM_LINK_${link.toUpperCase()}`,
+              ) as string)
+            : undefined,
+          ...preparationPicture(type),
+        };
+      }),
+    })),
+  );
+
+  public constructor() {
+    addIcons({ chevronBackOutline, closeOutline });
+  }
 
   public ionViewWillEnter(): void {
-    this.uiAnalytics.trackEvent(
-      PREPARATION_TRACKING.TITLE,
-      PREPARATION_TRACKING.ACTIONS.ADD,
-    );
-  }
-
-  public individualPreparationVisible(_key) {
-    if (_key === 'SANREMO_YOU' || _key === 'MOVE2') {
-      /** Fixed keys here, else we would check all**/
-      if (this.ENVIRONMENT.FEATURES_ACTIVE[_key] === true) {
-        return true;
-      }
-      return false;
-    }
-    return true;
-  }
-
-  public async choosePreparation(_prepType: PREPARATION_TYPES) {
-    //Animated false, else backdrop would sometimes not disappear and stay until user touches again.
-    const modal = await this.modalController.create({
-      component: PreparationAddTypeComponent,
-      cssClass: 'popover-actions',
-      animated: true,
-      id: PreparationAddTypeComponent.COMPONENT_ID,
-      componentProps: {
-        type: _prepType,
-        hide_toast_message: this.hide_toast_message,
-      },
-      breakpoints: [0, 0.25, 0.5, 0.75, 1],
-      initialBreakpoint: 0.75,
-    });
-    await modal.present();
-    const { data } = await modal.onDidDismiss();
-    if (data?.added === true) {
+    if (this.current() === undefined) {
       this.uiAnalytics.trackEvent(
         PREPARATION_TRACKING.TITLE,
-        PREPARATION_TRACKING.ACTIONS.ADD_FINISH,
+        PREPARATION_TRACKING.ACTIONS.ADD,
       );
-      await this.dismiss();
     }
   }
 
-  public async dismiss() {
-    await this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
-      undefined,
-      PreparationAddComponent.COMPONENT_ID,
-    );
+  protected choose(type: string): void {
+    if (this.current() === undefined) {
+      this.chosenType.set(type as PREPARATION_TYPES);
+    } else {
+      void this.hostModal?.dismiss(type, CHOSEN_ROLE);
+    }
   }
 
-  public ngOnInit() {}
+  protected async close(): Promise<void> {
+    await this.hostModal?.dismiss(undefined, 'closed');
+  }
 }

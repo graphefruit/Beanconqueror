@@ -9,6 +9,7 @@ import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIStorage } from '../../services/uiStorage';
+import { StoreHub } from '../../stores/core/store-hub';
 import {
   createMockTranslateService,
   createMockUIAlert,
@@ -525,7 +526,9 @@ describe('StorageClass change info', () => {
 
     const [stored] = storage.getAllEntries();
     expect(mockUIStorage.set.calls.count()).toBe(1);
-    expect(events).toEqual([{ type: 'ADD', uuid: 'fixed-uuid' }]);
+    expect(events).toEqual([
+      { type: 'ADD', uuids: ['fixed-uuid'], uuid: 'fixed-uuid' },
+    ]);
     expect(added.config.uuid).toBe('fixed-uuid');
     expect(stored.config.uuid).toBe('fixed-uuid');
     expect(stored.config.unix_timestamp).toBe(1_700_000_000);
@@ -691,10 +694,10 @@ describe('StorageClass change info', () => {
     await storage.removeByUUID(added.config.uuid);
 
     expect(events).toEqual([
-      { type: 'ADD', uuid: added.config.uuid },
-      { type: 'UPDATE', uuid: added.config.uuid },
-      { type: 'UPDATE' },
-      { type: 'DELETE' },
+      { type: 'ADD', uuids: [added.config.uuid], uuid: added.config.uuid },
+      { type: 'UPDATE', uuids: [added.config.uuid], uuid: added.config.uuid },
+      { type: 'UPDATE', uuids: [] },
+      { type: 'DELETE', uuids: [] },
     ]);
   });
 
@@ -997,7 +1000,7 @@ describe('StorageClass deletion journal', () => {
       ]);
       expect(stored('BREWS')).toEqual(['first', 'middle', 'last']);
       expect(writes('BREWS')).toBe(1);
-      expect(events).toEqual([{ type: 'DELETE' }]);
+      expect(events).toEqual([{ type: 'DELETE', uuids: [] }]);
       expect(removed).toEqual(uuids(doomed));
       expect(writes('DELETION_JOURNAL')).toBe(1);
       expect(journal()).toEqual(
@@ -1037,7 +1040,7 @@ describe('StorageClass deletion journal', () => {
       expect(stored('BREWS')).toEqual(['other']);
       expect(uuids(twice.storage.getAllEntries())).toEqual(['other']);
       expect(twice.removed).toEqual(['twin', 'twin']);
-      expect(twice.events).toEqual([{ type: 'DELETE' }]);
+      expect(twice.events).toEqual([{ type: 'DELETE', uuids: [] }]);
       expect(journal()).toEqual([
         jasmine.objectContaining({ uuid: 'twin', rev: 2 }),
       ]);
@@ -1128,7 +1131,7 @@ describe('StorageClass deletion journal', () => {
         expect(before.every((_entry, i) => _entry === kept[i])).toBeTrue();
         expect(storage.getByUUID('d')).toBe(kept[3]);
         expect(database.get('BREWS')).toEqual(entries());
-        expect(events).toEqual([{ type: 'UPDATE' }]);
+        expect(events).toEqual([{ type: 'UPDATE', uuids: [] }]);
         expect(removed).toEqual([]);
         expect(database.has('DELETION_JOURNAL')).toBeFalse();
       });
@@ -1220,7 +1223,10 @@ describe('StorageClass deletion journal', () => {
       expect(await storage.removeManyByUUID(['a', 'c'])).toBeTrue();
 
       expect(removed).toEqual(['a', 'c']);
-      expect(events).toEqual([{ type: 'REINITIALIZE' }, { type: 'DELETE' }]);
+      expect(events).toEqual([
+        { type: 'REINITIALIZE', uuids: [] },
+        { type: 'DELETE', uuids: [] },
+      ]);
       // No note claims that an entry in memory was deleted ...
       expect(uuids(storage.getAllEntries())).toEqual(['a', 'b', 'c']);
       expect(database.has('DELETION_JOURNAL')).toBeFalse();
@@ -1380,5 +1386,97 @@ describe('StorageClass getByUUID', () => {
     }
 
     expect(reads() - before).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('StorageClass while an import reloads the stores', () => {
+  let mockUIStorage: jasmine.SpyObj<UIStorage>;
+  let hub: StoreHub;
+  let storage: TestStorage;
+  let other: NamedTestStorage;
+
+  const raw = (uuid: string, name = uuid) => ({ config: { uuid }, name });
+
+  beforeEach(async () => {
+    mockUIStorage = jasmine.createSpyObj<UIStorage>('UIStorage', [
+      'get',
+      'getOrFail',
+      'set',
+    ]);
+    mockUIStorage.getOrFail.and.resolveTo([raw('a', 'before import')]);
+    mockUIStorage.set.and.resolveTo(true);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UIStorage, useValue: mockUIStorage },
+        { provide: UILog, useValue: createMockUILog() },
+      ],
+    });
+    spyOn(UIAlert, 'getInstance').and.returnValue(createMockUIAlert());
+    hub = TestBed.inject(StoreHub);
+    storage = await read(
+      TestBed.runInInjectionContext(() => new TestStorage()),
+    );
+    other = await read(
+      TestBed.runInInjectionContext(() => new NamedTestStorage('OTHER_DB')),
+    );
+  });
+
+  it('takes the writes of the reload once the collection was read anew, and holds the others until then', async () => {
+    const saved: [string, string[]][] = [];
+    mockUIStorage.set.and.callFake(async (key, value: { name: string }[]) => {
+      saved.push([key, value.map((stored) => stored.name)]);
+      return true;
+    });
+    let endReload!: () => void;
+    let heldOther!: Promise<boolean>;
+    let heldBefore!: Promise<boolean>;
+    let updatedInReload!: Promise<boolean>;
+    const reload = hub.reload(async () => {
+      // A write from elsewhere, started from the data before the import.
+      heldBefore = storage.update(raw('a', 'background'));
+      heldOther = other.update(raw('a', 'other'));
+      mockUIStorage.getOrFail.and.resolveTo([raw('a', 'imported')]);
+      await storage.reinitializeStorage();
+      // A data update of the import, as UIUpdate.checkUpdate() runs it.
+      updatedInReload = storage.update(raw('a', 'data update'));
+      await expectSettled(updatedInReload);
+      await new Promise<void>((resolve) => (endReload = resolve));
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(await updatedInReload).toBeTrue();
+    expect(await heldBefore).toBeTrue();
+    // The held write ran on the imported entries, before the data update.
+    expect(saved).toEqual([
+      ['TEST_DB', ['background']],
+      ['TEST_DB', ['data update']],
+    ]);
+    // The other collection still holds the data from before the import.
+    const otherDone = jasmine.createSpy('otherDone');
+    void heldOther.then(otherDone);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(otherDone).not.toHaveBeenCalled();
+
+    endReload();
+    await reload;
+    expect(await heldOther).toBeTrue();
+  });
+
+  it('holds the writes of a collection read anew outside a reload until the next reload ends', async () => {
+    await storage.reinitializeStorage();
+    let endReload!: () => void;
+    const reload = hub.reload(
+      () => new Promise<void>((resolve) => (endReload = resolve)),
+    );
+    const done = jasmine.createSpy('done');
+    void storage.update(raw('a', 'background')).then(done);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(done).not.toHaveBeenCalled();
+
+    endReload();
+    await reload;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(done).toHaveBeenCalledWith(true);
   });
 });

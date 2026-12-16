@@ -4,9 +4,7 @@
   </app-header>
 </ion-header>
 <ion-content>
-  @if(this.flavor !== undefined) {
-    <cupping-flavors [(data)]="this.data" #flavorEl />
-  }
+  <cupping-flavors [flavor]="flavor()" (flavorChange)="picked.set($event)" />
 </ion-content>
 <ion-footer class="ion-no-border">
   <ion-row>

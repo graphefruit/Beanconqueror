@@ -2,7 +2,6 @@ import { inject, Service } from '@angular/core';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
-import { AndroidPermissions } from '@awesome-cordova-plugins/android-permissions/ngx';
 import {
   Camera,
   CameraDirection,
@@ -14,6 +13,7 @@ import {
   CameraPermissionType,
   PermissionStatus,
 } from '@capacitor/camera/dist/esm/definitions';
+import { Clipboard } from '@capacitor/clipboard';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslateService } from '@ngx-translate/core';
 
@@ -25,7 +25,11 @@ import { Preparation } from '../classes/preparation/preparation';
 import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
 import { Settings } from '../classes/settings/settings';
 import { Water } from '../classes/water/water';
-import { PhotoPopoverComponent } from '../popover/photo-popover/photo-popover.component';
+import {
+  PhotoAction,
+  PhotoPopoverComponent,
+} from '../popover/photo-popover/photo-popover.component';
+import { PHOTO_REFERENCES } from './attachmentManifest/photo-references';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UIHelper } from './uiHelper';
@@ -36,13 +40,15 @@ import { UISettingsStorage } from './uiSettingsStorage';
 export class UIImage {
   private readonly alertController = inject(AlertController);
   private readonly platform = inject(Platform);
-  private readonly androidPermissions = inject(AndroidPermissions);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly translate = inject(TranslateService);
   private readonly uiAlert = inject(UIAlert);
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
+  private readonly photoReferences = inject(PHOTO_REFERENCES, {
+    optional: true,
+  });
 
   /**
    * Photos the user took off a stored entry in its form, by entry. The
@@ -50,11 +56,26 @@ export class UIImage {
    * only deleted then (`deleteRemovedPhotos`), and never when it is cancelled.
    */
   private readonly removedPhotos = new WeakMap<object, string[]>();
+  /**
+   * Photos added in a form, by entry: until the form is saved, no stored
+   * entry refers to their files (`deleteAddedPhotos`).
+   */
+  private readonly addedPhotos = new WeakMap<object, Set<string>>();
 
   public removePhotoOnSave(_entry: object, _path: string): void {
     const paths = this.removedPhotos.get(_entry) ?? [];
     paths.push(_path);
     this.removedPhotos.set(_entry, paths);
+  }
+
+  public photoAdded(_entry: object, _path: string): void {
+    const paths = this.addedPhotos.get(_entry) ?? new Set<string>();
+    paths.add(_path);
+    this.addedPhotos.set(_entry, paths);
+  }
+
+  public wasAdded(_entry: object, _path: string): boolean {
+    return this.addedPhotos.get(_entry)?.has(_path) ?? false;
   }
 
   /**
@@ -66,16 +87,41 @@ export class UIImage {
   }): Promise<void> {
     const paths = this.removedPhotos.get(_entry) ?? [];
     this.removedPhotos.delete(_entry);
+    // Stored: the photos added are the entry's now.
+    this.addedPhotos.delete(_entry);
     for (const path of paths) {
       // A form that reloads its entry shows the photo again.
-      if (_entry.attachments.includes(path)) {
-        continue;
+      if (!_entry.attachments.includes(path)) {
+        await this.deletePhoto(_entry, path);
       }
-      try {
-        await this.uiFileHelper.deleteInternalFile(path);
-      } catch {
-        // The entry is stored; a file that is left over does no harm.
+    }
+  }
+
+  /**
+   * Deletes the files of the photos added in the form of `_entry`, once it
+   * is left without saving.
+   */
+  public async deleteAddedPhotos(_entry: object): Promise<void> {
+    for (const path of [...(this.addedPhotos.get(_entry) ?? [])]) {
+      await this.deletePhoto(_entry, path);
+    }
+  }
+
+  /**
+   * Deletes the file of photo `_path`, which is off `_entry`, unless a
+   * stored entry still refers to it, as a saved form or a copied entry may.
+   * A file that cannot be deleted is left over and only logged.
+   */
+  public async deletePhoto(_entry: object, _path: string): Promise<void> {
+    this.addedPhotos.get(_entry)?.delete(_path);
+    try {
+      // Without the stored entries to look at, no file is safe to delete.
+      if (this.photoReferences?.isReferenced(_path) ?? true) {
+        return;
       }
+      await this.uiFileHelper.deleteInternalFile(_path);
+    } catch (error) {
+      this.uiLog.warn('Removed photo could not be deleted', error);
     }
   }
 
@@ -140,7 +186,8 @@ export class UIImage {
 
         let result;
         if (this.platform.is('ios')) {
-          result = await FilePicker.pickImages();
+          // iOS keeps HEIC unless asked to transcode; photos are stored as .jpg.
+          result = await FilePicker.pickImages({ skipTranscoding: false });
         } else {
           result = await FilePicker.pickFiles({
             types: ['image/png', 'image/jpeg', 'image/heic'],
@@ -229,6 +276,49 @@ export class UIImage {
     return promise;
   }
 
+  /**
+   * Asks for a photo from the camera, the library or the clipboard and
+   * stores it; the paths of the stored photos. Tells the user why none was
+   * added, except when they closed the camera or the picker; then and when
+   * nothing was chosen, it resolves no paths.
+   */
+  public async pickPhotos(): Promise<string[]> {
+    const option: unknown = await this.showOptionChooser();
+    try {
+      if (option === 'CLIPBOARD') {
+        return await this.photoFromClipboard();
+      }
+      const paths: unknown[] =
+        option === 'CHOOSE'
+          ? await this.choosePhoto()
+          : [await this.takePhoto()];
+      return paths.map(String);
+    } catch (error) {
+      this.reportPhotoNotAdded(error);
+      return [];
+    }
+  }
+
+  private async photoFromClipboard(): Promise<string[]> {
+    const { value } = await Clipboard.read();
+    if (typeof value !== 'string' || !value.includes('data:image/')) {
+      void this.uiAlert.showMessage(
+        this.translate.instant('NO_IMAGE_IN_CLIPBOARD'),
+      );
+      return [];
+    }
+    const ending = value.includes('data:image/png;base64,') ? '.png' : '.jpg';
+    const fileName = await this.uiFileHelper.generateInternalPath(
+      'photo',
+      ending,
+    );
+    const fileUri = await this.uiFileHelper.writeInternalFileFromBase64(
+      value,
+      fileName,
+    );
+    return [fileUri.path];
+  }
+
   public async viewPhotos(
     _data:
       Bean | GreenBean | Brew | RoastingMachine | Water | Mill | Preparation,
@@ -240,6 +330,22 @@ export class UIImage {
     });
     await modal.present();
     await modal.onWillDismiss();
+  }
+
+  /** Shows photo `index` of a form in full; resolves what the user chose. */
+  public async openPhoto(
+    photos: readonly string[],
+    index: number,
+  ): Promise<PhotoAction | undefined> {
+    const modal = await this.modalCtrl.create({
+      component: PhotoPopoverComponent,
+      id: PhotoPopoverComponent.COMPONENT_ID,
+      componentProps: { photos, index },
+    });
+    await modal.present();
+    // After Ionic has given the focus back, so the form can move it.
+    const { data } = await modal.onDidDismiss<{ action?: PhotoAction }>();
+    return data?.action;
   }
 
   public async checkCameraPermission() {

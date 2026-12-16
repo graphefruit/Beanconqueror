@@ -1,74 +1,100 @@
-import { ChangeDetectorRef, ElementRef } from '@angular/core';
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateService } from '@ngx-translate/core';
-import { Chart } from 'chart.js';
+import { provideTranslateService } from '@ngx-translate/core';
+import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
-import { Subject } from 'rxjs';
 
-import BaristamodeBrew from '../../../../classes/brew/baristamodeBrew';
-import { UIBaristamodeBrewStorage } from '../../../../services/uiBaristamodeBrewStorage';
+import { IBaristamodeBrew } from '../../../../interfaces/brew/iBaristamodeBrew';
+import {
+  BaristamodeBrewStore,
+  ingestShot,
+} from '../../../../stores/baristamode/baristamode-brew.store';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { advance, withMockClock } from '../../../../test-utils/fake-clock';
 import { BaristamodeStatisticsPage } from '../baristamode-statistics.page';
 
+type Shot = DeepReadonly<IBaristamodeBrew>;
+
 describe('BaristamodeStatisticsPage', () => {
+  const entries = signal<readonly Shot[]>([]);
+  let fixture: ComponentFixture<BaristamodeStatisticsPage>;
   let page: BaristamodeStatisticsPage;
-  let brews: BaristamodeBrew[];
-  let storageChanges: Subject<void>;
   let originalColor: string;
 
-  function brew(date: moment.Moment, profile = 'P1'): BaristamodeBrew {
-    const entry = new BaristamodeBrew();
-    entry.config.unix_timestamp = date.unix();
-    entry.pressure_profile = profile;
-    entry.desired_beverage_quantity = 36;
-    entry.brew_beverage_quantity = 36;
-    entry.water_volume_intake = 50;
-    entry.brew_time = 25;
-    return entry;
+  function shot(date: moment.Moment, profile = 'P1'): Shot {
+    return ingestShot(
+      JSON.stringify({
+        pressure_profile: profile,
+        desired_beverage_quantity: 36,
+        brew_beverage_quantity: 36,
+        water_volume_intake: 50,
+        brew_time: 25,
+        config: {
+          uuid: `${profile}-${date.unix()}`,
+          unix_timestamp: date.unix(),
+        },
+      }),
+    );
   }
 
-  function chart(element: ElementRef<HTMLCanvasElement>): Chart {
-    const instance = Chart.getChart(element.nativeElement);
+  const CHARTS = ['accuracy', 'timeline', 'water'];
+
+  function canvas(name: string): HTMLCanvasElement | undefined {
+    return (fixture.nativeElement as HTMLElement).querySelectorAll('canvas')[
+      CHARTS.indexOf(name)
+    ];
+  }
+
+  function chart(name: string): Chart {
+    const element = canvas(name);
+    const instance = element ? Chart.getChart(element) : undefined;
     if (!instance) {
-      throw new Error('Expected statistics chart to be rendered');
+      throw new Error(`Expected the ${name} chart to be drawn`);
     }
     return instance;
   }
 
+  function drawn(name: string): boolean {
+    const element = canvas(name);
+    return !!element && Chart.getChart(element) !== undefined;
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  /** Runs the change detection that Angular still scheduled. */
+  const settleView = () => advance();
+
+  /** Shows the page as Ionic does and waits until the charts are drawn. */
+  function enter(): void {
+    page.ionViewWillEnter();
+    fixture.detectChanges();
+    jasmine.clock().tick(150);
+  }
+
+  // The app registers the chart types at start.
+  beforeAll(() => Chart.register(...registerables));
+
   beforeEach(() => {
     originalColor = document.body.style.getPropertyValue('--ion-text-color');
     document.body.style.setProperty('--ion-text-color', '#282013');
-    brews = [brew(moment()), brew(moment().subtract(18, 'months'), 'M')];
-    storageChanges = new Subject<void>();
+    entries.set([shot(moment()), shot(moment().subtract(18, 'months'), 'M')]);
     TestBed.configureTestingModule({
       providers: [
-        {
-          provide: UIBaristamodeBrewStorage,
-          useValue: {
-            getAllEntries: () => brews,
-            attachOnEvent: () => storageChanges,
-          },
-        },
-        {
-          provide: TranslateService,
-          useValue: { instant: (key: string) => key },
-        },
-        {
-          provide: ChangeDetectorRef,
-          useValue: { detectChanges: jasmine.createSpy('detectChanges') },
-        },
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        { provide: BaristamodeBrewStore, useValue: { entries } },
       ],
     });
-    page = TestBed.runInInjectionContext(() => new BaristamodeStatisticsPage());
-    page.accuracyChart = new ElementRef(document.createElement('canvas'));
-    page.profileTimelineChart = new ElementRef(
-      document.createElement('canvas'),
-    );
-    page.waterBeverageChart = new ElementRef(document.createElement('canvas'));
+    fixture = TestBed.createComponent(BaristamodeStatisticsPage);
+    page = fixture.componentInstance;
+    fixture.detectChanges();
   });
 
   afterEach(() => {
-    page.ngOnDestroy();
+    fixture.destroy();
     if (originalColor) {
       document.body.style.setProperty('--ion-text-color', originalColor);
     } else {
@@ -76,106 +102,148 @@ describe('BaristamodeStatisticsPage', () => {
     }
   });
 
-  it('includes old brews in every All Time chart and its metrics', fakeAsync(() => {
-    page.segment = 'ALL_TIME';
-    page.ionViewWillEnter();
-    tick(150);
+  it('shows the numbers of all shots', () => {
+    expect(page.totals().count).toBe(2);
+    expect(page.totals().hitRate).toBe(100);
+    expect(text()).toContain('0.10 L');
+    expect(text()).toContain('25.0s');
+  });
 
-    expect(page.activeBrewsCount).toBe(2);
-    expect(page.activeHitRate).toBe(100);
-    expect(chart(page.accuracyChart).data.datasets[0].data).toEqual([
-      2, 0, 0, 0,
-    ]);
-    const timeline = chart(page.profileTimelineChart);
-    expect(timeline.data.labels?.length).toBe(19);
-    expect(timeline.data.labels?.[0]).toBe(
-      moment().subtract(18, 'months').format('MMM YY'),
-    );
-    expect(timeline.data.datasets.map((dataset) => dataset.label)).toEqual([
-      'P1',
-      'M',
-    ]);
-    expect(timeline.data.datasets[1].data[0]).toBe(1);
-    expect(timeline.data.datasets[0].data[18]).toBe(1);
-    expect(chart(page.waterBeverageChart).data.labels).toEqual(['P1', 'M']);
-  }));
+  it(
+    'includes old shots in every All Time chart and its numbers',
+    withMockClock(async () => {
+      page.segment.set('ALL_TIME');
+      enter();
+
+      expect(page.window().totals.count).toBe(2);
+      expect(chart('accuracy').data.datasets[0].data).toEqual([2, 0, 0, 0]);
+      const timeline = chart('timeline');
+      expect(timeline.data.labels?.length).toBe(19);
+      expect(timeline.data.labels?.[0]).toBe(
+        moment().subtract(18, 'months').format('MMM YY'),
+      );
+      expect(timeline.data.datasets.map((dataset) => dataset.label)).toEqual([
+        'P1',
+        'M',
+      ]);
+      expect(timeline.data.datasets[1].data[0]).toBe(1);
+      expect(timeline.data.datasets[0].data[18]).toBe(1);
+      expect(chart('water').data.labels).toEqual(['P1', 'M']);
+      await settleView();
+    }),
+  );
 
   for (const [period, buckets] of [
     ['DAILY', 14],
     ['WEEKLY', 8],
     ['MONTHLY', 6],
   ] as const) {
-    it(`preserves the ${period} window after switching from All Time`, fakeAsync(() => {
-      page.segment = 'ALL_TIME';
-      page.ionViewWillEnter();
-      tick(150);
-      page.segment = period;
-      page.onSegmentChange();
-      tick(150);
+    it(
+      `keeps the ${period} window after switching from All Time`,
+      withMockClock(async () => {
+        page.segment.set('ALL_TIME');
+        enter();
+        page.segment.set(period);
+        fixture.detectChanges();
+        jasmine.clock().tick(150);
 
-      expect(page.activeBrewsCount).toBe(1);
-      expect(chart(page.profileTimelineChart).data.labels?.length).toBe(
-        buckets,
-      );
-      expect(chart(page.waterBeverageChart).data.labels).toEqual(['P1']);
-    }));
+        expect(page.window().totals.count).toBe(1);
+        expect(chart('timeline').data.labels?.length).toBe(buckets);
+        expect(chart('water').data.labels).toEqual(['P1']);
+        await settleView();
+      }),
+    );
   }
 
   for (const color of ['#282013', '#d3d3d3']) {
-    it(`uses resolved theme colour ${color} for all chart text`, fakeAsync(() => {
-      document.body.style.setProperty('--ion-text-color', color);
-      page.ionViewWillEnter();
-      tick(150);
+    it(
+      `uses the resolved theme colour ${color} for all chart text`,
+      withMockClock(async () => {
+        document.body.style.setProperty('--ion-text-color', color);
+        enter();
 
-      for (const element of [
-        page.accuracyChart,
-        page.profileTimelineChart,
-        page.waterBeverageChart,
-      ]) {
-        const options = chart(element).options;
-        expect(options.plugins?.legend?.labels?.color).toBe(color);
-        for (const scale of Object.values(options.scales ?? {})) {
-          expect(scale?.ticks?.color).toBe(color);
-          if (scale && 'title' in scale && scale.title?.display) {
-            expect(scale.title.color).toBe(color);
+        for (const name of CHARTS) {
+          const options = chart(name).options;
+          expect(options.plugins?.legend?.labels?.color).toBe(color);
+          for (const scale of Object.values(options.scales ?? {})) {
+            expect(scale?.ticks?.color).toBe(color);
+            if (scale && 'title' in scale && scale.title?.display) {
+              expect(scale.title.color).toBe(color);
+            }
           }
         }
-      }
-    }));
+        await settleView();
+      }),
+    );
   }
 
-  it('refreshes chart colours when the theme changes while open', async () => {
+  it('draws the charts again when the theme changes while open', async () => {
     page.ionViewWillEnter();
+    fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve, 160));
     document.body.style.setProperty('--ion-text-color', '#d3d3d3');
     document.documentElement.classList.toggle('barista-statistics-theme-test');
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(
-      chart(page.accuracyChart).options.plugins?.legend?.labels?.color,
-    ).toBe('#d3d3d3');
+    expect(chart('accuracy').options.plugins?.legend?.labels?.color).toBe(
+      '#d3d3d3',
+    );
     page.ionViewWillLeave();
     document.documentElement.classList.toggle('barista-statistics-theme-test');
   });
 
-  it('resets active metrics and removes charts when storage becomes empty', fakeAsync(() => {
-    page.segment = 'ALL_TIME';
-    page.ionViewWillEnter();
-    tick(150);
-    brews = [];
-    storageChanges.next();
-    tick(150);
+  it(
+    'follows a new shot and shows no charts once there are no shots',
+    withMockClock(async () => {
+      page.segment.set('ALL_TIME');
+      enter();
+      entries.set([...entries(), shot(moment(), 'P2')]);
+      fixture.detectChanges();
+      jasmine.clock().tick(150);
+      expect(chart('water').data.labels).toEqual(['P1', 'P2', 'M']);
 
-    expect(page.totalBrewsCount).toBe(0);
-    expect(page.activeBrewsCount).toBe(0);
-    expect(page.activeHitRate).toBe(0);
-    expect(Chart.getChart(page.accuracyChart.nativeElement)).toBeUndefined();
-  }));
+      entries.set([]);
+      fixture.detectChanges();
+      jasmine.clock().tick(150);
 
-  it('cancels pending rendering and storage updates when leaving', fakeAsync(() => {
+      expect(page.totals().count).toBe(0);
+      expect(page.window().totals.count).toBe(0);
+      expect(canvas('accuracy')).toBeUndefined();
+      expect(text()).toContain('NO_BREWS_FOUND');
+      await settleView();
+    }),
+  );
+
+  it(
+    'draws nothing after leaving, also not for a new shot',
+    withMockClock(() => {
+      page.ionViewWillEnter();
+      fixture.detectChanges();
+      page.ionViewWillLeave();
+      jasmine.clock().tick(150);
+      expect(drawn('accuracy')).toBeFalse();
+
+      entries.set([...entries(), shot(moment(), 'P3')]);
+      fixture.detectChanges();
+      jasmine.clock().tick(150);
+      expect(drawn('accuracy')).toBeFalse();
+    }),
+  );
+
+  it('ends the time windows when the page is shown again', () => {
+    entries.set([shot(moment())]);
     page.ionViewWillEnter();
+    expect(page.window().totals.count).toBe(1);
     page.ionViewWillLeave();
-    storageChanges.next();
-    tick(150);
-    expect(Chart.getChart(page.accuracyChart.nativeElement)).toBeUndefined();
-  }));
+
+    jasmine.clock().install();
+    try {
+      // Shown again a day later, the shot is no longer from today.
+      jasmine.clock().mockDate(moment().add(1, 'day').toDate());
+      page.ionViewWillEnter();
+      expect(page.window().totals.count).toBe(0);
+    } finally {
+      page.ionViewWillLeave();
+      jasmine.clock().uninstall();
+    }
+  });
 });

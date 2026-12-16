@@ -1,0 +1,158 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+
+import {
+  IonButton,
+  IonIcon,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonToggle,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { checkmarkCircleOutline, cloudUploadOutline } from 'ionicons/icons';
+
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { map } from 'rxjs/operators';
+
+import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
+import {
+  choiceLabel,
+  ChoiceOption,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIToast } from '../../../services/uiToast';
+import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import {
+  normalizedVisualizerUrl,
+  notUploadedToVisualizer,
+  visualizerServerChange,
+} from '../../../stores/settings/settings-rules';
+import { openChoice } from '../group/open-choice';
+import { SectionTitleComponent } from '../group/section-title.component';
+import { SettingsEditor } from '../settings-editor';
+
+const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
+  VISUALIZER_SERVER_ENUM,
+).map((server) => ({ value: server, label: `VISUALIZER.SERVER.${server}` }));
+
+@Component({
+  selector: 'app-settings-visualizer',
+  templateUrl: './settings-visualizer.component.html',
+  styleUrl: './settings-section.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    ControlDescriptionDirective,
+    ChoiceRowComponent,
+    SectionTitleComponent,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonToggle,
+    IonInput,
+    IonButton,
+    IonIcon,
+    IonNote,
+  ],
+})
+export class SettingsVisualizerComponent {
+  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly visualizerService = inject(VisualizerService);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiToast = inject(UIToast);
+  private readonly translate = inject(TranslateService);
+  private readonly openChoice = openChoice();
+
+  protected readonly editor = new SettingsEditor();
+  protected readonly settings = this.editor.settings;
+  protected readonly visualizerServerEnum = VISUALIZER_SERVER_ENUM;
+
+  private readonly brewsChanged = toSignal(
+    this.uiBrewStorage.attachOnEvent().pipe(map((_event, count) => count)),
+    { initialValue: -1 },
+  );
+  protected readonly brewsToUpload = computed(() => {
+    this.brewsChanged();
+    return notUploadedToVisualizer(this.uiBrewStorage.getAllEntries()).length;
+  });
+
+  public constructor() {
+    addIcons({ checkmarkCircleOutline, cloudUploadOutline });
+  }
+
+  protected readonly serverLabel = computed(() =>
+    choiceLabel(SERVERS, this.settings().visualizer_server),
+  );
+
+  protected async chooseServer(): Promise<void> {
+    const current = this.settings().visualizer_server;
+    const server = await this.openChoice(
+      this.translate.instant('VISUALIZER.CHOOSE_SERVER'),
+      SERVERS,
+      current,
+    );
+    if (server !== undefined && server !== current) {
+      await this.editor.change(
+        visualizerServerChange(server, this.settings().visualizer_url),
+      );
+    }
+  }
+
+  protected normalizeUrl(): void {
+    const url = this.settings().visualizer_url;
+    const normalized = normalizedVisualizerUrl(url);
+    if (normalized !== url) {
+      void this.editor.change({ visualizer_url: normalized });
+    }
+  }
+
+  protected async checkConnection(): Promise<void> {
+    if (await this.visualizerService.checkConnection()) {
+      void this.uiToast.showInfoToastBottom(
+        'VISUALIZER.CONNECTION.SUCCESSFULLY',
+      );
+    } else {
+      void this.uiAlert.showMessage(
+        'VISUALIZER.CONNECTION.UNSUCCESSFULLY',
+        undefined,
+        undefined,
+        true,
+      );
+    }
+  }
+
+  protected async uploadBrews(): Promise<void> {
+    const brews = notUploadedToVisualizer(this.uiBrewStorage.getAllEntries());
+    let notAllUploaded = false;
+    await this.uiAlert.showLoadingSpinner();
+    for (const brew of brews) {
+      try {
+        await this.visualizerService.uploadToVisualizer(brew, false);
+      } catch {
+        notAllUploaded = true;
+      }
+    }
+    await this.uiAlert.hideLoadingSpinner();
+    void this.uiAlert.showMessage(
+      notAllUploaded
+        ? 'VISUALIZER.NOT_ALL_SHOTS_UPLOADED'
+        : 'VISUALIZER.ALL_SHOTS_UPLOADED',
+      undefined,
+      undefined,
+      true,
+    );
+  }
+}

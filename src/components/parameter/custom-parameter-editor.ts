@@ -1,0 +1,223 @@
+import {
+  inject,
+  InjectionToken,
+  Injector,
+  Provider,
+  Signal,
+} from '@angular/core';
+
+import { SettingsEditor } from '../../app/settings/settings-editor';
+import { DefaultBrewParameter } from '../../classes/parameter/defaultBrewParameter';
+import { ListViewBrewParameter } from '../../classes/parameter/listViewBrewParameter';
+import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
+import { RepeatBrewParameter } from '../../classes/parameter/repeatBrewParameter';
+import { Preparation } from '../../classes/preparation/preparation';
+import { storedOrReported } from '../../classes/storedOrReported';
+import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
+import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { UIAlert } from '../../services/uiAlert';
+import { UIAnalytics } from '../../services/uiAnalytics';
+import {
+  BrewOrderField,
+  writtenBrewOrder,
+} from '../../stores/brews/brew-field-order-rules';
+import { DeepReadonly } from '../../stores/core/read-only';
+import { PreparationCommands } from '../../stores/preparations/preparation-commands';
+import { BackupCommands } from '../../stores/settings/backup-commands';
+
+/** Switches of several sets, stored together. */
+export type BrewParametersChange = Partial<
+  Record<BrewParameterSection, Record<string, boolean>>
+>;
+
+/** The brew parameters, as the settings and a method hold them. */
+export interface BrewParameters {
+  readonly manage_parameters: ManageBrewParameter;
+  readonly default_last_coffee_parameters: DefaultBrewParameter;
+  readonly visible_list_view_parameters: ListViewBrewParameter;
+  readonly repeat_coffee_parameters: RepeatBrewParameter;
+  readonly brew_order: IOrderBrewParameter;
+}
+
+/**
+ * Whose brew parameters a tab shows: the settings as their page shows them,
+ * or the copy of a method that its dialog changes and stores.
+ */
+export type CustomParameters = DeepReadonly<BrewParameters> | Preparation;
+
+/** The parameters that are switched on and off. */
+export type BrewParameterSection = Exclude<keyof BrewParameters, 'brew_order'>;
+
+/** The settings hold the fields of the parameter classes, which `ISettings` leaves out. */
+export function brewParametersOf(
+  settings: DeepReadonly<ISettings>,
+): DeepReadonly<BrewParameters> {
+  return settings as unknown as DeepReadonly<BrewParameters>;
+}
+
+/** An espresso has no brew quantity of its own, only the beverage's. */
+export function isBrewQuantityFixed(data: CustomParameters): boolean {
+  return (
+    data instanceof Preparation &&
+    data.style_type === PREPARATION_STYLE_TYPE.ESPRESSO
+  );
+}
+
+/** The dialog of the fields of a method, for what it shows. */
+export interface MethodFieldsDialog {
+  /** A method being added: changed in place, stored by its form on "Save". */
+  readonly adding: Signal<Preparation | undefined>;
+  /**
+   * Before a change of the method is stored: a method that follows the
+   * template takes the shown fields as its own. The function returned takes
+   * that back when storing failed.
+   */
+  adopt(): () => void;
+}
+
+export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
+  'METHOD_FIELDS_DIALOG',
+);
+
+/** For a page with the brew parameters of the settings, and its tabs. */
+export function provideSettingsEditor(): Provider {
+  return { provide: SettingsEditor, useFactory: () => new SettingsEditor() };
+}
+
+/**
+ * Stores a change of a tab. The settings change through the editor of their
+ * page, which shows the stored value again when storing failed; a method
+ * changes in its dialog's copy, which is stored. A failure is reported.
+ *
+ * Built in the injection context of the tab.
+ */
+export class CustomParameterEditor {
+  private readonly settings = inject(SettingsEditor, { optional: true });
+  private readonly dialog = inject(METHOD_FIELDS_DIALOG, { optional: true });
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiAnalytics = inject(UIAnalytics);
+  // Only sorting needs the backup, with all it depends on.
+  private readonly injector = inject(Injector);
+  private writing = Promise.resolve(true);
+  /** Backed up in this tab, or none was due. */
+  private backedUp = false;
+  /**
+   * The backup the queued moves wait for: one try, and one message when it
+   * fails, for all moves made meanwhile; the next move tries again.
+   */
+  private backingUp?: Promise<boolean>;
+
+  /** Resolves whether `key` of `section` was stored as `value`. */
+  public toggle<S extends BrewParameterSection>(
+    data: CustomParameters,
+    section: S,
+    key: keyof BrewParameters[S] & string,
+    value: boolean,
+  ): Promise<boolean> {
+    return this.change(data, { [section]: { [key]: value } });
+  }
+
+  /** Resolves whether all switches of `change` were stored, as one write. */
+  public change(
+    data: CustomParameters,
+    change: BrewParametersChange,
+  ): Promise<boolean> {
+    if (data instanceof Preparation) {
+      for (const [section, values] of Object.entries(change)) {
+        Object.assign(data[section as BrewParameterSection], values);
+      }
+      return this.store(data);
+    }
+    return this.settingsEditor().change(change);
+  }
+
+  /**
+   * Resolves whether the fields were stored in this order, as one list and
+   * mirrored into the parts older versions read. Before the first list of the
+   * installation is written, all data is backed up; when that fails, nothing
+   * is written and the user is told. Moves are written one after the other.
+   */
+  public reorder(
+    data: CustomParameters,
+    fields: readonly BrewOrderField[],
+  ): Promise<boolean> {
+    if (data instanceof Preparation) {
+      this.uiAnalytics.trackEvent(
+        PREPARATION_TRACKING.TITLE,
+        PREPARATION_TRACKING.ACTIONS.REORDER_BREW,
+      );
+    } else {
+      this.uiAnalytics.trackEvent(
+        SETTINGS_TRACKING.TITLE,
+        SETTINGS_TRACKING.ACTIONS.REORDER_BREW,
+      );
+    }
+    const written = this.writing.then(() => this.writeOrder(data, fields));
+    const queue = written.catch(() => false);
+    this.writing = queue;
+    void queue.then(() => {
+      if (this.writing === queue) {
+        this.backingUp = undefined;
+      }
+    });
+    return written;
+  }
+
+  private async writeOrder(
+    data: CustomParameters,
+    fields: readonly BrewOrderField[],
+  ): Promise<boolean> {
+    if (!this.backedUp) {
+      this.backingUp ??= this.backup();
+      if (!(await this.backingUp)) {
+        return false;
+      }
+    }
+    const order = writtenBrewOrder(fields);
+    if (data instanceof Preparation) {
+      Object.assign(data.brew_order, order);
+      return this.store(data);
+    }
+    return this.settingsEditor().change({ brew_order: order });
+  }
+
+  private async backup(): Promise<boolean> {
+    this.backedUp = await this.injector
+      .get(BackupCommands)
+      .backupBeforeFirstFlatBrewOrder();
+    if (!this.backedUp) {
+      await this.uiAlert.showMessage(
+        'BREW_ORDER_BACKUP_FAILED',
+        'CARE',
+        undefined,
+        true,
+      );
+    }
+    return this.backedUp;
+  }
+
+  private async store(preparation: Preparation): Promise<boolean> {
+    const takeBack = this.dialog?.adopt();
+    if (this.dialog?.adding()) {
+      return true;
+    }
+    const stored = await storedOrReported(this.uiAlert, () =>
+      this.preparationCommands.saveCustomParameters(preparation),
+    );
+    if (!stored) {
+      takeBack?.();
+    }
+    return stored;
+  }
+
+  private settingsEditor(): SettingsEditor {
+    if (!this.settings) {
+      throw new Error('The page of the settings provides their editor.');
+    }
+    return this.settings;
+  }
+}

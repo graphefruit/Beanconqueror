@@ -1,8 +1,94 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import {
+  CanActivateFn,
+  CanDeactivateFn,
+  Router,
+  Routes,
+} from '@angular/router';
+
+import { isSettingsGroup } from '../../stores/profile-hub-rules';
+import { isStatisticPage } from '../../stores/statistics/statistic-card-rules';
+import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
+import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
+import { statisticBase } from '../statistic/statistic-base';
 
 const statistics = () => import('../statistic/statistic.page');
-const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
-const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
+const statisticPage = () =>
+  import('../statistic/section/statistic-section.page');
+const statisticCustomize = () =>
+  import('../statistic/customize/statistic-customize.page');
+const fields = () => import('../fields/fields.routes');
+
+/** The former parameter pages and list gears lead to Profile › Fields. */
+const formerFields: Routes = [
+  'brews/brew-parameter',
+  'beans/bean-parameter',
+  'brews/fields',
+  'beans/fields',
+  'profile/brew-parameter',
+  'profile/bean-parameter',
+].flatMap((path) =>
+  [path, `${path}/:page`].map((from) => ({
+    path: from,
+    redirectTo: '/home/profile/fields',
+    pathMatch: 'full' as const,
+  })),
+);
+
+/**
+ * The guard of a list whose Back leaves its archive first: the page hears
+ * where Back goes (`back`), and nothing on a tap on a tab, which leaves at
+ * once. Ionic sends a tap on a tab to its root with navigateRoot, which
+ * passes the direction of its animation along; Back pops without one.
+ */
+const backLeavesArchiveFirst: CanDeactivateFn<{
+  mayLeave?: (back?: string) => boolean | Promise<boolean>;
+}> = (page, _route, _state, next) => {
+  const extras = inject(Router).currentNavigation()?.extras as
+    { animationDirection?: unknown } | undefined;
+  const tab = extras?.animationDirection !== undefined;
+  return page.mayLeave?.(tab ? undefined : next.url) ?? true;
+};
+
+/** A group of the settings exists; any other path opens the hub. */
+const knownGroup: CanActivateFn = (route) =>
+  isSettingsGroup(route.paramMap.get('group')) ||
+  inject(Router).parseUrl('/home/profile');
+
+/**
+ * The period of the statistics starts with all time when they are entered
+ * from outside (the profile, Home); between their pages it stays.
+ */
+const enterStatistics: CanActivateFn = () => {
+  inject(StatisticRangeStore).enter(inject(Router).url);
+  return true;
+};
+
+/** One of the five pages of the statistics; any other leads to the overview. */
+const knownStatisticPage: CanActivateFn = (route, state) =>
+  isStatisticPage(route.paramMap.get('page')) ||
+  inject(Router).parseUrl(statisticBase(state.url));
+
+/** The overview, its pages and their settings in the stack of a tab. */
+function statisticRoutes(tab: string): Routes {
+  return [
+    {
+      path: `${tab}/statistic`,
+      loadComponent: statistics,
+      canActivate: [enterStatistics],
+    },
+    {
+      path: `${tab}/statistic/:page`,
+      loadComponent: statisticPage,
+      canActivate: [knownStatisticPage, enterStatistics],
+    },
+    {
+      path: `${tab}/statistic/:page/customize`,
+      loadComponent: statisticCustomize,
+      canActivate: [knownStatisticPage, enterStatistics],
+    },
+  ];
+}
 
 export const routes: Routes = [
   {
@@ -23,45 +109,82 @@ export const routes: Routes = [
   },
   // A page lives in the stack of the tab it is opened from, so the tab bar
   // stays, that tab stays selected and back returns to where it was opened.
-  {
-    path: 'dashboard/statistic',
-    loadComponent: statistics,
-  },
-  {
-    path: 'brews/brew-parameter',
-    loadChildren: brewParameters,
-  },
-  {
-    path: 'beans/bean-parameter',
-    loadChildren: beanParameters,
-  },
+  ...statisticRoutes('dashboard'),
   {
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),
+    // Back while the archive shows goes back to the current methods first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/preparations/:uuid',
+    loadComponent: () =>
+      import('../preparation/preparation-detail-page/preparation-detail.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/machine',
+    loadComponent: () => import('../preparation/machine/machine.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/machine/schedule',
+    loadComponent: () =>
+      import('../preparation/machine/sanremo/sanremo-schedule.page'),
   },
   {
     path: 'profile/mills',
     loadComponent: () => import('../mill/mill.page'),
+    // A form beside the list on a wide tablet asks before its input is lost;
+    // Back while the archive shows goes back to the current grinders first.
+    canDeactivate: [backLeavesArchiveFirst],
   },
+  {
+    path: 'profile/mills/:uuid',
+    loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
+  },
+  // The profiles of a Sanremo YOU; the machine page of the method leads here.
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles',
+    loadComponent: () => import('../sanremo/sanremo-profiles.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/library/:group',
+    loadComponent: () => import('../sanremo/sanremo-library.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/:profile',
+    loadComponent: () => import('../sanremo/sanremo-profile.page'),
+  },
+  // The section switches are part of the group General.
   {
     path: 'profile/sections',
-    loadComponent: () => import('../profile/sections/sections.page'),
+    redirectTo: 'profile/settings/allgemein',
+    pathMatch: 'full',
   },
+  ...statisticRoutes('profile'),
   {
-    path: 'profile/statistic',
-    loadComponent: statistics,
+    path: 'profile/fields',
+    loadChildren: fields,
   },
-  {
-    path: 'profile/brew-parameter',
-    loadChildren: brewParameters,
-  },
-  {
-    path: 'profile/bean-parameter',
-    loadChildren: beanParameters,
-  },
+  ...formerFields,
+  // The settings are groups in the hub itself.
   {
     path: 'profile/settings',
-    loadComponent: () => import('../settings/settings.page'),
+    redirectTo: 'profile',
+    pathMatch: 'full',
+  },
+  // The pages of the devices group; the group itself is the route below.
+  ...DEVICE_ROUTES.map((route) => ({
+    ...route,
+    path: `profile/settings/geraete/${route.path}`,
+  })),
+  {
+    path: 'profile/settings/datenschutz/webhook',
+    loadComponent: () => import('../settings/settings-webhook.page'),
+  },
+  {
+    path: 'profile/settings/:group',
+    canActivate: [knownGroup],
+    loadComponent: () => import('../settings/settings-group.page'),
   },
   {
     path: 'profile/info',
@@ -70,6 +193,29 @@ export const routes: Routes = [
   {
     path: 'profile/water',
     loadComponent: () => import('../water-section/water/water.page'),
+    // A form beside the list on a wide tablet asks before its input is lost;
+    // Back while the archive shows goes back to the current waters first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/water/:uuid',
+    loadComponent: () =>
+      import('../water-section/water/water-detail/water-detail.page'),
+  },
+  {
+    path: 'profile/vessels',
+    loadComponent: () => import('../vessel/vessel.page'),
+    // As the waters: a form beside the list asks first, Back leaves the
+    // archive first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/vessels/order',
+    loadComponent: () => import('../vessel/vessel-order/vessel-order.page'),
+  },
+  {
+    path: 'profile/vessels/:uuid',
+    loadComponent: () => import('../vessel/vessel-detail/vessel-detail.page'),
   },
   {
     path: 'profile/graph',

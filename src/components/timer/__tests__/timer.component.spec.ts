@@ -1,20 +1,20 @@
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-  waitForAsync,
-} from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Settings } from '../../../classes/settings/settings';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { createMockUISettingsStorage } from '../../../test-utils';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+  withMockClock,
+} from '../../../test-utils/fake-clock';
 import { TimerComponent } from '../timer.component';
 
 /**
@@ -29,21 +29,17 @@ describe('TimerComponent', () => {
   /** The events the timer has emitted, in their order. */
   let emitted: string[];
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     settings = new Settings();
     const mockUISettingsStorage = createMockUISettingsStorage();
     mockUISettingsStorage.getSettings.and.returnValue(settings);
 
-    TestBed.configureTestingModule({
-      imports: [TimerComponent, TranslateModule.forRoot()],
+    await TestBed.configureTestingModule({
+      imports: [TimerComponent],
       providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: jasmine.createSpyObj('CoffeeBluetoothDevicesService', [
-            'getScale',
-          ]),
-        },
         {
           provide: ModalController,
           useValue: jasmine.createSpyObj('ModalController', ['create']),
@@ -54,7 +50,10 @@ describe('TimerComponent', () => {
         },
       ],
     }).compileComponents();
-  }));
+  });
+
+  // Only the test that moves time installs the mock clock.
+  afterEach(() => uninstallFakeClock());
 
   /** Creates a timer, with start values if given, and renders it. */
   function createTimer(_start?: {
@@ -144,7 +143,7 @@ describe('TimerComponent', () => {
     settings.brew_milliseconds = true;
     createTimer({ seconds: 30, milliseconds: 250 });
 
-    expect(await fieldText()).toBe('00:30.250');
+    expect(await fieldText()).toBe('0:30.250');
   });
 
   it('does not report its start value as a tick', () => {
@@ -196,18 +195,122 @@ describe('TimerComponent', () => {
     expect(emitted).toEqual(['timerReset', 'timerTicked']);
   });
 
-  it('runs on from its start value when it is started', fakeAsync(() => {
+  it('runs on from its start value when it is started', async () => {
+    installFakeClock();
     settings.brew_milliseconds = true;
     createTimer({ seconds: 30, milliseconds: 250 });
 
     component.startTimer();
-    tick(2300);
+    await advance(2300);
     component.pauseTimer();
     // The tick that was waiting when the timer was paused.
-    tick(10);
+    await advance(10);
 
     expect(component.getSeconds()).toBe(32);
     expect(component.getMilliseconds()).toBe(550);
     expect(shownTime()).toBe('00:32.550');
-  }));
+  });
+});
+
+/**
+ * The timer counts in its own callbacks. Without zone.js nothing checks the
+ * page after such a callback, so the timer itself has to say what changed.
+ */
+describe('TimerComponent without zone.js', () => {
+  let fixture: ComponentFixture<TimerComponent>;
+  let component: TimerComponent;
+  /** The time the user picks in the time dialog. */
+  let picked: string;
+
+  beforeEach(async () => {
+    picked = undefined;
+    const mockUISettingsStorage = createMockUISettingsStorage();
+    mockUISettingsStorage.getSettings.and.returnValue(new Settings());
+    await TestBed.configureTestingModule({
+      imports: [TimerComponent],
+      providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        { provide: UISettingsStorage, useValue: mockUISettingsStorage },
+        {
+          provide: ModalController,
+          useValue: {
+            create: async () => ({
+              present: async () => undefined,
+              onWillDismiss: async () => ({
+                data: { displayingTime: picked },
+              }),
+            }),
+          },
+        },
+        {
+          provide: Platform,
+          useValue: jasmine.createSpyObj('Platform', ['is']),
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(TimerComponent);
+    component = fixture.componentInstance;
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    component.pauseTimer();
+  });
+
+  /** ion-button hands its aria-label on to the native button. */
+  function buttons(): string[] {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button'),
+    ].map(
+      (button) =>
+        button.getAttribute('aria-label') ??
+        button.shadowRoot?.querySelector('button')?.getAttribute('aria-label'),
+    );
+  }
+
+  function fieldText(): string {
+    return (fixture.nativeElement as HTMLElement).querySelector('input')?.value;
+  }
+
+  it(
+    'shows its buttons and time after a start and pause from a callback',
+    withMockClock(async () => {
+      expect(buttons()).toEqual(['A11Y.START_TIMER']);
+
+      // As a scale or a machine starts the timer from its own callback.
+      component.startTimer();
+      await fixture.whenStable();
+      expect(buttons()).toEqual(['A11Y.PAUSE_TIMER']);
+
+      await advance(1100);
+      await fixture.whenStable();
+      expect(fieldText()).toBe('0:01');
+
+      component.pauseTimer();
+      // The tick that was waiting when the timer was paused.
+      await advance(10);
+      await fixture.whenStable();
+      expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
+    }),
+  );
+
+  it(
+    'shows a time picked in the time dialog',
+    withMockClock(async () => {
+      picked = moment().startOf('day').add(75, 'seconds').toISOString();
+      const ticks = jasmine.createSpy('timerTicked');
+      component.timerTicked.subscribe(ticks);
+
+      await component.showTimeOverlay(new MouseEvent('click'));
+      await fixture.whenStable();
+
+      expect(component.getSeconds()).toBe(75);
+      expect(ticks).toHaveBeenCalledTimes(1);
+      expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
+      await advance(50);
+      expect(fieldText()).toBe('1:15');
+    }),
+  );
 });

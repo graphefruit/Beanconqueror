@@ -43,6 +43,9 @@ export interface PerfWindow {
      */
     nextFrame: () => Promise<unknown>;
     sleep: (ms: number) => Promise<unknown>;
+    /** Start times of the frames since `recordFrames`, until `recordedFrames` stops it. */
+    frames: number[] | undefined;
+    recordFrames: () => void;
   };
 }
 
@@ -68,6 +71,18 @@ export function observePerf(): void {
     canvasDraws: new WeakMap(),
     nextFrame: () => new Promise((resolve) => requestFrame(resolve)),
     sleep: (ms) => new Promise((resolve) => setTimer(resolve, ms)),
+    frames: undefined,
+    recordFrames: () => {
+      const frames: number[] = [];
+      perf.frames = frames;
+      const record = (time: number) => {
+        if (perf.frames === frames) {
+          frames.push(time);
+          requestFrame(record);
+        }
+      };
+      requestFrame(record);
+    },
   };
   (window as unknown as PerfWindow).__perf = perf;
   new PerformanceObserver((list) => {
@@ -299,6 +314,51 @@ export async function downloadAfterInput(page: Page): Promise<number> {
   });
 }
 
+export interface FrameStats {
+  frames: number;
+  /** 95th percentile of the frame intervals. */
+  p95Frame: number;
+  longestFrame: number;
+  /** Frames that took longer than 50 ms (below 20 fps). */
+  slowFrames: number;
+}
+
+/**
+ * Records the start of every frame from now on, e.g. before a tap that starts a transition, for
+ * `recordedFrames`. Only while recording, so the other measurements do not pay for it.
+ */
+export async function recordFrames(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    (window as unknown as PerfWindow).__perf.recordFrames(),
+  );
+}
+
+/**
+ * Stops the recording of `recordFrames` and returns the frames from the last input until `until`
+ * of `waitUntilSettled(…, 'input')`: how smooth the screen stayed while the app did that work.
+ */
+export async function recordedFrames(
+  page: Page,
+  until: Timing,
+): Promise<FrameStats> {
+  return page.evaluate((settled) => {
+    const perf = (window as unknown as PerfWindow).__perf;
+    const start = perf.lastInput;
+    const times = (perf.frames ?? []).filter(
+      (time) => time >= start && time <= start + settled,
+    );
+    perf.frames = undefined;
+    const frames = times.slice(1).map((time, i) => time - times[i]);
+    const sorted = [...frames].sort((a, b) => a - b);
+    return {
+      frames: frames.length,
+      p95Frame: Math.round(sorted[Math.floor(sorted.length * 0.95)] ?? 0),
+      longestFrame: Math.round(Math.max(0, ...frames)),
+      slowFrames: frames.filter((f) => f > 50).length,
+    };
+  }, until.settled);
+}
+
 let machineLoad: { testId: string; busy: number } | undefined;
 
 /**
@@ -355,8 +415,12 @@ export function busyNote(testInfo: TestInfo): string {
 }
 
 export interface ScrollResult {
-  /** From the first scroll step until the last entry is rendered. */
+  /** From the first scroll step until the screen heights asked for are scrolled. */
   duration: number;
+  /** Screen heights scrolled. */
+  screens: number;
+  /** `duration` per screen height scrolled: the cost of a screen. */
+  perScreen: number;
   frames: number;
   /** Frames that took longer than 50 ms (below 20 fps). */
   slowFrames: number;
@@ -365,38 +429,41 @@ export interface ScrollResult {
 }
 
 /**
- * Scrolls the virtual list that contains `firstItemId` down by `stepScreens` screen heights per
- * frame until the element `lastItemId` is rendered at the bottom, like a fast fling.
+ * Scrolls the virtual list that contains `firstItem` (a selector) down by `stepScreens` screen heights per
+ * frame until `screens` screen heights are scrolled, like a fast fling. The list is the building
+ * block `app-virtual-list`, whose `ion-content` scrolls. Fails if the list ends before.
  */
-export async function scrollListToEnd(
+export async function scrollListBy(
   page: Page,
-  firstItemId: string,
-  lastItemId: string,
+  firstItem: string,
+  screens: number,
   stepScreens = 3,
 ): Promise<ScrollResult> {
   return page.evaluate(
-    async ({ firstItemId, lastItemId, stepScreens }) => {
+    async ({ firstItem, screens, stepScreens }) => {
       const perf = (window as unknown as PerfWindow).__perf;
       const scroller = document
-        .getElementById(firstItemId)
-        ?.closest('ag-virtual-scroll');
+        .querySelector(firstItem)
+        ?.closest('[data-virtual-list]')
+        ?.closest('ion-content')
+        ?.shadowRoot?.querySelector<HTMLElement>('.inner-scroll');
       if (!scroller) {
-        throw new Error(`No virtual list around #${firstItemId}`);
+        throw new Error(`No virtual list around ${firstItem}`);
       }
       const nextFrame = perf.nextFrame;
       await nextFrame();
+      const startTop = scroller.scrollTop;
       const start = performance.now();
       const frames: number[] = [];
       let previous = start;
-      for (;;) {
-        const atBottom =
-          scroller.scrollTop + scroller.clientHeight >=
-          scroller.scrollHeight - 2;
-        if (atBottom && document.getElementById(lastItemId)) {
-          break;
-        }
-        if (performance.now() - start > 600_000) {
-          throw new Error(`#${lastItemId} not reached after 10 minutes`);
+      const target = startTop + scroller.clientHeight * screens;
+      // Twice the ideal step count leaves room for row height corrections; more means the list ended or got stuck.
+      const maxSteps = Math.ceil(screens / stepScreens) * 2;
+      while (scroller.scrollTop < target) {
+        if (frames.length >= maxSteps) {
+          throw new Error(
+            `scrolled only ${Math.round((scroller.scrollTop - startTop) / scroller.clientHeight)} of ${screens} screens`,
+          );
         }
         scroller.scrollTop += scroller.clientHeight * stepScreens;
         await nextFrame();
@@ -405,18 +472,21 @@ export async function scrollListToEnd(
         previous = now;
       }
       const end = performance.now();
+      const scrolled = (scroller.scrollTop - startTop) / scroller.clientHeight;
       const tasks = perf.longTasks
         .filter((t) => t.end > start && t.start < end)
         .map((t) => t.end - t.start);
       return {
         duration: Math.round(end - start),
+        screens: Math.round(scrolled),
+        perScreen: Math.round(((end - start) / scrolled) * 10) / 10,
         frames: frames.length,
         slowFrames: frames.filter((f) => f > 50).length,
         longestFrame: Math.round(Math.max(0, ...frames)),
         longestTask: Math.round(Math.max(0, ...tasks)),
       };
     },
-    { firstItemId, lastItemId, stepScreens },
+    { firstItem, screens, stepScreens },
   );
 }
 
@@ -445,4 +515,109 @@ export function report(
       .map(([key, value]) => `${key} ${value}`)
       .join(', ')}`,
   });
+}
+
+/**
+ * The live graph while a brew runs, in the browser (e2e/perf/live-graph.perf.ts) and on a phone
+ * (e2e/device/live-graph.device.ts): its canvases in the brew form and maximized (brew-flow), and
+ * the length of each of the two windows measured one after the other. The graph redraws all of its
+ * points, so the second window, with 300 to 600 values per line, is the costlier one.
+ */
+export const LIVE_GRAPH = {
+  windowMs: 30_000,
+  canvases: {
+    form: 'brew-brewing-graph .uplot canvas',
+    maximized: 'brew-flow .uplot canvas',
+  },
+} as const;
+
+export type LiveGraphView = keyof typeof LIVE_GRAPH.canvases;
+
+export interface StreamResult {
+  /** Measured time, from the first to the last frame. */
+  duration: number;
+  frames: number;
+  /** 95th percentile of the frame intervals. */
+  p95Frame: number;
+  longestFrame: number;
+  /** Frames that took longer than 50 ms (below 20 fps). */
+  slowFrames: number;
+  /** Long tasks in the measured time: their sum and the longest one. */
+  longTasksTotal: number;
+  longestTask: number;
+  /** Frames in which the canvases of `selector` were painted on. */
+  paints: number;
+  /** Longest time between two of those frames: how long the graph showed old values. */
+  longestPaintGap: number;
+}
+
+/**
+ * Watches the canvases of `selector` every frame for `durationMs` while the app feeds them on its
+ * own, e.g. the live graph while a brew runs. A painting call between two frames counts as one
+ * paint, so `paints` is how often the graph caught up with new values.
+ */
+export async function measureStream(
+  page: Page,
+  selector: string,
+  durationMs: number,
+): Promise<StreamResult> {
+  return page.evaluate(
+    async ({ selector, durationMs }) => {
+      const perf = (window as unknown as PerfWindow).__perf;
+      const canvases = [
+        ...document.querySelectorAll<HTMLCanvasElement>(selector),
+      ].filter((canvas) => {
+        const box = canvas.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      });
+      if (canvases.length === 0) {
+        throw new Error(`no visible canvas ${selector}`);
+      }
+      const lastDraw = () =>
+        canvases.reduce(
+          (latest, canvas) =>
+            Math.max(latest, perf.canvasDraws.get(canvas)?.last ?? 0),
+          0,
+        );
+      await perf.nextFrame();
+      const start = performance.now();
+      const frames: number[] = [];
+      const paints: number[] = [];
+      let previous = start;
+      let drawn = lastDraw();
+      while (previous - start < durationMs) {
+        await perf.nextFrame();
+        const now = performance.now();
+        frames.push(now - previous);
+        previous = now;
+        const last = lastDraw();
+        if (last !== drawn) {
+          paints.push(now);
+          drawn = last;
+        }
+      }
+      const end = previous;
+      const sorted = [...frames].sort((a, b) => a - b);
+      const gaps = paints.map(
+        (at, i) => at - (i === 0 ? start : paints[i - 1]),
+      );
+      const tasks = perf.longTasks
+        .filter((t) => t.end > start && t.start < end)
+        .map((t) => Math.min(t.end, end) - Math.max(t.start, start));
+      return {
+        duration: Math.round(end - start),
+        frames: frames.length,
+        p95Frame: Math.round(sorted[Math.floor(sorted.length * 0.95)] ?? 0),
+        longestFrame: Math.round(Math.max(0, ...frames)),
+        slowFrames: frames.filter((f) => f > 50).length,
+        longTasksTotal: Math.round(tasks.reduce((sum, t) => sum + t, 0)),
+        longestTask: Math.round(Math.max(0, ...tasks)),
+        paints: paints.length,
+        longestPaintGap: Math.round(
+          Math.max(0, ...gaps, end - (paints.at(-1) ?? start)),
+        ),
+      };
+    },
+    { selector, durationMs },
+  );
 }

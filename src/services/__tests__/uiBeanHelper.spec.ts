@@ -32,6 +32,7 @@ import { BrewCuppingComponent } from '../../app/brew/brew-cupping/brew-cupping.c
 import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
+import { Brew } from '../../classes/brew/brew';
 import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
@@ -41,12 +42,14 @@ import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { BeanProto } from '../../generated/src/classes/bean/bean';
 import { ServerBean } from '../../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import { ShareService } from '../shareService/share-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIBeanStorage } from '../uiBeanStorage';
+import { UIBrewHelper } from '../uiBrewHelper';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
@@ -241,15 +244,31 @@ describe('UIBeanHelper', () => {
       expect(helper.getUsedWeightPerBean()).toEqual(new Map());
     });
 
-    it('reads the brews once for several questions', async () => {
-      await seed([storedBean('a')], [storedBrew('1', 'a')]);
-      const read = spyOn(brews, 'getAllEntries').and.callThrough();
+    it('builds only the brews of the bean asked for', async () => {
+      await seed(
+        [storedBean('a')],
+        [storedBrew('1', 'a'), storedBrew('2', 'b'), storedBrew('3', 'b')],
+      );
+      const all = spyOn(brews, 'getAllEntries').and.callThrough();
+      const built = spyOn(
+        Brew.prototype,
+        'initializeByObject',
+      ).and.callThrough();
 
       helper.getAllBrewsForThisBean('a');
-      helper.getAllBrewsForThisBean('b');
       helper.getUsedWeightPerBean();
 
-      expect(read).toHaveBeenCalledTimes(1);
+      expect(all).not.toHaveBeenCalled();
+      expect(built).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands out new brews that the caller may change', async () => {
+      await seed([storedBean('a')], [storedBrew('1', 'a')]);
+
+      helper.getAllBrewsForThisBean('a')[0].bean = 'b';
+
+      expect(helper.getAllBrewsForThisBean('a').length).toBe(1);
+      expect(helper.getAllBrewsForThisBean('b')).toEqual([]);
     });
 
     it('sees a brew that was stored after the first question', async () => {
@@ -273,6 +292,44 @@ describe('UIBeanHelper', () => {
       expect(
         helper.getAllBrewsForThisBean('a').map((_brew) => _brew.config.uuid),
       ).toEqual(['2']);
+    });
+
+    it('gives a bean the time of its latest brew, as the sorted brews did, without building brews', async () => {
+      const at = (_day: number) => new Date(2026, 2, _day, 12).getTime() / 1000;
+      const timed = (_uuid: string, _bean: string, _at: number) => ({
+        ...storedBrew(_uuid, _bean),
+        config: { uuid: _uuid, unix_timestamp: _at },
+      });
+      await seed(
+        [storedBean('a'), storedBean('none')],
+        [
+          timed('1', 'a', at(5)),
+          timed('2', 'a', at(11)),
+          timed('3', 'a', at(8)),
+        ],
+      );
+      spyOn(UIBeanHelper, 'getInstance').and.returnValue(helper);
+      const legacyLast = UIBrewHelper.sortBrews(
+        helper.getAllBrewsForThisBean('a'),
+      )[0].config.unix_timestamp;
+      const built = spyOn(Brew.prototype, 'initializeByObject');
+      const bean = (_uuid: string, _finished: boolean) =>
+        Object.assign(new Bean(), {
+          config: { uuid: _uuid },
+          finished: _finished,
+          roastingDate: new Date(2026, 2, 1, 12).toISOString(),
+        });
+
+      expect(helper.getLastBrewAt('a')).toBe(legacyLast);
+      expect(bean('a', false).getLastUsed()).toBe(at(11));
+      expect(bean('none', false).getLastUsed()).toBe(-1);
+      expect(helper.getLastBrewAt('none')).toBeUndefined();
+      // An archived bean stops ageing with its last brew.
+      expect(bean('a', true).beanAgeInDays()).toBe(10);
+      expect(bean('none', true).beanAgeInDays()).toBe(
+        bean('none', false).beanAgeInDays(),
+      );
+      expect(built).not.toHaveBeenCalled();
     });
 
     it('adds up the used weight per bean: the dose, or the ground weight without one', async () => {
@@ -658,7 +715,7 @@ describe('UIBeanHelper', () => {
       expect(bean.attachments).toEqual([]);
     });
 
-    it('known gap: the name of a custom roast of the roaster is dropped', async () => {
+    it('takes over the name of a custom roast of the roaster', async () => {
       settings.qr_scanner_information = true;
 
       await helper.addScannedQRBean(
@@ -666,8 +723,8 @@ describe('UIBeanHelper', () => {
       );
 
       const bean = opened()[0].componentProps.bean_template as Bean;
-      expect(bean.roast).toBe('CUSTOM_ROAST');
-      expect(bean.roast_custom).toBe('');
+      expect(bean.roast).toBe('CUSTOM_ROAST' as never);
+      expect(bean.roast_custom).toBe('Extra dark');
     });
 
     it('tells that the scan worked and counts it, without what was scanned', async () => {
@@ -729,18 +786,22 @@ describe('UIBeanHelper', () => {
       expect(steps).toEqual(['spinner', 'spinner hidden', 'message']);
     });
 
-    it('known gap: counts and announces an answer that cannot be read as a successful scan', async () => {
-      settings.qr_scanner_information = true;
+    itKnownWrong(
+      'neither counts nor announces an answer that cannot be read as a successful scan',
+      'it is counted and announced as successful before it is read',
+      async () => {
+        settings.qr_scanner_information = true;
 
-      await helper.addScannedQRBean(
-        serverBean({ bean_information: undefined }),
-      );
+        await helper.addScannedQRBean(
+          serverBean({ bean_information: undefined }),
+        );
 
-      expect(showInfoToast.calls.allArgs()).toEqual([
-        ['QR.BEAN_SUCCESSFULLY_SCANNED'],
-      ]);
-      expect(trackEvent.calls.allArgs()).toEqual([['QR', 'SCAN_SUCCESSFULLY']]);
-    });
+        expect(showInfoToast).not.toHaveBeenCalledWith(
+          'QR.BEAN_SUCCESSFULLY_SCANNED',
+        );
+        expect(trackEvent).not.toHaveBeenCalledWith('QR', 'SCAN_SUCCESSFULLY');
+      },
+    );
 
     it('says that a bean is not approved yet', async () => {
       await helper.addScannedQRBean(

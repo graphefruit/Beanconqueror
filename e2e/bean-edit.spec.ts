@@ -1,15 +1,16 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { BEANS } from './support/bean-data';
 import {
   beanAction,
   beanCard,
-  beanCardValue,
+  beanCardHead,
   beanField,
   beanNames,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
-  LIST_HEIGHT_ERROR,
   longPress,
   saveBean,
   seededBean,
@@ -17,17 +18,15 @@ import {
   startWithBeans,
   storedBean,
   storedBeans,
-  tabName,
 } from './support/beans';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
  * Characterization of editing a bean as it works today: what "Save" stores,
- * how the dialog is left without saving, and archiving from the dialog.
+ * how the dialog is left without saving (with a question once something was
+ * changed), and archiving from the dialog.
  */
-
-test.use({ allowedConsoleErrors: [LIST_HEIGHT_ERROR] });
 
 const DISCARD_QUESTION = /Bean information has been changed/;
 
@@ -46,8 +45,9 @@ test('saving an edited bean stores only the changed values', async ({
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
   const card = beanCard(page, 'Alpha Umbenannt');
-  await expect(beanCardValue(card, 'Consumed')).toHaveText(
-    '36.5g of 300g (263.5g)',
+  // 263.5 g left at 18.25 g a brew.
+  await expect(beanCardHead(page, 'Alpha Umbenannt')).toHaveAccessibleName(
+    /, Remaining, enough for 14 brews,/,
   );
   await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
 
@@ -73,78 +73,119 @@ test('saving an edited bean stores only the changed values', async ({
   );
 });
 
-test('a long press on a card opens the bean for editing', async ({ page }) => {
+// The options button reaches past the card edge; getting the focus back after the dialog must not
+// scroll the card sideways. Every list card shares the rule, the bean card stands for them.
+for (const close of ['Save', 'Cancel'] as const) {
+  test(`the card stays in place when focus returns to its menu after "${close}"`, async ({
+    page,
+  }) => {
+    await startWithBeans(page);
+    await beanAction(page, BEANS.alpha, 'Edit');
+    await expect(beanField(page, /^Name/)).toHaveValue(BEANS.alpha);
+    await page.getByRole('button', { name: close, exact: true }).click();
+    await dialogsClosed(page);
+
+    const card = beanCard(page, BEANS.alpha).first();
+    await expect(
+      card.getByRole('button', { name: `More actions for ${BEANS.alpha}` }),
+    ).toBeFocused();
+    expect(
+      await card
+        .locator('app-list-row')
+        .evaluate((element) => element.scrollLeft),
+    ).toBe(0);
+  });
+}
+
+test('a long press on a card opens its sheet, which edits the bean', async ({
+  page,
+}) => {
   await startWithBeans(page);
 
   await longPress(page, beanCard(page, BEANS.small));
 
+  await expect(page.getByRole('dialog', { name: BEANS.small })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('banner').getByText('Edit bean')).toBeVisible();
   await expect(beanField(page, /^Name/)).toHaveValue(BEANS.small);
 });
 
-test('cancelling an edit keeps the stored bean without asking', async ({
+/** Whether the focus is inside the open bean form (also inside its fields). */
+async function focusInBeanForm(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () => !!document.activeElement?.closest('ion-modal#bean-edit'),
+  );
+}
+
+test('cancelling a changed bean asks before the changes are dropped', async ({
   page,
 }) => {
   const data = await startWithBeans(page);
+  await beanAction(page, BEANS.alpha, 'Edit');
+
+  // Nothing changed: no question.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await dialogsClosed(page);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   await beanAction(page, BEANS.alpha, 'Edit');
   await beanField(page, /^Name/).fill('Verworfen');
   await page.getByRole('button', { name: 'Cancel' }).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText(DISCARD_QUESTION);
+  await question.getByRole('button', { name: 'No' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(beanField(page, /^Name/)).toHaveValue('Verworfen');
+  await expect.poll(() => focusInBeanForm(page)).toBe(true);
 
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await question.getByRole('button', { name: 'Yes' }).click();
   await dialogsClosed(page);
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(beanCard(page, BEANS.alpha)).toBeVisible();
   expect(await storedBeans(page)).toEqual(data.BEANS);
 });
 
-test.describe('with the safety question for unsaved changes switched on', () => {
-  test('cancelling a changed bean asks before the changes are dropped', async ({
-    page,
-  }) => {
-    const data = await startWithBeans(page, {
-      settings: { security_check_when_going_back: true },
-    });
-    await beanAction(page, BEANS.alpha, 'Edit');
+test('the Android back key asks the same question, and a second back answers no', async ({
+  page,
+}) => {
+  const data = await startWithBeans(page);
+  await beanAction(page, BEANS.alpha, 'Edit');
+  await beanField(page, /^Name/).fill('Verworfen');
 
-    // Nothing changed: no question.
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await dialogsClosed(page);
+  await pressHardwareBack(page);
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText(DISCARD_QUESTION);
 
-    await beanAction(page, BEANS.alpha, 'Edit');
-    await beanField(page, /^Name/).fill('Verworfen');
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    const question = page.getByRole('alertdialog');
-    await expect(question).toContainText(DISCARD_QUESTION);
-    await question.getByRole('button', { name: 'No' }).click();
-    await expect(question).toHaveCount(0);
-    await expect(beanField(page, /^Name/)).toHaveValue('Verworfen');
+  // Back again while asking: no second question, the form stays.
+  await pressHardwareBack(page);
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(beanField(page, /^Name/)).toHaveValue('Verworfen');
 
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await question.getByRole('button', { name: 'Yes' }).click();
-    await dialogsClosed(page);
-    await expect(beanCard(page, BEANS.alpha)).toBeVisible();
-    expect(await storedBeans(page)).toEqual(data.BEANS);
-  });
+  await pressHardwareBack(page);
+  await expect(question).toHaveCount(1);
+  await question.getByRole('button', { name: 'Yes' }).click();
+  await dialogsClosed(page);
+  expect(await storedBeans(page)).toEqual(data.BEANS);
+});
 
-  test('the Android back key asks the same question', async ({ page }) => {
-    const data = await startWithBeans(page, {
-      settings: { security_check_when_going_back: true },
-    });
-    await beanAction(page, BEANS.alpha, 'Edit');
-    await beanField(page, /^Name/).fill('Verworfen');
+test('Escape asks before a changed bean is dropped', async ({ page }) => {
+  const data = await startWithBeans(page);
+  await beanAction(page, BEANS.alpha, 'Edit');
+  await beanField(page, /^Name/).fill('Verworfen');
 
-    await pressHardwareBack(page);
-    const question = page.getByRole('alertdialog');
-    await expect(question).toContainText(DISCARD_QUESTION);
-    await question.getByRole('button', { name: 'No' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText(DISCARD_QUESTION);
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(beanField(page, /^Name/)).toHaveValue('Verworfen');
 
-    await pressHardwareBack(page);
-    await question.getByRole('button', { name: 'Yes' }).click();
-    await dialogsClosed(page);
-    expect(await storedBeans(page)).toEqual(data.BEANS);
-  });
+  await page.keyboard.press('Escape');
+  await question.getByRole('button', { name: 'Yes' }).click();
+  await dialogsClosed(page);
+  expect(await storedBeans(page)).toEqual(data.BEANS);
 });
 
 test('ticking "Archive?" in the dialog archives the bean without a rating question', async ({
@@ -158,12 +199,8 @@ test('ticking "Archive?" in the dialog archives the bean without a rating questi
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
   await dialogsClosed(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
-  await expect(beanSegment(page, 'Archive')).toHaveAccessibleName(
-    tabName('Archive ( 4 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
+  await expect.poll(() => beanStateCount(page, 'Archive')).toBe(4);
   expect(await storedBean(page, BEANS.ethiopia)).toMatchObject({
     finished: true,
     rating: 0,

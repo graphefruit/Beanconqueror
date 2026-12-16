@@ -55,10 +55,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-brew-rating-full.svg',
   },
   {
-    name: 'beanconqueror-brew-ratio',
-    path: 'beanconqueror-brew-ratio.svg',
-  },
-  {
     name: 'beanconqueror-brew',
     path: 'beanconqueror-brew.svg',
   },
@@ -69,6 +65,10 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-camera',
     path: 'beanconqueror-camera.svg',
+  },
+  {
+    name: 'beanconqueror-chevron-back',
+    path: 'beanconqueror-chevron-back.svg',
   },
   {
     name: 'beanconqueror-clock',
@@ -89,10 +89,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-dashboard-add-fill',
     path: 'beanconqueror-dashboard-add-fill.svg',
-  },
-  {
-    name: 'beanconqueror-default-parameter',
-    path: 'beanconqueror-default-parameter.svg',
   },
   {
     name: 'beanconqueror-delete',
@@ -151,16 +147,20 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-full-reset.svg',
   },
   {
-    name: 'beanconqueror-gaggiuino-logo',
-    path: 'beanconqueror-gaggiuino-logo.svg',
-  },
-  {
     name: 'beanconqueror-gaggimate-logo',
     path: 'beanconqueror-gaggimate-logo.svg',
   },
   {
+    name: 'beanconqueror-gaggiuino-logo',
+    path: 'beanconqueror-gaggiuino-logo.svg',
+  },
+  {
     name: 'beanconqueror-graph',
     path: 'beanconqueror-graph.svg',
+  },
+  {
+    name: 'beanconqueror-grip',
+    path: 'beanconqueror-grip.svg',
   },
   {
     name: 'beanconqueror-home',
@@ -171,10 +171,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-list-add.svg',
   },
   {
-    name: 'beanconqueror-list-view-parameter',
-    path: 'beanconqueror-list-view-parameter.svg',
-  },
-  {
     name: 'beanconqueror-listening-start',
     path: 'beanconqueror-listening-start.svg',
   },
@@ -183,8 +179,8 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-love.svg',
   },
   {
-    name: 'beanconqueror-manage-parameter',
-    path: 'beanconqueror-manage-parameter.svg',
+    name: 'beanconqueror-machine',
+    path: 'beanconqueror-machine.svg',
   },
   {
     name: 'beanconqueror-map',
@@ -201,6 +197,18 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-microscope',
     path: 'beanconqueror-microscope.svg',
+  },
+  {
+    name: 'beanconqueror-mill-electric',
+    path: 'beanconqueror-mill-electric.svg',
+  },
+  {
+    name: 'beanconqueror-mill-hand',
+    path: 'beanconqueror-mill-hand.svg',
+  },
+  {
+    name: 'beanconqueror-mill',
+    path: 'beanconqueror-mill.svg',
   },
   {
     name: 'beanconqueror-next',
@@ -229,14 +237,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-pause',
     path: 'beanconqueror-pause.svg',
-  },
-  {
-    name: 'beanconqueror-pepper-mill',
-    path: 'beanconqueror-pepper-mill.svg',
-  },
-  {
-    name: 'beanconqueror-percentage',
-    path: 'beanconqueror-percentage.svg',
   },
   {
     name: 'beanconqueror-person',
@@ -295,10 +295,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-preparation-custom.svg',
   },
   {
-    name: 'beanconqueror-preparation-customize-parameter',
-    path: 'beanconqueror-preparation-customize-parameter.svg',
-  },
-  {
     name: 'beanconqueror-preparation-december-dripper',
     path: 'beanconqueror-preparation-december-dripper.svg',
   },
@@ -331,12 +327,12 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-preparation-frenchpress.svg',
   },
   {
-    name: 'beanconqueror-preparation-gaggiuino',
-    path: 'beanconqueror-preparation-gaggiuino.svg',
-  },
-  {
     name: 'beanconqueror-preparation-gaggimate',
     path: 'beanconqueror-preparation-gaggimate.svg',
+  },
+  {
+    name: 'beanconqueror-preparation-gaggiuino',
+    path: 'beanconqueror-preparation-gaggiuino.svg',
   },
   {
     name: 'beanconqueror-preparation-gina',
@@ -377,6 +373,10 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-preparation-mocca-master',
     path: 'beanconqueror-preparation-mocca-master.svg',
+  },
+  {
+    name: 'beanconqueror-preparation-move2',
+    path: 'beanconqueror-preparation-move2.svg',
   },
   {
     name: 'beanconqueror-preparation-orea',
@@ -427,32 +427,24 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-preparation-v60.svg',
   },
   {
-    name: 'beanconqueror-preparation-xenia',
-    path: 'beanconqueror-preparation-xenia.svg',
-  },
-  {
     name: 'beanconqueror-preparation-xbloom',
     path: 'beanconqueror-preparation-xbloom.svg',
   },
   {
-    name: 'beanconqueror-preparation-move2',
-    path: 'beanconqueror-preparation-move2.svg',
+    name: 'beanconqueror-preparation-xenia',
+    path: 'beanconqueror-preparation-xenia.svg',
   },
   {
     name: 'beanconqueror-preparation',
     path: 'beanconqueror-preparation.svg',
   },
   {
-    name: 'beanconqueror-profitec-logo',
-    path: 'beanconqueror-profitec-logo.svg',
-  },
-  {
     name: 'beanconqueror-pressure',
     path: 'beanconqueror-pressure.svg',
   },
   {
-    name: 'beanconqueror-pure-coffee-water',
-    path: 'beanconqueror-pure-coffee-water.svg',
+    name: 'beanconqueror-profitec-logo',
+    path: 'beanconqueror-profitec-logo.svg',
   },
   {
     name: 'beanconqueror-qr-code-button',
@@ -469,10 +461,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-refresh-barcode',
     path: 'beanconqueror-refresh-barcode.svg',
-  },
-  {
-    name: 'beanconqueror-repeat-round',
-    path: 'beanconqueror-repeat-round.svg',
   },
   {
     name: 'beanconqueror-repeat',
@@ -523,36 +511,8 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-sort-inactive.svg',
   },
   {
-    name: 'beanconqueror-sort-parameter',
-    path: 'beanconqueror-sort-parameter.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-classic-light-roast-profile',
-    path: 'beanconqueror-third-wave-water-classic-light-roast-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-cold-brew-profile',
-    path: 'beanconqueror-third-wave-water-cold-brew-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-dark-roast-profile',
-    path: 'beanconqueror-third-wave-water-dark-roast-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-espresso-machine-profile',
-    path: 'beanconqueror-third-wave-water-espresso-machine-profile.svg',
-  },
-  {
     name: 'beanconqueror-third-wave-water-logo',
     path: 'beanconqueror-third-wave-water-logo.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-low-acid-profile',
-    path: 'beanconqueror-third-wave-water-low-acid-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-medium-roast-profile',
-    path: 'beanconqueror-third-wave-water-medium-roast-profile.svg',
   },
   {
     name: 'beanconqueror-unfinish',
@@ -569,6 +529,10 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-water-drop',
     path: 'beanconqueror-water-drop.svg',
+  },
+  {
+    name: 'beanconqueror-water',
+    path: 'beanconqueror-water.svg',
   },
   {
     name: 'beanconqueror-website',

@@ -4,7 +4,6 @@ import {
   ElementRef,
   inject,
   input,
-  NgZone,
 } from '@angular/core';
 
 type StencilElement = HTMLElement & {
@@ -13,7 +12,7 @@ type StencilElement = HTMLElement & {
 
 /**
  * Names the button of an ion-datetime-button after the visible label with
- * the ID `datetimeLabel`, followed by the date it shows, e.g. "From, 1 Nov
+ * the ID `datetimeLabel`, followed by the date or time it shows, e.g. "From, 1 Nov
  * 2026". The button is in Ionic's shadow root, which an ID cannot reach; an
  * element reference from there to the page can. Ionic renders the button
  * only once it has found its ion-datetime.
@@ -28,7 +27,6 @@ export class DatetimeButtonLabelDirective {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    const zone = inject(NgZone);
     let observer: MutationObserver | undefined;
     const loaded = this.host.componentOnReady?.() ?? Promise.resolve();
     void loaded.then(() => {
@@ -37,16 +35,16 @@ export class DatetimeButtonLabelDirective {
         return;
       }
       this.label(root);
-      zone.runOutsideAngular(() => {
-        observer = new MutationObserver(() => this.label(root));
-        observer.observe(root, { childList: true });
-      });
+      observer = new MutationObserver(() => this.label(root));
+      observer.observe(root, { childList: true });
     });
     destroyRef.onDestroy(() => observer?.disconnect());
   }
 
   private label(root: ShadowRoot): void {
-    const button = root.querySelector<HTMLElement>('#date-button');
+    const button = root.querySelector<HTMLElement>(
+      '#date-button, #time-button',
+    );
     const label = (this.host.getRootNode() as ParentNode).querySelector(
       `#${CSS.escape(this.datetimeLabel())}`,
     );

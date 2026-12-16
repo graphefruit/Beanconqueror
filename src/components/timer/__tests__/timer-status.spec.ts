@@ -1,0 +1,114 @@
+import moment from 'moment';
+
+import { ITimer } from '../../../interfaces/timer/iTimer';
+import {
+  NEW_TIMER_STATUS,
+  sameTimerStatus,
+  timerDisplayFormat,
+  timerStatus,
+} from '../timer-status';
+
+describe('timer status', () => {
+  function timer(_fields: Partial<ITimer>): ITimer {
+    return {
+      runTimer: false,
+      hasStarted: false,
+      hasFinished: false,
+      seconds: 0,
+      milliseconds: 0,
+      ..._fields,
+    } as ITimer;
+  }
+
+  it('is the status of a new timer before the first count', () => {
+    expect(timerStatus(timer({}))).toEqual(NEW_TIMER_STATUS);
+  });
+
+  it('follows running, started and finished', () => {
+    expect(
+      timerStatus(
+        timer({ runTimer: true, hasStarted: true, hasFinished: true }),
+      ),
+    ).toEqual({
+      running: true,
+      started: true,
+      finished: true,
+      hasTime: false,
+      hours: false,
+    });
+  });
+
+  it('has a time to reset from the first second on', () => {
+    expect(timerStatus(timer({ milliseconds: 900 })).hasTime).toBeFalse();
+    expect(timerStatus(timer({ seconds: 1 })).hasTime).toBeTrue();
+  });
+
+  it('shows hours from one hour on', () => {
+    expect(timerStatus(timer({ seconds: 3599 })).hours).toBeFalse();
+    expect(timerStatus(timer({ seconds: 3600 })).hours).toBeTrue();
+  });
+
+  it('stays the same while only the time inside a status runs on', () => {
+    const before = timerStatus(timer({ runTimer: true, seconds: 5 }));
+    const after = timerStatus(
+      timer({ runTimer: true, seconds: 6, milliseconds: 20 }),
+    );
+
+    expect(sameTimerStatus(before, after)).toBeTrue();
+  });
+
+  it('changes with each of its parts', () => {
+    for (const key of Object.keys(NEW_TIMER_STATUS)) {
+      const changed = { ...NEW_TIMER_STATUS, [key]: true };
+      expect(sameTimerStatus(NEW_TIMER_STATUS, changed))
+        .withContext(key)
+        .toBeFalse();
+    }
+  });
+});
+
+describe('timerDisplayFormat', () => {
+  const withMilliseconds = (digits: number) => ({
+    brew_milliseconds: true,
+    brew_milliseconds_leading_digits: digits,
+  });
+
+  const shown = (seconds: number, milliseconds = 0) => {
+    const time = moment()
+      .startOf('day')
+      .add(seconds, 'seconds')
+      .add(milliseconds, 'milliseconds');
+    return (format: string) => time.format(format);
+  };
+
+  it('shows the minutes without a leading zero', () => {
+    const format = (seconds: number) =>
+      shown(seconds)(timerDisplayFormat(seconds >= 3600, undefined));
+    expect(format(0)).toBe('0:00');
+    expect(format(25)).toBe('0:25');
+    expect(format(625)).toBe('10:25');
+    expect(format(3599)).toBe('59:59');
+    expect(format(3605)).toBe('1:00:05');
+    expect(format(36000 + 125)).toBe('10:02:05');
+    expect(shown(25, 340)(timerDisplayFormat(false, withMilliseconds(2)))).toBe(
+      '0:25.34',
+    );
+  });
+
+  it('shows minutes and seconds, and hours from one hour on', () => {
+    expect(timerDisplayFormat(false, undefined)).toBe('m:ss');
+    expect(timerDisplayFormat(true, undefined)).toBe('H:mm:ss');
+    expect(
+      timerDisplayFormat(false, {
+        brew_milliseconds: false,
+        brew_milliseconds_leading_digits: 3,
+      }),
+    ).toBe('m:ss');
+  });
+
+  it('adds the chosen number of millisecond digits', () => {
+    expect(timerDisplayFormat(false, withMilliseconds(3))).toBe('m:ss.SSS');
+    expect(timerDisplayFormat(false, withMilliseconds(2))).toBe('m:ss.SS');
+    expect(timerDisplayFormat(true, withMilliseconds(1))).toBe('H:mm:ss.S');
+  });
+});

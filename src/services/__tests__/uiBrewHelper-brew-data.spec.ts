@@ -19,6 +19,11 @@ import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { BeanStore } from '../../stores/beans/bean.store';
+import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { WaterStore } from '../../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -31,6 +36,7 @@ import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
+import { UIWaterStorage } from '../uiWaterStorage';
 
 interface IEntry {
   config: { uuid: string };
@@ -49,6 +55,10 @@ class FakeStorage<T extends IEntry> {
     return this.entries;
   }
 
+  public getRawEntries(): T[] {
+    return this.entries;
+  }
+
   public getByUUID(uuid: string): T | undefined {
     return this.entries.find((entry) => entry.config.uuid === uuid);
   }
@@ -63,6 +73,7 @@ class FakeStorage<T extends IEntry> {
 interface IModalOptions {
   component: unknown;
   componentProps?: Record<string, unknown>;
+  htmlAttributes?: Record<string, string>;
 }
 
 /** Every modal closes right after it was presented. */
@@ -143,8 +154,7 @@ function recordedBrew(): Brew {
     method_of_preparation_tools: ['tool-active'],
     water: 'water-1',
     bean_weight_in: 18.5,
-    vessel_name: 'Cup',
-    vessel_weight: 120,
+    vessel: 'vessel-1',
     attachments: ['photo.jpg'],
     flow_profile: 'brews/flow.json',
     favourite: true,
@@ -186,6 +196,7 @@ describe('UIBrewHelper brew data', () => {
   let connectedScale: { device_name: string } | null;
   let connectedPressureDevice: { device_name: string } | null;
 
+  let waters: { name: string; config: { uuid: string } }[];
   let bean: Bean;
   let mill: Mill;
   let preparation: Preparation;
@@ -220,6 +231,7 @@ describe('UIBrewHelper brew data', () => {
     preparations = new FakeStorage<Preparation>();
     preparations.entries = [preparation];
     brews = new FakeStorage<Brew>();
+    waters = [];
 
     modalController = new ClosingModalController();
     presentCustomPopover = jasmine.createSpy('presentCustomPopover');
@@ -237,6 +249,14 @@ describe('UIBrewHelper brew data', () => {
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: UIBrewStorage, useValue: brews },
+        { provide: UIWaterStorage, useValue: { getByUUID: () => undefined } },
+        { provide: BeanStore, useValue: { entries: () => beans.entries } },
+        { provide: MillStore, useValue: { entries: () => mills.entries } },
+        {
+          provide: PreparationStore,
+          useValue: { entries: () => preparations.entries },
+        },
+        { provide: WaterStore, useValue: { entries: () => waters } },
         {
           provide: UISettingsStorage,
           useValue: {
@@ -303,7 +323,7 @@ describe('UIBrewHelper brew data', () => {
       method_of_preparation_tool: { method_of_preparation_tools: [] },
       water: { water: '' },
       bean_weight_in: { bean_weight_in: 0 },
-      vessel: { vessel_name: '', vessel_weight: 0 },
+      vessel: { vessel: '' },
     };
     const everythingCleared = Object.assign({}, ...Object.values(clearedBy));
 
@@ -315,9 +335,9 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(brew)).toEqual(stored(recordedBrew()));
     });
 
-    // Saving an edited brew runs the same cleaning, so a value recorded while
-    // the parameter was shown is erased once the parameter is hidden.
-    describe('known gap: erases what was recorded before a parameter was hidden', () => {
+    // Saving a new brew empties what its hidden fields took over from the
+    // last brew.
+    describe('empties a value whose parameter is hidden', () => {
       for (const [parameter, cleared] of Object.entries(clearedBy)) {
         it(`${parameter} only empties ${Object.keys(cleared).join(', ')}`, () => {
           settings.manage_parameters[parameter] = false;
@@ -331,6 +351,51 @@ describe('UIBrewHelper brew data', () => {
           });
         });
       }
+    });
+
+    it('keeps what timer and devices measured in this brew, also when the field is off', () => {
+      settings.manage_parameters = allParameters(false);
+      const brew = link(recordedBrew());
+
+      helper.cleanInvisibleBrewData(
+        brew,
+        new Set(['brew_time', 'brew_beverage_quantity'] as const),
+      );
+
+      const original = stored(recordedBrew());
+      expect(stored(brew)).toEqual({
+        ...original,
+        ...everythingCleared,
+        brew_time: original.brew_time,
+        brew_time_milliseconds: original.brew_time_milliseconds,
+        brew_beverage_quantity: original.brew_beverage_quantity,
+      });
+    });
+
+    it('keeps every time and quantity that was measured, also when the field is off', () => {
+      settings.manage_parameters = allParameters(false);
+      const brew = link(recordedBrew());
+
+      helper.cleanInvisibleBrewData(brew, new Set(MEASURED_BREW_FIELDS));
+
+      const original = stored(recordedBrew());
+      expect(stored(brew)).toEqual({
+        ...original,
+        ...everythingCleared,
+        brew_time: original.brew_time,
+        brew_time_milliseconds: original.brew_time_milliseconds,
+        coffee_blooming_time: original.coffee_blooming_time,
+        coffee_blooming_time_milliseconds:
+          original.coffee_blooming_time_milliseconds,
+        coffee_first_drip_time: original.coffee_first_drip_time,
+        coffee_first_drip_time_milliseconds:
+          original.coffee_first_drip_time_milliseconds,
+        brew_temperature_time: original.brew_temperature_time,
+        brew_temperature_time_milliseconds:
+          original.brew_temperature_time_milliseconds,
+        brew_quantity: original.brew_quantity,
+        brew_beverage_quantity: original.brew_beverage_quantity,
+      });
     });
 
     it('empties nothing for the parameters that own no brew value', () => {
@@ -432,6 +497,59 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(brew)).toEqual({ ...stored(recordedBrew()), note: '' });
     });
 
+    describe('a brew with several beans', () => {
+      function withParts(): Brew {
+        const brew = link(recordedBrew());
+        Object.assign(brew, {
+          bean: '',
+          grind_weight: 18,
+          bean_weight_in: 18.5,
+          bean_parts: [
+            { bean: '', grind_weight: 4, bean_weight_in: 4 },
+            { bean: 'bean-1', grind_weight: 14, bean_weight_in: 14.5 },
+          ],
+        });
+        return brew;
+      }
+
+      it('keeps the weights of the parts when the weights are hidden', () => {
+        settings.manage_parameters.grind_weight = false;
+        settings.manage_parameters.bean_weight_in = false;
+        const brew = withParts();
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.grind_weight).toBe(18);
+        expect(brew.bean_weight_in).toBe(18.5);
+      });
+
+      it('saves the first real bean first, with the totals as the sums', () => {
+        const brew = withParts();
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.bean).toBe('bean-1');
+        expect(brew.grind_weight).toBe(18);
+        expect(brew.bean_parts).toEqual([
+          { bean: 'bean-1', grind_weight: 14, bean_weight_in: 14.5 },
+          { bean: '', grind_weight: 4, bean_weight_in: 4 },
+        ]);
+      });
+
+      it('keeps a total an older version changed and spreads it over the parts', () => {
+        const brew = withParts();
+        brew.grind_weight = 17;
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.bean).toBe('bean-1');
+        expect(brew.grind_weight).toBe(17);
+        expect(brew.bean_parts.map((_part) => _part.grind_weight)).toEqual([
+          13.22, 3.78,
+        ]);
+      });
+    });
+
     it('reads the settings anew for every brew', () => {
       const replaced = new Settings();
       replaced.manage_parameters = allParameters(true);
@@ -487,14 +605,65 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(source)).toEqual(stored(recordedBrew()));
     });
 
-    it('leaves out an archived bean', () => {
+    it('does not copy a brew whose bean is archived: it would be one without a bean', () => {
       bean.finished = true;
 
-      const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+      expect(helper.copyBrewToRepeat(link(recordedBrew()))).toBeUndefined();
+      expect(helper.repeatBeansState(link(recordedBrew()))).toBe('archived');
+    });
 
-      expect(repeat.bean).toBe('');
-      expect(repeat.mill).toBe('mill-1');
-      expect(repeat.method_of_preparation).toBe('preparation-1');
+    describe('of several beans', () => {
+      let other: Bean;
+
+      function mixed(): Brew {
+        const source = link(recordedBrew());
+        source.bean = 'bean-1';
+        source.grind_weight = 18;
+        source.bean_weight_in = 0;
+        source.bean_parts = [
+          { bean: 'bean-1', grind_weight: 9 },
+          { bean: 'bean-2', grind_weight: 9 },
+        ];
+        return source;
+      }
+
+      beforeEach(() => {
+        other = withUuid(new Bean(), 'bean-2');
+        beans.entries = [bean, other];
+      });
+
+      it('takes over each bean with its share', () => {
+        const source = mixed();
+
+        const repeat = helper.copyBrewToRepeat(source);
+
+        expect(repeat.bean).toBe('bean-1');
+        expect(repeat.grind_weight).toBe(18);
+        expect(repeat.bean_parts).toEqual(source.bean_parts);
+        expect(repeat.bean_parts).not.toBe(source.bean_parts);
+      });
+
+      it('does not copy the brew when the second or the first bean is archived', () => {
+        other.finished = true;
+        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
+        expect(helper.repeatBeansState(mixed())).toBe('archived');
+
+        other.finished = false;
+        bean.finished = true;
+        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
+        expect(helper.repeatBeansState(mixed())).toBe('archived');
+      });
+
+      it('does not copy a brew whose second bean was deleted', () => {
+        beans.entries = [bean];
+
+        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
+        expect(helper.repeatBeansState(mixed())).toBe('gone');
+      });
+
+      it('repeats as it is while every bean is open', () => {
+        expect(helper.repeatBeansState(mixed())).toBe('open');
+      });
     });
 
     it('leaves out an archived mill but keeps its grind time and speed', () => {
@@ -653,6 +822,18 @@ describe('UIBrewHelper brew data', () => {
       expect(consumed(23)).toBeTrue();
     });
 
+    it('counts only the share of this bean in a brew of several beans', () => {
+      const both = brewOf('bean-2', 0, 18);
+      both.bean_parts = [
+        { bean: 'bean-2', grind_weight: 9 },
+        { bean: 'bean-1', grind_weight: 9 },
+      ];
+      brews.entries = [both];
+
+      expect(consumed(14.01)).toBeFalse();
+      expect(consumed(14)).toBeTrue();
+    });
+
     it('counts the dose of a brew, and the ground weight only without a dose', () => {
       // 18 (dose wins over 30 ground) + 17 (ground, no dose) = 35
       brews.entries = [brewOf('bean-1', 18, 30), brewOf('bean-1', 0, 17)];
@@ -735,7 +916,7 @@ describe('UIBrewHelper brew data', () => {
       expect(presentCustomPopover).toHaveBeenCalledTimes(3);
       expect(presentCustomPopover).toHaveBeenCalledWith(
         'CANT_START_NEW_BREW_TITLE',
-        'CANT_START_NEW_BREW_DESCRIPTION',
+        'CANT_START_NEW_BREW_WHERE_TO_ADD_MESSAGE',
         'UNDERSTOOD',
       );
     });
@@ -856,93 +1037,7 @@ describe('UIBrewHelper brew data', () => {
     });
   });
 
-  describe('sections of the brew form', () => {
-    const before = [
-      'grind_size',
-      'grind_weight',
-      'brew_temperature',
-      'method_of_preparation',
-      'bean_type',
-      'mill',
-      'mill_speed',
-      'mill_timer',
-      'water',
-      'bean_weight_in',
-      'vessel',
-    ];
-    const during = [
-      'pressure_profile',
-      'brew_temperature_time',
-      'brew_time',
-      'coffee_blooming_time',
-      'coffee_first_drip_time',
-    ];
-    const after = [
-      'brew_quantity',
-      'coffee_type',
-      'coffee_concentration',
-      'rating',
-      'note',
-      'set_custom_brew_time',
-      'attachments',
-      'tds',
-      'brew_beverage_quantity',
-    ];
-
-    function sections(): boolean[] {
-      return [
-        helper.showSectionBeforeBrew(preparation),
-        helper.showSectionWhileBrew(preparation),
-        helper.showSectionAfterBrew(preparation),
-      ];
-    }
-
-    it('shows no section with every parameter hidden', () => {
-      settings.manage_parameters = allParameters(false);
-
-      expect(sections()).toEqual([false, false, false]);
-    });
-
-    for (const parameter of Object.keys(new ManageBrewParameter())) {
-      const expected = [before, during, after].map((section) =>
-        section.includes(parameter),
-      );
-
-      it(`${parameter} alone shows before/while/after: ${expected.join('/')}`, () => {
-        settings.manage_parameters = onlyParameter(parameter);
-
-        expect(sections()).toEqual(expected);
-      });
-    }
-
-    it('follows the parameters of a preparation with custom parameters', () => {
-      preparation.use_custom_parameters = true;
-      preparation.manage_parameters = onlyParameter('brew_time');
-
-      expect(sections()).toEqual([false, true, false]);
-
-      preparation.manage_parameters = allParameters(false);
-      expect(sections()).toEqual([false, false, false]);
-    });
-
-    it('ignores the parameters of a preparation without custom parameters', () => {
-      preparation.use_custom_parameters = false;
-      preparation.manage_parameters = allParameters(false);
-
-      expect(sections()).toEqual([true, true, true]);
-    });
-
-    it('uses replaced settings once the settings storage announces them', () => {
-      const replaced = new Settings();
-      replaced.manage_parameters = allParameters(false);
-      settings = replaced;
-
-      expect(sections()).toEqual([true, true, true]);
-      settingsEvents.next();
-
-      expect(sections()).toEqual([false, false, false]);
-    });
-
+  describe('field switches', () => {
     it('picks the preparation value for a preparation with custom parameters', () => {
       expect(helper.fieldVisible(true, false, true)).toBeFalse();
       expect(helper.fieldVisible(true, false, false)).toBeTrue();
@@ -1116,12 +1211,22 @@ describe('UIBrewHelper brew data', () => {
         component: BrewEditComponent,
         open: (brew: Brew) => helper.editBrew(brew),
       },
-      {
-        name: 'rating',
-        component: BrewRatingComponent,
-        open: (brew: Brew) => helper.rateBrew(brew),
-      },
     ];
+
+    it('opens the rating sheet with the brew and reads no stored brew after it', async () => {
+      const handedIn = recordedBrew();
+      const read = spyOn(brews, 'getByUUID').and.callThrough();
+
+      await helper.rateBrew(handedIn);
+
+      expect(modalController.opened).toEqual([
+        jasmine.objectContaining({
+          component: BrewRatingComponent,
+          componentProps: { brew: handedIn },
+        }),
+      ]);
+      expect(read).not.toHaveBeenCalled();
+    });
 
     for (const dialog of dialogs) {
       it(`returns the stored brew after ${dialog.name}, not the one handed in`, async () => {
@@ -1157,25 +1262,41 @@ describe('UIBrewHelper brew data', () => {
     }
   });
 
-  describe('choosing the brew sorting', () => {
-    const sort = { sort_after: 'brew_time', sort_order: 'ascending' };
+  describe('showing the brews of an entry', () => {
+    let instant: jasmine.Spy;
 
-    it('hands a copy to the dialog and returns the chosen sorting', async () => {
-      const chosen = { sort_after: 'rating', sort_order: 'descending' };
-      modalController.dismissData = { brew_sort: chosen };
-
-      const result = await helper.showSort(sort as never);
-
-      const handedOver = modalController.opened[0].componentProps.brew_sort;
-      expect(handedOver).toEqual(sort);
-      expect(handedOver).not.toBe(sort);
-      expect(result).toBe(chosen);
+    beforeEach(() => {
+      instant = spyOn(TestBed.inject(TranslateService), 'instant').and.callFake(
+        ((key: string, params: { name: string }) =>
+          `${key}: ${params.name}`) as never,
+      );
     });
 
-    it('returns nothing when the dialog is closed without a choice', async () => {
-      modalController.dismissData = undefined;
+    const nameOf = async (uuid: string, type: string) => {
+      await helper.showAssociatedBrews(uuid, type);
+      return modalController.opened.at(-1).htmlAttributes?.['aria-label'];
+    };
 
-      expect(await helper.showSort(sort as never)).toBeUndefined();
+    it('names the dialog after the bean, grinder, method or water', async () => {
+      waters = [{ name: 'Tap', config: { uuid: 'water-1' } }];
+      bean.name = 'Kenya';
+      mill.name = 'Comandante';
+
+      expect(await nameOf('bean-1', 'bean')).toBe('A11Y.BREWS_OF: Kenya');
+      expect(await nameOf('mill-1', 'mill')).toBe('A11Y.BREWS_OF: Comandante');
+      expect(await nameOf('preparation-1', 'preparation')).toBe(
+        'A11Y.BREWS_OF: V60',
+      );
+      expect(await nameOf('water-1', 'water')).toBe('A11Y.BREWS_OF: Tap');
+      expect(modalController.opened.at(-1).componentProps).toEqual({
+        uuid: 'water-1',
+        type: 'water',
+      });
+    });
+
+    it('leaves the dialog named by its title for an entry that is gone', async () => {
+      expect(await nameOf('gone', 'bean')).toBeUndefined();
+      expect(instant).not.toHaveBeenCalled();
     });
   });
 
@@ -1265,6 +1386,29 @@ describe('UIBrewHelper brew data', () => {
       helper.logUsedBrewParameters(link(recordedBrew()));
 
       expect(trackedEvents()).toEqual([customParameters(false)]);
+    });
+
+    // The only place where a whole brew reaches Matomo.
+    it('sends no location of the brew, even with every parameter shown', () => {
+      settings.manage_parameters = allParameters(true);
+      settings.track_brew_coordinates = true;
+      const brew = recordedBrew();
+      brew.coordinates = {
+        accuracy: 5,
+        altitude: 34.5,
+        altitudeAccuracy: 3,
+        heading: null,
+        latitude: 52.520008,
+        longitude: 13.404954,
+        speed: null,
+      };
+
+      helper.logUsedBrewParameters(link(brew));
+
+      const sent = JSON.stringify(trackedEvents());
+      for (const value of ['52.52', '13.40', '34.5']) {
+        expect(sent).not.toContain(value);
+      }
     });
 
     it('leaves out devices that are not connected', () => {

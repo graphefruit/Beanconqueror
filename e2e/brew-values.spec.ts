@@ -9,15 +9,17 @@ import {
   brewAction,
   brewField,
   brewList,
+  chooseInBrewSelect,
   fillBrewField,
   openAddBrew,
-  openBrewParameterPage,
+  openFieldsTemplate,
   saveBrew,
-  setParameter,
+  setInForm,
   WATER,
 } from './support/brew-form';
-import { completeFirstRunWithBrew } from './support/first-brew';
+import { startWithFirstBrew } from './support/first-brew';
 import { NativeError } from './support/native';
+import { readStoredValue } from './support/stored-values';
 
 /**
  * Characterization of how the brew form reads and shows values today: number
@@ -32,44 +34,8 @@ test.describe.configure({ timeout: 60_000 });
 
 async function start(page: Page): Promise<void> {
   await page.clock.install({ time: BREW_TEST_START });
-  await page.goto('/');
-  await completeFirstRunWithBrew(page);
+  await startWithFirstBrew(page, BREW_TEST_START);
 }
-
-test('number fields accept a decimal comma and clean up other input when left', async ({
-  page,
-}) => {
-  await start(page);
-  await openAddBrew(page);
-  const dose = brewField(page, 'Ground Coffee (gr)');
-
-  // The field is cleared on focus while it holds 0 …
-  await expect(dose).toHaveValue('0');
-  await dose.focus();
-  await expect(dose).toHaveValue('');
-  // … and an empty field becomes 0 again.
-  await dose.blur();
-  await expect(dose).toHaveValue('0');
-
-  await fillBrewField(page, 'Ground Coffee (gr)', '15,5');
-  await expect(dose).toHaveValue('15.5');
-  await fillBrewField(page, 'Ground Coffee (gr)', '16.25');
-  await expect(dose).toHaveValue('16.25');
-  // Trailing text is cut off, text alone empties the field.
-  await fillBrewField(page, 'Ground Coffee (gr)', '17g');
-  await expect(dose).toHaveValue('17');
-  await fillBrewField(page, 'Ground Coffee (gr)', 'abc');
-  await expect(dose).toHaveValue('');
-  // A leading comma is not converted (indexOf returns 0), so ",5" is dropped.
-  await fillBrewField(page, 'Ground Coffee (gr)', ',5');
-  await expect(dose).toHaveValue('');
-  await fillBrewField(page, 'Ground Coffee (gr)', '0,5');
-  await expect(dose).toHaveValue('0.5');
-
-  // Grind setting is free text by default.
-  await fillBrewField(page, 'Grind Setting', '2,5 clicks');
-  await expect(brewField(page, 'Grind Setting')).toHaveValue('2,5 clicks');
-});
 
 test('the brew ratio follows dose and water live and ignores the water unit', async ({
   page,
@@ -79,19 +45,33 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   const water = brewField(page, WATER);
   await expect(water).toHaveAccessibleName('Amount of water (1 / ? , ? g/l)');
 
-  await fillBrewField(page, 'Ground Coffee (gr)', '15');
+  // The number fields clean up their input; the rules are component tests
+  // of the directives, this checks they are on the dose field.
+  const dose = brewField(page, 'Dose (g)');
+  await expect(dose).toHaveValue('0');
+  await dose.focus();
+  await expect(dose).toHaveValue('');
+  await dose.blur();
+  await expect(dose).toHaveValue('0');
+  // Grind setting is free text by default.
+  await fillBrewField(page, 'Grind Setting', '2,5 clicks');
+  await expect(brewField(page, 'Grind Setting')).toHaveValue('2,5 clicks');
+
+  await fillBrewField(page, 'Dose (g)', '15');
   await fillBrewField(page, WATER, '250');
   await expect(water).toHaveAccessibleName(
     'Amount of water (1 / 16.67 , 60 g/l)',
   );
-  await fillBrewField(page, 'Ground Coffee (gr)', '16,5');
+  // A decimal comma is read as a point.
+  await fillBrewField(page, 'Dose (g)', '16,5');
+  await expect(dose).toHaveValue('16.5');
   await expect(water).toHaveAccessibleName(
     'Amount of water (1 / 15.15 , 66 g/l)',
   );
 
   // Switching the water unit to ml keeps the ratio as it is.
   await page
-    .getByRole('button', { name: 'Unit of Amount of water, gr', exact: true })
+    .getByRole('button', { name: 'Unit of Amount of water, g', exact: true })
     .focus();
   await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: 'ml', exact: true }).click();
@@ -107,8 +87,9 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   );
   await saveBrew(page);
 
+  // The card shows dose, water in its unit and the ratio apart.
   await expect(brewList(page)).toContainText(
-    /16\.5gr \/ 250ml\s*\(1 \/ 15\.15\)/,
+    'Dose 16.5 g, Amount of water 250 ml, Brew ratio 1 / 15.15',
   );
 });
 
@@ -116,8 +97,8 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   page,
 }) => {
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Total dissolved solids %', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Total dissolved solids %', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -127,7 +108,7 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
     page.getByRole('button', { name: 'Show extraction chart' }),
   ).toHaveCount(0);
 
-  await fillBrewField(page, 'Ground Coffee (gr)', '20');
+  await fillBrewField(page, 'Dose (g)', '20');
   await fillBrewField(page, WATER, '320');
   await fillBrewField(page, BEVERAGE, '300');
   await fillBrewField(page, 'Total dissolved solids %', '1,35');
@@ -157,8 +138,8 @@ test('a user is told when the camera refuses to take a brew photo', async ({
     },
   });
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Attachments / Photos', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Attachments / Photos', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -206,4 +187,50 @@ test('tasting notes picked in the cupping are shown in the brew details', async 
 
   await brewAction(page, 'Details');
   await expect(page.getByText('Lime', { exact: true })).toBeVisible();
+});
+
+test('grind time and brew time keep their stored value when their fields are shown again', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BREW_TEST_START });
+  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+    data.MILL[0].has_timer = true;
+    data.SETTINGS[0].manage_parameters.mill_timer = true;
+    Object.assign(data.BREWS[0], { mill_timer: 12, brew_time: 30 });
+    // A second method hides both fields by its own parameters.
+    const kalita = structuredClone(data.PREPARATION[0]);
+    kalita.name = 'Kalita Wave';
+    kalita.config.uuid = '3d1c3f0e-5a5e-4b8e-9f43-2a1f6f0c7b11';
+    kalita.use_custom_parameters = true;
+    kalita.manage_parameters = {
+      ...data.SETTINGS[0].manage_parameters,
+      mill_timer: false,
+      brew_time: false,
+    };
+    data.PREPARATION.push(kalita);
+  });
+
+  await brewAction(page, 'Edit');
+  await expect(brewField(page, 'Grind Time')).toHaveValue('0:12');
+  await expect(brewField(page, 'Brew time')).toHaveValue('0:30');
+
+  await chooseInBrewSelect(page, 'Preparation', 'Kalita Wave');
+  await expect(brewField(page, 'Grind Time')).toHaveCount(0);
+  // The timer stays with the graph and keeps the stored time.
+  await expect(brewField(page, 'Brew time')).toHaveValue('0:30');
+  await chooseInBrewSelect(page, 'Preparation', 'V60');
+  await expect(brewField(page, 'Grind Time')).toHaveValue('0:12');
+  await expect(brewField(page, 'Brew time')).toHaveValue('0:30');
+  await saveBrew(page);
+
+  await expect
+    .poll(async () => {
+      const [brew] =
+        (await readStoredValue<{ mill_timer: number; brew_time: number }[]>(
+          page,
+          'BREWS',
+        )) ?? [];
+      return [brew?.mill_timer, brew?.brew_time];
+    })
+    .toEqual([12, 30]);
 });
