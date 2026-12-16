@@ -55,6 +55,24 @@ describe('Settings', () => {
     expect(settings.wake_lock).toBeFalse();
   });
 
+  it('keeps the stored fields of the bean form over the defaults', () => {
+    const saved = JSON.parse(JSON.stringify(new Settings())) as Settings;
+    const stored = {
+      roast_range: !saved.bean_manage_parameters.roast_range,
+      roast: !saved.bean_manage_parameters.roast,
+      bean_information: !saved.bean_manage_parameters.bean_information,
+      url: !saved.bean_manage_parameters.url,
+    };
+    Object.assign(saved.bean_manage_parameters, stored);
+    const settings = new Settings();
+
+    settings.initializeByObject(saved);
+
+    expect(settings.bean_manage_parameters).toEqual(
+      jasmine.objectContaining(stored),
+    );
+  });
+
   describe('Bluetooth log', () => {
     function stored(fields: Record<string, unknown>): Settings {
       const saved = JSON.parse(JSON.stringify(new Settings())) as Record<

@@ -13,9 +13,18 @@ import {
   originLayout,
 } from '../bean-form-layout-rules';
 
-/** The switches of a new installation. */
+/**
+ * The switches the new bean page brings for new installations: roast
+ * degree, roast type and origin on, the website off.
+ */
 function factory(): IBeanParameter {
-  return { ...new BeanManageParameter() };
+  return {
+    ...new BeanManageParameter(),
+    bean_information: true,
+    roast: true,
+    roast_range: true,
+    url: false,
+  };
 }
 
 function moreKeys(layout: BeanFormLayout): Record<string, string[]> {
