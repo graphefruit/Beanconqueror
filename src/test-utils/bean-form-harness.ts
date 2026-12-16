@@ -51,6 +51,10 @@ export class BeanFormHarness {
     .createSpy('showConfirm')
     .and.resolveTo('YES');
   public readonly report = jasmine.createSpy('report').and.resolveTo();
+  /** The answer to a question with own buttons, e.g. "Remove 1 origin?". */
+  public readonly ask = jasmine
+    .createSpy('showConfirmWithYesNoTranslation')
+    .and.resolveTo('YES');
   public readonly duplicate = jasmine
     .createSpy('duplicateInternalFile')
     .and.callFake((path: string) => Promise.resolve(`copy-${path}`));
@@ -99,6 +103,7 @@ export class BeanFormHarness {
         useValue: {
           showMessage: this.showMessage,
           showConfirm: this.showConfirm,
+          showConfirmWithYesNoTranslation: this.ask,
         },
       },
       {

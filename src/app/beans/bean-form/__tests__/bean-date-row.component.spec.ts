@@ -1,0 +1,117 @@
+import { TestBed } from '@angular/core/testing';
+
+import { Platform } from '@ionic/angular';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { EMPTY } from 'rxjs';
+
+import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
+import { AppClock } from '../../../../stores/core/app-clock';
+import { BeanDateRowComponent } from '../bean-date-row.component';
+
+const NOW = Date.parse('2026-03-01T18:30:00.000Z');
+
+describe('BeanDateRowComponent', () => {
+  let capacitor: boolean;
+  let pickDate: jasmine.Spy;
+
+  beforeEach(() => {
+    capacitor = false;
+    pickDate = jasmine.createSpy('pickDate');
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        {
+          provide: Platform,
+          useValue: { is: () => capacitor, pause: EMPTY, resume: EMPTY },
+        },
+        { provide: VALUE_PICKER_PORT, useValue: { pickDate } },
+        { provide: AppClock, useValue: { take: () => NOW } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      BEAN_DATA_ROASTING_DATE: 'Roast date',
+      TODAY: 'Today',
+      YESTERDAY: 'Yesterday',
+      BEAN_PAGE_DATE_PICK: 'Date …',
+      A11Y: {
+        CELL_VALUE: '{{label}}: {{value}}',
+        CELL_RECOGNISED: 'recognised',
+      },
+    });
+    translate.use('en');
+  });
+
+  async function show(value: string, recognised = false) {
+    const fixture = TestBed.createComponent(BeanDateRowComponent);
+    fixture.componentRef.setInput('label', 'BEAN_DATA_ROASTING_DATE');
+    fixture.componentRef.setInput('value', value);
+    fixture.componentRef.setInput('format', 'DD.MM.YYYY');
+    fixture.componentRef.setInput('recognised', recognised);
+    const chosen: string[] = [];
+    fixture.componentInstance.valueChange.subscribe((date) =>
+      chosen.push(date),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const buttons = () => [...element.querySelectorAll('button')];
+    return { element, buttons, chosen };
+  }
+
+  it('offers today, yesterday and a date while empty, named by the label', async () => {
+    const { element, buttons, chosen } = await show('');
+
+    const group = element.querySelector('[role="group"]');
+    expect(
+      document.getElementById(group?.getAttribute('aria-labelledby') ?? '')
+        ?.textContent,
+    ).toContain('Roast date');
+    expect(buttons().map((button) => button.textContent?.trim())).toEqual([
+      'Today',
+      'Yesterday',
+      'Date …',
+    ]);
+    buttons()[0].click();
+    buttons()[1].click();
+    expect(chosen).toEqual([
+      '2026-03-01T18:30:00.000Z',
+      '2026-02-28T18:30:00.000Z',
+    ]);
+  });
+
+  it('shows a date as a value named with its label, and sets now in the browser', async () => {
+    const { buttons, chosen } = await show('2026-02-10T10:00:00.000Z');
+
+    expect(buttons().length).toBe(1);
+    expect(buttons()[0].getAttribute('aria-label')).toBe(
+      'Roast date: 10.02.2026',
+    );
+    buttons()[0].click();
+    await Promise.resolve();
+    expect(chosen).toEqual(['2026-03-01T18:30:00.000Z']);
+  });
+
+  it('takes the date of the picker on a device, or clears it', async () => {
+    capacitor = true;
+    pickDate.and.resolveTo({ ok: true, value: { kind: 'cleared' } });
+    const { buttons, chosen } = await show('2026-02-10T10:00:00.000Z');
+
+    buttons()[0].click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(pickDate).toHaveBeenCalledOnceWith(
+      new Date('2026-02-10T10:00:00.000Z'),
+    );
+    expect(chosen).toEqual(['']);
+  });
+
+  it('marks a recognised date', async () => {
+    const { element } = await show('2026-02-10T10:00:00.000Z', true);
+
+    expect(element.querySelector('.label')?.textContent).toContain(
+      ', recognised',
+    );
+  });
+});

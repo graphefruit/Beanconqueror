@@ -516,4 +516,93 @@ describe('BeanFormComponent', () => {
       expect(harness.db.entry<IBean>('BEANS', 'full').favourite).toBeFalse();
     });
   });
+
+  describe('entering', () => {
+    function chosen(data: string): void {
+      harness.create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({ data, role: 'choose' }),
+      });
+    }
+
+    it('chooses the roast type in a sheet with "Unknown" first, and then asks for the own name', async () => {
+      chosen('CUSTOM_ROAST');
+      const { page, element, render } = await harness.open({});
+
+      element.querySelector<HTMLButtonElement>('#bean-form-roast')?.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      await render();
+
+      const options = (
+        harness.create.calls.mostRecent().args[0] as {
+          componentProps: { options: { value: string }[] };
+        }
+      ).componentProps.options.map((option) => option.value);
+      expect(options[0]).toBe('UNKNOWN');
+      expect(options.at(-1)).toBe('CUSTOM_ROAST');
+      expect(page.draft().roast).toBe('CUSTOM_ROAST' as never);
+      expect(element.querySelector('#bean-form-roast_custom')).not.toBeNull();
+    });
+
+    it('chooses the storage of a frozen bean in a sheet', async () => {
+      chosen('TUBE');
+      withSwitches(true, true);
+      const { page, element, render } = await harness.open({});
+      await BeanPageHarness.unfold(element, render);
+
+      element
+        .querySelector<HTMLButtonElement>('#bean-form-frozenStorageType')
+        ?.click();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(page.draft().frozenStorageType).toBe('TUBE' as never);
+    });
+
+    it('stores a typed weight and cost as numbers', async () => {
+      const { page, element, render } = await harness.open({});
+      const type = (id: string, text: string) => {
+        const field = element.querySelector<
+          HTMLInputElement | HTMLTextAreaElement
+        >(`#${id} input, #${id} textarea`);
+        field.value = text;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      type('bean-form-name', 'Kenya');
+      type('bean-form-weight', '250,5');
+      type('bean-form-cost', '12,9');
+      await render();
+
+      await page.save();
+
+      const stored = harness.db.entry<IBean>('BEANS');
+      expect([stored.name, stored.weight, stored.cost]).toEqual([
+        'Kenya',
+        250.5,
+        12.9,
+      ]);
+    });
+
+    it('keeps the roast fields of before reachable for a self-roasted bean, its weight included', async () => {
+      const { page } = await harness.open({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+      page.roastEdit().bean_roast_information.green_bean_weight = 320;
+      page.roastEdit().weight = 240;
+
+      await page.save();
+
+      const stored = harness.db.entry<IBean>('BEANS', 'full');
+      expect(stored.bean_roast_information.green_bean_weight).toBe(320);
+      expect(stored.weight).toBe(240);
+    });
+
+    it('closes an untouched new bean for the scan', async () => {
+      const { page } = await harness.open({ quickStart: true });
+      const closed = jasmine.createSpy('closed');
+      page.closed.subscribe(closed);
+
+      await page['startFrom']('scan');
+      expect(closed).toHaveBeenCalledOnceWith(false);
+    });
+  });
 });
