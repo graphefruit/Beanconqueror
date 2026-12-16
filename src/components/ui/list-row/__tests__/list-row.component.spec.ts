@@ -342,6 +342,7 @@ describe('ListRowComponent', () => {
           Favorit
         </button>
         <span bqValues>Werte</span>
+        <span bqExtra class="more">Mehr</span>
       </app-list-row>`,
     })
     class CardHostComponent {
@@ -424,6 +425,21 @@ describe('ListRowComponent', () => {
       expect(getComputedStyle(rule).backgroundColor).toBe(
         'rgba(33, 25, 20, 0.16)',
       );
+    });
+
+    it('draws a second line between the values and what an open card adds, 10 from each', async () => {
+      // The stack of the app (bq-tokens.scss): 8 between the blocks.
+      document.documentElement.style.setProperty('--bq-stack', '8px');
+      card.componentInstance.open.set(true);
+      card.detectChanges();
+      await card.whenStable();
+      const extra = root().querySelector('.extra');
+      const line = getComputedStyle(extra, '::before');
+      expect(line.height).toBe('1px');
+      expect(line.backgroundColor).toBe('rgba(33, 25, 20, 0.16)');
+      // 10 above the line, the line, 10 below it.
+      expect(box('.more').top - box('.values').bottom).toBeCloseTo(21, 0);
+      document.documentElement.style.removeProperty('--bq-stack');
     });
 
     it('sets the marks and the arrow in a row below the text at large text sizes', async () => {

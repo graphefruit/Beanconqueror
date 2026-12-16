@@ -451,6 +451,16 @@
   background: var(--bq-card-line);
 }
 
+// A second one between the values and what an open card adds, also 10 from
+// each: the 16 above the added part less 6, the gap below it and 2.
+:host(.object) .extra::before {
+  content: '';
+  height: 1px;
+  margin-block: calc(var(--bq-space-1) / 2 - var(--bq-space-2))
+    calc(var(--bq-space-1) / 2);
+  background: var(--bq-card-line);
+}
+
 // Large text, as above: the marks and the arrow move below the text, the
 // arrow to the end.
 @mixin large-marks($card) {
