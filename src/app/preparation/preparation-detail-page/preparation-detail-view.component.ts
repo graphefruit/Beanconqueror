@@ -28,6 +28,7 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { AppClock } from '../../../stores/core/app-clock';
+import { clockText } from '../../../stores/core/clock-text';
 import { countKey } from '../../../stores/core/count-key';
 import { languageTag, numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -447,7 +448,7 @@ export class PreparationDetailViewComponent {
         value:
           facts.seconds > 0
             ? this.t('PREPARATION_DETAIL_MINUTES', {
-                time: moment.utc(facts.seconds * 1000).format('m:ss'),
+                time: clockText(facts.seconds),
               })
             : '–',
       },

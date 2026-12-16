@@ -80,6 +80,7 @@
   font-weight: 600;
 }
 
+.pick + app-cell-grid,
 .row {
   border-block-start: 1px solid var(--bq-border-subtle);
 }
@@ -137,18 +138,18 @@ app-more-row {
 }
 
 app-field-row,
-app-segment,
 app-roast-swatches {
   display: block;
   padding: var(--bq-space-2) var(--bq-space-4);
   border-block-start: 1px solid var(--bq-border-subtle);
 }
 
+// The date shows as a value; a tap opens the calendar.
 .value-button {
   min-height: var(--bq-touch-target);
-  padding: 0 var(--bq-space-3);
-  border: var(--bq-control-border-width) solid var(--bq-control-border);
-  border-radius: var(--bq-radius-pill);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-tile);
   background: transparent;
   color: var(--bq-text-primary);
   font: inherit;

@@ -1,6 +1,7 @@
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanRoastInformation } from '../../../interfaces/bean/iBeanRoastInformation';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
+import { weightLoss } from '../../beans/bean-rules';
 import {
   copiedCount,
   copyList,
@@ -11,28 +12,10 @@ import {
   lastRoast,
   lastRoastTexts,
   newRoastDraft,
-  proportionalCost,
-  restoredRoasts,
-  roastBefore,
   RoastDraft,
   roastDraftOf,
   roastedBean,
-  roastEditOf,
-  roastEdits,
-  weightLoss,
 } from '../roast-rules';
-
-const SHARED = {
-  drop_temperature: 212.5,
-  roast_length: 580,
-  roaster_machine: 'nano',
-  outside_temperature: 21,
-  humidity: 48,
-  first_crack_minute: 475,
-  first_crack_temperature: 196,
-  second_crack_minute: 560,
-  second_crack_temperature: 205,
-};
 
 const ROAST: IBeanRoastInformation = {
   drop_temperature: 212.5,
@@ -109,14 +92,6 @@ describe('roast rules', () => {
     expect(development(580, null)).toBeNull();
   });
 
-  it('suggests the part of the green bean cost the roast used', () => {
-    expect(proportionalCost({ cost: 54, weight: 3000 }, 120)).toBe(2.16);
-    expect(proportionalCost({ cost: 10, weight: 3 }, 1)).toBe(3.33);
-    expect(proportionalCost({ cost: 0, weight: 3000 }, 120)).toBe(0);
-    expect(proportionalCost({ cost: 54, weight: 0 }, 120)).toBe(0);
-    expect(proportionalCost({ cost: 54, weight: 3000 }, 0)).toBe(0);
-  });
-
   it('counts the stored weight of the edited roast as free', () => {
     expect(greenFree(3000, 600, 0)).toBe(2400);
     expect(greenFree(3000, 600, 120)).toBe(2520);
@@ -143,53 +118,6 @@ describe('roast rules', () => {
       });
       expect(frozenPart(beans, beans[1])).toBeNull();
     });
-
-    it('changes the shared roast fields of all portions, weights only of the edited one', () => {
-      const edit = {
-        shared: { ...SHARED, roast_length: 600, roaster_machine: 'other' },
-        green_bean_weight: 45,
-        weight: 38,
-      };
-      const [a, b, c] = roastEdits(beans, 'b', edit);
-
-      expect(b.config.uuid).toBe('b');
-      expect(b.bean_roast_information).toEqual({
-        ...ROAST,
-        roast_length: 600,
-        roaster_machine: 'other',
-        green_bean_weight: 45,
-      });
-      expect(b.weight).toBe(38);
-      expect(a.bean_roast_information.green_bean_weight).toBe(40);
-      expect(a.bean_roast_information.roast_length).toBe(600);
-      // What the edit left as it was stays as each portion has it.
-      expect(a.bean_roast_information.humidity).toBe(70);
-      expect(a.weight).toBe(101);
-      // A portion stored without roast information gets the shared fields.
-      expect(c.bean_roast_information.roaster_machine).toBe('other');
-      expect(beans[2].bean_roast_information.roast_length).toBe(580);
-    });
-
-    it('puts back the roasts as they were', () => {
-      const before = roastBefore(beans, 'a');
-      const changed = roastEdits(beans, 'a', {
-        shared: { ...SHARED, humidity: 70 },
-        green_bean_weight: 1,
-        weight: 1,
-      });
-      expect(restoredRoasts(changed, before)).toEqual(
-        beans.filter((entry) => entry.frozenGroupId),
-      );
-      expect(roastBefore(beans, 'none')).toEqual([]);
-      expect(
-        roastEdits(beans, 'none', {
-          shared: SHARED,
-          green_bean_weight: 0,
-          weight: 0,
-        }),
-      ).toEqual([]);
-      expect(restoredRoasts([], before)).toEqual([]);
-    });
   });
 
   describe('the last roast', () => {
@@ -212,6 +140,15 @@ describe('roast rules', () => {
       expect(lastRoast([])).toBeUndefined();
     });
 
+    it('goes by the roast date first, so a portion frozen later from an older roast is not it', () => {
+      const portion = bean('portion', {
+        config: { uuid: 'portion', unix_timestamp: 99 },
+        roastingDate: '2026-11-01T08:00:00.000Z',
+      });
+
+      expect(lastRoast([...beans, portion])?.config.uuid).toBe('latest');
+    });
+
     it('fills only empty times and temperatures and counts what it took and kept', () => {
       const last = lastRoastTexts(ROAST, 'de');
       expect(last).toEqual({
@@ -232,7 +169,11 @@ describe('roast rules', () => {
 
       expect(fill.taken).toBe(4);
       expect(fill.kept).toBe(1);
-      expect(fill.draft).toEqual({ ...draft, ...last, roast_length: '10:00' });
+      expect(fill.draft).toEqual({
+        ...draft,
+        ...last,
+        roast_length: '10:00',
+      });
       expect(fillFromLast(fill.draft, last).taken).toBe(0);
     });
 
@@ -276,178 +217,144 @@ describe('roast rules', () => {
           bean_roasting_type: 'FILTER',
         }),
       );
-      const edit = roastEditOf(draft, stored, 'de');
-      expect(edit).toEqual({
-        shared: SHARED,
-        green_bean_weight: 120,
-        weight: 101,
-      });
-    });
-
-    it('keeps stored values the fields cannot show, while they are not typed over', () => {
-      const stored = bean(
-        'odd',
-        {
-          weight: 100.123,
-          bean_roasting_type: 'UNKNOWN' as IBean['bean_roasting_type'],
-        },
-        { roast_length: 580.4, outside_temperature: -5 },
-      );
-      const draft = roastDraftOf(stored, 'en');
-      expect(draft.outside_temperature).toBe('');
-      expect(draft.bean_roasting_type).toBe('');
-      const edit = roastEditOf(draft, stored, 'en');
-
-      expect(edit.shared.roast_length).toBe(580.4);
-      expect(edit.shared.outside_temperature).toBe(-5);
-      expect(edit.weight).toBe(100.123);
-
-      const typed = roastEditOf(
-        {
-          ...draft,
-          roast_length: '10:00',
-          outside_temperature: '4,5',
-          weight: '',
-        },
-        stored,
-        'en',
-      );
-      expect(typed.shared.roast_length).toBe(600);
-      expect(typed.shared.outside_temperature).toBe(4.5);
-      expect(typed.weight).toBe(0);
-    });
-
-    it('reads a bean without roast information as an empty roast', () => {
-      const stored = bean('bought', {}, null);
-      const draft = roastDraftOf(stored, 'en');
-
-      expect(draft.roast_length).toBe('');
-      expect(draft.roaster_machine).toBe('');
-      expect(roastEditOf(draft, stored, 'en').shared.drop_temperature).toBe(0);
     });
   });
 
-  describe('the roasted bean of a recorded roast', () => {
-    const draft: RoastDraft = {
-      ...newRoastDraft('2026-12-16T09:00:00.000Z', 'nano'),
-      green_bean_weight: '120',
-      weight: '101',
-      roast_length: '9:40',
-      first_crack_minute: '7:55',
-      drop_temperature: '212',
-      bean_roasting_type: 'FILTER',
+  it('shows a room temperature below zero and no other value below it', () => {
+    const stored = bean(
+      'cold',
+      { bean_roasting_type: 'UNKNOWN' as IBean['bean_roasting_type'] },
+      { outside_temperature: -5.5, humidity: -1 },
+    );
+    const draft = roastDraftOf(stored, 'de');
+
+    expect(draft.outside_temperature).toBe('-5,5');
+    expect(draft.humidity).toBe('');
+    expect(draft.bean_roasting_type).toBe('');
+  });
+
+  it('reads a bean without roast information as an empty roast', () => {
+    const stored = bean('bought', {}, null);
+    const draft = roastDraftOf(stored, 'en');
+
+    expect(draft.roast_length).toBe('');
+    expect(draft.roaster_machine).toBe('');
+  });
+});
+
+describe('the roasted bean of a recorded roast', () => {
+  const draft: RoastDraft = {
+    ...newRoastDraft('2026-12-16T09:00:00.000Z', 'nano'),
+    green_bean_weight: '120',
+    weight: '101',
+    roast_length: '9:40',
+    first_crack_minute: '7:55',
+    drop_temperature: '212',
+    bean_roasting_type: 'FILTER',
+    roast_range: 2,
+    roast: 'CITY_ROAST',
+    roast_custom: 'left over',
+    note: 'this roast',
+  };
+
+  it('copies the green bean as today and the roast; the note is the note of this roast', () => {
+    const roasted = roastedBean(GREEN, draft);
+
+    expect(roasted).toEqual({
+      name: 'Kenya Kiambu',
+      bean_information: GREEN.bean_information,
+      cupping_points: '86',
+      ean_article_number: '123',
+      url: 'https://example.com',
+      decaffeinated: false,
+      aromatics: 'Blackcurrant',
+      beanMix: 'SINGLE_ORIGIN' as IBean['beanMix'],
+      roaster: '',
+      roastingDate: '2026-12-16T09:00:00.000Z',
+      weight: 101,
+      bean_roasting_type: 'FILTER' as IBean['bean_roasting_type'],
       roast_range: 2,
-      roast: 'CITY_ROAST',
-      roast_custom: 'left over',
+      roast: 'CITY_ROAST' as IBean['roast'],
+      roast_custom: '',
+      // Changed on purpose: the old form took the green bean's note.
       note: 'this roast',
+      bean_roast_information: {
+        roaster_machine: 'nano',
+        roast_length: 580,
+        drop_temperature: 212,
+        first_crack_minute: 475,
+        first_crack_temperature: 0,
+        second_crack_minute: 0,
+        second_crack_temperature: 0,
+        outside_temperature: 0,
+        humidity: 0,
+        green_bean_weight: 120,
+        bean_uuid: 'kenya',
+      },
+    });
+    expect(roasted.bean_information).not.toBe(GREEN.bean_information);
+  });
+
+  it('keeps a custom roast name only for a custom roast and an unknown category', () => {
+    const roasted = roastedBean(GREEN, {
+      ...draft,
+      roast: 'CUSTOM_ROAST',
+      bean_roasting_type: '',
+    });
+    expect(roasted.roast_custom).toBe('left over');
+    expect(roasted.bean_roasting_type as string).toBe('UNKNOWN');
+  });
+
+  it('lists what the roasted bean gets, and counts what has a value', () => {
+    const formats = {
+      date: (date: string) => `date ${date.slice(0, 10)}`,
+      grams: (grams: number) => `${grams} g`,
+      number: (value: number) => String(value),
     };
+    const rows = copyList(roastedBean(GREEN, draft), formats);
 
-    it('copies the green bean as today and the roast; the note is the note of this roast', () => {
-      const roasted = roastedBean(GREEN, draft, 'en');
+    expect(rows).toEqual([
+      { label: 'BEAN_DATA_NAME', text: 'Kenya Kiambu' },
+      { label: 'BEAN_DATA_ROASTING_DATE', text: 'date 2026-12-16' },
+      {
+        label: 'BEAN_DATA_WEIGHT',
+        text: '101 g',
+        note: 'BEAN_DATA_WEIGHT_AFTER_ROASTING',
+      },
+      { label: 'BEAN_DATA_ROASTING_TYPE', key: 'BEAN_ROASTING_TYPE_FILTER' },
+      {
+        label: 'BEAN_DATA_ROAST_NAME',
+        key: 'ROAST_COPY_DEGREE',
+        params: { value: '2' },
+      },
+      { label: 'BEAN_DATA_ROAST_NAME_TYPE', key: 'ROAST_TYPE_CITY_ROAST' },
+      { label: 'BEAN_DATA_MIX', key: 'BEAN_MIX_SINGLE_ORIGIN' },
+      {
+        label: 'BEAN_SORT_INFORMATION',
+        text: 'Kenya · Kiambu · SL28 · washed · 2025/26',
+      },
+      { label: 'BEAN_DATA_AROMATICS', text: 'Blackcurrant' },
+      { label: 'NOTES', text: 'this roast', note: 'ROAST_COPY_NOTE_STAYS' },
+      { label: 'BEAN_DATA_CUPPING_POINTS', text: '86' },
+      { label: 'BEAN_DATA_DECAFFEINATED', key: 'NO' },
+      { label: 'BEAN_DATA_URL', text: 'https://example.com' },
+      { label: 'BEAN_DATA_EAN', text: '123' },
+    ]);
+    expect(copiedCount(rows)).toBe(14);
 
-      expect(roasted).toEqual({
-        name: 'Kenya Kiambu',
-        bean_information: GREEN.bean_information,
-        cupping_points: '86',
-        ean_article_number: '123',
-        url: 'https://example.com',
-        decaffeinated: false,
-        aromatics: 'Blackcurrant',
-        beanMix: 'SINGLE_ORIGIN' as IBean['beanMix'],
-        roaster: '',
-        roastingDate: '2026-12-16T09:00:00.000Z',
-        weight: 101,
-        cost: 2.16,
-        bean_roasting_type: 'FILTER' as IBean['bean_roasting_type'],
-        roast_range: 2,
-        roast: 'CITY_ROAST' as IBean['roast'],
-        roast_custom: '',
-        // Changed on purpose: the old form took the green bean's note.
-        note: 'this roast',
-        bean_roast_information: {
-          roaster_machine: 'nano',
-          roast_length: 580,
-          drop_temperature: 212,
-          first_crack_minute: 475,
-          first_crack_temperature: 0,
-          second_crack_minute: 0,
-          second_crack_temperature: 0,
-          outside_temperature: 0,
-          humidity: 0,
-          green_bean_weight: 120,
-          bean_uuid: 'kenya',
-        },
-      });
-      expect(roasted.bean_information).not.toBe(GREEN.bean_information);
+    const empty = copyList(
+      { roast: 'CUSTOM_ROAST' as IBean['roast'], decaffeinated: true },
+      formats,
+    );
+    expect(empty[4]).toEqual({ label: 'BEAN_DATA_ROAST_NAME', text: '' });
+    expect(empty[5]).toEqual({
+      label: 'BEAN_DATA_ROAST_NAME_TYPE',
+      text: '',
     });
-
-    it('keeps a custom roast name only for a custom roast and an unknown category', () => {
-      const roasted = roastedBean(
-        GREEN,
-        { ...draft, roast: 'CUSTOM_ROAST', bean_roasting_type: '' },
-        'en',
-      );
-      expect(roasted.roast_custom).toBe('left over');
-      expect(roasted.bean_roasting_type as string).toBe('UNKNOWN');
+    expect(empty[11]).toEqual({
+      label: 'BEAN_DATA_DECAFFEINATED',
+      key: 'YES',
     });
-
-    it('lists what the roasted bean gets, and counts what has a value', () => {
-      const formats = {
-        date: (date: string) => `date ${date.slice(0, 10)}`,
-        grams: (grams: number) => `${grams} g`,
-        cost: (cost: number) => `${cost} €`,
-        number: (value: number) => String(value),
-      };
-      const rows = copyList(roastedBean(GREEN, draft, 'en'), formats);
-
-      expect(rows).toEqual([
-        { label: 'BEAN_DATA_NAME', text: 'Kenya Kiambu' },
-        { label: 'BEAN_DATA_ROASTING_DATE', text: 'date 2026-12-16' },
-        {
-          label: 'BEAN_DATA_WEIGHT',
-          text: '101 g',
-          note: 'BEAN_DATA_WEIGHT_AFTER_ROASTING',
-        },
-        {
-          label: 'BEAN_DATA_COST',
-          text: '2.16 €',
-          note: 'ROAST_COPY_COST_SHARE',
-        },
-        { label: 'BEAN_DATA_ROASTING_TYPE', key: 'BEAN_ROASTING_TYPE_FILTER' },
-        {
-          label: 'BEAN_DATA_ROAST_NAME',
-          key: 'ROAST_COPY_DEGREE',
-          params: { value: '2' },
-        },
-        { label: 'BEAN_DATA_ROAST_NAME_TYPE', key: 'ROAST_TYPE_CITY_ROAST' },
-        { label: 'BEAN_DATA_MIX', key: 'BEAN_MIX_SINGLE_ORIGIN' },
-        {
-          label: 'BEAN_SORT_INFORMATION',
-          text: 'Kenya · Kiambu · SL28 · washed · 2025/26',
-        },
-        { label: 'BEAN_DATA_AROMATICS', text: 'Blackcurrant' },
-        { label: 'NOTES', text: 'this roast', note: 'ROAST_COPY_NOTE_STAYS' },
-        { label: 'BEAN_DATA_CUPPING_POINTS', text: '86' },
-        { label: 'BEAN_DATA_DECAFFEINATED', key: 'NO' },
-        { label: 'BEAN_DATA_URL', text: 'https://example.com' },
-        { label: 'BEAN_DATA_EAN', text: '123' },
-      ]);
-      expect(copiedCount(rows)).toBe(15);
-
-      const empty = copyList(
-        { roast: 'CUSTOM_ROAST' as IBean['roast'], decaffeinated: true },
-        formats,
-      );
-      expect(empty[5]).toEqual({ label: 'BEAN_DATA_ROAST_NAME', text: '' });
-      expect(empty[6]).toEqual({
-        label: 'BEAN_DATA_ROAST_NAME_TYPE',
-        text: '',
-      });
-      expect(empty[12]).toEqual({
-        label: 'BEAN_DATA_DECAFFEINATED',
-        key: 'YES',
-      });
-      expect(copiedCount(empty)).toBe(2);
-    });
+    expect(copiedCount(empty)).toBe(2);
   });
 });

@@ -44,6 +44,9 @@ describe('roast time rules', () => {
       ['12:5', 725],
       ['9:', 540],
       ['0:75', 75],
+      // Pasted from a roast log as h:mm:ss.
+      ['0:10:30', 630],
+      ['1:02:03', 3723],
     ];
     for (const [text, seconds] of cases) {
       it(`reads "${text}" as ${seconds} seconds`, () => {

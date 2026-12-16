@@ -25,6 +25,11 @@ describe('storedRoast', () => {
       },
     ],
     [
+      'a field it does not know',
+      { green_bean_weight: '120', roast_profile: { points: [1, 2] } },
+      { green_bean_weight: 120, roast_profile: { points: [1, 2] } },
+    ],
+    [
       'a roast as the app stores it',
       { green_bean_weight: 120, roast_length: 580, bean_uuid: 'kenya' },
       { green_bean_weight: 120, roast_length: 580, bean_uuid: 'kenya' },

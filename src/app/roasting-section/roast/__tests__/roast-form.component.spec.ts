@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
@@ -200,7 +200,13 @@ describe('RoastFormComponent', () => {
               }),
           },
         },
-        { provide: DeleteCommands, useValue: { brewCount: () => brews } },
+        {
+          provide: DeleteCommands,
+          useValue: {
+            brewCount: () => brews,
+            beanBrewCounts: () => ({ deleted: 0, kept: brews }),
+          },
+        },
         {
           provide: UIToast,
           useValue: { showUndoToast, showInfoToast, announceUndone },
@@ -429,6 +435,10 @@ describe('RoastFormComponent', () => {
     });
 
     it('stores the roasted bean once, with the note of this roast, and can take it back', async () => {
+      TestBed.inject(TranslateService).setTranslation('en', {
+        ROAST_HEAD_LEFT: 'left {{grams}}',
+      });
+      TestBed.inject(TranslateService).use('en');
       await open({ greenBeanUuid: 'kenya' }, [last]);
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
       await type('BEAN_DATA_WEIGHT_AFTER_ROASTING', '101');
@@ -441,7 +451,8 @@ describe('RoastFormComponent', () => {
       expect(db.writes('BEANS')).toBe(writes + 2);
       expect(closed).toHaveBeenCalledOnceWith(true);
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_RECORDED · ROAST_HEAD_LEFT',
+        // 3,000 g less the 120 g of the last roast and the 120 g of this one.
+        'ROAST_RECORDED · left 2,760\u00a0g',
       );
       // Taken back: only the bean of before is left.
       expect(db.uuids('BEANS')).toEqual(['last']);
@@ -458,7 +469,8 @@ describe('RoastFormComponent', () => {
       const added = db.entry<IBean>('BEANS');
       expect(added.config.uuid).not.toBe('last');
       expect(added.note).toBe('this roast');
-      expect(added.cost).toBe(2.16);
+      // The cost stays empty, as before.
+      expect(added.cost).toBe(0);
       expect(added.roaster).toBe('');
       expect(added.bean_roast_information).toEqual(
         jasmine.objectContaining({
@@ -564,28 +576,71 @@ describe('RoastFormComponent', () => {
     it('stores a roasted bean saved without changes as it was', async () => {
       const bean = fullBean('roasted');
       await open({ beanUuid: 'roasted' }, [bean]);
+      const before = structuredClone(stored('roasted'));
+      const writes = db.writes('BEANS');
 
       await save();
 
+      // Not written at all: its change info stays as well.
+      expect(db.writes('BEANS')).toBe(writes);
+      expect(stored('roasted')).toEqual(before);
       expect(withoutConfig(stored('roasted'))).toEqual(withoutConfig(bean));
       expect(closed).toHaveBeenCalledOnceWith(true);
+      expect(showUndoToast).not.toHaveBeenCalled();
     });
 
-    it('stores only the changed roast data, once, and can take it back', async () => {
+    it('keeps what another place changed while the mask was open', async () => {
+      await open({ beanUuid: 'roasted' }, [fullBean('roasted')]);
+      await TestBed.inject(BeanStore).update('roasted', (bean) => {
+        bean.bean_roast_information.humidity = 60;
+        bean.weight = 99;
+      });
+      await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '1000');
+
+      await save();
+
+      expect(stored('roasted').bean_roast_information.humidity).toBe(60);
+      expect(stored('roasted').weight).toBe(99);
+      expect(stored('roasted').bean_roast_information.roast_length).toBe(600);
+    });
+
+    it('stores only the changed roast data, once, keeps fields it does not know, and can take it back', async () => {
       const bean = fullBean('roasted');
+      // From a newer version or another device.
+      Object.assign(bean.bean_roast_information, { roast_profile: 'p.alog' });
       await open({ beanUuid: 'roasted' }, [bean]);
-      showUndoToast.and.resolveTo(true);
+      let undo: (undo: boolean) => void = () => undefined;
+      showUndoToast.and.returnValue(
+        new Promise<boolean>((resolve) => (undo = resolve)),
+      );
       const writes = db.writes('BEANS');
       await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '1000');
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '130');
 
       await save();
 
-      expect(db.writes('BEANS')).toBe(writes + 2);
+      expect(db.writes('BEANS')).toBe(writes + 1);
       expect(showUndoToast).toHaveBeenCalledWith(
         'ROAST_SAVED · ROAST_HEAD_LEFT',
       );
+      expect(withoutConfig(stored('roasted'))).toEqual(
+        withoutConfig({
+          ...bean,
+          bean_roast_information: {
+            ...bean.bean_roast_information,
+            roast_length: 600,
+            green_bean_weight: 130,
+          },
+        }),
+      );
+
+      undo(true);
+      await render();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(db.writes('BEANS')).toBe(writes + 2);
       expect(withoutConfig(stored('roasted'))).toEqual(withoutConfig(bean));
+      expect(announceUndone).toHaveBeenCalled();
     });
 
     it('opens a bean whose roast information is stored as null with empty fields', async () => {
@@ -635,9 +690,11 @@ describe('RoastFormComponent', () => {
       const beans = portions();
       beans[0].bean_roast_information.roast_length = 600;
       await open({ beanUuid: 'p2' }, beans);
+      const writes = db.writes('BEANS');
 
       await save();
 
+      expect(db.writes('BEANS')).toBe(writes);
       for (const bean of beans) {
         expect(withoutConfig(stored(bean.config.uuid)))
           .withContext(bean.config.uuid)

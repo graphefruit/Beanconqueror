@@ -9,6 +9,7 @@ import moment from 'moment';
 import type { BrewFieldKey } from '../../brew-session/rules/brewFieldLayout';
 import { BrewFlow, IBrewTemperatureFlow } from '../../classes/brew/brewFlow';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
+import { clockText } from '../core/clock-text';
 import { languageTag, numberText } from '../core/number-text';
 
 /** The machines a shot is imported from, as `PreparationDeviceType` names them. */
@@ -315,8 +316,7 @@ export function gaggimateShotImport(
 
 /** "0:31": a time of the shot, whole seconds. */
 export function shotClock(_ms: number): string {
-  const total = Math.max(0, Math.floor((_ms || 0) / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  return clockText((_ms || 0) / 1000);
 }
 
 /** A value of the sheet "Taken over": the field of the app and what it replaces. */

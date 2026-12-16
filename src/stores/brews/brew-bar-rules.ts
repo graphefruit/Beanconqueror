@@ -9,6 +9,7 @@ import type {
   BrewBarPhase,
   BrewBarSide,
 } from '../../components/ui/brew-bar/brew-bar.component';
+import { clockText } from '../core/clock-text';
 
 /** What the bar shows its buttons from. */
 export interface BrewBarInput {
@@ -137,11 +138,5 @@ function takeNow(_input: BrewBarInput): BrewBarSide[] {
 
 /** "0:24", "12:05", "1:02:03": the clock of the main button, whole seconds. */
 export function brewBarClock(_seconds: number): string {
-  const total = Math.max(0, Math.floor(_seconds || 0));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = String(total % 60).padStart(2, '0');
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
-    : `${minutes}:${seconds}`;
+  return clockText(_seconds, { hours: true });
 }

@@ -367,6 +367,23 @@ function describeWrites(
       expect(names()).toEqual(['b']);
     });
 
+    it('writes nothing when there is nothing to put in place', async () => {
+      const stored = w.stored();
+
+      expect(await w.store.replace(() => [])).toBeTrue();
+
+      expect(w.stored()).toEqual(stored);
+    });
+
+    it('keeps an entry that is to stay, as checked right before the removal', async () => {
+      let checked = 0;
+
+      expect(await w.store.remove('a', () => ++checked > 0)).toBeFalse();
+
+      expect(checked).toBe(1);
+      expect(names()).toEqual(['a', 'b']);
+    });
+
     it('saves nothing for an unknown uuid', async () => {
       const before = w.stored();
 

@@ -24,8 +24,11 @@
     </p>
   }
 
-  <h2 class="bq-section-title">{{ 'ROAST_GROUP_SETUP' | translate }}</h2>
-  <section class="bq-card roast-card" [attr.aria-label]="'ROAST_GROUP_SETUP' | translate">
+  <!-- Warnings are said as they come and go. -->
+  <p class="visually-hidden" role="status">{{ warningsSaid() }}</p>
+
+  <h2 class="bq-section-title" id="roast-form-setup">{{ 'ROAST_GROUP_SETUP' | translate }}</h2>
+  <section class="bq-card roast-card" aria-labelledby="roast-form-setup">
     <button type="button" class="pick" id="roast-form-machine" aria-haspopup="dialog" (click)="chooseMachine()">
       <span class="pick-text">
         <span class="pick-label">{{ 'ROASTING_SECTION.BEAN.ROASTER_MACHINE' | translate }}</span>
@@ -62,28 +65,30 @@
           {{ dateText() }}
         </button>
       </app-field-row>
-      <app-segment
-        class="category"
-        label="BEAN_DATA_ROASTING_TYPE"
-        [options]="categories"
-        [deselectable]="true"
-        [value]="draft().bean_roasting_type || null"
-        (valueChange)="setCategory($event)"
-      />
+      <app-field-row label="BEAN_DATA_ROASTING_TYPE">
+        <app-segment
+          label="BEAN_DATA_ROASTING_TYPE"
+          [options]="categories"
+          [deselectable]="true"
+          [value]="draft().bean_roasting_type || null"
+          (valueChange)="setCategory($event)"
+        />
+      </app-field-row>
     }
   </section>
 
-  <h2 class="bq-section-title">
+  <h2 class="bq-section-title" id="roast-form-measure">
     {{ 'ROAST_GROUP_MEASURE' | translate }}
     @if (measureTitle()) {
       <span class="title-note">· {{ measureTitle() }}</span>
     }
   </h2>
-  <section class="bq-card roast-card" [attr.aria-label]="('ROAST_GROUP_MEASURE' | translate) + (measureTitle() ? ', ' + measureTitle() : '')">
+  <section class="bq-card roast-card" aria-labelledby="roast-form-measure">
     <app-cell-grid>
       <app-cell
         label="ROASTING_SECTION.BEAN.ROAST_LENGTH"
         kind="numeric"
+        [labelSaid]="'ROAST_TIME_SAID' | translate"
         [value]="draft().roast_length"
         [format]="timeFormat.roast_length"
         [error]="checks().roast_length ?? ''"
@@ -100,6 +105,7 @@
       <app-cell
         label="ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE"
         kind="numeric"
+        [labelSaid]="'ROAST_TIME_SAID' | translate"
         [value]="draft().first_crack_minute"
         [format]="timeFormat.first_crack_minute"
         [error]="checks().first_crack_minute ?? ''"
@@ -116,6 +122,7 @@
       <app-cell
         label="ROASTING_SECTION.BEAN.SECOND_CRACK_MINUTE"
         kind="numeric"
+        [labelSaid]="'ROAST_TIME_SAID' | translate"
         [value]="draft().second_crack_minute"
         [format]="timeFormat.second_crack_minute"
         [error]="checks().second_crack_minute ?? ''"
@@ -159,8 +166,8 @@
     <app-more-row label="ROAST_MORE" [count]="2" [(expanded)]="moreShown" />
   </section>
 
-  <h2 class="bq-section-title">{{ 'ROAST_GROUP_RESULT' | translate }}</h2>
-  <section class="bq-card roast-card" [attr.aria-label]="'ROAST_GROUP_RESULT' | translate">
+  <h2 class="bq-section-title" id="roast-form-result">{{ 'ROAST_GROUP_RESULT' | translate }}</h2>
+  <section class="bq-card roast-card" aria-labelledby="roast-form-result">
     <app-cell-grid>
       <app-cell
         label="BEAN_DATA_WEIGHT_AFTER_ROASTING"

@@ -17,6 +17,7 @@ import { CellComponent } from '../cell.component';
     [kind]="kind()"
     [unit]="unit()"
     [unitSaid]="unitSaid()"
+    [labelSaid]="labelSaid()"
     [scaleLabel]="scaleLabel()"
     [source]="source()"
     [required]="required()"
@@ -35,6 +36,7 @@ class HostComponent {
   public readonly kind = signal<'decimal' | 'text'>('decimal');
   public readonly unit = signal('g');
   public readonly unitSaid = signal('');
+  public readonly labelSaid = signal('');
   public readonly scaleLabel = signal('');
   public readonly source = signal('');
   public readonly required = signal(false);
@@ -119,6 +121,13 @@ describe('CellComponent', () => {
     expect(field().value).toBe('250');
     expect(element().querySelector('.unit')?.textContent?.trim()).toBe('g');
     expect(fieldName()).toBe('Weight grams');
+  });
+
+  it('adds words for screen readers to the name of the field', async () => {
+    host.labelSaid.set('in grams');
+    await render();
+
+    expect(fieldName()).toBe('Weight in grams');
   });
 
   it('gives what is typed to the form', async () => {

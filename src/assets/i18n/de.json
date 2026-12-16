@@ -68,7 +68,7 @@
     "PROFILE_BEAN_PARAMETERS_DESCRIPTION": "Welche Felder eine Bohne erfasst",
     "PROFILE_CALCULATIONS_DESCRIPTION": "Brühverhältnis, Wasserhärte",
     "PROFILE_GRAPHS_DESCRIPTION": "Referenzkurven zum Brühen",
-    "PROFILE_ROASTING_DESCRIPTION": "Rohkaffee, Röster",
+    "PROFILE_ROASTING_DESCRIPTION": "Rohkaffee, Röstmaschinen",
     "PROFILE_WATER_DESCRIPTION": "Wasserrezepte und ihre Mineralien",
     "PAGE_SECTIONS_DESCRIPTION": "Schalte weitere Bereiche der App ein. Sie erscheinen dann im Profil.",
     "NAV_PRIVACY": "Datenschutzerklärung",
@@ -676,22 +676,22 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Rohbohne archiviert",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Röstmaschine hinzugefügt",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Röstmaschine editiert",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Röster archiviert",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Röster löschen? Alle referenzierten Bohnen werden abgeändert und nicht gelöscht.",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Röster gelöscht",
+    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Röstmaschine archiviert",
+    "DELETE_ROASTING_MACHINE_QUESTION": "Röstmaschine löschen? Alle referenzierten Bohnen werden abgeändert und nicht gelöscht.",
+    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Röstmaschine gelöscht",
     "EDIT_ROASTING_MACHINE": "Editieren",
-    "DETAIL_ROASTING_MACHINE": "Rösterdetails",
+    "DETAIL_ROASTING_MACHINE": "Details der Röstmaschine",
     "ROASTING_MACHINE": {
         "PLACE_HOLDER": {
             "NAME": "Füge einen Namen hinzu",
-            "NOTES": "Füge Notizen zu deinem Röster hinzu"
+            "NOTES": "Füge Notizen zu deiner Röstmaschine hinzu"
         }
     },
     "NAV_ROASTING_MACHINE": "Röstmaschinen",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Du hast noch keine Röster hinzugefügt.",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Du hast noch keine Röster archiviert.",
-    "CHOOSE_ROASTING_MACHINES": "Röster auswählen",
-    "CHOOSE_ROASTING_MACHINE": "Röster auswählen",
+    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Du hast noch keine Röstmaschinen hinzugefügt.",
+    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Du hast noch keine Röstmaschinen archiviert.",
+    "CHOOSE_ROASTING_MACHINES": "Röstmaschinen auswählen",
+    "CHOOSE_ROASTING_MACHINE": "Röstmaschine auswählen",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favorit",
     "TOAST_BREW_FAVOURITE_ADDED": "Favorit hinzugefügt",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favorit entfernt",
@@ -4314,7 +4314,7 @@
     "ROAST_PORTION_GREEN": "{{grams}} von {{total}} · nur dieser Teil",
     "ROAST_STOCK_OVER": "Mehr als im Lager ({{grams}}).",
     "ROAST_CHECK_SECONDS": "Sekunden prüfen.",
-    "ROAST_CHECK_LONG": "Länger als 30 Minuten – prüfen.",
+    "ROAST_CHECK_LONG": "{{label}} {{time}} prüfen.",
     "ROAST_CHECK_ORDER": "Reihenfolge der Zeiten prüfen.",
     "ROAST_DEVELOPMENT": "Entwicklung",
     "ROAST_LAST": "Letzte Röstung übernehmen",
@@ -4324,7 +4324,6 @@
     "ROAST_WEIGHT_IS_BEAN": "auch Gewicht der Bohne",
     "ROAST_BECOMES": "Wird zur Röstbohne",
     "ROAST_BECOMES_DESCRIPTION": "Das wird beim Speichern in die neue Bohne kopiert. Das Feld Röster bleibt leer; die Bohne zeigt, dass du sie selbst geröstet hast.",
-    "ROAST_COPY_COST_SHARE": "anteilig vom Rohkaffee, in der Bohne änderbar",
     "ROAST_COPY_NOTE_STAYS": "Die Notiz des Rohkaffees bleibt beim Rohkaffee.",
     "ROAST_COPY_DEGREE": "{{value}} von 5",
     "ROAST_RECORDED": "Röstbohne angelegt",
@@ -4357,5 +4356,8 @@
     "ROAST_SAVED_PARTS_TWO": "Röstung gespeichert für alle {{count}} Teile",
     "ROAST_SAVED_PARTS_FEW": "Röstung gespeichert für alle {{count}} Teile",
     "ROAST_SAVED_PARTS_MANY": "Röstung gespeichert für alle {{count}} Teile",
-    "ROAST_SAVED_PARTS_OTHER": "Röstung gespeichert für alle {{count}} Teile"
+    "ROAST_SAVED_PARTS_OTHER": "Röstung gespeichert für alle {{count}} Teile",
+    "ROAST_LAST_FIRST_CRACK": "First Crack {{values}}",
+    "ROAST_SOURCE_GONE": "Den Rohkaffee oder die Bohne gibt es nicht mehr; nichts wurde gespeichert.",
+    "ROAST_TIME_SAID": "in Minuten und Sekunden"
 }

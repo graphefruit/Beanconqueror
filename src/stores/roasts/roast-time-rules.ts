@@ -1,3 +1,5 @@
+import { clockText } from '../core/clock-text';
+
 /** Roast times as they are typed, shown and checked, as pure functions. */
 
 /** The three times of a roast, as the stored fields name them. */
@@ -38,8 +40,9 @@ export function typedRoastTime(
 export function parseRoastTime(text: string): number | null {
   const trimmed = text.trim();
   if (trimmed.includes(':')) {
-    const [minutes, seconds] = trimmed.split(':');
-    return (Number(minutes) || 0) * 60 + (Number(seconds) || 0);
+    // Two colons, as pasted from a roast log, are h:mm:ss.
+    const parts = trimmed.split(':').map((part) => Number(part) || 0);
+    return parts.reduce((sum, part) => sum * 60 + part, 0);
   }
   const digits = trimmed.replace(/\D/g, '');
   if (!digits) {
@@ -52,11 +55,7 @@ export function parseRoastTime(text: string): number | null {
 
 /** Seconds as m:ss; '' for none, as the stored 0 means none. */
 export function roastTimeText(seconds: number | null | undefined): string {
-  if (!seconds || seconds < 0) {
-    return '';
-  }
-  const whole = Math.round(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  return seconds && seconds > 0 ? clockText(seconds) : '';
 }
 
 /** Seconds over 59 after the colon, which the field keeps to be checked. */

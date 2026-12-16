@@ -14,6 +14,7 @@ import {
   greenBeanNames,
   greenBeanSegment,
   menuEntries,
+  roastMask,
   startWithGreenBeans,
   storedGreenBean,
   storedGreenBeans,
@@ -174,8 +175,10 @@ test('"Roast" records a roast in the roast mask and adds the roasted bean', asyn
   )!;
 
   await greenBeanAction(page, GREEN_BEANS.brazil, 'Roast');
-  const mask = page.getByRole('dialog', { name: 'Roast', exact: true });
-  await expect(mask).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Roast', exact: true }),
+  ).toBeVisible();
+  const mask = roastMask(page);
   await expect(mask).toContainText(`${GREEN_BEANS.brazil} · green coffee`);
   await mask.getByRole('textbox', { name: /^Green bean weight/ }).fill('120');
   // The app sets the colon of a time while it is typed.
