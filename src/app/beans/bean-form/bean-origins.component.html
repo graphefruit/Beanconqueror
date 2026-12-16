@@ -1,5 +1,5 @@
 @if (withMix()) {
-  <app-field-row label="BEAN_DATA_MIX">
+  <app-field-row [id]="uid + '-mix'" label="BEAN_DATA_MIX">
     <app-segment
       label="BEAN_DATA_MIX"
       [options]="mixOptions"
@@ -50,6 +50,7 @@
         <app-cell-grid>
           @if (origin.share; as share) {
             <app-cell
+              [id]="origin.id + '-percentage'"
               [label]="share.label"
               kind="decimal"
               unit="%"
@@ -60,6 +61,7 @@
           }
           @for (cell of origin.grid; track cell.key) {
             <app-cell
+              [id]="origin.id + '-' + cell.key"
               [label]="cell.label"
               [kind]="cell.kind"
               [unit]="cell.unit"
@@ -119,6 +121,7 @@
   <app-cell-grid>
     @for (cell of origin.cells; track cell.key) {
       <app-cell
+        [id]="uid + '-' + origin.index + '-' + cell.key"
         [label]="cell.label"
         [kind]="cell.kind"
         [unit]="cell.unit"

@@ -94,6 +94,7 @@ import { AppClock } from '../../../stores/core/app-clock';
 import { changedFields } from '../../../stores/core/changed-fields';
 import { countValues } from '../../../stores/core/count-values';
 import { positiveDecimal } from '../../../stores/core/number-text';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { Translate } from '../../../stores/core/translate';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -421,7 +422,14 @@ export class BeanFormComponent {
   protected readonly recognisedOrigin = this.recognisedSet;
   protected readonly recognisedText = computed(() => {
     const count = this.recognisedSet().size;
-    return count > 0 ? this.t('BEAN_PAGE_RECOGNISED_FIELDS', { count }) : '';
+    return count > 0
+      ? this.t(
+          pluralKey('BEAN_PAGE_RECOGNISED_FIELDS', count, this.language()),
+          {
+            count,
+          },
+        )
+      : '';
   });
   protected readonly recognisedKeys = computed(() =>
     Object.fromEntries([...this.recognisedSet()].map((key) => [key, true])),

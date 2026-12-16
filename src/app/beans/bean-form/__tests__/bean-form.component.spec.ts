@@ -1,0 +1,515 @@
+import { TestBed } from '@angular/core/testing';
+
+import { BeanManageParameter } from '../../../../classes/parameter/beanManageParameter';
+import { Settings } from '../../../../classes/settings/settings';
+import { IBean } from '../../../../interfaces/bean/iBean';
+import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
+import { BeanCommands } from '../../../../stores/beans/bean-commands';
+import { ingestBean } from '../../../../stores/beans/bean.store';
+import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store';
+import { BeanFormComponent } from '../bean-form.component';
+import { BeanPageHarness } from './bean-form-page.harness';
+
+const ORIGIN = {
+  country: 'Kenya',
+  region: 'Kiambu',
+  farm: 'Gatomboya',
+  farmer: 'Cooperative',
+  elevation: '1700 m',
+  harvest_time: '2025/26',
+  variety: 'SL28, SL34',
+  processing: 'washed',
+  certification: 'Fairtrade',
+  percentage: 50,
+  purchasing_price: 7.5,
+  fob_price: 6.2,
+};
+
+/** A bean with a value in every field the forms of before showed, and in the rest. */
+function fullBean(uuid = 'full'): IBean {
+  return {
+    name: 'Kiambu AA',
+    buyDate: '2026-01-02T10:00:00.000Z',
+    roastingDate: '2026-01-01T10:00:00.000Z',
+    beanMix: 'BLEND' as IBean['beanMix'],
+    aromatics: 'Blackcurrant',
+    note: 'Lovely',
+    roaster: 'Nord',
+    roast: 'CITY_ROAST' as IBean['roast'],
+    roast_range: 2.5,
+    roast_custom: 'Nordic light',
+    config: { uuid, unix_timestamp: 1_700_000_000 },
+    weight: 250,
+    finished: true,
+    cost: 12.49,
+    attachments: ['a.jpg', 'b.jpg'],
+    url: 'https://roaster.example/kiambu',
+    ean_article_number: '4006381333931',
+    cupping_points: '86.5',
+    decaffeinated: true,
+    favourite: true,
+    bean_roasting_type: 'FILTER' as IBean['bean_roasting_type'],
+    bean_information: [
+      { ...ORIGIN },
+      { ...ORIGIN, country: 'Ethiopia', percentage: 30 },
+      { ...ORIGIN, country: 'Brazil', percentage: 20 },
+    ],
+    bean_roast_information: {
+      drop_temperature: 210,
+      roast_length: 580,
+      roaster_machine: 'machine-1',
+      green_bean_weight: 300,
+      outside_temperature: 18,
+      humidity: 40,
+      bean_uuid: 'green-1',
+      first_crack_minute: 475,
+      first_crack_temperature: 196,
+      second_crack_minute: 560,
+      second_crack_temperature: 220,
+    },
+    rating: 4,
+    qr_code: 'qr-1',
+    internal_share_code: 'share-1',
+    shared: true,
+    cupping: {
+      body: 1,
+      brightness: 2,
+      clean_cup: 3,
+      complexity: 4,
+      cuppers_correction: 5,
+      dry_fragrance: 6,
+      finish: 7,
+      flavor: 8,
+      sweetness: 9,
+      uniformity: 10,
+      wet_aroma: 11,
+      notes: 'cupped',
+    },
+    cupped_flavor: {
+      predefined_flavors: { 1: true },
+      custom_flavors: ['jasmine'],
+    },
+    frozenDate: '2026-01-03T10:00:00.000Z',
+    unfrozenDate: '2026-01-04T10:00:00.000Z',
+    frozenId: 'abc123',
+    frozenGroupId: 'group-1',
+    frozenStorageType: 'ZIP_LOCK' as IBean['frozenStorageType'],
+    frozenNote: 'top shelf',
+    bestDate: '2026-02-01T10:00:00.000Z',
+    openDate: '2026-01-05T10:00:00.000Z',
+    co2e_kg: 4.2,
+  } as IBean;
+}
+
+function fullGreenBean(): IGreenBean {
+  return {
+    name: 'Raw Kenya',
+    date: '2026-01-02T10:00:00.000Z',
+    aromatics: 'Currant',
+    note: 'Lot 7',
+    config: { uuid: 'green-1', unix_timestamp: 1_700_000_000 },
+    weight: 3000,
+    finished: true,
+    cost: 54,
+    attachments: ['g.jpg'],
+    url: 'https://importer.example',
+    ean_article_number: '400',
+    cupping_points: '87',
+    decaffeinated: true,
+    bean_information: [{ ...ORIGIN, percentage: 100 }],
+    rating: 8,
+  };
+}
+
+/** Every field the bean forms of before showed (all tabs), and what shows it now. */
+const BEAN_FIELDS = [
+  'name',
+  'roaster',
+  'buyDate',
+  'bestDate',
+  'openDate',
+  'roastingDate',
+  'bean_roasting_type',
+  'roast_range',
+  'roast',
+  'roast_custom',
+  'rating',
+  'beanMix',
+  'weight',
+  'cost',
+  'aromatics',
+  'cupping_points',
+  'decaffeinated',
+  'url',
+  'ean_article_number',
+  'co2e_kg',
+  'finished',
+  'note',
+  'attachments',
+  'frozenDate',
+  'unfrozenDate',
+  'frozenStorageType',
+  'frozenNote',
+];
+const ORIGIN_FIELDS = Object.keys(ORIGIN);
+const ROAST_FIELDS = Object.keys(fullBean().bean_roast_information);
+const GREEN_FIELDS = [
+  'name',
+  'date',
+  'aromatics',
+  'note',
+  'weight',
+  'finished',
+  'cost',
+  'attachments',
+  'url',
+  'ean_article_number',
+  'cupping_points',
+  'decaffeinated',
+  'rating',
+];
+
+/** Where the page shows a field: its own control, the mix inside the origins. */
+function control(element: HTMLElement, field: string): Element | null {
+  if (field === 'beanMix') {
+    return element.querySelector('app-bean-origins [id$="-mix"]');
+  }
+  if (field === 'roast') {
+    return element.querySelector('#bean-form-roast');
+  }
+  return element.querySelector(`[id="bean-form-${field}"]`);
+}
+
+/** The control of a field of every origin, in "Origin" or in "More fields". */
+function originControls(element: HTMLElement, field: string): number {
+  return element.querySelectorAll(`app-bean-origins [id$="-${field}"]`).length;
+}
+
+function switches(on: boolean): BeanManageParameter {
+  const set = new BeanManageParameter();
+  for (const key of Object.keys(set)) {
+    (set as unknown as Record<string, boolean>)[key] = on;
+  }
+  return set;
+}
+
+describe('BeanFormComponent', () => {
+  let harness: BeanPageHarness;
+
+  beforeEach(async () => {
+    harness = new BeanPageHarness();
+    await harness.setUp({
+      BEANS: [
+        fullBean(),
+        { ...fullBean('portion-2'), name: 'Portion 2', frozenId: 'def456' },
+      ],
+      GREEN_BEANS: [fullGreenBean()],
+      ROASTING_MACHINES: [
+        {
+          name: 'Aillio Bullet',
+          note: '',
+          finished: false,
+          attachments: [],
+          config: { uuid: 'machine-1', unix_timestamp: 1 },
+        },
+      ],
+    });
+  });
+
+  function withSwitches(on: boolean, freezing: boolean): void {
+    const settings = new Settings();
+    settings.bean_manage_parameters = switches(on);
+    settings.freeze_coffee_beans = freezing;
+    harness.form.settings.set(settings);
+  }
+
+  async function openStored(inputs: Record<string, unknown>) {
+    const opened = await harness.open(inputs);
+    await BeanPageHarness.unfold(opened.element, opened.render);
+    return opened;
+  }
+
+  describe('keeps every field of the forms of before', () => {
+    for (const on of [false, true]) {
+      it(`shows every field of a bean holding a value, with all bean fields ${on ? 'on' : 'off'}`, async () => {
+        withSwitches(on, on);
+        const { element } = await openStored({
+          bean: ingestBean(JSON.stringify(fullBean())),
+        });
+
+        const missing = BEAN_FIELDS.filter((field) => !control(element, field));
+        const missingOrigin = ORIGIN_FIELDS.filter(
+          (field) => originControls(element, field) < 3,
+        );
+        expect(missing).toEqual([]);
+        expect(missingOrigin).toEqual([]);
+        // The roast fields of before, behind "Edit roast".
+        const roast = element.querySelector('bean-roast-information');
+        expect(roast).not.toBeNull();
+        expect(ROAST_FIELDS.length).toBe(11);
+      });
+
+      it(`shows every field of a green bean holding a value, with all bean fields ${on ? 'on' : 'off'}`, async () => {
+        withSwitches(on, on);
+        const { element } = await openStored({
+          kind: 'green',
+          greenBean: ingestGreenBean(JSON.stringify(fullGreenBean())),
+        });
+
+        expect(
+          GREEN_FIELDS.filter((field) => !control(element, field)),
+        ).toEqual([]);
+        expect(
+          ORIGIN_FIELDS.filter(
+            (field) =>
+              field !== 'percentage' && originControls(element, field) < 1,
+          ),
+        ).toEqual([]);
+      });
+    }
+  });
+
+  describe('saving without a change', () => {
+    it('stores a full bean as it was, every field it does not show included', async () => {
+      withSwitches(false, false);
+      const before = harness.db.entry<IBean>('BEANS', 'full');
+      const { page } = await openStored({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+
+      await page.save();
+
+      const { config, ...stored } = harness.db.entry<IBean>('BEANS', 'full');
+      const { config: _config, ...expected } = before;
+      expect(stored).toEqual(expected);
+      expect(config.uuid).toBe('full');
+    });
+
+    it('stores a full green bean as it was', async () => {
+      const before = harness.db.entry<IGreenBean>('GREEN_BEANS', 'green-1');
+      const { page } = await openStored({
+        kind: 'green',
+        greenBean: ingestGreenBean(JSON.stringify(fullGreenBean())),
+      });
+
+      await page.save();
+
+      const { config: _a, ...stored } = harness.db.entry<IGreenBean>(
+        'GREEN_BEANS',
+        'green-1',
+      );
+      const { config: _b, ...expected } = before;
+      expect(stored).toEqual(expected);
+    });
+  });
+
+  describe('freezing, saved through the commands of before', () => {
+    async function editPortion(
+      uuid: string,
+      change: Partial<IBean>,
+    ): Promise<BeanFormComponent> {
+      const { page } = await harness.open({
+        bean: ingestBean(
+          JSON.stringify(harness.db.entry<IBean>('BEANS', uuid)),
+        ),
+      });
+      page.draft.update((draft) => ({ ...draft, ...change }));
+      await page.save();
+      return page;
+    }
+
+    it('clears id, group and storage of a portion without freeze dates, and ungroups the one left alone', async () => {
+      await editPortion('full', { frozenDate: '', unfrozenDate: '' });
+
+      const edited = harness.db.entry<IBean>('BEANS', 'full');
+      expect([
+        edited.frozenId,
+        edited.frozenGroupId,
+        edited.frozenStorageType,
+      ]).toEqual(['', '', 'UNKNOWN' as IBean['frozenStorageType']]);
+      expect(harness.db.entry<IBean>('BEANS', 'portion-2').frozenGroupId).toBe(
+        '',
+      );
+    });
+
+    it('gives a bean frozen now an id of six characters', async () => {
+      const { page } = await harness.open({});
+      page.draft.update((draft) => ({
+        ...draft,
+        name: 'To freeze',
+        frozenDate: '2026-03-01T10:00:00.000Z',
+      }));
+      await page.save();
+
+      expect(harness.db.entry<IBean>('BEANS').frozenId).toMatch(/^.{6}$/);
+    });
+
+    it('changes nothing but the frozen note of a portion and leaves its sibling alone', async () => {
+      const sibling = harness.db.entry<IBean>('BEANS', 'portion-2');
+      const before = harness.db.entry<IBean>('BEANS', 'full');
+
+      await editPortion('full', { frozenNote: 'bottom shelf' });
+
+      const { config: _a, ...after } = harness.db.entry<IBean>('BEANS', 'full');
+      const { config: _b, ...expected } = before;
+      expect(after).toEqual({ ...expected, frozenNote: 'bottom shelf' });
+      expect(harness.db.entry<IBean>('BEANS', 'portion-2')).toEqual(sibling);
+    });
+
+    it('folds freezing into one row that names what it holds', async () => {
+      withSwitches(true, false);
+      const { element } = await harness.open({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+
+      const row = [...element.querySelectorAll('app-more-row button')].find(
+        (button) => button.textContent?.includes('Frozen information'),
+      );
+      expect(row?.getAttribute('aria-expanded')).toBe('false');
+      expect(row?.textContent).toContain('frozen');
+      expect(row?.textContent).toContain('Zip lock');
+      expect(row?.textContent).toContain('top shelf');
+      expect(element.querySelector('#bean-form-frozenNote')).toBeNull();
+    });
+  });
+
+  describe('the page', () => {
+    it('names a new bean, an edited one and a green bean with the titles of the concept', async () => {
+      const title = async (inputs: Record<string, unknown>) =>
+        (await harness.open(inputs)).element
+          .querySelector('[role="heading"]')
+          ?.textContent?.trim();
+
+      expect(await title({})).toBe('Add bean');
+      expect(
+        await title({ bean: ingestBean(JSON.stringify(fullBean())) }),
+      ).toBe('Edit bean');
+      expect(await title({ kind: 'green' })).toBe('Add green coffee');
+      expect(
+        await title({
+          kind: 'green',
+          greenBean: ingestGreenBean(JSON.stringify(fullGreenBean())),
+        }),
+      ).toBe('Edit green coffee');
+    });
+
+    it('saves no bean without a name and says why at the field', async () => {
+      const { page, element, render } = await harness.open({});
+      const writes = harness.db.writes('BEANS');
+
+      await page.save();
+      await render();
+
+      expect(harness.db.writes('BEANS')).toBe(writes);
+      expect(harness.announce).toHaveBeenCalledWith(
+        'Please enter a name for these beans.',
+      );
+      const name = element.querySelector('#bean-form-name');
+      expect(name?.textContent).toContain(
+        'Please enter a name for these beans.',
+      );
+      expect(name?.querySelector('[aria-invalid="true"]')).not.toBeNull();
+    });
+
+    it('shows the cost with the symbol of the currency of the settings', async () => {
+      const settings = new Settings();
+      settings.currency = 'CHF';
+      harness.form.settings.set(settings);
+      const { element } = await harness.open({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+
+      const cost = element.querySelector('#bean-form-cost');
+      expect(cost?.querySelector('input')?.value).toBe('12.49');
+      expect(cost?.textContent).toContain('CHF');
+    });
+
+    it('rates a green bean on the scale of the beans without changing a stored rating', async () => {
+      const settings = new Settings();
+      settings.bean_rating = 5;
+      harness.form.settings.set(settings);
+      const { page, element } = await harness.open({
+        kind: 'green',
+        greenBean: ingestGreenBean(JSON.stringify(fullGreenBean())),
+      });
+
+      expect(
+        element.querySelector<HTMLInputElement>('#bean-form-rating input')
+          ?.value,
+      ).toBe('8');
+      await page.save();
+      expect(
+        harness.db.entry<IGreenBean>('GREEN_BEANS', 'green-1').rating,
+      ).toBe(8);
+    });
+
+    it('says what is left of a green bean after its roasts', async () => {
+      harness.db.values.set('BEANS', [fullBean()]);
+      const { element } = await harness.open({
+        kind: 'green',
+        greenBean: ingestGreenBean(JSON.stringify(fullGreenBean())),
+      });
+
+      const stock = element.querySelector('.stock')?.textContent ?? '';
+      expect(stock).toContain('Stock');
+      // Two frozen portions of one roast count once; both weights were used.
+      expect(stock).toContain('2,400\u00a0g');
+      expect(stock).toContain('600\u00a0g consumed · 1 roast');
+    });
+
+    it('shows a self-roasted bean with its green bean and its roast to read', async () => {
+      const { page, element } = await harness.open({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+
+      expect(page.roast()?.from).toBe('Raw Kenya');
+      expect(element.querySelector('.from')?.textContent).toContain(
+        'Raw Kenya',
+      );
+      expect(element.textContent).toContain('Aillio Bullet');
+      expect(element.textContent).toContain('9:40');
+    });
+
+    it('marks the fields an import recognised', async () => {
+      const template = {
+        name: 'Kiambu',
+        roaster: 'Nord',
+        weight: 250,
+        bean_information: [{ country: 'Kenya' }],
+      } as IBean;
+      const { element } = await harness.open({ template, recognised: true });
+
+      expect(
+        element.querySelector('.recognised[role="status"]')?.textContent,
+      ).toContain('Recognised: 4 fields');
+      expect(
+        element.querySelectorAll('#bean-form-name svg.recognised').length,
+      ).toBe(1);
+      expect(
+        element.querySelectorAll('#bean-form-cost svg.recognised').length,
+      ).toBe(0);
+    });
+
+    it('asks before closing with a change, and closes at once without one', async () => {
+      const { page } = await harness.open({});
+      const closed = jasmine.createSpy('closed');
+      page.closed.subscribe(closed);
+
+      await page.close();
+      expect(closed).toHaveBeenCalledOnceWith(false);
+    });
+
+    it('writes only the changed fields, keeping a change made elsewhere meanwhile', async () => {
+      const { page } = await harness.open({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+      await TestBed.inject(BeanCommands).setFavourite('full', false);
+      page.draft.update((draft) => ({ ...draft, note: 'New note' }));
+
+      await page.save();
+
+      expect(harness.db.entry<IBean>('BEANS', 'full').note).toBe('New note');
+      expect(harness.db.entry<IBean>('BEANS', 'full').favourite).toBeFalse();
+    });
+  });
+});

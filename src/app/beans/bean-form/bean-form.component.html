@@ -165,6 +165,7 @@
       }
       @case ('mix') {
         <app-bean-origins
+          id="bean-form-beanMix"
           part="mix"
           [origins]="draft().bean_information ?? []"
           [mix]="draft().beanMix"
@@ -193,7 +194,7 @@
 <ng-template #fieldRow let-key>
   @switch (key) {
     @case ('bean_roasting_type') {
-      <app-field-row label="BEAN_DATA_ROASTING_TYPE">
+      <app-field-row id="bean-form-bean_roasting_type" label="BEAN_DATA_ROASTING_TYPE">
         <app-segment
           label="BEAN_DATA_ROASTING_TYPE"
           [options]="roastingTypes"
@@ -204,7 +205,7 @@
       </app-field-row>
     }
     @case ('roast_range') {
-      <app-roast-swatches class="row" label="BEAN_DATA_ROAST_NAME" [value]="draft().roast_range ?? 0" (valueChange)="set('roast_range', $event)" />
+      <app-roast-swatches id="bean-form-roast_range" class="row" label="BEAN_DATA_ROAST_NAME" [value]="draft().roast_range ?? 0" (valueChange)="set('roast_range', $event)" />
     }
     @case ('roast') {
       <app-choice-row
@@ -225,17 +226,17 @@
       />
     }
     @case ('decaffeinated') {
-      <ion-toggle class="row toggle" justify="space-between" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
+      <ion-toggle id="bean-form-decaffeinated" class="row toggle" justify="space-between" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
         'BEAN_DATA_DECAFFEINATED' | translate
       }}</ion-toggle>
     }
     @case ('finished') {
-      <ion-toggle class="row toggle" justify="space-between" [checked]="!!draft().finished" (ionChange)="set('finished', $event.detail.checked)">{{
+      <ion-toggle id="bean-form-finished" class="row toggle" justify="space-between" [checked]="!!draft().finished" (ionChange)="set('finished', $event.detail.checked)">{{
         'FINISHED' | translate
       }}</ion-toggle>
     }
     @case ('rating') {
-      <app-field-row #ratingRow label="BREW_DATA_RATING">
+      <app-field-row #ratingRow id="bean-form-rating" label="BREW_DATA_RATING">
         <app-stepper
           [label]="'BREW_DATA_RATING' | translate"
           [controlId]="ratingRow.labelId + '-value'"
@@ -249,10 +250,11 @@
       </app-field-row>
     }
     @case ('attachments') {
-      <photo-add class="row" [(data)]="photos" />
+      <photo-add id="bean-form-attachments" class="row" [(data)]="photos" />
     }
     @default {
       <app-bean-date-row
+        [id]="'bean-form-' + key"
         [label]="cells()[key]?.label ?? key"
         [value]="dates()[key]"
         [format]="dateFormat()"
