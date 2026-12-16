@@ -927,6 +927,9 @@ describe('DeleteCommands', () => {
       untouched: ['doomed', 'kept', undefined, 'doomed'],
       changed: ['', 'kept', undefined, ''],
     };
+    // A bean reads a roast information stored as null as an empty one.
+    const asRead = (machines: (string | undefined)[]) =>
+      machines.map((machine) => machine ?? '');
     const storedMachines = () =>
       machinesOf(database.values.get('BEANS') as Stored[]);
 
@@ -948,7 +951,7 @@ describe('DeleteCommands', () => {
       );
       expect(
         machinesOf((storages.BEANS as UIBeanStorage).getAllEntries()),
-      ).toEqual(beansIn.changed);
+      ).toEqual(asRead(beansIn.changed));
       // The beans and their brews stay; only the changed beans count up.
       expect(database.uuids('BEANS')).toEqual(uuidsOf(seed().BEANS));
       expect(database.uuids('BREWS')).toEqual(['brew']);
@@ -1077,7 +1080,7 @@ describe('DeleteCommands', () => {
       expect(machinesOf(storages.BEANS.getRawEntries())).toEqual(
         beansIn.untouched,
       );
-      expect(machinesOf(shown)).toEqual(beansIn.untouched);
+      expect(machinesOf(shown)).toEqual(asRead(beansIn.untouched));
       expect(inMemory('ROASTING_MACHINES')).toEqual(['kept', 'doomed']);
       expect(database.values.has('DELETION_JOURNAL')).toBeFalse();
     });

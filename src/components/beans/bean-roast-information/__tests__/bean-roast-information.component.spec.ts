@@ -267,15 +267,14 @@ describe('BeanRoastInformationComponent', () => {
         ingestBean(JSON.stringify(legacyRoastedBeanEntry('green-bean'))),
       );
 
-    it('shows the values as stored and leaves them so until they are changed', async () => {
+    it('shows the values as the bean reads them and leaves them so until they are changed', async () => {
       await open(legacy());
       const before = JSON.stringify(bean);
 
-      expect(component.form.controls.green_bean_weight.value).toBe(
-        '300' as unknown as number,
-      );
-      expect(component.form.controls.humidity.value).toBeNull();
-      expect(component.form.controls.roaster_machine.value).toBeNull();
+      // Read as numbers and text once, when the bean is read.
+      expect(component.form.controls.green_bean_weight.value).toBe(300);
+      expect(component.form.controls.humidity.value).toBe(0);
+      expect(component.form.controls.roaster_machine.value).toBe('');
       expect(component.form.controls.roast_length.value).toBe(0);
       // Fixed to a number only when the bean is saved.
       expect(component.weight.value).toBe('250' as unknown as number);
@@ -285,7 +284,7 @@ describe('BeanRoastInformationComponent', () => {
       expect(JSON.stringify(bean)).toBe(before);
     });
 
-    it('writes the changed weights into the bean and keeps the other values as stored', async () => {
+    it('writes the changed weights into the bean and keeps the other values as read', async () => {
       await open(legacy());
 
       component.form.controls.green_bean_weight.setValue(320);
@@ -294,10 +293,8 @@ describe('BeanRoastInformationComponent', () => {
 
       expect(bean.bean_roast_information.green_bean_weight).toBe(320);
       expect(bean.weight).toBe(260);
-      expect(bean.bean_roast_information.first_crack_temperature).toBe(
-        '196' as unknown as number,
-      );
-      expect(bean.bean_roast_information.humidity).toBeNull();
+      expect(bean.bean_roast_information.first_crack_temperature).toBe(196);
+      expect(bean.bean_roast_information.humidity).toBe(0);
       expect(field('ROASTING_SECTION.BEAN.WEIGHT_LOSS').value).toBe(
         '18.75% (60.0g)',
       );

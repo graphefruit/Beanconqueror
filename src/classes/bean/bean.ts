@@ -12,6 +12,7 @@ import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { emptyOrigin } from '../../stores/beans/bean-origin-rules';
 import { roastShownAs } from '../../stores/beans/bean-rules';
+import { storedRoast } from '../../stores/roasts/stored-roast';
 import { Config } from '../objectConfig/objectConfig';
 import { storedFields } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
@@ -194,12 +195,12 @@ export class Bean implements IBean {
       );
     }
 
-    // Newer version, this information may not exist
-    if (beanObj.bean_roast_information) {
+    // Older versions stored no roast information, or null.
+    if (Object.hasOwn(beanObj, 'bean_roast_information')) {
       this.bean_roast_information = new BeanRoastInformation();
       Object.assign(
         this.bean_roast_information,
-        beanObj.bean_roast_information,
+        storedRoast(beanObj.bean_roast_information),
       );
     }
   }

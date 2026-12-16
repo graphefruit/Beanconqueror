@@ -105,11 +105,11 @@ describe('What the green bean forms store', () => {
 
     expect(stored()).toEqual({
       ...NEW_GREEN_BEAN,
-      weight: '1000',
+      // Read as numbers once, when the green bean is read.
+      weight: 1000,
       cupping_points: '86',
       ean_article_number: '4006381333931',
-      // Unlike a bean, a green bean keeps null in number fields and origins.
-      cost: null,
+      // Unlike a bean, a green bean keeps null in its origins.
       bean_information: [
         { country: 'Kenya', variety: null, percentage: '100' },
       ],
@@ -125,8 +125,7 @@ describe('What the green bean forms store', () => {
       weight: 900,
       cupping_points: '86',
       ean_article_number: '4006381333931',
-      // Unlike a bean, a green bean keeps null in number fields and origins.
-      cost: null,
+      // The cost stored as null is read as 0; the origins keep null.
       bean_information: [
         { country: 'Kenya', variety: null, percentage: '100' },
       ],

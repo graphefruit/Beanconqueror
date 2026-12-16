@@ -338,7 +338,7 @@ describe('What the bean forms store', () => {
       );
     });
 
-    it('keeps the roast information of a roasted bean of older data as stored, filling in what is missing', async () => {
+    it('stores the roast information of a roasted bean of older data as numbers and text, filling in what is missing', async () => {
       const form = await edit(legacyRoastedBeanEntry('green-bean-0'));
 
       expect(form.showRoast()).toBeTrue();
@@ -346,10 +346,9 @@ describe('What the bean forms store', () => {
       expect(stored('roasted').bean_roast_information).toEqual({
         ...NEW_BEAN.bean_roast_information,
         bean_uuid: 'green-bean-0',
-        green_bean_weight: '300',
-        first_crack_temperature: '196',
-        humidity: null,
-        roaster_machine: null,
+        // Read so once by the bean, as text added up to "0300100".
+        green_bean_weight: 300,
+        first_crack_temperature: 196,
       });
       expect(stored('roasted').weight).toBe(250);
     });

@@ -1,5 +1,6 @@
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
+import { numberField } from '../../stores/core/stored-entry-fields';
 import { Config } from '../objectConfig/objectConfig';
 import { storedFields } from '../storedFields';
 
@@ -41,5 +42,14 @@ export class GreenBean implements IGreenBean {
   }
   public initializeByObject(beanObj: IGreenBean): void {
     Object.assign(this, storedFields(this, beanObj));
+    // Older versions stored the weight as text and the cost as null.
+    for (const field of ['weight', 'cost'] as const) {
+      if (beanObj && Object.hasOwn(beanObj, field)) {
+        this[field] = numberField(
+          beanObj as object as Record<string, unknown>,
+          field,
+        );
+      }
+    }
   }
 }
