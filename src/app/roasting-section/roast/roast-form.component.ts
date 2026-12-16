@@ -2,30 +2,128 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
 } from '@angular/core';
 
 import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonToolbar,
   ModalController,
+  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import {
+  chevronForwardOutline,
+  closeOutline,
+  flameOutline,
+  timeOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import moment from 'moment';
 
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { storedOrReported } from '../../../classes/storedOrReported';
+import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
+import { CellComponent } from '../../../components/ui/cell/cell.component';
+import {
+  ChoiceOption,
+  ChoiceSheetComponent,
+  openChosen,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
+import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
+import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
+import { SegmentComponent } from '../../../components/ui/segment/segment.component';
+import { openSheet } from '../../../components/ui/sheet/open-sheet';
+import BEAN_TRACKING from '../../../data/tracking/beanTracking';
+import { ROASTS_ENUM } from '../../../enums/beans/roasts';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
+import {
+  pickedDateValue,
+  VALUE_PICKER_PORT,
+} from '../../../services/ports/value-picker-port';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIToast } from '../../../services/uiToast';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { AppClock } from '../../../stores/core/app-clock';
+import { currencySymbol } from '../../../stores/core/currency';
+import {
+  numberText,
+  positiveDecimal,
+  typedNumberText,
+} from '../../../stores/core/number-text';
+import { pluralKey } from '../../../stores/core/plural-key';
+import { DeviceState } from '../../../stores/devices/device-state';
+import { roastUse } from '../../../stores/green-beans/green-bean-rules';
+import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
+import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
+import { RoastCommands } from '../../../stores/roasts/roast-commands';
+import {
+  copiedCount,
+  copyList,
+  development,
+  fillFromLast,
+  frozenPart,
+  greenFree,
+  lastRoast,
+  lastRoastTexts,
+  newRoastDraft,
+  RoastBefore,
+  RoastDraft,
+  roastDraftOf,
+  roastedBean,
+  roastEditOf,
+  weightLoss,
+} from '../../../stores/roasts/roast-rules';
+import {
+  leftRoastTime,
+  parseRoastTime,
+  roastTimeChecks,
+  RoastTimeField,
+  roastTimeText,
+  typedRoastTime,
+} from '../../../stores/roasts/roast-time-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { injectEquipmentForm } from '../../equipment/equipment-form';
+import { RoastingMachineModalSelectComponent } from '../roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
+import { RoastCopySheetComponent } from './roast-copy-sheet.component';
+
+type DraftText = Exclude<keyof RoastDraft, 'roast_range'>;
+type Weighed = 'green_bean_weight' | 'weight';
+
+const CATEGORIES: readonly ChoiceOption<string>[] = [
+  { value: 'FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
+  { value: 'ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
+  { value: 'OMNI', label: 'BEAN_ROASTING_TYPE_OMNI' },
+];
+
+/** "Unknown" first and "Custom" last, as the app has always listed them. */
+const ROAST_TYPES: readonly ChoiceOption<string>[] = Object.keys(
+  ROASTS_ENUM,
+).map((key) => ({ value: key, label: `ROAST_TYPE_${key}` }));
+
+const NBSP = ' ';
 
 /**
- * The roast mask: records a roast of a green bean, which saving turns into
- * a roasted bean, or edits the roast data of a roasted bean.
+ * The roast mask in the order of a roast: set up, measure, result. To
+ * record, it starts from a green bean and saving creates the roasted bean
+ * with what the copy list names. To edit, it shows only the roast data of a
+ * roasted bean; machine, times and temperatures apply to all portions frozen
+ * from the same roast. Nothing is written before "Save", which writes once;
+ * closing with changes asks first.
  */
 @Component({
   selector: 'app-roast-form',
@@ -33,40 +131,40 @@ import { SaveLineComponent } from '../../../components/ui/save-line/save-line.co
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    SaveLineComponent,
+    CellComponent,
+    CellGridComponent,
+    FieldRowComponent,
+    MoreRowComponent,
+    RoastSwatchesComponent,
+    SegmentComponent,
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonToolbar,
   ],
-  template: `
-    <ion-header>
-      <ion-toolbar class="bq-head">
-        <ion-buttons slot="start">
-          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <div class="bq-form-title">
-          <span role="heading" aria-level="1">{{ title() | translate }}</span>
-        </div>
-      </ion-toolbar>
-    </ion-header>
-    <ion-content />
-    <ion-footer class="ion-no-border">
-      <app-save-line />
-    </ion-footer>
-  `,
+  styleUrl: './roast-form.component.scss',
+  templateUrl: './roast-form.component.html',
 })
 export class RoastFormComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly modalController = inject(ModalController);
+  private readonly platform = inject(Platform);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly beans = inject(BeanStore);
+  private readonly greenBeans = inject(GreenBeanStore);
+  private readonly machines = inject(RoastingMachineStore);
+  private readonly settings = inject(SettingsStore);
+  private readonly clock = inject(AppClock);
+  private readonly deviceState = inject(DeviceState);
+  private readonly commands = inject(RoastCommands);
+  private readonly valuePicker = inject(VALUE_PICKER_PORT);
+  private readonly uiToast = inject(UIToast);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly language = appLanguage();
+  private readonly text = appText();
 
   public static readonly COMPONENT_ID = 'roast-form';
 
@@ -74,16 +172,497 @@ export class RoastFormComponent {
   public readonly greenBeanUuid = input('');
   /** The roasted bean whose roast is edited. */
   public readonly beanUuid = input('');
+  /** The mask is done, `true` when it saved. */
+  public readonly closed = output<boolean>();
 
-  protected readonly title = computed(() =>
-    this.beanUuid() ? 'ROAST_FORM_EDIT' : 'ROAST_FORM_RECORD',
+  protected readonly categories = CATEGORIES;
+  protected readonly editing = computed(() => this.beanUuid() !== '');
+  protected readonly bean = computed(() =>
+    this.beanUuid() ? this.beans.byUuid().get(this.beanUuid()) : undefined,
+  );
+  protected readonly greenBean = computed(() => {
+    const uuid =
+      this.greenBeanUuid() ||
+      this.bean()?.bean_roast_information?.bean_uuid ||
+      '';
+    return this.greenBeans
+      .entries()
+      .find((greenBean) => greenBean.config.uuid === uuid);
+  });
+  private readonly last = computed(() =>
+    this.editing() ? undefined : lastRoast(this.beans.entries()),
+  );
+  private readonly lastTexts = computed(() =>
+    lastRoastTexts(this.last()?.bean_roast_information, this.language()),
   );
 
+  /** The draft as the stored data first gives it, once it is read. */
+  private readonly start = computed(() => {
+    if (!this.beans.isRead() || !this.greenBeans.isRead()) {
+      return null;
+    }
+    return untracked(() => {
+      const bean = this.bean();
+      return bean
+        ? roastDraftOf(bean, this.language())
+        : newRoastDraft(
+            new Date(this.clock.now()).toISOString(),
+            this.last()?.bean_roast_information.roaster_machine ?? '',
+          );
+    });
+  });
+  protected readonly draft = linkedSignal(
+    () => this.start() ?? newRoastDraft('', ''),
+  );
+  /** Fields whose colon the app set while typing. */
+  private readonly autoColon = signal<Partial<Record<RoastTimeField, boolean>>>(
+    {},
+  );
+  /** Weights taken from the scale and not typed over since. */
+  private readonly fromScale = signal<Partial<Record<Weighed, boolean>>>({});
+  protected readonly moreShown = signal(false);
+
+  private readonly equipment = injectEquipmentForm({
+    question: 'ROAST_FORM_DISCARD',
+    initial: () => this.start(),
+    current: () => (this.start() ? this.draft() : null),
+    closed: this.closed,
+  });
+  protected readonly saving = this.equipment.saving;
+
+  /** In the browser there is no scale to connect, so the buttons always show. */
+  protected readonly scaleShown = computed(
+    () => !this.platform.is('capacitor') || this.deviceState.scaleConnected(),
+  );
+
+  protected readonly machineName = computed(() => {
+    const uuid = this.draft().roaster_machine;
+    return (
+      this.machines.entries().find((machine) => machine.config.uuid === uuid)
+        ?.name ?? ''
+    );
+  });
+
+  private readonly part = computed(() => {
+    const bean = this.bean();
+    return bean ? frozenPart(this.beans.entries(), bean) : null;
+  });
+  protected readonly parts = computed(() => this.part()?.parts ?? 0);
+
+  private readonly green = computed(() =>
+    positiveDecimal(this.draft().green_bean_weight),
+  );
+  /** The green bean this roast may use, its own stored weight counted as free. */
+  private readonly free = computed(() => {
+    const greenBean = this.greenBean();
+    if (!greenBean) {
+      return null;
+    }
+    const used = roastUse(this.beans.entries(), greenBean.config.uuid).used;
+    const own = this.bean()?.bean_roast_information?.green_bean_weight ?? 0;
+    return greenFree(positiveDecimal(greenBean.weight), used, own);
+  });
+  private readonly rest = computed(() => {
+    const free = this.free();
+    return free === null ? null : free - this.green();
+  });
+
+  protected readonly head = computed(() =>
+    this.bean() ? this.editHead() : this.recordHead(),
+  );
+
+  protected readonly stockWarning = computed(() => {
+    const free = this.free();
+    return free !== null && this.green() > free
+      ? this.text('ROAST_STOCK_OVER', { grams: this.grams(free) })
+      : '';
+  });
+  protected readonly portionLine = computed(() => {
+    const part = this.part();
+    return part
+      ? this.text('ROAST_PORTION_GREEN', {
+          grams: this.grams(this.green()),
+          total: this.grams(part.green),
+        })
+      : '';
+  });
+  protected readonly greenSource = computed(() =>
+    this.fromScale().green_bean_weight ? this.text('ROAST_FROM_SCALE') : '',
+  );
+  protected readonly weightSource = computed(() =>
+    this.fromScale().weight
+      ? this.text('ROAST_FROM_SCALE')
+      : this.editing()
+        ? this.text('ROAST_WEIGHT_IS_BEAN')
+        : '',
+  );
+
+  protected readonly checks = computed(() => {
+    const draft = this.draft();
+    return roastTimeChecks({
+      roast_length: draft.roast_length,
+      first_crack_minute: draft.first_crack_minute,
+      second_crack_minute: draft.second_crack_minute,
+    });
+  });
+  protected readonly developmentText = computed(() => {
+    const draft = this.draft();
+    const shown = development(
+      parseRoastTime(draft.roast_length),
+      parseRoastTime(draft.first_crack_minute),
+    );
+    return shown
+      ? `${roastTimeText(shown.seconds)} · ${shown.percent}${NBSP}%`
+      : '';
+  });
+  protected readonly lossText = computed(() => {
+    const loss = weightLoss(this.green(), positiveDecimal(this.draft().weight));
+    return loss === null
+      ? ''
+      : `${numberText(loss, this.language(), { max: 1 })}${NBSP}%`;
+  });
+  protected readonly overGreen = computed(
+    () =>
+      this.green() > 0 && positiveDecimal(this.draft().weight) > this.green(),
+  );
+
+  protected readonly lastLine = computed(() => {
+    const last = this.lastTexts();
+    if (!last) {
+      return '';
+    }
+    const pair = (time: string, temperature: string) =>
+      [time, temperature && `${temperature}${NBSP}°C`]
+        .filter((text) => text)
+        .join(' · ');
+    const first = pair(last.first_crack_minute, last.first_crack_temperature);
+    return [
+      pair(last.roast_length, last.drop_temperature),
+      first && `First${NBSP}Crack ${first}`,
+    ]
+      .filter((text) => text)
+      .join(' · ');
+  });
+
+  protected readonly dateText = computed(() =>
+    this.date(this.draft().roastingDate),
+  );
+  protected readonly roastTypeLabel = computed(() => {
+    const roast = this.draft().roast;
+    return roast && roast !== 'UNKNOWN' ? `ROAST_TYPE_${roast}` : '';
+  });
+  protected readonly degreeText = computed(() =>
+    this.draft().roast_range
+      ? typedNumberText(this.draft().roast_range, this.language())
+      : '',
+  );
+
+  private readonly newBean = computed(() => {
+    const greenBean = this.greenBean();
+    return greenBean
+      ? roastedBean(greenBean, this.draft(), this.language())
+      : undefined;
+  });
+  protected readonly copyRows = computed(() => {
+    const bean = this.newBean();
+    const language = this.language();
+    const symbol = currencySymbol(this.settings.settings().currency);
+    return bean
+      ? copyList(bean, {
+          date: (date) => this.date(date),
+          grams: (grams) => this.grams(grams),
+          cost: (cost) =>
+            `${numberText(cost, language, { min: 2, max: 2 })}${NBSP}${symbol}`,
+          number: (value) => typedNumberText(value, language),
+        })
+      : [];
+  });
+  protected readonly copyLine = computed(() => {
+    const count = copiedCount(this.copyRows());
+    return this.text(pluralKey('ROAST_BECOMES_LINE', count, this.language()), {
+      name: this.greenBean()?.name ?? '',
+      count,
+    });
+  });
+  protected readonly measureTitle = computed(() =>
+    this.parts()
+      ? this.text(
+          pluralKey('ROAST_FOR_ALL_PARTS', this.parts(), this.language()),
+          { count: this.parts() },
+        )
+      : '',
+  );
+
+  /** One function per time field: the cell shows its text at once as the app sets it. */
+  protected readonly timeFormat: Readonly<
+    Record<RoastTimeField, (typed: string) => string>
+  > = {
+    roast_length: (typed) => this.typedTime('roast_length', typed),
+    first_crack_minute: (typed) => this.typedTime('first_crack_minute', typed),
+    second_crack_minute: (typed) =>
+      this.typedTime('second_crack_minute', typed),
+  };
+
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({
+      chevronForwardOutline,
+      closeOutline,
+      flameOutline,
+      timeOutline,
+    });
+    // With two scales one is connected for weighing beans when none is.
+    inject(ScaleSwitch).forBeans();
   }
 
-  protected async close(): Promise<void> {
-    await this.modalController.dismiss(undefined, 'closed');
+  /** "×", Android back and Escape: asks first when something changed. */
+  public close(): Promise<void> {
+    return this.equipment.guard.confirmDismiss();
+  }
+
+  protected set(field: DraftText, value: string): void {
+    this.draft.update((draft) => ({ ...draft, [field]: value }));
+    if (field === 'green_bean_weight' || field === 'weight') {
+      this.fromScale.update((from) => ({ ...from, [field]: false }));
+    }
+  }
+
+  protected setDegree(degree: number): void {
+    this.draft.update((draft) => ({ ...draft, roast_range: degree }));
+  }
+
+  protected setCategory(category: string | null): void {
+    this.set('bean_roasting_type', category ?? '');
+  }
+
+  private typedTime(field: RoastTimeField, typed: string): string {
+    const time = typedRoastTime(typed, !!this.autoColon()[field]);
+    this.autoColon.update((auto) => ({ ...auto, [field]: time.autoColon }));
+    return time.text;
+  }
+
+  /** Once a time is left it shows as m:ss, "8" as 8:00. */
+  protected leftTime(field: RoastTimeField): void {
+    this.set(field, leftRoastTime(this.draft()[field]));
+    this.autoColon.update((auto) => ({ ...auto, [field]: false }));
+  }
+
+  protected weigh(field: Weighed): void {
+    const grams =
+      Math.round((this.deviceState.scale()?.getWeight() ?? 0) * 10) / 10;
+    this.set(field, grams > 0 ? typedNumberText(grams, this.language()) : '');
+    this.fromScale.update((from) => ({ ...from, [field]: grams > 0 }));
+  }
+
+  protected async chooseMachine(): Promise<void> {
+    const machine = this.draft().roaster_machine;
+    const modal = await this.modalController.create({
+      component: RoastingMachineModalSelectComponent,
+      id: RoastingMachineModalSelectComponent.COMPONENT_ID,
+      componentProps: {
+        multiple: false,
+        selectedValues: machine ? [machine] : [],
+        showFinished: true,
+      },
+    });
+    await modal.present();
+    const { data } = await modal.onWillDismiss<{ selected_values: string[] }>();
+    const chosen = data?.selected_values[0];
+    if (chosen !== undefined) {
+      this.set('roaster_machine', chosen);
+    }
+    this.focus('#roast-form-machine');
+  }
+
+  protected async chooseDate(): Promise<void> {
+    const picked = pickedDateValue(
+      await this.valuePicker.pickDate(new Date(this.draft().roastingDate)),
+    );
+    if (picked) {
+      this.set('roastingDate', picked);
+    }
+    this.focus('#roast-form-date');
+  }
+
+  protected async chooseRoastType(): Promise<void> {
+    const chosen = await openChosen<string>(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      ChoiceSheetComponent,
+      {
+        title: 'BEAN_DATA_ROAST_NAME_TYPE',
+        options: ROAST_TYPES,
+        value: this.draft().roast,
+      },
+    );
+    if (chosen !== undefined) {
+      this.set('roast', chosen);
+    }
+    this.focus('#roast-form-type');
+  }
+
+  protected async showCopyList(): Promise<void> {
+    await openSheet(this.modalController, {
+      component: RoastCopySheetComponent,
+      props: { rows: this.copyRows() },
+      tablet: this.tabletLayout.tablet(),
+    });
+    this.focus('#roast-form-copy');
+  }
+
+  protected takeLast(): void {
+    const last = this.lastTexts();
+    if (!last) {
+      return;
+    }
+    const fill = fillFromLast(this.draft(), last);
+    this.draft.set(fill.draft);
+    const language = this.language();
+    const said = [
+      fill.taken &&
+        this.text(pluralKey('ROAST_LAST_TAKEN', fill.taken, language), {
+          count: fill.taken,
+        }),
+      fill.kept &&
+        this.text(pluralKey('ROAST_LAST_KEPT', fill.kept, language), {
+          count: fill.kept,
+        }),
+    ].filter((text) => text);
+    void this.uiToast.showInfoToast(
+      said.length ? said.join(' · ') : this.text('ROAST_LAST_ALREADY'),
+      false,
+    );
+  }
+
+  protected save(): Promise<void> {
+    return this.equipment.run(() =>
+      this.editing() ? this.saveEdit() : this.saveRecord(),
+    );
+  }
+
+  private async saveRecord(): Promise<void> {
+    const bean = this.newBean();
+    if (!bean) {
+      return;
+    }
+    let uuid: string | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      uuid = await this.commands.record(bean);
+      return uuid !== undefined;
+    });
+    if (!saved || !uuid) {
+      return;
+    }
+    this.uiAnalytics.trackEvent(
+      BEAN_TRACKING.TITLE,
+      BEAN_TRACKING.ACTIONS.ADD_FINISH,
+      `${bean.name}_-`,
+    );
+    const message = this.savedMessage('ROAST_RECORDED');
+    await this.equipment.leave(true);
+    const recorded = uuid;
+    void this.uiToast.showUndoToast(message).then(async (undo) => {
+      if (undo) {
+        await this.undoRecord(recorded);
+      }
+    });
+  }
+
+  private async undoRecord(uuid: string): Promise<void> {
+    if (await this.commands.undoRecord(uuid)) {
+      this.uiToast.announceUndone();
+    } else {
+      void this.uiToast.showInfoToast('ROAST_UNDO_IN_USE');
+    }
+  }
+
+  private async saveEdit(): Promise<void> {
+    const bean = this.bean();
+    if (!bean) {
+      return;
+    }
+    const edit = roastEditOf(this.draft(), bean, this.language());
+    let before: RoastBefore | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      before = await this.commands.editRoast(bean.config.uuid, edit);
+      return before !== undefined;
+    });
+    if (!saved || !before) {
+      return;
+    }
+    const message = this.savedMessage(
+      this.parts()
+        ? pluralKey('ROAST_SAVED_PARTS', this.parts(), this.language())
+        : 'ROAST_SAVED',
+    );
+    await this.equipment.leave(true);
+    const stored = before;
+    void this.uiToast.showUndoToast(message).then(async (undo) => {
+      if (undo && (await this.commands.undoEdit(stored))) {
+        this.uiToast.announceUndone();
+      }
+    });
+  }
+
+  private recordHead(): string {
+    const greenBean = this.greenBean();
+    const free = this.free();
+    if (!greenBean) {
+      return '';
+    }
+    return [
+      greenBean.name,
+      this.text('ROAST_HEAD_GREEN'),
+      ...(free === null
+        ? []
+        : [this.text('ROAST_HEAD_FREE', { grams: this.grams(free) })]),
+    ].join(' · ');
+  }
+
+  private editHead(): string {
+    const bean = this.bean();
+    const part = this.part();
+    const rest = this.rest();
+    return [
+      bean?.name ?? '',
+      part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
+      bean?.roastingDate
+        ? this.text('ROAST_HEAD_ROASTED', {
+            date: this.date(bean.roastingDate),
+          })
+        : '',
+      rest === null
+        ? ''
+        : this.text('ROAST_HEAD_LEFT', { grams: this.grams(rest) }),
+    ]
+      .filter((text) => text)
+      .join(' · ');
+  }
+
+  /** What was saved, and the green bean left. */
+  private savedMessage(key: string): string {
+    const rest = this.rest();
+    return [
+      this.text(key, { count: this.parts() }),
+      ...(rest === null
+        ? []
+        : [this.text('ROAST_HEAD_LEFT', { grams: this.grams(rest) })]),
+    ].join(' · ');
+  }
+
+  private grams(grams: number): string {
+    return `${numberText(grams, this.language(), { max: 1 })}${NBSP}g`;
+  }
+
+  private date(date: string): string {
+    return date
+      ? moment(date).format(
+          this.settings.settings().date_format || 'DD.MM.YYYY',
+        )
+      : '';
+  }
+
+  /** Back on the row a sheet was opened from. */
+  private focus(selector: string): void {
+    this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
   }
 }
