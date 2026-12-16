@@ -61,14 +61,27 @@ describe('StarRatingComponent', () => {
     ).toBe(3);
   });
 
+  /** A tap: a click with a pointer. */
+  const tap = (radio: HTMLElement) =>
+    radio.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
   it('chooses a star with a tap and takes the chosen one back', async () => {
-    radios()[4].click();
+    tap(radios()[4]);
     await render();
-    radios()[4].click();
+    tap(radios()[4]);
     await render();
 
     expect(values).toEqual([5, 0]);
     expect(radios()[0].tabIndex).toBe(0);
+  });
+
+  it('keeps the chosen star on Enter or Space, which click without a pointer', async () => {
+    radios()[2].click();
+    await render();
+
+    // Nothing changes: the rating stays 3.
+    expect(values).toEqual([]);
+    expect(radios()[2].getAttribute('aria-checked')).toBe('true');
   });
 
   it('moves with the arrow keys', async () => {

@@ -212,12 +212,13 @@ test('Tab and Shift+Tab go round in a popover above a dialog', async ({
     disabled: false,
   });
   await waitUntilOpen(beanName);
-  // The page puts the focus on its title as it opens; the name takes it
-  // once that is done.
-  await expect(async () => {
-    await beanName.focus();
-    await expect(beanName).toBeFocused({ timeout: 500 });
-  }).toPass();
+  // The page puts the focus on its title as it opens, and nothing takes it
+  // from the name afterwards.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Add bean' }),
+  ).toBeFocused();
+  await beanName.focus();
+  await expect(beanName).toBeFocused();
 
   // The app's popovers, such as the download menu of a brew's flow profile,
   // need a recorded flow profile; a menu of the same kind stands in for them.

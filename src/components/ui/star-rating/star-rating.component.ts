@@ -17,7 +17,7 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
 /**
  * A rating on the scale 5 as five stars, a group of radios named by its
  * label: a tap on a star chooses it, a tap on the chosen one takes the
- * rating back to none. Tab reaches the chosen star, the arrow keys choose a
+ * rating back to none; from the keyboard it stays. Tab reaches the chosen star, the arrow keys choose a
  * neighbour.
  */
 @Component({
@@ -37,7 +37,7 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
             'A11Y.RANGE_VALUE_OF_MAX' | translate: { value: star, max: 5 }
           "
           [tabIndex]="star === focusable() ? 0 : -1"
-          (click)="choose(star)"
+          (click)="choose(star, $event)"
           (keydown)="move($event, $index)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -110,8 +110,13 @@ export class StarRatingComponent {
     radioTabStop(STARS, Math.max(1, Math.round(this.value()))),
   );
 
-  protected choose(star: number): void {
-    this.value.set(star === this.value() ? 0 : star);
+  /**
+   * A tap on the chosen star takes the rating back; Enter or Space on it
+   * (a click without a pointer) keeps it, so nothing is cleared unheard.
+   */
+  protected choose(star: number, event: MouseEvent): void {
+    const pointer = event.detail > 0;
+    this.value.set(star === this.value() && pointer ? 0 : star);
   }
 
   protected move(event: KeyboardEvent, at: number): void {

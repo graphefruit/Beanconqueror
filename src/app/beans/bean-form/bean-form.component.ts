@@ -552,6 +552,7 @@ export class BeanFormComponent {
   });
   protected readonly rating = computed(() => {
     const value = positiveDecimal(this.draft().rating);
+    const stored = positiveDecimal(this.start().rating);
     const { scale, step } = this.ratingScale();
     // A stored rating above today's scale is shown as it is, not cut.
     return {
@@ -559,8 +560,10 @@ export class BeanFormComponent {
       max: Math.max(scale, value),
       step,
       // Whole stars on the scale 5; any other scale, or a stored rating
-      // beyond it, steps with − and +.
-      stars: scale === 5 && step === 1 && Number.isInteger(value) && value <= 5,
+      // between or beyond the stars, steps with − and +. Decided by what
+      // was stored, so the control and its focus stay while stepping.
+      stars:
+        scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
     };
   });
 
@@ -629,11 +632,13 @@ export class BeanFormComponent {
     inject(ScaleSwitch).forBeans();
     // The title takes the focus as the page opens, so it is read from its
     // name on; later it would take the focus from a field reached first.
-    afterNextRender(() =>
-      this.host.nativeElement
-        .querySelector<HTMLElement>('#bean-form-title')
-        ?.focus(),
-    );
+    afterNextRender(() => {
+      const page = this.host.nativeElement;
+      // Never away from a field reached first.
+      if (!page.contains(document.activeElement)) {
+        page.querySelector<HTMLElement>('#bean-form-title')?.focus();
+      }
+    });
   }
 
   /**
@@ -794,9 +799,8 @@ export class BeanFormComponent {
     if (!saved) {
       return;
     }
-    if (this.editing()) {
-      await this.uiImage.deleteRemovedPhotos(this.photos());
-    }
+    // Also for a new entry: its photos are the stored entry's now.
+    await this.uiImage.deleteRemovedPhotos(this.photos());
     this.saving.report(
       this.green(),
       this.editing(),

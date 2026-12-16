@@ -771,4 +771,23 @@ describe('BeanFormComponent', () => {
       expect(closed).toHaveBeenCalledOnceWith(false);
     });
   });
+
+  it('keeps the stepper of a stored half rating while it is stepped to a whole one', async () => {
+    const { page, element, render } = await harness.open({
+      bean: ingestBean(JSON.stringify({ ...fullBean(), rating: 2.5 })),
+    });
+    expect(
+      element.querySelector('#bean-form-rating [role="radio"]'),
+    ).toBeNull();
+
+    page.draft.update((draft) => ({ ...draft, rating: 3 }));
+    await render();
+
+    expect(
+      element.querySelector('#bean-form-rating [role="radio"]'),
+    ).toBeNull();
+    expect(
+      element.querySelector<HTMLInputElement>('#bean-form-rating input')?.value,
+    ).toBe('3');
+  });
 });
