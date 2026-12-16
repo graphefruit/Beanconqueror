@@ -14,7 +14,7 @@ let nextId = 0;
     /* A card: 16 round, 14 by 16 inside, 10 below. */
     :host {
       display: block;
-      margin-top: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
+      margin-block-start: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
       padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2) var(--bq-space-4);
       border-radius: var(--bq-radius-card);
       background: var(--bq-surface-card);
@@ -25,8 +25,9 @@ let nextId = 0;
 
     /* 15/700. */
     h3 {
-      margin: 0 0 var(--bq-space-2);
-      font-size: 0.9375rem;
+      margin: 0;
+      margin-block-end: var(--bq-space-2);
+      font-size: var(--bq-type-group);
       font-weight: 700;
       line-height: 1.35;
       color: var(--bq-text-primary);

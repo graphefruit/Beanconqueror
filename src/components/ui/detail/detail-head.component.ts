@@ -142,7 +142,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
 
     :host(.bare) .marks {
       order: 3;
-      margin-top: var(--bq-space-2);
+      margin-block-start: var(--bq-space-2);
     }
 
     :host(.bare) .word {
@@ -166,7 +166,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
 
     :host .head.measuring .marks {
       order: 0;
-      margin-top: 0;
+      margin-block-start: 0;
     }
   `,
   template: `

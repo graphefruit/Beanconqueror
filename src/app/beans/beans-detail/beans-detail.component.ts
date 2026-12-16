@@ -45,7 +45,7 @@ import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
-import { beanBar } from '../../../stores/beans/bean-action-rules';
+import { mainAction } from '../../../stores/beans/bean-action-rules';
 import {
   beanCardValue,
   beanRemaining,
@@ -367,8 +367,8 @@ export class BeansDetailComponent {
   });
 
   /** Brew, thaw or take back: the main action of the bean. */
-  protected readonly main = computed(
-    () => beanBar(this.shown(), this.freezing())[1],
+  protected readonly main = computed(() =>
+    mainAction(this.shown(), this.freezing()),
   );
 
   public constructor() {

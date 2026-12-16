@@ -333,6 +333,8 @@ $bq-font-stack-base:
   --bq-type-body: 1rem;
   --bq-type-ui-label: 1rem;
   --bq-type-caption: 0.875rem;
+  // A heading of a group of values in a detail, and its action: 15.
+  --bq-type-group: 0.9375rem;
   --bq-type-micro: 0.75rem;
   // Fields stay readable at 16px, even when the root size is lowered.
   --bq-type-input: max(1rem, 16px);

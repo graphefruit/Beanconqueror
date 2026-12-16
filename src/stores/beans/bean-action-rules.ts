@@ -65,7 +65,10 @@ const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
  * The main action of a bean: taking an archived one back, thawing a frozen
  * one where freezing is on, else brewing with it.
  */
-function mainAction(bean: MenuBean, freezeEnabled: boolean): BeanActionEntry {
+export function mainAction(
+  bean: MenuBean,
+  freezeEnabled: boolean,
+): BeanActionEntry {
   if (bean.finished === true) {
     return UNARCHIVE;
   }
