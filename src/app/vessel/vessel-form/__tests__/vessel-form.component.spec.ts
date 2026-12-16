@@ -13,6 +13,7 @@ import { RequiredFields } from '../../../../services/a11y/required-fields.servic
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { VesselCommands } from '../../../../stores/vessels/vessel-commands';
@@ -122,6 +123,9 @@ describe('VesselFormComponent', () => {
     TestBed.overrideComponent(VesselFormComponent, {
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
+    // The minute timer of the app clock runs as long as the app; started
+    // before a fake clock, it is not a timer the test leaves behind.
+    TestBed.inject(AppClock);
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       VESSEL: {

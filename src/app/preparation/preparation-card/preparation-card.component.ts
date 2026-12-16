@@ -7,6 +7,8 @@ import {
   output,
 } from '@angular/core';
 
+import moment from 'moment';
+
 import {
   CardAction,
   CardActionsComponent,
@@ -16,6 +18,7 @@ import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -86,6 +89,7 @@ const MACHINE_STATE_KEYS = {
 })
 export class PreparationCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
+  private readonly today = inject(AppClock).today;
   /** What the menu learned of the machines. */
   private readonly powers = inject(PreparationMenu).powers;
 
@@ -143,6 +147,7 @@ export class PreparationCardComponent {
       this.facts().lastAt,
       (key) => this.t(key),
       this.dateFormats(),
+      moment(this.today()),
     ),
   );
   /** The same with the month written out, for a screen reader. */
@@ -151,6 +156,7 @@ export class PreparationCardComponent {
       this.facts().lastAt,
       (key) => this.t(key),
       spokenFormats(this.dateFormats()),
+      moment(this.today()),
     ),
   );
 

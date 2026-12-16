@@ -62,6 +62,7 @@ import {
 } from '../../stores/beans/bean-rules';
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
+import { AppClock } from '../../stores/core/app-clock';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -103,6 +104,7 @@ export class BeanInformationComponent {
   private readonly uiImage = inject(UIImage);
   readonly uiHelper = inject(UIHelper);
   private readonly translate = inject(TranslateService);
+  private readonly clock = inject(AppClock);
   private readonly currencyService = inject(CurrencyService);
   private readonly beanStore = inject(BeanStore);
   private readonly beanUsageStore = inject(BeanUsageStore);
@@ -145,7 +147,7 @@ export class BeanInformationComponent {
   protected readonly scanned = computed(() => isScannedBean(this.shown()));
   protected readonly photos = computed(() => hasPhotos(this.shown()));
   protected readonly ageInDays = computed(() =>
-    beanAgeInDays(this.shown(), Date.now(), this.usage().lastBrewAt),
+    beanAgeInDays(this.shown(), this.clock.today(), this.usage().lastBrewAt),
   );
   protected readonly roastingTypeUnknown = computed(
     () => (this.shown().bean_roasting_type as string) === 'UNKNOWN',

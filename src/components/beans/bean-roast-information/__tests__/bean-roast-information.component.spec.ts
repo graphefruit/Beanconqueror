@@ -8,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
+import { NEVER } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
@@ -47,7 +48,10 @@ describe('BeanRoastInformationComponent', () => {
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
-        { provide: Platform, useValue: { is: () => onDevice } },
+        {
+          provide: Platform,
+          useValue: { is: () => onDevice, pause: NEVER, resume: NEVER },
+        },
         { provide: ModalController, useValue: { create: modalCreate } },
         {
           provide: RoastingMachineStore,

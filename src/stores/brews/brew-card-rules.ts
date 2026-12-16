@@ -413,7 +413,7 @@ export function brewWhen(
   at: number,
   dateFormat: string,
   words: { readonly today: string; readonly yesterday: string },
-  now: moment.Moment = moment(),
+  now: moment.Moment,
 ): { date: string; time: string } {
   const made = moment.unix(at);
   const days = now

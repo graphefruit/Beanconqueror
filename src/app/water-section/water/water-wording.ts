@@ -1,6 +1,9 @@
-import { Service } from '@angular/core';
+import { inject, Service } from '@angular/core';
+
+import moment from 'moment';
 
 import { appLanguage, appText } from '../../../services/i18n/app-language';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { field } from '../../../stores/core/stored-entry-fields';
@@ -23,6 +26,7 @@ import {
 export class WaterWording {
   public readonly language = appLanguage();
   public readonly t = appText();
+  private readonly today = inject(AppClock).today;
 
   public number(value: number): string {
     return numberText(value, this.language(), { max: 2 });
@@ -116,8 +120,9 @@ export class WaterWording {
       withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
     };
     const say = (key: string) => this.t(key);
-    const shown = preparationLastUsed(at, say, formats);
-    const said = preparationLastUsed(at, say, spokenFormats(formats));
+    const today = moment(this.today());
+    const shown = preparationLastUsed(at, say, formats, today);
+    const said = preparationLastUsed(at, say, spokenFormats(formats), today);
     return shown && said ? { shown, said } : undefined;
   }
 }

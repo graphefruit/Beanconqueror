@@ -351,7 +351,10 @@ describe('BrewBrewingComponent field order', () => {
         },
         {
           provide: Platform,
-          useValue: jasmine.createSpyObj('Platform', ['is']),
+          useValue: Object.assign(jasmine.createSpyObj('Platform', ['is']), {
+            pause: EMPTY,
+            resume: EMPTY,
+          }),
         },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],

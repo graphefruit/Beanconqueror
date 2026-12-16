@@ -1,7 +1,11 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ActionSheetController, ModalController } from '@ionic/angular';
+import {
+  ActionSheetController,
+  ModalController,
+  Platform,
+} from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent } from 'ngx-stars';
@@ -347,6 +351,17 @@ describe('BeanInformationComponent', () => {
     const fixture = await render(legacyBean(alpha));
 
     expect(value(fixture, 'ROASTED_BEFORE')).toBe('9 days old');
+  });
+
+  it('counts the age on when the app comes back the next day', async () => {
+    const fixture = await render(legacyBean(alpha));
+    expect(value(fixture, 'ROASTED_BEFORE')).toBe('10 days old');
+
+    (Date.now as jasmine.Spy).and.returnValue(NOW + DAY);
+    TestBed.inject(Platform).resume.next();
+    await fixture.whenStable();
+
+    expect(value(fixture, 'ROASTED_BEFORE')).toBe('11 days old');
   });
 
   /**

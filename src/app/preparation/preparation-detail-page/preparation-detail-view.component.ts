@@ -27,6 +27,7 @@ import { UIImage } from '../../../services/uiImage';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { languageTag, numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -306,6 +307,7 @@ interface UseText {
 })
 export class PreparationDetailViewComponent {
   private readonly usage = inject(BrewUsageStore);
+  private readonly today = inject(AppClock).today;
   private readonly beans = inject(BeanStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly t = appText();
@@ -550,7 +552,12 @@ export class PreparationDetailViewComponent {
    */
   private when(at: number, inSentence = false): string {
     const day =
-      lastUsedText(at, this.settings().date_format, (key) => this.t(key)) ?? '';
+      lastUsedText(
+        at,
+        this.settings().date_format,
+        (key) => this.t(key),
+        moment(this.today()),
+      ) ?? '';
     const word = inSentence
       ? day.toLocaleLowerCase(languageTag(this.language()))
       : day;
