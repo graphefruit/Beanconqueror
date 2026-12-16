@@ -70,6 +70,8 @@ export class CuppingRadarComponent {
   private readonly uiBrewHelper = inject(UIBrewHelper);
 
   public readonly cupping = input.required<ICupping>();
+  /** Only the diagram, the values and the note, as the details show them. */
+  public readonly readonly = input(false);
   /** The cupping with a changed value or note. */
   public readonly cuppingChange = output<ICupping>();
 

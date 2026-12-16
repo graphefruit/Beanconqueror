@@ -8,3 +8,8 @@
     max-height: 35px;
   }
 }
+
+// The note of a cupping only read: its own line breaks.
+.note {
+  white-space: pre-wrap;
+}

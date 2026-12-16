@@ -122,6 +122,7 @@ import {
   brewCardView,
   brewCardWords,
 } from '../brew-card/brew-card-texts';
+import { BrewCuppingChartComponent } from '../brew-cupping-chart/brew-cupping-chart.component';
 import { BrewMenu } from '../brew-menu';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
@@ -786,7 +787,11 @@ export class BrewDetailComponent {
       case 'calculated_extraction_yield':
         return this.showExtractionChart();
       case 'cupping':
-        return this.uiBrewHelper.cupBrew(this.data());
+        return BrewCuppingChartComponent.open(
+          this.modalController,
+          this.data().cupping,
+          this.tabletLayout.tablet(),
+        );
       case 'pressure_profile':
         this.uiHelper.openExternalWebpage(this.data().pressure_profile);
         return;

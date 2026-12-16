@@ -5,6 +5,7 @@ import { dialogsClosed, showTab } from './support/beans';
 import { brewAction } from './support/brew-form';
 import {
   CUPPING_VALUES,
+  cuppingDiagram,
   cuppingScore,
   cuppingSlider,
   cuppingTab,
@@ -183,12 +184,14 @@ test('the brew details show a cupped brew with its notes and aromas', async ({
   for (const aroma of ['Hibiscus', 'Lime', 'Green apple']) {
     await expect(detailValue(page, 'Aromas', result)).toContainText(aroma);
   }
-  // The tasting opens the cupping with its chart.
+  // The tasting opens its diagram only to read.
   await detailDefinition(page, 'Tasting', result)
-    .getByRole('button', { name: 'Chart' })
+    .getByRole('button', { name: 'Cupping chart' })
     .click();
-  await showCuppingRadar(page);
+  await expect(cuppingDiagram(page)).toBeVisible();
   await expect(cuppingScore(page)).toHaveText(/^Score: [1-9]/);
+  await expect(radar(page).getByRole('slider')).toHaveCount(0);
+  await expect(radar(page).getByRole('textbox')).toHaveCount(0);
 });
 
 test('a bean is cupped in the same dialog and saved on the bean', async ({

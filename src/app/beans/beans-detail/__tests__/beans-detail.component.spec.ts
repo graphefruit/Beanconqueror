@@ -248,7 +248,7 @@ describe('BeansDetailComponent', () => {
       [...bar.querySelectorAll('ion-button')].map((button) =>
         button.getAttribute('aria-label'),
       ),
-    ).toEqual(['Back', 'Edit', 'More actions for Kiambu AA']);
+    ).toEqual(['Back', 'Edit bean', 'More actions for Kiambu AA']);
   });
 
   it('never shows a value whose field is switched off, nor a group left empty', async () => {

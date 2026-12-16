@@ -1,4 +1,6 @@
 {
+    "BREW_DETAIL_EDIT": "Edit brew",
+    "BEAN_DETAIL_EDIT": "Edit bean",
     "BEAN_DETAIL_BEST_DATE": "Best date",
     "BEAN_DETAIL_OPEN_DATE": "Opened",
     "BREW_DETAIL_PREINFUSION": "Pre-infusion",
@@ -33,7 +35,7 @@
     "BREW_DETAIL_COPY_NOTE": "Copy",
     "BREW_DETAIL_COPY_NOTE_SAID": "Copy note",
     "BREW_DETAIL_FLAVORS": "Aromas",
-    "BREW_DETAIL_CUPPING_CHART": "Chart",
+    "BREW_DETAIL_CUPPING_CHART": "Cupping chart",
     "BREW_DETAIL_CUPPING_NOTE": "Cupping note",
     "BEAN_DETAIL_GROUP_FRESHNESS": "Freshness",
     "BEAN_DETAIL_GROUP_ROAST": "Roast",

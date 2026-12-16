@@ -114,6 +114,24 @@ describe('CuppingRadarComponent', () => {
     expect(ranges().length).toBe(11);
   });
 
+  it('only shows the diagram, the values and the note when read only', () => {
+    fixture = TestBed.createComponent(CuppingRadarComponent);
+    fixture.componentRef.setInput('cupping', CUPPING);
+    fixture.componentRef.setInput('readonly', true);
+    fixture.detectChanges();
+
+    expect(canvas()).not.toBeNull();
+    expect(badges().length).toBe(11);
+    expect(ranges().length).toBe(0);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('ion-textarea'),
+    ).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.note')
+        ?.textContent,
+    ).toBe('Juicy');
+  });
+
   it('shows 0 for values missing from stored data', () => {
     open({ body: 3 } as ICupping);
     expect(badges()).toEqual([

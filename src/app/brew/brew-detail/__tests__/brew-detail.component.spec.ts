@@ -58,6 +58,7 @@ import { PreparationStore } from '../../../../stores/preparations/preparation.st
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { VesselWording } from '../../../vessel/vessel-wording';
+import { BrewCuppingChartComponent } from '../../brew-cupping-chart/brew-cupping-chart.component';
 import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
 
@@ -470,8 +471,17 @@ describe('BrewDetailComponent', () => {
         'BREW_DETAIL_CUPPING_NOTE',
       ]),
     );
+    modal.create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+    } as never);
     button('BREW_DETAIL_CUPPING_CHART').click();
-    expect(uiBrewHelper.cupBrew.calls.count()).toBeGreaterThan(0);
+    await fixture.whenStable();
+    // The diagram only to read; cupping again is "Taste" in the sheet.
+    expect(modal.create.calls.mostRecent().args[0].component).toBe(
+      BrewCuppingChartComponent,
+    );
+    expect(uiBrewHelper.cupBrew.calls.count()).toBe(0);
   });
 
   it('lists several beans in a group, each opening its bean', async () => {

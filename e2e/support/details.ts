@@ -95,8 +95,12 @@ export function detailBarButton(
 ): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
   const bar = details(page).locator('app-detail-bar');
-  return name === 'More'
-    ? bar.getByRole('button', { name: /^More actions for / })
+  if (name === 'More') {
+    return bar.getByRole('button', { name: /^More actions for / });
+  }
+  // Edit is named with its object: "Edit brew".
+  return name === 'Edit'
+    ? bar.getByRole('button', { name: /^Edit (brew|bean)$/ })
     : bar.getByRole('button', { name, exact: true });
 }
 

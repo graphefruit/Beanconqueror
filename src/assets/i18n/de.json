@@ -1,4 +1,6 @@
 {
+    "BREW_DETAIL_EDIT": "Brühung bearbeiten",
+    "BEAN_DETAIL_EDIT": "Bohne bearbeiten",
     "BEAN_DETAIL_BEST_DATE": "Optimales Datum",
     "BEAN_DETAIL_OPEN_DATE": "Geöffnet",
     "BREW_DETAIL_PREINFUSION": "Preinfusion",
@@ -33,7 +35,7 @@
     "BREW_DETAIL_COPY_NOTE": "Kopieren",
     "BREW_DETAIL_COPY_NOTE_SAID": "Notiz kopieren",
     "BREW_DETAIL_FLAVORS": "Aromen",
-    "BREW_DETAIL_CUPPING_CHART": "Diagramm",
+    "BREW_DETAIL_CUPPING_CHART": "Cupping-Diagramm",
     "BREW_DETAIL_CUPPING_NOTE": "Cupping-Notiz",
     "BEAN_DETAIL_GROUP_FRESHNESS": "Frische",
     "BEAN_DETAIL_GROUP_ROAST": "Röstung",

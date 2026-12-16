@@ -161,3 +161,9 @@ export async function storedBeanCupping(page: Page): Promise<Cupped> {
   const bean = await storedCupped(page, 'BEANS');
   return { cupping: bean.cupping, cupped_flavor: bean.cupped_flavor };
 }
+
+/** The diagram of the radar of a cupping. */
+export function cuppingDiagram(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('cupping-radar canvas');
+}
