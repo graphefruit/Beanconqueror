@@ -361,6 +361,12 @@ $bq-font-stack-base:
     var(--bq-type-body),
     min(var(--bq-type-headline), 30px)
   );
+  // The name of a brew or bean in its details: 24, at most 36, so the name
+  // stays above its groups at 200 %; never less than 18.
+  --bq-type-detail-name: max(
+    var(--bq-type-lead),
+    min(var(--bq-type-headline), 36px)
+  );
   // A value a step above the text (20), e.g. a calculated result, grows the
   // same way: at 200 % it is as large as the text (V5 T14).
   --bq-type-value-large: max(

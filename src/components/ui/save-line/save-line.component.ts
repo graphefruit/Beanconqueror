@@ -10,8 +10,9 @@ import { IonButton } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 /**
- * "Save" across the width of a form's footer. It stays off while `busy`, so a
- * second tap cannot store the same entry twice.
+ * "Save", or the main action of a detail (`label`), across the width of a
+ * footer. It stays off while `busy`, so a second tap cannot store the same
+ * entry twice.
  */
 @Component({
   selector: 'app-save-line',
@@ -34,11 +35,13 @@ import { TranslatePipe } from '@ngx-translate/core';
       color="accent"
       [disabled]="busy()"
       (click)="save.emit()"
-      >{{ 'SAVE' | translate }}</ion-button
+      >{{ label() | translate }}</ion-button
     >
   `,
 })
 export class SaveLineComponent {
   public readonly busy = input(false);
+  /** The key of its text. */
+  public readonly label = input('SAVE');
   public readonly save = output();
 }
