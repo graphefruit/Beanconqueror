@@ -48,7 +48,7 @@ describe('Saving graphs', () => {
   let chooseFlowProfile: jasmine.Spy;
   let readInternalJSONFile: jasmine.Spy;
 
-  const stored = () => db.values.get('GRAPH') as IGraph[];
+  const stored = () => db.entries<IGraph>('GRAPH');
   /** Messages the user got: from the storage and from the caller. */
   const messages = () =>
     (UIAlert.getInstance().showMessage as jasmine.Spy).calls.count() +

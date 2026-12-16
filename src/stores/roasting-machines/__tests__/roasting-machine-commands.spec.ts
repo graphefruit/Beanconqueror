@@ -30,7 +30,7 @@ describe('RoastingMachineCommands', () => {
   let storage: UIRoastingMachineStorage;
   let commands: RoastingMachineCommands;
 
-  const stored = () => db.values.get('ROASTING_MACHINES') as IRoastingMachine[];
+  const stored = () => db.entries<IRoastingMachine>('ROASTING_MACHINES');
   const storedOne = (uuid: string) =>
     stored().find((machine) => machine.config.uuid === uuid);
 
