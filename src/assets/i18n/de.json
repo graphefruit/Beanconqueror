@@ -641,7 +641,7 @@
     "NAV_ROASTING_SECTION": "Rösten",
     "ROASTING_SECTION": {
         "NAV_GREEN_BEANS": "Rohkaffee",
-        "NAV_ROASTING_MACHINE": "Röster",
+        "NAV_ROASTING_MACHINE": "Röstmaschinen",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Röstmenge",
             "TOTAL_ROAST_COUNT": "Röstungen"
@@ -701,7 +701,7 @@
             "NOTES": "Füge Notizen zu deinem Röster hinzu"
         }
     },
-    "NAV_ROASTING_MACHINE": "Röster",
+    "NAV_ROASTING_MACHINE": "Röstmaschinen",
     "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Du hast noch keine Röster hinzugefügt.",
     "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Du hast noch keine Röster archiviert.",
     "CHOOSE_ROASTING_MACHINES": "Röster auswählen",
