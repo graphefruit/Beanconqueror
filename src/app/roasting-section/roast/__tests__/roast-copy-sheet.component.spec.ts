@@ -53,7 +53,7 @@ describe('RoastCopySheetComponent', () => {
     await fixture.whenStable();
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('app-sheet-head button')!
+      .querySelector<HTMLElement>('app-sheet-head button')
       .click();
 
     expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
