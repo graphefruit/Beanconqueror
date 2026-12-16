@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { BeanManageParameter } from '../../../../classes/parameter/beanManageParameter';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
+import { BeanPageHarness } from '../../../../test-utils/bean-page-harness';
 import { BeanOriginsComponent } from '../bean-origins.component';
-import { BeanPageHarness } from './bean-form-page.harness';
 
 const KENYA = {
   country: 'Kenya',

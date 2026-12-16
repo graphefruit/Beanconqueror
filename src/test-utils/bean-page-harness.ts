@@ -4,18 +4,17 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import en from '../../../../assets/i18n/en.json';
-import { Announcer } from '../../../../services/a11y/announcer.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
-import { UIGreenBeanStorage } from '../../../../services/uiGreenBeanStorage';
-import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
-import { UIToast } from '../../../../services/uiToast';
-import { BeanFormHarness } from '../../../../test-utils/bean-form-harness';
-import { MemoryDatabase } from '../../../../test-utils/memory-database';
-import { RoastOpener } from '../../../roasting-section/roast/roast-opener';
-import { BeanFormComponent } from '../bean-form.component';
+import { BeanFormComponent } from '../app/beans/bean-form/bean-form.component';
+import { RoastOpener } from '../app/roasting-section/roast/roast-opener';
+import en from '../assets/i18n/en.json';
+import { Announcer } from '../services/a11y/announcer.service';
+import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { UIBeanStorage } from '../services/uiBeanStorage';
+import { UIGreenBeanStorage } from '../services/uiGreenBeanStorage';
+import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
+import { UIToast } from '../services/uiToast';
+import { BeanFormHarness } from './bean-form-harness';
+import { MemoryDatabase } from './memory-database';
 
 /**
  * The bean page rendered with its template on a memory database: the real
@@ -49,10 +48,6 @@ export class BeanPageHarness {
         },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: RoastOpener, useValue: { edit: this.roastEdit } },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: { getScaleWeight: () => 0 },
-        },
         {
           provide: ModalController,
           useValue: {

@@ -7,8 +7,8 @@ import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { ingestBean } from '../../../../stores/beans/bean.store';
 import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store';
+import { BeanPageHarness } from '../../../../test-utils/bean-page-harness';
 import { BeanFormComponent } from '../bean-form.component';
-import { BeanPageHarness } from './bean-form-page.harness';
 
 const ORIGIN = {
   country: 'Kenya',
