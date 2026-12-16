@@ -155,19 +155,19 @@ export function brewReferences(
  * The value a row takes for a field the stored brew does not have: the
  * initial value of that field in the brew class.
  */
-export const BREW_FIELD_DEFAULTS = {
-  config: { uuid: '', unix_timestamp: 0 },
+export const BREW_FIELD_DEFAULTS = Object.freeze({
+  config: Object.freeze({ uuid: '', unix_timestamp: 0 }),
   bean: '',
   mill: '',
   method_of_preparation: '',
-  method_of_preparation_tools: [],
+  method_of_preparation_tools: Object.freeze([]),
   water: '',
   vessel: '',
   pressure_profile: '',
   favourite: false,
   best_brew: false,
   rating: 0,
-} as const satisfies Record<string, unknown>;
+});
 
 /**
  * One row per stored brew, in their stored order. A field a stored brew does

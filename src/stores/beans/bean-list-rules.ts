@@ -29,14 +29,11 @@ export function isActiveBean(
   return segmentOf(bean) === 'open';
 }
 
-/** The stored beans by name, each built by `build`, for the sort helper. */
+/** The stored beans sorted by name, as a new list. */
 export function beansByName<T extends { readonly name: string }>(
-  entries: readonly DeepReadonly<IBean>[],
-  build: (entry: DeepReadonly<IBean>) => T,
+  entries: readonly T[],
 ): T[] {
-  return entries
-    .map((entry) => build(entry))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return [...entries].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function countBySegment(

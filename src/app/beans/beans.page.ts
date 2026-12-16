@@ -485,7 +485,7 @@ export class BeansPage {
     const passed = this.beanSortFilterHelper
       .initializeBeansView(
         'all',
-        beansByName(this.entries(), readOnlyLegacyBean),
+        beansByName(this.entries()).map(readOnlyLegacyBean),
         query.toLowerCase(),
         sort,
         filter,

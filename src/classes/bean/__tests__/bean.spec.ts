@@ -16,10 +16,7 @@ import { UIHelper } from '../../../services/uiHelper';
 import { beansByName } from '../../../stores/beans/bean-list-rules';
 import { filterRoasters } from '../../../stores/beans/bean-sheet-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
-import {
-  ingestBean,
-  readOnlyLegacyBean,
-} from '../../../stores/beans/bean.store';
+import { ingestBean } from '../../../stores/beans/bean.store';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { Settings } from '../../settings/settings';
 import { StorageClass } from '../../storageClass';
@@ -203,12 +200,15 @@ describe('Bean stored by older versions with null or numbers for text', () => {
 
   it('lets the bean list sort them by name', () => {
     const entries = [...stored, legacyBean('e', { name: null })].map(
-      (json) => JSON.parse(json) as IBean,
+      ingestBean,
     );
 
-    expect(
-      beansByName(entries, readOnlyLegacyBean).map((bean) => bean.name),
-    ).toEqual(['', '1904', 'Brasil', 'Kenia']);
+    expect(beansByName(entries).map((bean) => bean.name)).toEqual([
+      '',
+      '1904',
+      'Brasil',
+      'Kenia',
+    ]);
   });
 });
 

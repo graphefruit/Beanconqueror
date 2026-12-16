@@ -198,7 +198,7 @@ export class BeanModalSelectComponent implements OnInit {
 
   /** All beans by name, for the sort helper and the counts. */
   private readonly beans = computed(() =>
-    beansByName(this.beanStore.entries(), readOnlyLegacyBean),
+    beansByName(this.beanStore.entries()).map(readOnlyLegacyBean),
   );
 
   public readonly beanCount = computed(() => countBySegment(this.beans()));
