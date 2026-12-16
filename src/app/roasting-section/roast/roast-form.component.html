@@ -22,7 +22,7 @@
   <!-- Warnings are said as they come and go. -->
   <p class="visually-hidden" role="status">{{ warningsSaid() }}</p>
 
-  <h2 class="bq-section-title" id="roast-form-setup">{{ 'ROAST_GROUP_SETUP' | translate }}</h2>
+  <h2 class="bq-form-group-title" id="roast-form-setup">{{ 'ROAST_GROUP_SETUP' | translate }}</h2>
   <section class="bq-card roast-card" aria-labelledby="roast-form-setup">
     <button type="button" class="pick" id="roast-form-machine" aria-haspopup="dialog" (click)="chooseMachine()">
       <span class="pick-text">
@@ -37,6 +37,7 @@
         unit="g"
         [unitSaid]="'ROAST_UNIT_GRAMS' | translate"
         [wide]="true"
+        [beside]="true"
         [value]="draft().green_bean_weight"
         [scaleLabel]="scaleShown() ? 'A11Y.SET_GREEN_BEAN_WEIGHT_FROM_SCALE' : ''"
         [source]="greenSource() || portionLine()"
@@ -72,14 +73,15 @@
     }
   </section>
 
-  <h2 class="bq-section-title" id="roast-form-measure">
+  <h2 class="bq-form-group-title" id="roast-form-measure">
     {{ 'ROAST_GROUP_MEASURE' | translate }}
     @if (measureTitle()) {
       <span class="title-note">· {{ measureTitle() }}</span>
     }
   </h2>
   <section class="bq-card roast-card" aria-labelledby="roast-form-measure">
-    <app-cell-grid>
+    <!-- In pairs, a time beside its temperature, also on a tablet. -->
+    <app-cell-grid [maxColumns]="2">
       <app-cell
         label="ROASTING_SECTION.BEAN.ROAST_LENGTH"
         kind="numeric"
@@ -161,7 +163,7 @@
     <app-more-row label="ROAST_MORE" [count]="2" [(expanded)]="moreShown" />
   </section>
 
-  <h2 class="bq-section-title" id="roast-form-result">{{ 'ROAST_GROUP_RESULT' | translate }}</h2>
+  <h2 class="bq-form-group-title" id="roast-form-result">{{ 'ROAST_GROUP_RESULT' | translate }}</h2>
   <section class="bq-card roast-card" aria-labelledby="roast-form-result">
     <app-cell-grid>
       <app-cell

@@ -46,6 +46,8 @@ let nextId = 0;
     '[class.wide]': 'place().span === tracks',
     '[class.error]': 'error() !== ""',
     '[class.readonly]': 'readonly()',
+    '[class.words]': "kind() === 'text'",
+    '[class.beside]': 'beside()',
     '(click)': 'focusField($event)',
   },
   template: `
@@ -64,7 +66,9 @@ let nextId = 0;
           ><span #labelText>{{ label() | translate }}</span></span
         >
         <span class="line" aria-hidden="true">
-          <span class="value">{{ shown() }}</span>
+          <span class="value" [class.empty]="value() === ''">{{
+            shown()
+          }}</span>
           @if (unitShown()) {
             <span class="unit">{{ unit() }}</span>
           }
@@ -187,6 +191,8 @@ export class CellComponent {
   public readonly readonly = input(false);
   /** Takes a row of the grid on its own. */
   public readonly wide = input(false);
+  /** A single value as a row: the label at the start, the value at the end. */
+  public readonly beside = input(false);
   /** Filled in by an import; the label carries a tick, said as "recognised". */
   public readonly recognised = input(false);
   /** Suggestions while typing; none without. */

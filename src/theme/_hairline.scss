@@ -1,0 +1,6 @@
+// A line between the rows of a card that starts at the text edge and runs to
+// the end of the row, as between the cells of a grid (cell.component.scss).
+@mixin from-text-edge {
+  background: linear-gradient(var(--bq-border-subtle), var(--bq-border-subtle))
+    no-repeat var(--bq-space-4) 0 / calc(100% - var(--bq-space-4)) 1px;
+}

@@ -40,7 +40,7 @@
   </div>
 
   @if (blocks().roast.length > 0 || roast()) {
-    <h2 class="group-title">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
+    <h2 class="bq-form-group-title">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
     <div class="bq-card group">
       @if (roast(); as roast) {
         @if (roast.greenBean) {
@@ -73,7 +73,7 @@
   }
 
   @if (showOrigins()) {
-    <h2 class="group-title">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
+    <h2 class="bq-form-group-title">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
     <div class="bq-card group">
       <app-bean-origins
         [part]="originPart()"
@@ -89,14 +89,14 @@
   }
 
   @if (blocks().tasting.length > 0) {
-    <h2 class="group-title">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
+    <h2 class="bq-form-group-title">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
     <div class="bq-card group">
       <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().tasting }" />
     </div>
   }
 
   @if (blocks().frozen.length > 0) {
-    <div class="bq-card group gap">
+    <div class="bq-card group">
       <app-more-row
         label="BEAN_TAB_FROZEN_INFORMATION"
         [count]="blocks().frozen.length"
@@ -113,7 +113,7 @@
   }
 
   @if (layout().moreCount > 0) {
-    <div class="bq-card group gap">
+    <div class="bq-card group">
       <app-more-row label="BEAN_PAGE_MORE_FIELDS" [count]="layout().moreCount" [(expanded)]="moreOpen" controls="bean-form-more" />
       @if (moreOpen()) {
         <div id="bean-form-more">
@@ -212,7 +212,7 @@
       </app-field-row>
     }
     @case ('roast_range') {
-      <app-roast-swatches id="bean-form-roast_range" class="row" label="BEAN_DATA_ROAST_NAME" [value]="draft().roast_range ?? 0" (valueChange)="set('roast_range', $event)" />
+      <app-roast-swatches id="bean-form-roast_range" label="BEAN_DATA_ROAST_NAME" [value]="draft().roast_range ?? 0" [valueText]="degreeText()" (valueChange)="set('roast_range', $event)" />
     }
     @case ('roast') {
       <app-choice-row
@@ -220,6 +220,7 @@
         controlId="bean-form-roast"
         [label]="'BEAN_DATA_ROAST_NAME_TYPE' | translate"
         [valueLabel]="roastType().label"
+        [said]="roastType().said"
         (opened)="chooseRoastType()"
       />
     }

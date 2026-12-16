@@ -68,7 +68,7 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
       border: 0;
       border-radius: var(--bq-radius-pill);
       background: none;
-      color: var(--bq-text-secondary);
+      color: var(--bq-border-strong);
       cursor: pointer;
     }
 

@@ -1,18 +1,21 @@
+@use '../../../theme/hairline';
+
 // The cards of the page hold cells and rows edge to edge; the cells and rows
-// keep the text edge themselves.
+// keep the text edge themselves. Cards stand 10 apart, 6 below their title.
 .group {
-  margin-block-start: var(--bq-space-1);
+  margin-block-start: calc(var(--bq-space-1) * 2.5);
   padding: 0;
   overflow: visible;
 }
 
-.gap {
-  margin-block-start: var(--bq-section-gap);
+.bq-form-group-title + .group {
+  margin-block-start: calc(var(--bq-space-1) * 1.5);
 }
 
+// A row of 48: a control of 44 and 2 above and below it.
 .row {
   display: block;
-  padding: var(--bq-space-1) var(--bq-space-4);
+  padding: calc(var(--bq-space-1) / 2) var(--bq-space-4);
 }
 
 .toggle {
@@ -24,25 +27,11 @@ app-bean-origins {
   display: block;
 }
 
-app-field-row {
-  display: block;
-  padding: var(--bq-space-1) var(--bq-space-4);
-}
-
 // Rows of a card apart by a hairline from the text edge on.
 .group > :not(:first-child),
 #bean-form-more > :not(:first-child),
 #bean-form-frozen > :not(:first-child) {
-  border-block-start: 1px solid var(--bq-border-subtle);
-}
-
-.group-title {
-  margin: 0;
-  padding: var(--bq-section-gap) var(--bq-gutter) var(--bq-head-gap);
-  font-size: var(--bq-type-lead);
-  font-weight: 700;
-  line-height: var(--bq-leading-body);
-  color: var(--bq-text-primary);
+  @include hairline.from-text-edge;
 }
 
 // Text buttons named by what they do, in the accent.

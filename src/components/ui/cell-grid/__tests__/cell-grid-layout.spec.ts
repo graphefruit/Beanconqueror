@@ -32,6 +32,11 @@ describe('cell grid layout', () => {
         expect(cellColumns(count, width, fontSize)).toBe(columns);
       });
     }
+
+    it('keeps pairs on a tablet where at most two are asked for', () => {
+      expect(cellColumns(6, 690, 16, Number.POSITIVE_INFINITY, 2)).toBe(2);
+      expect(cellColumns(1, 690, 16, Number.POSITIVE_INFINITY, 2)).toBe(1);
+    });
   });
 
   describe('largeText', () => {

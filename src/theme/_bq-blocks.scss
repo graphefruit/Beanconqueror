@@ -358,6 +358,18 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-secondary);
   }
 
+  // The head of a group of a form page (bean, green bean, roast): 18/700,
+  // 20 below the card above it.
+  .bq-form-group-title {
+    margin: 0;
+    padding: calc(var(--bq-space-1) * 5)
+      calc(var(--bq-gutter) + var(--bq-space-1)) 0;
+    font-size: var(--bq-type-lead);
+    font-weight: 700;
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-primary);
+  }
+
   // A sentence that leads into a page, above its first card. Its words fit a
   // line; hyphenated they only read worse ("usu-ally").
   .bq-lead {

@@ -1,6 +1,6 @@
 :host {
   display: block;
-  padding: var(--bq-space-2) var(--bq-space-4);
+  padding: var(--bq-space-2) var(--bq-space-4) calc(var(--bq-space-1) * 2.5);
 }
 
 .head {

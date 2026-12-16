@@ -1,11 +1,17 @@
+@use '../../../theme/hairline';
+
 :host {
   display: block;
 }
 
 .hint,
+// The sum of the shares as a line of 44, like the rows around it.
 .shares {
+  display: flex;
+  align-items: center;
+  min-height: var(--bq-touch-target);
   margin: 0;
-  padding: 0 var(--bq-space-4) var(--bq-space-2);
+  padding: var(--bq-space-1) var(--bq-space-4);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
@@ -26,11 +32,10 @@
   align-items: center;
   gap: var(--bq-space-2);
   width: 100%;
-  min-height: var(--bq-touch-target);
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
   padding: var(--bq-space-2) var(--bq-space-4);
   border: 0;
-  border-block-start: 1px solid var(--bq-border-subtle);
-  background: transparent;
+  @include hairline.from-text-edge;
   color: var(--bq-text-primary);
   font: inherit;
   text-align: start;
@@ -97,8 +102,9 @@
 
 .add {
   width: 100%;
+  min-height: var(--bq-space-12);
   border: 0;
-  border-block-start: 1px solid var(--bq-border-subtle);
+  @include hairline.from-text-edge;
   border-radius: 0;
   color: var(--bq-text-accent);
   padding: var(--bq-space-2) var(--bq-space-4);

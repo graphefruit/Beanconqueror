@@ -36,12 +36,14 @@ export function largeText(screenWidth: number, fontSize: number): boolean {
  * The columns for `count` cells in a grid `width` wide at the text size
  * `fontSize`. Where four fit, the columns leave as few gaps in the last
  * row as they can (three cells take three columns, six take three).
+ * `max` keeps pairs together, e.g. a time beside its temperature.
  */
 export function cellColumns(
   count: number,
   width: number,
   fontSize: number,
   screenWidth = Number.POSITIVE_INFINITY,
+  max = 4,
 ): number {
   if (count <= 1 || largeText(screenWidth, fontSize)) {
     return 1;
@@ -50,7 +52,7 @@ export function cellColumns(
   // for its label or word is measured and takes a row of its own.
   const fit =
     width >= WIDE_GRID
-      ? Math.max(2, Math.min(4, Math.floor(width / (MIN_CELL * fontSize))))
+      ? Math.max(2, Math.min(max, Math.floor(width / (MIN_CELL * fontSize))))
       : 2;
   if (count <= fit) {
     return count;

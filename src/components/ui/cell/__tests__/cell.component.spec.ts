@@ -23,6 +23,7 @@ import { CellComponent } from '../cell.component';
     [required]="required()"
     [error]="error()"
     [readonly]="readonly()"
+    [beside]="beside()"
     [recognised]="recognised()"
     [suggest]="suggest()"
     (suggestionCount)="counts.push($event)"
@@ -42,6 +43,7 @@ class HostComponent {
   public readonly required = signal(false);
   public readonly error = signal('');
   public readonly readonly = signal(false);
+  public readonly beside = signal(false);
   public readonly recognised = signal(false);
   public readonly suggest = signal<Suggest | undefined>(undefined);
   public readonly counts: number[] = [];
@@ -233,6 +235,45 @@ describe('CellComponent', () => {
     expect(
       shown.every((part) => part.getAttribute('aria-hidden') === 'true'),
     ).toBeTrue();
+  });
+
+  it('shows words as body text and numbers in the semibold of the values', async () => {
+    const weight = () => getComputedStyle(field()).fontWeight;
+    expect(weight()).toBe('600');
+
+    host.kind.set('text');
+    await render();
+    expect(weight()).toBe('400');
+
+    // Also a text with suggestions, which is a line.
+    host.suggest.set(() => ({ own: [], known: [] }));
+    await render();
+    expect(field().getAttribute('role')).toBe('combobox');
+    expect(weight()).toBe('400');
+  });
+
+  it('shows an empty value to read like an empty field', async () => {
+    host.readonly.set(true);
+    await render();
+    const value = () => element().querySelector<HTMLElement>('.value');
+    expect(value().classList).toContain('empty');
+    expect(getComputedStyle(value()).fontWeight).toBe('400');
+
+    host.value.set('15.8');
+    await render();
+    expect(value().classList).not.toContain('empty');
+  });
+
+  it('shows a single value as a row, its label beside the value', async () => {
+    host.beside.set(true);
+    await render();
+    const cell = element().querySelector<HTMLElement>('app-cell');
+    const label = element().querySelector('label').getBoundingClientRect();
+    const value = field().getBoundingClientRect();
+
+    expect(getComputedStyle(cell).display).toBe('flex');
+    expect(value.left).toBeGreaterThanOrEqual(label.right);
+    expect(value.top).toBeLessThan(label.bottom);
   });
 
   it('takes the full width outside a grid', () => {

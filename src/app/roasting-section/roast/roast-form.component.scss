@@ -1,18 +1,26 @@
+@use '../../../theme/hairline';
+
 // The cells bring their own padding, so the card only rounds and frames them.
+// Cards stand 10 apart, 6 below their title.
 .roast-card {
-  padding: var(--bq-space-1) 0;
+  padding: 0;
+}
+
+.bq-form-group-title + .roast-card {
+  margin-top: calc(var(--bq-space-1) * 1.5);
 }
 
 .roast-card + .roast-card {
-  margin-top: var(--bq-space-4);
+  margin-top: calc(var(--bq-space-1) * 2.5);
 }
 
 .head-line {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--bq-space-2);
-  margin: 0;
-  padding: var(--bq-space-3) var(--bq-gutter) 0;
+  min-height: var(--bq-touch-target);
+  margin: var(--bq-space-1) 0 0;
+  padding: 0 calc(var(--bq-gutter) + var(--bq-space-1));
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
@@ -21,7 +29,6 @@
     flex: none;
     width: 1.25em;
     height: 1.25em;
-    color: var(--bq-text-accent);
   }
 }
 
@@ -37,7 +44,7 @@
   gap: var(--bq-space-2);
   width: 100%;
   min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
   border: 0;
   background: transparent;
   color: var(--bq-text-primary);
@@ -73,12 +80,23 @@
 }
 
 .pick-value {
+  font-size: var(--bq-type-live-value);
   font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+}
+
+// A row of 48 that opens a sheet.
+.pick.row {
+  min-height: var(--bq-space-12);
+}
+
+app-cell-grid {
+  display: block;
 }
 
 .pick + app-cell-grid,
 .row {
-  border-block-start: 1px solid var(--bq-border-subtle);
+  @include hairline.from-text-edge;
 }
 
 .row-label {
@@ -101,11 +119,10 @@
   align-items: flex-start;
   gap: var(--bq-space-2);
   width: 100%;
-  min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  min-height: var(--bq-space-12);
+  padding: var(--bq-space-1) var(--bq-space-4);
   border: 0;
-  border-block-start: 1px solid var(--bq-border-subtle);
-  background: transparent;
+  @include hairline.from-text-edge;
   color: var(--bq-text-accent);
   font: inherit;
   font-weight: 600;
@@ -130,14 +147,12 @@
 }
 
 app-more-row {
-  border-block-start: 1px solid var(--bq-border-subtle);
+  @include hairline.from-text-edge;
 }
 
 app-field-row,
 app-roast-swatches {
-  display: block;
-  padding: var(--bq-space-2) var(--bq-space-4);
-  border-block-start: 1px solid var(--bq-border-subtle);
+  @include hairline.from-text-edge;
 }
 
 // The date shows as a value; a tap opens the calendar.

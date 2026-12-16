@@ -9,7 +9,7 @@
   align-content: start;
   min-width: 0;
   min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
   cursor: text;
 }
 
@@ -55,7 +55,7 @@
   align-self: start;
   min-width: 0;
   font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+  line-height: var(--bq-leading-subhead);
   color: var(--bq-text-secondary);
   cursor: inherit;
 
@@ -89,7 +89,7 @@
 .value {
   flex: 1 1 4ch;
   min-width: 0;
-  min-height: var(--bq-space-8);
+  min-height: calc(var(--bq-space-6) + var(--bq-space-1));
   margin: 0;
   padding: 0;
   border: 0;
@@ -114,6 +114,26 @@
     outline: none;
     border-block-end-color: var(--bq-text-accent);
   }
+}
+
+// A number is as wide as it is, its unit right after it.
+:host(:not(.words)) .value {
+  flex: 0 1 auto;
+  min-width: 2ch;
+  field-sizing: content;
+}
+
+// Words are body text; numbers stand out in the semibold of the values.
+:host(.words) .value {
+  font-size: var(--bq-type-input);
+  font-weight: 400;
+  font-variant-numeric: normal;
+}
+
+// A value to read that is not there yet looks like an empty field.
+.value.empty {
+  font-weight: 400;
+  color: var(--bq-text-placeholder);
 }
 
 // Text grows with its lines instead of scrolling inside one. A word wider
@@ -180,6 +200,7 @@ button {
 }
 
 .scale {
+  margin-inline-start: auto;
   min-width: var(--bq-touch-target);
   min-height: var(--bq-touch-target);
   margin-block: calc(var(--bq-space-2) * -1);
@@ -211,5 +232,41 @@ button {
 
   .value {
     flex: 1 1 auto;
+  }
+}
+
+// A single value as a row of 48: the label at the start in body text, the
+// value with its unit and scale at the end; a note takes the line below.
+:host(.beside) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--bq-space-3);
+  grid-row: auto;
+  min-height: var(--bq-space-12);
+
+  .label {
+    flex: 1 0 auto;
+    align-self: center;
+    max-width: 100%;
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+  }
+
+  .line {
+    align-self: center;
+    margin-inline-start: auto;
+  }
+
+  .value {
+    text-align: end;
+  }
+
+  .scale {
+    margin-inline-start: 0;
+  }
+
+  .note {
+    flex-basis: 100%;
   }
 }

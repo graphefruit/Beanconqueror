@@ -542,6 +542,24 @@ describe('BeanFormComponent', () => {
       expect(element.querySelector('#bean-form-roast_custom')).not.toBeNull();
     });
 
+    it('shows an unknown roast type as "–", said as empty, and a chosen one by its name', async () => {
+      chosen('CITY_ROAST');
+      const { element, render } = await harness.open({});
+      const row = () =>
+        element.querySelector<HTMLButtonElement>('#bean-form-roast');
+
+      expect(row()?.textContent).toContain('–');
+      expect(row()?.getAttribute('aria-label')).toMatch(
+        /, A11Y\.CELL_EMPTY$|, empty$/,
+      );
+
+      row()?.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      await render();
+      expect(row()?.textContent).not.toContain('–');
+      expect(row()?.getAttribute('aria-label')).not.toMatch(/empty$/i);
+    });
+
     it('chooses the storage of a frozen bean in a sheet', async () => {
       chosen('TUBE');
       withSwitches(true, true);
@@ -770,6 +788,16 @@ describe('BeanFormComponent', () => {
 
       expect(closed).toHaveBeenCalledOnceWith(false);
     });
+  });
+
+  it('names the stored roast degree in the head of the swatches, also a half one', async () => {
+    const { element } = await harness.open({
+      bean: ingestBean(JSON.stringify({ ...fullBean(), roast_range: 2.5 })),
+    });
+    const head = element.querySelector('#bean-form-roast_range .head');
+
+    expect(head?.textContent).toContain('2.5');
+    expect(head?.textContent).not.toContain('–');
   });
 
   it('keeps the stepper of a stored half rating while it is stepped to a whole one', async () => {

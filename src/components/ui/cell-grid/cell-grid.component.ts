@@ -6,6 +6,7 @@ import {
   contentChildren,
   effect,
   ElementRef,
+  input,
   signal,
   untracked,
   viewChild,
@@ -32,6 +33,8 @@ import { CELL_TRACKS, cellColumns, cellPlaces } from './cell-grid-layout';
   `,
 })
 export class CellGridComponent {
+  /** The most columns on a wide screen; 2 keeps pairs of values in their rows. */
+  public readonly maxColumns = input(4);
   private readonly cells = contentChildren(CellComponent);
   private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
 
@@ -46,7 +49,10 @@ export class CellGridComponent {
     const wide = this.cells().map((cell) => cell.wide() || narrow.has(cell));
     const { width, fontSize, screen } = this.size();
     const count = wide.filter((isWide) => !isWide).length;
-    return cellPlaces(wide, cellColumns(count, width, fontSize, screen));
+    return cellPlaces(
+      wide,
+      cellColumns(count, width, fontSize, screen, this.maxColumns()),
+    );
   });
 
   public constructor() {

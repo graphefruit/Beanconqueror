@@ -89,7 +89,10 @@ import {
 import { AppClock } from '../../../stores/core/app-clock';
 import { changedFields } from '../../../stores/core/changed-fields';
 import { countValues } from '../../../stores/core/count-values';
-import { positiveDecimal } from '../../../stores/core/number-text';
+import {
+  positiveDecimal,
+  typedNumberText,
+} from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -530,13 +533,21 @@ export class BeanFormComponent {
     const type = this.draft().bean_roasting_type as string | undefined;
     return type && type !== 'UNKNOWN' ? type : null;
   });
+  /** The roast degree as written in the head of its swatches, "2,5" for a half one of before. */
+  protected readonly degreeText = computed(() => {
+    const degree = positiveDecimal(this.draft().roast_range);
+    return degree > 0 ? typedNumberText(degree, this.language()) : '';
+  });
+  /** An unknown roast type shows "–" like any empty value, and is said "empty". */
   protected readonly roastType = computed(() => {
     const roast = (this.draft().roast as string | undefined) ?? 'UNKNOWN';
+    const known = roast in ROASTS_ENUM && roast !== 'UNKNOWN';
     return {
       value: roast,
-      label: this.text(
-        `ROAST_TYPE_${roast in ROASTS_ENUM ? roast : 'UNKNOWN'}`,
-      ),
+      label: known ? this.text(`ROAST_TYPE_${roast}`) : '–',
+      said: known
+        ? ''
+        : `${this.text('BEAN_DATA_ROAST_NAME_TYPE')}, ${this.text('A11Y.CELL_EMPTY')}`,
     };
   });
   protected readonly storage = computed(() => {
