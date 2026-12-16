@@ -6,7 +6,12 @@ import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UILog } from '../../../services/uiLog';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
 import { filterRoasters } from '../bean-sheet-rules';
-import { BeanStore, ingestBean, toLegacyBean } from '../bean.store';
+import {
+  BeanStore,
+  ingestBean,
+  readOnlyLegacyBean,
+  toLegacyBean,
+} from '../bean.store';
 
 function storedBean(fields: Partial<IBean>): IBean {
   const bean = new Bean();
@@ -69,6 +74,21 @@ describe('ingestBean', () => {
       }),
     );
     expect(filterRoasters([bean])).toEqual(['1895']);
+  });
+});
+
+describe('readOnlyLegacyBean', () => {
+  it('reads an entry as a bean without copying its nested values', () => {
+    const entry = ingestBean(
+      JSON.stringify(storedBean({ name: 'Entry', attachments: ['a.jpg'] })),
+    );
+
+    const bean = readOnlyLegacyBean(entry);
+
+    expect(bean).toBeInstanceOf(Bean);
+    expect(bean.isFrozen()).toBeFalse();
+    expect(bean.name).toBe('Entry');
+    expect(bean.attachments).toBe(entry.attachments);
   });
 });
 

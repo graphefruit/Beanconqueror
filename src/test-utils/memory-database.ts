@@ -85,9 +85,22 @@ export class MemoryDatabase {
     ];
   }
 
+  /** The entries stored under the key, in stored order. */
+  public entries<T>(key: string): T[] {
+    return (this.values.get(key) ?? []) as T[];
+  }
+
+  /** The entry stored under the key with this uuid, or the one stored last. */
+  public entry<T extends Stored>(key: string, uuid?: string): T | undefined {
+    const entries = this.entries<T>(key);
+    return uuid === undefined
+      ? entries.at(-1)
+      : entries.find((entry) => entry.config.uuid === uuid);
+  }
+
   /** The uuids stored under the key, in stored order. */
   public uuids(key: string): string[] {
-    return uuidsOf((this.values.get(key) ?? []) as Stored[]);
+    return uuidsOf(this.entries<Stored>(key));
   }
 
   /** How often the key was written. */

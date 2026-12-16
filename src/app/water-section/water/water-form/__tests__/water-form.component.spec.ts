@@ -76,7 +76,7 @@ describe('WaterFormComponent', () => {
   let create: jasmine.Spy;
   let closed: jasmine.Spy;
 
-  const stored = () => db.values.get('WATER') as IWater[];
+  const stored = () => db.entries<IWater>('WATER');
   const entry = (uuid: string): DeepReadonly<IWater> =>
     TestBed.inject(WaterStore)
       .entries()

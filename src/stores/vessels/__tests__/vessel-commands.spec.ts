@@ -29,7 +29,7 @@ describe('VesselCommands', () => {
   let db: MemoryDatabase;
   let commands: VesselCommands;
 
-  const stored = () => db.values.get('VESSEL') as IVessel[];
+  const stored = () => db.entries<IVessel>('VESSEL');
   const storedOne = (uuid: string) =>
     stored().find((vessel) => vessel.config.uuid === uuid);
   const brews = () =>

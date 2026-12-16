@@ -69,7 +69,7 @@ describe('Saving preparation methods', () => {
   let connectDevice: jasmine.Spy;
   let saveSettings: jasmine.Spy;
 
-  const stored = () => db.values.get('PREPARATION') as IPreparation[];
+  const stored = () => db.entries<IPreparation>('PREPARATION');
   const entry = (uuid: string) =>
     TestBed.inject(PreparationStore)
       .entries()

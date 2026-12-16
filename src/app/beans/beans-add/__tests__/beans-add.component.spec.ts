@@ -1,11 +1,4 @@
-import {
-  provideZonelessChangeDetection,
-  signal,
-  WritableSignal,
-} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-
-import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import moment from 'moment';
 
@@ -13,30 +6,18 @@ import { Bean } from '../../../../classes/bean/bean';
 import { BeanRoastInformation } from '../../../../classes/bean/beanRoastInformation';
 import { GreenBean } from '../../../../classes/green-bean/green-bean';
 import { Settings } from '../../../../classes/settings/settings';
-import { StorageClass } from '../../../../classes/storageClass';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
-import { RequiredFields } from '../../../../services/a11y/required-fields.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UIImage } from '../../../../services/uiImage';
-import { UIToast } from '../../../../services/uiToast';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
-import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { BeanFormHarness } from '../../../../test-utils/bean-form-harness';
 import { BeansAddComponent } from '../beans-add.component';
 
 /** The template is left out: the tabs have their own specs. */
 describe('BeansAddComponent', () => {
   const sort = (country: string) => ({ country }) as IBeanInformation;
+  let harness: BeanFormHarness;
   let steps: string[];
-  let saved: boolean;
-  /** Messages the collection shows for the write. */
-  let reported: number;
-  let shown: number;
-  let settings: WritableSignal<ISettings>;
+  let settings: BeanFormHarness['settings'];
   let add: jasmine.Spy;
   let updateSettings: jasmine.Spy;
   let showMessage: jasmine.Spy;
@@ -48,85 +29,25 @@ describe('BeansAddComponent', () => {
   let trackBulkContentImpressions: jasmine.Spy;
 
   beforeEach(() => {
-    steps = [];
-    saved = true;
-    reported = 0;
-    shown = 0;
-    spyOn(StorageClass, 'getMessagesShown').and.callFake(() => shown);
-    settings = signal<ISettings>(new Settings());
-    add = jasmine.createSpy('add').and.callFake((bean: Bean) => {
-      steps.push(`add ${bean.name}`);
-      shown += reported;
-      return Promise.resolve(saved);
-    });
-    updateSettings = jasmine.createSpy('update').and.resolveTo(true);
-    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
-    showConfirm = jasmine.createSpy('showConfirm').and.resolveTo('YES');
-    report = jasmine.createSpy('report').and.resolveTo();
-    duplicate = jasmine
-      .createSpy('duplicateInternalFile')
-      .and.callFake((path: string) => Promise.resolve(`copy-${path}`));
-    trackEvent = jasmine.createSpy('trackEvent');
-    trackBulkEvents = jasmine.createSpy('trackBulkEvents');
-    trackBulkContentImpressions = jasmine.createSpy(
-      'trackBulkContentImpressions',
-    );
-    TestBed.overrideComponent(BeansAddComponent, {
-      set: { template: '', imports: [] },
-    });
+    harness = new BeanFormHarness();
+    add = harness.command('add');
+    ({
+      steps,
+      settings,
+      updateSettings,
+      showMessage,
+      showConfirm,
+      report,
+      duplicate,
+      trackEvent,
+      trackBulkEvents,
+      trackBulkContentImpressions,
+    } = harness);
+    harness.withoutTemplate(BeansAddComponent);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
+        ...harness.providers(),
         { provide: BeanCommands, useValue: { add } },
-        {
-          provide: SettingsStore,
-          useValue: { settings, update: updateSettings },
-        },
-        { provide: RequiredFields, useValue: { report } },
-        { provide: UIAlert, useValue: { showMessage, showConfirm } },
-        {
-          provide: UIAnalytics,
-          useValue: {
-            trackEvent,
-            trackBulkEvents,
-            trackBulkContentImpressions,
-          },
-        },
-        {
-          provide: UIBeanHelper,
-          useValue: {
-            logUsedBeanParameters: () => steps.push('log parameters'),
-          },
-        },
-        {
-          provide: UIHelper,
-          useValue: { cloneData: (v: unknown) => StorageClass.cloneData(v) },
-        },
-        {
-          provide: UIImage,
-          useValue: { deleteAddedPhotos: () => Promise.resolve() },
-        },
-        {
-          provide: UIFileHelper,
-          useValue: { duplicateInternalFile: duplicate },
-        },
-        { provide: Platform, useValue: {} },
-        { provide: AlertController, useValue: {} },
-        {
-          provide: UIToast,
-          useValue: {
-            showInfoToast: (key: string) => steps.push(`toast ${key}`),
-          },
-        },
-        {
-          provide: ModalController,
-          useValue: {
-            dismiss: (_data: unknown, role: string, id: string) => {
-              steps.push(`dismiss ${role} ${id}`);
-              return Promise.resolve(true);
-            },
-          },
-        },
       ],
     });
   });
@@ -426,7 +347,7 @@ describe('BeansAddComponent', () => {
   });
 
   it('stays open with one message when nothing was saved and nobody said so', async () => {
-    saved = false;
+    harness.saved = false;
     const form = await open();
     form.data.name = 'Kenya';
 
@@ -443,8 +364,8 @@ describe('BeansAddComponent', () => {
   });
 
   it('stays open without a second message when the collection told of the failure', async () => {
-    saved = false;
-    reported = 1;
+    harness.saved = false;
+    harness.reported = 1;
     const form = await open();
     form.data.name = 'Kenya';
 

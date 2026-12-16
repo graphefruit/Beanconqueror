@@ -62,7 +62,7 @@ describe('GraphCommands', () => {
   let logError: jasmine.Spy;
   let logWarn: jasmine.Spy;
 
-  const stored = () => db.values.get('GRAPH') as IGraph[];
+  const stored = () => db.entries<IGraph>('GRAPH');
   const storedOne = (uuid: string) =>
     stored().find((graph) => graph.config.uuid === uuid);
 

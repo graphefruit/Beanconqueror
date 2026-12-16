@@ -26,6 +26,8 @@ import {
   BeanUsageStore,
   NO_USAGE,
 } from '../../../../stores/beans/bean-usage.store';
+import { ingestBean, toLegacyBean } from '../../../../stores/beans/bean.store';
+import { legacyRoastedBeanEntry } from '../../../../test-utils/legacy-bean-entries';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { BeanPopoverFrozenListComponent } from '../../bean-popover-frozen-list/bean-popover-frozen-list.component';
 import { BeanPopoverFreezeComponent } from '../bean-popover-freeze.component';
@@ -702,6 +704,50 @@ describe('BeanPopoverFreezeComponent', () => {
         expect(
           uiBeanHelperSpy.archiveBeanWithRatingQuestion.calls.count(),
         ).toBe(0);
+      });
+    });
+
+    describe('a roasted bean of older data', () => {
+      /** Weight and green bean weight stored as text, cost 0. */
+      beforeEach(() => {
+        bean = toLegacyBean(
+          ingestBean(JSON.stringify(legacyRoastedBeanEntry('green-bean'))),
+        );
+        bean.config.uuid = ORIGINAL_UUID;
+        component.bean = bean;
+      });
+
+      it('splits the weights stored as text and stores them as numbers', async () => {
+        open();
+        addBags(100);
+
+        await component.save();
+
+        const [bag] = storedCopies();
+        expect([bag.weight, bag.cost]).toEqual([100, 0]);
+        expect(bag.bean_roast_information.green_bean_weight).toBe(120);
+        expect([storedOriginal().weight, storedOriginal().cost]).toEqual([
+          150, 0,
+        ]);
+        expect(storedOriginal().bean_roast_information.green_bean_weight).toBe(
+          180,
+        );
+      });
+
+      it('leaves a green bean weight of null as it is on the bean and the bags', async () => {
+        bean.bean_roast_information.green_bean_weight = null;
+        open();
+        addBags(100);
+
+        await component.save();
+
+        expect(
+          storedCopies()[0].bean_roast_information.green_bean_weight,
+        ).toBeNull();
+        expect(
+          storedOriginal().bean_roast_information.green_bean_weight,
+        ).toBeNull();
+        expect(storedOriginal().weight).toBe(150);
       });
     });
 

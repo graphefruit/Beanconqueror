@@ -1,33 +1,21 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
-
 import { GreenBean } from '../../../../../classes/green-bean/green-bean';
-import { StorageClass } from '../../../../../classes/storageClass';
 import { IBeanInformation } from '../../../../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../../../../interfaces/green-bean/iGreenBean';
-import { RequiredFields } from '../../../../../services/a11y/required-fields.service';
-import { UIAlert } from '../../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../../services/uiAnalytics';
-import { UIFileHelper } from '../../../../../services/uiFileHelper';
-import { UIImage } from '../../../../../services/uiImage';
-import { UIToast } from '../../../../../services/uiToast';
 import {
   DeepReadonly,
   freezeInDev,
 } from '../../../../../stores/core/read-only';
 import { GreenBeanCommands } from '../../../../../stores/green-beans/green-bean-commands';
+import { BeanFormHarness } from '../../../../../test-utils/bean-form-harness';
 import { GreenBeanAddComponent } from '../green-bean-add.component';
 
 /** The template is left out: the tabs have their own specs. */
 describe('GreenBeanAddComponent', () => {
   const sort = (country: string) => ({ country }) as IBeanInformation;
+  let harness: BeanFormHarness;
   let steps: string[];
-  let saved: boolean;
-  /** Messages the collection shows for the write. */
-  let reported: number;
-  let shown: number;
   let add: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let report: jasmine.Spy;
@@ -36,53 +24,15 @@ describe('GreenBeanAddComponent', () => {
   let deleteAddedPhotos: jasmine.Spy;
 
   beforeEach(() => {
-    steps = [];
-    saved = true;
-    reported = 0;
-    shown = 0;
-    spyOn(StorageClass, 'getMessagesShown').and.callFake(() => shown);
-    add = jasmine.createSpy('add').and.callFake((greenBean: IGreenBean) => {
-      steps.push(`add ${greenBean.name}`);
-      shown += reported;
-      return Promise.resolve(saved);
-    });
-    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
-    report = jasmine.createSpy('report').and.resolveTo();
-    duplicate = jasmine
-      .createSpy('duplicateInternalFile')
-      .and.callFake((path: string) => Promise.resolve(`copy-${path}`));
-    trackEvent = jasmine.createSpy('trackEvent');
-    deleteAddedPhotos = jasmine.createSpy('deleteAddedPhotos').and.resolveTo();
-    TestBed.overrideComponent(GreenBeanAddComponent, {
-      set: { template: '', imports: [] },
-    });
+    harness = new BeanFormHarness();
+    add = harness.command('add');
+    ({ steps, showMessage, report, duplicate, trackEvent, deleteAddedPhotos } =
+      harness);
+    harness.withoutTemplate(GreenBeanAddComponent);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
+        ...harness.providers(),
         { provide: GreenBeanCommands, useValue: { add } },
-        { provide: RequiredFields, useValue: { report } },
-        { provide: UIAlert, useValue: { showMessage } },
-        { provide: UIAnalytics, useValue: { trackEvent } },
-        { provide: UIImage, useValue: { deleteAddedPhotos } },
-        {
-          provide: UIFileHelper,
-          useValue: { duplicateInternalFile: duplicate },
-        },
-        {
-          provide: UIToast,
-          useValue: {
-            showInfoToast: (key: string) => steps.push(`toast ${key}`),
-          },
-        },
-        {
-          provide: ModalController,
-          useValue: {
-            dismiss: (_data: unknown, role: string, id: string) => {
-              steps.push(`dismiss ${role} ${id}`);
-              return Promise.resolve(true);
-            },
-          },
-        },
       ],
     });
   });
@@ -226,7 +176,7 @@ describe('GreenBeanAddComponent', () => {
   });
 
   it('stays open with one message and no toast when nothing was saved and nobody said so', async () => {
-    saved = false;
+    harness.saved = false;
     const form = await open();
     form.data.name = 'Kenya';
 
@@ -243,8 +193,8 @@ describe('GreenBeanAddComponent', () => {
   });
 
   it('stays open without a second message when the collection told of the failure', async () => {
-    saved = false;
-    reported = 1;
+    harness.saved = false;
+    harness.reported = 1;
     const form = await open();
     form.data.name = 'Kenya';
 

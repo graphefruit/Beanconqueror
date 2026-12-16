@@ -1,93 +1,32 @@
-import {
-  provideZonelessChangeDetection,
-  signal,
-  WritableSignal,
-} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-
-import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
-import { StorageClass } from '../../../../classes/storageClass';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
-import { ISettings } from '../../../../interfaces/settings/iSettings';
-import { RequiredFields } from '../../../../services/a11y/required-fields.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIImage } from '../../../../services/uiImage';
-import { UIToast } from '../../../../services/uiToast';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
-import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { BeanFormHarness } from '../../../../test-utils/bean-form-harness';
 import { BeansEditComponent } from '../beans-edit.component';
 
 /** The template is left out: the tabs have their own specs. */
 describe('BeansEditComponent', () => {
   const sort = (country: string) => ({ country }) as IBeanInformation;
+  let harness: BeanFormHarness;
   let steps: string[];
-  let saved: boolean;
-  /** Messages the collection shows for the write. */
-  let reported: number;
-  let shown: number;
-  let settings: WritableSignal<ISettings>;
+  let settings: BeanFormHarness['settings'];
   let saveEdit: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let report: jasmine.Spy;
   let trackEvent: jasmine.Spy;
 
   beforeEach(() => {
-    steps = [];
-    saved = true;
-    reported = 0;
-    shown = 0;
-    spyOn(StorageClass, 'getMessagesShown').and.callFake(() => shown);
-    settings = signal<ISettings>(new Settings());
-    saveEdit = jasmine.createSpy('saveEdit').and.callFake((bean: Bean) => {
-      steps.push(`save ${bean.name}`);
-      shown += reported;
-      return Promise.resolve(saved);
-    });
-    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
-    report = jasmine.createSpy('report').and.resolveTo();
-    trackEvent = jasmine.createSpy('trackEvent');
-    TestBed.overrideComponent(BeansEditComponent, {
-      set: { template: '', imports: [] },
-    });
+    harness = new BeanFormHarness();
+    saveEdit = harness.command('save');
+    ({ steps, settings, showMessage, report, trackEvent } = harness);
+    harness.withoutTemplate(BeansEditComponent);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
+        ...harness.providers(),
         { provide: BeanCommands, useValue: { saveEdit } },
-        { provide: SettingsStore, useValue: { settings } },
-        { provide: RequiredFields, useValue: { report } },
-        { provide: UIAlert, useValue: { showMessage } },
-        { provide: UIAnalytics, useValue: { trackEvent } },
-        { provide: Platform, useValue: {} },
-        { provide: AlertController, useValue: {} },
-        {
-          provide: UIImage,
-          useValue: {
-            deleteAddedPhotos: () => Promise.resolve(),
-            deleteRemovedPhotos: () => {
-              steps.push('delete photos');
-              return Promise.resolve();
-            },
-          },
-        },
-        {
-          provide: UIToast,
-          useValue: {
-            showInfoToast: (key: string) => steps.push(`toast ${key}`),
-          },
-        },
-        {
-          provide: ModalController,
-          useValue: {
-            dismiss: (_data: unknown, role: string, id: string) => {
-              steps.push(`dismiss ${role} ${id}`);
-              return Promise.resolve(true);
-            },
-          },
-        },
       ],
     });
   });
@@ -139,7 +78,7 @@ describe('BeansEditComponent', () => {
     expect(saveEdit).toHaveBeenCalledOnceWith(form.data());
     expect(steps).toEqual([
       'save Kenya AA',
-      'delete photos',
+      'delete removed photos',
       'toast TOAST_BEAN_EDITED_SUCCESSFULLY',
       'dismiss undefined bean-edit',
     ]);
@@ -152,7 +91,7 @@ describe('BeansEditComponent', () => {
   });
 
   it('stays open with one message when nothing was saved and nobody said so', async () => {
-    saved = false;
+    harness.saved = false;
     const form = open(storedBean());
 
     await form.editBean();
@@ -168,8 +107,8 @@ describe('BeansEditComponent', () => {
   });
 
   it('stays open without a second message when the collection told of the failure', async () => {
-    saved = false;
-    reported = 1;
+    harness.saved = false;
+    harness.reported = 1;
     const form = open(storedBean());
 
     await form.editBean();

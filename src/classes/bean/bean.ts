@@ -9,12 +9,9 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
-import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { roastShownAs } from '../../stores/beans/bean-rules';
 import { Config } from '../objectConfig/objectConfig';
-import { RoastingMachine } from '../roasting-machine/roasting-machine';
 import { storedFields } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
 
@@ -361,23 +358,6 @@ export class Bean implements IBean {
   }
   public isScannedBean(): boolean {
     return !!this.qr_code;
-  }
-
-  private getRoastingMachineStorage(): UIRoastingMachineStorage {
-    let uiRoastingMachineStorage: UIRoastingMachineStorage;
-    uiRoastingMachineStorage = UIRoastingMachineStorage.getInstance();
-
-    return uiRoastingMachineStorage;
-  }
-
-  public getRoastingMachine(): RoastingMachine {
-    const iRoastingMachine: IRoastingMachine =
-      this.getRoastingMachineStorage().getByUUID(
-        this.bean_roast_information.roaster_machine,
-      ) as IRoastingMachine;
-    const roastingMachine: RoastingMachine = new RoastingMachine();
-    roastingMachine.initializeByObject(iRoastingMachine);
-    return roastingMachine;
   }
 
   public hasPhotos() {
