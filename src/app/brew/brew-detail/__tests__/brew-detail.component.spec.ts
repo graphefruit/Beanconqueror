@@ -69,6 +69,7 @@ import { BrewDetailComponent } from '../brew-detail.component';
 })
 class BrewGraphViewStubComponent {
   public readonly flow = input<BrewFlow | null>(null);
+
   public readonly reference = input<BrewFlow | null>(null);
   public readonly marks = input<readonly unknown[]>([]);
 }
@@ -220,9 +221,19 @@ describe('BrewDetailComponent', () => {
           }),
         },
         { provide: UIFileHelper, useValue: {} },
-        { provide: UIAlert, useValue: {} },
-        { provide: UILog, useValue: {} },
-        { provide: ShareService, useValue: {} },
+        {
+          provide: UIAlert,
+          useValue: jasmine.createSpyObj('UIAlert', {
+            showMessage: Promise.resolve(),
+          }),
+        },
+        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+        {
+          provide: ShareService,
+          useValue: jasmine.createSpyObj('ShareService', {
+            shareFile: Promise.resolve(true),
+          }),
+        },
         { provide: VisualizerService, useValue: {} },
         {
           provide: FlowProfileReader,

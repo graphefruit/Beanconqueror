@@ -29,7 +29,7 @@ app-brew-graph-view {
 }
 
 .flows {
-  margin-top: var(--bq-space-2);
+  margin-block-start: var(--bq-space-2);
 }
 
 // The trophy of the best brew, as on its card.
@@ -39,6 +39,6 @@ app-brew-graph-view {
   color: var(--bq-text-secondary);
 
   ion-icon {
-    font-size: 1.125rem;
+    font-size: var(--bq-type-lead);
   }
 }

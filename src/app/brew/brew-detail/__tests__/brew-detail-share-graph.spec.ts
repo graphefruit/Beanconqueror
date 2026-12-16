@@ -101,6 +101,26 @@ describe('BrewDetailComponent sharing the graph', () => {
     expect(uiAlert.showMessage).not.toHaveBeenCalled();
   });
 
+  it('shares the graph only once it is read, instead of saying it failed', async () => {
+    let read: () => void = () => undefined;
+    Reflect.set(
+      component,
+      'flowRead',
+      new Promise<void>((resolve) => {
+        read = resolve;
+      }),
+    );
+    showGraph(undefined);
+
+    const sharing = component.shareFlowProfile();
+    showGraph({ exportImage } as unknown as BrewGraphViewComponent);
+    read();
+    await sharing;
+
+    expect(shareService.shareFile).toHaveBeenCalledOnceWith('', IMAGE);
+    expect(uiAlert.showMessage).not.toHaveBeenCalled();
+  });
+
   it('says so and logs the cause when the image cannot be made', async () => {
     const failure = new Error('The graph is not drawn');
     exportImage.and.rejectWith(failure);

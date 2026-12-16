@@ -1,8 +1,10 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -267,6 +269,9 @@ export class BrewDetailComponent {
   /** The graph of the brew as read from its file; undefined while it is read. */
   protected readonly flow = signal<BrewFlow | null | undefined>(undefined);
   protected readonly reference = signal<BrewFlow | null>(null);
+  /** The graph being read; shared only once it is there. */
+  private flowRead: Promise<void> = Promise.resolve();
+  private readonly injector = inject(Injector);
   private readonly graphView = viewChild(BrewGraphViewComponent);
   protected readonly graphMarks = computed(() =>
     brewMarksIn(this.translate, this.data()),
@@ -292,6 +297,19 @@ export class BrewDetailComponent {
   );
 
   private readonly preparations = inject(PreparationStore).entries;
+  // Only the switches and the order, so other changes of the settings lay
+  // nothing out anew.
+  private readonly fieldSettings = computed(
+    () => ({
+      manage_parameters: this.settings().manage_parameters,
+      brew_order: this.settings().brew_order,
+    }),
+    {
+      equal: (a, b) =>
+        a.manage_parameters === b.manage_parameters &&
+        a.brew_order === b.brew_order,
+    },
+  );
   /**
    * The fields switched on, by the settings or the preparation of the brew.
    * They follow changes of settings and preparation while the details are
@@ -302,7 +320,11 @@ export class BrewDetailComponent {
     const preparation =
       this.preparations().find((entry) => entry.config.uuid === uuid) ??
       (noPreparation ??= new Preparation());
-    return brewFieldLayout(BREW_DETAIL_FIELDS, this.settings(), preparation);
+    return brewFieldLayout(
+      BREW_DETAIL_FIELDS,
+      this.fieldSettings(),
+      preparation,
+    );
   });
   private readonly machineShown = computed(
     () =>
@@ -417,7 +439,9 @@ export class BrewDetailComponent {
     ];
   });
 
-  protected readonly note = computed(() => (this.data().note ?? '').trim());
+  protected readonly note = computed(() =>
+    String(this.data().note ?? '').trim(),
+  );
 
   /** The groups with their values; a group without one is gone. */
   protected readonly groups = computed((): ShownGroup[] => {
@@ -466,7 +490,8 @@ export class BrewDetailComponent {
       BREW_TRACKING.ACTIONS.DETAIL,
     );
     this.loaded.set(true);
-    await this.loadFlow();
+    this.flowRead = this.loadFlow();
+    await this.flowRead;
   }
 
   /** Reads the graph of the brew with the reference it was made against. */
@@ -664,7 +689,7 @@ export class BrewDetailComponent {
       this.cell(
         'cupping_note',
         'BREW_DETAIL_CUPPING_NOTE',
-        { shown: (this.data().cupping?.notes ?? '').trim() },
+        { shown: String(this.data().cupping?.notes ?? '').trim() },
         { wide: true },
       ),
   };
@@ -757,11 +782,12 @@ export class BrewDetailComponent {
   /** The aromas of the brew, the common ones first. */
   private flavors(): string {
     const flavor = this.data().cupped_flavor;
+    const custom = flavor?.custom_flavors;
     return [
       ...Object.keys(flavor?.predefined_flavors ?? {}).map((key) =>
         this.t(`CUPPING_${key}`),
       ),
-      ...(flavor?.custom_flavors ?? []),
+      ...(Array.isArray(custom) ? custom.map(String) : []),
     ].join(', ');
   }
 
@@ -793,8 +819,8 @@ export class BrewDetailComponent {
     }
   }
 
-  public copyNotesToClipboard() {
-    this.uiHelper.copyToClipboard(this.data().note);
+  public async copyNotesToClipboard(): Promise<void> {
+    await this.uiHelper.copyToClipboard(this.data().note);
   }
 
   public async detailBean(uuid = this.data().bean) {
@@ -822,7 +848,8 @@ export class BrewDetailComponent {
     if (returningBrew) {
       this.data.set(returningBrew);
       // Editing can replace the graph or its reference.
-      await this.loadFlow();
+      this.flowRead = this.loadFlow();
+      await this.flowRead;
     }
   }
 
@@ -889,6 +916,13 @@ export class BrewDetailComponent {
 
   public async shareFlowProfile() {
     let shared = false;
+    // Shared from the sheet while the graph is still read: once it shows.
+    await this.flowRead;
+    if (this.data().flow_profile && !this.graphView()) {
+      await new Promise<void>((resolve) =>
+        afterNextRender(() => resolve(), { injector: this.injector }),
+      );
+    }
     try {
       const view = this.graphView();
       if (view) {
