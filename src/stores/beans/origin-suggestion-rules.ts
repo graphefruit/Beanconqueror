@@ -1,7 +1,3 @@
-import type {
-  Suggestion,
-  SuggestionGroups,
-} from '../../components/ui/typeahead/typeahead.component';
 import {
   ORIGIN_COUNTRIES,
   ORIGIN_PROCESSING,
@@ -9,12 +5,20 @@ import {
 } from '../../data/origin-base-list';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import {
+  ISuggestion,
+  ISuggestionGroups,
+} from '../../interfaces/suggestion/iSuggestion';
+import { countValues } from '../core/count-values';
+import {
+  Matchable,
+  matchable,
   MatchPlace,
   matchPlace,
   MatchQuality,
-  sameSpelling,
+  searchKey,
 } from '../core/name-match';
 import { languageTag } from '../core/number-text';
+import { beanVarietyValues, lastVarietyPart } from './bean-form-rules';
 
 /**
  * Suggestions for the origin fields of beans and green beans: the user's own
@@ -22,7 +26,7 @@ import { languageTag } from '../core/number-text';
  * a known spelling only helps to find an own one.
  */
 
-/** A value of the user's beans and how often they hold it. */
+/** A value of the user's beans and green beans, and in how many of them it is. */
 export interface OwnValue {
   readonly value: string;
   readonly count: number;
@@ -34,12 +38,18 @@ export interface KnownValue {
   readonly aliases: readonly string[];
 }
 
-/** Each stored value once, with how often it is stored. */
-export function countedValues(values: readonly string[]): OwnValue[] {
-  const counts = new Map<string, number>();
-  for (const value of values) {
-    counts.set(value, (counts.get(value) ?? 0) + 1);
-  }
+/**
+ * The values of an origin field across `entries`, the beans and the green
+ * beans together, each with the number of entries that hold it; blanks are
+ * left out.
+ */
+export function ownOriginValues(
+  entries: readonly Parameters<typeof beanVarietyValues>[0][],
+  field: keyof IBeanInformation,
+): OwnValue[] {
+  const { counts } = countValues(entries, (entry) =>
+    beanVarietyValues(entry, field),
+  );
   return [...counts].map(([value, count]) => ({ value, count }));
 }
 
@@ -56,7 +66,7 @@ export interface KnownContext {
 export function knownOriginValues(
   field: keyof IBeanInformation,
   context: KnownContext,
-): KnownValue[] {
+): readonly KnownValue[] {
   switch (field) {
     case 'country':
       return knownCountries(context.language);
@@ -77,16 +87,24 @@ export function knownOriginValues(
   }
 }
 
-function knownCountries(language: string): KnownValue[] {
+const countriesByLanguage = new Map<string, readonly KnownValue[]>();
+
+function knownCountries(language: string): readonly KnownValue[] {
+  const cached = countriesByLanguage.get(language);
+  if (cached) {
+    return cached;
+  }
   try {
     const names = new Intl.DisplayNames([languageTag(language), 'en'], {
       type: 'region',
     });
     const english = new Intl.DisplayNames(['en'], { type: 'region' });
-    return ORIGIN_COUNTRIES.map(({ code, aliases = [] }) => ({
+    const countries = ORIGIN_COUNTRIES.map(({ code, aliases = [] }) => ({
       value: names.of(code),
       aliases: [english.of(code), code, ...aliases],
     }));
+    countriesByLanguage.set(language, countries);
+    return countries;
   } catch {
     // Without country names in this web view the field suggests the user's own countries only.
     return [];
@@ -106,135 +124,159 @@ function harvests(year: number): KnownValue[] {
     .map((value) => ({ value, aliases: [] }));
 }
 
+interface Pooled {
+  readonly value: string;
+  readonly count: number;
+  readonly order: number;
+  /** The value first, then the spellings that also find it. */
+  readonly spellings: readonly Matchable[];
+}
+
+/** The values of a field prepared once, to be searched on every key. */
+export interface OriginPool {
+  readonly own: readonly Pooled[];
+  readonly known: readonly Pooled[];
+}
+
 /**
- * The part of the text the user is typing: a list field ("Bourbon, Typica;
- * Gei") is typed after its last comma or semicolon.
+ * Prepares the own and the known values of a field for `originSuggestions`.
+ * An own spelling of a known value is found by the known spellings too; a
+ * known value that is an own spelling is left out.
  */
-function typedPart(
-  text: string,
-  list: boolean,
-): { kept: string; typed: string } {
-  const cut = list
-    ? Math.max(text.lastIndexOf(','), text.lastIndexOf(';')) + 1
-    : 0;
-  return { kept: text.slice(0, cut), typed: text.slice(cut) };
+export function originPool(
+  own: readonly OwnValue[],
+  known: readonly KnownValue[],
+): OriginPool {
+  const knownByKey = new Map<string, KnownValue>();
+  for (const entry of known) {
+    for (const spelling of [entry.value, ...entry.aliases]) {
+      const key = searchKey(spelling);
+      if (!knownByKey.has(key)) {
+        knownByKey.set(key, entry);
+      }
+    }
+  }
+  const ownKeys = new Set<string>();
+  const pooledOwn = own.map(({ value, count }, order) => {
+    const key = searchKey(value);
+    ownKeys.add(key);
+    const entry = knownByKey.get(key);
+    const others = entry
+      ? [entry.value, ...entry.aliases].filter(
+          (spelling) => searchKey(spelling) !== key,
+        )
+      : [];
+    return {
+      value,
+      count,
+      order,
+      spellings: [value, ...others].map(matchable),
+    };
+  });
+  const pooledKnown = known
+    .filter(({ value }) => !ownKeys.has(searchKey(value)))
+    .map(({ value, aliases }, order) => ({
+      value,
+      count: 0,
+      order,
+      spellings: [value, ...aliases].map(matchable),
+    }));
+  return { own: pooledOwn, known: pooledKnown };
 }
 
 interface Hit {
-  readonly value: string;
+  readonly entry: Pooled;
   readonly quality: MatchQuality;
-  readonly order: number;
-  readonly count: number;
-  readonly parts: Pick<Suggestion, 'before' | 'match' | 'after' | 'alias'>;
+  readonly parts: Pick<ISuggestion, 'before' | 'match' | 'after' | 'alias'>;
 }
 
 /**
- * How `value` matches the typed text, itself or through one of its aliases.
+ * How a value matches the search, itself or through another spelling.
  * Inside a word only from three characters on, as one or two would match
  * almost everything.
  */
-function hit(
-  value: string,
-  aliases: readonly string[],
-  typed: string,
-): Pick<Hit, 'quality' | 'parts'> | undefined {
+function hit(entry: Pooled, wanted: string): Hit | undefined {
   const lowest =
-    typed.trim().length >= 3 ? MatchQuality.Inside : MatchQuality.WordStart;
+    wanted.length >= 3 ? MatchQuality.Inside : MatchQuality.WordStart;
   const good = (place: MatchPlace | undefined) =>
     place && place.quality >= lowest ? place : undefined;
-  const own = good(matchPlace(value, typed));
+  const [value, ...others] = entry.spellings;
+  const own = good(matchPlace(value, wanted));
   let alias: { name: string; place: MatchPlace } | undefined;
-  for (const name of aliases) {
-    const place = good(matchPlace(name, typed));
+  for (const other of others) {
+    const place = good(matchPlace(other, wanted));
     if (place && place.quality > (alias?.place.quality ?? 0)) {
-      alias = { name, place };
+      alias = { name: other.text, place };
     }
   }
   if (own && own.quality >= (alias?.place.quality ?? 0)) {
     return {
+      entry,
       quality: own.quality,
       parts: {
-        before: value.slice(0, own.start),
-        match: value.slice(own.start, own.end),
-        after: value.slice(own.end),
+        before: entry.value.slice(0, own.start),
+        match: entry.value.slice(own.start, own.end),
+        after: entry.value.slice(own.end),
         alias: '',
       },
     };
   }
-  // The value does not show the better match, so the alias that matched is named.
+  // The value does not show the better match, so the spelling that matched is named.
   return (
     alias && {
+      entry,
       quality: alias.place.quality,
-      parts: { before: value, match: '', after: '', alias: alias.name },
+      parts: { before: entry.value, match: '', after: '', alias: alias.name },
     }
   );
 }
 
-/** The known value an own spelling belongs to, so it is found by the known aliases too. */
-function aliasesOf(value: string, known: readonly KnownValue[]): string[] {
-  const entry = known.find((candidate) =>
-    [candidate.value, ...candidate.aliases].some((spelling) =>
-      sameSpelling(spelling, value),
-    ),
-  );
-  return entry
-    ? [entry.value, ...entry.aliases].filter(
-        (spelling) => !sameSpelling(spelling, value),
-      )
-    : [];
-}
-
-function byQuality(a: Hit, b: Hit): number {
-  return b.quality - a.quality || b.count - a.count || a.order - b.order;
+function hits(pooled: readonly Pooled[], wanted: string): Hit[] {
+  return pooled
+    .map((entry) => hit(entry, wanted))
+    .filter((found) => !!found)
+    .sort(
+      (a, b) =>
+        b.quality - a.quality ||
+        b.entry.count - a.entry.count ||
+        a.entry.order - b.entry.order,
+    );
 }
 
 /**
  * The suggestions for the text of a field, at most `limit` of them: the own
- * values that match, most used first, then the known values that are no own
- * spelling, in the order of their list. Each group gets at least half of the
- * places while the other has more matches than fit. Empty for an empty field.
- * A list field suggests for the part after its last comma or semicolon.
+ * values that match, most used first, then the known values, in the order of
+ * their list. Each group gets at least half of the places while the other
+ * has more matches than fit. Empty for an empty field. A field holding
+ * several values suggests for the last one.
  */
 export function originSuggestions(
-  own: readonly OwnValue[],
-  known: readonly KnownValue[],
+  pool: OriginPool,
   text: string,
   limit: number,
   list = false,
-): SuggestionGroups {
-  const { kept, typed } = typedPart(text, list);
-  if (typed.trim() === '') {
+): ISuggestionGroups {
+  const { kept, last } = list
+    ? lastVarietyPart(text)
+    : { kept: '', last: text };
+  const wanted = searchKey(last);
+  if (wanted === '') {
     return { own: [], known: [] };
   }
-  const ownHits = own
-    .map((entry, order) => {
-      const match = hit(entry.value, aliasesOf(entry.value, known), typed);
-      return match && { ...match, ...entry, order };
-    })
-    .filter((entry) => !!entry)
-    .sort(byQuality);
-  const knownHits = known
-    .filter(
-      ({ value }) => !own.some((entry) => sameSpelling(entry.value, value)),
-    )
-    .map((entry, order) => {
-      const match = hit(entry.value, entry.aliases, typed);
-      return match && { ...match, value: entry.value, count: 0, order };
-    })
-    .filter((entry) => !!entry)
-    .sort(byQuality);
+  const own = hits(pool.own, wanted);
+  const known = hits(pool.known, wanted);
   const ownShown = Math.min(
-    ownHits.length,
-    Math.max(Math.ceil(limit / 2), limit - knownHits.length),
+    own.length,
+    Math.max(Math.ceil(limit / 2), limit - known.length),
   );
-  const suggestion = (entry: Hit): Suggestion => ({
+  const suggestion = ({ entry, parts }: Hit): ISuggestion => ({
     value: entry.value,
-    text: kept === '' ? entry.value : `${kept} ${entry.value}`,
+    text: kept === '' ? entry.value : `${kept.trimEnd()} ${entry.value}`,
     count: entry.count,
-    ...entry.parts,
+    ...parts,
   });
   return {
-    own: ownHits.slice(0, ownShown).map(suggestion),
-    known: knownHits.slice(0, limit - ownShown).map(suggestion),
+    own: own.slice(0, ownShown).map(suggestion),
+    known: known.slice(0, limit - ownShown).map(suggestion),
   };
 }

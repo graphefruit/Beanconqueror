@@ -6,6 +6,7 @@ import {
   frozenFieldsOnEdit,
   hasBeanName,
   hasSortInformation,
+  lastVarietyPart,
   leftAloneInFrozenGroup,
   needsFrozenId,
   newFrozenId,
@@ -14,6 +15,7 @@ import {
   roastTimeOfDay,
   storedVarietyValues,
   varietiesForMix,
+  varietyParts,
 } from '../bean-form-rules';
 
 describe('bean form rules', () => {
@@ -213,6 +215,30 @@ describe('bean form rules', () => {
         3723,
       );
     });
+  });
+
+  describe('varietyParts and lastVarietyPart', () => {
+    const cases: [string, string[], string, string][] = [
+      // text, parts, kept, last
+      [
+        'Bourbon, Typica; Geisha',
+        ['Bourbon', 'Typica', 'Geisha'],
+        'Bourbon, Typica; ',
+        'Geisha',
+      ],
+      ['SL28,Ru', ['SL28', 'Ru'], 'SL28,', 'Ru'],
+      // The space after a comma is typed into the next value.
+      ['SL28, ', ['SL28'], 'SL28,', ' '],
+      // A semicolon without a space is part of a value, for both.
+      ['A;B', ['A;B'], '', 'A;B'],
+      ['Gesha', ['Gesha'], '', 'Gesha'],
+    ];
+    for (const [text, parts, kept, last] of cases) {
+      it(`cuts "${text}" the same way`, () => {
+        expect(varietyParts(text)).toEqual(parts);
+        expect(lastVarietyPart(text)).toEqual({ kept, last });
+      });
+    }
   });
 
   describe('storedVarietyValues', () => {

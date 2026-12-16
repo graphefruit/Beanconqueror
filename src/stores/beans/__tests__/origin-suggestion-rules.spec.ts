@@ -1,16 +1,16 @@
 import de from '../../../assets/i18n/de.json';
-import { SuggestionGroups } from '../../../components/ui/typeahead/typeahead.component';
 import {
   ORIGIN_PROCESSING,
   ORIGIN_VARIETIES,
 } from '../../../data/origin-base-list';
-import { storedVarietyValues } from '../bean-form-rules';
+import { ISuggestionGroups as SuggestionGroups } from '../../../interfaces/suggestion/iSuggestion';
 import {
-  countedValues,
   KnownContext,
   knownOriginValues,
   KnownValue,
+  originPool,
   originSuggestions,
+  ownOriginValues,
   OwnValue,
 } from '../origin-suggestion-rules';
 
@@ -30,6 +30,16 @@ function read(groups: SuggestionGroups): { own: string[]; known: string[] } {
   const line = ({ value, alias, count }: SuggestionGroups['own'][number]) =>
     `${value}${alias ? ` · ${alias}` : ''}${count ? ` ${count}×` : ''}`;
   return { own: groups.own.map(line), known: groups.known.map(line) };
+}
+
+function suggest(
+  ownValues: readonly OwnValue[],
+  known: readonly KnownValue[],
+  text: string,
+  limit: number,
+  list = false,
+): SuggestionGroups {
+  return originSuggestions(originPool(ownValues, known), text, limit, list);
 }
 
 function own(...values: [string, number][]): OwnValue[] {
@@ -84,7 +94,9 @@ describe('origin suggestion rules', () => {
     it('should know no countries where the web view has no country names', () => {
       spyOn(Intl, 'DisplayNames').and.throwError('not supported');
 
-      expect(knownOriginValues('country', context)).toEqual([]);
+      expect(
+        knownOriginValues('country', { ...context, language: 'fr' }),
+      ).toEqual([]);
     });
 
     it('should translate the processing methods', () => {
@@ -112,17 +124,21 @@ describe('origin suggestion rules', () => {
     });
   });
 
-  describe('countedValues', () => {
-    it('should count each stored spelling on its own', () => {
+  describe('ownOriginValues', () => {
+    it('should count the beans and green beans that hold each spelling, without blanks', () => {
       const beans = [
         { bean_information: [{ country: 'Kenia' }, { country: 'Ethiopia' }] },
-        { bean_information: [{ country: 'Kenia' }] },
-        { bean_information: [{ country: 'kenia' }] },
+        { bean_information: [{ country: 'Kenia' }, { country: 'Kenia' }] },
+        { bean_information: [{ country: 'kenia' }, { country: '  ' }] },
+      ];
+      const greenBeans = [
+        { bean_information: [{ country: 'Kenia, Ethiopia' }] },
+        { bean_information: [{ country: 12 as unknown as string }] },
       ];
 
-      expect(countedValues(storedVarietyValues(beans, 'country'))).toEqual([
-        { value: 'Kenia', count: 2 },
-        { value: 'Ethiopia', count: 1 },
+      expect(ownOriginValues([...beans, ...greenBeans], 'country')).toEqual([
+        { value: 'Kenia', count: 3 },
+        { value: 'Ethiopia', count: 2 },
         { value: 'kenia', count: 1 },
       ]);
     });
@@ -132,7 +148,7 @@ describe('origin suggestion rules', () => {
     const cases: {
       name: string;
       own: OwnValue[];
-      known: KnownValue[];
+      known: readonly KnownValue[];
       text: string;
       expected: { own: string[]; known: string[] };
     }[] = [
@@ -259,19 +275,12 @@ describe('origin suggestion rules', () => {
     ];
     for (const { name, own: ownValues, known, text, expected } of cases) {
       it(`${name}: "${text}"`, () => {
-        expect(read(originSuggestions(ownValues, known, text, 8))).toEqual(
-          expected,
-        );
+        expect(read(suggest(ownValues, known, text, 8))).toEqual(expected);
       });
     }
 
     it('should mark the matching part in the value as written', () => {
-      const [suggestion] = originSuggestions(
-        own(['Äthiopien', 1]),
-        [],
-        'thio',
-        8,
-      ).own;
+      const [suggestion] = suggest(own(['Äthiopien', 1]), [], 'thio', 8).own;
 
       expect(suggestion).toEqual({
         value: 'Äthiopien',
@@ -285,24 +294,13 @@ describe('origin suggestion rules', () => {
     });
 
     it('should leave the known value out that is an own spelling', () => {
-      const suggestions = originSuggestions(
-        own(['kenia', 2]),
-        countries,
-        'ken',
-        8,
-      );
+      const suggestions = suggest(own(['kenia', 2]), countries, 'ken', 8);
 
       expect(read(suggestions)).toEqual({ own: ['kenia 2×'], known: [] });
     });
 
     it('should suggest for the part after the last comma of a list field', () => {
-      const suggestions = originSuggestions(
-        [],
-        varieties,
-        'SL28; Typica,Ru',
-        8,
-        true,
-      );
+      const suggestions = suggest([], varieties, 'SL28; Typica,Ru', 8, true);
 
       expect(suggestions.known.map(({ value, text }) => [value, text])).toEqual(
         [
@@ -310,12 +308,8 @@ describe('origin suggestion rules', () => {
           ['Sudan Rume', 'SL28; Typica, Sudan Rume'],
         ],
       );
-      expect(originSuggestions([], varieties, 'SL28, ', 8, true).known).toEqual(
-        [],
-      );
-      expect(originSuggestions([], varieties, 'Ruiru 11, Ru', 8).known).toEqual(
-        [],
-      );
+      expect(suggest([], varieties, 'SL28, ', 8, true).known).toEqual([]);
+      expect(suggest([], varieties, 'Ruiru 11, Ru', 8).known).toEqual([]);
     });
 
     describe('limits', () => {
@@ -342,12 +336,7 @@ describe('origin suggestion rules', () => {
             ...entry,
             aliases: ['own'],
           }));
-          const suggestions = originSuggestions(
-            counted(ownCount),
-            known,
-            'own',
-            limit,
-          );
+          const suggestions = suggest(counted(ownCount), known, 'own', limit);
 
           expect([suggestions.own.length, suggestions.known.length]).toEqual([
             ownShown,
@@ -358,11 +347,27 @@ describe('origin suggestion rules', () => {
 
       it('should keep the order of the known list among equal matches', () => {
         expect(
-          originSuggestions([], varieties, 'sl', 8).known.map(
-            ({ value }) => value,
-          ),
+          suggest([], varieties, 'sl', 8).known.map(({ value }) => value),
         ).toEqual(['SL28', 'SL34', 'SL14']);
       });
+    });
+
+    it('should answer a key quickly for 200 own values', () => {
+      const ownValues = Array.from({ length: 200 }, (_, i) => ({
+        value:
+          i < countries.length ? countries[i].aliases[0] : `Örtliche Lage ${i}`,
+        count: (i % 7) + 1,
+      }));
+      const pool = originPool(ownValues, countries);
+      const keys = ['k', 'ke', 'ken', 'keny', 'kenya', 'e', 'et', 'eth'];
+      const started = performance.now();
+      for (let round = 0; round < 10; round++) {
+        for (const key of keys) {
+          originSuggestions(pool, key, 8);
+        }
+      }
+      // About 0.1 ms a key on a Mac; the budget leaves room for slow runners.
+      expect((performance.now() - started) / 80).toBeLessThan(5);
     });
 
     it('should change none of the values it gets', () => {
@@ -378,7 +383,7 @@ describe('origin suggestion rules', () => {
         ),
       );
 
-      expect(() => originSuggestions(ownValues, known, 'ke', 8)).not.toThrow();
+      expect(() => suggest(ownValues, known, 'ke', 8)).not.toThrow();
       expect(ownValues).toEqual(own(['Kenia', 5]));
     });
   });
