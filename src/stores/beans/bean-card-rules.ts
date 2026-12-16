@@ -170,6 +170,41 @@ export function beanSubline(
   };
 }
 
+/** The values of an origin that "Herkunft" joins into one cell. */
+export const ORIGIN_KEYS: readonly BeanCardKey[] = [
+  'country',
+  'region',
+  'variety',
+  'processing',
+];
+
+/**
+ * The origin of a bean as one text, of the values `keys` names as far as
+ * recorded: "Kenia · Kiambu · SL28 · Gewaschen"; a blend by its sorts with
+ * their shares, "60 % Brasilien, 40 % Indien". Empty without a value.
+ */
+export function beanOrigin(
+  bean: { readonly bean_information?: readonly Partial<IBeanInformation>[] },
+  keys: readonly BeanCardKey[],
+): string {
+  const origins = (bean.bean_information ?? []).filter(
+    (one) => !!one && String(one.country ?? '').trim() !== '',
+  );
+  if (origins.length > 1 && keys.includes('country')) {
+    return origins
+      .map((one) => {
+        const share = Number(one.percentage);
+        const country = String(one.country).trim();
+        return share > 0 ? `${share} % ${country}` : country;
+      })
+      .join(', ');
+  }
+  return ORIGIN_KEYS.filter((key) => keys.includes(key))
+    .map((key) => originValues(bean, key as Origin))
+    .filter((text) => text !== '')
+    .join(' · ');
+}
+
 /** A part of the line below the name; one that yields goes first where it is tight. */
 export type LinePart = Part & { readonly yields?: boolean };
 

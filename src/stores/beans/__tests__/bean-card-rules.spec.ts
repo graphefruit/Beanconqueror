@@ -8,6 +8,7 @@ import {
   beanLevelKeys,
   beanLevelLabels,
   beanLine,
+  beanOrigin,
   beanRemaining,
   beanSubline,
   DECAF_SHORT_KEY,
@@ -304,6 +305,67 @@ describe('bean-card-rules', () => {
         { text: 'KO1' },
         { text: '7 Tage alt' },
       ]);
+    });
+  });
+
+  describe('beanOrigin', () => {
+    const ORIGIN: readonly BeanCardKey[] = [
+      'country',
+      'region',
+      'variety',
+      'processing',
+    ];
+
+    it('names country, region, variety and processing of one origin in one line, as far as recorded', () => {
+      const bean = {
+        bean_information: [
+          origin({
+            country: 'Kenia',
+            region: 'Kiambu',
+            variety: 'SL28, SL34',
+            processing: 'Gewaschen',
+          }),
+        ],
+      };
+      expect(beanOrigin(bean, ORIGIN)).toBe(
+        'Kenia · Kiambu · SL28, SL34 · Gewaschen',
+      );
+      expect(beanOrigin(bean, ['country', 'processing'])).toBe(
+        'Kenia · Gewaschen',
+      );
+      expect(
+        beanOrigin(
+          { bean_information: [origin({ country: 'Kenia' })] },
+          ORIGIN,
+        ),
+      ).toBe('Kenia');
+    });
+
+    it('names each sort of a blend with its share', () => {
+      const bean = {
+        bean_information: [
+          origin({ country: 'Brasilien', region: 'Cerrado', percentage: 60 }),
+          origin({ country: 'Indien', percentage: '40' as unknown as number }),
+        ],
+      };
+      expect(beanOrigin(bean, ORIGIN)).toBe('60 % Brasilien, 40 % Indien');
+      // Without shares, the countries.
+      expect(
+        beanOrigin(
+          {
+            bean_information: [
+              origin({ country: 'Brasilien' }),
+              origin({ country: 'Indien' }),
+            ],
+          },
+          ORIGIN,
+        ),
+      ).toBe('Brasilien, Indien');
+    });
+
+    it('is empty without a recorded value, also for stored beans without origins', () => {
+      expect(beanOrigin({ bean_information: [origin()] }, ORIGIN)).toBe('');
+      expect(beanOrigin({}, ORIGIN)).toBe('');
     });
   });
 

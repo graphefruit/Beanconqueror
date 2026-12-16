@@ -2680,6 +2680,7 @@
     "BEAN_CARD_BAG": "Bag {{weight}}",
     "BEAN_CARD_NO_WEIGHT": "Weight not recorded",
     "BEAN_CARD_NO_ROAST_DATE": "no roast date",
+    "BEAN_CARD_ORIGIN": "Origin",
     "BEAN_CARD_FROZEN_SINCE": "since {{date}}",
     "BEAN_CARD_PORTIONS_ONE": "1 portion",
     "BEAN_CARD_PORTIONS_OTHER": "{{count}} portions",

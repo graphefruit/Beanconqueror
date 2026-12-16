@@ -39,6 +39,7 @@ import {
   BeanCardValue,
   beanLevelKeys,
   beanLine,
+  beanOrigin,
   beanRemaining,
   Part,
   portionLines,
@@ -298,6 +299,7 @@ export class BeanCardComponent {
       keys: this.keys(),
       value: (key) => this.cell(bean, key),
       facts: this.facts(),
+      origin: (keys) => this.originCell(bean, keys),
       note: this.noteOn() ? String(bean.note ?? '').trim() : '',
       t: this.t,
     });
@@ -459,6 +461,21 @@ export class BeanCardComponent {
     ]);
     return name ? `, ${name}` : '';
   });
+
+  /** "Herkunft": the values of the origin of `keys` as one cell. */
+  private originCell(
+    bean: BeanEntry,
+    keys: readonly BeanCardKey[],
+  ): BeanCardCell {
+    const shown = beanOrigin(bean, keys);
+    return {
+      key: 'origin',
+      label: this.t('BEAN_CARD_ORIGIN'),
+      shown,
+      spoken: spokenName([shown]),
+      wide: true,
+    };
+  }
 
   /** A value of the card as a cell; its texts are empty without one. */
   private cell(bean: BeanEntry, key: BeanCardKey): BeanCardCell {

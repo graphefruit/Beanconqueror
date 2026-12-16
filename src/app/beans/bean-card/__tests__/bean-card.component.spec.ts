@@ -373,6 +373,20 @@ describe('BeanCardComponent', () => {
     ).not.toBeNull();
   });
 
+  it('names the origin as one cell "Herkunft" in detailed, the country out of the line below the name', async () => {
+    settings.update((each) => ({
+      ...each,
+      bean_visible_list_view_parameters: {
+        ...each.bean_visible_list_view_parameters,
+        country: true,
+      },
+    }));
+    await show(stored(), { level: 'detailed' });
+
+    expect(sub()).toBe('The Barn');
+    expect(cells()).toContain(`${de.BEAN_CARD_ORIGIN}: Kenia`);
+  });
+
   describe('a frozen bag', () => {
     const frozen = new Date(NOW - DAY).toISOString();
     // The second portion was made first: it is portion 1 in any list order.
