@@ -21,13 +21,12 @@ import { ShareWeb } from '@capacitor/share/dist/esm/web';
 import { of, throwError } from 'rxjs';
 
 import { BeanArchivePopoverComponent } from '../../app/beans/bean-archive-popover/bean-archive-popover.component';
+import { BeanFormComponent } from '../../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverFreezeComponent } from '../../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { BeanPopoverListComponent } from '../../app/beans/bean-popover-list/bean-popover-list.component';
 import { BeanPopoverUnfreezeComponent } from '../../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
-import { BeansAddComponent } from '../../app/beans/beans-add/beans-add.component';
 import { BeansDetailComponent } from '../../app/beans/beans-detail/beans-detail.component';
-import { BeansEditComponent } from '../../app/beans/beans-edit/beans-edit.component';
 import { BrewCuppingComponent } from '../../app/brew/brew-cupping/brew-cupping.component';
 import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
@@ -384,18 +383,18 @@ describe('UIBeanHelper', () => {
         'adding a bean',
         () => helper.addBean(),
         {
-          component: BeansAddComponent,
-          id: 'bean-add',
-          componentProps: { hide_toast_message: false },
+          component: BeanFormComponent,
+          id: 'bean-form',
+          componentProps: { hideToastMessage: false },
         },
       ],
       [
         'adding a bean without a toast',
         () => helper.addBean(true),
         {
-          component: BeansAddComponent,
-          id: 'bean-add',
-          componentProps: { hide_toast_message: true },
+          component: BeanFormComponent,
+          id: 'bean-form',
+          componentProps: { hideToastMessage: true },
         },
       ],
       [
@@ -429,18 +428,18 @@ describe('UIBeanHelper', () => {
         'repeating a bean',
         () => helper.repeatBean(bean),
         {
-          component: BeansAddComponent,
-          id: 'bean-add',
-          componentProps: { bean_template: bean },
+          component: BeanFormComponent,
+          id: 'bean-form',
+          componentProps: { template: bean },
         },
       ],
       [
         'roasting a green bean',
         () => helper.addRoastedBean(greenBean),
         {
-          component: BeansAddComponent,
-          id: 'bean-add',
-          componentProps: { greenBean },
+          component: BeanFormComponent,
+          id: 'bean-form',
+          componentProps: { roastedFrom: greenBean },
         },
       ],
       [
@@ -456,8 +455,8 @@ describe('UIBeanHelper', () => {
         'editing',
         () => helper.editBean(bean),
         {
-          component: BeansEditComponent,
-          id: 'bean-edit',
+          component: BeanFormComponent,
+          id: 'bean-form',
           componentProps: { bean },
         },
       ],
@@ -539,7 +538,7 @@ describe('UIBeanHelper', () => {
       await helper.editBeanByInternalShareCode('code-b');
 
       expect(opened().length).toBe(1);
-      expect(opened()[0].component).toBe(BeansEditComponent);
+      expect(opened()[0].component).toBe(BeanFormComponent);
       expect((opened()[0].componentProps.bean as Bean).name).toBe('Beta');
     });
 
@@ -644,9 +643,8 @@ describe('UIBeanHelper', () => {
       await helper.addScannedQRBean(scanned);
 
       expect(opened().length).toBe(1);
-      expect(opened()[0].component).toBe(BeansAddComponent);
-      expect(opened()[0].componentProps.server_bean).toBe(scanned);
-      const bean = opened()[0].componentProps.bean_template as Bean;
+      expect(opened()[0].component).toBe(BeanFormComponent);
+      const bean = opened()[0].componentProps.template as Bean;
       expect(bean).toEqual(jasmine.any(Bean));
       expect(bean.name).toBe('Roaster bean');
       expect(bean.roaster).toBe('Roastery');
@@ -673,7 +671,7 @@ describe('UIBeanHelper', () => {
         serverBean({ roast: 13, roast_custom: 'Extra dark' }),
       );
 
-      const bean = opened()[0].componentProps.bean_template as Bean;
+      const bean = opened()[0].componentProps.template as Bean;
       expect(bean.roast).toBe('CUSTOM_ROAST' as never);
       expect(bean.roast_custom).toBe('Extra dark');
     });
@@ -704,7 +702,7 @@ describe('UIBeanHelper', () => {
 
       expect(opened().map((_modal) => _modal.component)).toEqual([
         QrCodeScannerPopoverComponent,
-        BeansAddComponent,
+        BeanFormComponent,
       ]);
       expect(opened()[0]).toEqual({
         component: QrCodeScannerPopoverComponent,
@@ -840,7 +838,7 @@ describe('UIBeanHelper', () => {
     }
 
     function template(): Bean {
-      return opened()[0].componentProps.bean_template as Bean;
+      return opened()[0].componentProps.template as Bean;
     }
 
     beforeEach(() => {
@@ -864,9 +862,9 @@ describe('UIBeanHelper', () => {
       await helper.addUserSharedBean(await sharedCode(sendersBean()));
 
       expect(opened().length).toBe(1);
-      expect(opened()[0].component).toBe(BeansAddComponent);
-      expect(opened()[0].id).toBe('bean-add');
-      expect(opened()[0].componentProps.user_shared_bean).toBe(template());
+      expect(opened()[0].component).toBe(BeanFormComponent);
+      expect(opened()[0].id).toBe('bean-form');
+      expect(opened()[0].componentProps.reuseAttachments).toBeTrue();
       expect(template()).toEqual(jasmine.any(Bean));
       expect(template().name).toBe('Geteilte Bohne – ☕');
       expect(template().roaster).toBe('Rösterei');
@@ -1175,42 +1173,6 @@ describe('UIBeanHelper', () => {
       await expectAsync(
         helper.downloadAndAddAttachAttachments(new Bean(), undefined),
       ).toBeRejectedWithError(TypeError);
-    });
-  });
-
-  describe('counting the bean fields in use', () => {
-    it('sends one event per field that is switched on, in one go', () => {
-      for (const key of Object.keys(settings.bean_manage_parameters)) {
-        settings.bean_manage_parameters[key] = false;
-      }
-      settings.bean_manage_parameters.name = true;
-      settings.bean_manage_parameters.co2e_kg = true;
-
-      helper.logUsedBeanParameters();
-
-      expect(trackBulkEvents.calls.allArgs()).toEqual([
-        [
-          [
-            { category: 'BEAN', action: 'BEAN_PARAMETER_USED', name: 'name' },
-            {
-              category: 'BEAN',
-              action: 'BEAN_PARAMETER_USED',
-              name: 'co2e_kg',
-            },
-          ],
-        ],
-      ]);
-      expect(trackEvent).not.toHaveBeenCalled();
-    });
-
-    it('sends nothing when no field is switched on', () => {
-      for (const key of Object.keys(settings.bean_manage_parameters)) {
-        settings.bean_manage_parameters[key] = key === 'name' ? 'true' : false;
-      }
-
-      helper.logUsedBeanParameters();
-
-      expect(trackBulkEvents).not.toHaveBeenCalled();
     });
   });
 

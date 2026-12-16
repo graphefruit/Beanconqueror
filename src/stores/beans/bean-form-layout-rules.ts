@@ -251,11 +251,12 @@ export function beanFormLayout(
   if (editing) {
     toMore('other', { key: 'finished', label: 'FINISHED' });
   }
-  return withGroups(
-    sections,
-    more,
-    freezing || hasFrozenData(bean) ? FROZEN_KEYS : [],
-  );
+  return withGroups(sections, more, frozenKeys(freezing, bean));
+}
+
+/** The fields of freezing: shown while freezing is on, or the bean holds any. */
+function frozenKeys(freezing: boolean, bean: FormBean): readonly BeanFormKey[] {
+  return freezing || hasFrozenData(bean) ? FROZEN_KEYS : [];
 }
 
 /** A bean that was frozen keeps showing it, also once freezing is off. */

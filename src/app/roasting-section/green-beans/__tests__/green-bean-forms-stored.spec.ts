@@ -6,8 +6,7 @@ import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store
 import { BeanFormHarness } from '../../../../test-utils/bean-form-harness';
 import { legacyGreenBeanEntry } from '../../../../test-utils/legacy-bean-entries';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
-import { GreenBeanAddComponent } from '../green-bean-add/green-bean-add.component';
-import { GreenBeanEditComponent } from '../green-bean-edit/green-bean-edit.component';
+import { BeanFormComponent } from '../../../beans/bean-form/bean-form.component';
 
 const NOW = Date.parse('2026-03-01T18:30:00.000Z');
 
@@ -41,7 +40,7 @@ describe('What the green bean forms store', () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     db = new MemoryDatabase();
     const harness = new BeanFormHarness();
-    harness.withoutTemplate(GreenBeanAddComponent, GreenBeanEditComponent);
+    harness.withoutTemplate(BeanFormComponent);
     TestBed.configureTestingModule({
       providers: [...db.providers(), ...harness.providers()],
     });
@@ -62,31 +61,34 @@ describe('What the green bean forms store', () => {
   const fromStore = () =>
     ingestGreenBean(JSON.stringify(legacyGreenBeanEntry()));
 
-  /** Opens the add form, enters `entered` as the tabs do, and saves. */
+  /** Opens the page of a new green bean, enters `entered` as its fields do, and saves. */
   async function add(
     template?: IGreenBean,
     entered: Partial<IGreenBean> = {},
   ): Promise<void> {
-    const fixture = TestBed.createComponent(GreenBeanAddComponent);
+    const fixture = TestBed.createComponent(BeanFormComponent);
+    fixture.componentRef.setInput('kind', 'green');
     if (template) {
-      fixture.componentRef.setInput('green_bean_template', template);
+      fixture.componentRef.setInput('greenTemplate', template);
     }
     const form = fixture.componentInstance;
     await form.ionViewWillEnter();
-    Object.assign(form.data, entered);
-    await form.addBean();
+    form.draft.update((draft) => ({ ...draft, ...entered }));
+    await form.save();
   }
 
-  /** Opens the edit form for the stored `entry`, enters `entered` and saves. */
+  /** Opens the page for the stored `entry`, enters `entered` and saves. */
   async function edit(
     entry: IGreenBean,
     entered: Partial<IGreenBean>,
   ): Promise<void> {
-    const fixture = TestBed.createComponent(GreenBeanEditComponent);
+    const fixture = TestBed.createComponent(BeanFormComponent);
+    fixture.componentRef.setInput('kind', 'green');
     fixture.componentRef.setInput('greenBean', entry);
     const form = fixture.componentInstance;
-    Object.assign(form.data(), entered);
-    await form.editBean();
+    await form.ionViewWillEnter();
+    form.draft.update((draft) => ({ ...draft, ...entered }));
+    await form.save();
   }
 
   it('stores a green bean of only a name with the defaults and one origin of 100 %', async () => {

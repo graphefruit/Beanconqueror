@@ -1,0 +1,58 @@
+// Label at the start, the date or the quick buttons at the end; they move
+// below the label where both do not fit.
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-1) var(--bq-space-3);
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-1) var(--bq-space-4);
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  color: var(--bq-text-primary);
+}
+
+.recognised {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: var(--bq-text-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.quick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-1);
+}
+
+button {
+  min-height: var(--bq-touch-target);
+  padding: 0 var(--bq-space-2);
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+// A chosen date is a value: framed in the accent like any choice.
+.date {
+  border: 1px solid var(--bq-text-accent);
+  color: var(--bq-text-primary);
+  font-variant-numeric: tabular-nums;
+}

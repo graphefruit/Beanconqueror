@@ -1,0 +1,105 @@
+// The cards of the page hold cells and rows edge to edge; the cells and rows
+// keep the text edge themselves.
+.group {
+  margin-block-start: var(--bq-space-1);
+  padding: 0;
+  overflow: visible;
+}
+
+.gap {
+  margin-block-start: var(--bq-section-gap);
+}
+
+.row {
+  display: block;
+  padding: var(--bq-space-1) var(--bq-space-4);
+}
+
+.toggle {
+  min-height: var(--bq-touch-target);
+}
+
+app-field-row {
+  display: block;
+  padding: var(--bq-space-1) var(--bq-space-4);
+}
+
+// Rows of a card apart by a hairline from the text edge on.
+.group > :not(:first-child),
+#bean-form-more > :not(:first-child),
+#bean-form-frozen > :not(:first-child) {
+  border-block-start: 1px solid var(--bq-border-subtle);
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bq-space-1);
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-3);
+    border: 1px solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-pill);
+    background: transparent;
+    color: var(--bq-text-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: var(--bq-focus-ring-offset);
+    }
+  }
+}
+
+.recognised {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.from,
+.stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--bq-space-1) var(--bq-space-3);
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-space-4);
+}
+
+.from-label,
+.stock-label {
+  flex: 1 1 auto;
+  color: var(--bq-text-primary);
+}
+
+.from-name,
+.stock-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-note {
+  flex: 1 1 100%;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.more-group {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-space-4) var(--bq-space-1);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

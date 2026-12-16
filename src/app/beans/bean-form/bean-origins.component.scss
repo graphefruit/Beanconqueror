@@ -1,0 +1,110 @@
+:host {
+  display: block;
+}
+
+.hint,
+.shares {
+  margin: 0;
+  padding: 0 var(--bq-space-4) var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-1) var(--bq-space-3);
+  padding: var(--bq-space-1) var(--bq-space-4);
+}
+
+// One row per origin of a blend: its share, what it is, and ⌄ / ⌃.
+.origin-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  width: 100%;
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-space-4);
+  border: 0;
+  border-block-start: 1px solid var(--bq-border-subtle);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  .share {
+    flex: none;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--bq-text-secondary);
+    overflow-wrap: break-word;
+  }
+
+  svg {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    margin-inline-start: auto;
+    fill: none;
+    stroke: var(--bq-text-secondary);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-1) var(--bq-space-4) var(--bq-space-2);
+}
+
+.text-button,
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding: 0 var(--bq-space-3);
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  svg {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.add {
+  width: 100%;
+  border: 0;
+  border-block-start: 1px solid var(--bq-border-subtle);
+  border-radius: 0;
+  color: var(--bq-text-accent);
+  padding: var(--bq-space-2) var(--bq-space-4);
+}
+
+:is(.origin-head, .text-button, .add):focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}

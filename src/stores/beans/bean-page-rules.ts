@@ -86,7 +86,7 @@ export function newBeanStart(
       ) as IBean['cupped_flavor'];
     }
     if (template.cupping) {
-      start.cupping = copy(template.cupping) as IBean['cupping'];
+      start.cupping = copy(template.cupping);
     }
   }
   if (greenBean) {
@@ -168,9 +168,9 @@ export function recognisedFields(template: Template): ReadonlySet<string> {
   return found;
 }
 
-/** Grams as the page shows them: "2 400 g", one decimal at most. */
+/** Grams as the page shows them, one decimal at most. */
 export function gramsText(grams: number, language: string): string {
-  return `${numberText(grams, language, { max: 1 })} g`;
+  return `${numberText(grams, language, { max: 1 })}\u00a0g`;
 }
 
 /** The stock line of a green bean being edited. */
@@ -211,6 +211,18 @@ export function greenBeanStock(
 /** The date a quick button sets: today, or `daysBack` days before. */
 export function quickDate(now: number, daysBack: number): string {
   return moment(now).subtract(daysBack, 'days').toISOString();
+}
+
+/**
+ * A stored text field as text: older versions stored some as numbers or
+ * null; '' for none.
+ */
+export function storedText(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+    : typeof value === 'number' || typeof value === 'boolean'
+      ? String(value)
+      : '';
 }
 
 /** A stored date in the format of the settings; '' for none. */

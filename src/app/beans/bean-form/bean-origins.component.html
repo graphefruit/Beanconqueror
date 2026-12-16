@@ -1,0 +1,132 @@
+@if (withMix()) {
+  <app-field-row label="BEAN_DATA_MIX">
+    <app-segment
+      label="BEAN_DATA_MIX"
+      [options]="mixOptions"
+      [(value)]="shownMix"
+      (valueChange)="chooseMix($event)"
+    />
+  </app-field-row>
+  @if (mixUnknown()) {
+    <p class="hint">{{ 'BEAN_PAGE_MIX_UNKNOWN' | translate }}</p>
+  }
+}
+@if (withOrigins()) {
+  @if (offerBlend(); as offer) {
+    <div class="offer">
+      <span>{{ offer }}</span>
+      <button type="button" class="text-button" (click)="chooseMix('BLEND')">
+        {{ 'BEAN_PAGE_KEEP_AS_BLEND' | translate }}
+      </button>
+    </div>
+  }
+  @for (origin of views(); track origin.index) {
+    @if (listed()) {
+      <button
+        type="button"
+        class="origin-head"
+        [id]="origin.id + '-head'"
+        [attr.aria-expanded]="origin.open"
+        [attr.aria-controls]="origin.open ? origin.id : null"
+        (click)="toggle(origin.index)"
+      >
+        <span class="share">{{ origin.head }}</span>
+        @if (!origin.open) {
+          <span class="summary">{{
+            origin.summary || ('A11Y.CELL_EMPTY' | translate)
+          }}</span>
+        }
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          @if (origin.open) {
+            <path d="M6 15l6-6 6 6" />
+          } @else {
+            <path d="M6 9l6 6 6-6" />
+          }
+        </svg>
+      </button>
+    }
+    @if (origin.open) {
+      <div class="origin" [id]="origin.id">
+        <app-cell-grid>
+          @if (origin.share; as share) {
+            <app-cell
+              [label]="share.label"
+              kind="decimal"
+              unit="%"
+              [unitSaid]="'BEAN_PAGE_PERCENT_SAID' | translate"
+              [value]="share.value"
+              (valueChange)="setValue(origin.index, 'percentage', $event)"
+            />
+          }
+          @for (cell of origin.grid; track cell.key) {
+            <app-cell
+              [label]="cell.label"
+              [kind]="cell.kind"
+              [unit]="cell.unit"
+              [value]="cell.value"
+              [recognised]="cell.recognised"
+              [suggest]="suggest[cell.key]"
+              (suggestionCount)="announceCount($event)"
+              (valueChange)="setValue(origin.index, cell.key, $event)"
+            />
+          }
+        </app-cell-grid>
+        @if (origin.moreCount > 0 || origin.moreOpen) {
+          <app-more-row
+            label="BEAN_PAGE_MORE_DETAILS"
+            [count]="origin.moreCount"
+            [expanded]="origin.moreOpen"
+            (expandedChange)="toggleDetails(origin.index)"
+          />
+        }
+        @if (listed()) {
+          <div class="actions">
+            <button
+              type="button"
+              class="text-button"
+              (click)="copy(origin.index)"
+            >
+              {{ 'BEAN_PAGE_ORIGIN_COPY' | translate }}
+            </button>
+            <button
+              type="button"
+              class="text-button remove"
+              (click)="remove(origin.index)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M5 7h14M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" />
+              </svg>
+              {{ 'BEAN_PAGE_ORIGIN_REMOVE' | translate }}
+            </button>
+          </div>
+        }
+      </div>
+    }
+  }
+  @if (shares(); as shares) {
+    <p class="shares" role="status">{{ shares }}</p>
+  }
+  @if (blend()) {
+    <button type="button" class="add" [id]="uid + '-add'" (click)="add()">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      {{ 'BEAN_PAGE_ORIGIN_ADD' | translate }}
+    </button>
+  }
+}
+@for (origin of fieldCells(); track origin.index) {
+  <app-cell-grid>
+    @for (cell of origin.cells; track cell.key) {
+      <app-cell
+        [label]="cell.label"
+        [kind]="cell.kind"
+        [unit]="cell.unit"
+        [value]="cell.value"
+        [suggest]="suggest[cell.key]"
+        (suggestionCount)="announceCount($event)"
+        (valueChange)="setValue(origin.index, cell.key, $event)"
+      />
+    }
+  </app-cell-grid>
+}

@@ -9,10 +9,13 @@ import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
+import { EMPTY } from 'rxjs';
+
 import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
 import { ISettings } from '../interfaces/settings/iSettings';
 import { RequiredFields } from '../services/a11y/required-fields.service';
+import { ScaleSwitch } from '../services/scale-switch.service';
 import { UIAlert } from '../services/uiAlert';
 import { UIAnalytics } from '../services/uiAnalytics';
 import { UIBeanHelper } from '../services/uiBeanHelper';
@@ -114,7 +117,11 @@ export class BeanFormHarness {
         provide: UIFileHelper,
         useValue: { duplicateInternalFile: this.duplicate },
       },
-      { provide: Platform, useValue: {} },
+      {
+        provide: Platform,
+        useValue: { is: () => false, pause: EMPTY, resume: EMPTY },
+      },
+      { provide: ScaleSwitch, useValue: { forBeans: () => undefined } },
       { provide: AlertController, useValue: {} },
       ...this.loggedProviders(),
     ];

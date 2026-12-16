@@ -197,6 +197,7 @@ export default defineConfig(
       'src/app/info/info-help.component.ts',
       'src/app/info/log/log-content.component.ts',
       'src/app/mill/**/*.ts',
+      'src/app/beans/bean-form/**/*.ts',
       'src/app/equipment/**/*.ts',
       'src/app/water-section/water/**/*.ts',
       'src/app/vessel/**/*.ts',

@@ -1,0 +1,264 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <!-- Not ion-title: the title grows with the text and may wrap. -->
+    <div class="bq-form-title">
+      <span id="bean-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
+    </div>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (quickStart()) {
+    <div class="quick">
+      <button type="button" (click)="startFrom('scan')">
+        <ion-icon name="qr-code-outline" aria-hidden="true" />{{ 'BEAN_PAGE_SCAN' | translate }}
+      </button>
+      @if (aiImport()) {
+        <button type="button" (click)="startFrom('ai')">
+          <ion-icon name="document-text-outline" aria-hidden="true" />{{ 'BEAN_PAGE_AI_IMPORT' | translate }}
+        </button>
+      }
+    </div>
+  }
+  @if (recognisedText()) {
+    <p class="recognised" role="status">{{ recognisedText() }}</p>
+  }
+
+  <div class="bq-card group">
+    <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().bean }" />
+    @if (stock(); as stock) {
+      <div class="stock">
+        <span class="stock-label">{{ 'BEAN_PAGE_STOCK' | translate }}</span>
+        <span class="stock-value">{{ stock.value || '–' }}</span>
+        <span class="stock-note">{{ stock.note }}</span>
+      </div>
+    }
+  </div>
+
+  @if (blocks().roast.length > 0 || roast()) {
+    <h2 class="bq-section-title">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
+    <div class="bq-card group">
+      @if (roast(); as roast) {
+        <div class="from">
+          <span class="from-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>
+          <span class="from-name">{{ roast.from || '–' }}</span>
+        </div>
+      }
+      <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().roast }" />
+      @if (roast(); as roast) {
+        <app-cell-grid>
+          @for (value of roast.values; track value.label) {
+            <app-cell [label]="value.label" [value]="value.value" [unit]="value.unit" [readonly]="true" />
+          }
+        </app-cell-grid>
+        <app-more-row label="BEAN_PAGE_ROAST_EDIT" [(expanded)]="roastOpen" controls="bean-form-roast-edit" />
+        @if (roastOpen()) {
+          <div id="bean-form-roast-edit">
+            <bean-roast-information [data]="roastEdit()" />
+          </div>
+        }
+      }
+    </div>
+  }
+
+  @if (showOrigins()) {
+    <h2 class="bq-section-title">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
+    <div class="bq-card group">
+      <app-bean-origins
+        [part]="originPart()"
+        [origins]="draft().bean_information ?? []"
+        [mix]="draft().beanMix"
+        [green]="green()"
+        [set]="settings().bean_manage_parameters"
+        [recognised]="recognisedOrigin()"
+        (originsChange)="setOrigins($event)"
+        (mixChange)="set('beanMix', $event)"
+      />
+    </div>
+  }
+
+  @if (blocks().tasting.length > 0) {
+    <h2 class="bq-section-title">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
+    <div class="bq-card group">
+      <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().tasting }" />
+    </div>
+  }
+
+  @if (blocks().frozen.length > 0) {
+    <div class="bq-card group gap">
+      <app-more-row
+        label="BEAN_TAB_FROZEN_INFORMATION"
+        [count]="blocks().frozen.length"
+        [summary]="frozenSummary()"
+        [(expanded)]="frozenOpen"
+        controls="bean-form-frozen"
+      />
+      @if (frozenOpen()) {
+        <div id="bean-form-frozen">
+          <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().frozen }" />
+        </div>
+      }
+    </div>
+  }
+
+  @if (layout().moreCount > 0) {
+    <div class="bq-card group gap">
+      <app-more-row label="BEAN_PAGE_MORE_FIELDS" [count]="layout().moreCount" [(expanded)]="moreOpen" controls="bean-form-more" />
+      @if (moreOpen()) {
+        <div id="bean-form-more">
+          @for (group of blocks().more; track group.label) {
+            @if (moreLabelled()) {
+              <h3 class="more-group">{{ group.label | translate }}</h3>
+            }
+            <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: group.blocks }" />
+          }
+        </div>
+      }
+    </div>
+  }
+</ion-content>
+<ion-footer class="ion-no-border">
+  <app-save-line [busy]="busy()" (save)="save()" />
+</ion-footer>
+
+<ng-template #fieldBlocks let-blocks>
+  @for (block of blocks; track $index) {
+    @switch (block.kind) {
+      @case ('cells') {
+        <app-cell-grid>
+          @for (key of block.keys; track key) {
+            @let cell = cells()[key];
+            <app-cell
+              [id]="'bean-form-' + key"
+              [label]="cell.label"
+              [kind]="cell.kind"
+              [value]="cell.value"
+              [unit]="cell.unit"
+              [unitSaid]="cell.unitSaid"
+              [required]="cell.required"
+              [error]="cell.error"
+              [recognised]="cell.recognised"
+              [wide]="cell.wide"
+              [scaleLabel]="cell.scale"
+              [suggest]="cell.suggest"
+              (suggestionCount)="announceCount($event)"
+              (scalePressed)="takeScaleWeight()"
+              (valueChange)="typedValue(key, $event)"
+            />
+          }
+        </app-cell-grid>
+      }
+      @case ('origin-fields') {
+        <app-bean-origins
+          part="fields"
+          [fields]="block.keys"
+          [origins]="draft().bean_information ?? []"
+          [mix]="draft().beanMix"
+          [green]="green()"
+          [set]="settings().bean_manage_parameters"
+          (originsChange)="setOrigins($event)"
+        />
+      }
+      @case ('mix') {
+        <app-bean-origins
+          part="mix"
+          [origins]="draft().bean_information ?? []"
+          [mix]="draft().beanMix"
+          [set]="settings().bean_manage_parameters"
+          (originsChange)="setOrigins($event)"
+          (mixChange)="set('beanMix', $event)"
+        />
+      }
+      @case ('origins') {
+        <app-bean-origins
+          part="origins"
+          [origins]="draft().bean_information ?? []"
+          [mix]="draft().beanMix"
+          [green]="green()"
+          [set]="settings().bean_manage_parameters"
+          (originsChange)="setOrigins($event)"
+        />
+      }
+      @case ('row') {
+        <ng-container *ngTemplateOutlet="fieldRow; context: { $implicit: block.key }" />
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #fieldRow let-key>
+  @switch (key) {
+    @case ('bean_roasting_type') {
+      <app-field-row label="BEAN_DATA_ROASTING_TYPE">
+        <app-segment
+          label="BEAN_DATA_ROASTING_TYPE"
+          [options]="roastingTypes"
+          [value]="roastingType()"
+          [deselectable]="true"
+          (valueChange)="setRoastingType($event)"
+        />
+      </app-field-row>
+    }
+    @case ('roast_range') {
+      <app-roast-swatches class="row" label="BEAN_DATA_ROAST_NAME" [value]="draft().roast_range ?? 0" (valueChange)="set('roast_range', $event)" />
+    }
+    @case ('roast') {
+      <app-choice-row
+        class="row"
+        controlId="bean-form-roast"
+        [label]="'BEAN_DATA_ROAST_NAME_TYPE' | translate"
+        [valueLabel]="roastType().label"
+        (opened)="chooseRoastType()"
+      />
+    }
+    @case ('frozenStorageType') {
+      <app-choice-row
+        class="row"
+        controlId="bean-form-frozenStorageType"
+        [label]="'BEAN_DATA_FROZEN_STORAGE_TYPE' | translate"
+        [valueLabel]="storage().label"
+        (opened)="chooseStorage()"
+      />
+    }
+    @case ('decaffeinated') {
+      <ion-toggle class="row toggle" justify="space-between" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
+        'BEAN_DATA_DECAFFEINATED' | translate
+      }}</ion-toggle>
+    }
+    @case ('finished') {
+      <ion-toggle class="row toggle" justify="space-between" [checked]="!!draft().finished" (ionChange)="set('finished', $event.detail.checked)">{{
+        'FINISHED' | translate
+      }}</ion-toggle>
+    }
+    @case ('rating') {
+      <app-field-row #ratingRow label="BREW_DATA_RATING">
+        <app-stepper
+          [label]="'BREW_DATA_RATING' | translate"
+          [controlId]="ratingRow.labelId + '-value'"
+          [value]="rating().value"
+          [min]="0"
+          [max]="rating().max"
+          [step]="rating().step"
+          (valueChange)="setRating($event)"
+          (announce)="announce($event)"
+        />
+      </app-field-row>
+    }
+    @case ('attachments') {
+      <photo-add class="row" [(data)]="photos" />
+    }
+    @default {
+      <app-bean-date-row
+        [label]="cells()[key]?.label ?? key"
+        [value]="dates()[key]"
+        [format]="dateFormat()"
+        [recognised]="cells()[key]?.recognised ?? false"
+        (valueChange)="set(key, $event)"
+      />
+    }
+  }
+</ng-template>

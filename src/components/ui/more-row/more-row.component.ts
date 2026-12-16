@@ -25,11 +25,14 @@ import { TranslatePipe } from '@ngx-translate/core';
       (click)="expanded.set(!expanded())"
     >
       <span class="text"
-        >{{ label() | translate }}&ngsp;<span class="count"
-          ><span aria-hidden="true">·&ngsp;</span
-          >{{ summary() || count() }}</span
-        ></span
-      >
+        >{{ label() | translate }}
+        @if (summary() || count() > 0) {
+          &ngsp;<span class="count"
+            ><span aria-hidden="true">·&ngsp;</span
+            >{{ summary() || count() }}</span
+          >
+        }
+      </span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         @if (expanded()) {
           <path d="M6 15l6-6 6 6" />
@@ -93,7 +96,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 export class MoreRowComponent {
   /** Translation key, e.g. "More fields". */
   public readonly label = input.required<string>();
-  /** How many fields it folds. */
+  /** How many fields it folds; none shown for 0. */
   public readonly count = input(0);
   /** What the folded fields hold, in place of the count, so nothing stored is hidden unsaid. */
   public readonly summary = input('');

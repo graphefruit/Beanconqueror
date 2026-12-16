@@ -99,12 +99,15 @@ import {
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BeanCardComponent } from './bean-card/bean-card.component';
+import {
+  BEAN_FORM_AI_ROLE,
+  BEAN_FORM_SCAN_ROLE,
+} from './bean-form/bean-form.component';
 import { BeanMenu } from './bean-menu';
 import {
   BeanScanComponent,
   BeanScanResult,
 } from './bean-scan/bean-scan.component';
-import { BeansAddComponent } from './beans-add/beans-add.component';
 
 type BeanEntry = DeepReadonly<IBean>;
 type Row = BeanRow<BeanEntry>;
@@ -431,8 +434,17 @@ export class BeansPage {
     }
   }
 
+  /** A new bean; its page may hand over to the scan or the import from photos. */
   public async add(): Promise<void> {
-    await this.uiBeanHelper.addBean();
+    const role = await this.uiBeanHelper.openBeanForm({
+      quickStart: true,
+      aiImport: this.isAiImportAvailable(),
+    });
+    if (role === BEAN_FORM_SCAN_ROLE) {
+      await this.scan();
+    } else if (role === BEAN_FORM_AI_ROLE) {
+      await this.aiImportBeanMulti();
+    }
   }
 
   public toggle(row: Row): void {
@@ -772,13 +784,10 @@ export class BeansPage {
           BEAN_TRACKING.ACTIONS.AI_IMPORT_SUCCESS,
         );
 
-        const modal = await this.modalController.create({
-          component: BeansAddComponent,
-          id: BeansAddComponent.COMPONENT_ID,
-          componentProps: { bean_template: bean },
+        await this.uiBeanHelper.openBeanForm({
+          template: bean,
+          recognised: true,
         });
-        await modal.present();
-        await modal.onWillDismiss();
       }
     } catch (error: any) {
       const errorMessage =
@@ -828,13 +837,10 @@ export class BeansPage {
           BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_SUCCESS,
         );
 
-        const modal = await this.modalController.create({
-          component: BeansAddComponent,
-          id: BeansAddComponent.COMPONENT_ID,
-          componentProps: { bean_template: bean },
+        await this.uiBeanHelper.openBeanForm({
+          template: bean,
+          recognised: true,
         });
-        await modal.present();
-        await modal.onWillDismiss();
       }
     } catch (error: any) {
       const errorMessage =
@@ -927,16 +933,11 @@ export class BeansPage {
             result.bean.attachments = result.attachmentPaths;
           }
 
-          const addModal = await this.modalController.create({
-            component: BeansAddComponent,
-            id: BeansAddComponent.COMPONENT_ID,
-            componentProps: {
-              bean_template: result.bean,
-              reuse_attachments: !!result.attachmentPaths?.length,
-            },
+          const addRole = await this.uiBeanHelper.openBeanForm({
+            template: result.bean,
+            reuseAttachments: !!result.attachmentPaths?.length,
+            recognised: true,
           });
-          await addModal.present();
-          const { role: addRole } = await addModal.onWillDismiss();
 
           // If user cancelled the add modal and photos were attached, clean them up
           if (addRole !== 'saved' && result.attachmentPaths?.length) {
@@ -1039,16 +1040,11 @@ export class BeansPage {
             result.bean.attachments = result.attachmentPaths;
           }
 
-          const addModal = await this.modalController.create({
-            component: BeansAddComponent,
-            id: BeansAddComponent.COMPONENT_ID,
-            componentProps: {
-              bean_template: result.bean,
-              reuse_attachments: !!result.attachmentPaths?.length,
-            },
+          const addRole = await this.uiBeanHelper.openBeanForm({
+            template: result.bean,
+            reuseAttachments: !!result.attachmentPaths?.length,
+            recognised: true,
           });
-          await addModal.present();
-          const { role: addRole } = await addModal.onWillDismiss();
 
           // If user cancelled the add modal and photos were attached, clean them up
           if (addRole !== 'saved' && result.attachmentPaths?.length) {

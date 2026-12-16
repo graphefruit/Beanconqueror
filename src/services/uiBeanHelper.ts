@@ -7,14 +7,14 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 import { BeanArchivePopoverComponent } from '../app/beans/bean-archive-popover/bean-archive-popover.component';
+import { BeanFormComponent } from '../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverFreezeComponent } from '../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { BeanPopoverListComponent } from '../app/beans/bean-popover-list/bean-popover-list.component';
 import { BeanPopoverUnfreezeComponent } from '../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
-import { BeansAddComponent } from '../app/beans/beans-add/beans-add.component';
 import { BeansDetailComponent } from '../app/beans/beans-detail/beans-detail.component';
-import { BeansEditComponent } from '../app/beans/beans-edit/beans-edit.component';
 import { BrewCuppingComponent } from '../app/brew/brew-cupping/brew-cupping.component';
+import { openFormModal } from '../app/equipment/equipment-form';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { GreenBean } from '../classes/green-bean/green-bean';
@@ -131,13 +131,7 @@ export class UIBeanHelper {
       await this.__checkQRCodeScannerInformationPage();
 
       if (bean !== null) {
-        const modal = await this.modalController.create({
-          component: BeansAddComponent,
-          id: BeansAddComponent.COMPONENT_ID,
-          componentProps: { bean_template: bean, server_bean: _scannedQRBean },
-        });
-        await modal.present();
-        await modal.onWillDismiss();
+        await this.openBeanForm({ template: bean });
       } else {
         this.uiAlert.showMessage(
           'QR.SERVER.ERROR_OCCURED',
@@ -170,14 +164,23 @@ export class UIBeanHelper {
     }
   }
 
-  public async addBean(_hideToastMessage: boolean = false) {
-    const modal = await this.modalController.create({
-      component: BeansAddComponent,
-      id: BeansAddComponent.COMPONENT_ID,
-      componentProps: { hide_toast_message: _hideToastMessage },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+  public async addBean(_hideToastMessage: boolean = false): Promise<void> {
+    await this.openBeanForm({ hideToastMessage: _hideToastMessage });
+  }
+
+  /**
+   * The bean page; resolves the role it closed with, which may ask for the
+   * scan or the import from photos (`BEAN_FORM_SCAN_ROLE`, `BEAN_FORM_AI_ROLE`).
+   */
+  public async openBeanForm(
+    props: Record<string, unknown> = {},
+  ): Promise<string | undefined> {
+    const { role } = await openFormModal(
+      this.modalController,
+      BeanFormComponent,
+      props,
+    );
+    return role;
   }
 
   public async freezeBean(_bean: Bean) {
@@ -211,13 +214,7 @@ export class UIBeanHelper {
   }
 
   public async repeatBean(_bean: Bean) {
-    const modal = await this.modalController.create({
-      component: BeansAddComponent,
-      id: BeansAddComponent.COMPONENT_ID,
-      componentProps: { bean_template: _bean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+    await this.openBeanForm({ template: _bean });
   }
 
   public async addUserSharedBean(_compressedJson: string) {
@@ -300,13 +297,8 @@ export class UIBeanHelper {
       }[protoBean.bean_roasting_type];
 
       await this.uiAlert.hideLoadingSpinner();
-      const modal = await this.modalController.create({
-        component: BeansAddComponent,
-        id: BeansAddComponent.COMPONENT_ID,
-        componentProps: { bean_template: bean, user_shared_bean: bean },
-      });
-      await modal.present();
-      await modal.onWillDismiss();
+      // The photos of a shared bean are downloaded for it already.
+      await this.openBeanForm({ template: bean, reuseAttachments: true });
     } catch (ex) {
       this.uiLog.error(ex.message);
       // Before the message, which would wait behind the spinner.
@@ -355,13 +347,7 @@ export class UIBeanHelper {
   }
 
   public async addRoastedBean(_greenBean: GreenBean) {
-    const modal = await this.modalController.create({
-      component: BeansAddComponent,
-      id: BeansAddComponent.COMPONENT_ID,
-      componentProps: { greenBean: _greenBean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+    await this.openBeanForm({ roastedFrom: _greenBean });
   }
 
   public async showBeans(_beanList: Array<Bean>) {
@@ -375,13 +361,7 @@ export class UIBeanHelper {
   }
 
   public async editBean(_bean: Bean) {
-    const modal = await this.modalController.create({
-      component: BeansEditComponent,
-      id: BeansEditComponent.COMPONENT_ID,
-      componentProps: { bean: _bean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+    await this.openBeanForm({ bean: _bean });
   }
 
   private findBeanByInternalShareCode(internalShareCode: string) {
@@ -494,30 +474,5 @@ export class UIBeanHelper {
 
   public generateFrozenId() {
     return newFrozenId();
-  }
-
-  public logUsedBeanParameters() {
-    const settings = this.uiSettingsStorage.getSettings();
-    const keys = Object.keys(settings.bean_manage_parameters);
-    const events: Array<{
-      category: string;
-      action: string;
-      name?: string;
-      value?: number;
-    }> = [];
-
-    for (const key of keys) {
-      if (settings.bean_manage_parameters[key] === true) {
-        events.push({
-          category: BEAN_TRACKING.TITLE,
-          action: BEAN_TRACKING.ACTIONS.BEAN_PARAMETER_USED,
-          name: key,
-        });
-      }
-    }
-
-    if (events.length > 0) {
-      this.uiAnalytics.trackBulkEvents(events);
-    }
   }
 }

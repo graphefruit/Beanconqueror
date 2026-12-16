@@ -19,8 +19,7 @@ import {
   oldBlendEntry,
 } from '../../../test-utils/legacy-bean-entries';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
-import { BeansAddComponent } from '../beans-add/beans-add.component';
-import { BeansEditComponent } from '../beans-edit/beans-edit.component';
+import { BeanFormComponent } from '../bean-form/bean-form.component';
 
 const NOW = Date.parse('2026-03-01T18:30:00.000Z');
 
@@ -102,7 +101,7 @@ describe('What the bean forms store', () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     db = new MemoryDatabase();
     const harness = new BeanFormHarness();
-    harness.withoutTemplate(BeansAddComponent, BeansEditComponent);
+    harness.withoutTemplate(BeanFormComponent);
     TestBed.configureTestingModule({
       providers: [...db.providers(), ...harness.providers()],
     });
@@ -130,37 +129,44 @@ describe('What the bean forms store', () => {
     return ingestBean(JSON.stringify(entry));
   }
 
+  /** The inputs of the forms of before, by the names of the bean page. */
+  const INPUTS: Record<string, string> = {
+    bean_template: 'template',
+    greenBean: 'roastedFrom',
+  };
+
   /**
-   * Opens the add form with `inputs`, enters `entered` and `roast` as the
-   * general and the roast tab do, and saves.
+   * Opens the bean page with `inputs`, enters `entered` and `roast` as its
+   * fields and the roast fields do, and saves.
    */
   async function add(
     inputs: Record<string, unknown>,
     entered: Partial<IBean> = {},
     roast: Partial<IBeanRoastInformation> = {},
-  ): Promise<BeansAddComponent> {
-    const fixture = TestBed.createComponent(BeansAddComponent);
+  ): Promise<BeanFormComponent> {
+    const fixture = TestBed.createComponent(BeanFormComponent);
     for (const [name, value] of Object.entries(inputs)) {
-      fixture.componentRef.setInput(name, value);
+      fixture.componentRef.setInput(INPUTS[name] ?? name, value);
     }
     const form = fixture.componentInstance;
     await form.ionViewWillEnter();
-    Object.assign(form.data, entered);
-    Object.assign(form.data.bean_roast_information, roast);
-    await form.addBean();
+    form.draft.update((draft) => ({ ...draft, ...entered }));
+    Object.assign(form.roastEdit().bean_roast_information, roast);
+    await form.save();
     return form;
   }
 
-  /** Opens the edit form for the stored `entry`, enters `entered` and saves. */
+  /** Opens the bean page for the stored `entry`, enters `entered` and saves. */
   async function edit(
     entry: object,
     entered: Partial<IBean> = {},
-  ): Promise<BeansEditComponent> {
-    const fixture = TestBed.createComponent(BeansEditComponent);
+  ): Promise<BeanFormComponent> {
+    const fixture = TestBed.createComponent(BeanFormComponent);
     fixture.componentRef.setInput('bean', fromStore(entry));
     const form = fixture.componentInstance;
-    Object.assign(form.data(), entered);
-    await form.editBean();
+    await form.ionViewWillEnter();
+    form.draft.update((draft) => ({ ...draft, ...entered }));
+    await form.save();
     return form;
   }
 
@@ -331,7 +337,7 @@ describe('What the bean forms store', () => {
       delete entry.bean_roast_information;
       const form = await edit(entry);
 
-      expect(form.showRoast()).toBeFalse();
+      expect(!!form.roast()).toBeFalse();
 
       expect(stored('bean-1').bean_roast_information).toEqual(
         NEW_BEAN.bean_roast_information,
@@ -341,7 +347,7 @@ describe('What the bean forms store', () => {
     it('keeps the roast information of a roasted bean of older data as stored, filling in what is missing', async () => {
       const form = await edit(legacyRoastedBeanEntry('green-bean-0'));
 
-      expect(form.showRoast()).toBeTrue();
+      expect(!!form.roast()).toBeTrue();
 
       expect(stored('roasted').bean_roast_information).toEqual({
         ...NEW_BEAN.bean_roast_information,
