@@ -3,14 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { nextActive } from '../next-active';
 import {
   Suggest,
-  Suggestion,
-  SuggestionGroups,
-  TypeaheadComponent,
-  typeaheadLimit,
-} from '../typeahead.component';
+  ISuggestion as Suggestion,
+  ISuggestionGroups as SuggestionGroups,
+} from '../../../../interfaces/suggestion/iSuggestion';
+import { nextActive } from '../combobox';
+import { TypeaheadComponent, typeaheadLimit } from '../typeahead.component';
 
 function suggestion(
   value: string,
@@ -100,7 +99,7 @@ describe('TypeaheadComponent', () => {
   let host: HostComponent;
   const keysAround: string[] = [];
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [provideTranslateService(), provideZonelessChangeDetection()],
@@ -116,6 +115,9 @@ describe('TypeaheadComponent', () => {
     translate.use('en');
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
+    fixture.detectChanges();
+    // The native field is found after the first render.
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     keysAround.length = 0;
     root().addEventListener('keydown', (event) => keysAround.push(event.key));
@@ -169,9 +171,7 @@ describe('TypeaheadComponent', () => {
       .map((option) => option.querySelector('.value').textContent);
   }
 
-  it('should make the field a combobox for a list once it gets focus', () => {
-    focus();
-
+  it('should make the field a combobox for a list before it gets focus', () => {
     expect(field().getAttribute('role')).toBe('combobox');
     expect(field().getAttribute('aria-autocomplete')).toBe('list');
     expect(field().getAttribute('aria-expanded')).toBe('false');
@@ -193,19 +193,20 @@ describe('TypeaheadComponent', () => {
     expect(field().getAttribute('aria-expanded')).toBe('true');
     expect(field().getAttribute('aria-controls')).toBe(listbox().id);
     const groups = Array.from(listbox().querySelectorAll('[role="group"]'));
-    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
-      'Yours',
-      'Known',
-    ]);
+    // Each group is named by its visible head, which is no option.
+    expect(
+      groups.map(
+        (group) =>
+          document.getElementById(group.getAttribute('aria-labelledby'))
+            .textContent,
+      ),
+    ).toEqual(['Yours', 'Known']);
+    expect(
+      groups.map((group) => group.querySelector('.head').getAttribute('role')),
+    ).toEqual(['presentation', 'presentation']);
     expect(
       groups.map((group) => group.querySelectorAll('[role="option"]').length),
     ).toEqual([2, 1]);
-    // The visible heads are not read again inside the named groups.
-    expect(
-      groups.map((group) =>
-        group.querySelector('.head').getAttribute('aria-hidden'),
-      ),
-    ).toEqual(['true', 'true']);
   });
 
   it('should mark the match in bold and name the alias that matched', () => {
@@ -330,6 +331,32 @@ describe('TypeaheadComponent', () => {
     expect(down.defaultPrevented).toBeTrue();
     expect(host.picked).toEqual(['Kenya']);
     expect(listbox()).toBeNull();
+  });
+
+  it('should keep the focus in the field on a tap on a group head', () => {
+    focus();
+    type('ke');
+    const down = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    root().querySelector('.head').dispatchEvent(down);
+    root().querySelector<HTMLElement>('.head').click();
+    fixture.detectChanges();
+
+    expect(down.defaultPrevented).toBeTrue();
+    expect(host.picked).toEqual([]);
+    expect(listbox()).not.toBeNull();
+  });
+
+  it('should leave a tap outside the list alone', () => {
+    const down = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    field().dispatchEvent(down);
+
+    expect(down.defaultPrevented).toBeFalse();
   });
 
   it('should close the list when the field is left', () => {

@@ -18,10 +18,15 @@ import { IonInput, IonItem } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { suggestionCountAnnouncer } from '../../services/a11y/suggestion-count';
-import { nextActive } from '../ui/typeahead/next-active';
-
-/** The most suggestions shown at once. */
-export const SUGGESTION_LIMIT = 8;
+import {
+  comboboxField,
+  comboboxKeydown,
+  markCombobox,
+  showComboboxState,
+  showOption,
+  SUGGESTION_LIMIT,
+  tappedOptionId,
+} from '../ui/typeahead/combobox';
 
 /**
  * Picking a suggestion by touch leaves the field before the tap arrives, so
@@ -141,13 +146,11 @@ export class SuggestionListComponent implements AfterContentInit {
       if (!nativeInput) {
         return;
       }
-      const open = this.results().length > 0;
       const active = this.activeIndex();
-      nativeInput.setAttribute('aria-expanded', String(open));
-      setOrRemove(nativeInput, 'aria-controls', open ? this.listId : null);
-      setOrRemove(
+      showComboboxState(
         nativeInput,
-        'aria-activedescendant',
+        this.listId,
+        this.results().length > 0,
         active >= 0 ? this.optionId(active) : null,
       );
     });
@@ -159,19 +162,13 @@ export class SuggestionListComponent implements AfterContentInit {
     if (!field) {
       return;
     }
-    // ion-input copies ARIA attributes to its native field only once, so the
-    // combobox attributes are set on the native field itself.
-    customElements
-      .whenDefined('ion-input')
-      .then(() => field.getInputElement())
+    comboboxField(this.host.nativeElement, field)
       .then((nativeInput) => {
         // A dialog closed right after opening is gone before ion-input is ready.
-        if (this.destroyRef.destroyed) {
-          return;
+        if (nativeInput && !this.destroyRef.destroyed) {
+          markCombobox(nativeInput);
+          this.nativeInput.set(nativeInput);
         }
-        nativeInput.setAttribute('role', 'combobox');
-        nativeInput.setAttribute('aria-autocomplete', 'list');
-        this.nativeInput.set(nativeInput);
       })
       // Without the native field the suggestions still work, only without
       // the combobox semantics.
@@ -214,50 +211,22 @@ export class SuggestionListComponent implements AfterContentInit {
   }
 
   public onKeydown(event: KeyboardEvent): void {
-    const count = this.results().length;
-    if (count === 0 || !this.fromField(event)) {
+    if (!this.fromField(event)) {
       return;
     }
-    const active = this.activeIndex();
-    switch (event.key) {
-      case 'ArrowDown':
-      case 'ArrowUp': {
-        event.preventDefault();
-        const next = nextActive(
-          active,
-          count,
-          event.key === 'ArrowDown' ? 1 : -1,
-        );
+    comboboxKeydown(event, this.activeIndex(), this.results().length, {
+      move: (next) => {
         this.activeIndex.set(next);
-        this.host.nativeElement
-          .querySelector(`#${this.optionId(next)}`)
-          ?.scrollIntoView?.({ block: 'nearest' });
-        break;
-      }
-      case 'Enter':
-        if (active >= 0) {
-          event.preventDefault();
-          this.pick(this.results()[active]);
-        }
-        break;
-      case 'Escape':
-        // Closes the list only, not the dialog the field is in.
-        event.preventDefault();
-        event.stopPropagation();
-        this.close();
-        break;
-    }
+        showOption(this.host.nativeElement, this.optionId(next));
+      },
+      pick: (index) => this.pick(this.results()[index]),
+      close: () => this.close(),
+    });
   }
 
-  /**
-   * The options take no focus: the keyboard stays in the field, which points
-   * to the active option. So a tap on an option is picked up here.
-   */
   public onClick(event: Event): void {
-    const option = (event.target as Element | null)?.closest('[role="option"]');
-    const index = this.results().findIndex(
-      (_, i) => option?.id === this.optionId(i),
-    );
+    const id = tappedOptionId(event);
+    const index = this.results().findIndex((_, i) => id === this.optionId(i));
     if (index >= 0) {
       this.pick(this.results()[index]);
     }
@@ -283,17 +252,5 @@ export class SuggestionListComponent implements AfterContentInit {
     this.results.set([]);
     this.activeIndex.set(-1);
     this.announceCount(0);
-  }
-}
-
-function setOrRemove(
-  element: HTMLElement,
-  name: string,
-  value: string | null,
-): void {
-  if (value === null) {
-    element.removeAttribute(name);
-  } else {
-    element.setAttribute(name, value);
   }
 }

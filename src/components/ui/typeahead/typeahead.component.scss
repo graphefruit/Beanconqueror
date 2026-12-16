@@ -1,6 +1,12 @@
+@use 'option' as typeahead;
+
 :host {
   display: block;
   position: relative;
+}
+
+.box {
+  display: contents;
 }
 
 // Floats over what follows, so the form does not jump while typing.
@@ -26,27 +32,14 @@
 }
 
 .option {
-  display: flex;
-  align-items: center;
   gap: var(--bq-space-2);
-  min-block-size: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
-  overflow-wrap: anywhere;
-  cursor: pointer;
 
-  &.active {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: calc(-1 * var(--bq-focus-ring-width));
-  }
+  @include typeahead.option;
 }
 
 .value {
   flex: 1;
   min-inline-size: 0;
-}
-
-strong {
-  font-weight: 700;
 }
 
 .alias,

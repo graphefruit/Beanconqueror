@@ -1,53 +1,46 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
+  contentChild,
   effect,
+  ElementRef,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
+
+import { IonInput } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { measureTextScale } from '../../../classes/angular/text-scale';
+import {
+  ISuggestion,
+  ISuggestionGroups,
+  Suggest,
+} from '../../../interfaces/suggestion/iSuggestion';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
-import { nextActive } from './next-active';
-
-/** A value offered while typing, split around the part that matched. */
-export interface Suggestion {
-  readonly value: string;
-  /** The text of the field once this value is picked. */
-  readonly text: string;
-  readonly before: string;
-  readonly match: string;
-  readonly after: string;
-  /** The other spelling that matched, when the value does not show the match; '' otherwise. */
-  readonly alias: string;
-  /** How often the user's own entries hold the value; 0 for a value the app knows. */
-  readonly count: number;
-}
-
-/** The user's own values first, then the values the app knows. */
-export interface SuggestionGroups {
-  readonly own: readonly Suggestion[];
-  readonly known: readonly Suggestion[];
-}
-
-/** The suggestions for the text of the field, at most `limit` of them. */
-export type Suggest = (text: string, limit: number) => SuggestionGroups;
-
-/** The most suggestions shown at once. */
-export const TYPEAHEAD_LIMIT = 8;
+import {
+  comboboxField,
+  comboboxKeydown,
+  markCombobox,
+  showComboboxState,
+  showOption,
+  SUGGESTION_LIMIT,
+  tappedOptionId,
+} from './combobox';
 
 /** Half as many suggestions from twice the text size on, so the list stays short enough to see the field. */
 export function typeaheadLimit(textScale: number): number {
-  return textScale >= 2 ? TYPEAHEAD_LIMIT / 2 : TYPEAHEAD_LIMIT;
+  return textScale >= 2 ? SUGGESTION_LIMIT / 2 : SUGGESTION_LIMIT;
 }
 
-const NO_SUGGESTIONS: SuggestionGroups = { own: [], known: [] };
+const NO_SUGGESTIONS: ISuggestionGroups = { own: [], known: [] };
 
-interface Option extends Suggestion {
+interface Option extends ISuggestion {
   readonly index: number;
   readonly id: string;
 }
@@ -67,8 +60,6 @@ let nextListId = 0;
   styleUrl: './typeahead.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [PluralKeyPipe, TranslatePipe],
-  // The options take no focus: the keyboard stays in the field, which points
-  // to the active option. So keys and taps are handled here.
   host: {
     '(focusin)': 'focused($event)',
     '(focusout)': 'left($event)',
@@ -78,7 +69,7 @@ let nextListId = 0;
     '(click)': 'tapped($event)',
   },
 })
-export class TypeaheadComponent {
+export class TypeaheadComponent implements AfterViewInit {
   public readonly suggest = input.required<Suggest>();
   /** The new text of the field. */
   public readonly picked = output<string>();
@@ -86,10 +77,12 @@ export class TypeaheadComponent {
   public readonly countChange = output<number>();
 
   protected readonly listId = `typeahead-${nextListId++}`;
+  private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  private readonly ionInput = contentChild(IonInput);
   private readonly field = signal<HTMLInputElement | undefined>(undefined);
   /** What the field holds while the user types; undefined while the list is closed. */
   private readonly text = signal<string | undefined>(undefined);
-  private readonly limit = signal(TYPEAHEAD_LIMIT);
+  private readonly limit = signal(SUGGESTION_LIMIT);
   protected readonly active = signal(-1);
 
   private readonly suggestions = computed(() => {
@@ -104,7 +97,9 @@ export class TypeaheadComponent {
     return [
       { label: 'SUGGESTIONS_OWN', options: this.options(own, 0) },
       { label: 'SUGGESTIONS_KNOWN', options: this.options(known, own.length) },
-    ].filter((group) => group.options.length > 0);
+    ]
+      .filter((group) => group.options.length > 0)
+      .map((group) => ({ ...group, headId: `${this.listId}-${group.label}` }));
   });
   private readonly all = computed(() =>
     this.groups().flatMap((group) => group.options),
@@ -114,99 +109,81 @@ export class TypeaheadComponent {
   constructor() {
     effect(() => {
       const field = this.field();
-      if (!field) {
-        return;
+      if (field) {
+        showComboboxState(
+          field,
+          this.listId,
+          this.all().length > 0,
+          this.all()[this.active()]?.id ?? null,
+        );
       }
-      const open = this.all().length > 0;
-      field.setAttribute('aria-expanded', String(open));
-      setOrRemove(field, 'aria-controls', open ? this.listId : null);
-      setOrRemove(
-        field,
-        'aria-activedescendant',
-        this.all()[this.active()]?.id ?? null,
-      );
     });
   }
 
+  /** A screen reader names the field a combobox before it gets the focus. */
+  public ngAfterViewInit(): void {
+    comboboxField(this.box().nativeElement, this.ionInput())
+      .then((field) => {
+        if (field) {
+          markCombobox(field);
+          this.field.set(field);
+        }
+      })
+      // Without its native field the list stays closed.
+      .catch(() => undefined);
+  }
+
   protected focused(event: FocusEvent): void {
-    const field = this.fieldOf(event);
-    if (!field) {
-      return;
+    if (this.fromField(event)) {
+      this.limit.set(typeaheadLimit(measureTextScale(document)));
     }
-    // ion-input copies ARIA attributes to its native field only once, so they
-    // are set on the native field itself.
-    field.setAttribute('role', 'combobox');
-    field.setAttribute('aria-autocomplete', 'list');
-    this.limit.set(typeaheadLimit(measureTextScale(document)));
-    this.field.set(field);
   }
 
   protected typed(event: Event): void {
-    const field = this.fieldOf(event);
-    if (field) {
-      this.text.set(field.value);
+    if (this.fromField(event)) {
+      this.text.set(this.field().value);
       this.active.set(-1);
       this.reportCount();
     }
   }
 
   protected left(event: FocusEvent): void {
-    if (this.fieldOf(event)) {
+    if (this.fromField(event)) {
       this.close();
     }
   }
 
   protected pressed(event: KeyboardEvent): void {
-    const options = this.all();
-    if (options.length === 0 || !this.fieldOf(event)) {
+    if (!this.fromField(event)) {
       return;
     }
-    switch (event.key) {
-      case 'ArrowDown':
-      case 'ArrowUp': {
-        event.preventDefault();
-        const next = nextActive(
-          this.active(),
-          options.length,
-          event.key === 'ArrowDown' ? 1 : -1,
-        );
+    const options = this.all();
+    comboboxKeydown(event, this.active(), options.length, {
+      move: (next) => {
         this.active.set(next);
-        (event.currentTarget as HTMLElement)
-          .querySelector(`#${options[next].id}`)
-          ?.scrollIntoView?.({ block: 'nearest' });
-        break;
-      }
-      case 'Enter':
-        if (this.active() >= 0) {
-          event.preventDefault();
-          this.pick(options[this.active()]);
-        }
-        break;
-      case 'Escape':
-        // Closes the list only, not the dialog the field is in.
-        event.preventDefault();
-        event.stopPropagation();
-        this.close();
-        break;
-    }
+        showOption(event.currentTarget as Element, options[next].id);
+      },
+      pick: (index) => this.pick(options[index]),
+      close: () => this.close(),
+    });
   }
 
-  /** A tap on an option keeps the focus in the field. */
+  /** A tap anywhere on the list keeps the focus in the field. */
   protected pressing(event: MouseEvent): void {
-    if (optionOf(event)) {
+    if ((event.target as Element | null)?.closest?.('[role="listbox"]')) {
       event.preventDefault();
     }
   }
 
   protected tapped(event: MouseEvent): void {
-    const id = optionOf(event)?.id;
+    const id = tappedOptionId(event);
     const option = this.all().find((candidate) => candidate.id === id);
     if (option) {
       this.pick(option);
     }
   }
 
-  private pick(option: Suggestion): void {
+  private pick(option: ISuggestion): void {
     this.picked.emit(option.text);
     this.close();
   }
@@ -225,33 +202,18 @@ export class TypeaheadComponent {
     }
   }
 
-  /** The field the event comes from, if it is the first field inside. */
-  private fieldOf(event: Event): HTMLInputElement | undefined {
-    const first = (event.currentTarget as HTMLElement).querySelector('input');
-    return first !== null && first === event.target ? first : undefined;
+  private fromField(event: Event): boolean {
+    return !!this.field() && event.target === this.field();
   }
 
-  private options(suggestions: readonly Suggestion[], first: number): Option[] {
+  private options(
+    suggestions: readonly ISuggestion[],
+    first: number,
+  ): Option[] {
     return suggestions.map((suggestion, i) => ({
       ...suggestion,
       index: first + i,
       id: `${this.listId}-${first + i}`,
     }));
-  }
-}
-
-function optionOf(event: Event): Element | null | undefined {
-  return (event.target as Element | null)?.closest?.('[role="option"]');
-}
-
-function setOrRemove(
-  element: HTMLElement,
-  name: string,
-  value: string | null,
-): void {
-  if (value === null) {
-    element.removeAttribute(name);
-  } else {
-    element.setAttribute(name, value);
   }
 }

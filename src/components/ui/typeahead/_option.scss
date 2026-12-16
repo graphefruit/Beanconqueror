@@ -1,0 +1,18 @@
+// An option of a list of suggestions, active while the keys point to it.
+@mixin option {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-space-4);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &.active {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
+  strong {
+    font-weight: 700;
+  }
+}
