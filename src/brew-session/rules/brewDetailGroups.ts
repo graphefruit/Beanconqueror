@@ -19,7 +19,8 @@ export type BrewDetailGroupId =
  * (the machine, the aromas, the cupping).
  */
 export type BrewDetailKey =
-  | Exclude<BrewFieldKey, 'blocks' | 'bean_age'>
+  | Exclude<BrewFieldKey, 'blocks'>
+  | 'graph'
   | 'machine'
   | 'burr'
   | 'flavors'

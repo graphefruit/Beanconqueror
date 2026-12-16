@@ -107,6 +107,7 @@ import {
   grindText,
   millSpeedText,
   ratingText,
+  settingsDay,
   timeText,
   ValueText,
 } from '../../../stores/core/value-text';
@@ -341,7 +342,7 @@ export class BrewDetailComponent {
           ].filter((part) => !!part);
     const at = brew.config.unix_timestamp;
     const when = [
-      moment.unix(at).format(this.dateFormat()),
+      settingsDay(at, this.dateFormat()) ?? '',
       timeText(at, this.language()),
     ];
     return first.length > 0 ? [first, when] : [when];

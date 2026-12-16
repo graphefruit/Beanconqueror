@@ -18,7 +18,6 @@ import { addIcons } from 'ionicons';
 import { chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment';
 
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
@@ -86,7 +85,7 @@ import {
   durationText,
   NO_VALUE,
   ratingText,
-  restText,
+  settingsDay,
   temperatureValue,
   ValueText,
   weightLossText,
@@ -240,23 +239,10 @@ export class BeansDetailComponent {
   protected readonly texts = computed(() => {
     const bean = this.shown();
     const language = this.language();
-    const left = beanRemaining(
-      bean,
-      this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
-    );
     const cost = Number(bean.cost);
     return {
       weight: amountText(Number(bean.weight), 'g', language) || NO_VALUE,
-      rest: restText(left.grams, bean.weight, language, this.t),
       cost: cost > 0 ? costText(cost, language, this.currency()) : NO_VALUE,
-      rating:
-        ratingText(
-          bean.rating,
-          this.ratingMax(),
-          this.ratingSteps(),
-          language,
-          this.t,
-        )?.shown ?? '',
     };
   });
 
@@ -369,7 +355,7 @@ export class BeansDetailComponent {
       usage.lastBrewAt === undefined
         ? ''
         : this.t('BEAN_DETAIL_LAST_BREW', {
-            date: moment.unix(usage.lastBrewAt).format(this.dateFormat()),
+            date: settingsDay(usage.lastBrewAt, this.dateFormat()),
           });
     return {
       count,
@@ -416,7 +402,7 @@ export class BeansDetailComponent {
         | 'unfrozenDate',
     ) =>
     () =>
-      this.cell(key, this.day(this.shown()[key]));
+      this.cell(key, this.dayOfSettings(this.shown()[key]));
   private readonly textOf =
     (
       key:
@@ -635,10 +621,9 @@ export class BeansDetailComponent {
   }
 
   /** A stored day in the date format of the settings. */
-  private day(stored: string | undefined): { shown: string } | undefined {
-    return stored
-      ? { shown: moment(stored).format(this.dateFormat()) }
-      : undefined;
+  private dayOfSettings(stored: string | undefined): ValueText | undefined {
+    const shown = settingsDay(stored, this.dateFormat());
+    return shown ? { shown, spoken: shown } : undefined;
   }
 
   /** "12 Tage": the age of the bean, read on the day of the clock. */

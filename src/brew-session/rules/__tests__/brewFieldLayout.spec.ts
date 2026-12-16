@@ -219,7 +219,7 @@ describe('brewFieldLayout', () => {
           const context = `${key}, custom parameters: ${custom}`;
           const shown = brewFieldLayout(table, globalSettings, preparation);
           // Only the blocks, before a measured field, and entries placed
-          // with the same parameter (the graph with the brew time) can come
+          // with the same parameter (the coffee brew time with the brew time) can come
           // first.
           const first = shown
             .slice(0, shown.indexOf(key))
@@ -287,60 +287,6 @@ describe('brewFieldLayout', () => {
     expect(form.slice(-3)).toEqual(['note', 'set_custom_brew_time', 'blocks']);
   });
 
-  it('places the machine of the details like the blocks of the form', () => {
-    const details = brewFieldLayout(
-      BREW_DETAIL_FIELDS,
-      settings,
-      espressoMethod(),
-    );
-
-    expect(details.indexOf('blocks')).toBe(
-      details.indexOf('brew_temperature') + 1,
-    );
-  });
-
-  it('places the graph of the details with the brew time and never leaves it out', () => {
-    const preparation = filterMethod();
-    settings.manage_parameters.brew_temperature_time = true;
-    setOrder(settings, 'while', {
-      brew_temperature_time: 3,
-      brew_time: 1,
-      coffee_blooming_time: 2,
-    });
-    const timed = (layout: readonly BrewFieldKey[]) =>
-      layout.filter((key) =>
-        [
-          'graph',
-          'brew_time',
-          'coffee_blooming_time',
-          'brew_temperature_time',
-        ].includes(key),
-      );
-    expect(
-      timed(brewFieldLayout(BREW_DETAIL_FIELDS, settings, preparation)),
-    ).toEqual([
-      'graph',
-      'brew_time',
-      'coffee_blooming_time',
-      'brew_temperature_time',
-    ]);
-
-    for (const key of Object.keys(settings.manage_parameters)) {
-      switches(settings)[key] = false;
-    }
-    // Bean age and brew ratio are shown without their switch.
-    expect(brewFieldLayout(BREW_DETAIL_FIELDS, settings, preparation)).toEqual([
-      'bean_age',
-      'brew_ratio',
-      'blocks',
-      'graph',
-    ]);
-    // The form runs the graph inside its blocks.
-    expect(brewFieldLayout(BREW_FORM_FIELDS, settings, preparation)).toEqual([
-      'blocks',
-    ]);
-  });
-
   it('shows the first drip time and the coffee brew time for espresso, or for any method with custom parameters', () => {
     const timed = (preparation: Preparation) =>
       brewFieldLayout(BREW_FORM_FIELDS, settings, preparation).filter((key) =>
@@ -405,39 +351,6 @@ describe('brewFieldLayout', () => {
         .not.toContain('calculated_extraction_yield');
       switches(settings)[parameter] = true;
     }
-  });
-
-  it('places the bean age and the brew ratio of the details with the bean, also when the bean is hidden', () => {
-    setOrder(settings, 'before', { bean_type: 20 });
-    const beanPart = (layout: readonly BrewFieldKey[]) =>
-      layout.slice(0, layout.indexOf('graph'));
-    expect(
-      beanPart(brewFieldLayout(BREW_DETAIL_FIELDS, settings, espressoMethod())),
-    ).toEqual([
-      'grind_weight',
-      'mill',
-      'grind_size',
-      'method_of_preparation',
-      'brew_temperature',
-      'bean_type',
-      'bean_age',
-      'brew_ratio',
-      'blocks',
-    ]);
-
-    settings.manage_parameters.bean_type = false;
-    expect(
-      beanPart(brewFieldLayout(BREW_DETAIL_FIELDS, settings, espressoMethod())),
-    ).toEqual([
-      'grind_weight',
-      'mill',
-      'grind_size',
-      'method_of_preparation',
-      'brew_temperature',
-      'bean_age',
-      'brew_ratio',
-      'blocks',
-    ]);
   });
 
   it('has every parameter of the order in the brew form, and all but the custom brew time in the details', () => {
