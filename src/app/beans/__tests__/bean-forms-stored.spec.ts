@@ -1,30 +1,17 @@
-import { provideZonelessChangeDetection, signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-
-import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import moment from 'moment';
 
-import { Settings } from '../../../classes/settings/settings';
-import { StorageClass } from '../../../classes/storageClass';
 import { IBean } from '../../../interfaces/bean/iBean';
-import { RequiredFields } from '../../../services/a11y/required-fields.service';
-import { UIAlert } from '../../../services/uiAlert';
-import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
+import { IBeanRoastInformation } from '../../../interfaces/bean/iBeanRoastInformation';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
-import { UIHelper } from '../../../services/uiHelper';
-import { UIImage } from '../../../services/uiImage';
-import { UIToast } from '../../../services/uiToast';
 import { ingestBean, toLegacyBean } from '../../../stores/beans/bean.store';
 import {
   ingestGreenBean,
   toLegacyGreenBean,
 } from '../../../stores/green-beans/green-bean.store';
-import { SettingsCommands } from '../../../stores/settings/settings-commands';
-import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BeanFormHarness } from '../../../test-utils/bean-form-harness';
 import {
   legacyBeanEntry,
   legacyGreenBeanEntry,
@@ -114,63 +101,10 @@ describe('What the bean forms store', () => {
   beforeEach(async () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     db = new MemoryDatabase();
-    for (const form of [BeansAddComponent, BeansEditComponent]) {
-      TestBed.overrideComponent(form as Type<unknown>, {
-        set: { template: '', imports: [] },
-      });
-    }
+    const harness = new BeanFormHarness();
+    harness.withoutTemplate(BeansAddComponent, BeansEditComponent);
     TestBed.configureTestingModule({
-      providers: [
-        ...db.providers(),
-        provideZonelessChangeDetection(),
-        {
-          provide: SettingsStore,
-          useValue: { settings: signal(new Settings()) },
-        },
-        { provide: SettingsCommands, useValue: {} },
-        { provide: RequiredFields, useValue: {} },
-        {
-          provide: UIAlert,
-          useValue: { showMessage: () => Promise.resolve() },
-        },
-        {
-          provide: UIAnalytics,
-          useValue: {
-            trackEvent: () => undefined,
-            trackBulkEvents: () => undefined,
-            trackBulkContentImpressions: () => undefined,
-          },
-        },
-        {
-          provide: UIBeanHelper,
-          useValue: { logUsedBeanParameters: () => undefined },
-        },
-        {
-          provide: UIHelper,
-          useValue: { cloneData: (v: unknown) => StorageClass.cloneData(v) },
-        },
-        {
-          provide: UIImage,
-          useValue: {
-            deleteAddedPhotos: () => Promise.resolve(),
-            deleteRemovedPhotos: () => Promise.resolve(),
-          },
-        },
-        {
-          provide: UIFileHelper,
-          useValue: {
-            duplicateInternalFile: (path: string) =>
-              Promise.resolve(`copy-${path}`),
-          },
-        },
-        { provide: Platform, useValue: {} },
-        { provide: AlertController, useValue: {} },
-        { provide: UIToast, useValue: { showInfoToast: () => undefined } },
-        {
-          provide: ModalController,
-          useValue: { dismiss: () => Promise.resolve(true) },
-        },
-      ],
+      providers: [...db.providers(), ...harness.providers()],
     });
     db.values.set('BEANS', [
       legacyBeanEntry(),
@@ -184,11 +118,9 @@ describe('What the bean forms store', () => {
 
   /** The stored bean with this uuid, or the one added last, without config. */
   function stored(uuid?: string): Record<string, unknown> {
-    const beans = db.values.get('BEANS') as IBean[];
-    const bean = uuid
-      ? beans.find((entry) => entry.config.uuid === uuid)
-      : beans.at(-1);
-    const fields: Record<string, unknown> = { ...bean };
+    const fields: Record<string, unknown> = {
+      ...db.entry<IBean>('BEANS', uuid),
+    };
     delete fields.config;
     return fields;
   }
@@ -198,37 +130,49 @@ describe('What the bean forms store', () => {
     return ingestBean(JSON.stringify(entry));
   }
 
-  async function add(inputs: Record<string, unknown> = {}) {
+  /**
+   * Opens the add form with `inputs`, enters `entered` and `roast` as the
+   * general and the roast tab do, and saves.
+   */
+  async function add(
+    inputs: Record<string, unknown>,
+    entered: Partial<IBean> = {},
+    roast: Partial<IBeanRoastInformation> = {},
+  ): Promise<BeansAddComponent> {
     const fixture = TestBed.createComponent(BeansAddComponent);
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
-    await fixture.componentInstance.ionViewWillEnter();
-    return fixture.componentInstance;
+    const form = fixture.componentInstance;
+    await form.ionViewWillEnter();
+    Object.assign(form.data, entered);
+    Object.assign(form.data.bean_roast_information, roast);
+    await form.addBean();
+    return form;
   }
 
-  function edit(entry: object) {
+  /** Opens the edit form for the stored `entry`, enters `entered` and saves. */
+  async function edit(
+    entry: object,
+    entered: Partial<IBean> = {},
+  ): Promise<BeansEditComponent> {
     const fixture = TestBed.createComponent(BeansEditComponent);
     fixture.componentRef.setInput('bean', fromStore(entry));
-    return fixture.componentInstance;
+    const form = fixture.componentInstance;
+    Object.assign(form.data(), entered);
+    await form.editBean();
+    return form;
   }
 
   describe('adding', () => {
     it('stores a bean of only a name with the defaults and one empty origin', async () => {
-      const form = await add();
-      form.data.name = 'Kenya';
-
-      await form.addBean();
+      await add({}, { name: 'Kenya' });
 
       expect(stored()).toEqual(NEW_BEAN);
     });
 
     it('repeats a bean of older data with weight and cost as numbers and the texts as text', async () => {
-      const form = await add({
-        bean_template: toLegacyBean(fromStore(legacyBeanEntry())),
-      });
-
-      await form.addBean();
+      await add({ bean_template: toLegacyBean(fromStore(legacyBeanEntry())) });
 
       expect(stored()).toEqual({
         ...NEW_BEAN,
@@ -261,13 +205,11 @@ describe('What the bean forms store', () => {
 
     it('roasts a green bean of older data into a new bean linked to it', async () => {
       const greenBean = ingestGreenBean(JSON.stringify(legacyGreenBeanEntry()));
-      const form = await add({ greenBean: toLegacyGreenBean(greenBean) });
-      // What the roast tab writes.
-      form.data.bean_roast_information.green_bean_weight = 300;
-      form.data.bean_roast_information.roast_length = 610;
-      form.data.weight = 250;
-
-      await form.addBean();
+      await add(
+        { greenBean: toLegacyGreenBean(greenBean) },
+        { weight: 250 },
+        { green_bean_weight: 300, roast_length: 610 },
+      );
 
       const bean = stored();
       expect(moment(bean.roastingDate as string).valueOf()).toBe(NOW);
@@ -306,13 +248,11 @@ describe('What the bean forms store', () => {
         date: '2026-01-01',
         attachments: ['green.jpg'],
       };
-      const form = await add({
+      await add({
         greenBean: toLegacyGreenBean(
           ingestGreenBean(JSON.stringify(greenBean)),
         ),
       });
-
-      await form.addBean();
 
       expect(stored()).toEqual(
         jasmine.objectContaining({
@@ -334,10 +274,9 @@ describe('What the bean forms store', () => {
 
   describe('editing', () => {
     it('stores a bean of older data with the texts as text, the missing fields filled in and a frozen id', async () => {
-      const form = edit(legacyBeanEntry());
-      form.data().name = 'Kenia AA, new bag';
+      spyOn(Math, 'random').and.returnValue(0.123456789);
 
-      await form.editBean();
+      await edit(legacyBeanEntry(), { name: 'Kenia AA, new bag' });
 
       expect(stored('bean-1')).toEqual({
         ...NEW_BEAN,
@@ -366,14 +305,12 @@ describe('What the bean forms store', () => {
         cupped_flavor: { predefined_flavors: {}, custom_flavors: ['jasmine'] },
         frozenDate: '2020-09-05T00:00:00.000Z',
         // A frozen bean without an id gets one.
-        frozenId: jasmine.stringMatching(/^\w{6}$/),
+        frozenId: '297d1e',
       });
     });
 
     it('keeps all origins of an old blend and only the share that was given', async () => {
-      const form = edit(oldBlendEntry());
-
-      await form.editBean();
+      await edit(oldBlendEntry());
 
       expect(stored('old-blend')).toEqual(
         jasmine.objectContaining({
@@ -392,10 +329,9 @@ describe('What the bean forms store', () => {
     it('fills in the roast information a bean of an older version lacks and shows no roast tab', async () => {
       const entry = legacyBeanEntry();
       delete entry.bean_roast_information;
-      const form = edit(entry);
+      const form = await edit(entry);
 
       expect(form.showRoast()).toBeFalse();
-      await form.editBean();
 
       expect(stored('bean-1').bean_roast_information).toEqual(
         NEW_BEAN.bean_roast_information,
@@ -403,10 +339,9 @@ describe('What the bean forms store', () => {
     });
 
     it('keeps the roast information of a roasted bean of older data as stored, filling in what is missing', async () => {
-      const form = edit(legacyRoastedBeanEntry('green-bean-0'));
+      const form = await edit(legacyRoastedBeanEntry('green-bean-0'));
 
       expect(form.showRoast()).toBeTrue();
-      await form.editBean();
 
       expect(stored('roasted').bean_roast_information).toEqual({
         ...NEW_BEAN.bean_roast_information,

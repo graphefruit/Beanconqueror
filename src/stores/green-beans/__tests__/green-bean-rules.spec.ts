@@ -180,9 +180,11 @@ describe('green bean rules', () => {
     });
 
     describe('of older data, as the bean store reads it', () => {
+      let roasts = 0;
       /** A roast of `green` with its green bean weight in a stored form. */
       const stored = (weight: unknown, frozenGroupId = '') => {
         const entry = legacyRoastedBeanEntry('green');
+        entry.config.uuid = `roast-${++roasts}`;
         entry.bean_roast_information.green_bean_weight = weight;
         entry.frozenGroupId = frozenGroupId;
         return ingestBean(JSON.stringify(entry));

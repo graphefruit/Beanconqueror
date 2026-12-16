@@ -1,17 +1,9 @@
-import { provideZonelessChangeDetection, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
-
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
-import { RequiredFields } from '../../../../services/a11y/required-fields.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGreenBeanStorage } from '../../../../services/uiGreenBeanStorage';
-import { UIImage } from '../../../../services/uiImage';
-import { UIToast } from '../../../../services/uiToast';
 import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store';
+import { BeanFormHarness } from '../../../../test-utils/bean-form-harness';
 import { legacyGreenBeanEntry } from '../../../../test-utils/legacy-bean-entries';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { GreenBeanAddComponent } from '../green-bean-add/green-bean-add.component';
@@ -48,41 +40,10 @@ describe('What the green bean forms store', () => {
   beforeEach(async () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     db = new MemoryDatabase();
-    for (const form of [GreenBeanAddComponent, GreenBeanEditComponent]) {
-      TestBed.overrideComponent(form as Type<unknown>, {
-        set: { template: '', imports: [] },
-      });
-    }
+    const harness = new BeanFormHarness();
+    harness.withoutTemplate(GreenBeanAddComponent, GreenBeanEditComponent);
     TestBed.configureTestingModule({
-      providers: [
-        ...db.providers(),
-        provideZonelessChangeDetection(),
-        { provide: RequiredFields, useValue: {} },
-        {
-          provide: UIAlert,
-          useValue: { showMessage: () => Promise.resolve() },
-        },
-        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        {
-          provide: UIImage,
-          useValue: {
-            deleteAddedPhotos: () => Promise.resolve(),
-            deleteRemovedPhotos: () => Promise.resolve(),
-          },
-        },
-        {
-          provide: UIFileHelper,
-          useValue: {
-            duplicateInternalFile: (path: string) =>
-              Promise.resolve(`copy-${path}`),
-          },
-        },
-        { provide: UIToast, useValue: { showInfoToast: () => undefined } },
-        {
-          provide: ModalController,
-          useValue: { dismiss: () => Promise.resolve(true) },
-        },
-      ],
+      providers: [...db.providers(), ...harness.providers()],
     });
     db.values.set('GREEN_BEANS', [legacyGreenBeanEntry()]);
     await TestBed.inject(UIGreenBeanStorage).initializeStorage();
@@ -90,11 +51,9 @@ describe('What the green bean forms store', () => {
 
   /** The stored green bean with this uuid, or the one added last. */
   function stored(uuid?: string): Record<string, unknown> {
-    const greenBeans = db.values.get('GREEN_BEANS') as IGreenBean[];
-    const greenBean = uuid
-      ? greenBeans.find((entry) => entry.config.uuid === uuid)
-      : greenBeans.at(-1);
-    const fields: Record<string, unknown> = { ...greenBean };
+    const fields: Record<string, unknown> = {
+      ...db.entry<IGreenBean>('GREEN_BEANS', uuid),
+    };
     delete fields.config;
     return fields;
   }
@@ -103,33 +62,46 @@ describe('What the green bean forms store', () => {
   const fromStore = () =>
     ingestGreenBean(JSON.stringify(legacyGreenBeanEntry()));
 
-  async function add(template?: IGreenBean) {
+  /** Opens the add form, enters `entered` as the tabs do, and saves. */
+  async function add(
+    template?: IGreenBean,
+    entered: Partial<IGreenBean> = {},
+  ): Promise<void> {
     const fixture = TestBed.createComponent(GreenBeanAddComponent);
     if (template) {
       fixture.componentRef.setInput('green_bean_template', template);
     }
-    await fixture.componentInstance.ionViewWillEnter();
-    return fixture.componentInstance;
+    const form = fixture.componentInstance;
+    await form.ionViewWillEnter();
+    Object.assign(form.data, entered);
+    await form.addBean();
+  }
+
+  /** Opens the edit form for the stored `entry`, enters `entered` and saves. */
+  async function edit(
+    entry: IGreenBean,
+    entered: Partial<IGreenBean>,
+  ): Promise<void> {
+    const fixture = TestBed.createComponent(GreenBeanEditComponent);
+    fixture.componentRef.setInput('greenBean', entry);
+    const form = fixture.componentInstance;
+    Object.assign(form.data(), entered);
+    await form.editBean();
   }
 
   it('stores a green bean of only a name with the defaults and one origin of 100 %', async () => {
-    const form = await add();
-    form.data.name = 'Raw Kenya';
-
-    await form.addBean();
+    await add(undefined, { name: 'Raw Kenya' });
 
     expect(stored()).toEqual(NEW_GREEN_BEAN);
   });
 
   it('repeats a green bean of older data as the store reads it, without date and rating', async () => {
-    const form = await add({
+    await add({
       ...fromStore(),
       date: '2026-01-01',
       rating: 4,
       attachments: ['green.jpg'],
     });
-
-    await form.addBean();
 
     expect(stored()).toEqual({
       ...NEW_GREEN_BEAN,
@@ -146,12 +118,7 @@ describe('What the green bean forms store', () => {
   });
 
   it('stores an edited green bean of older data as the store reads it', async () => {
-    const fixture = TestBed.createComponent(GreenBeanEditComponent);
-    fixture.componentRef.setInput('greenBean', fromStore());
-    const form = fixture.componentInstance;
-    form.data().weight = 900;
-
-    await form.editBean();
+    await edit(fromStore(), { weight: 900 });
 
     expect(stored('green-bean-0')).toEqual({
       ...NEW_GREEN_BEAN,

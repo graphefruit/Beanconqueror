@@ -4,15 +4,12 @@ import {
   StoredEntry,
 } from './legacy-data-fixture';
 
-/**
- * Stored beans and green beans in the forms older versions and imports left
- * behind: numbers as text, text as numbers or null, missing fields, a blend
- * with a share on its first origin only, a roast degree of 2.5 and zeros
- * where nothing was entered. Each call gives a copy of its own.
- */
-
 let backup: Record<string, StoredEntry[]> | undefined;
 
+/**
+ * A copy of an entry of the 8.x backup the stored forms of older versions
+ * are taken from; each call gives a copy of its own.
+ */
 function fromBackup(key: string, uuid: string): StoredEntry {
   backup ??= createLegacyBackup() as Record<string, StoredEntry[]>;
   return structuredClone(
@@ -42,10 +39,11 @@ export function legacyBeanEntry(): StoredEntry {
 
 /** A blend of an older version: only the first origin has a share. */
 export function oldBlendEntry(): StoredEntry {
-  const bean = legacyBeanEntry();
+  const bean = fromBackup('BEANS', 'bean-2');
   Object.assign(bean, {
     config: { uuid: 'old-blend', unix_timestamp: 1_600_000_000 },
     name: 'House blend',
+    roast_range: 2.5,
     beanMix: 'BLEND',
     cost: 0,
     bean_information: [
@@ -62,7 +60,7 @@ export function oldBlendEntry(): StoredEntry {
  * text, temperatures 0 or null, the machine null and the times missing.
  */
 export function legacyRoastedBeanEntry(greenBeanUuid: string): StoredEntry {
-  const bean = legacyBeanEntry();
+  const bean = fromBackup('BEANS', 'bean-3');
   Object.assign(bean, {
     config: { uuid: 'roasted', unix_timestamp: 1_600_000_000 },
     name: 'Own roast',

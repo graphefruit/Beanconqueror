@@ -1,86 +1,35 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
-
 import { GreenBean } from '../../../../../classes/green-bean/green-bean';
-import { StorageClass } from '../../../../../classes/storageClass';
 import { IBeanInformation } from '../../../../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../../../../interfaces/green-bean/iGreenBean';
-import { RequiredFields } from '../../../../../services/a11y/required-fields.service';
-import { UIAlert } from '../../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../../services/uiAnalytics';
-import { UIImage } from '../../../../../services/uiImage';
-import { UIToast } from '../../../../../services/uiToast';
 import {
   DeepReadonly,
   freezeInDev,
 } from '../../../../../stores/core/read-only';
 import { GreenBeanCommands } from '../../../../../stores/green-beans/green-bean-commands';
+import { BeanFormHarness } from '../../../../../test-utils/bean-form-harness';
 import { GreenBeanEditComponent } from '../green-bean-edit.component';
 
 /** The template is left out: the tabs have their own specs. */
 describe('GreenBeanEditComponent', () => {
   const sort = (country: string) => ({ country }) as IBeanInformation;
+  let harness: BeanFormHarness;
   let steps: string[];
-  let saved: boolean;
-  /** Messages the collection shows for the write. */
-  let reported: number;
-  let shown: number;
   let edit: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let report: jasmine.Spy;
   let trackEvent: jasmine.Spy;
 
   beforeEach(() => {
-    steps = [];
-    saved = true;
-    reported = 0;
-    shown = 0;
-    spyOn(StorageClass, 'getMessagesShown').and.callFake(() => shown);
-    edit = jasmine.createSpy('edit').and.callFake((greenBean: IGreenBean) => {
-      steps.push(`edit ${greenBean.name}`);
-      shown += reported;
-      return Promise.resolve(saved);
-    });
-    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
-    report = jasmine.createSpy('report').and.resolveTo();
-    trackEvent = jasmine.createSpy('trackEvent');
-    TestBed.overrideComponent(GreenBeanEditComponent, {
-      set: { template: '', imports: [] },
-    });
+    harness = new BeanFormHarness();
+    edit = harness.command('edit');
+    ({ steps, showMessage, report, trackEvent } = harness);
+    harness.withoutTemplate(GreenBeanEditComponent);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
+        ...harness.providers(),
         { provide: GreenBeanCommands, useValue: { edit } },
-        { provide: RequiredFields, useValue: { report } },
-        { provide: UIAlert, useValue: { showMessage } },
-        { provide: UIAnalytics, useValue: { trackEvent } },
-        {
-          provide: UIImage,
-          useValue: {
-            deleteAddedPhotos: () => Promise.resolve(),
-            deleteRemovedPhotos: () => {
-              steps.push('delete removed photos');
-              return Promise.resolve();
-            },
-          },
-        },
-        {
-          provide: UIToast,
-          useValue: {
-            showInfoToast: (key: string) => steps.push(`toast ${key}`),
-          },
-        },
-        {
-          provide: ModalController,
-          useValue: {
-            dismiss: (_data: unknown, role: string, id: string) => {
-              steps.push(`dismiss ${role} ${id}`);
-              return Promise.resolve(true);
-            },
-          },
-        },
       ],
     });
   });
@@ -141,7 +90,7 @@ describe('GreenBeanEditComponent', () => {
   });
 
   it('stays open with one message, no toast and the removed photos kept when nothing was saved', async () => {
-    saved = false;
+    harness.saved = false;
     const form = open(stored());
 
     await form.editBean();
@@ -157,8 +106,8 @@ describe('GreenBeanEditComponent', () => {
   });
 
   it('stays open without a second message when the collection told of the failure', async () => {
-    saved = false;
-    reported = 1;
+    harness.saved = false;
+    harness.reported = 1;
     const form = open(stored());
 
     await form.editBean();
