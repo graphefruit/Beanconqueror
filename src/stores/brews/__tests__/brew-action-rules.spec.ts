@@ -248,6 +248,57 @@ describe('brew action rules', () => {
       expect(shown).not.toContain(A.FAST_REPEAT);
     });
 
+    it('leaves details and editing to the head of the details and offers the graph there', () => {
+      const inDetail = (fields: Partial<MenuBrew> = {}) =>
+        brewMenu(brew(fields), {
+          settings: EVERYTHING,
+          ratingVisible: true,
+          archived: false,
+          inDetail: true,
+        }).map((group) => group.map((entry) => entry.role));
+      expect(inDetail()).toEqual([
+        [
+          A.REPEAT,
+          A.FAST_REPEAT,
+          A.TOGGLE_BEST_BREW,
+          A.RATING,
+          A.CUPPING,
+          A.SHARE,
+          A.SHOW_MAP_COORDINATES,
+          A.PHOTO_GALLERY,
+          A.VISUALIZER,
+          A.CUT_GRAPH,
+          A.SHARE_GRAPH,
+          A.EXPORT_GRAPH,
+        ],
+        [A.DELETE],
+      ]);
+      const plain = inDetail({ flow_profile: '' }).flat();
+      expect(plain).not.toContain(A.CUT_GRAPH);
+      expect(plain).not.toContain(A.SHARE_GRAPH);
+      expect(plain).not.toContain(A.EXPORT_GRAPH);
+    });
+
+    it('opens the export of the graph with "…", as its choices follow', () => {
+      const entries = brewMenu(brew(), {
+        settings: EVERYTHING,
+        ratingVisible: true,
+        archived: false,
+        inDetail: true,
+      }).flat();
+      expect(
+        entries
+          .filter((entry) =>
+            [A.CUT_GRAPH, A.SHARE_GRAPH, A.EXPORT_GRAPH].includes(entry.role),
+          )
+          .map((entry) => entry.translationKey),
+      ).toEqual([
+        'BREW_DETAIL_CUT_GRAPH',
+        'BREW_DETAIL_SHARE_GRAPH',
+        'BREW_DETAIL_EXPORT_GRAPH',
+      ]);
+    });
+
     it('puts edit and repeat on the bar of an opened card', () => {
       expect(brewBar().map((entry) => entry.role)).toEqual([A.EDIT, A.REPEAT]);
     });

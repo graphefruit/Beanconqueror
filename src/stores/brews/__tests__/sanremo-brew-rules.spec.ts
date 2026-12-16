@@ -2,6 +2,7 @@ import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremo
 import { SanremoSlotRecord } from '../../sanremo/slot-journal-rules';
 import {
   sanremoControls,
+  sanremoMachineValues,
   sanremoModeFor,
   sanremoPlaceDetailKey,
   sanremoPlaceGroups,
@@ -339,5 +340,58 @@ describe('sanremoWeightStopArmed', () => {
     expect(
       sanremoWeightStopArmed({ ...barista, shot: { kind: 'slot', slot: 12 } }),
     ).toBeFalse();
+  });
+});
+
+describe('sanremoMachineValues', () => {
+  const M = SanremoYOUMode;
+
+  it('names the mode and the weight a controlled shot stopped at', () => {
+    expect(
+      sanremoMachineValues({
+        selectedMode: M.PROFILE_P2_CONTROLLING,
+        stopAtWeight: 36,
+      }),
+    ).toEqual({
+      mode: {
+        key: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.PROFILE_P2_CONTROLLING',
+      },
+      stopAtWeight: 36,
+    });
+  });
+
+  it('names the place a shot ran from', () => {
+    expect(
+      sanremoMachineValues({
+        selectedMode: M.SLOT_CONTROLLING,
+        slot: 12,
+        stopAtWeight: 0,
+      }),
+    ).toEqual({
+      mode: { key: 'SANREMO_BREW.PLACE', params: { place: 12 } },
+      stopAtWeight: undefined,
+    });
+  });
+
+  it('has no weight to stop at while only listening', () => {
+    expect(
+      sanremoMachineValues({ selectedMode: M.LISTENING, stopAtWeight: 36 }),
+    ).toEqual({
+      mode: { key: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.MODE_LISTENING' },
+      stopAtWeight: undefined,
+    });
+  });
+
+  it('names no mode a brew of an older version did not store', () => {
+    expect(sanremoMachineValues(undefined)).toEqual({
+      mode: undefined,
+      stopAtWeight: undefined,
+    });
+    expect(
+      sanremoMachineValues({
+        selectedMode: M.LISTENING_AND_CONTROLLING,
+        stopAtWeight: null,
+      }),
+    ).toEqual({ mode: undefined, stopAtWeight: undefined });
   });
 });

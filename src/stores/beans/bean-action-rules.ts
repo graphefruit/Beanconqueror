@@ -34,6 +34,8 @@ export interface BeanMenuContext {
   /** Whether the bean has a brew that can be repeated. */
   readonly hasActiveBrews: boolean;
   readonly brews: number;
+  /** Opened in the details, whose head edits. */
+  readonly inDetail?: boolean;
 }
 
 const A = BEAN_ACTION;
@@ -82,7 +84,8 @@ export function beanBar(
  * The sheet "More actions" of "…" and of a long press on a bean card, in
  * groups (V5 T2): details and editing, then what is done with the bean in
  * the order of the former menu, then archiving or taking back and deleting.
- * Nothing of the former menu falls away; "Repeat" is "Buy again" now.
+ * Nothing of the former menu falls away; "Repeat" is "Buy again" now. In
+ * the details (`inDetail`) their head edits, so the first group falls away.
  */
 export function beanMenu(
   bean: MenuBean,
@@ -161,7 +164,9 @@ export function beanMenu(
     { ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true },
   ];
   return [
-    [entry(A.DETAIL, 'DETAIL', 'list-outline'), EDIT],
+    ...(context.inDetail
+      ? []
+      : [[entry(A.DETAIL, 'DETAIL', 'list-outline'), EDIT]]),
     rows.filter(([, shown]) => shown).map(([action]) => action),
     end,
   ];

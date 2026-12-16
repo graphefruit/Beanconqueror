@@ -344,6 +344,17 @@ describe('bean action rules', () => {
     });
   });
 
+  describe('beanMenu in the details', () => {
+    it('leaves details and editing to the head of the details', () => {
+      const groups = beanMenu(bean(), { ...EVERYTHING, inDetail: true });
+      const shown = groups.flat().map((entry) => entry.role);
+      expect(shown).not.toContain(A.DETAIL);
+      expect(shown).not.toContain(A.EDIT);
+      expect(groups[0][0].role).toBe('BREW');
+      expect(groups.at(-1)?.at(-1)?.role).toBe(A.DELETE);
+    });
+  });
+
   describe('beanBar', () => {
     const main = (fields: Partial<IBean>, freezeEnabled = true) =>
       beanBar(bean(fields), freezeEnabled).map((entry) => entry.role);

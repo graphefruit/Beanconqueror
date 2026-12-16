@@ -242,3 +242,45 @@ export function sanremoWeightStopArmed(input: {
         (target) => target > 0,
       );
 }
+
+/** The modes of a Sanremo brew as the details name them. */
+const MODE_KEY: Readonly<Partial<Record<SanremoYOUMode, string>>> = {
+  [SanremoYOUMode.LISTENING]:
+    'PREPARATION_DEVICE.TYPE_SANREMO_YOU.MODE_LISTENING',
+  [SanremoYOUMode.MANUAL_CONTROLLING]:
+    'PREPARATION_DEVICE.TYPE_SANREMO_YOU.MANUAL_CONTROLLING',
+  [SanremoYOUMode.PROFILE_P1_CONTROLLING]:
+    'PREPARATION_DEVICE.TYPE_SANREMO_YOU.PROFILE_P1_CONTROLLING',
+  [SanremoYOUMode.PROFILE_P2_CONTROLLING]:
+    'PREPARATION_DEVICE.TYPE_SANREMO_YOU.PROFILE_P2_CONTROLLING',
+  [SanremoYOUMode.PROFILE_P3_CONTROLLING]:
+    'PREPARATION_DEVICE.TYPE_SANREMO_YOU.PROFILE_P3_CONTROLLING',
+};
+
+/**
+ * The mode a Sanremo brew ran in, a place with its number, and the weight a
+ * shot the app started stopped at; a mode an older version did not store,
+ * or a weight while only listening, is undefined.
+ */
+export function sanremoMachineValues(
+  params:
+    | Pick<ISanremoYOUParams, 'selectedMode' | 'stopAtWeight' | 'slot'>
+    | undefined,
+): {
+  mode: { key: string; params?: { place: number | undefined } } | undefined;
+  stopAtWeight: number | undefined;
+} {
+  const selected = params?.selectedMode;
+  const key = selected === undefined ? undefined : MODE_KEY[selected];
+  const mode =
+    selected === SanremoYOUMode.SLOT_CONTROLLING
+      ? { key: 'SANREMO_BREW.PLACE', params: { place: params?.slot } }
+      : key
+        ? { key }
+        : undefined;
+  const weight = Number(params?.stopAtWeight);
+  return {
+    mode,
+    stopAtWeight: sanremoControls(selected) && weight > 0 ? weight : undefined,
+  };
+}

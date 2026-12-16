@@ -197,21 +197,46 @@ const NOT_OWN: readonly BREW_ACTION[] = [
   BREW_ACTION.DELETE,
 ];
 
+/** What the details offer for their graph, where the card offers to show it. */
+const GRAPH_IN_DETAIL: readonly BrewActionEntry[] = [
+  {
+    role: BREW_ACTION.CUT_GRAPH,
+    translationKey: 'BREW_DETAIL_CUT_GRAPH',
+    icon: 'cut-outline',
+  },
+  {
+    role: BREW_ACTION.SHARE_GRAPH,
+    translationKey: 'BREW_DETAIL_SHARE_GRAPH',
+    icon: 'share-social-outline',
+  },
+  {
+    role: BREW_ACTION.EXPORT_GRAPH,
+    translationKey: 'BREW_DETAIL_EXPORT_GRAPH',
+    icon: 'download-outline',
+  },
+];
+
 /**
  * The sheet "More actions" of "…" and of a long press on a brew card (V5
  * T2): details and editing, then the entries of the former menu in their
  * order, then deleting. The favourite is the heart of the card, so it is no
- * entry; nothing else falls away.
+ * entry; nothing else falls away. In the details (`inDetail`), whose head
+ * edits and which show the graph, the graph is cut, shared and exported
+ * from here instead.
  */
 export function brewMenu(
   brew: MenuBrew,
-  context: Parameters<typeof brewActions>[1],
+  context: Parameters<typeof brewActions>[1] & { readonly inDetail?: boolean },
 ): BrewMenuEntry[][] {
-  const own = brewActions(brew, context).filter(
-    (entry) => !NOT_OWN.includes(entry.role),
-  );
+  const own = brewActions(brew, context)
+    .filter((entry) => !NOT_OWN.includes(entry.role))
+    .flatMap((entry) =>
+      context.inDetail && entry.role === BREW_ACTION.SHOW_GRAPH
+        ? GRAPH_IN_DETAIL
+        : [entry],
+    );
   return [
-    [...HEAD],
+    ...(context.inDetail ? [] : [[...HEAD]]),
     own,
     [
       {
