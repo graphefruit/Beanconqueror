@@ -10,6 +10,7 @@ import {
   perSegment,
   segmentOf,
 } from '../bean-list-rules';
+import { readOnlyLegacyBean } from '../bean.store';
 
 const FROZEN_AT = '2026-01-10T10:00:00.000Z';
 const THAWED_AT = '2026-02-10T10:00:00.000Z';
@@ -67,7 +68,10 @@ describe('bean list rules', () => {
   });
 
   it('sorts the stored beans by name as beans', () => {
-    const beans = beansByName([entry('Kenya'), entry('brazil'), entry('Peru')]);
+    const beans = beansByName(
+      [entry('Kenya'), entry('brazil'), entry('Peru')],
+      readOnlyLegacyBean,
+    );
 
     expect(beans.map((bean) => bean.name)).toEqual(['brazil', 'Kenya', 'Peru']);
     expect(beans[0]).toBeInstanceOf(Bean);

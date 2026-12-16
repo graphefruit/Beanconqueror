@@ -1,4 +1,3 @@
-import { Bean } from '../../classes/bean/bean';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { DeepReadonly } from '../core/read-only';
@@ -30,19 +29,13 @@ export function isActiveBean(
   return segmentOf(bean) === 'open';
 }
 
-/**
- * The stored beans as `Bean`s by name, for the sort helper. Each is only to
- * be read: its nested values are those of the entry and are not frozen in
- * production, so a change would alter the store. The sort helper copies the
- * beans before a view gets them.
- */
-export function beansByName(entries: readonly DeepReadonly<IBean>[]): Bean[] {
+/** The stored beans by name, each built by `build`, for the sort helper. */
+export function beansByName<T extends { readonly name: string }>(
+  entries: readonly DeepReadonly<IBean>[],
+  build: (entry: DeepReadonly<IBean>) => T,
+): T[] {
   return entries
-    .map((entry) => {
-      const bean = new Bean();
-      bean.initializeByObject(entry as IBean);
-      return bean;
-    })
+    .map((entry) => build(entry))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
