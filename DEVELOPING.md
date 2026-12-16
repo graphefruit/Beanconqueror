@@ -1025,7 +1025,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                        |
 | Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`                    |
 | Copy JSON data so nothing is shared                        | `jsonCopy()`                               | `src/stores/core/read-only.ts`                           |
-| The current time for ages and "today" (ticks, resumes)     | `AppClock` (`now()`, `tick()`)             | `src/stores/core/app-clock.ts`                           |
+| The current time for ages and "today" (ticks, resumes)     | `AppClock`: `now()`, `today()`, `take()`   | `src/stores/core/app-clock.ts`                           |
 | Writes one after the other, held while an import reloads   | `writesInTurn()`                           | `src/stores/core/store-hub.ts`                           |
 | Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                        |
 | Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                            |

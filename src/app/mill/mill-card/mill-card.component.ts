@@ -7,6 +7,8 @@ import {
   output,
 } from '@angular/core';
 
+import moment from 'moment';
+
 import {
   CardAction,
   CardActionsComponent,
@@ -17,6 +19,7 @@ import { IMill } from '../../../interfaces/mill/iMill';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -103,6 +106,7 @@ interface Fact {
 })
 export class MillCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
+  private readonly today = inject(AppClock).today;
   private readonly millStore = inject(MillStore);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
@@ -150,6 +154,7 @@ export class MillCardComponent {
       this.cardFacts().lastAt,
       (key) => this.t(key),
       this.dateFormats(),
+      moment(this.today()),
     ),
   );
   /** The same with the month written out, for a screen reader. */
@@ -158,6 +163,7 @@ export class MillCardComponent {
       this.cardFacts().lastAt,
       (key) => this.t(key),
       spokenFormats(this.dateFormats()),
+      moment(this.today()),
     ),
   );
 

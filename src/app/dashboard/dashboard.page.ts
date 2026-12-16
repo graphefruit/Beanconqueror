@@ -84,7 +84,7 @@ export class DashboardPage {
   private readonly mills = inject(MillStore).entries;
   private readonly preparations = inject(PreparationStore).entries;
   private readonly settings = inject(SettingsStore).settings;
-  private readonly now = inject(AppClock).now;
+  private readonly clock = inject(AppClock);
   protected readonly unwrappedYear = UNWRAPPED_YEAR;
 
   public readonly freezing = computed(
@@ -99,7 +99,7 @@ export class DashboardPage {
   public readonly withoutCoffee = computed(() =>
     timeSinceLastBrew(
       this.overview().lastBrewAt,
-      Math.floor(this.now() / 1000),
+      Math.floor(this.clock.now() / 1000),
       this.settings().language,
     ),
   );
@@ -132,7 +132,7 @@ export class DashboardPage {
   public readonly showUnwrappedButton = computed(() =>
     showUnwrapped({
       forced: !!environment.SHOW_UNWRAPPED,
-      now: new Date(this.now()),
+      now: new Date(this.clock.today()),
       hasDataInYear: (year) => this.unwrappedService.hasUnwrappedData(year),
     }),
   );

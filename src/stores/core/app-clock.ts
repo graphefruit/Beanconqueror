@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Service, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Platform } from '@ionic/angular';
@@ -17,6 +17,13 @@ export class AppClock {
 
   /** Milliseconds since 1970, taken once a minute while the app is in the foreground and when it resumes. */
   public readonly now = this.time.asReadonly();
+  /**
+   * The start of the current day: it changes once a day, so what counts in
+   * days is not worked out anew each minute.
+   */
+  public readonly today = computed(() =>
+    new Date(this.time()).setHours(0, 0, 0, 0),
+  );
 
   constructor() {
     const platform = inject(Platform);
@@ -29,9 +36,15 @@ export class AppClock {
     this.start();
   }
 
-  /** Takes the time anew, for a value fixed when a page is entered. */
+  /** Takes the time anew, as when a page is entered. */
   public tick(): void {
     this.time.set(Date.now());
+  }
+
+  /** Takes the time anew and returns it. */
+  public take(): number {
+    this.tick();
+    return this.time();
   }
 
   private start(): void {

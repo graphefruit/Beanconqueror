@@ -147,7 +147,7 @@ export class BeanInformationComponent {
   protected readonly scanned = computed(() => isScannedBean(this.shown()));
   protected readonly photos = computed(() => hasPhotos(this.shown()));
   protected readonly ageInDays = computed(() =>
-    beanAgeInDays(this.shown(), this.clock.now(), this.usage().lastBrewAt),
+    beanAgeInDays(this.shown(), this.clock.today(), this.usage().lastBrewAt),
   );
   protected readonly roastingTypeUnknown = computed(
     () => (this.shown().bean_roasting_type as string) === 'UNKNOWN',

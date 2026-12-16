@@ -212,7 +212,7 @@ export class ProfilePage {
 
   /** Read again each time the hub shows (ionViewWillEnter). */
   private readonly backupAt = signal<number | undefined>(undefined);
-  private readonly now = inject(AppClock).now;
+  private readonly clock = inject(AppClock);
 
   /** Beside the hub, sliders are locked while the page scrolls. */
   protected readonly scroll = scrollLock();
@@ -301,7 +301,11 @@ export class ProfilePage {
       ),
       bruehen: brewingState(settings),
       bohnen: beansState(settings),
-      daten: backupState(this.backupAt(), this.now(), settings.language),
+      daten: backupState(
+        this.backupAt(),
+        this.clock.today(),
+        settings.language,
+      ),
       allgemein: generalState(settings),
       darstellung: appearanceState(settings, this.speechAvailable),
       datenschutz: privacyState(settings),
@@ -351,6 +355,8 @@ export class ProfilePage {
   }
 
   public async ionViewWillEnter(): Promise<void> {
+    // The minute of the clock may not have come yet after midnight.
+    this.clock.tick();
     this.backupAt.set(await this.backup.lastAutomaticBackup());
   }
 

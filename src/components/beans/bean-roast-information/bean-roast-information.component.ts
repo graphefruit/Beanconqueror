@@ -107,7 +107,7 @@ export class BeanRoastInformationComponent {
   /** The times as times of today, which the time field and picker show. */
   protected readonly times = computed(() => {
     const value = this.roast.value();
-    const now = new Date(this.clock.now());
+    const now = new Date(this.clock.today());
     return {
       roast_length: roastTimeOfDay(value.roast_length, now),
       first_crack_minute: roastTimeOfDay(value.first_crack_minute, now),

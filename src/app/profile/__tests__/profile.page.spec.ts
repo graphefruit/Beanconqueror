@@ -517,6 +517,22 @@ describe('ProfilePage', () => {
     }
   });
 
+  it('takes the time when the hub shows, before the minute of the clock has come', async () => {
+    const now = spyOn(Date, 'now').and.returnValue(
+      new Date(2026, 2, 1, 23, 59, 50).getTime(),
+    );
+    const fixture = open();
+    now.and.returnValue(new Date(2026, 2, 2, 0, 0, 40).getTime());
+    backupAt = new Date(2026, 2, 1, 10, 0, 0).getTime();
+
+    await fixture.componentInstance.ionViewWillEnter();
+
+    const data = fixture.componentInstance
+      .groupRows()
+      .find((row) => row.group === 'daten');
+    expect(data?.state).toEqual([{ key: 'PROFILE_HUB.BACKUP_YESTERDAY' }]);
+  });
+
   it('says the state of each group as a sentence', async () => {
     useLanguage('de');
     settings.brew_rating = 5;

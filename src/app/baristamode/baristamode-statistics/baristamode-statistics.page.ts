@@ -86,11 +86,15 @@ export class BaristamodeStatisticsPage {
     viewChild<ElementRef<HTMLCanvasElement>>('waterBeverageChart');
 
   public readonly segment = signal<StatsSegment>('DAILY');
+  private readonly shownAt = signal(this.clock.now());
   /**
-   * The time windows end when the page was shown last, not with each minute,
-   * so the charts are not drawn again while they are looked at.
+   * The time windows end when the page was shown last or the day changed, not
+   * with each minute, so the charts are not drawn again while they are looked
+   * at.
    */
-  private readonly now = signal(this.clock.now());
+  private readonly now = computed(() =>
+    Math.max(this.shownAt(), this.clock.today()),
+  );
   private readonly shown = signal(false);
 
   /** All shots. */
@@ -129,8 +133,7 @@ export class BaristamodeStatisticsPage {
       attributes: true,
       attributeFilter: ['class'],
     });
-    this.clock.tick();
-    this.now.set(this.clock.now());
+    this.shownAt.set(this.clock.take());
     this.shown.set(true);
   }
 

@@ -23,6 +23,7 @@ import {
   TranslateService,
 } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
+import { NEVER } from 'rxjs';
 
 import {
   BREW_DETAIL_FIELDS,
@@ -234,7 +235,10 @@ describe('BrewDetailComponent field order', () => {
         },
         {
           provide: Platform,
-          useValue: jasmine.createSpyObj('Platform', ['is']),
+          useValue: Object.assign(jasmine.createSpyObj('Platform', ['is']), {
+            pause: NEVER,
+            resume: NEVER,
+          }),
         },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
