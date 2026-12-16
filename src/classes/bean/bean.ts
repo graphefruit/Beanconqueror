@@ -10,6 +10,7 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
+import { emptyOrigin } from '../../stores/beans/bean-origin-rules';
 import { roastShownAs } from '../../stores/beans/bean-rules';
 import { Config } from '../objectConfig/objectConfig';
 import { storedFields } from '../storedFields';
@@ -17,20 +18,7 @@ import { BeanRoastInformation } from './beanRoastInformation';
 
 /** An origin with all fields empty. */
 export function createEmptyBeanInformation(): IBeanInformation {
-  return {
-    country: '',
-    region: '',
-    farm: '',
-    farmer: '',
-    elevation: '',
-    harvest_time: '',
-    variety: '',
-    processing: '',
-    certification: '',
-    percentage: 0,
-    purchasing_price: 0,
-    fob_price: 0,
-  };
+  return emptyOrigin();
 }
 
 export class Bean implements IBean {

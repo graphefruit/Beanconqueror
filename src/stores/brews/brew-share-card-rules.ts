@@ -5,6 +5,7 @@ import type { Preparation } from '../../classes/preparation/preparation';
 import { brewQuantityTypeName } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
+import type { Translate } from '../core/translate';
 import { vesselText } from '../vessels/vessel-rules';
 
 /** Texts the brew only knows with the settings and the other stores. */
@@ -268,7 +269,7 @@ export function shareCardRating(
   return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating * 2) / 2) };
 }
 
-export type Translate = (key: string, params?: object) => string;
+export type { Translate };
 
 /** The rating as a screen reader reads it; empty without a rating. */
 export function describeShareCardRating(
