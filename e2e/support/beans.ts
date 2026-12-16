@@ -370,10 +370,7 @@ export async function openAddBean(page: Page): Promise<void> {
  * dialog below can carry a "Close" of its own.
  */
 export async function closeBeanPage(page: Page): Promise<void> {
-  await page
-    .locator('app-bean-form ion-header')
-    .getByRole('button', { name: 'Close' })
-    .click();
+  await page.getByRole('banner').getByRole('button', { name: 'Close' }).click();
 }
 
 /** Opens "More fields" of the bean page, where the fields switched off wait. */

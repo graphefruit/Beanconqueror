@@ -325,7 +325,7 @@ for (const language of ['en', 'de'] as const) {
         t('BEAN.VALIDATION.NAME_REQUIRED'),
       );
       // The error at the field is no second live region.
-      await expect(form.locator('[role="alert"]')).toHaveCount(0);
+      await expect(form.getByRole('alert')).toHaveCount(0);
       await expect(page.getByRole('dialog')).toHaveCount(1);
 
       await name.fill('Kenia');

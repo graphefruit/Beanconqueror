@@ -42,11 +42,9 @@ test('a bean cannot be saved without a name', async ({ page }) => {
     'true',
   );
   // Scoped to the form: the live announcer may say the same text at the time.
-  await expect(
-    page
-      .locator('app-bean-form')
-      .getByText('Please enter a name for these beans.'),
-  ).toBeVisible();
+  await expect(beanField(page, /^Name/)).toHaveAccessibleDescription(
+    'Please enter a name for these beans.',
+  );
 
   // The roaster was entered, so leaving asks first.
   await closeBeanPage(page);

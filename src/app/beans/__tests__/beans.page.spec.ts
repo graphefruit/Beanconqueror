@@ -506,10 +506,9 @@ describe('BeansPage', () => {
 
   it('adds a bean with the "+"', async () => {
     await page().add();
-    expect(helper.openBeanForm).toHaveBeenCalledOnceWith({
-      quickStart: true,
-      aiImport: false,
-    });
+    expect(helper.openBeanForm.calls.allArgs()).toEqual([
+      [{ quickStart: true, aiImport: false }],
+    ]);
   });
 
   it('hands over from the new bean to the scan or the import from photos', async () => {
