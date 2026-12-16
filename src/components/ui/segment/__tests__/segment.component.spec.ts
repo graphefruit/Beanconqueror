@@ -1,0 +1,124 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import { SegmentComponent } from '../segment.component';
+
+describe('SegmentComponent', () => {
+  let fixture: ComponentFixture<SegmentComponent<string>>;
+  let chosen: (string | null)[];
+
+  function options(): HTMLButtonElement[] {
+    return [
+      ...(
+        fixture.nativeElement as HTMLElement
+      ).querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+    ];
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    chosen = [];
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    TestBed.inject(TranslateService).setTranslation('en', {
+      CATEGORY: 'Roast category',
+      FILTER: 'Filter',
+      ESPRESSO: 'Espresso',
+      OMNI: 'Omni',
+      OMNI_HINT: 'Omni: for filter and espresso',
+    });
+    TestBed.inject(TranslateService).use('en');
+    fixture = TestBed.createComponent(SegmentComponent<string>);
+    fixture.componentRef.setInput('label', 'CATEGORY');
+    fixture.componentRef.setInput('options', [
+      { value: 'filter', label: 'FILTER' },
+      { value: 'espresso', label: 'ESPRESSO' },
+      { value: 'omni', label: 'OMNI', hint: 'OMNI_HINT' },
+    ]);
+    fixture.componentInstance.value.subscribe((value) => chosen.push(value));
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await render();
+  });
+
+  afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+  it('is a named radio group with nothing chosen; Tab reaches the first option', () => {
+    const group = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="radiogroup"]',
+    );
+
+    expect(group?.getAttribute('aria-label')).toBe('Roast category');
+    expect(options().map((option) => option.textContent?.trim())).toEqual([
+      'Filter',
+      'Espresso',
+      'Omni',
+    ]);
+    expect(
+      options().map((option) => option.getAttribute('aria-checked')),
+    ).toEqual(['false', 'false', 'false']);
+    expect(options().map((option) => option.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it('chooses with a tap and keeps the choice on a second tap', async () => {
+    options()[1].click();
+    await render();
+    options()[1].click();
+    await render();
+
+    expect(chosen).toEqual(['espresso']);
+    expect(options()[1].getAttribute('aria-checked')).toBe('true');
+    expect(options().map((option) => option.tabIndex)).toEqual([-1, 0, -1]);
+  });
+
+  it('takes the choice back with a second tap where none is allowed', async () => {
+    fixture.componentRef.setInput('deselectable', true);
+    options()[0].click();
+    await render();
+    options()[0].click();
+    await render();
+
+    expect(chosen).toEqual(['filter', null]);
+    expect(options()[0].getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('chooses a neighbour with the arrow keys and moves the focus there', async () => {
+    fixture.componentRef.setInput('value', 'espresso');
+    await render();
+    options()[1].focus();
+    options()[1].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    await render();
+
+    expect(chosen).toEqual(['omni']);
+    expect(document.activeElement).toBe(options()[2]);
+  });
+
+  it('explains the chosen option below it', async () => {
+    fixture.componentRef.setInput('value', 'omni');
+    await render();
+    const hint = (fixture.nativeElement as HTMLElement).querySelector('.hint');
+
+    expect(hint?.textContent).toBe('Omni: for filter and espresso');
+    expect(options()[2].getAttribute('aria-describedby')).toBe(hint?.id);
+    expect(options()[0].getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('stands the options below each other where they do not fit', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const track = element.querySelector('.track');
+    expect(track.classList).not.toContain('stacked');
+
+    element.style.display = 'block';
+    element.style.width = '120px';
+    await new Promise((done) => requestAnimationFrame(done));
+    await new Promise((done) => requestAnimationFrame(done));
+    await new Promise((done) => requestAnimationFrame(done));
+
+    expect(track.classList).toContain('stacked');
+  });
+});

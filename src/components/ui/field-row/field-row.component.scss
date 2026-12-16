@@ -1,0 +1,22 @@
+@use '../../../theme/amount-row';
+
+// A row of 48 to the eye, the label at the text edge of the cells above it.
+:host {
+  display: block;
+  padding-inline: var(--bq-space-4);
+}
+
+.amount {
+  min-height: var(--bq-space-12);
+  padding-block: var(--bq-space-1);
+}
+
+.amount-label {
+  color: var(--bq-text-secondary);
+}
+
+// A value that does not fit beside the label starts at its edge.
+.amount-in {
+  flex-wrap: wrap;
+  max-width: 100%;
+}

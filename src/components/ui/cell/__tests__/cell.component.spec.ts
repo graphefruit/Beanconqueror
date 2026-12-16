@@ -1,0 +1,206 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import { CellComponent } from '../cell.component';
+
+@Component({
+  imports: [CellComponent],
+  template: `<app-cell
+    label="BEAN_DATA_WEIGHT"
+    [(value)]="value"
+    [kind]="kind()"
+    [unit]="unit()"
+    [unitSaid]="unitSaid()"
+    [unitToggle]="unitToggle()"
+    [scaleLabel]="scaleLabel()"
+    [source]="source()"
+    [required]="required()"
+    [error]="error()"
+    [readonly]="readonly()"
+    (unitPressed)="unitPresses = unitPresses + 1"
+    (scalePressed)="scalePresses = scalePresses + 1"
+  />`,
+})
+class HostComponent {
+  public readonly value = signal('');
+  public readonly kind = signal<'decimal' | 'text'>('decimal');
+  public readonly unit = signal('g');
+  public readonly unitSaid = signal('');
+  public readonly unitToggle = signal(false);
+  public readonly scaleLabel = signal('');
+  public readonly source = signal('');
+  public readonly required = signal(false);
+  public readonly error = signal('');
+  public readonly readonly = signal(false);
+  public unitPresses = 0;
+  public scalePresses = 0;
+}
+
+describe('CellComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function field(): HTMLInputElement | HTMLTextAreaElement {
+    return element().querySelector('input, textarea');
+  }
+
+  /** The name of the field, as aria-labelledby gives it. */
+  function fieldName(): string {
+    return field()
+      .getAttribute('aria-labelledby')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent?.trim())
+      .join(' ');
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideTranslateService()],
+    });
+    TestBed.inject(TranslateService).setTranslation('en', {
+      BEAN_DATA_WEIGHT: 'Weight',
+      BEAN_FORM_SCALE: 'Weight from the scale',
+      BEAN_DATA_NAME_REQUIRED: 'Please enter a name.',
+      A11Y: { UNIT_OF: 'Unit of {{field}}' },
+    });
+    TestBed.inject(TranslateService).use('en');
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    document.body.append(element());
+    await render();
+  });
+
+  afterEach(() => element().remove());
+
+  it('is a field named by its label that shows "–" when empty, without its unit', () => {
+    expect(field().tagName).toBe('INPUT');
+    expect(field().getAttribute('inputmode')).toBe('decimal');
+    expect(field().placeholder).toBe('–');
+    expect(fieldName()).toBe('Weight');
+    expect(element().querySelector('label')?.getAttribute('for')).toBe(
+      field().id,
+    );
+    expect(element().querySelector('.unit')).toBeNull();
+  });
+
+  it('shows the unit once there is a value, and says it in words', async () => {
+    host.unitSaid.set('grams');
+    host.value.set('250');
+    await render();
+
+    expect(field().value).toBe('250');
+    expect(element().querySelector('.unit')?.textContent?.trim()).toBe('g');
+    expect(fieldName()).toBe('Weight grams');
+  });
+
+  it('gives what is typed to the form', async () => {
+    field().value = '12,5';
+    field().dispatchEvent(new Event('input'));
+    await render();
+
+    expect(host.value()).toBe('12,5');
+    expect(element().querySelector('.unit')).not.toBeNull();
+  });
+
+  it('marks a required field for the eye and for the screen reader', async () => {
+    host.required.set(true);
+    await render();
+
+    expect(field().getAttribute('aria-required')).toBe('true');
+    const star = element().querySelector('.required');
+    expect(star?.textContent).toBe('*');
+    expect(star?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('says where the value came from, and what is wrong with it instead', async () => {
+    host.source.set('from the scale');
+    await render();
+    const note = () =>
+      document.getElementById(field().getAttribute('aria-describedby'));
+    expect(note()?.textContent).toBe('from the scale');
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+
+    host.error.set('BEAN_DATA_NAME_REQUIRED');
+    await render();
+    expect(note()?.textContent).toBe('Please enter a name.');
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(element().querySelector('app-cell')?.classList).toContain('error');
+  });
+
+  it('switches the unit with an outlined button named with field and unit', async () => {
+    host.unitToggle.set(true);
+    host.unitSaid.set('grams');
+    await render();
+    const toggle = element().querySelector<HTMLButtonElement>('.unit-toggle');
+
+    expect(toggle.type).toBe('button');
+    expect(toggle.getAttribute('aria-label')).toBe('Unit of Weight: grams');
+    expect(toggle.textContent?.trim()).toBe('g');
+    toggle.click();
+    expect(host.unitPresses).toBe(1);
+    // The button already names the unit; the field does not say it again.
+    expect(fieldName()).toBe('Weight');
+  });
+
+  it('takes the weight from the scale with a named button', async () => {
+    host.scaleLabel.set('BEAN_FORM_SCALE');
+    await render();
+    const scale = element().querySelector<HTMLButtonElement>('.scale');
+
+    expect(scale.getAttribute('aria-label')).toBe('Weight from the scale');
+    expect(scale.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    scale.click();
+    expect(host.scalePresses).toBe(1);
+    expect(document.activeElement).not.toBe(field());
+  });
+
+  it('puts the cursor in the field on a tap anywhere in the cell', () => {
+    element().querySelector<HTMLElement>('.line').click();
+
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('wraps text in a field that grows with its lines', async () => {
+    host.kind.set('text');
+    host.value.set('Kiambu AA');
+    await render();
+
+    expect(field().tagName).toBe('TEXTAREA');
+    expect(field().value).toBe('Kiambu AA');
+    expect(fieldName()).toBe('Weight');
+  });
+
+  it('shows a value to read with its label, "–" for none', async () => {
+    host.readonly.set(true);
+    await render();
+
+    expect(field()).toBeNull();
+    expect(element().querySelector('.value')?.textContent).toBe('–');
+    host.value.set('15,8');
+    await render();
+    expect(element().querySelector('app-cell')?.textContent).toContain(
+      'Weight',
+    );
+    expect(element().querySelector('.value')?.textContent).toBe('15,8');
+  });
+
+  it('takes the full width outside a grid', () => {
+    expect(
+      element().querySelector<HTMLElement>('app-cell').style.gridColumn,
+    ).toBe('span 12');
+  });
+});
