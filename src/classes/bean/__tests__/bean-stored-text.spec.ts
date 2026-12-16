@@ -37,4 +37,21 @@ describe('Bean text fields of older data', () => {
     expect(bean.note).toBe('Juicy');
     expect(bean.url).toBe('');
   });
+
+  it('reads weight and cost stored as text, as 8.x backups keep them, as numbers', () => {
+    const stored = { weight: '250', cost: '12,50' };
+    const bean = new Bean();
+    bean.initializeByObject(stored as unknown as IBean);
+
+    expect(bean.weight).toBe(250);
+    expect(bean.cost).toBe(12.5);
+    expect(stored.weight).toBe('250');
+  });
+
+  it('reads a weight that is no number as none', () => {
+    const bean = new Bean();
+    bean.initializeByObject({ weight: 'n/a' } as unknown as IBean);
+
+    expect(bean.weight).toBe(0);
+  });
 });

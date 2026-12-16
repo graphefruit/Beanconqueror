@@ -1,3 +1,5 @@
+import { storedNumber } from '../../classes/storedFields';
+
 /**
  * Whether a stored entry is an object. A damaged entry that is none, such as
  * null from a broken backup, belongs to nothing and is skipped.
@@ -27,12 +29,7 @@ export function numberField(
   entry: Record<string, unknown>,
   key: string,
 ): number {
-  const value = field(entry, key, 0);
-  const number =
-    typeof value === 'string' && value.trim() !== ''
-      ? Number(value.trim().replace(',', '.'))
-      : value;
-  return typeof number === 'number' && Number.isFinite(number) ? number : 0;
+  return storedNumber(field(entry, key, 0));
 }
 
 /**
