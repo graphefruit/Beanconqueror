@@ -170,6 +170,35 @@ export function beanSubline(
   };
 }
 
+/** A part of the line below the name; one that yields goes first where it is tight. */
+export type LinePart = Part & { readonly yields?: boolean };
+
+/**
+ * The line below the name in the order shown: the facts, then the others,
+ * of which only a roaster yields, and only with something after it. Compact
+ * (`compact`) names a frozen bag only frozen and since when (`since`),
+ * other beans with their `age` after the facts.
+ */
+export function beanLine(
+  bean: SublineFields,
+  inLine: ReadonlySet<BeanCardKey>,
+  compact?: { readonly age?: string; readonly since?: string },
+): LinePart[] {
+  const { facts, others } = beanSubline(bean, inLine, true);
+  const roaster =
+    inLine.has('roaster') && !isFrozen(bean) && roasterPart(bean) !== undefined;
+  const rest = others.map((part, index): LinePart =>
+    roaster && index === 0 && others.length > 1
+      ? { ...part, yields: true }
+      : part,
+  );
+  if (compact?.since && isFrozen(bean)) {
+    return [facts[0], { text: compact.since }, ...rest];
+  }
+  const age = compact?.age ? [{ text: compact.age }] : [];
+  return [...facts, ...age, ...rest];
+}
+
 /** A value of the card: a key to translate, a stored text, a date or a cost. */
 export type BeanCardValue =
   Part | { readonly date: string } | { readonly cost: number };

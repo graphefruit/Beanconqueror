@@ -34,8 +34,8 @@ import {
   beanCardValue,
   BeanCardValue,
   beanLevelKeys,
+  beanLine,
   beanRemaining,
-  beanSubline,
   Part,
   portionLines,
   portionsRest,
@@ -311,45 +311,31 @@ export class BeanCardComponent {
     });
   });
 
-  /** The parts of the line below the name, each with a short form. */
+  /** The line below the name, as shown and said (`beanLine`). */
   private readonly lineParts = computed(() => {
-    const bean = this.bean();
     const view = this.view();
-    const line = beanSubline(bean, view.inLine, true);
-    const facts = line.facts.map((part) => this.linePart(part));
-    const others = line.others.map((part) => this.linePart(part));
-    const roaster = view.inLine.has('roaster') && !isFrozen(bean);
-    if (this.level() !== 'compact') {
-      return { facts, others, roaster };
-    }
-    // Compact: the facts, then since when a bag is frozen, or the age.
-    const since = isFrozen(bean) ? this.frozenSince() : '';
-    if (since) {
-      return { facts: [facts[0], { text: since }], others, roaster: false };
-    }
-    return {
-      facts: view.ageInLine ? [...facts, { text: this.ageInLine() }] : facts,
-      others,
-      roaster,
-    };
+    const compact = this.level() === 'compact';
+    return beanLine(
+      this.bean(),
+      view.inLine,
+      compact
+        ? {
+            age: view.ageInLine ? this.ageInLine() : undefined,
+            since: this.frozenSince(),
+          }
+        : undefined,
+    ).map((part) => ({ ...this.linePart(part), yields: part.yields }));
   });
 
   /** Facts first, then the others; the roaster yields where it is tight. */
-  protected readonly subtitle = computed((): SublineGroup[] => {
-    const { facts, others, roaster } = this.lineParts();
-    return [
-      ...facts.map((part) => ({
-        pieces: [part.text],
-        unit: '',
-        short: part.short,
-      })),
-      ...others.map((part, index) => ({
-        pieces: [part.text],
-        unit: '',
-        yields: roaster && index === 0 && others.length > 1,
-      })),
-    ];
-  });
+  protected readonly subtitle = computed((): SublineGroup[] =>
+    this.lineParts().map((part) => ({
+      pieces: [part.text],
+      unit: '',
+      short: part.short,
+      yields: part.yields,
+    })),
+  );
 
   /** "Archive" beside the name of an archived bean, found by the search. */
   protected readonly side = computed(() =>
@@ -458,9 +444,8 @@ export class BeanCardComponent {
    * the bag and "Archived"; rating and values follow the button.
    */
   protected readonly said = computed(() => {
-    const { facts, others } = this.lineParts();
     const name = spokenName([
-      ...[...facts, ...others].map((part) => part.text),
+      ...this.lineParts().map((part) => part.text),
       this.rest()?.spoken,
       this.side(),
     ]);

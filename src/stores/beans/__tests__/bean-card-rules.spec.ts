@@ -7,6 +7,7 @@ import {
   beanCardValue,
   beanLevelKeys,
   beanLevelLabels,
+  beanLine,
   beanRemaining,
   beanSubline,
   DECAF_SHORT_KEY,
@@ -238,6 +239,70 @@ describe('bean-card-rules', () => {
       ]);
       expect(beanSubline(bean(), new Set(['roaster']), true).others).toEqual([
         { text: 'The Barn' },
+      ]);
+    });
+  });
+
+  describe('beanLine', () => {
+    const ALL = new Set<BeanCardKey>(['roaster', 'country', 'roast']);
+    const bean = (changes: Record<string, unknown> = {}) => ({
+      roaster: 'The Barn',
+      bean_information: [{ country: 'Kenia' }],
+      bean_roast_information: { bean_uuid: '' },
+      frozenDate: '',
+      unfrozenDate: '',
+      frozenId: '',
+      decaffeinated: false,
+      roast: 'CITY_ROAST' as Bean['roast'],
+      roast_custom: '',
+      ...changes,
+    });
+
+    it('lets the roaster yield, only with something after it', () => {
+      expect(beanLine(bean(), ALL)).toEqual([
+        { text: 'The Barn', yields: true },
+        { text: 'City roast' },
+        { text: 'Kenia' },
+      ]);
+      expect(beanLine(bean(), new Set(['roaster']))).toEqual([
+        { text: 'The Barn' },
+      ]);
+    });
+
+    it('lets nothing yield for a bean without a roaster', () => {
+      expect(beanLine(bean({ roaster: '' }), ALL)).toEqual([
+        { text: 'City roast' },
+        { text: 'Kenia' },
+      ]);
+    });
+
+    it('puts the age after the facts in compact', () => {
+      expect(
+        beanLine(bean({ decaffeinated: true }), new Set(), {
+          age: '26 Tage alt',
+        }),
+      ).toEqual([
+        { key: 'BEAN_DATA_DECAFFEINATED', short: DECAF_SHORT_KEY },
+        { text: '26 Tage alt' },
+      ]);
+    });
+
+    it('names a frozen bag in compact frozen and since when, without its id or age', () => {
+      const frozen = bean({
+        frozenDate: '2026-10-09T10:00:00.000Z',
+        frozenId: 'KO1',
+      });
+      expect(
+        beanLine(frozen, new Set(), {
+          age: '7 Tage alt',
+          since: 'seit 9. Okt.',
+        }),
+      ).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'seit 9. Okt.' }]);
+      // Without a day of freezing, as the other beans.
+      expect(beanLine(frozen, new Set(), { age: '7 Tage alt' })).toEqual([
+        { key: 'FROZEN_BEANS' },
+        { text: 'KO1' },
+        { text: '7 Tage alt' },
       ]);
     });
   });

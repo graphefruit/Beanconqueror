@@ -255,6 +255,26 @@ describe('BeanCardComponent', () => {
     );
   });
 
+  it('lets only a roaster yield where the line is tight, never the roast type of a bean without one', async () => {
+    const yields = () =>
+      [...element().querySelectorAll('.sub .part.yields')].map(
+        (part) => part.textContent,
+      );
+    await show(stored());
+    expect(yields()).toEqual(['The Barn']);
+
+    settings.update((each) => ({
+      ...each,
+      bean_visible_list_view_parameters: {
+        ...each.bean_visible_list_view_parameters,
+        country: true,
+      },
+    }));
+    await show(stored({ roaster: '' }));
+    expect(sub()).toBe('City roast · Kenia');
+    expect(yields()).toEqual([]);
+  });
+
   it('follows the age on to the next day of the clock', async () => {
     await show(stored());
     now.set(NOW + DAY);
