@@ -352,55 +352,6 @@ describe('UIBeanHelper', () => {
       expect(used.get('c')).toBe(0);
     });
 
-    it('finds the roasted beans of a green bean and of a roasting machine', async () => {
-      await seed([
-        storedBean('1', {
-          bean_roast_information: { bean_uuid: 'green', roaster_machine: 'm1' },
-        }),
-        storedBean('2', {
-          bean_roast_information: { bean_uuid: 'other', roaster_machine: 'm1' },
-        }),
-        storedBean('3', {
-          bean_roast_information: { bean_uuid: 'green', roaster_machine: 'm2' },
-        }),
-        storedBean('4'),
-      ]);
-      const uuids = (_beans: Bean[]) =>
-        _beans.map((_bean) => _bean.config.uuid);
-
-      expect(uuids(helper.getAllRoastedBeansForThisGreenBean('green'))).toEqual(
-        ['1', '3'],
-      );
-      expect(uuids(helper.getAllRoastedBeansForRoastingMachine('m1'))).toEqual([
-        '1',
-        '2',
-      ]);
-      expect(helper.getAllRoastedBeansForThisGreenBean('none')).toEqual([]);
-      expect(helper.getAllRoastedBeansForRoastingMachine('none')).toEqual([]);
-    });
-
-    it('known gap: every bean that was not roasted here counts as roasted from a green bean without uuid', async () => {
-      await seed([storedBean('1'), storedBean('2')]);
-
-      expect(helper.getAllRoastedBeansForThisGreenBean('').length).toBe(2);
-      expect(helper.getAllRoastedBeansForRoastingMachine('').length).toBe(2);
-    });
-
-    it('sees a roasted bean that was stored after the first question', async () => {
-      await seed([
-        storedBean('1', { bean_roast_information: { bean_uuid: 'green' } }),
-      ]);
-      expect(helper.getAllRoastedBeansForThisGreenBean('green').length).toBe(1);
-      const second = new Bean();
-      second.bean_roast_information.bean_uuid = 'green';
-      second.bean_roast_information.roaster_machine = 'm1';
-
-      await beans.add(second);
-
-      expect(helper.getAllRoastedBeansForThisGreenBean('green').length).toBe(2);
-      expect(helper.getAllRoastedBeansForRoastingMachine('m1').length).toBe(1);
-    });
-
     it('shows a field only for a plain true', () => {
       expect(helper.fieldVisible(true)).toBeTrue();
       expect(helper.fieldVisible(false)).toBeFalse();

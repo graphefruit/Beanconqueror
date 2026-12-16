@@ -332,7 +332,9 @@ describe('statistic rules', () => {
     /** The groups of legacy code: one per formatted time, in brew order. */
     function legacyGroups(format: string) {
       const groups = new Map<string, number>();
-      for (const brew of UIBrewHelper.sortBrewsASC(legacyBrews(stored))) {
+      for (const brew of legacyBrews(stored).sort(
+        (a, b) => a.config.unix_timestamp - b.config.unix_timestamp,
+      )) {
         const title = moment.unix(brew.config.unix_timestamp).format(format);
         groups.set(title, (groups.get(title) ?? 0) + 1);
       }

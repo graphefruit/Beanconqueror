@@ -923,9 +923,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "src/classes/brew/__tests__/brew-instance-helper.spec.ts": {

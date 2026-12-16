@@ -68,14 +68,6 @@ export function brewFieldVisible(
   return _useCustomPreparation ? _preparationField : _settingsField;
 }
 
-export function brewFieldOrder(
-  _settingsOrder: number,
-  _preparationOrder: number,
-  _useCustomPreparation: boolean,
-): number {
-  return _useCustomPreparation ? _preparationOrder : _settingsOrder;
-}
-
 /** The times and quantities, which the timer or a device can measure. */
 export const MEASURED_BREW_FIELDS = [
   'brew_time',
