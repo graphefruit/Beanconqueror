@@ -516,6 +516,15 @@ describe('ListRowComponent', () => {
       document.documentElement.style.removeProperty('--bq-leading-caption');
     });
 
+    it('sets the dot between two parts of the line below the title in the middle of its space', () => {
+      // The part pulls its first line back by the dot (bare card); the dot
+      // itself must not move with it, or it sticks to the part before.
+      const part = root().querySelectorAll('.sub .part')[1];
+      expect(getComputedStyle(part).textIndent).not.toBe('0px');
+      expect(getComputedStyle(part, '::before').textIndent).toBe('0px');
+      expect(getComputedStyle(part, '::before').textAlign).toBe('center');
+    });
+
     it('lets a screen reader read the values after the button, and the line below the title with it', () => {
       expect(
         root().querySelector('.values').getAttribute('aria-hidden'),

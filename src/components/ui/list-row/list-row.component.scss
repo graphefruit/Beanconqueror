@@ -181,10 +181,13 @@
   display: inline-block;
   max-width: 100%;
 
+  // Not pulled back with the first line of a part that wraps (bare card),
+  // so it stays in the middle between the two parts.
   &::before {
     content: '·';
     display: inline-block;
     width: 1em;
+    text-indent: 0;
     text-align: center;
   }
 }
