@@ -126,8 +126,14 @@ export class BeanMenu {
     });
   }
 
-  /** Shows the sheet of `bean`; the role of the entry picked. */
-  public async pick(bean: BeanEntry): Promise<BeanRole | undefined> {
+  /**
+   * Shows the sheet of `bean`; the role of the entry picked. `inDetail`:
+   * opened in the details, which edit in their head.
+   */
+  public async pick(
+    bean: BeanEntry,
+    inDetail = false,
+  ): Promise<BeanRole | undefined> {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.POPOVER_ACTIONS,
@@ -139,6 +145,7 @@ export class BeanMenu {
       freezeEnabled: this.settings().freeze_coffee_beans === true,
       hasActiveBrews: this.hasActiveBrews(uuid),
       brews,
+      inDetail,
     };
     const language = this.language();
     const groups = computed(() =>
