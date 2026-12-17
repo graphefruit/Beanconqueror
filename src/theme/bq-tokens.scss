@@ -157,6 +157,9 @@ $bq-on-action-primary: #ffffff;
   --bq-shadow-segment: 0 1px 3px rgba(33, 25, 20, 0.15);
   // Minimum touch target for controls that stand on their own.
   --bq-touch-target: 44px;
+  // The symbol or picture at the start of a row, so the names of all rows
+  // start at one edge.
+  --bq-row-symbol: 34px;
 
   // Spacing (8-pt grid)
   --bq-space-1: 4px;

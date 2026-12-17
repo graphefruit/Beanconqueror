@@ -4,6 +4,8 @@ import { expect, test } from './fixtures';
 import { axe, doubleTextSize, expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
+import { addSanremo } from './support/brew-methods';
+import { startWithFirstBrew } from './support/first-brew';
 import { logPage } from './support/info';
 import { measureLayout } from './support/layout';
 import { profileHub, showProfileHub } from './support/profile';
@@ -12,6 +14,7 @@ import {
   cardWith,
   devicePage,
   devicePageLayout,
+  deviceRowNameStarts,
   holdSlidersLocked,
   moveSlider,
   openDevicePage,
@@ -282,6 +285,9 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   const scale = await devicePageLayout(page);
   expect(Math.abs(scale.titleOffset)).toBeLessThanOrEqual(1);
   expect(scale.foldIsOneCard).toBe(true);
+  // 12 below the card above, a line under the open head (concept frame).
+  expect(scale.foldGap).toBeCloseTo(12, 0);
+  expect(scale.foldDivider).toBe(1);
   expect(scale.slidersInAccent).toBe(true);
   const [edge] = Object.values(scale.labelStarts);
   expect(edge).toBeGreaterThanOrEqual(12);
@@ -300,6 +306,25 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   expect(graph.slidersInAccent).toBe(true);
   for (const [row, each] of Object.entries(graph.labelSizes)) {
     expect(each, row).toBe(size);
+  }
+});
+
+test('the devices group starts the names of devices and machines at one edge', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BREW_TEST_START });
+  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+    addSanremo(data);
+  });
+  await openSettings(page, 'Devices');
+  await expect(
+    settingsPage(page).getByRole('button', { name: /^Sanremo YOU/ }),
+  ).toBeVisible();
+  const starts = await deviceRowNameStarts(page);
+  expect(Object.keys(starts)).toContain('Sanremo YOU');
+  expect(Object.keys(starts)).toContain('Scale');
+  for (const [row, start] of Object.entries(starts)) {
+    expect(start, row).toBeCloseTo(starts['Scale'], 0);
   }
 });
 

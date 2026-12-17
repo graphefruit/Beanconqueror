@@ -336,6 +336,10 @@ export interface DevicePageLayout {
   labelSizes: Record<string, number>;
   /** Whether the expert head and its rows share one card. */
   foldIsOneCard: boolean;
+  /** The gap between the card above and the expert card. */
+  foldGap: number;
+  /** The width of the line under the expert head. */
+  foldDivider: number;
   /** Whether every slider of the page has the knob in the accent. */
   slidersInAccent: boolean;
 }
@@ -401,6 +405,20 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
         fold.querySelector('ion-item[slot="header"]')!.getBoundingClientRect()
           .left &&
       getComputedStyle(foldRows).borderTopLeftRadius === '0px';
+    const foldGap = fold
+      ? fold.getBoundingClientRect().top -
+        fold.previousElementSibling!.getBoundingClientRect().bottom
+      : NaN;
+    const foldDivider = fold
+      ? parseFloat(
+          getComputedStyle(
+            shadowPart(
+              fold.querySelector('ion-item[slot="header"]')!,
+              '.item-native',
+            ),
+          ).borderBottomWidth,
+        )
+      : NaN;
 
     const probe = document.createElement('span');
     probe.style.color = 'var(--ion-color-accent)';
@@ -418,6 +436,8 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
       labelStarts,
       labelSizes,
       foldIsOneCard,
+      foldGap,
+      foldDivider,
       slidersInAccent,
     };
   });
@@ -430,4 +450,27 @@ export function cardWith(scope: Locator, text: string | RegExp): Locator {
     'ion-list.bq-rows:not([slot="content"]), .bq-fold',
   );
   return cards.filter({ hasText: text });
+}
+
+/** Where the names of the device and machine rows of the devices group start in their cards. */
+export async function deviceRowNameStarts(
+  page: Page,
+): Promise<Record<string, number>> {
+  return settingsPage(page).evaluate((group) =>
+    Object.fromEntries(
+      [...group.querySelectorAll('ion-list.bq-rows ion-item')]
+        .filter((item) =>
+          item.querySelector(':scope > .bq-iconcircle, :scope > app-thumb'),
+        )
+        .map((item) => {
+          const label = item.querySelector('ion-label')!;
+          const card = item.closest('ion-list.bq-rows')!;
+          return [
+            label.firstChild!.textContent!.trim(),
+            label.getBoundingClientRect().left -
+              card.getBoundingClientRect().left,
+          ];
+        }),
+    ),
+  );
 }

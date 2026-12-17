@@ -463,8 +463,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
-      width: var(--bq-space-8);
-      height: var(--bq-space-8);
+      width: var(--bq-row-symbol);
+      height: var(--bq-row-symbol);
       margin-inline-end: var(--bq-space-3);
       border-radius: var(--bq-radius-pill);
       background: var(--bq-surface-icon);
@@ -477,9 +477,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
-    // The picture of an entry at the start of a row keeps the gap of the
-    // symbols to its name.
+    // The picture of an entry at the start of a row has the size and the gap
+    // of the symbols, so names start at one edge.
     app-thumb[slot='start'] {
+      --bq-thumb-size: var(--bq-row-symbol);
       margin-inline-end: var(--bq-space-3);
     }
 
@@ -678,6 +679,13 @@ $bq-page: ':where(.bq-page):is(html *)';
         border-start-start-radius: var(--bq-radius-card);
         border-start-end-radius: var(--bq-radius-card);
       }
+    }
+
+    // Open, a line divides the head from its rows like the rows of a card;
+    // Ionic takes it away.
+    ion-accordion:is(.accordion-expanding, .accordion-expanded)
+      > ion-item[slot='header'] {
+      --border-width: 0 0 1px 0;
     }
 
     ion-accordion.accordion-collapsed:last-of-type > ion-item[slot='header'] {
