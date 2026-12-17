@@ -79,9 +79,12 @@ export function waterUnitKey(
     : undefined;
 }
 
-/** A typed value as a number; no value is 0, as for a new water. */
-export function parseAmount(text: string): number {
-  return positiveDecimal(text);
+/**
+ * A typed value as a number, with the grouping of `language`; stored text is
+ * read without one. No value is 0, as for a new water.
+ */
+export function parseAmount(text: string, language?: string): number {
+  return positiveDecimal(text, language);
 }
 
 /**

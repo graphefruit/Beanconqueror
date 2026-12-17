@@ -55,16 +55,44 @@ export function numberText(
 
 /**
  * A typed decimal as a number, with a decimal comma or point ("1,5 g" is
- * 1.5); 0 for an empty field and anything else than a positive number.
+ * 1.5) and the grouping of `language` (`typedDecimal`); 0 for an empty field
+ * and anything else than a positive number.
  */
-export function positiveDecimal(value: unknown): number {
+export function positiveDecimal(value: unknown, language?: string): number {
   const number =
     typeof value === 'number'
       ? value
       : typeof value === 'string'
-        ? parseFloat(value.replace(/,/g, '.'))
+        ? typedDecimal(value, language)
         : NaN;
   return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+/**
+ * The number a text starts with, "1.234,5 g" in German is 1234.5; NaN when
+ * there is none or its signs fit no number of `language`. A single comma or
+ * point is the decimal sign, as people type either, unless it is the
+ * grouping sign of the language before exactly three digits: German "1.234"
+ * is 1234, "1,234" is 1.234. With both signs the decimal sign of the
+ * language comes last. Without a language nothing groups, as stored text and
+ * text a field has read already hold no grouping.
+ */
+export function typedDecimal(text: string, language?: string): number {
+  const [, sign, digits] = /^\s*([+-]?)([\d.,]*)/.exec(text) as string[];
+  const point = language && decimalSign(language) === ',' ? ',' : '.';
+  const group = point === ',' ? '\\.' : ',';
+  if (
+    language &&
+    new RegExp(`^[1-9]\\d{0,2}(?:${group}\\d{3})+(?:\\${point}\\d*)?$`).test(
+      digits,
+    )
+  ) {
+    const plain = digits.replace(new RegExp(group, 'g'), '').replace(',', '.');
+    return Number(sign + plain);
+  }
+  return /^\d*[.,]?\d*$/.test(digits) && /\d/.test(digits)
+    ? Number(sign + digits.replace(',', '.'))
+    : NaN;
 }
 
 /** The value on the knob of a slider, with at most two decimals. */
@@ -83,6 +111,9 @@ export function stepDecimals(step: number): number {
  * decimal it has, no grouping, only the decimal sign of `language`.
  */
 export function typedNumberText(value: number, language: string): string {
-  const sign = numberText(1.5, language, { max: 1 }).charAt(1);
-  return String(value).replace('.', sign);
+  return String(value).replace('.', decimalSign(language));
+}
+
+function decimalSign(language: string): string {
+  return numberText(1.5, language, { max: 1 }).charAt(1);
 }

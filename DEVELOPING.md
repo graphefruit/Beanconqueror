@@ -1019,6 +1019,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Need                                                       | Use                                        | Where                                                    |
 | ---------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- |
 | Format a number in the app language                        | `numberText()`, `stepDecimals()`           | `src/stores/core/number-text.ts`                         |
+| Read a typed number (comma or point, grouping of the app)  | `typedDecimal()`, `positiveDecimal()`      | `src/stores/core/number-text.ts`                         |
 | Plural translation key                                     | `pluralKey()`                              | `src/stores/core/plural-key.ts`                          |
 | Name key of a method type or style (unknown type included) | `typeNameKey()`, `styleKey()`              | `preparation-type-rules.ts`, `preparation-list-rules.ts` |
 | Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts`       |

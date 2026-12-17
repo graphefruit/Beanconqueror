@@ -85,6 +85,18 @@ describe('savedWater', () => {
     expect(fields.general_hardness).toBe(8.5);
   });
 
+  it('reads a changed value with the grouping of the app language', () => {
+    const water = stored({ tds: 120 });
+    const draft = {
+      ...waterDraft(water, 'de'),
+      tds: '1.234,5',
+      sodium: '1,234',
+    };
+    const fields = savedWater(draft, water, 'de');
+    expect(fields.tds).toBe(1234.5);
+    expect(fields.sodium).toBe(1.234);
+  });
+
   it('writes what was changed and keeps an unchanged value exactly as stored', () => {
     // A value stored as text by an old version stays as it is.
     const water = stored({

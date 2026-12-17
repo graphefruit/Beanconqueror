@@ -33,6 +33,12 @@ describe('brew bean form rules', () => {
       expect(gramsOfText(17.999999)).toBe(18);
     });
 
+    it('reads the grouping of the app language', () => {
+      expect(gramsOfText('1.234,5', 'de')).toBe(1234.5);
+      expect(gramsOfText('1,234.5', 'en')).toBe(1234.5);
+      expect(gramsOfText('1.234,5')).toBe(0);
+    });
+
     it('reads an empty field and anything else than a positive number as 0', () => {
       expect(gramsOfText('')).toBe(0);
       expect(gramsOfText(null)).toBe(0);

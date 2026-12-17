@@ -4,6 +4,7 @@ import {
   positiveDecimal,
   rangePin,
   stepDecimals,
+  typedDecimal,
   typedNumberText,
 } from '../number-text';
 
@@ -101,6 +102,88 @@ describe('positiveDecimal', () => {
         .withContext(JSON.stringify(value) ?? 'undefined')
         .toBe(expected);
     }
+  });
+
+  it('reads a single comma or point as the decimal sign in any language', () => {
+    for (const language of ['de', 'en']) {
+      expect(positiveDecimal('1,5', language)).withContext(language).toBe(1.5);
+      expect(positiveDecimal('1.5', language)).withContext(language).toBe(1.5);
+      expect(positiveDecimal('12,25', language))
+        .withContext(language)
+        .toBe(12.25);
+      expect(positiveDecimal('0,125', language))
+        .withContext(language)
+        .toBe(0.125);
+      expect(positiveDecimal('0.125', language))
+        .withContext(language)
+        .toBe(0.125);
+    }
+  });
+
+  it('reads the grouping of the app language before its decimal sign', () => {
+    expect(positiveDecimal('1.234,50', 'de')).toBe(1234.5);
+    expect(positiveDecimal('1.234,50 €', 'de')).toBe(1234.5);
+    expect(positiveDecimal('12.345.678', 'de')).toBe(12345678);
+    expect(positiveDecimal('1,234.50', 'en')).toBe(1234.5);
+    expect(positiveDecimal('1,234,567', 'en')).toBe(1234567);
+    expect(positiveDecimal('1.234,5', 'pt_BR')).toBe(1234.5);
+  });
+
+  it('reads the grouping sign of the language before exactly three digits as grouping, so German "1.234" is 1234', () => {
+    expect(positiveDecimal('1.234', 'de')).toBe(1234);
+    expect(positiveDecimal('1,234', 'en')).toBe(1234);
+    // Followed by more or fewer digits it is the decimal sign.
+    expect(positiveDecimal('1.2345', 'de')).toBe(1.2345);
+    expect(positiveDecimal('1.23', 'de')).toBe(1.23);
+  });
+
+  it('reads the decimal sign of the language before three digits as the decimal sign, so German "1,234" is 1.234', () => {
+    expect(positiveDecimal('1,234', 'de')).toBe(1.234);
+    expect(positiveDecimal('1.234', 'en')).toBe(1.234);
+  });
+
+  it('reads no grouping after a leading 0, so German "0.125" is 0.125', () => {
+    expect(positiveDecimal('0.125', 'de')).toBe(0.125);
+    expect(positiveDecimal('0,125', 'en')).toBe(0.125);
+  });
+
+  it('reads 0 for separators that fit no reading in the language rather than a wrong number', () => {
+    // The decimal sign of the language must be the last sign.
+    expect(positiveDecimal('1,234.50', 'de')).toBe(0);
+    expect(positiveDecimal('1.234,50', 'en')).toBe(0);
+    // Groups have exactly three digits.
+    expect(positiveDecimal('1.23.456', 'de')).toBe(0);
+    expect(positiveDecimal('1.234.5', 'de')).toBe(0);
+    expect(positiveDecimal('1234.567,5', 'de')).toBe(0);
+  });
+
+  it('reads no grouping without a language, as stored or already read text has none', () => {
+    expect(positiveDecimal('1.234')).toBe(1.234);
+    expect(positiveDecimal('1,234')).toBe(1.234);
+    expect(positiveDecimal('1.234,50')).toBe(0);
+    expect(positiveDecimal('1,234.50')).toBe(0);
+  });
+});
+
+describe('typedDecimal', () => {
+  it('reads a typed number with its sign, NaN for what is no number', () => {
+    expect(typedDecimal('-1,5', 'de')).toBe(-1.5);
+    expect(typedDecimal('-1.234,5', 'de')).toBe(-1234.5);
+    expect(typedDecimal('+2', 'en')).toBe(2);
+    expect(typedDecimal('0', 'en')).toBe(0);
+    expect(typedDecimal(',5', 'de')).toBe(0.5);
+    expect(typedDecimal('5.', 'en')).toBe(5);
+    expect(typedDecimal('17g', 'en')).toBe(17);
+    expect(typedDecimal('', 'en')).toBeNaN();
+    expect(typedDecimal('.', 'en')).toBeNaN();
+    expect(typedDecimal('-', 'en')).toBeNaN();
+    expect(typedDecimal('abc', 'en')).toBeNaN();
+    expect(typedDecimal('1,234.5', 'de')).toBeNaN();
+  });
+
+  it('takes the point and no grouping for a language the browser does not know', () => {
+    expect(typedDecimal('1.234', 'not a language')).toBe(1.234);
+    expect(typedDecimal('1,5', 'not a language')).toBe(1.5);
   });
 });
 
