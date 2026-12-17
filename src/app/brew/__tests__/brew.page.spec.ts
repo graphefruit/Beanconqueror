@@ -379,9 +379,11 @@ describe('BrewPage', () => {
     const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
       sort: BREW_SORT_AFTER.BEAN_NAME,
       reversed: false,
-      only: ['favourite', 'archive'],
+      only: ['favourite'],
       picked: [],
       facets: { mill: ['mill'] },
+      segment: 'archive',
+      range: { lower: 2, upper: 5 },
     });
 
     await shown.openFilter();
@@ -393,21 +395,33 @@ describe('BrewPage', () => {
     expect(model.only.map((one) => one.value)).toEqual([
       'favourite',
       'chart_data',
-      'archive',
     ]);
+    // Current or archived, one at a time; the states narrow within each.
+    expect(
+      model.segments?.map(
+        (one) =>
+          `${one.value} ${one.only.map((state) => state.value).join(',')}`,
+      ),
+    ).toEqual(['open favourite,chart_data', 'archive favourite,chart_data']);
+    expect(state.segment).toBe('open');
     expect(model.facets?.map((facet) => facet.key)).toEqual([
       'bean',
       'method_of_preparation',
       'mill',
-      'rating',
     ]);
+    expect(model.range).toEqual(
+      jasmine.objectContaining({ min: 0, max: 5, step: 1 }),
+    );
+    expect(model.range?.text({ lower: 2, upper: 5 })).toBe('2–5');
     expect(settings().brew_sort.OPEN).toEqual({
       sort_after: BREW_SORT_AFTER.BEAN_NAME,
       sort_order: BREW_SORT_ORDER.ASCENDING,
     });
     expect(settings().brew_filter.OPEN.favourite).toBeTrue();
     expect(settings().brew_filter.OPEN.mill).toEqual(['mill']);
-    expect(shown.filters()).toBe(3);
+    expect(settings().brew_filter.OPEN.rating).toEqual({ lower: 2, upper: 5 });
+    // Favourites, mill, rating and the archive.
+    expect(shown.filters()).toBe(4);
 
     open.and.resolveTo(undefined);
     await shown.openFilter();

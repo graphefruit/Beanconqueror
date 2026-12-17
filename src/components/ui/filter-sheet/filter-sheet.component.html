@@ -86,9 +86,19 @@
         </ion-list>
       </fieldset>
     }
-    @if (states().length > 0) {
+    @if (states().length > 0 || model().segments) {
       <fieldset class="apart states">
         <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>
+        @if (model().segments; as segments) {
+          <!-- One part of the list at a time; the boxes below narrow within it. -->
+          <app-chip-group
+            class="segments"
+            [label]="'LIST_FILTER_SEGMENT' | translate"
+            [options]="segments"
+            [value]="segment()"
+            (valueChange)="segment.set($event)"
+          />
+        }
         <ion-list class="bq-rows">
           @for (state of states(); track state.value) {
             <ion-item lines="full">
@@ -101,7 +111,7 @@
         </ion-list>
       </fieldset>
     }
-    @if (groups().length > 0 || facetRows().length > 0) {
+    @if (groups().length > 0 || facetRows().length > 0 || model().range) {
       <section class="apart properties" aria-labelledby="filter-sheet-properties">
         <!-- Named for screen readers only; the groups name themselves. -->
         <h2 id="filter-sheet-properties" class="visually-hidden">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
@@ -144,6 +154,25 @@
               </ion-item>
             }
           </ion-list>
+        }
+        @if (model().range; as bounds) {
+          <div class="range">
+            <p class="range-head" aria-hidden="true">
+              <span class="facet-title">{{ bounds.title }}</span><span class="facet-chosen">{{ rangeText() }}</span>
+            </p>
+            <ion-range
+              [rangeLabel]="bounds.title"
+              [min]="bounds.min"
+              [max]="bounds.max"
+              [step]="bounds.step"
+              [dualKnobs]="true"
+              [pin]="true"
+              [pinFormatter]="bounds.pin"
+              [snaps]="true"
+              [value]="range()"
+              (ionChange)="chooseRange($event.detail.value)"
+            />
+          </div>
         }
       </section>
     }

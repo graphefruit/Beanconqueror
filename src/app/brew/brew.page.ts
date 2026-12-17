@@ -40,6 +40,7 @@ import {
   FilterFacet,
   FilterSheetComponent,
   FilterSheetModel,
+  FilterStateOption,
   pickFacetValues,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
@@ -85,7 +86,6 @@ import {
   BrewShow,
   defaultBrewFilter,
   fromBrewFilterState,
-  ratingNarrows,
   toBrewFilterState,
   withoutBrewFilterValue,
   withSuggestion,
@@ -99,7 +99,7 @@ import {
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { ratingRangeText } from '../../stores/core/filter-value';
-import { numberText } from '../../stores/core/number-text';
+import { numberText, rangePin } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
@@ -159,7 +159,12 @@ const STATE_KEYS: Readonly<Record<BrewState, string>> = {
   favourite: 'BREW_LIST_ONLY_FAVOURITES',
   best_brew: 'BREW_LIST_ONLY_BEST',
   chart_data: 'BREW_LIST_ONLY_GRAPH',
-  archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
+};
+
+/** The parts of the list in the sheet, one at a time. */
+const SEGMENT_KEYS: Readonly<Record<BrewSegment, string>> = {
+  open: 'LIST_SEGMENT_OPEN',
+  archive: 'LIST_SEGMENT_ARCHIVE',
 };
 
 /** The title of each property of the sheet. */
@@ -358,7 +363,11 @@ export class BrewPage {
       ({ key, kind, value }) => {
         let label: string;
         if (kind === 'state') {
-          label = this.t(STATE_KEYS[value as BrewState]);
+          label = this.t(
+            value === 'archive'
+              ? 'PREPARATION_LIST_SHOW_ARCHIVE'
+              : STATE_KEYS[value as BrewState],
+          );
         } else if (kind === 'rating') {
           const text = ratingRangeText(filter.rating, this.maxRating(), (one) =>
             this.number(one),
@@ -685,9 +694,9 @@ export class BrewPage {
     const settings = this.settings();
     const max = this.maxRating();
     const words = {
-      all: this.t('LIST_FILTER_ALL'),
       done: this.t('LIST_FILTER_DONE'),
       search: this.t('SEARCH'),
+      none: (query: string) => this.t('LIST_FILTER_SEARCH_NONE', { query }),
     };
     return {
       sorts: SORTS.map(([after, label]) => ({
@@ -698,17 +707,27 @@ export class BrewPage {
         const entry = sortEntry(sort);
         return [this.t(entry[2]), this.t(entry[3])];
       },
-      only: BREW_STATES.filter(
-        (state) =>
-          (state !== 'best_brew' || settings.best_brew) &&
-          (state !== 'archive' || this.archive()),
-      ).map((state) => ({
-        value: state,
-        label: this.t(STATE_KEYS[state]),
-        count: this.stateCount(state),
-      })),
+      only: this.states('open'),
+      ...(this.archive()
+        ? {
+            segments: (['open', 'archive'] as const).map((segment) => ({
+              value: segment,
+              label: this.t(SEGMENT_KEYS[segment]),
+              only: this.states(segment),
+            })),
+          }
+        : {}),
       groups: [],
       facets: this.facets(),
+      range: {
+        title: this.t('BREW_DATA_RATING'),
+        min: 0,
+        max,
+        step: settings.brew_rating_steps,
+        text: ({ lower, upper }) =>
+          `${this.number(lower)}–${this.number(upper)}`,
+        pin: rangePin,
+      },
       openFacet: (facet, chosen) =>
         pickFacetValues(
           this.modalController,
@@ -780,34 +799,7 @@ export class BrewPage {
           title: this.t(FACET_TITLES[key]),
           options,
         })),
-      {
-        key: 'rating',
-        title: this.t('BREW_DATA_RATING'),
-        single: true,
-        options: this.ratingOptions(),
-      },
     ];
-  }
-
-  /** "From 1" … "From 5"; a range stored before stays a value of its own. */
-  private ratingOptions(): FilterFacet['options'] {
-    const option = (value: string, label: string) => ({ value, label });
-    const max = this.maxRating();
-    const ratings = Array.from({ length: Math.floor(max) }, (_, index) =>
-      option(
-        `${index + 1}:${max}`,
-        this.t('BREW_LIST_RATING_FROM', { rating: this.number(index + 1) }),
-      ),
-    );
-    const { lower, upper } = this.filter().rating;
-    const stored = `${lower}:${upper}`;
-    if (
-      ratingNarrows({ lower, upper }, max) &&
-      !ratings.some((one) => one.value === stored)
-    ) {
-      ratings.push(option(stored, `${Math.max(lower, 0)}–${upper}`));
-    }
-    return ratings;
   }
 
   /** The brews the sheet would show with what is chosen in it. */
@@ -827,15 +819,24 @@ export class BrewPage {
     ).length;
   }
 
-  /** How many brews a state of the sheet holds. */
-  private stateCount(state: BrewState): number {
-    const segments = this.brewList.segments();
-    if (state === 'archive') {
-      return segments.count.archive;
-    }
-    return segments.open.filter((row) =>
-      state === 'chart_data' ? row.hasFlow : row[state] === true,
-    ).length;
+  /** The states of the sheet in `segment`, with their counts there. */
+  private states(segment: BrewSegment): FilterStateOption[] {
+    return BREW_STATES.filter(
+      (state) => state !== 'best_brew' || this.settings().best_brew,
+    ).map((state) => ({
+      value: state,
+      label: this.t(STATE_KEYS[state]),
+      count: this.stateCount(state, segment),
+    }));
+  }
+
+  /** How many brews of `segment` a state of the sheet holds. */
+  private stateCount(state: BrewState, segment: BrewSegment): number {
+    return this.brewList
+      .segments()
+      [segment].filter((row) =>
+        state === 'chart_data' ? row.hasFlow : row[state] === true,
+      ).length;
   }
 
   private focusAfterRender(selector: string): void {
