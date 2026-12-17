@@ -2,7 +2,7 @@ import moment from 'moment';
 
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
-  cardLevelDown,
+  cardLevelMoveAll,
   cardLevelSections,
   moveCardValue,
   setCardLevel,
@@ -740,7 +740,7 @@ describe('brew-card-rules', () => {
           ),
         },
       });
-      expect(brewCardPatch(cardLevelDown(source, 'compact'))).toEqual({
+      expect(brewCardPatch(cardLevelMoveAll(source, 'compact'))).toEqual({
         card_view: { compact: [] },
       });
       expect(brewCardPatch(setCardLevel(source, 'tds', 'detailed'))).toEqual({

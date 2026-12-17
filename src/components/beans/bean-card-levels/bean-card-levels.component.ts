@@ -60,7 +60,7 @@ const PLACES: Readonly<Partial<Record<BeanCardKey, string>>> = {
       [names]="names()"
       [compactNote]="'BEAN_CARD_LEVELS_COMPACT_NOTE' | translate"
       (opened)="open($event)"
-      (lowered)="actions.lower($event)"
+      (movedAll)="actions.moveAll($event)"
       (moved)="actions.drag($event)"
     />
   `,

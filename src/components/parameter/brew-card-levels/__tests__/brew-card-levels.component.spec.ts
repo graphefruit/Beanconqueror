@@ -209,7 +209,7 @@ describe('BrewCardLevelsComponent', () => {
       return true;
     });
 
-    await levels.actions.lower('standard');
+    await levels.actions.moveAll('standard');
 
     expect(patches[0]).toEqual({
       visible_list_view_parameters: {
@@ -242,7 +242,7 @@ describe('BrewCardLevelsComponent', () => {
     const { levels } = await render();
     showConfirm.and.resolveTo('NO');
 
-    await levels.actions.lower('detailed');
+    await levels.actions.moveAll('detailed');
 
     expect(showConfirm).toHaveBeenCalledOnceWith(
       'CARD_LEVEL_REMOVE_ALL_QUESTION',
@@ -259,17 +259,51 @@ describe('BrewCardLevelsComponent', () => {
   it('takes all values of detailed off the card once confirmed', async () => {
     const { fixture, levels } = await render();
 
-    await levels.actions.lower('detailed');
+    await levels.actions.moveAll('detailed');
     await fixture.whenStable();
 
     expect(keys(levels, 'detailed')).toEqual([]);
     expect(keys(levels, 'none')).toContain('mill');
   });
 
+  it('moves all values off the card into detailed without asking, and takes back only those', async () => {
+    const { fixture, levels } = await render();
+    await levels.actions.moveAll('detailed');
+    await fixture.whenStable();
+    const off = keys(levels, 'none') ?? [];
+    const detailed = keys(levels, 'detailed');
+    const inForm = levels
+      .sections()
+      .find((section) => section.group === 'none')
+      ?.rows.filter((row) => row.inForm).length;
+    showConfirm.calls.reset();
+    showUndoToast.and.callFake(async () => {
+      await fixture.whenStable();
+      expect(document.activeElement?.id).toBe('brew-card-level-detailed');
+      // Meanwhile the mill goes off the card again.
+      await levels.actions.choose('mill', 'none');
+      await fixture.whenStable();
+      return true;
+    });
+
+    await levels.actions.moveAll('none');
+    await fixture.whenStable();
+
+    expect(showConfirm).not.toHaveBeenCalled();
+    expect(showUndoToast).toHaveBeenCalledWith(
+      'CARD_LEVEL_MOVED_OTHER',
+      { count: String(inForm), level: de.CARD_LEVEL_DETAILED },
+      jasmine.anything(),
+    );
+    expect(keys(levels, 'detailed')).toEqual(detailed);
+    expect(keys(levels, 'none')).toEqual(jasmine.arrayWithExactContents(off));
+    expect(document.activeElement?.id).toBe('brew-card-level-none');
+  });
+
   it('does not ask before moving the values of standard one level down', async () => {
     const { levels } = await render();
 
-    await levels.actions.lower('standard');
+    await levels.actions.moveAll('standard');
 
     expect(showConfirm).not.toHaveBeenCalled();
   });
@@ -284,7 +318,7 @@ describe('BrewCardLevelsComponent', () => {
       return true;
     });
 
-    await levels.actions.lower('standard');
+    await levels.actions.moveAll('standard');
     await fixture.whenStable();
 
     expect(keys(levels, 'standard')).toEqual(['rating', 'brew_time', 'tds']);
@@ -343,7 +377,7 @@ describe('BrewCardLevelsComponent', () => {
     );
 
     const first = levels.actions.choose('mill', 'standard');
-    const lowered = levels.actions.lower('standard');
+    const lowered = levels.actions.moveAll('standard');
     release(true);
     await Promise.all([first, lowered]);
     await fixture.whenStable();
@@ -434,7 +468,7 @@ describe('BrewCardLevelsComponent', () => {
       return true;
     });
 
-    await levels.actions.lower('standard');
+    await levels.actions.moveAll('standard');
 
     expect(saveCardView).toHaveBeenCalledTimes(2);
     expect(saveCardView.calls.argsFor(1)[1]).toEqual(
@@ -496,7 +530,7 @@ describe('BrewCardLevelsComponent', () => {
     preparation.use_custom_parameters = false;
     const { levels } = await render(preparation);
 
-    await levels.actions.lower('compact');
+    await levels.actions.moveAll('compact');
 
     expect(saveCardView).not.toHaveBeenCalled();
     expect(saveCustomParameters).toHaveBeenCalledTimes(1);

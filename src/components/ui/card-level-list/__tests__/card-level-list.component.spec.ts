@@ -107,13 +107,33 @@ describe('CardLevelListComponent', () => {
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
       'Alle aus Kompakt eine Stufe tiefer, nach Standard',
       'Alle aus Standard eine Stufe tiefer, nach Ausführlich',
+      'Alle Werte, die nicht auf der Karte sind, nach Ausführlich',
     ]);
     expect(buttons[0].textContent?.trim()).toBe('Alle eine Stufe tiefer');
 
-    const lowered: string[] = [];
-    fixture.componentInstance.lowered.subscribe((level) => lowered.push(level));
+    const moved: string[] = [];
+    fixture.componentInstance.movedAll.subscribe((group) => moved.push(group));
     buttons[1].click();
-    expect(lowered).toEqual(['standard']);
+    expect(moved).toEqual(['standard']);
+  });
+
+  it('offers "All to detailed" off the card only while a value there is in the form', async () => {
+    const button = () =>
+      element.querySelector<HTMLElement>(
+        'section[aria-labelledby="level-none"] button.down',
+      );
+    expect(button()?.textContent?.trim()).toBe('Alle nach Ausführlich');
+    const moved: string[] = [];
+    fixture.componentInstance.movedAll.subscribe((group) => moved.push(group));
+    button()?.click();
+    expect(moved).toEqual(['none']);
+
+    fixture.componentRef.setInput('sections', [
+      ...SECTIONS.slice(0, 3),
+      { group: 'none', rows: [row('e', false)], count: 0, full: false },
+    ]);
+    await fixture.whenStable();
+    expect(button()).toBeNull();
   });
 
   it('offers "Remove all" in detailed, as its values go off the card', async () => {

@@ -2,11 +2,11 @@ import { ICardView } from '../../../interfaces/parameter/iCardView';
 import {
   cardGroups,
   cardLevelAllowed,
-  cardLevelBelow,
-  cardLevelDown,
+  cardLevelAllTo,
   cardLevelHint,
   cardLevelKeys,
-  cardLevelLowered,
+  cardLevelMoveAll,
+  cardLevelMovedAll,
   cardLevelOf,
   cardLevelsBack,
   cardLevelSections,
@@ -318,16 +318,16 @@ describe('card level rules', () => {
 
     it('moves all shown values of a group one group down', () => {
       const card = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
-      expect(cardLevelDown(card, 'compact')).toEqual({
+      expect(cardLevelMoveAll(card, 'compact')).toEqual({
         standard: {},
         view: { compact: [] },
       });
-      expect(cardLevelDown(card, 'standard')).toEqual({
+      expect(cardLevelMoveAll(card, 'standard')).toEqual({
         standard: { c: false },
         view: {},
       });
       expect(
-        cardLevelDown(source([], { detailed: ['d', 'e'] }), 'detailed'),
+        cardLevelMoveAll(source([], { detailed: ['d', 'e'] }), 'detailed'),
       ).toEqual({ standard: {}, view: { detailed: [] } });
     });
 
@@ -335,13 +335,52 @@ describe('card level rules', () => {
       const card = source(['a', 'b', 'c'], undefined, {
         inForm: (key) => key !== 'c',
       });
-      expect(cardLevelDown(card, 'standard')).toEqual({
+      expect(cardLevelMoveAll(card, 'standard')).toEqual({
         standard: { b: false },
         view: {},
       });
       expect(
-        cardLevelDown(source([], { detailed: [] }), 'detailed'),
+        cardLevelMoveAll(source([], { detailed: [] }), 'detailed'),
       ).toBeUndefined();
+    });
+
+    it('moves all values in the form off the card into detailed', () => {
+      // a, b standard; c, d detailed; the rest off the card, h out of the form.
+      const card = source(
+        ['a', 'b'],
+        { detailed: ['c', 'd'] },
+        {
+          inForm: (key) => key !== 'h',
+        },
+      );
+      expect(cardLevelMovedAll(card, 'none')).toEqual([
+        'e',
+        'f',
+        'g',
+        'i',
+        'j',
+      ]);
+      expect(cardLevelMoveAll(card, 'none')).toEqual({
+        standard: {},
+        view: { detailed: ['c', 'd', 'e', 'f', 'g', 'i', 'j'] },
+      });
+      expect(
+        cardLevelMoveAll(
+          source([], undefined, { inForm: () => false }),
+          'none',
+        ),
+      ).toBeUndefined();
+    });
+
+    it('takes back only the values brought from off the card', () => {
+      const before = source(['a'], { detailed: ['b'] });
+      const moved = cardLevelMovedAll(before, 'none');
+      // After the move b went off the card by hand: it stays there.
+      const after = source(['a'], { detailed: moved });
+      expect(cardLevelsBack(after, before, moved)).toEqual({
+        standard: {},
+        view: { detailed: [] },
+      });
     });
 
     it('moves a value among those of its group and keeps the others in place', () => {
@@ -403,7 +442,7 @@ describe('card level rules', () => {
 
     it('takes back the values that moved down to their groups of before', () => {
       const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
-      expect(cardLevelLowered(before, 'compact')).toEqual(['a', 'b']);
+      expect(cardLevelMovedAll(before, 'compact')).toEqual(['a', 'b']);
       const after = source(['a', 'b', 'c'], { compact: [] });
       expect(cardLevelsBack(after, before, ['a', 'b'])).toEqual({
         standard: {},
@@ -440,10 +479,11 @@ describe('card level rules', () => {
     });
   });
 
-  it('names the group one level below each view', () => {
-    expect(cardLevelBelow('compact')).toBe('standard');
-    expect(cardLevelBelow('standard')).toBe('detailed');
-    expect(cardLevelBelow('detailed')).toBe('none');
+  it('names the group all values of a group go to', () => {
+    expect(cardLevelAllTo('compact')).toBe('standard');
+    expect(cardLevelAllTo('standard')).toBe('detailed');
+    expect(cardLevelAllTo('detailed')).toBe('none');
+    expect(cardLevelAllTo('none')).toBe('detailed');
   });
 
   it('reads the chosen view, the first view of the list without a valid one', () => {
