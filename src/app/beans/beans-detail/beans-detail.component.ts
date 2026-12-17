@@ -17,7 +17,7 @@ import {
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
@@ -41,6 +41,7 @@ import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingSto
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
@@ -92,6 +93,8 @@ import {
 } from '../../../stores/core/value-text';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { cuppingScoreText, flavorCells } from '../../cupping/cupping-texts';
+import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
 import { beanRestLine } from '../bean-card/bean-card-texts';
 import { BeanRestComponent } from '../bean-card/bean-rest.component';
 import { BeanMenu } from '../bean-menu';
@@ -117,6 +120,9 @@ const LABELS: Partial<Record<BeanDetailKey, string>> = {
   frozenDate: 'BEAN_DATA_FROZEN_DATE',
   unfrozenDate: 'BEAN_DATA_UNFROZEN_DATE',
   frozenId: 'BEAN_DATA_FROZEN_ID',
+  flavors: 'CUPPING.YOUR_AROMAS',
+  cupping: 'CUPPING.YOUR_CUPPING',
+  cupping_note: 'BREW_DETAIL_CUPPING_NOTE',
   frozenStorageType: 'BEAN_DATA_FROZEN_STORAGE_TYPE',
   frozenNote: 'BEAN_DATA_FROZEN_NOTE',
   roaster_machine: 'ROASTING_SECTION.BEAN.ROASTER_MACHINE',
@@ -151,6 +157,9 @@ const VARIETY: readonly (keyof IBeanInformation & BeanDetailKey)[] = [
 /** Values over the full width: long texts and names. */
 const WIDE: readonly BeanDetailKey[] = [
   'aromatics',
+  'flavors',
+  'cupping',
+  'cupping_note',
   'url',
   'frozenNote',
   'roaster_machine',
@@ -200,6 +209,8 @@ interface ShownGroup {
 })
 export class BeansDetailComponent {
   private readonly modalController = inject(ModalController);
+  private readonly translate = inject(TranslateService);
+  private readonly tabletLayout = inject(TabletLayoutService);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiBeanHelper = inject(UIBeanHelper);
@@ -434,6 +445,25 @@ export class BeansDetailComponent {
     ean_article_number: this.textOf('ean_article_number'),
     cupping_points: this.textOf('cupping_points'),
     aromatics: this.textOf('aromatics'),
+    flavors: () => this.flavorCell(),
+    // V6V-01: without any cupping the cell leads to cupping the bean.
+    cupping: () =>
+      this.cell(
+        'cupping',
+        {
+          shown:
+            cuppingScoreText(
+              this.shown().cupping,
+              this.translate,
+              this.language(),
+            ) ?? this.t('POPOVER_BREWS_OPTION_CUPPING'),
+        },
+        true,
+      ),
+    cupping_note: () =>
+      this.cell('cupping_note', {
+        shown: String(this.shown().cupping?.notes ?? '').trim(),
+      }),
     frozenNote: this.textOf('frozenNote'),
     frozenStorageType: () => this.storageType(),
     roast_range: () => this.roastRange(),
@@ -595,9 +625,9 @@ export class BeansDetailComponent {
     key: 'bean_roasting_type' | 'roast' | 'beanMix',
   ): CardValue[] {
     const value = beanCardValue(this.shown(), key);
-    return value && !('date' in value) && !('cost' in value)
-      ? this.cell(key, { shown: this.part(value) })
-      : [];
+    return !value || 'date' in value || 'cost' in value || 'flavors' in value
+      ? []
+      : this.cell(key, { shown: this.part(value) });
   }
 
   private cell(
@@ -644,7 +674,33 @@ export class BeansDetailComponent {
   protected open(key: string): void {
     if (key === 'url') {
       this.openURL();
+    } else if (key === 'cupping') {
+      void this.showCupping();
     }
+  }
+
+  /** The own aromas, those of the wheel with their colour. */
+  private flavorCell(): CardValue[] {
+    return flavorCells(
+      'flavors',
+      this.t('CUPPING.YOUR_AROMAS'),
+      this.shown().cupped_flavor,
+      this.translate,
+    );
+  }
+
+  /**
+   * The cupping to read, and from there to edit; a bean not cupped yet
+   * opens the cupping page at once.
+   */
+  private async showCupping(): Promise<void> {
+    const entry = this.shown();
+    await CuppingViewSheetComponent.showOrEdit(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      entry.cupping,
+      () => this.uiBeanHelper.cupBean(toLegacyBean(entry)),
+    );
   }
 
   public async edit() {

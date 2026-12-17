@@ -288,7 +288,7 @@ test('a sheet menu keeps the page and its tab bar out of reach', async ({
   await expect(page.getByRole('tab', { name: 'Beans' })).toBeVisible();
 });
 
-test('the aroma picker hides the tasting dialog until it closes', async ({
+test('the aroma sheet hides the cupping page until it closes', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -300,39 +300,37 @@ test('the aroma picker hides the tasting dialog until it closes', async ({
   // Opened from the keyboard, so Ionic knows where focus has to return.
   await addAromas.focus();
   await page.keyboard.press('Enter');
-  const lime = page.getByRole('checkbox', { name: 'Lime', exact: true });
-  await expect(lime).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Search flavors' });
+  await expect(search).toBeVisible();
 
-  // Only the picker is left in the accessibility tree …
+  // Only the sheet is left in the accessibility tree …
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(addAromas).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Aroma' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Brews' })).toHaveCount(0);
   const tree = await accessibilityTree(page);
   expect(tree).toContain('Aromas / Flavors');
-  expect(tree).not.toContain('Tasting');
+  expect(tree).not.toContain('Systematic cupping');
   expect(tree.match(/- dialog\b/g)).toHaveLength(1);
 
-  // … while the tasting dialog is still open behind it, out of reach.
+  // … while the cupping page is still open behind it, out of reach.
   const hiddenAddAromas = behind(page, 'button', 'Add aromas/flavors');
   await expect(hiddenAddAromas).toHaveCount(1);
   await expectFocusStaysOn(
-    page.getByRole('button', { name: 'Cancel' }),
+    page.getByRole('button', { name: 'Close' }),
     hiddenAddAromas,
   );
-  // Tab and Shift+Tab at both ends of the picker stay out of it as well and
-  // go round inside the picker.
+  // Tab and Shift+Tab at both ends of the sheet stay out of it as well and
+  // go round inside the sheet.
   await expectTabGoesRound(
     page,
-    page.getByRole('button', { name: 'Back', exact: true }),
-    page.getByRole('button', { name: 'Save' }),
+    page.getByRole('button', { name: 'Close', exact: true }),
+    page.getByRole('button', { name: 'Add aroma', exact: true }),
   );
   expect(await focusIsInOverlayOf(hiddenAddAromas)).toBe(false);
 
   await page.keyboard.press('Escape');
-  await expect(lime).toHaveCount(0);
+  await expect(search).toHaveCount(0);
   await expect(addAromas).toBeFocused();
-  await expect(page.getByRole('tab', { name: 'Aroma' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });
 

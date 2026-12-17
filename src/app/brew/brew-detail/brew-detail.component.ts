@@ -118,6 +118,8 @@ import { preparationPicture } from '../../../stores/preparations/preparation-rul
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { vesselText } from '../../../stores/vessels/vessel-rules';
+import { cuppingScoreText, flavorCells } from '../../cupping/cupping-texts';
+import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
 import { VesselWording } from '../../vessel/vessel-wording';
 import {
   brewCardText,
@@ -125,7 +127,6 @@ import {
   brewCardView,
   brewCardWords,
 } from '../brew-card/brew-card-texts';
-import { BrewCuppingChartComponent } from '../brew-cupping-chart/brew-cupping-chart.component';
 import { BrewMenu } from '../brew-menu';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
@@ -669,22 +670,22 @@ export class BrewDetailComponent {
         : this.cell('rating', 'BREW_DATA_RATING', {
             shown: this.t('VALUE_NOT_RATED'),
           }),
-    flavors: () =>
-      this.cell(
-        'flavors',
-        'BREW_DETAIL_FLAVORS',
-        { shown: this.flavors() },
-        { wide: true },
-      ),
+    flavors: () => this.flavorCell(),
+    // V6V-01: without any cupping the cell leads to cupping it.
     cupping: () =>
-      this.uiBrewHelper.showCupping(this.data())
-        ? this.cell(
-            'cupping',
-            'BREW_HEADER_CUPPING',
-            { shown: this.t('BREW_DETAIL_CUPPING_CHART') },
-            { link: true, wide: true },
-          )
-        : [],
+      this.cell(
+        'cupping',
+        'BREW_HEADER_CUPPING',
+        {
+          shown:
+            cuppingScoreText(
+              this.data().cupping,
+              this.translate,
+              this.language(),
+            ) ?? this.t('POPOVER_BREWS_OPTION_CUPPING'),
+        },
+        { link: true, wide: true },
+      ),
     cupping_note: () =>
       this.cell(
         'cupping_note',
@@ -779,16 +780,28 @@ export class BrewDetailComponent {
     });
   }
 
-  /** The aromas of the brew, the common ones first. */
-  private flavors(): string {
-    const flavor = this.data().cupped_flavor;
-    const custom = flavor?.custom_flavors;
-    return [
-      ...Object.keys(flavor?.predefined_flavors ?? {}).map((key) =>
-        this.t(`CUPPING_${key}`),
-      ),
-      ...(Array.isArray(custom) ? custom.map(String) : []),
-    ].join(', ');
+  /** The aromas of the brew, those of the wheel with their colour. */
+  private flavorCell(): CardValue[] {
+    return flavorCells(
+      'flavors',
+      this.t('BREW_DETAIL_FLAVORS'),
+      this.data().cupped_flavor,
+      this.translate,
+    );
+  }
+
+  /**
+   * The cupping to read, and from there to edit; a brew not cupped yet
+   * opens the cupping page at once.
+   */
+  private async showCupping(): Promise<void> {
+    const entry = this.data();
+    await CuppingViewSheetComponent.showOrEdit(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      entry.cupping,
+      () => this.uiBrewHelper.cupBrew(entry),
+    );
   }
 
   /** A linked value was tapped: opens what it names. */
@@ -806,11 +819,7 @@ export class BrewDetailComponent {
       case 'calculated_extraction_yield':
         return this.showExtractionChart();
       case 'cupping':
-        return BrewCuppingChartComponent.open(
-          this.modalController,
-          this.data().cupping,
-          this.tabletLayout.tablet(),
-        );
+        return this.showCupping();
       case 'pressure_profile':
         this.uiHelper.openExternalWebpage(this.data().pressure_profile);
         return;

@@ -1,0 +1,178 @@
+import { expect, test } from './fixtures';
+import { dialogsClosed } from './support/beans';
+import { brewAction } from './support/brew-form';
+import {
+  CUPPING_VALUES,
+  cuppingAromas,
+  cuppingField,
+  cuppingPage,
+  cuppingScore,
+  cuppingSheet,
+  cuppingStep,
+  flavorSheet,
+  openBeanCupping,
+  openBrewCupping,
+  SEEDED_CUPPING,
+  SEEDED_FLAVOR,
+  startForCupping,
+  storedBeanCupping,
+  storedBrewCupping,
+} from './support/cupping';
+import { detailDefinition, detailGroup, detailValue } from './support/details';
+import { toast } from './support/toast';
+
+/**
+ * The cupping of a brew and of a bean on one page: its aromas, the sheet of
+ * eleven values with − and + and a field each, the score and the note; the
+ * aroma sheet; and the cupping in the details, to read and from there to edit.
+ */
+
+// Opening the page and saving take longer under parallel load.
+test.describe.configure({ timeout: 60_000 });
+
+test('the page shows the stored values, their score and the aromas', async ({
+  page,
+}) => {
+  await startForCupping(page, {
+    brew: { cupping: SEEDED_CUPPING, cupped_flavor: SEEDED_FLAVOR },
+  });
+  await openBrewCupping(page);
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Tasting' }),
+  ).toBeVisible();
+  for (const [key, label] of CUPPING_VALUES) {
+    await expect(cuppingField(page, label)).toHaveValue(
+      SEEDED_CUPPING[key].toFixed(1),
+    );
+  }
+  // The score adds all eleven, the cupper's correction included.
+  await expect(cuppingScore(page)).toHaveText('75.5');
+  await expect(cuppingPage(page).getByText('of 110')).toBeVisible();
+  for (const aroma of ['Lime', 'Green apple', 'Hibiscus']) {
+    await expect(cuppingAromas(page)).toContainText(aroma);
+  }
+  await expect(
+    cuppingPage(page).getByRole('textbox', { name: 'Cupping note' }),
+  ).toHaveValue('Juicy');
+});
+
+test('a brew never cupped shows no values; − and + start at 5, a typed value counts', async ({
+  page,
+}) => {
+  await startForCupping(page);
+  await openBrewCupping(page);
+
+  await expect(cuppingField(page, 'Body')).toHaveValue('');
+  await expect(cuppingScore(page)).toHaveText('–');
+  await cuppingStep(page, 'Body', 'decrease').click();
+  await expect(cuppingField(page, 'Body')).toHaveValue('5.0');
+  await cuppingStep(page, 'Body', 'increase').click();
+  await expect(cuppingField(page, 'Body')).toHaveValue('5.5');
+  await cuppingField(page, 'Finish').fill('7.5');
+  await cuppingField(page, 'Finish').press('Enter');
+  await expect(cuppingField(page, 'Sweetness')).toBeFocused();
+  await expect(cuppingScore(page)).toHaveText('13.0');
+  await expect(cuppingPage(page).getByText('2 of 10 features')).toBeVisible();
+
+  await cuppingPage(page).getByRole('button', { name: 'Save' }).click();
+  await expect(toast(page, 'Cupping saved')).toBeVisible();
+  await dialogsClosed(page);
+  const stored = await storedBrewCupping(page);
+  expect(stored.cupping.body).toBe(5.5);
+  expect(stored.cupping.finish).toBe(7.5);
+  // Values not touched keep what was stored.
+  expect(stored.cupping.flavor).toBe(0);
+});
+
+test('leaving with changes asks first and drops them on yes', async ({
+  page,
+}) => {
+  await startForCupping(page, { brew: { cupping: SEEDED_CUPPING } });
+  const before = await storedBrewCupping(page);
+  await openBrewCupping(page);
+  await cuppingStep(page, 'Finish', 'increase').click();
+  await cuppingPage(page).getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'No' }).click();
+  await expect(cuppingField(page, 'Finish')).toHaveValue('7.5');
+
+  await cuppingPage(page).getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Yes' }).click();
+  await dialogsClosed(page);
+  expect(await storedBrewCupping(page)).toEqual(before);
+});
+
+test('aromas ticked in the sheet count on the page and are saved once', async ({
+  page,
+}) => {
+  await startForCupping(page);
+  await openBrewCupping(page);
+  await cuppingPage(page)
+    .getByRole('button', { name: 'Add aromas/flavors' })
+    .click();
+  await flavorSheet(page)
+    .getByRole('searchbox', { name: 'Search flavors' })
+    .fill('lime');
+  await flavorSheet(page)
+    .getByRole('checkbox', { name: 'Lime', exact: true })
+    .click();
+  await flavorSheet(page).getByRole('button', { name: 'Close' }).click();
+  await expect(flavorSheet(page)).toHaveCount(0);
+  await expect(cuppingAromas(page)).toHaveText('Lime');
+
+  await cuppingPage(page).getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+  const stored = await storedBrewCupping(page);
+  expect(stored.cupped_flavor.predefined_flavors).toEqual({ '4': true });
+});
+
+test('the brew details show the cupping to read and open it for editing', async ({
+  page,
+}) => {
+  await startForCupping(page, {
+    brew: { cupping: SEEDED_CUPPING, cupped_flavor: SEEDED_FLAVOR },
+  });
+  await brewAction(page, 'Details');
+  const result = detailGroup(page, 'Result');
+  await expect(detailValue(page, 'Cupping note', result)).toHaveText('Juicy');
+  await expect(detailValue(page, 'Aromas', result)).toContainText('Lime');
+  await detailDefinition(page, 'Tasting', result)
+    .getByRole('button', { name: '75.5 of 110' })
+    .click();
+  await expect(cuppingSheet(page).getByText('Body')).toBeVisible();
+  await cuppingSheet(page).getByRole('button', { name: 'Edit' }).click();
+  await expect(cuppingScore(page)).toHaveText('75.5');
+});
+
+test('a brew without cupping leads from its details to cupping it', async ({
+  page,
+}) => {
+  await startForCupping(page);
+  await brewAction(page, 'Details');
+  await detailDefinition(page, 'Tasting', detailGroup(page, 'Result'))
+    .getByRole('button', { name: 'Cupping' })
+    .click();
+  await expect(cuppingField(page, 'Body')).toHaveValue('');
+});
+
+test('a bean is cupped on the same page and saved on the bean', async ({
+  page,
+}) => {
+  await startForCupping(page, {
+    bean: { cupping: SEEDED_CUPPING, cupped_flavor: SEEDED_FLAVOR },
+  });
+  const brewBefore = await storedBrewCupping(page);
+  await openBeanCupping(page);
+  await expect(cuppingScore(page)).toHaveText('75.5');
+  await cuppingStep(page, 'Sweetness', 'increase').click();
+  await expect(cuppingScore(page)).toHaveText('76.0');
+
+  await cuppingPage(page).getByRole('button', { name: 'Save' }).click();
+  await expect(toast(page, 'Cupping saved')).toBeVisible();
+  await dialogsClosed(page);
+  expect((await storedBeanCupping(page)).cupping).toEqual({
+    ...SEEDED_CUPPING,
+    sweetness: 9,
+  });
+  expect(await storedBrewCupping(page)).toEqual(brewBefore);
+});

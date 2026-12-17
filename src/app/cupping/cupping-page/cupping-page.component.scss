@@ -1,0 +1,194 @@
+// The cupping of a brew or bean: aromas, the sheet of values, the note. On
+// a tablet the sheet stands right of aromas and note.
+.page {
+  padding-block-end: var(--bq-space-8);
+
+  &.tablet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'context context'
+      'aromas sheet'
+      'note sheet';
+    align-items: start;
+    column-gap: var(--bq-space-4);
+
+    .context {
+      grid-area: context;
+    }
+    .aromas {
+      grid-area: aromas;
+    }
+    .sheet {
+      grid-area: sheet;
+    }
+    .note {
+      grid-area: note;
+    }
+  }
+}
+
+.context {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    flex: none;
+    font-size: 1.25em;
+  }
+}
+
+.list {
+  padding-block: var(--bq-space-1) var(--bq-space-2);
+}
+
+// A row that opens a sheet: 48 high, the label, a count, the arrow.
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-body);
+  text-align: start;
+  cursor: pointer;
+
+  .label {
+    flex: 1 1 auto;
+    font-weight: 600;
+  }
+
+  .count {
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+  }
+
+  .chevron {
+    flex: none;
+    color: var(--bq-text-secondary);
+  }
+}
+
+.list + .link,
+.chart {
+  border-top: 1px solid var(--bq-card-line);
+}
+
+// The score: the number large, "of 110", its explanation, the features set;
+// as high for no value as for all, so nothing moves while typing.
+.sum {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-3);
+  min-height: 88px;
+  padding-block: var(--bq-space-2);
+}
+
+.score {
+  flex: 1 1 auto;
+  margin: 0;
+  line-height: var(--bq-leading-subhead);
+
+  .number {
+    font-size: var(--bq-type-value-large);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+
+    &.none {
+      font-weight: 400;
+      color: var(--bq-text-secondary);
+    }
+  }
+
+  .of {
+    margin-inline-start: var(--bq-space-1);
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+    white-space: nowrap;
+  }
+
+  .part {
+    display: block;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+  }
+}
+
+.net {
+  flex: none;
+  width: 80px;
+}
+
+.info {
+  margin-inline-start: var(--bq-space-1);
+  vertical-align: middle;
+  font-size: 1.1em;
+  color: var(--bq-text-secondary);
+  cursor: pointer;
+}
+
+// A value: its name with the explanation, − value + at the end. One layout
+// for all rows: where the name needs the room, all steppers go below it.
+.feature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-1) var(--bq-space-2);
+  min-height: 56px;
+  padding-block: var(--bq-space-1);
+  border-top: 1px solid var(--bq-card-line);
+
+  .name {
+    flex: 1 1 8em;
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+  }
+
+  &.correction {
+    margin-top: var(--bq-space-2);
+  }
+
+  .big & {
+    .name {
+      flex-basis: 100%;
+    }
+  }
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--bq-space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-body);
+  resize: vertical;
+
+  &::placeholder {
+    color: var(--bq-text-placeholder);
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

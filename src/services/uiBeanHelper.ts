@@ -14,7 +14,7 @@ import { BeanPopoverUnfreezeComponent } from '../app/beans/bean-popover-unfreeze
 import { BeansAddComponent } from '../app/beans/beans-add/beans-add.component';
 import { BeansDetailComponent } from '../app/beans/beans-detail/beans-detail.component';
 import { BeansEditComponent } from '../app/beans/beans-edit/beans-edit.component';
-import { BrewCuppingComponent } from '../app/brew/brew-cupping/brew-cupping.component';
+import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { GreenBean } from '../classes/green-bean/green-bean';
@@ -484,13 +484,17 @@ export class UIBeanHelper {
   }
 
   public async cupBean(_bean: Bean) {
-    const modal = await this.modalController.create({
-      component: BrewCuppingComponent,
-      id: BrewCuppingComponent.COMPONENT_ID,
-      componentProps: { bean: _bean },
+    this.uiAnalytics.trackEvent(
+      BEAN_TRACKING.TITLE,
+      BEAN_TRACKING.ACTIONS.CUPPING,
+    );
+    await CuppingPageComponent.open(this.modalController, {
+      kind: 'bean',
+      uuid: _bean.config.uuid,
+      context: [_bean.name, this.translate.instant('BEAN_DETAIL_TITLE')]
+        .filter(Boolean)
+        .join(' · '),
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public generateFrozenId() {

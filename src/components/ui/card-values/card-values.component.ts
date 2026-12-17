@@ -19,6 +19,10 @@ import { chevronForwardOutline, star } from 'ionicons/icons';
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
+import {
+  FlavorListComponent,
+  ListedFlavor,
+} from '../flavor-list/flavor-list.component';
 import { fullAmong, tooWide, valuesAsList } from './card-values-rules';
 
 /**
@@ -59,6 +63,8 @@ export interface CardValue {
   readonly hiddenIn?: readonly CardForm[];
   /** A note: at most two lines, then "…". */
   readonly clamp?: boolean;
+  /** Aromas: shown as a list with the colours of the wheel. */
+  readonly flavors?: readonly ListedFlavor[];
   /**
    * The value is a button with "›" that opens what it names (the bean, the
    * grinder, a chart); `opened` reports its key.
@@ -93,7 +99,7 @@ const NONE: ReadonlySet<string> = new Set();
 @Component({
   selector: 'app-card-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, NgTemplateOutlet],
+  imports: [IonIcon, NgTemplateOutlet, FlavorListComponent],
   styleUrl: './card-values.component.scss',
   host: { '[class.list]': 'listed()' },
   template: `
@@ -150,7 +156,7 @@ const NONE: ReadonlySet<string> = new Set();
       }
     </ng-template>
     <!-- prettier-ignore -->
-    <ng-template #piece let-part>@if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
+    <ng-template #piece let-part>@if (part.flavors; as flavors) {<app-flavor-list [items]="flavors" />} @else if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
   `,
 })
 export class CardValuesComponent {

@@ -1,0 +1,312 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import {
+  AlertController,
+  IonModalToken,
+  ModalController,
+  Platform,
+} from '@ionic/angular';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import { ICupping } from '../../../interfaces/cupping/iCupping';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIToast } from '../../../services/uiToast';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { BrewListStore } from '../../../stores/brews/brew-list.store';
+import { CuppingFlavorSheetComponent } from '../cupping-flavor-sheet/cupping-flavor-sheet.component';
+import {
+  CuppingPageComponent,
+  CuppingTarget,
+} from '../cupping-page/cupping-page.component';
+import { CuppingViewSheetComponent } from '../cupping-view-sheet/cupping-view-sheet.component';
+
+const STORED: ICupping = {
+  dry_fragrance: 0,
+  wet_aroma: 0,
+  brightness: 7.3,
+  flavor: 0,
+  body: 'x' as unknown as number,
+  finish: 0,
+  sweetness: 0,
+  clean_cup: 0,
+  complexity: 0,
+  uniformity: 0,
+  cuppers_correction: 0,
+  notes: '',
+};
+
+describe('CuppingPageComponent', () => {
+  let fixture: ComponentFixture<CuppingPageComponent>;
+  let setBrewCupping: jasmine.Spy;
+  let setBeanCupping: jasmine.Spy;
+  let modal: jasmine.SpyObj<ModalController>;
+  let showConfirm: jasmine.Spy;
+  let showInfoToast: jasmine.Spy;
+  let announced: string[];
+  let sheetData: {
+    component: unknown;
+    componentProps: Record<string, unknown>;
+  }[];
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function steppers(): HTMLElement[] {
+    return [...element().querySelectorAll<HTMLElement>('app-stepper')];
+  }
+
+  function buttonsOf(index: number): HTMLButtonElement[] {
+    return [...steppers()[index].querySelectorAll('button')];
+  }
+
+  function fieldOf(index: number): HTMLInputElement {
+    return steppers()[index].querySelector('input');
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function open(target: CuppingTarget): Promise<void> {
+    fixture = TestBed.createComponent(CuppingPageComponent);
+    fixture.componentRef.setInput('target', target);
+    await settle();
+  }
+
+  beforeEach(() => {
+    setBrewCupping = jasmine.createSpy('brew').and.resolveTo(true);
+    setBeanCupping = jasmine.createSpy('bean').and.resolveTo(true);
+    showConfirm = jasmine.createSpy('showConfirm').and.resolveTo('YES');
+    showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    announced = [];
+    sheetData = [];
+    modal = jasmine.createSpyObj<ModalController>('ModalController', [
+      'create',
+      'dismiss',
+    ]);
+    modal.dismiss.and.resolveTo(true);
+    modal.create.and.callFake((options) => {
+      sheetData.push({
+        component: options.component,
+        componentProps: options.componentProps,
+      });
+      return Promise.resolve({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({}),
+      } as never);
+    });
+    TestBed.configureTestingModule({
+      imports: [CuppingPageComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: ModalController, useValue: modal },
+        {
+          provide: UIAlert,
+          useValue: { showConfirm, showMessage: () => Promise.resolve() },
+        },
+        { provide: UIToast, useValue: { showInfoToast } },
+        { provide: AlertController, useValue: {} },
+        {
+          provide: Platform,
+          useValue: {
+            backButton: {
+              subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
+            },
+          },
+        },
+        { provide: IonModalToken, useValue: null },
+        { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
+        {
+          provide: Announcer,
+          useValue: { announce: (message: string) => announced.push(message) },
+        },
+        { provide: BrewCommands, useValue: { setCupping: setBrewCupping } },
+        { provide: BeanCommands, useValue: { setCupping: setBeanCupping } },
+        {
+          provide: BrewListStore,
+          useValue: {
+            rows: signal([
+              {
+                uuid: 'brew',
+                raw: {
+                  cupping: STORED,
+                  cupped_flavor: {
+                    predefined_flavors: { '4': true },
+                    custom_flavors: ['Malz'],
+                  },
+                },
+              },
+            ]),
+          },
+        },
+        {
+          provide: BeanStore,
+          useValue: { byUuid: signal(new Map([['bean', {}]])) },
+        },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      CUPPING_4: 'Limette',
+      A11Y: { STEPPER_UNSET: 'nicht gesetzt' },
+    });
+    translate.use('de');
+  });
+
+  it('shows a stored 0 as not set and a stored value as it is', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: 'Kiambu · V60' });
+    expect(steppers().length).toBe(11);
+    expect(fieldOf(0).value).toBe('');
+    expect(fieldOf(2).value).toBe('7,3');
+    // A text is no value: not set.
+    expect(fieldOf(4).value).toBe('');
+    // The correction is never "not set".
+    expect(fieldOf(10).value).toBe('0,0');
+    expect(element().textContent).toContain('Kiambu · V60');
+    expect(element().querySelector('app-flavor-list').textContent).toContain(
+      'Limette',
+    );
+  });
+
+  it('takes 5 for a feature not set and steps the score', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(0)[0].click();
+    await settle();
+    expect(fieldOf(0).value).toBe('5,0');
+    expect(element().querySelector('.score .number').textContent).toContain(
+      '12,3',
+    );
+    expect(announced.length).toBe(1);
+  });
+
+  it('saves only what was touched and keeps a stored text', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(1)[1].click();
+    await settle();
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    expect(setBrewCupping).toHaveBeenCalledTimes(1);
+    const [uuid, cupping, flavor] = setBrewCupping.calls.mostRecent().args as [
+      string,
+      ICupping,
+      unknown,
+    ];
+    expect(uuid).toBe('brew');
+    expect(cupping.wet_aroma).toBe(5);
+    expect(cupping.body as unknown).toBe('x');
+    expect(cupping.brightness).toBe(7.3);
+    expect(flavor).toEqual({
+      predefined_flavors: { '4': true },
+      custom_flavors: ['Malz'],
+    });
+    expect(showInfoToast).toHaveBeenCalledWith('CUPPING.SAVED');
+    expect(modal.dismiss.calls.mostRecent().args).toEqual([
+      undefined,
+      'saved',
+      CuppingPageComponent.COMPONENT_ID,
+    ]);
+  });
+
+  it('saves a bean through the bean commands', async () => {
+    await open({ kind: 'bean', uuid: 'bean', context: '' });
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    expect(setBeanCupping).toHaveBeenCalledTimes(1);
+    expect(setBrewCupping).not.toHaveBeenCalled();
+  });
+
+  it('stays open when the cupping could not be saved', async () => {
+    setBrewCupping.and.resolveTo(false);
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    expect(modal.dismiss.calls.count()).toBe(0);
+  });
+
+  it('closes without asking when nothing changed', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    await fixture.componentInstance.guard.confirmDismiss();
+    expect(showConfirm).not.toHaveBeenCalled();
+    expect(modal.dismiss.calls.count()).toBe(1);
+  });
+
+  it('takes a value still being typed before it asks to close', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    const field = fieldOf(3);
+    field.focus();
+    const blur = spyOn(field, 'blur').and.callThrough();
+    await fixture.componentInstance.guard.confirmDismiss();
+    expect(blur).toHaveBeenCalled();
+  });
+
+  it('asks before closing after a typed value', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    const field = fieldOf(3);
+    field.value = '8';
+    field.dispatchEvent(new Event('change'));
+    await settle();
+    await fixture.componentInstance.guard.confirmDismiss();
+    expect(showConfirm).toHaveBeenCalledTimes(1);
+    expect(showConfirm.calls.mostRecent().args[0]).toBe(
+      'CUPPING.DISCARD_CONFIRM',
+    );
+  });
+
+  it('goes on to the next value with Enter', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    fieldOf(0).focus();
+    fieldOf(0).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(fieldOf(1));
+    fieldOf(10).focus();
+    fieldOf(10).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    expect(document.activeElement).not.toBe(fieldOf(10));
+  });
+
+  it('opens the aroma sheet, whose choice counts at once', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    element().querySelector<HTMLElement>('.aromas .link').click();
+    await fixture.whenStable();
+    const opened = sheetData.at(-1);
+    expect(opened.component).toBe(CuppingFlavorSheetComponent);
+    const change = opened.componentProps.flavorChange as (
+      flavor: unknown,
+    ) => void;
+    change({ predefined_flavors: {}, custom_flavors: ['Honig'] });
+    await settle();
+    expect(element().querySelector('app-flavor-list').textContent).toContain(
+      'Honig',
+    );
+  });
+
+  it('opens the diagram of the current values', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    element().querySelector<HTMLElement>('.link.chart').click();
+    await fixture.whenStable();
+    const opened = sheetData.at(-1);
+    expect(opened.component).toBe(CuppingViewSheetComponent);
+    expect(opened.componentProps.chartOnly).toBeTrue();
+  });
+
+  it('keeps the note it is given', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    const note = element().querySelector('textarea');
+    note.value = 'Saftig';
+    note.dispatchEvent(new Event('input'));
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
+    expect(cupping.notes).toBe('Saftig');
+  });
+});

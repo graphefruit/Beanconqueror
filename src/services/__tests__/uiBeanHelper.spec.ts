@@ -28,7 +28,7 @@ import { BeanPopoverUnfreezeComponent } from '../../app/beans/bean-popover-unfre
 import { BeansAddComponent } from '../../app/beans/beans-add/beans-add.component';
 import { BeansDetailComponent } from '../../app/beans/beans-detail/beans-detail.component';
 import { BeansEditComponent } from '../../app/beans/beans-edit/beans-edit.component';
-import { BrewCuppingComponent } from '../../app/brew/brew-cupping/brew-cupping.component';
+import { CuppingPageComponent } from '../../app/cupping/cupping-page/cupping-page.component';
 import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
@@ -476,9 +476,15 @@ describe('UIBeanHelper', () => {
         'cupping',
         () => helper.cupBean(bean),
         {
-          component: BrewCuppingComponent,
-          id: BrewCuppingComponent.COMPONENT_ID,
-          componentProps: { bean },
+          component: CuppingPageComponent,
+          id: CuppingPageComponent.COMPONENT_ID,
+          componentProps: {
+            target: {
+              kind: 'bean',
+              uuid: bean.config.uuid,
+              context: jasmine.any(String),
+            },
+          },
         },
       ],
       [

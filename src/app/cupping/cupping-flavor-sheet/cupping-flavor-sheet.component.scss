@@ -1,0 +1,140 @@
+ion-searchbar {
+  padding-inline: var(--bq-gutter);
+}
+
+.title {
+  margin: 0;
+  padding: var(--bq-space-4) var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  color: var(--bq-text-secondary);
+}
+
+// A row: stripe in the colour of the aroma, the box, the name; a group in a
+// light tint of its colour, with the count of ticks and the arrow. A thin
+// ring in the tone of the text keeps a light colour visible on the card.
+.row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 48px;
+  margin-inline: var(--bq-gutter);
+  padding-inline-start: calc(var(--level) * var(--bq-space-4));
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 6px;
+    inset-inline-start: calc(var(--level) * var(--bq-space-4));
+    width: 4px;
+    border-radius: 2px;
+    background: var(--fc);
+    box-shadow: 0 0 0 1px
+      color-mix(in srgb, var(--bq-text-primary) 62%, transparent);
+  }
+
+  &.group {
+    background: color-mix(in srgb, var(--fc) 14%, transparent);
+  }
+}
+
+:host-context(.ion-palette-dark) .row.group {
+  background: color-mix(in srgb, var(--fc) 18%, transparent);
+}
+
+button {
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tick {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--bq-space-3);
+  min-height: 48px;
+  padding: 0 var(--bq-space-2) 0 var(--bq-space-4);
+  text-align: start;
+  font-size: var(--bq-type-body);
+
+  .label {
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+}
+
+.box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--bq-control-border);
+  border-radius: 6px;
+
+  ion-icon {
+    font-size: var(--bq-type-body);
+  }
+}
+
+.row.group .tick .label {
+  font-weight: 600;
+}
+
+.expand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-width: var(--bq-touch-target);
+  padding-inline: var(--bq-space-2);
+  color: var(--bq-text-secondary);
+
+  .count {
+    font-size: var(--bq-type-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &[aria-expanded='true'] ion-icon {
+    transform: rotate(180deg);
+  }
+}
+
+.own {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  padding-inline: var(--bq-gutter);
+
+  input {
+    flex: 1 1 auto;
+    min-height: var(--bq-touch-target);
+    padding-inline: var(--bq-space-3);
+    border: 1px solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-field);
+    background: none;
+    color: var(--bq-text-primary);
+    font: inherit;
+  }
+
+  .add {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    border: 1px solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-pill);
+
+    &[aria-disabled='true'] {
+      opacity: 0.38;
+    }
+  }
+}
+
+.chips {
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-8);
+}

@@ -1,0 +1,91 @@
+<ion-header>
+  <app-header singleLine [title]="'CUPPING_BREW' | translate">
+    <app-header-dismiss-button header-slot="start" (dismissed)="guard.confirmDismiss()" />
+    <ion-button header-slot="end" fill="clear" class="head-save" (click)="save()">{{ 'SAVE' | translate }}</ion-button>
+  </app-header>
+</ion-header>
+<ion-content>
+  <div class="page" [class.tablet]="tablet()" [class.big]="big()">
+    <p class="context">
+      <ion-icon aria-hidden="true" [name]="target().kind === 'bean' ? 'beanconqueror-beans' : 'beanconqueror-brew'" />
+      <span>{{ target().context }}</span>
+    </p>
+
+    <section class="aromas" aria-labelledby="cupping-aromas">
+      <h2 class="bq-section-title" id="cupping-aromas">{{ 'CUPPING_BREW_TAB_AROMA' | translate }}</h2>
+      <div class="bq-card">
+        @if (flavors().length) {
+          <app-flavor-list class="list" [items]="flavors()" />
+        }
+        <button type="button" class="link" aria-haspopup="dialog" (click)="openFlavors()"
+                [attr.aria-label]="flavors().length ? ('CUPPING.ADD_AROMAS_CHOSEN' | translate: { count: flavors().length }) : ('ADD_AROMA_FLAVOR' | translate)">
+          <span class="label" aria-hidden="true">{{ 'ADD_AROMA_FLAVOR' | translate }}</span>
+          @if (flavors().length) {
+            <span class="count" aria-hidden="true">{{ 'CUPPING.CHOSEN' | translate: { count: flavors().length } }}</span>
+          }
+          <ion-icon class="chevron" name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+      </div>
+    </section>
+
+    <section class="sheet" aria-labelledby="cupping-sheet">
+      <h2 class="bq-section-title" id="cupping-sheet">{{ 'CUPPING_BREW_TAB_TASTING' | translate }}</h2>
+      <div class="bq-card">
+        <div class="sum">
+          <p class="score" aria-live="off">
+            <span class="visually-hidden">{{ scoreSaid() }}</span>
+            <span aria-hidden="true">
+              <b class="number" [class.none]="!rated()">{{ rated() ? score() : '–' }}</b>
+              <span class="of">{{ 'CUPPING.OF_MAX' | translate }}</span>
+            </span>
+            <ion-icon class="info" name="information-outline"
+                      [tooltip]="'CUPPING_SCORE_TOOLTIP' | translate"
+                      [tooltipTopic]="'CUPPING_SCORE' | translate" />
+            <span class="part" aria-hidden="true">{{ 'CUPPING.FEATURES_SET' | translate: { count: setCount() } }}</span>
+          </p>
+          @if (!big()) {
+            <app-cupping-net class="net" [values]="netValues()" />
+          }
+        </div>
+        <button type="button" class="link chart" aria-haspopup="dialog" (click)="openChart()">
+          <span class="label">{{ 'BREW_DETAIL_CUPPING_CHART' | translate }}</span>
+          <ion-icon class="chevron" name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+        @for (row of rows; track row.key; let index = $index) {
+          <div class="feature" [class.correction]="row.key === 'cuppers_correction'">
+            <span class="name">
+              <label [attr.for]="'cupping-' + row.key">{{ row.label | translate }}</label>
+              <ion-icon class="info" name="information-outline"
+                        [tooltip]="row.tooltip | translate"
+                        [tooltipTopic]="row.label | translate" />
+            </span>
+            <app-stepper class="outline"
+                         [label]="row.label | translate"
+                         [controlId]="'cupping-' + row.key"
+                         [value]="value(row.key) ?? 0"
+                         [unset]="value(row.key) === null"
+                         [min]="row.min"
+                         [max]="max"
+                         [step]="step"
+                         [start]="row.start"
+                         [fixedDecimals]="true"
+                         [language]="language()"
+                         (valueChange)="setValue(row.key, $event)"
+                         (announce)="said($event)"
+                         (focusin)="selectAll($event)"
+                         (keydown.enter)="next($event, index)" />
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="note" aria-labelledby="cupping-note">
+      <h2 class="bq-section-title" id="cupping-note">{{ 'BREW_DETAIL_CUPPING_NOTE' | translate }}</h2>
+      <div class="bq-card">
+        <textarea rows="3" aria-labelledby="cupping-note" autocapitalize="sentences" spellcheck="true"
+                  [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_NOTES' | translate"
+                  [value]="work().notes" (input)="setNotes($event)"></textarea>
+      </div>
+    </section>
+  </div>
+</ion-content>

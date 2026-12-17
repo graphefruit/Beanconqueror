@@ -23,33 +23,6 @@ export const CUPPING_VALUES: readonly CuppingValue[] = [
   'cuppers_correction',
 ];
 
-/** A cupping where every value is set, also when stored data lacks some. */
-export function completeCupping(
-  cupping: Partial<ICupping> | undefined,
-): ICupping {
-  const complete = { ...cupping, notes: cupping?.notes ?? '' } as ICupping;
-  for (const value of CUPPING_VALUES) {
-    complete[value] = cupping?.[value] ?? 0;
-  }
-  return complete;
-}
-
-/** The sum of all eleven values, to two decimals; 0 when one is no number. */
-export function cuppingScore(cupping: Readonly<ICupping>): number {
-  let score = 0;
-  for (const value of CUPPING_VALUES) {
-    score += cupping[value];
-  }
-  return isNaN(score) ? 0 : +score.toFixed(2);
-}
-
-/** The ten values the radar chart shows, in the order of its axes. */
-export function cuppingChartValues(cupping: Readonly<ICupping>): number[] {
-  return CUPPING_VALUES.filter((value) => value !== 'cuppers_correction').map(
-    (value) => cupping[value],
-  );
-}
-
 /** An aroma of the aroma wheel (`src/data/cupping-flavors`). */
 export interface FlavorEntry {
   readonly value: number;
@@ -255,8 +228,14 @@ export interface FlavorItem {
  * The aromas of a brew or bean: the ticked ones of the wheel in the order
  * they were ticked, then the own ones; empty own aromas are left out.
  */
+/** The aromas of a brew or bean as stored, also read-only. */
+export interface StoredFlavor {
+  readonly predefined_flavors?: Readonly<Record<string, boolean>>;
+  readonly custom_flavors?: readonly unknown[];
+}
+
 export function flavorItems(
-  flavor: Partial<IFlavor> | undefined,
+  flavor: StoredFlavor | undefined,
   colors: ReadonlyMap<string, string>,
   translate: (key: string) => string,
 ): FlavorItem[] {
