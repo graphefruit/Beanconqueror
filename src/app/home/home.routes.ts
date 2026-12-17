@@ -18,6 +18,7 @@ const statisticPage = () =>
 const statisticCustomize = () =>
   import('../statistic/customize/statistic-customize.page');
 const fields = () => import('../fields/fields.routes');
+const cardViews = () => import('../fields/card-views.routes');
 
 /** The former parameter pages and list gears lead to Profile › Fields. */
 const formerFields: Routes = [
@@ -98,6 +99,11 @@ export const routes: Routes = [
   {
     path: 'brews',
     loadComponent: () => import('../brew/brew.page'),
+  },
+  // The views of the brew card, opened from the list of the brews.
+  {
+    path: 'brews/card-views',
+    loadChildren: cardViews,
   },
   {
     path: 'beans',

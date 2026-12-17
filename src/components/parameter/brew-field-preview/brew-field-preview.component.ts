@@ -19,7 +19,11 @@ import {
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { appLanguage, appText } from '../../../services/i18n/app-language';
+import {
+  appLanguage,
+  AppText,
+  appText,
+} from '../../../services/i18n/app-language';
 import {
   BrewOrderField,
   isBrewOrderField,
@@ -225,16 +229,21 @@ export class BrewFieldPreviewComponent {
   }
 
   private example(key: BrewOrderField): string {
-    const example: string | Example | undefined =
-      EXAMPLES[key as keyof typeof EXAMPLES];
-    if (example === undefined) {
-      return '';
-    }
-    if (typeof example === 'string') {
-      return example;
-    }
-    return 'unit' in example
-      ? `${example.value} ${this.t(example.unit)}`
-      : this.t(example.key, { value: example.value });
+    return exampleText(key, this.t);
   }
+}
+
+/** The example value of a field, as the previews show it; '' for none. */
+export function exampleText(key: BrewOrderField, t: AppText): string {
+  const example: string | Example | undefined =
+    EXAMPLES[key as keyof typeof EXAMPLES];
+  if (example === undefined) {
+    return '';
+  }
+  if (typeof example === 'string') {
+    return example;
+  }
+  return 'unit' in example
+    ? `${example.value} ${t(example.unit)}`
+    : t(example.key, { value: example.value });
 }

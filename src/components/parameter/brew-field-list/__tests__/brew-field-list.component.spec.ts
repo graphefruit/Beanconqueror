@@ -182,7 +182,11 @@ describe('BrewFieldListComponent', () => {
     await fixture.whenStable();
 
     expect(preparation.manage_parameters.grind_size).toBeFalse();
-    expect(saveCustomParameters).toHaveBeenCalledOnceWith(preparation);
+    // Only the switch that changed is written.
+    expect(saveCustomParameters).toHaveBeenCalledOnceWith(
+      preparation.config.uuid,
+      { manage_parameters: { grind_size: false } },
+    );
     expect(changes).toBe(1);
     expect(
       fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
@@ -226,32 +230,18 @@ describe('BrewFieldListComponent', () => {
     expect(rows[2].classList).not.toContain('off');
   });
 
-  it('locks the bean age on a full card and says why', async () => {
-    const preparation = method();
-    const card = preparation.visible_list_view_parameters as unknown as Record<
-      string,
-      boolean
-    >;
-    for (const key of Object.keys(card)) {
-      card[key] = [
-        'rating',
-        'grind_weight',
-        'brew_quantity',
-        'brew_time',
-        'grind_size',
-        'coffee_blooming_time',
-      ].includes(key);
-    }
-    const fixture = await render(preparation);
-    const age = (
-      fixture.nativeElement as HTMLElement
-    ).querySelectorAll<HTMLIonToggleElement>('ion-list.all ion-toggle')[2];
+  it('leaves the bean age by brew date to the tab of the card', async () => {
+    const fixture = await render(method());
+    const all = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        'ion-list.all ion-toggle',
+      ),
+    ].map((toggle) => toggle.textContent?.trim());
 
-    expect(fixture.componentInstance.cardCount()).toBe(6);
-    expect(age.disabled).toBeTrue();
-    expect(age.textContent).toContain(
-      'Die Karte ist voll (6 von 6). Erst ein anderes Feld von der Karte nehmen.',
-    );
+    expect(all).toEqual([
+      de.PAGE_SETTINGS_PRESET_LAST_BREW,
+      de.CUSTOM_REPEAT_PARAMETERS_DESCRIPTION,
+    ]);
   });
 
   it('leaves out the switch for all to repeat in the template, which repeats whenever a method has no fields', async () => {
@@ -264,9 +254,7 @@ describe('BrewFieldListComponent', () => {
       ),
     ].map((toggle) => toggle.textContent?.trim());
 
-    expect(all.length).toBe(2);
-    expect(all[0]).toBe(de.PAGE_SETTINGS_PRESET_LAST_BREW);
-    expect(all[1]).toContain(de.BEAN_AGE_BY_BREW_DATE);
+    expect(all).toEqual([de.PAGE_SETTINGS_PRESET_LAST_BREW]);
     expect(
       fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
         ?.repeat,

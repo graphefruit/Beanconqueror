@@ -28,7 +28,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { BrewFieldsEditorComponent } from '../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
+import {
+  BrewFieldsEditorComponent,
+  FieldsTab,
+} from '../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
 import {
   METHOD_FIELDS_DIALOG,
   MethodFieldsDialog,
@@ -40,7 +43,10 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import {
+  CustomParametersPatch,
+  PreparationCommands,
+} from '../../../stores/preparations/preparation-commands';
 import {
   OwnFields,
   ownFieldsOf,
@@ -108,6 +114,8 @@ export class PreparationCustomParametersComponent
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** A method being added: changed in place, stored by its form on "Save". */
   public readonly adding = input<Preparation>();
+  /** The tab shown first, "Card" from the page of the views. */
+  public readonly tab = input<FieldsTab>('form');
   /**
    * A copy of the dialog's own, which the list changes and stores field by
    * field; it needs the model for its labels.
@@ -115,6 +123,10 @@ export class PreparationCustomParametersComponent
   public data: Preparation = new Preparation();
   /** The method follows the template, whose fields the list shows. */
   protected readonly following = signal(false);
+  /** The name of the method; one being added may have none yet. */
+  protected readonly title = computed(
+    () => this.adding()?.name ?? this.preparation().name,
+  );
   /** The name the sentence "As the template" gives, while it is so. */
   protected readonly follows = computed(() =>
     this.following() ? this.data.name : undefined,
@@ -167,7 +179,7 @@ export class PreparationCustomParametersComponent
       ))
     ) {
       Object.assign(this.data, before);
-      await this.store();
+      await this.store(before);
       this.follow();
       this.focusTemplateSentence();
       this.uiToast.announceUndone();
@@ -178,7 +190,7 @@ export class PreparationCustomParametersComponent
   protected async backToTemplate(): Promise<void> {
     const own = ownFieldsOf(this.data);
     this.data.use_custom_parameters = false;
-    if (!(await this.store())) {
+    if (!(await this.store({ use_custom_parameters: false }))) {
       this.data.use_custom_parameters = true;
       return;
     }
@@ -194,7 +206,7 @@ export class PreparationCustomParametersComponent
       Object.assign(this.data, own);
       this.following.set(false);
       this.version.update((version) => version + 1);
-      await this.store();
+      await this.store({ use_custom_parameters: true });
       this.uiToast.announceUndone();
       focusAfterRender(
         this.injector,
@@ -237,12 +249,16 @@ export class PreparationCustomParametersComponent
     );
   }
 
-  private store(): Promise<boolean> {
+  /** Stores what changed; nothing while the method is being added. */
+  private store(patch: CustomParametersPatch): Promise<boolean> {
     if (this.adding()) {
       return Promise.resolve(true);
     }
     return storedOrReported(this.uiAlert, () =>
-      this.preparationCommands.saveCustomParameters(this.data),
+      this.preparationCommands.saveCustomParameters(
+        this.data.config.uuid,
+        patch,
+      ),
     );
   }
 }

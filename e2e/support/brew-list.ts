@@ -357,7 +357,18 @@ export async function openCardSheet(card: Locator): Promise<void> {
   if (!(await more.isVisible())) {
     await brewCardHead(card).click();
   }
-  await more.click();
+  // The graph of an opened card draws late and pushes "…" down while it is
+  // scrolled to; on a slow runner the click can land beside it. Click again
+  // until the sheet is there.
+  const sheet = card.page().getByRole('menuitem').first();
+  // A sheet opened before is closed first.
+  await expect(sheet).toBeHidden();
+  await expect(async () => {
+    if (!(await sheet.isVisible())) {
+      await more.click();
+    }
+    await expect(sheet).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Opens the menu of a brew card. */
@@ -463,7 +474,11 @@ export function brewCardLabels(
   extra = false,
 ): Promise<string[]> {
   return card
-    .locator(extra ? '[bqExtra] .cell .label' : '[bqValues] .cell .label')
+    .locator(
+      extra
+        ? '[bqExtra] .bq-card-value-label'
+        : '[bqValues] .bq-card-value-label',
+    )
     .evaluateAll((labels) =>
       labels.map((label) => (label.textContent ?? '').trim()),
     );

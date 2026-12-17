@@ -12,8 +12,11 @@ import {
   BrewCardField,
   brewCardLabel,
   brewCardNoteShown,
+  brewCardParamLabel,
   brewCardParams,
   brewCardPatch,
+  brewCardPreviewBrew,
+  brewCardSections,
   BrewCardSets,
   brewCardSource,
   brewLevelFields,
@@ -654,6 +657,94 @@ describe('brew-card-rules', () => {
           moveCardValue(source, 'brew_time', -1),
         ).card_view?.order?.slice(0, 4),
       ).toEqual(['rating', 'grind_weight', 'brew_time', 'brew_quantity']);
+    });
+  });
+
+  describe('editor of the views', () => {
+    const keysOf = (sections: ReturnType<typeof brewCardSections>) =>
+      sections.flatMap((section) => section.rows.map((row) => row.key));
+
+    it('lists every value a user chooses, without the water of an espresso', () => {
+      const sets: BrewCardSets = {
+        ...form,
+        visible_list_view_parameters: { rating: true, grind_weight: true },
+      };
+      const filter = keysOf(brewCardSections(sets, false));
+      expect(filter).toContain('brew_quantity');
+      expect(filter).toContain('bean_age_by_brew_date');
+      expect(keysOf(brewCardSections(sets, true))).not.toContain(
+        'brew_quantity',
+      );
+      expect(
+        brewCardSections(sets, false)[0].rows.map((row) => row.key),
+      ).toEqual(['rating']);
+    });
+
+    it('lists the temperature time only while the form records it', () => {
+      const sets = (on: boolean): BrewCardSets => ({
+        manage_parameters: { brew_temperature_time: on },
+        visible_list_view_parameters: {},
+      });
+      expect(keysOf(brewCardSections(sets(false), false))).not.toContain(
+        'brew_temperature_time',
+      );
+      expect(keysOf(brewCardSections(sets(true), false))).toContain(
+        'brew_temperature_time',
+      );
+    });
+
+    it('names a value by its switch, the quantities of an espresso swapped', () => {
+      expect(brewCardParamLabel('grind_weight', false)).toBe(
+        'BREW_CARD_GRIND_WEIGHT',
+      );
+      expect(brewCardParamLabel('brew_beverage_quantity', true)).toBe(
+        brewCardLabel('quantity', true),
+      );
+      expect(brewCardParamLabel('brew_quantity', true)).toBe(
+        brewCardLabel('other_quantity', true),
+      );
+      expect(brewCardParamLabel('note', false)).toBe('note');
+    });
+  });
+
+  describe('brew of the preview', () => {
+    const brew = (at: number) => ({ config: { unix_timestamp: at } });
+    const used = (at: number) =>
+      ({
+        brews: 1,
+        grindWeight: 0,
+        quantity: 0,
+        beans: new Set(),
+        lastBrew: brew(at),
+      }) as const;
+    const usage = new Map([
+      ['v60', used(10)],
+      ['chemex', used(30)],
+      ['kalita', used(20)],
+      ['espresso', used(40)],
+    ]);
+    const method = (
+      uuid: string,
+      use_custom_parameters: boolean,
+      finished = false,
+    ) => ({ config: { uuid }, use_custom_parameters, finished });
+    const methods = [
+      method('v60', false),
+      method('chemex', false, true),
+      method('kalita', false),
+      method('espresso', true),
+    ];
+
+    it('takes the last brew of the method', () => {
+      expect(brewCardPreviewBrew('v60', methods, usage)).toEqual(brew(10));
+      expect(brewCardPreviewBrew('none', methods, usage)).toBeUndefined();
+    });
+
+    it('takes for the template the last brew of the current methods that follow it', () => {
+      expect(brewCardPreviewBrew(undefined, methods, usage)).toEqual(brew(20));
+      expect(
+        brewCardPreviewBrew(undefined, [method('espresso', true)], usage),
+      ).toBeUndefined();
     });
   });
 

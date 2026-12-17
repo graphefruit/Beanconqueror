@@ -65,6 +65,9 @@ const SCREENS: {
       '/home/profile/fields/template',
       '/home/profile/fields/beans/form',
       '/home/profile/fields/beans/card',
+      // The views of the brew card and the template at its tab "Card".
+      '/home/brews/card-views',
+      '/home/brews/card-views/template',
     ],
   },
   {
@@ -315,6 +318,19 @@ for (const language of ['en', 'de'] as const) {
             page,
             t('LIST_FILTER_SAY', { order: t('BREW_LIST_ORDER_NEWEST') }),
           ),
+      },
+      {
+        name: 'fields of a method at its card',
+        route: '/home/brews/card-views',
+        open: async (page, t) => {
+          // The first row is the template, the methods follow.
+          await visible(page.getByRole('listitem').getByRole('button'))
+            .nth(1)
+            .click();
+          await expect(
+            page.getByRole('tab', { name: t('FIELDS_TAB_CARD'), exact: true }),
+          ).toHaveAttribute('aria-selected', 'true');
+        },
       },
       {
         name: 'add preparation',

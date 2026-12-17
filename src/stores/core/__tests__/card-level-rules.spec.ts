@@ -2,10 +2,13 @@ import { ICardView } from '../../../interfaces/parameter/iCardView';
 import {
   cardGroups,
   cardLevelAllowed,
+  cardLevelBelow,
   cardLevelDown,
   cardLevelHint,
   cardLevelKeys,
+  cardLevelLowered,
   cardLevelOf,
+  cardLevelsBack,
   cardLevelSections,
   CardLevelSource,
   cardOrder,
@@ -339,12 +342,75 @@ describe('card level rules', () => {
       });
     });
 
+    it('moves a value several places within its group, the others closing up', () => {
+      const card = source(['b', 'c', 'e', 'g']);
+      // b, c, e, g are standard (a compact), the others detailed between them.
+      expect(moveCardValue(card, 'b', 2)?.view.order).toEqual([
+        'a',
+        'c',
+        'e',
+        'd',
+        'b',
+        'f',
+        'g',
+        'h',
+        'i',
+        'j',
+      ]);
+      expect(moveCardValue(card, 'g', -3)?.view.order?.slice(0, 5)).toEqual([
+        'a',
+        'g',
+        'b',
+        'd',
+        'c',
+      ]);
+      expect(moveCardValue(card, 'b', 4)).toBeUndefined();
+      expect(moveCardValue(card, 'b', 0)).toBeUndefined();
+    });
+
+    it('takes back the values that moved down to their groups of before', () => {
+      const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      expect(cardLevelLowered(before, 'compact')).toEqual(['a', 'b']);
+      const after = source(['a', 'b', 'c'], { compact: [] });
+      expect(cardLevelsBack(after, before, ['a', 'b'])).toEqual({
+        standard: {},
+        view: { compact: ['a', 'b'] },
+      });
+      expect(cardLevelsBack(before, before, ['a', 'b'])).toBeUndefined();
+    });
+
+    it('takes a value back only as far as a view has room now', () => {
+      const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      // Compact went down; then c went into compact.
+      const meanwhile = source(['a', 'b', 'c'], { compact: ['c'] });
+      expect(cardLevelsBack(meanwhile, before, ['a', 'b'])).toEqual({
+        standard: {},
+        view: { compact: ['a', 'c'] },
+      });
+    });
+
+    it('leaves a value changed meanwhile where it is now', () => {
+      const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      // Compact went down; then c was taken off the card.
+      const meanwhile = source(['a', 'b'], { compact: [], detailed: [] });
+      expect(cardLevelsBack(meanwhile, before, ['a', 'b'])).toEqual({
+        standard: {},
+        view: { compact: ['a', 'b'] },
+      });
+    });
+
     it('does not move a value at the end of its group or with a fixed place', () => {
       const card = source(['b', 'e'], undefined, { placed: ['a'] });
       expect(moveCardValue(card, 'b', -1)).toBeUndefined();
       expect(moveCardValue(card, 'e', 1)).toBeUndefined();
       expect(moveCardValue(card, 'a', 1)).toBeUndefined();
     });
+  });
+
+  it('names the group one level below each view', () => {
+    expect(cardLevelBelow('compact')).toBe('standard');
+    expect(cardLevelBelow('standard')).toBe('detailed');
+    expect(cardLevelBelow('detailed')).toBe('none');
   });
 
   it('reads the chosen view, standard without a valid one', () => {

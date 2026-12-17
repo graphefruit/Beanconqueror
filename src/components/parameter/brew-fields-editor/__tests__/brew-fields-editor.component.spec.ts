@@ -11,13 +11,20 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { BrewMenu } from '../../../../app/brew/brew-menu';
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { BrewCardLevelsComponent } from '../../brew-card-levels/brew-card-levels.component';
+import { BrewCardPreviewComponent } from '../../brew-card-preview/brew-card-preview.component';
 import { BrewFieldListComponent } from '../../brew-field-list/brew-field-list.component';
 import { BrewFieldPreviewComponent } from '../../brew-field-preview/brew-field-preview.component';
 import { CustomParameters } from '../../custom-parameter-editor';
@@ -49,6 +56,17 @@ describe('BrewFieldsEditorComponent', () => {
         { provide: UIAlert, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
+          provide: BrewUsageStore,
+          useValue: { byPreparation: signal(new Map()) },
+        },
+        { provide: PreparationStore, useValue: { entries: signal([]) } },
+        { provide: BrewMenu, useValue: {} },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
+        { provide: Announcer, useValue: { announce: () => undefined } },
+        {
           provide: TabletLayoutService,
           useValue: { split, tablet: signal(false) },
         },
@@ -76,7 +94,17 @@ describe('BrewFieldsEditorComponent', () => {
       [...element.querySelectorAll('ion-segment-button')].map((tab) =>
         tab.textContent?.trim(),
       ),
-    ).toEqual([de.PREPARATION_FORM_FIELDS, de.PREPARATION_FIELDS_PREVIEW]);
+    ).toEqual([
+      de.FIELDS_TAB_FORM,
+      de.FIELDS_TAB_CARD,
+      de.PREPARATION_FORM_FIELDS,
+      de.PREPARATION_FIELDS_PREVIEW,
+    ]);
+    expect(
+      element
+        .querySelector('.page-tabs ion-segment')
+        ?.getAttribute('aria-label'),
+    ).toBe(de.FIELDS_TABS);
     expect(shown(fixture, BrewFieldListComponent)).not.toBeNull();
     expect(shown(fixture, BrewFieldPreviewComponent)).toBeNull();
     expect(element.querySelector('[appTabPanel] .added')).not.toBeNull();
@@ -106,14 +134,53 @@ describe('BrewFieldsEditorComponent', () => {
     await fixture.whenStable();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('ion-segment'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.segment ion-segment',
+      ),
     ).toBeNull();
     expect(shown(fixture, BrewFieldListComponent)).not.toBeNull();
     expect(shown(fixture, BrewFieldPreviewComponent)).not.toBeNull();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector(
-        '.side-by-side .added',
+        '[appTabPanel] > .added',
       ),
     ).not.toBeNull();
+  });
+
+  it('shows the values of the card and the card in the tab "Card", each with "Fields · Preview"', async () => {
+    const fixture = await render();
+    const editor = shown(fixture, BrewFieldsEditorComponent)
+      .componentInstance as unknown as {
+      choosePage(page: string): void;
+      segment: WritableSignal<string>;
+    };
+    editor.segment.set('preview');
+    editor.choosePage('card');
+    await fixture.whenStable();
+
+    // Another tab starts with its fields.
+    expect(shown(fixture, BrewCardLevelsComponent)).not.toBeNull();
+    expect(shown(fixture, BrewFieldListComponent)).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[appTabPanel] .added',
+      ),
+    ).not.toBeNull();
+
+    editor.segment.set('preview');
+    await fixture.whenStable();
+    expect(shown(fixture, BrewCardPreviewComponent)).not.toBeNull();
+    expect(shown(fixture, BrewFieldPreviewComponent)).toBeNull();
+  });
+
+  it('opens at the tab its host asks for and shows both columns of the card on a wide tablet', async () => {
+    split.set(true);
+    const fixture = TestBed.createComponent(BrewFieldsEditorComponent);
+    fixture.componentRef.setInput('data', new Preparation());
+    fixture.componentRef.setInput('tab', 'card');
+    await fixture.whenStable();
+
+    expect(shown(fixture, BrewCardLevelsComponent)).not.toBeNull();
+    expect(shown(fixture, BrewCardPreviewComponent)).not.toBeNull();
   });
 });

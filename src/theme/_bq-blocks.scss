@@ -225,6 +225,14 @@ $bq-page: ':where(.bq-page):is(html *)';
       text-align: center;
       white-space: nowrap;
     }
+
+    // What the title stands for ("Own fields"): quiet below it.
+    ion-title .subtitle {
+      font-size: var(--bq-type-head-subtitle);
+      font-weight: 400;
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
   }
 
   // The title of a form grows with the text and wraps instead of ending in
@@ -346,6 +354,52 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   .bq-rows-head-title {
     font-weight: 600;
+  }
+
+  // ── The values of a list card (brew card, its preview) ────────────────────
+  // Three columns, two on a narrow card or with large text (V5 T1, 3.2): the
+  // name above, the value below, one edge. The card is the container.
+  .bq-card-values {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--bq-space-3) var(--bq-space-4);
+  }
+
+  @container (max-width: 20em) {
+    .bq-card-values {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  // A card of example values in a preview: no entry, so its edge is dashed.
+  .bq-sample-card {
+    outline: 1px dashed var(--bq-border-strong);
+    outline-offset: -1px;
+    border-radius: var(--bq-radius-card);
+  }
+
+  .bq-card-value {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .bq-card-value-label {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .bq-card-value-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--bq-space-2);
+    font-size: var(--bq-type-body);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    overflow-wrap: anywhere;
   }
 
   // ── Section title above a card of rows ────────────────────────────────────

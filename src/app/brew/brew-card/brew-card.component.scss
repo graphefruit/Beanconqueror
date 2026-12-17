@@ -7,44 +7,6 @@
   box-shadow: var(--bq-shadow-card-open);
 }
 
-// The values in three columns, two on a narrow card or with large text
-// (V5 T1, 3.2): the name above, the value below, one edge.
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--bq-space-3) var(--bq-space-4);
-}
-
-@container (max-width: 20em) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.cell {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.label {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--bq-space-2);
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  overflow-wrap: anywhere;
-}
-
 // The heart takes a tap of its own (44 × 44) above the button of the card,
 // in the rating cell, below the head and away from its arrow (Jan 11.12.).
 .heart {

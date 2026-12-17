@@ -1,0 +1,60 @@
+// The segment as wide as the cards below it; list and preview side by side
+// on a wide tablet, each column of a readable width in its middle.
+:host {
+  display: block;
+  container: fields-split / inline-size;
+}
+
+.segment {
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+}
+
+ion-segment {
+  padding-inline: 0;
+}
+
+ion-segment-button {
+  min-height: var(--bq-touch-target);
+}
+
+// At large text "Vorschau" breaks with a hyphen ("Vor-schau"), never inside
+// a word without one, and is not cut off with "…".
+ion-segment-button ion-label {
+  white-space: normal;
+  text-overflow: clip;
+  hyphens: auto;
+  overflow-wrap: normal;
+}
+
+// Below the list while the columns would be too narrow for the text: at
+// large text sizes the width a column needs grows with the root font size.
+.side-by-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+// Side by side only where the app splits list and detail (TabletLayoutService:
+// a tablet, window from 900px), as the rail in home.page.scss. 32rem: the
+// narrowest split window gives about 855px, so 100 % (512px) and 150 % (768px)
+// always fit; a usual landscape tablet (855–975px) stacks from about 170–190 %,
+// so at 200 % on all of them.
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) {
+    @container fields-split (min-width: 32rem) {
+      .side-by-side {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+
+      .preview {
+        border-inline-start: 1px solid var(--bq-border-card);
+      }
+    }
+  }
+}
+
+.pane-inner {
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+}

@@ -23,7 +23,6 @@ import {
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
-import { brewQuantityTypeName } from '../../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
@@ -34,29 +33,17 @@ import {
   brewLevelFields,
 } from '../../../stores/brews/brew-card-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
-import { numberText } from '../../../stores/core/number-text';
-import { shownBurrName } from '../../../stores/mills/burr-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
-import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewMenu } from '../brew-menu';
+import { brewCardText, brewCardWords } from './brew-card-texts';
 
 /** A value of the card in words. */
 interface CardValue {
   readonly field: BrewCardField;
   readonly label: string;
   readonly text: string;
-}
-
-/** `text()` for a value above 0, else ''. */
-function positive(value: number, text: () => string): string {
-  return value > 0 ? text() : '';
-}
-
-/** The text without its spaces at the ends; '' for none. */
-function filled(value: string | undefined): string {
-  return (value ?? '').trim();
 }
 
 /** Height of the graph of an open card, without its box (V5 T1). */
@@ -105,19 +92,21 @@ const GRAPH_HEIGHT = 120;
         [image]="picture().image"
         [photo]="photo()"
       />
-      <div bqValues class="grid">
+      <div bqValues class="bq-card-values">
         @if (!hasRating()) {
-          <div class="cell">
-            <span class="label" aria-hidden="true"></span>
-            <span class="value">
+          <div class="bq-card-value">
+            <span class="bq-card-value-label" aria-hidden="true"></span>
+            <span class="bq-card-value-text">
               <ng-container [ngTemplateOutlet]="marks" />
             </span>
           </div>
         }
         @for (value of short(); track value.field) {
-          <div class="cell">
-            <span class="label" aria-hidden="true">{{ value.label }}</span>
-            <span class="value">
+          <div class="bq-card-value">
+            <span class="bq-card-value-label" aria-hidden="true">{{
+              value.label
+            }}</span>
+            <span class="bq-card-value-text">
               <span aria-hidden="true">{{ value.text }}</span>
               @if (value.field === 'rating') {
                 <ng-container [ngTemplateOutlet]="marks" />
@@ -128,11 +117,11 @@ const GRAPH_HEIGHT = 120;
       </div>
       <!-- One element per block: only so does it reach its slot, 16 apart. -->
       @if (expanded() && extra().length > 0) {
-        <div bqExtra class="grid" aria-hidden="true">
+        <div bqExtra class="bq-card-values" aria-hidden="true">
           @for (value of extra(); track value.field) {
-            <div class="cell">
-              <span class="label">{{ value.label }}</span>
-              <span class="value">{{ value.text }}</span>
+            <div class="bq-card-value">
+              <span class="bq-card-value-label">{{ value.label }}</span>
+              <span class="bq-card-value-text">{{ value.text }}</span>
             </div>
           }
         </div>
@@ -335,112 +324,13 @@ export class BrewCardComponent {
     }));
   }
 
-  private number(value: number, max = 2): string {
-    return numberText(value, this.language(), { max });
-  }
-
-  /** "250 g", "36 ml"; '' for none. */
-  private amount([value, type]: readonly [number, string]): string {
-    const unit = brewQuantityTypeName(type) === 'ml' ? 'ml' : 'g';
-    return value > 0 ? `${this.number(value)} ${unit}` : '';
-  }
+  /** How the card writes numbers and ratings, in the app language. */
+  private readonly words = computed(() =>
+    brewCardWords(this.language(), this.ratingScale(), this.ratingSteps()),
+  );
 
   /** A value in words; '' where the brew has none. */
   private textOf(brew: Brew, field: BrewCardField): string {
-    return this.formats[field](brew);
-  }
-
-  /** The brew quantity, of an espresso the beverage; and the other one. */
-  private quantities(
-    brew: Brew,
-  ): Record<'quantity' | 'other', readonly [number, string]> {
-    const water = [brew.brew_quantity, brew.brew_quantity_type] as const;
-    const beverage = [
-      brew.brew_beverage_quantity,
-      brew.brew_beverage_quantity_type,
-    ] as const;
-    return this.espresso()
-      ? { quantity: beverage, other: water }
-      : { quantity: water, other: beverage };
-  }
-
-  private readonly formats: Readonly<
-    Record<BrewCardField, (brew: Brew) => string>
-  > = {
-    rating: (brew) => positive(brew.rating, () => this.ratingText(brew.rating)),
-    grind_weight: (brew) =>
-      positive(brew.grind_weight, () => this.grams(brew.grind_weight)),
-    quantity: (brew) => this.amount(this.quantities(brew).quantity),
-    ratio: (brew) =>
-      brew.grind_weight > 0 && this.quantities(brew).quantity[0] > 0
-        ? brew.getBrewRatio()
-        : '',
-    brew_time: (brew) =>
-      positive(brew.brew_time, () => brew.getFormattedTotalCoffeeBrewTime()),
-    grind_size: (brew) => this.grindText(brew),
-    brew_temperature: (brew) =>
-      positive(brew.brew_temperature, () => this.number(brew.brew_temperature)),
-    tds: (brew) => positive(brew.tds, () => `${this.number(brew.tds)} %`),
-    ey: (brew) => {
-      const ey =
-        brew.tds > 0 && brew.brew_beverage_quantity > 0
-          ? Number(brew.getExtractionYield())
-          : NaN;
-      // Without a dose the yield is no number.
-      return Number.isFinite(ey) ? `${this.number(ey)} %` : '';
-    },
-    mill: (brew) => (filled(brew.mill) ? filled(brew.getMill()?.name) : ''),
-    coffee_first_drip_time: (brew) =>
-      positive(brew.coffee_first_drip_time, () =>
-        brew.getFormattedTotalCoffeeFirstDripTime(),
-      ),
-    coffee_blooming_time: (brew) =>
-      positive(brew.coffee_blooming_time, () =>
-        brew.getFormattedTotalCoffeeBloomingTime(),
-      ),
-    other_quantity: (brew) => this.amount(this.quantities(brew).other),
-    bean_weight_in: (brew) =>
-      positive(brew.bean_weight_in, () => this.grams(brew.bean_weight_in)),
-    mill_timer: (brew) =>
-      positive(brew.mill_timer, () => brew.getFormattedTotalMillTimerTime()),
-    water: (brew) => (filled(brew.water) ? filled(brew.getWater()?.name) : ''),
-    pressure_profile: (brew) => filled(brew.pressure_profile),
-    vessel: (brew) => filled(brew.getVessel()?.name),
-    coffee_type: (brew) => filled(brew.coffee_type),
-    coffee_concentration: (brew) => filled(brew.coffee_concentration),
-    method_of_preparation_tool: (brew) =>
-      brew.method_of_preparation_tools
-        .map((uuid) => brew.getPreparationToolName(uuid))
-        .filter((tool) => !!tool)
-        .join(', '),
-    bean_age_by_brew_date: (brew) =>
-      brew.getBean()?.roastingDate ? String(brew.getCalculatedBeanAge()) : '',
-    brew_temperature_time: (brew) =>
-      positive(brew.brew_temperature_time, () =>
-        brew.getFormattedTotalCoffeeTemperatureTime(),
-      ),
-  };
-
-  private grams(value: number): string {
-    return `${this.number(value)} g`;
-  }
-
-  /** "★ 4,5" on a scale of five stars, else "8/10". */
-  private ratingText(rating: number): string {
-    const value = this.number(rating);
-    return ratingAsStars(this.ratingScale(), this.ratingSteps())
-      ? `★ ${value}`
-      : `${value}/${this.number(this.ratingScale(), 0)}`;
-  }
-
-  /** "24 · Comandante red clix @ 800", as the card showed it. */
-  private grindText(brew: Brew): string {
-    const size = (brew.grind_size ?? '').trim();
-    const burr = size ? shownBurrName(brew.getMill(), brew) : '';
-    const speed =
-      brew.mill_speed > 0 ? `@ ${this.number(brew.mill_speed)}` : '';
-    return [size, burr ? `· ${burr}` : '', speed]
-      .filter((part) => !!part)
-      .join(' ');
+    return brewCardText(brew, field, this.espresso(), this.words());
   }
 }

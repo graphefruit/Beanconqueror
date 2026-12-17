@@ -7,6 +7,8 @@ import {
   CardLevel,
   CardLevelChange,
   cardLevelKeys,
+  CardLevelSection,
+  cardLevelSections,
   CardLevelSource,
   cardOrder,
   changedPart,
@@ -15,9 +17,11 @@ import { DeepReadonly } from '../core/read-only';
 import { BrewOrderField } from './brew-field-order-rules';
 import {
   brewFieldInForm,
+  brewFieldListed,
   BrewFieldSets,
   switchedOn,
 } from './brew-field-summary-rules';
+import { EquipmentUsage, lastUseOf } from './brew-usage-rules';
 
 /**
  * The values of a brew card (V5 T1), as pure functions: the values the user
@@ -238,6 +242,27 @@ export function brewCardSource(
 }
 
 /**
+ * The groups of the editor of the views with the values a user chooses
+ * for the card: an espresso has no water amount of its own, and the
+ * temperature time only stays while the form records it.
+ */
+export function brewCardSections(
+  sets: BrewCardSets,
+  espresso: boolean,
+): CardLevelSection<CardParam>[] {
+  const listed = new Set(
+    brewCardParams(espresso).filter(
+      (param) =>
+        param !== 'brew_temperature_time' || brewFieldListed(sets, param),
+    ),
+  );
+  return cardLevelSections(brewCardSource(sets, espresso)).map((section) => ({
+    ...section,
+    rows: section.rows.filter((row) => listed.has(row.key)),
+  }));
+}
+
+/**
  * The values in the order of the card. Ratio and yield follow the last of
  * the values they come from.
  */
@@ -412,6 +437,51 @@ export function brewCardLabel(field: BrewCardField, espresso: boolean): string {
     return BREW_CARD_LABELS.quantity;
   }
   return BREW_CARD_LABELS[field];
+}
+
+/** A method as the preview of the card chooses its brew from it. */
+export interface PreviewMethod {
+  readonly config: { readonly uuid: string };
+  readonly use_custom_parameters: boolean;
+  readonly finished?: boolean;
+}
+
+/**
+ * The stored brew the preview of the card shows: the last of `method`, of
+ * the template (no method) the last of the current methods that follow it.
+ * Undefined without one.
+ */
+export function brewCardPreviewBrew(
+  method: string | undefined,
+  methods: readonly PreviewMethod[],
+  usage: ReadonlyMap<string, EquipmentUsage>,
+): Record<string, unknown> | undefined {
+  const uuids =
+    method !== undefined
+      ? [method]
+      : methods
+          .filter((one) => !one.use_custom_parameters && !one.finished)
+          .map((one) => one.config.uuid);
+  let latest: EquipmentUsage | undefined;
+  for (const uuid of uuids) {
+    const used = usage.get(uuid);
+    if (
+      used &&
+      (!latest || (lastUseOf(used) ?? 0) > (lastUseOf(latest) ?? 0))
+    ) {
+      latest = used;
+    }
+  }
+  return latest?.lastBrew;
+}
+
+/** The name of the value a card switch shows, as the card names it. */
+export function brewCardParamLabel(
+  param: CardParam,
+  espresso: boolean,
+): string {
+  const field = fieldOf(param, espresso);
+  return field ? brewCardLabel(field, espresso) : param;
 }
 
 /**

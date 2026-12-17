@@ -25,14 +25,9 @@ import {
   withUnlistedInPlace,
 } from '../../../stores/brews/brew-field-order-rules';
 import {
-  brewFieldCardCount,
   BrewFieldRow,
   brewFieldRows,
 } from '../../../stores/brews/brew-field-rows-rules';
-import {
-  CARD_FIELD_MAX,
-  cardSwitch,
-} from '../../../stores/core/card-field-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import {
   ToggleListComponent,
@@ -59,8 +54,6 @@ export interface ShownBrewField extends BrewFieldRow {
 /** What the sheet of a field reads and changes through the list. */
 export interface BrewFieldSheetHost {
   rows(): readonly ShownBrewField[];
-  /** How many values the user chose for the card. */
-  cardCount(): number;
   toggle(
     key: string,
     section: BrewParameterSection,
@@ -131,12 +124,6 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       return row ? [row] : [];
     });
   });
-  protected readonly cardMax = CARD_FIELD_MAX;
-  public readonly cardCount = computed(() => {
-    this.changes();
-    this.version();
-    return brewFieldCardCount(this.data(), this.espresso());
-  });
   /** The rows as the one list shows them. */
   protected readonly listRows = computed(() =>
     this.rows().map((row): ToggleListRow => ({
@@ -163,14 +150,10 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     this.changes();
     this.version();
     const data = this.data();
+    // The bean age by brew date is a value of the card only: tab "Card".
     return {
       preset: data.manage_parameters.set_last_coffee_brew,
       repeat: data.repeat_coffee_parameters.repeat_coffee_active,
-      // The bean age is a value of the card like the fields.
-      beanAge: cardSwitch(
-        data.visible_list_view_parameters.bean_age_by_brew_date,
-        this.cardCount(),
-      ),
     };
   });
 

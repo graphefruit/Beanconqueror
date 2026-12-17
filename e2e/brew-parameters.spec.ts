@@ -276,8 +276,9 @@ test('custom parameters of a method replace the global ones for that method only
   // The switches for all fields keep the end of their row, as every other
   // switch row: the rule of the field rows had moved them into the middle
   // and pushed the one of two lines over the edge.
+  // The bean age by brew date is a value of the tab "Card" only.
   const all = page.getByRole('group', { name: 'For all fields' });
-  await expect(all.getByRole('switch')).toHaveCount(3);
+  await expect(all.getByRole('switch')).toHaveCount(2);
   const listBox = await all.boundingBox();
   const listEnd = listBox!.x + listBox!.width;
   // eslint-disable-next-line playwright/no-raw-locators -- the track of a switch has no role
@@ -311,9 +312,7 @@ test('custom parameters of a method replace the global ones for that method only
 });
 
 // Profile › Fields: the template is changed in the same editor as a method.
-test('the template has the editor of a method and lets at most six values on the card', async ({
-  page,
-}) => {
+test('the template has the editor of a method', async ({ page }) => {
   await showScreen(page, '/home/profile/fields');
   await page.getByRole('button', { name: /^Template/ }).click();
   await expect(page).toHaveURL(/\/home\/profile\/fields\/template$/);
@@ -322,17 +321,10 @@ test('the template has the editor of a method and lets at most six values on the
       page.getByRole('tab', { name: tab, exact: true }),
     ).toBeVisible();
   }
-  // The template repeats with its fields: no switch for all to repeat.
+  // The template repeats with its fields: no switch for all to repeat; the
+  // bean age by brew date is a value of the tab "Card" only.
   const all = page.getByRole('group', { name: 'For all fields' });
-  await expect(all.getByRole('switch')).toHaveCount(2);
-
-  // The defaults have more than six values on the card: a value on the card
-  // can go off, one off the card is locked with the reason.
-  await page.getByRole('button', { name: /^Bloom Time/ }).click();
-  const card = page.getByRole('switch', { name: /^Show on the card/ });
-  await expect(card).toBeDisabled();
-  await expect(card).toContainText('The card is full');
-  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(all.getByRole('switch')).toHaveCount(1);
 
   // A field out of the form stays at its place, its name grey.
   const temperature = page.getByRole('switch', {
@@ -343,14 +335,16 @@ test('the template has the editor of a method and lets at most six values on the
   await expect(
     page.getByRole('listitem').filter({ has: temperature }),
   ).toHaveClass(/\boff\b/);
-  // Out of the form it is not on the card; its sheet offers only to switch
-  // it on, and its card comes back with it.
+  // Out of the form its sheet offers only to switch it on; the card is
+  // chosen in the tab "Card", not here.
   await openFieldSheet(page, 'Brew Temperature');
   const inForm = page.getByRole('switch', { name: /^In the form/ });
   await expect(inForm).not.toBeChecked();
-  await expect(card).toHaveCount(0);
   await inForm.click();
-  await expect(card).toBeChecked();
+  await expect(inForm).toBeChecked();
+  await expect(
+    page.getByRole('switch', { name: /^Show on the card/ }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Close' }).click();
 });
 

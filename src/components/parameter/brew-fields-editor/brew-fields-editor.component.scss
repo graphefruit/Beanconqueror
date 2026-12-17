@@ -6,44 +6,51 @@
   color: var(--bq-text-secondary);
 }
 
-.segment {
+// "Form · Card" as tabs over the whole page: a line below both, the chosen
+// one underlined in the colour of the text, so they look apart from the
+// segment "Fields · Preview" inside each tab.
+.page-tabs {
   padding: var(--bq-space-2) var(--bq-gutter) 0;
-}
 
-// As wide as the cards below it.
-ion-segment {
-  padding-inline: 0;
-}
+  // Ionic's grid gives each tab at most 360 on a tablet: here both share the width.
+  ion-segment {
+    grid-auto-columns: minmax(0, 1fr);
+    padding-inline: 0;
+    border-bottom: 1px solid var(--bq-border-card);
+  }
 
-ion-segment-button {
-  min-height: 44px;
-}
+  ion-segment-button {
+    --background: transparent;
+    --background-checked: transparent;
+    --color: var(--bq-text-secondary);
+    --color-checked: var(--bq-text-primary);
+    --indicator-color: var(--bq-text-primary);
+    --indicator-height: 2px;
+    --indicator-box-shadow: none;
+    // Both tabs half of the width, with the line under all of the chosen one.
+    max-width: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
 
-// At large text "Vorschau" is wider than its half: it breaks with a hyphen
-// ("Vor-schau"), never inside a word without one, and is not cut off with
-// "…" (Ionic's nowrap and ellipsis).
-ion-segment-button ion-label {
-  white-space: normal;
-  text-overflow: clip;
-  hyphens: auto;
-  overflow-wrap: normal;
-}
+  ion-segment-button::part(indicator) {
+    inset: auto 0 0;
+  }
 
-.side-by-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-}
+  ion-segment-button::part(indicator-background) {
+    border-radius: 0;
+  }
 
-.side-by-side > section {
-  border-inline-start: 1px solid var(--bq-border-card);
-}
+  // The body size of the tabs of the concept, not the larger one of the
+  // segment, so "Formular" keeps one line at large text.
+  .tab-label {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    white-space: normal;
+    hyphens: manual;
+  }
 
-// Each column keeps a readable width, in its middle; the switch with the list.
-.side-by-side > div,
-.side-by-side app-brew-field-preview {
-  width: 100%;
-  display: block;
-  max-width: 480px;
-  margin-inline: auto;
+  ion-segment-button.segment-button-checked .tab-label {
+    font-weight: 600;
+  }
 }
