@@ -339,12 +339,20 @@ export interface DevicePageLayout {
 
 /** Measures the device page on show; label names are taken from its rows. */
 export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
+  // While the page scrolls (also into a row just opened) its sliders are
+  // locked and greyed (scroll-lock.ts); they are measured once it rests.
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const locked = devicePage(page).locator('ion-range.range-disabled');
+  await expect(locked).toHaveCount(0);
   return devicePage(page).evaluate((host) => {
     const card = (element: Element) =>
       element.closest('ion-list.bq-rows:not([slot="content"]), .bq-fold')!;
-    const start = (element: Element) =>
+    // A part in a shadow root is measured against the card of its host.
+    const start = (element: Element, owner = element) =>
       element.getBoundingClientRect().left -
-      card(element).getBoundingClientRect().left;
+      card(owner).getBoundingClientRect().left;
+    const shown = (element: Element) =>
+      element.getBoundingClientRect().width > 0;
     const shadowPart = (element: Element, selector: string) =>
       element.shadowRoot!.querySelector(selector)!;
     const size = (element: Element) =>
@@ -359,24 +367,24 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
 
     const labelStarts: Record<string, number> = {};
     const labelSizes: Record<string, number> = {};
-    for (const toggle of host.querySelectorAll('ion-list.bq-rows ion-toggle')) {
+    const shownIn = (selector: string) =>
+      [...host.querySelectorAll(selector)].filter(shown);
+    for (const toggle of shownIn('ion-list.bq-rows ion-toggle')) {
       const label = shadowPart(toggle, '.label-text-wrapper');
-      labelStarts[name(toggle)] = start(label);
+      labelStarts[name(toggle)] = start(label, toggle);
       labelSizes[name(toggle)] = size(label);
     }
-    for (const label of host.querySelectorAll('.bq-stepper-label')) {
+    for (const label of shownIn('.bq-stepper-label')) {
       labelStarts[name(label)] = start(label);
     }
-    for (const range of host.querySelectorAll('ion-list.bq-rows ion-range')) {
+    for (const range of shownIn('ion-list.bq-rows ion-range')) {
       const label = shadowPart(range, '.label-text-wrapper');
       const value = range.querySelector('[slot="end"]')!;
-      labelStarts[name(label)] = start(label);
+      labelStarts[name(label)] = start(label, range);
       labelSizes[name(label)] = size(label);
       labelSizes[`${name(label)} value`] = size(value);
     }
-    for (const head of host.querySelectorAll(
-      '.bq-fold ion-item[slot="header"]',
-    )) {
+    for (const head of shownIn('.bq-fold ion-item[slot="header"]')) {
       const label = head.querySelector('ion-label')!;
       labelStarts[name(label)] = start(label);
     }
