@@ -229,7 +229,7 @@ test('the preview shows a bean of the list in the chosen view', async ({
   await expect(card).toHaveAccessibleName(
     // Chrome puts a space after the last word of the name.
     new RegExp(
-      `^${BEANS.alpha} ?, 10 days old, Remaining 213\\.5 of 250 grams$`,
+      `^${BEANS.alpha} ?, 10 days old, Favourite, Remaining 213\\.5 of 250 grams$`,
     ),
   );
 });

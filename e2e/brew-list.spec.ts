@@ -243,7 +243,7 @@ test('sorted by date the list heads each day with its count, the cards with thei
   // The card names itself short: name, when, with what; its sub line shows
   // only the time under the head of its day.
   await expect(brewCardHead(card)).toHaveAccessibleName(
-    /^Alpha Filter ?, Yesterday, \d{1,2}:\d\d\W[AP]M, V60$/,
+    /^Alpha Filter ?, Yesterday, \d{1,2}:\d\d\W[AP]M, V60, Favourite$/,
   );
   expect(await cardSubline(card)).toEqual([
     expect.stringMatching(/^\d{1,2}:\d\d\W[AP]M$/),

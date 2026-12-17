@@ -136,7 +136,7 @@ test('the bean list shows the name and the age in compact, roaster and roast typ
   await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
     // Chrome puts a space after the last word of the name.
     new RegExp(
-      `^${BEANS.alpha} ?, 10 days old, Remaining 213\\.5 of 250 grams$`,
+      `^${BEANS.alpha} ?, 10 days old, Favourite, Remaining 213\\.5 of 250 grams$`,
     ),
   );
 
