@@ -32,6 +32,7 @@ type RoastLogKey =
   | 'green_bean_weight'
   | 'weight_after'
   | 'weight_loss'
+  | 'whole_roast'
   | 'roast_length'
   | 'first_crack'
   | 'second_crack'
@@ -104,6 +105,7 @@ const ROAST_LOG: readonly RoastLogKey[] = [
   'green_bean_weight',
   'weight_after',
   'weight_loss',
+  'whole_roast',
   'roast_length',
   'first_crack',
   'second_crack',
@@ -178,7 +180,19 @@ interface HeadBean {
   readonly unfrozenDate?: string;
   readonly attachments?: readonly string[];
   readonly bean_roast_information?: { readonly bean_uuid?: string };
+  readonly frozenId?: string;
 }
+
+/** "Frozen", or for a portion of a roast its place and id: "Portion 3 · K1-3". */
+function frozenParts(bean: HeadBean, portion?: number): HeadPart[] {
+  if (!portion) {
+    return [{ key: 'FROZEN_BEANS' }];
+  }
+  return [{ portion }, ...(bean.frozenId ? [{ text: bean.frozenId }] : [])];
+}
+
+/** A part of the head: "Portion 3", the place of a frozen portion of a roast. */
+export type HeadPart = Part | { readonly portion: number };
 
 /**
  * The line below the name in the head of the bean details, and whether its
@@ -186,12 +200,15 @@ interface HeadBean {
  * the roaster or "Self-roasted" – also of a frozen bean, which its card
  * names by its freezing. Roaster and photo show whenever the bean has them,
  * as the values in the groups do. The frozen id and decaf have values of
- * their own in the groups, so the head does not repeat them.
+ * their own in the groups, so the head does not repeat them – except for a
+ * portion of a roast still frozen (`portion`, its place among them), which
+ * the head names with its id instead of "Frozen": "Portion 3 · K1-3".
  */
 export function beanDetailHead(
   bean: HeadBean,
   freezing: boolean,
-): { readonly parts: readonly Part[]; readonly photo: boolean } {
+  portion?: number,
+): { readonly parts: readonly HeadPart[]; readonly photo: boolean } {
   const frozen = isFrozen({
     frozenDate: bean.frozenDate ?? '',
     unfrozenDate: bean.unfrozenDate ?? '',
@@ -205,7 +222,7 @@ export function beanDetailHead(
   return {
     parts: [
       ...(bean.finished ? [{ key: 'ARCHIVED' }] : []),
-      ...(freezing && frozen ? [{ key: 'FROZEN_BEANS' }] : []),
+      ...(freezing && frozen ? frozenParts(bean, portion) : []),
       ...(freezing && thawed ? [{ key: THAWED_KEY }] : []),
       ...roaster,
     ],

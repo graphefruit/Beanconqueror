@@ -4,6 +4,7 @@ import {
 } from '../../../test-utils/legacy-bean-entries';
 import { ingestBean } from '../../beans/bean.store';
 import {
+  portionRoastOf,
   roastAmountText,
   roastHistory,
   roastIndex,
@@ -86,6 +87,19 @@ describe('roast history rules', () => {
           roasted: 195,
         }),
       );
+    });
+
+    it('finds the whole roast of a frozen portion, none for a bean roasted in one piece', () => {
+      const p3 = beans.find((bean) => bean.config.uuid === 'k-p3');
+      const whole = portionRoastOf(index, p3);
+      expect(uuids(whole ? [whole] : [])).toEqual([['k-p1', 'k-p2', 'k-p3']]);
+      expect([whole?.green, whole?.roasted]).toEqual([230, 195]);
+      expect(
+        portionRoastOf(
+          index,
+          beans.find((bean) => bean.config.uuid === 'k-1'),
+        ),
+      ).toBeUndefined();
     });
 
     it('keeps the empty rest of a frozen bag with its roast, not as a roast of its own', () => {

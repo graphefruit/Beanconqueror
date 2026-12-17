@@ -230,6 +230,23 @@ export function roastHistory<B extends RoastedBean>(
   };
 }
 
+/**
+ * The roast `bean` was frozen from, with its other portions; none for a bean
+ * roasted in one piece, whose roast is itself.
+ */
+export function portionRoastOf<B extends RoastedBean>(
+  index: RoastIndex<B>,
+  bean: B,
+): Roast<B> | undefined {
+  const uuid = bean.config?.uuid;
+  const roasts =
+    index.byGreenBean.get(bean.bean_roast_information?.bean_uuid ?? '') ?? [];
+  const roast = roasts.find((one) =>
+    one.beans.some((portion) => portion.config?.uuid === uuid),
+  );
+  return roast && roast.beans.length > 1 ? roast : undefined;
+}
+
 /** "250 g → 212 g" in the format of `language`, "? g" for a weight not recorded. */
 export function roastAmountText(
   row: Pick<RoastRow, 'green' | 'roasted'>,
