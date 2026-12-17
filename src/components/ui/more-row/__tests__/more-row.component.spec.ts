@@ -62,16 +62,23 @@ describe('MoreRowComponent', () => {
     expect(button().getAttribute('aria-controls')).toBe('more-fields');
   });
 
-  it('names what the folded fields hold in place of the count, as pieces without a dot at a line end', async () => {
+  it('names what the folded fields hold in place of the count, as one text that wraps and ends after two lines', async () => {
     fixture.componentRef.setInput('summary', ['frozen 03.12.2026', 'Zip lock']);
     await render();
 
-    const pieces = [...button().querySelectorAll('app-pieces .piece')].map(
-      (piece) => piece.textContent,
+    const text = button().querySelector<HTMLElement>('.text');
+    expect(text.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'More fields ·, frozen 03.12.2026, Zip lock',
     );
-    expect(pieces).toEqual(['More fields', 'frozen 03.12.2026', 'Zip lock']);
+    expect(text.querySelector('app-pieces')).toBeNull();
+    expect(getComputedStyle(text).webkitLineClamp).toBe('2');
     expect(accessibleName(button())).toBe(
-      'More fields , frozen 03.12.2026 , Zip lock',
+      'More fields , frozen 03.12.2026, Zip lock',
     );
+  });
+
+  it('keeps the count on one line without the summary', () => {
+    const text = button().querySelector<HTMLElement>('.text');
+    expect(getComputedStyle(text).webkitLineClamp).not.toBe('2');
   });
 });
