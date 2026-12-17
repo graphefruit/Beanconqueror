@@ -247,6 +247,28 @@ describe('BeanOriginsComponent', () => {
     expect(emitted.origins.at(-1)).toEqual([KENYA, ETHIOPIA]);
   });
 
+  it('gives the origin moving up after a removal its own details, closed', async () => {
+    harness.undo.and.resolveTo(false);
+    const { element, click, render } = await show({
+      origins: [KENYA, ETHIOPIA],
+      mix: 'BLEND',
+    });
+    const openFirst = async () => {
+      element.querySelector<HTMLButtonElement>('.origin-head').click();
+      await render();
+    };
+    await openFirst();
+    const closed = labels(element);
+    await click('More details');
+    expect(labels(element).length).toBeGreaterThan(closed.length);
+
+    await click('Remove origin');
+    await openFirst();
+
+    expect(emitted.origins.at(-1)).toEqual([ETHIOPIA]);
+    expect(labels(element)).toEqual(closed);
+  });
+
   it('copies an origin below it', async () => {
     const { click } = await show({ origins: [KENYA], mix: 'BLEND' });
 

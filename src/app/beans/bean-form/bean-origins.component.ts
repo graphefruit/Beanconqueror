@@ -322,7 +322,7 @@ export class BeanOriginsComponent {
         return;
       }
     }
-    this.typed.set(new Map());
+    this.forgetByIndex();
     this.chosenOpen.set(null);
     this.mixChange.emit(next);
     this.originsChange.emit([...change.origins]);
@@ -331,7 +331,7 @@ export class BeanOriginsComponent {
   protected copy(index: number): void {
     const origins = [...this.shown()];
     origins.splice(index + 1, 0, structuredClone(origins[index]));
-    this.typed.set(new Map());
+    this.forgetByIndex();
     this.chosenOpen.set(new Set([index + 1]));
     this.originsChange.emit(origins);
     this.focus(`#${this.uid}-${index + 1}-head`);
@@ -348,7 +348,7 @@ export class BeanOriginsComponent {
   protected async remove(index: number): Promise<void> {
     const before = this.origins();
     const origins = before.filter((_, at) => at !== index);
-    this.typed.set(new Map());
+    this.forgetByIndex();
     this.chosenOpen.set(new Set());
     this.originsChange.emit(origins);
     this.focus(
@@ -365,6 +365,12 @@ export class BeanOriginsComponent {
       this.originsChange.emit([...before]);
       this.uiToast.announceUndone();
     }
+  }
+
+  /** What is held per origin index no longer fits once origins move or the mix changes. */
+  private forgetByIndex(): void {
+    this.typed.set(new Map());
+    this.detailsOpened.set(new Map());
   }
 
   private focus(selector: string): void {
