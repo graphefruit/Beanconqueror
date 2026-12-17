@@ -281,12 +281,13 @@ describe('CardActionsComponent with the heart', () => {
     expect(repeat.top).toBeGreaterThanOrEqual(edit.bottom);
   });
 
-  it('keeps the heart round at 40 with a touch target of 44', () => {
+  it('draws the heart 28 wide without a ring, with a touch target of 44 both ways', () => {
     const heart = buttons()[0];
     const box = heart.getBoundingClientRect();
-    expect([box.width, box.height]).toEqual([40, 40]);
-    expect(
-      parseFloat(getComputedStyle(heart, '::after').height),
-    ).toBeGreaterThanOrEqual(44);
+    expect([box.width, box.height]).toEqual([28, 40]);
+    expect(getComputedStyle(heart).borderTopWidth).toBe('0px');
+    const tap = getComputedStyle(heart, '::after');
+    expect(parseFloat(tap.height)).toBeGreaterThanOrEqual(44);
+    expect(parseFloat(tap.width)).toBeGreaterThanOrEqual(44);
   });
 });

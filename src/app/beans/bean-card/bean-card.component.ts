@@ -139,8 +139,8 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
       @if (view().rating; as rating) {
         <app-card-rating bqMarks [rating]="rating" />
       }
-      @if (bean().favourite && !actionsShown()) {
-        <app-card-favourite-mark bqMarks />
+      @if (bean().favourite) {
+        <app-card-favourite-mark bqMarks [class.away]="actionsShown()" />
       }
       @if (rest(); as rest) {
         <app-bean-rest bqBelow [rest]="rest" />

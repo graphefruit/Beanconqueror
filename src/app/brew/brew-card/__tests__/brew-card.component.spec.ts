@@ -315,9 +315,9 @@ describe('BrewCardComponent', () => {
     expect(heart().getAttribute('aria-label')).toBe(
       'Favorit, Kiambu AA, Heute · 08:14',
     );
-    expect(
-      element().querySelector('.marks app-card-favourite-mark'),
-    ).toBeNull();
+    // Unseen but in place, so the rating keeps its place when the card opens.
+    const mark = element().querySelector('.marks app-card-favourite-mark');
+    expect(getComputedStyle(mark).visibility).toBe('hidden');
     heart().click();
     expect(emitted).toEqual(['favourite']);
   });

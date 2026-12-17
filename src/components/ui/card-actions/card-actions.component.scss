@@ -1,4 +1,4 @@
-// The buttons of an opened card (V5 T1): outlined pills 40 high, 15/500,
+// The buttons of an opened card: outlined pills 40 high, 15/500,
 // then the round "…" of 40 at the end of the line; 8 apart, no lines. Each
 // keeps a touch target of 44.
 .actions {
@@ -34,7 +34,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  // 40 that grows with the text only, not twice through rem (V5 T1: 46 at
+  // 40 that grows with the text only, not twice through rem (46 at
   // the largest text).
   min-height: 40px;
   border: 1px solid var(--bq-border-strong);
@@ -65,7 +65,9 @@
 }
 
 .pill {
-  padding: var(--bq-space-1) var(--bq-space-4);
+  // 14 at the sides: with the heart, Edit · Repeat · "…" still share one
+  // line at 390 in German.
+  padding: var(--bq-space-1) calc(var(--bq-space-3) + var(--bq-space-1) / 2);
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.25;
@@ -73,11 +75,9 @@
   overflow-wrap: break-word;
 }
 
-.more,
-.heart {
+.more {
   flex: none;
-  // Round at every text size (V5 T1, T13): 40 × 40, the dots at most 1.5
-  // times their 22 (O10).
+  // Round at every text size: 40 × 40, the dots at most 1.5 times their 22.
   width: 40px;
   height: 40px;
   padding: 0;
@@ -94,9 +94,24 @@
   margin-inline-start: auto;
 }
 
-// Coral as the heart of the head was, over the colour of all icons.
+// The heart as it stood in the head: coral, no ring, 28 wide; its touch
+// target reaches 44 into the gaps beside it.
 .heart {
+  flex: none;
+  width: 28px;
+  height: 40px;
+  padding: 0;
+  border: 0;
   color: var(--bq-text-accent);
+
+  &::after {
+    inset-inline: calc(-1 * var(--bq-space-2));
+  }
+
+  ion-icon {
+    font-size: 1.375rem;
+    color: inherit;
+  }
 }
 
 // Large text (from about 150 % at 320 pt): "Edit" over the full width, the
@@ -108,7 +123,7 @@
 
   // With the heart, "Edit" fills the rest of the first line beside it.
   .actions > .heart + .pill {
-    flex: 1 0 calc(100% - 40px - var(--bq-space-2));
+    flex: 1 0 calc(100% - 28px - var(--bq-space-2));
   }
 
   .end .pill {

@@ -114,8 +114,8 @@ const GRAPH_HEIGHT = 120;
       @if (view().rating; as rating) {
         <app-card-rating bqMarks [rating]="rating" />
       }
-      @if (brew().favourite && !expanded()) {
-        <app-card-favourite-mark bqMarks />
+      @if (brew().favourite) {
+        <app-card-favourite-mark bqMarks [class.away]="expanded()" />
       }
       @if (view().line; as line) {
         <app-brew-line bqLine [line]="line" />

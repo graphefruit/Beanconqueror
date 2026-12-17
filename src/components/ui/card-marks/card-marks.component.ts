@@ -54,9 +54,16 @@ export class CardRatingComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
   styles: `
+    /* 4 more beside the rating, so the heart never reads as part of it. */
     :host {
       display: inline-grid;
       place-items: center;
+      margin-inline-start: var(--bq-space-1);
+    }
+
+    /* Kept in place but unseen while the card is open, so the rating does not move. */
+    :host(.away) {
+      visibility: hidden;
     }
 
     /* 18 as the trophy, coral as the toggle. */

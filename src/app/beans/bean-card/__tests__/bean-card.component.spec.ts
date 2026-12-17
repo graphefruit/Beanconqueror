@@ -175,7 +175,9 @@ describe('BeanCardComponent', () => {
 
   it('closed, shows a favourite only as a mark; opened, the heart is the first button of the bar', async () => {
     let tapped = 0;
+    let toggled = 0;
     fixture.componentInstance.favourite.subscribe(() => tapped++);
+    fixture.componentInstance.toggled.subscribe(() => toggled++);
     await show(stored());
     expect(element().querySelector('button.heart')).toBeNull();
     expect(
@@ -195,7 +197,8 @@ describe('BeanCardComponent', () => {
     expect(bar[0].getAttribute('aria-label')).toBe('Favorit, Kiambu AA');
     bar[0].click();
     expect(tapped).toBe(1);
-    expect(element().querySelector('app-card-favourite-mark')).toBeNull();
+    // The heart leaves the card open: it does not toggle it.
+    expect(toggled).toBe(0);
   });
 
   it('keeps the mark of a favourite where the card does not act, with no heart to tap', async () => {

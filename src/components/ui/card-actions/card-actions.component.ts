@@ -19,7 +19,7 @@ export interface CardAction {
 }
 
 /**
- * The buttons of an opened card (V5 T1): with `favourite` set, first the
+ * The buttons of an opened card: with `favourite` set, first the
  * round heart, a toggle, so it is never one tap from the arrow that opens
  * and closes the card; then "Edit" and the main action of the
  * entry as outlined words, then the round "…", which opens the sheet "More
