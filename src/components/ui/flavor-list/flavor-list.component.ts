@@ -105,7 +105,7 @@ export interface ListedFlavor {
   template: `
     <p #text class="text">
       <!-- prettier-ignore -->
-      @for (item of shownItems(); track item.key; let first = $first) {@if (!first) {@if (item.color) {<span class="visually-hidden"> · </span>} @else {&#32;·&#32;}}<span [class.dotted]="!!item.color" [class.after]="!first" [style.--fc]="item.color ?? null">{{ item.label }}</span>}
+      @for (item of shownItems(); track item.key; let first = $first) {@if (!first) {@if (item.color) {<wbr /><span class="visually-hidden"> · </span>} @else {&#32;·&#32;}}<span [class.dotted]="!!item.color" [class.after]="!first" [style.--fc]="item.color ?? null">{{ item.label }}</span>}
       @if (hidden() > 0) {
         &#32;<span class="more">{{
           'CUPPING.MORE_AROMAS' | translate: { count: hidden() }
