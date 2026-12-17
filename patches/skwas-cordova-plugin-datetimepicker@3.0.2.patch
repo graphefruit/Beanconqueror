@@ -8,3 +8,58 @@ index 09a9b2412cf0f8773e76b9bc10eb58e8d73158c7..18826c492ab8b43368a552826a646a14
  @interface NSDictionary (NSDictionaryAdditions)
  - (id)objectForKeyNotNull:(NSString*)key;
  @end
+diff --git a/src/ios/TransparentCoverVerticalAnimator.m b/src/ios/TransparentCoverVerticalAnimator.m
+index 1831af9adfc8da3839f4aaa0808369ffa458f7d2..bf69380a917c2cc4c878e4d8387655c375721fb1 100644
+--- a/src/ios/TransparentCoverVerticalAnimator.m
++++ b/src/ios/TransparentCoverVerticalAnimator.m
+@@ -1,5 +1,8 @@
+ #import "TransparentCoverVerticalAnimator.h"
+ 
++// Marks the backdrop so dismissal finds it in the shared container view.
++static const NSInteger kBackdropTag = 0xDA7E;
++
+ @implementation TransparentCoverVerticalAnimator
+ 
+ - (NSTimeInterval)transitionDuration:(id <UIViewControllerContextTransitioning>)transitionContext {
+@@ -14,6 +17,14 @@ - (void)animateTransition:(id <UIViewControllerContextTransitioning>)transitionC
+     if (self.presenting) {
+         fromViewController.view.userInteractionEnabled = NO;
+ 
++        // The picker view itself is clear around its panel; without an opaque backdrop the
++        // presenting screen shows through almost undimmed. Fades in place, like system sheets.
++        UIView *backdrop = [[UIView alloc] initWithFrame:transitionContext.containerView.bounds];
++        backdrop.tag = kBackdropTag;
++        backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
++        backdrop.backgroundColor = [UIColor colorWithWhite:0 alpha:0.4f];
++        backdrop.alpha = 0;
++        [transitionContext.containerView addSubview:backdrop];
+         [transitionContext.containerView addSubview:toViewController.view];
+ 
+         CGRect startRect = fromViewController.view.frame;
+@@ -27,13 +38,14 @@ - (void)animateTransition:(id <UIViewControllerContextTransitioning>)transitionC
+         [UIView animateWithDuration:[self transitionDuration:transitionContext] animations:^{
+             //fromViewController.view.tintAdjustmentMode = UIViewTintAdjustmentModeDimmed;
+             toViewController.view.frame = endRect;
+-            fromViewController.view.alpha = 0.8f;
++            backdrop.alpha = 1;
+         } completion:^(BOOL finished) {
+             [transitionContext completeTransition:YES];
+         }];
+     }
+     else {
+         toViewController.view.userInteractionEnabled = YES;
++        UIView *backdrop = [transitionContext.containerView viewWithTag:kBackdropTag];
+ 
+         CGRect startRect = toViewController.view.frame;
+         startRect.origin = CGPointZero;
+@@ -46,8 +58,9 @@ - (void)animateTransition:(id <UIViewControllerContextTransitioning>)transitionC
+         [UIView animateWithDuration:[self transitionDuration:transitionContext] animations:^{
+ //            toViewController.view.tintAdjustmentMode = UIViewTintAdjustmentModeAutomatic;
+             fromViewController.view.frame = endRect;
+-            toViewController.view.alpha = 1.0f;
++            backdrop.alpha = 0;
+         } completion:^(BOOL finished) {
++            [backdrop removeFromSuperview];
+             [transitionContext completeTransition:YES];
+         }];
+     }
