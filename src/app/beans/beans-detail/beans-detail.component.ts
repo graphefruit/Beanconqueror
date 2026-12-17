@@ -97,7 +97,7 @@ import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/
 import {
   cuppingScoreText,
   flavorCells,
-  shownFlavors,
+  groupedFlavors,
 } from '../../cupping/cupping-texts';
 import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
 import { beanRestLine } from '../bean-card/bean-card-texts';
@@ -686,7 +686,7 @@ export class BeansDetailComponent {
         this.modalController,
         this.tabletLayout.tablet(),
         this.t('CUPPING.YOUR_AROMAS'),
-        shownFlavors(this.shown().cupped_flavor, this.translate),
+        groupedFlavors(this.shown().cupped_flavor, this.translate),
       );
     }
   }

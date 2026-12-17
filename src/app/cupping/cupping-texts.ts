@@ -78,3 +78,61 @@ export function flavorCells(
       ]
     : [];
 }
+
+/** The aromas of one main group of the wheel, or the own ones. */
+export interface FlavorGroup {
+  readonly key: string;
+  readonly title: string;
+  readonly items: FlavorItem[];
+}
+
+/** The main group of every aroma of the wheel, by its stored key. */
+const MAIN_GROUP = new Map<string, FlavorEntry>();
+for (const main of FLAVOR_WHEEL) {
+  const mark = (entry: FlavorEntry): void => {
+    MAIN_GROUP.set(String(entry.value), main);
+    entry.children?.forEach(mark);
+  };
+  mark(main);
+}
+
+/**
+ * The aromas by the main groups of the wheel, in its order, the own ones
+ * last; a ticked main group itself reads "Fruit (general)".
+ */
+export function groupedFlavors(
+  flavor: StoredFlavor | undefined,
+  translate: TranslateService,
+): FlavorGroup[] {
+  const groups = new Map<string, FlavorGroup>();
+  for (const main of FLAVOR_WHEEL) {
+    groups.set(String(main.value), {
+      key: String(main.value),
+      title: translate.instant(main.label) as string,
+      items: [],
+    });
+  }
+  const own: FlavorGroup = {
+    key: 'own',
+    title: translate.instant('CUSTOM_FLAVORS_AROMAS') as string,
+    items: [],
+  };
+  for (const item of shownFlavors(flavor, translate)) {
+    const main = item.key.startsWith('p')
+      ? MAIN_GROUP.get(item.key.slice(1))
+      : undefined;
+    if (!main) {
+      own.items.push(item);
+    } else if (String(main.value) === item.key.slice(1)) {
+      groups.get(String(main.value)).items.unshift({
+        ...item,
+        label: translate.instant('CUPPING.GENERAL', {
+          name: item.label,
+        }) as string,
+      });
+    } else {
+      groups.get(String(main.value)).items.push(item);
+    }
+  }
+  return [...groups.values(), own].filter((group) => group.items.length > 0);
+}

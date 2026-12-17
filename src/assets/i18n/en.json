@@ -643,7 +643,8 @@
         "YOUR_CUPPING": "Your cupping",
         "YOUR_AROMAS": "Your aromas",
         "MORE_AROMAS": "and {{count}} more",
-        "ALL_AROMAS": "All {{count}} aromas"
+        "ALL_AROMAS": "All {{count}} aromas",
+        "GENERAL": "{{name}} (general)"
     },
     "CUPPING_BREW": "Tasting",
     "TAB_ARCHIVE": "Archive",

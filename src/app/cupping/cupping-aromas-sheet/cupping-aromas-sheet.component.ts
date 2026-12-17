@@ -9,31 +9,56 @@ import {
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 
-/** All aromas of a brew or bean to read, where the details show only the first. */
+/** Aromas under the name of their main group of the wheel. */
+interface ListedGroup {
+  readonly key: string;
+  readonly title: string;
+  readonly items: readonly ListedFlavor[];
+}
+
+/**
+ * All aromas of a brew or bean to read, by the main groups of the wheel,
+ * where the details show only the first.
+ */
 @Component({
   selector: 'app-cupping-aromas-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonContent, SheetHeadComponent, FlavorListComponent],
+  styles: `
+    h2 {
+      margin: var(--bq-space-4) 0 var(--bq-space-1);
+      font-size: var(--bq-type-caption);
+      font-weight: 600;
+      color: var(--bq-text-secondary);
+    }
+
+    h2:first-child {
+      margin-top: 0;
+    }
+  `,
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content class="ion-padding">
-      <app-flavor-list [items]="items()" />
+      @for (group of groups(); track group.key) {
+        <h2>{{ group.title }}</h2>
+        <app-flavor-list [items]="group.items" />
+      }
     </ion-content>
   `,
 })
 export class CuppingAromasSheetComponent {
   public readonly title = input.required<string>();
-  public readonly items = input.required<readonly ListedFlavor[]>();
+  public readonly groups = input.required<readonly ListedGroup[]>();
 
   public static async open(
     modalController: ModalController,
     tablet: boolean,
     title: string,
-    items: readonly ListedFlavor[],
+    groups: readonly ListedGroup[],
   ): Promise<void> {
     await openSheet(modalController, {
       component: CuppingAromasSheetComponent,
-      props: { title, items },
+      props: { title, groups },
       tablet,
     });
   }

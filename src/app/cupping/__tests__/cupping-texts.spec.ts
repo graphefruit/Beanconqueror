@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { cuppingScoreText, shownFlavors } from '../cupping-texts';
+import {
+  cuppingScoreText,
+  groupedFlavors,
+  shownFlavors,
+} from '../cupping-texts';
 
 describe('cupping texts', () => {
   let translate: TranslateService;
@@ -11,9 +15,14 @@ describe('cupping texts', () => {
     TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
+      CUPPING_1: 'Fruchtnoten',
       CUPPING_4: 'Limette',
+      CUPPING_53: 'Süß',
+      CUPPING_54: 'Brauner Zucker',
+      CUSTOM_FLAVORS_AROMAS: 'Individuelle Aromen',
       CUPPING: {
         SCORE_SHOWN: '{{score}} von 110',
+        GENERAL: '{{name}} (allgemein)',
         SCORE_PART: '{{score}} von 110 · {{count}} von 10 Merkmalen',
       },
     });
@@ -57,5 +66,23 @@ describe('cupping texts', () => {
         translate,
       ),
     ).toEqual([{ key: 'p4', label: 'Limette', color: '#A0D165' }]);
+  });
+
+  it('groups the aromas by the main groups of the wheel, the own ones last', () => {
+    const groups = groupedFlavors(
+      {
+        predefined_flavors: { '4': true, '1': true },
+        custom_flavors: ['Malz'],
+      },
+      translate,
+    );
+    expect(groups.map((group) => group.title)).toEqual([
+      'Fruchtnoten',
+      'Individuelle Aromen',
+    ]);
+    expect(groups[0].items.map((item) => item.label)).toEqual([
+      'Fruchtnoten (allgemein)',
+      'Limette',
+    ]);
   });
 });

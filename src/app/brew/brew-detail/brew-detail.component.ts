@@ -122,7 +122,7 @@ import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/
 import {
   cuppingScoreText,
   flavorCells,
-  shownFlavors,
+  groupedFlavors,
 } from '../../cupping/cupping-texts';
 import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
 import { VesselWording } from '../../vessel/vessel-wording';
@@ -830,7 +830,7 @@ export class BrewDetailComponent {
           this.modalController,
           this.tabletLayout.tablet(),
           this.t('BREW_DETAIL_FLAVORS'),
-          shownFlavors(this.data().cupped_flavor, this.translate),
+          groupedFlavors(this.data().cupped_flavor, this.translate),
         );
       case 'pressure_profile':
         this.uiHelper.openExternalWebpage(this.data().pressure_profile);
