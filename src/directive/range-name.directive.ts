@@ -15,7 +15,11 @@ import type { RangeValue } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 
 import { Announcer } from '../services/a11y/announcer.service';
-import { numberText, stepDecimals } from '../stores/core/number-text';
+import {
+  numberText,
+  stepDecimals,
+  typedDecimal,
+} from '../stores/core/number-text';
 import { RangeValueDirective } from './range-value.directive';
 
 type RangeElement = HTMLElement & {
@@ -86,6 +90,18 @@ export function steppedRangeValue(
   return knob === 'lower'
     ? { ...value, lower: move(value.lower, bounds.min, value.upper) }
     : { ...value, upper: move(value.upper, value.lower, bounds.max) };
+}
+
+/**
+ * A number typed for a stepped value in `language`, spaces left out; NaN
+ * when the text holds anything else than the number, unlike a form field,
+ * which reads the number a text starts with.
+ */
+export function typedRangeValue(text: string, language: string): number {
+  const compact = text.replace(/\s/g, '');
+  return /^[+-]?[\d.,]*$/.test(compact)
+    ? typedDecimal(compact, language)
+    : Number.NaN;
 }
 
 /**

@@ -42,6 +42,11 @@ describe('MaxNumberValueDirective', () => {
     expect(fixture.componentInstance.value).toBe(0.5);
   });
 
+  it('empties a field whose signs fit no number', async () => {
+    await typeAndLeave('1.2.3');
+    expect(fixture.componentInstance.value).toBe('');
+  });
+
   it('sets a value above the maximum or below 0 to 0', async () => {
     await typeAndLeave('60');
     expect(fixture.componentInstance.value).toBe(0);

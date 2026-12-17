@@ -472,6 +472,23 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       expect(shown().preinfusionPauseTime).toBe(30);
     });
 
+    it('takes the smallest Move 2 preinfusion value for one it cannot read', () => {
+      const params = {
+        preinfusionPauseStart: '2.9.8',
+        preinfusionPauseTime: '1.2.3',
+      };
+      component.data = {
+        preparationDeviceBrew: { params },
+      } as unknown as Brew;
+      const shown = shownTargets();
+
+      component.preinfusionPauseStartBlur();
+      component.preinfusionPauseTimeBlur();
+
+      expect(shown().preinfusionPauseStart).toBe(0.1);
+      expect(shown().preinfusionPauseTime).toBe(0.1);
+    });
+
     it('clears the Sanremo YOU target weight when only listening', () => {
       const selected = jasmine.createSpy('sanremoYOUModeSelected');
       component.brewComponent = {
