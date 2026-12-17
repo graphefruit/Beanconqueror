@@ -23,6 +23,7 @@ import { addOutline } from 'ionicons/icons';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { UILog } from '../../services/uiLog';
 import {
@@ -86,6 +87,7 @@ interface Row {
   imports: [
     TranslatePipe,
     SrPageHeadComponent,
+    BarTitleComponent,
     ListHeadComponent,
     IonContent,
     IonHeader,

@@ -13,7 +13,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 /**
  * The head of a Sanremo YOU subpage: the way back as a word, "‹ Profile",
- * and up to two icon buttons at the end (`[head-end]`). The large title is
+ * the title of a list once it has scrolled away (`[head-title]`) and up to
+ * two icon buttons at the end (`[head-end]`). The large title is
  * the first thing of the page below it, so it scrolls with the page.
  */
 @Component({
@@ -32,6 +33,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       <ion-icon name="chevron-back-outline" aria-hidden="true" />
       <span>{{ back() }}</span>
     </button>
+    <ng-content select="[head-title]" />
     <span class="end"><ng-content select="[head-end]" /></span>
   `,
   styles: `

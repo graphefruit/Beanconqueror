@@ -110,6 +110,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/keyboard-focus.spec.ts': ['@a11y', '@settings'],
   'e2e/language.spec.ts': ['@a11y', '@settings'],
   'e2e/list-add-button.spec.ts': ['@a11y', '@bean', '@brew'],
+  'e2e/list-bar-title.spec.ts': ['@layout', '@a11y', '@bean', '@brew'],
   'e2e/list-dialog-head.spec.ts': ['@layout', '@bean', '@brew'],
   'e2e/list-head-phone-landscape.spec.ts': [
     '@layout',

@@ -1,5 +1,6 @@
 <ion-header>
   <app-header class="bq-list-bar" singleLine title="">
+    <app-bar-title header-slot="start" [title]="'NAV_BEANS' | translate" titleId="bean-list-title" />
     <app-header-button header-slot="end" icon="scan-outline" buttonClass="" [ariaLabel]="scanLabel() | translate" (clicked)="scan()" />
   </app-header>
 </ion-header>

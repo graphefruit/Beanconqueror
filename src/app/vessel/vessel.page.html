@@ -11,12 +11,7 @@
           defaultHref="/home/profile"
         />
       }
-      <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
-      @if (titleAway()) {
-        <button type="button" class="bq-bar-title" (click)="toTop()">
-          {{ kind.title | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
-        </button>
-      }
+      <app-bar-title [title]="kind.title | translate" titleId="vessel-list-title" />
     </ng-container>
   </app-header>
 </ion-header>
@@ -129,7 +124,6 @@
     (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
-    (titleAway)="titleAway.set($event)"
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->
     @if (!paneForming()) {

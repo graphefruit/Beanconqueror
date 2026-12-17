@@ -26,6 +26,7 @@ import {
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import { FilterLineComponent } from '../../components/ui/filter-line/filter-line.component';
 import {
@@ -187,6 +188,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
   imports: [
     TranslatePipe,
     HeaderComponent,
+    BarTitleComponent,
     ListHeadComponent,
     FilterLineComponent,
     EmptyStateComponent,

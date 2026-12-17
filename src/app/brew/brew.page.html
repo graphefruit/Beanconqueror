@@ -1,5 +1,7 @@
 <ion-header>
-  <app-header class="bq-list-bar" singleLine title="" />
+  <app-header class="bq-list-bar" singleLine title="">
+    <app-bar-title header-slot="start" [title]="'NAV_BREWS' | translate" titleId="brew-list-title" />
+  </app-header>
 </ion-header>
 
 <ion-content>
