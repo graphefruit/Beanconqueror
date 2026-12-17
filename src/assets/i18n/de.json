@@ -674,6 +674,7 @@
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Rohbohne hinzugefügt",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Rohbohne editiert",
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Rohbohne archiviert",
+    "TOAST_GREEN_BEAN_UNARCHIVED_SUCCESSFULLY": "Archivierung der Rohbohne aufgehoben",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Röstmaschine hinzugefügt",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Röstmaschine editiert",
     "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Röstmaschine archiviert",

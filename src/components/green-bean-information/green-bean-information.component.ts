@@ -167,6 +167,12 @@ export class GreenBeanInformationComponent {
         visible: this.greenBean().finished === false,
       }),
       popoverAction({
+        role: GREEN_BEAN_ACTION.UNARCHIVE,
+        translationKey: 'BEANS_UNARCHIVE',
+        icon: 'arrow-undo-outline',
+        visible: this.greenBean().finished === true,
+      }),
+      popoverAction({
         role: GREEN_BEAN_ACTION.PHOTO_GALLERY,
         translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
         icon: 'beanconqueror-photo-gallery',
@@ -196,6 +202,9 @@ export class GreenBeanInformationComponent {
         break;
       case GREEN_BEAN_ACTION.BEANS_CONSUMED:
         await this.beansConsumed();
+        break;
+      case GREEN_BEAN_ACTION.UNARCHIVE:
+        await this.unarchive();
         break;
       case GREEN_BEAN_ACTION.PHOTO_GALLERY:
         await this.viewPhotos();
@@ -249,6 +258,23 @@ export class GreenBeanInformationComponent {
     }
     this.uiToast.showInfoToast('TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY');
     await this.resetSettings();
+  }
+
+  public async unarchive() {
+    this.uiAnalytics.trackEvent(
+      GREEN_BEAN_TRACKING.TITLE,
+      GREEN_BEAN_TRACKING.ACTIONS.UNARCHIVE,
+    );
+    const uuid = this.greenBean().config.uuid;
+    if (
+      await storedOrReported(this.uiAlert, () =>
+        this.greenBeanCommands.unarchive(uuid),
+      )
+    ) {
+      void this.uiToast.showInfoToast(
+        'TOAST_GREEN_BEAN_UNARCHIVED_SUCCESSFULLY',
+      );
+    }
   }
 
   private async resetSettings() {

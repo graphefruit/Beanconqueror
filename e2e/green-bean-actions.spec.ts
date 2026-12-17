@@ -30,7 +30,7 @@ import { toast } from './support/toast';
  * roasts is in delete-with-brews.spec.ts.
  */
 
-test('the menu offers archiving only for a roastable green bean', async ({
+test('the menu offers archiving for a roastable green bean, unarchiving for an archived one', async ({
   page,
 }) => {
   await startWithGreenBeans(page);
@@ -49,7 +49,26 @@ test('the menu offers archiving only for a roastable green bean', async ({
       greenBeanCard(page, GREEN_BEANS.sumatra),
       GREEN_BEANS.sumatra,
     ),
-  ).toEqual(['Details', 'Roast', 'Repeat', 'Edit', 'Delete']);
+  ).toEqual(['Details', 'Roast', 'Repeat', 'Edit', 'Unarchive', 'Delete']);
+});
+
+test('unarchiving a green bean moves it back to the roastable ones', async ({
+  page,
+}) => {
+  await startWithGreenBeans(page);
+  await showTab(greenBeanSegment(page, 'Archive'));
+
+  await greenBeanAction(page, GREEN_BEANS.sumatra, 'Unarchive');
+
+  await expect(toast(page, 'Green bean unarchived')).toBeVisible();
+  await dialogsClosed(page);
+  await expect
+    .poll(
+      async () => (await storedGreenBean(page, GREEN_BEANS.sumatra))?.finished,
+    )
+    .toBe(false);
+  await showTab(greenBeanSegment(page, 'Roastable'));
+  expect(await greenBeanNames(page)).toContain(GREEN_BEANS.sumatra);
 });
 
 test('archiving a green bean moves it to the archive and resets the bean and brew filters', async ({

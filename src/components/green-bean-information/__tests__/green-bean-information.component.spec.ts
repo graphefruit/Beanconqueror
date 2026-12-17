@@ -65,6 +65,7 @@ describe('GreenBeanInformationComponent', () => {
   let record: jasmine.Spy;
   let viewPhotos: jasmine.Spy;
   let archive: jasmine.Spy;
+  let unarchive: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
   let resetFilters: jasmine.Spy;
@@ -86,6 +87,7 @@ describe('GreenBeanInformationComponent', () => {
     record = jasmine.createSpy('record').and.resolveTo(true);
     viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     archive = jasmine.createSpy('archive').and.resolveTo(true);
+    unarchive = jasmine.createSpy('unarchive').and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast');
     resetFilters = jasmine.createSpy('resetFilters').and.resolveTo(true);
@@ -104,7 +106,7 @@ describe('GreenBeanInformationComponent', () => {
         { provide: UIGreenBeanHelper, useValue: helper },
         { provide: RoastOpener, useValue: { record } },
         { provide: UIImage, useValue: { viewPhotos } },
-        { provide: GreenBeanCommands, useValue: { archive } },
+        { provide: GreenBeanCommands, useValue: { archive, unarchive } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
@@ -231,6 +233,7 @@ describe('GreenBeanInformationComponent', () => {
       'TRANSFER_ROAST',
       'REPEAT',
       'EDIT',
+      'UNARCHIVE',
       'DELETE',
     ]);
   });
@@ -257,6 +260,29 @@ describe('GreenBeanInformationComponent', () => {
     );
     expect(resetFilters).toHaveBeenCalledTimes(1);
     expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('takes an archived green bean back, then shows the toast', async () => {
+    const card = render(greenBean({ finished: true })).componentInstance;
+    pick.and.resolveTo(GREEN_BEAN_ACTION.UNARCHIVE);
+
+    await card.showBeanActions(new Event('click'));
+
+    expect(unarchive).toHaveBeenCalledOnceWith('brazil');
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_GREEN_BEAN_UNARCHIVED_SUCCESSFULLY',
+    );
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('tells the user and shows no success when taking back was not saved', async () => {
+    unarchive.and.resolveTo(false);
+    spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
+
+    await render(greenBean({ finished: true })).componentInstance.unarchive();
+
+    expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(showInfoToast).not.toHaveBeenCalled();
   });
 
   it('tells the user once and shows no success when archiving was not saved', async () => {

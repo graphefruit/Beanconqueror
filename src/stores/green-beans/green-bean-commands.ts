@@ -35,4 +35,10 @@ export class GreenBeanCommands {
       greenBean.finished = true;
     });
   }
+
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.greenBeans.update(uuid, (greenBean) => {
+      greenBean.finished = false;
+    });
+  }
 }
