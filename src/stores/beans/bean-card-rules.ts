@@ -170,7 +170,13 @@ export function beanSubline(
   const countries = shown.has('country') ? originValues(bean, 'country') : '';
   return {
     facts: [
-      ...(bean.frozenDate && bean.unfrozenDate ? [{ key: THAWED_KEY }] : []),
+      // A thawed bag keeps its frozen id, so it is still found by the label.
+      ...(bean.frozenDate && bean.unfrozenDate
+        ? [
+            { key: THAWED_KEY },
+            ...(bean.frozenId ? [{ text: bean.frozenId }] : []),
+          ]
+        : []),
       ...(bean.decaffeinated
         ? [{ key: 'BEAN_DATA_DECAFFEINATED', short: DECAF_SHORT_KEY }]
         : []),
