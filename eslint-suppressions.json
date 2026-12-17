@@ -124,16 +124,6 @@
       "count": 4
     }
   },
-  "e2e/cupping-flavors.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 8
-    }
-  },
-  "e2e/cupping-radar.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 7
-    }
-  },
   "e2e/dashboard.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 4
@@ -330,11 +320,6 @@
       "count": 4
     }
   },
-  "e2e/screens/cupping.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
-    }
-  },
   "e2e/screens/graph.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 7
@@ -439,11 +424,6 @@
   "e2e/support/brew-form.ts": {
     "playwright/no-raw-locators": {
       "count": 1
-    }
-  },
-  "e2e/support/cupping.ts": {
-    "playwright/no-raw-locators": {
-      "count": 5
     }
   },
   "e2e/support/dashboard.ts": {
@@ -783,16 +763,6 @@
     },
     "no-empty": {
       "count": 1
-    }
-  },
-  "src/app/brew/brew-cupping/__tests__/brew-cupping.component.spec.ts": {
-    "@angular-eslint/prefer-signal-model": {
-      "count": 1
-    }
-  },
-  "src/app/brew/brew-cupping/brew-cupping.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
     }
   },
   "src/app/brew/brew-edit/__tests__/brew-edit-flow-profile.spec.ts": {
@@ -2280,16 +2250,6 @@
   },
   "src/components/brews/graph/uplot-renderer.ts": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/cupping-flavors/cupping-flavors.component.ts": {
-    "@angular-eslint/prefer-signal-model": {
-      "count": 1
-    }
-  },
-  "src/components/cupping-radar/cupping-radar.component.ts": {
-    "@angular-eslint/prefer-signal-model": {
       "count": 1
     }
   },

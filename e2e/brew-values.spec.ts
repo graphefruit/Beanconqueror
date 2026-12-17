@@ -178,23 +178,15 @@ test('tasting notes picked in the cupping are shown in the brew details', async 
 }) => {
   await start(page);
   await brewAction(page, 'Cupping');
-  await expect(page.getByRole('tab', { name: 'Aroma' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expect(
-    page.getByRole('tab', { name: 'Systematic cupping' }),
-  ).toBeVisible();
   await page.getByRole('button', { name: 'Add aromas/flavors' }).click();
-  const lime = page.getByRole('checkbox', { name: 'Lime', exact: true });
+  await page.getByRole('searchbox', { name: 'Search flavors' }).fill('lime');
+  const lime = page.getByRole('checkbox', { name: /^Lime\b/ });
   await lime.click();
-  // The tasting dialog leaves the accessibility tree while the picker is
-  // open above it, so this Save is the picker's.
-  const save = page.getByRole('button', { name: 'Save' });
-  await save.click();
+  // The sheet has no save of its own: its ticks count at once.
+  await page.getByRole('button', { name: 'Close' }).click();
   await expect(lime).toHaveCount(0);
   await expect(page.getByText('Lime', { exact: true })).toBeVisible();
-  await save.click();
+  await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await brewAction(page, 'Details');

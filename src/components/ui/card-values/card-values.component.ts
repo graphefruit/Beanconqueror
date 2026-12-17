@@ -14,11 +14,20 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline, star } from 'ionicons/icons';
+import {
+  chevronForwardOutline,
+  informationCircleOutline,
+  star,
+} from 'ionicons/icons';
 
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
+import { TooltipDirective } from '../../../directive/tooltip.directive';
+import {
+  FlavorListComponent,
+  ListedFlavor,
+} from '../flavor-list/flavor-list.component';
 import { fullAmong, tooWide, valuesAsList } from './card-values-rules';
 
 /**
@@ -60,6 +69,16 @@ export interface CardValue {
   /** A note: at most two lines, then "…". */
   readonly clamp?: boolean;
   /**
+   * Aromas: a list with the colours of the wheel, cut after four lines;
+   * with `flavorsAll` a button below reads all (`opened` with "key:all").
+   */
+  readonly flavors?: readonly ListedFlavor[];
+  readonly flavorsAll?: boolean;
+  /** A link over the whole cell, its arrow at the end. */
+  readonly edge?: boolean;
+  /** An (i) after the label that explains the value. */
+  readonly info?: { readonly text: string; readonly topic: string };
+  /**
    * The value is a button with "›" that opens what it names (the bean, the
    * grinder, a chart); `opened` reports its key.
    */
@@ -93,7 +112,7 @@ const NONE: ReadonlySet<string> = new Set();
 @Component({
   selector: 'app-card-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, NgTemplateOutlet],
+  imports: [IonIcon, NgTemplateOutlet, FlavorListComponent, TooltipDirective],
   styleUrl: './card-values.component.scss',
   host: { '[class.list]': 'listed()' },
   template: `
@@ -112,7 +131,7 @@ const NONE: ReadonlySet<string> = new Set();
           [attr.data-key]="cell.key"
         >
           <!-- prettier-ignore -->
-          <dt class="bq-card-value-label">@if (cell.labelSaid) {<span aria-hidden="true">{{ cell.label }}</span><span class="visually-hidden">{{ cell.labelSaid }}</span>} @else {{{ cell.label }}}</dt>
+          <dt class="bq-card-value-label">@if (cell.labelSaid) {<span aria-hidden="true">{{ cell.label }}</span><span class="visually-hidden">{{ cell.labelSaid }}</span>} @else {{{ cell.label }}}@if (cell.info; as info) {<ion-icon class="info" name="information-circle-outline" [tooltip]="info.text" [tooltipTopic]="info.topic" />}</dt>
           <dd
             class="bq-card-value-text"
             [class.figure]="!!cell.figure || !!cell.parts"
@@ -121,6 +140,7 @@ const NONE: ReadonlySet<string> = new Set();
               <button
                 type="button"
                 class="link"
+                [class.edge]="!!cell.edge"
                 (click)="opened.emit(cell.key)"
               >
                 <ng-container
@@ -150,7 +170,7 @@ const NONE: ReadonlySet<string> = new Set();
       }
     </ng-template>
     <!-- prettier-ignore -->
-    <ng-template #piece let-part>@if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
+    <ng-template #piece let-part>@if (part.flavors; as flavors) {<app-flavor-list [items]="flavors" [lines]="4" [all]="!!part.flavorsAll" (allOpened)="opened.emit(part.key + ':all')" />} @else if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
   `,
 })
 export class CardValuesComponent {
@@ -194,7 +214,7 @@ export class CardValuesComponent {
   });
 
   public constructor() {
-    addIcons({ chevronForwardOutline, star });
+    addIcons({ chevronForwardOutline, informationCircleOutline, star });
     // Measured when the texts, the text size or the window change, not on
     // every render; the measure itself does not depend on what it decided
     // before, so it settles in one step.

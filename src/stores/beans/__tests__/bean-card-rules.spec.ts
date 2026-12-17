@@ -1,5 +1,6 @@
 import { Bean } from '../../../classes/bean/bean';
 import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
+import { BeanManageParameter } from '../../../classes/parameter/beanManageParameter';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
@@ -423,6 +424,23 @@ describe('bean-card-rules', () => {
       bean.bean_information = [origin({ country: 'Kenia', region: 'Nyeri' })];
       return bean;
     }
+
+    it('shows the own aromas in detailed by default, though no form field records them', () => {
+      const bean = filled();
+      bean.cupped_flavor = {
+        predefined_flavors: { '4': true },
+        custom_flavors: [],
+      };
+      const settings = {
+        bean_visible_list_view_parameters: new BeanListViewParameter(),
+        bean_manage_parameters: new BeanManageParameter(),
+      };
+      const detailed = beanLevelKeys(settings, bean, 'detailed');
+      expect([...detailed.short, ...detailed.more]).toContain('cupped_flavor');
+      expect(beanLevelKeys(settings, bean, 'standard').short).not.toContain(
+        'cupped_flavor',
+      );
+    });
 
     it('shows the chosen values in the order of the card', () => {
       expect(

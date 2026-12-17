@@ -7,7 +7,7 @@ import {
   output,
 } from '@angular/core';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import {
@@ -76,13 +76,14 @@ import {
 } from '../../../stores/preparations/preparation-card-rules';
 import { ratingDisplay } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { shownFlavors } from '../../cupping/cupping-texts';
 import { BeanCardCell, beanCardView, beanRestLine } from './bean-card-texts';
 import { BeanRestComponent } from './bean-rest.component';
 
 type BeanEntry = DeepReadonly<IBean>;
 
 /** Values with a long text, over the full width of the card. */
-const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
+const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
 
 /**
  * The card of a bean: its photo, if it has one, the name, and below it the facts
@@ -188,6 +189,7 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
   `,
 })
 export class BeanCardComponent {
+  private readonly translate = inject(TranslateService);
   private readonly usageStore = inject(BeanUsageStore);
   private readonly today = inject(AppClock).today;
   private readonly settings = inject(SettingsStore).settings;
@@ -474,6 +476,11 @@ export class BeanCardComponent {
   /** A value of the card as a cell; its texts are empty without one. */
   private cell(bean: BeanEntry, key: BeanCardKey): BeanCardCell {
     const label = this.t(beanCardLabel(key));
+    if (key === 'cupped_flavor') {
+      const flavors = shownFlavors(bean.cupped_flavor, this.translate);
+      const shown = flavors.map((flavor) => flavor.label).join(' · ');
+      return { key, label, shown, spoken: shown, flavors, wide: true };
+    }
     const words = this.words(bean, key);
     return {
       key,
@@ -536,6 +543,9 @@ export class BeanCardComponent {
   private value(value: BeanCardValue): ValueText | undefined {
     if ('date' in value) {
       return this.day(moment(value.date).unix());
+    }
+    if ('flavors' in value) {
+      return undefined;
     }
     return 'cost' in value
       ? costValue(value.cost, this.language(), this.currency())

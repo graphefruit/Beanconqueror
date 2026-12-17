@@ -95,10 +95,11 @@ test('a new brew shows its entered values in the list and in the details', async
       name: 'Ethiopia Yirgacheffe Natural',
     }),
   ).toBeVisible();
-  // The rating stands in the head, so no result is left to group.
+  // The rating stands in the head; the result leads to cupping the brew.
   expect(await detailGroupNames(page)).toEqual([
     'Recipe',
     'Grinding',
+    'Result',
     'Equipment',
     'Note',
   ]);

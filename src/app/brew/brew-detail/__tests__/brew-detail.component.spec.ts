@@ -57,8 +57,8 @@ import { BrewListStore } from '../../../../stores/brews/brew-list.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { CuppingViewSheetComponent } from '../../../cupping/cupping-view-sheet/cupping-view-sheet.component';
 import { VesselWording } from '../../../vessel/vessel-wording';
-import { BrewCuppingChartComponent } from '../../brew-cupping-chart/brew-cupping-chart.component';
 import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
 
@@ -133,7 +133,6 @@ describe('BrewDetailComponent', () => {
     spyOn(Brew.prototype, 'getBean').and.callFake(() => bean);
     spyOn(Brew.prototype, 'getMill').and.callFake(() => mill);
     uiBrewHelper = jasmine.createSpyObj<UIBrewHelper>('UIBrewHelper', {
-      showCupping: false,
       editBrew: Promise.resolve(undefined),
       cupBrew: Promise.resolve(),
     });
@@ -347,6 +346,8 @@ describe('BrewDetailComponent', () => {
       'BREW_CARD_TDS',
       'BREW_CARD_EXTRACTION_YIELD',
       'BREW_DATA_COFFEE_TYPE',
+      // Not cupped yet: the cell leads to cupping it.
+      'BREW_HEADER_CUPPING',
     ]);
   });
 
@@ -468,9 +469,9 @@ describe('BrewDetailComponent', () => {
     expect(modal.create.calls.count()).toBeGreaterThan(0);
   });
 
-  it('opens the cupping of a cupped brew and shows its aromas', async () => {
-    uiBrewHelper.showCupping.and.returnValue(true);
+  it('opens the cupping of a cupped brew to read and shows its aromas', async () => {
     const brew = fullBrew();
+    brew.cupping.body = 7;
     brew.cupping.notes = 'Juicy';
     brew.cupped_flavor.custom_flavors = ['Hibiscus'];
     await show(brew);
@@ -486,13 +487,32 @@ describe('BrewDetailComponent', () => {
       present: () => Promise.resolve(),
       onWillDismiss: () => Promise.resolve({}),
     } as never);
-    button('BREW_DETAIL_CUPPING_CHART').click();
+    button('.link.edge').click();
     await fixture.whenStable();
-    // The diagram only to read; cupping again is "Taste" in the sheet.
     expect(modal.create.calls.mostRecent().args[0].component).toBe(
-      BrewCuppingChartComponent,
+      CuppingViewSheetComponent,
     );
     expect(uiBrewHelper.cupBrew.calls.count()).toBe(0);
+  });
+
+  it('edits the cupping from the sheet that shows it', async () => {
+    const brew = fullBrew();
+    brew.cupping.body = 7;
+    await show(brew);
+    modal.create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({ role: 'edit' }),
+    } as never);
+    button('.link.edge').click();
+    await fixture.whenStable();
+    expect(uiBrewHelper.cupBrew.calls.count()).toBe(1);
+  });
+
+  it('leads a brew without cupping to cupping it', async () => {
+    await show(fullBrew());
+    button('POPOVER_BREWS_OPTION_CUPPING').click();
+    await fixture.whenStable();
+    expect(uiBrewHelper.cupBrew.calls.count()).toBe(1);
   });
 
   it('lists several beans in a group, each opening its bean', async () => {
@@ -598,7 +618,10 @@ describe('BrewDetailComponent', () => {
     const text = root().textContent;
     expect(text).toContain('200 g');
     expect(text).not.toContain('(gr)');
-    expect(labelsOf('result')).toEqual(['BREW_DATA_RATING']);
+    expect(labelsOf('result')).toEqual([
+      'BREW_DATA_RATING',
+      'BREW_HEADER_CUPPING',
+    ]);
     expect(text).toContain('VALUE_NOT_RATED');
     expect(labelsOf('recipe')).toEqual(['BREW_DATA_BREW_QUANTITY']);
   });

@@ -1020,61 +1020,6 @@ describe('UIBrewHelper brew data', () => {
     });
   });
 
-  describe('cupping', () => {
-    const scores = [
-      'dry_fragrance',
-      'wet_aroma',
-      'brightness',
-      'flavor',
-      'body',
-      'finish',
-      'sweetness',
-      'clean_cup',
-      'complexity',
-      'uniformity',
-    ];
-
-    it('is hidden while no score was given', () => {
-      const brew = new Brew();
-      brew.cupping.cuppers_correction = 3;
-      brew.cupping.notes = 'not a score';
-
-      expect(helper.showCupping(brew)).toBeFalse();
-    });
-
-    for (const score of scores) {
-      it(`is shown for a ${score} score`, () => {
-        const brew = new Brew();
-        brew.cupping[score] = 0.5;
-
-        expect(helper.showCupping(brew)).toBeTrue();
-      });
-    }
-
-    it('charts the ten scores of a brew and of a cupping in the same order', () => {
-      const brew = new Brew();
-      scores.forEach((score, index) => (brew.cupping[score] = index + 1));
-
-      const ofBrew = helper.getCuppingChartData(brew);
-      const ofCupping = helper.getCuppingChartData({ ...brew.cupping });
-
-      expect(ofBrew.type).toBe('radar');
-      expect(ofBrew.data.datasets[0].data).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-      ]);
-      expect(ofBrew.data.labels).toEqual(
-        scores.map((score) => `CUPPING_SCORE_${score.toUpperCase()}`),
-      );
-      expect(ofCupping.data).toEqual(ofBrew.data);
-      expect(ofBrew.options.scale).toEqual({
-        beginAtZero: true,
-        max: 10,
-        min: 0,
-        step: 0.1,
-      });
-    });
-  });
-
   describe('repeating the last brew of a bean by its share code', () => {
     let brewsOfBean: Brew[];
 

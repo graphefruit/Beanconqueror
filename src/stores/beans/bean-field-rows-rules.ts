@@ -168,6 +168,7 @@ export const BEAN_CARD_KEYS = [
   'cost',
   'aromatics',
   'cupping_points',
+  'cupped_flavor',
   'url',
   'ean_article_number',
   'region',
@@ -185,6 +186,9 @@ export const BEAN_CARD_KEYS = [
 
 export type BeanCardKey = (typeof BEAN_CARD_KEYS)[number];
 
+/** Values the card can show that no form field records: in "detailed" by default. */
+const CARD_ONLY: readonly BeanCardKey[] = ['cupped_flavor'];
+
 /** The values with a place of their own on the card: the first five. */
 export const BEAN_CARD_PLACED: readonly BeanCardKey[] = BEAN_CARD_KEYS.slice(
   0,
@@ -196,6 +200,7 @@ const LABELS = new Map([...FORM, ...BEAN_VARIETY_FIELDS]);
 const CARD_LABELS = new Map<BeanFieldKey, string>([
   ['weight', 'BEAN_SORT_WEIGHT_REMAINING'],
   ['roastingDate', 'BEAN_SORT_BEAN_AGE'],
+  ['cupped_flavor', 'CUPPING.YOUR_AROMAS'],
 ]);
 
 /** The label of the field `key` in the bean form and the details. */
@@ -292,7 +297,10 @@ export function beanCardSource(
     view: settings.bean_card_view,
     // Name, age and the rest of the bag are enough to choose a bean.
     compactDefault: ['weight', 'roastingDate'],
-    detailedDefault: (key) => form !== undefined && beanFieldInForm(form, key),
+    // A value of the card only (the own aromas) has no form field to follow.
+    detailedDefault: (key) =>
+      CARD_ONLY.includes(key) ||
+      (form !== undefined && beanFieldInForm(form, key)),
     inForm: () => true,
   };
 }

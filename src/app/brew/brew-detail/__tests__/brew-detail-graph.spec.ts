@@ -140,7 +140,6 @@ describe('BrewDetailComponent graph', () => {
           useValue: {
             editBrew,
             repeatBrew,
-            showCupping: () => false,
           },
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },

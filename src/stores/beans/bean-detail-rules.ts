@@ -69,6 +69,9 @@ export type BeanDetailKey =
   | 'co2e_kg'
   | 'aromatics'
   | 'cupping_points'
+  | 'flavors'
+  | 'cupping'
+  | 'cupping_note'
   | 'note'
   | 'attachments';
 
@@ -135,7 +138,10 @@ const GROUPS: readonly (readonly [
     'purchase',
     ['cost', 'buyDate', 'weight', 'url', 'ean_article_number', 'co2e_kg'],
   ],
-  ['tasting', ['aromatics', 'cupping_points']],
+  [
+    'tasting',
+    ['aromatics', 'cupping_points', 'flavors', 'cupping', 'cupping_note'],
+  ],
   ['note', ['note']],
   ['photos', ['attachments']],
 ];

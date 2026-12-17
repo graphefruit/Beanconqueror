@@ -122,8 +122,14 @@ describe('beanDetailGroups', () => {
     ]);
   });
 
-  it('puts aromas and cupping points under tasting', () => {
-    expect(keysOf('tasting')).toEqual(['aromatics', 'cupping_points']);
+  it('puts the aromas and points of the roaster, then the own cupping under tasting', () => {
+    expect(keysOf('tasting')).toEqual([
+      'aromatics',
+      'cupping_points',
+      'flavors',
+      'cupping',
+      'cupping_note',
+    ]);
   });
 
   it('shows a stored value also with its field switched off in the form', () => {

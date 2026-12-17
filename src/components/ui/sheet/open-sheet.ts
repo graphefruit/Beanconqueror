@@ -11,6 +11,11 @@ export interface SheetOptions {
   readonly canDismiss?: () => Promise<boolean>;
   /** Focus the element marked `data-sr-focus` once the sheet is shown. */
   readonly focus?: boolean;
+  /**
+   * 90 % high from the start, whatever it shows, so a search or an opened
+   * group never moves what is on top.
+   */
+  readonly tall?: boolean;
 }
 
 export interface SheetResult<T> {
@@ -28,7 +33,7 @@ export async function openSheet<T>(
 ): Promise<SheetResult<T>> {
   const modal = await modalController.create({
     component: options.component,
-    cssClass: 'bq-sheet',
+    cssClass: options.tall ? ['bq-sheet', 'bq-sheet--tall'] : 'bq-sheet',
     // One size only, so the grip has nothing to cycle: 'none' takes it out
     // of the tab order and the labels service hides it from screen readers.
     ...(options.tablet

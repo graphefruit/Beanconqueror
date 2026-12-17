@@ -196,3 +196,24 @@
   vertical-align: -0.125em;
   color: var(--bq-text-secondary);
 }
+
+// A link over the whole cell, its arrow at the end of the cell (the cupping).
+.link.edge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+// A score with its text may need two lines in a link over the whole cell.
+.link.edge .piece {
+  white-space: normal;
+}
+
+.info {
+  margin-inline-start: var(--bq-space-1);
+  font-size: 1.1em;
+  vertical-align: -0.15em;
+  color: var(--bq-text-secondary);
+  cursor: pointer;
+}

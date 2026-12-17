@@ -14,6 +14,8 @@ export interface IBeanParameter {
   url: boolean;
   ean_article_number: boolean;
   cupping_points: boolean;
+  /** The own aromas of a cupping: a value of the card only, no form field. */
+  cupped_flavor?: boolean;
   decaffeinated: boolean;
   bean_roasting_type: boolean;
 

@@ -28,6 +28,15 @@ function set(on: readonly (keyof IBeanParameter)[]): IBeanParameter {
 }
 
 describe('bean field rows', () => {
+  it('offers no form switch for the own aromas, a value of the card only', () => {
+    const keys = [
+      ...beanFieldRows(new BeanManageParameter()).on,
+      ...beanFieldRows(new BeanManageParameter()).off,
+    ].map((row) => row.key);
+    expect(keys).not.toContain('cupped_flavor');
+    expect(BEAN_CARD_KEYS).toContain('cupped_flavor');
+  });
+
   describe('of the form', () => {
     it('keep what a bean needs in its form, said as always', () => {
       const rows = beanFieldRows(set([]));

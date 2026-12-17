@@ -86,7 +86,9 @@ function documentLanguage(): string {
  * the number keyboard). With `off` it also stands for the switch the value
  * belongs to: below the smallest value it is "Off", + switches on with the
  * stored value, typing 0 or the word for off switches off, and a ✕ next to
- * a value switches off at once.
+ * a value switches off at once. With `start` the value may be not set: it
+ * shows "–", − and + set `start`, and typing 0 or clearing the field makes it
+ * not set again.
  *
  * The buttons carry the value in their name ("Timer start from 0.5 grams,
  * increase", not "plus"), and a new value is reported through `announce`
@@ -101,16 +103,17 @@ function documentLanguage(): string {
   template: `
     @let offWord = 'STEPPER.VALUE_OFF' | translate;
     @let offSaid = 'A11Y.STEPPER_OFF_SAID' | translate: { name: label() };
+    @let unsetWord = 'A11Y.STEPPER_UNSET' | translate;
     <button
       type="button"
       [attr.aria-label]="
         isOff()
           ? ('A11Y.STEPPER_OFF_DECREASE' | translate: { name: label() })
           : ('A11Y.STEPPER_DECREASE'
-            | translate: { name: label(), value: spoken() })
+            | translate: { name: label(), value: spoken() ?? unsetWord })
       "
       [attr.aria-disabled]="atMin()"
-      (click)="change(-1, offSaid)"
+      (click)="change(-1, offSaid, unsetWord)"
     >
       <span aria-hidden="true">−</span>
     </button>
@@ -121,9 +124,12 @@ function documentLanguage(): string {
         autocomplete="off"
         [attr.id]="controlId()"
         [value]="isOff() ? offWord : shown()"
+        [attr.placeholder]="canUnset() ? '–' : null"
+        [attr.enterkeyhint]="enterKeyHint()"
         [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
         [attr.aria-label]="fieldName()"
-        (change)="type($event, offWord, offSaid)"
+        [attr.aria-description]="isUnset() ? unsetWord : null"
+        (change)="type($event, offWord, offSaid, unsetWord)"
       />
       @if (unit() && !isOff()) {
         <span class="unit" aria-hidden="true">{{ unit() }}</span>
@@ -148,10 +154,10 @@ function documentLanguage(): string {
         isOff()
           ? ('A11Y.STEPPER_OFF_INCREASE' | translate: { name: label() })
           : ('A11Y.STEPPER_INCREASE'
-            | translate: { name: label(), value: spoken() })
+            | translate: { name: label(), value: spoken() ?? unsetWord })
       "
       [attr.aria-disabled]="atMax()"
-      (click)="change(1, offSaid)"
+      (click)="change(1, offSaid, unsetWord)"
     >
       <span aria-hidden="true">+</span>
     </button>
@@ -270,11 +276,19 @@ export class StepperComponent {
   public readonly label = input.required<string>();
   /** The stored value; kept while switched off. */
   public readonly value = input.required<number>();
+  /** The value is not set yet (with `start`): it shows "–". */
+  public readonly unset = input(false);
   /** Whether it is switched off; null for a stepper that cannot be. */
   public readonly off = input<boolean | null>(null);
   public readonly min = input.required<number>();
   public readonly max = input.required<number>();
   public readonly step = input(1);
+  /** Where − stops; `min` by default. A typed value may go down to `min`. */
+  public readonly stepMin = input<number | null>(null);
+  /** The key "Enter" shows on the keyboard: "next" or "done". */
+  public readonly enterKeyHint = input<'next' | 'done' | null>(null);
+  /** Where − and + take a value that is not set; null if it is always set. */
+  public readonly start = input<number | null>(null);
   /** Unit shown after the value, e.g. "g". */
   public readonly unit = input('');
   /** Unit as a screen reader says it, e.g. "grams"; the shown unit by default. */
@@ -289,6 +303,8 @@ export class StepperComponent {
   /** Language of the shown number; the page's language by default. */
   public readonly language = input(documentLanguage());
   /** A new value, or null when switched off. */
+
+  /** A new value, or null when switched off or not set. */
   public readonly valueChange = output<number | null>();
   /** What to announce after a change, for the live region of the page. */
   public readonly announce = output<string>();
@@ -304,23 +320,42 @@ export class StepperComponent {
   protected readonly canSwitchOff = computed(() => this.off() !== null);
   private readonly spokenUnit = computed(() => this.unitName() || this.unit());
 
+  protected readonly canUnset = computed(() => this.start() !== null);
   protected readonly isOff = computed(() => this.off() === true);
+  protected readonly isUnset = computed(() => this.canUnset() && this.unset());
   protected readonly atMin = computed(
-    () => this.isOff() || (!this.canSwitchOff() && this.value() <= this.min()),
+    () =>
+      this.isOff() ||
+      (!this.isUnset() &&
+        !this.canSwitchOff() &&
+        this.value() <= (this.stepMin() ?? this.min())),
   );
   protected readonly atMax = computed(
-    () => !this.isOff() && this.value() >= this.max(),
+    () => !this.isOff() && !this.isUnset() && this.value() >= this.max(),
   );
-  protected readonly shown = computed(() => this.show(this.value()));
+  protected readonly shown = computed(() =>
+    this.isUnset() ? '' : this.show(this.value()),
+  );
   /** Characters of the shown value, for the width of its field. */
-  protected readonly chars = computed(() => this.shown().length);
-  protected readonly spoken = computed(() => this.say(this.value()));
+  protected readonly chars = computed(() => Math.max(this.shown().length, 1));
+  /** The value as said; undefined when not set. */
+  protected readonly spoken = computed(() =>
+    this.isUnset() ? undefined : this.say(this.value()),
+  );
   protected readonly fieldName = computed(() =>
     this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),
   );
 
-  protected change(direction: -1 | 1, offSaid: string): void {
+  protected change(
+    direction: -1 | 1,
+    offSaid: string,
+    unsetWord: string,
+  ): void {
     if (direction < 0 ? this.atMin() : this.atMax()) {
+      return;
+    }
+    if (this.isUnset()) {
+      this.set(this.start(), offSaid, unsetWord);
       return;
     }
     this.set(
@@ -328,10 +363,11 @@ export class StepperComponent {
         this.value(),
         this.isOff(),
         direction,
-        this.bounds(),
+        { ...this.bounds(), min: this.stepMin() ?? this.min() },
         this.canSwitchOff(),
       ),
       offSaid,
+      unsetWord,
     );
   }
 
@@ -344,28 +380,41 @@ export class StepperComponent {
     this.valueChange.emit(null);
   }
 
-  protected type(event: Event, offWord: string, offSaid: string): void {
+  protected type(
+    event: Event,
+    offWord: string,
+    offSaid: string,
+    unsetWord: string,
+  ): void {
     const field = event.target as HTMLInputElement;
-    const typed = parseStepperValue(
-      field.value,
-      this.bounds(),
-      documentLanguage(),
-      this.canSwitchOff() ? offWord : undefined,
-    );
-    const current = this.isOff() ? null : this.value();
+    const cleared = this.canUnset() && field.value.trim() === '';
+    const typed = cleared
+      ? null
+      : parseStepperValue(
+          field.value,
+          this.bounds(),
+          documentLanguage(),
+          this.canSwitchOff() ? offWord : this.canUnset() ? '' : undefined,
+        );
+    const current = this.isOff() || this.isUnset() ? null : this.value();
     const next = typed === undefined ? current : typed;
     // The value input does not change when the typed number is the current
     // one or is kept within the bounds to it, so the field is written here.
-    field.value = next === null ? offWord : this.show(next);
+    field.value =
+      next === null ? (this.canUnset() ? '' : offWord) : this.show(next);
     if (next !== current) {
-      this.set(next, offSaid);
+      this.set(next, offSaid, unsetWord);
     }
   }
 
-  private set(next: number | null, offSaid: string): void {
+  private set(next: number | null, offSaid: string, unsetWord: string): void {
     this.valueChange.emit(next);
     this.announce.emit(
-      next === null ? offSaid : `${this.label()} ${this.say(next)}`,
+      next === null
+        ? this.canUnset()
+          ? `${this.label()} ${unsetWord}`
+          : offSaid
+        : `${this.label()} ${this.say(next)}`,
     );
   }
 
