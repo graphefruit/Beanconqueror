@@ -23,7 +23,6 @@ import { GreenBeanCommands } from '../../../stores/green-beans/green-bean-comman
 import { ingestGreenBean } from '../../../stores/green-beans/green-bean.store';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import {
   legacyGreenBeanEntry,
   legacyRoastedBeanEntry,
@@ -334,16 +333,12 @@ describe('GreenBeanInformationComponent', () => {
       ]);
     });
 
-    itKnownWrong(
-      'adds up the green bean weights of roasts stored as text',
-      'joins them as text',
-      () => {
-        beans.set([stored('300'), stored(100)]);
-        const element = render(legacyGreenBean()).nativeElement as HTMLElement;
+    it('adds up the green bean weights of roasts stored as text', () => {
+      beans.set([stored('300'), stored(100)]);
+      const element = render(legacyGreenBean()).nativeElement as HTMLElement;
 
-        expect(texts(element).slice(2)).toEqual(['2', '400g of 1000g (600g)']);
-      },
-    );
+      expect(texts(element).slice(2)).toEqual(['2', '400g of 1000g (600g)']);
+    });
 
     it('counts the frozen portions of a roast once and the green weight of each', () => {
       beans.set([
