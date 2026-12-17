@@ -368,7 +368,8 @@ export const FORM_APP: Targets = {
   cell: 'app-cell:not(.readonly)',
   cellLabel: 'app-cell:not(.readonly) .label',
   numberValue: 'app-cell input.value[inputmode="decimal"]',
-  textValue: 'app-cell textarea.value, app-cell input.value[role="combobox"]',
+  // Words: a note, a line of text, a field with suggestions.
+  textValue: 'app-cell textarea.value, app-cell input.value:not([inputmode])',
   readonlyCell: 'app-cell.readonly',
   readonlyValue: 'app-cell.readonly .value',
   segment: 'app-segment [role="radiogroup"]',

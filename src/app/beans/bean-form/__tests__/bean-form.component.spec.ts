@@ -831,6 +831,36 @@ describe('BeanFormComponent', () => {
     pages.remove();
   });
 
+  it('keeps name, web address and the other short texts on one line, notes and taste over several', async () => {
+    withSwitches(true, true);
+    const { element } = await openStored({
+      bean: ingestBean(
+        JSON.stringify({
+          ...fullBean(),
+          name: 'Kiambu\nAA',
+          note: 'Sweet\nlong',
+        }),
+      ),
+    });
+    const field = (key: string) =>
+      element.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `#bean-form-${key} :is(input, textarea)`,
+      );
+
+    expect(
+      ['name', 'url', 'ean_article_number', 'roast_custom'].map(
+        (key) => field(key)?.tagName,
+      ),
+    ).toEqual(['INPUT', 'INPUT', 'INPUT', 'INPUT']);
+    expect(field('url').getAttribute('inputmode')).toBe('url');
+    expect(
+      ['note', 'frozenNote', 'aromatics'].map((key) => field(key)?.tagName),
+    ).toEqual(['TEXTAREA', 'TEXTAREA', 'TEXTAREA']);
+    // A line break of an older version shows as a space and is kept.
+    expect(field('name').value).toBe('Kiambu AA');
+    expect(field('note').value).toBe('Sweet\nlong');
+  });
+
   it('names the stored roast degree in the head of the swatches, also a half one', async () => {
     const { element } = await harness.open({
       bean: ingestBean(JSON.stringify({ ...fullBean(), roast_range: 2.5 })),
