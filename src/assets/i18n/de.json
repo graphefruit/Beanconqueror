@@ -2596,6 +2596,8 @@
     "LIST_FILTER_SORT": "Sortieren",
     "LIST_FILTER_ORDER": "Reihenfolge",
     "LIST_FILTER_STATES": "Filter",
+    "LIST_FILTER_SHOW": "Zeigen",
+    "LIST_FILTER_SHOW_KEEP": "Mindestens einer bleibt angehakt.",
     "LIST_FILTER_RESET_UNDO": "Filter zurückgesetzt",
     "LIST_FILTER_PROPERTIES": "Eigenschaften",
     "LIST_FILTER_APPLY": "{{result}} anzeigen",

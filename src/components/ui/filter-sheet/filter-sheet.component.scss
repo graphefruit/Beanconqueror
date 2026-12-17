@@ -158,6 +158,20 @@ ion-checkbox {
   font-variant-numeric: tabular-nums;
 }
 
+// Why the last state ticked is dimmed, 8 below the rows.
+.keep {
+  margin: 0;
+  padding-block-start: var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// A kept state shows ticked as any other, not faded as Ionic dims it.
+ion-checkbox.checkbox-disabled.checkbox-checked {
+  opacity: 1;
+}
+
 // The groups 12 apart, the first at the top of the section; the rows of a
 // group are a list, which would lose its margin to the rule above.
 .properties > * + * {

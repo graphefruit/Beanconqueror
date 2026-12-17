@@ -86,6 +86,30 @@
         </ion-list>
       </fieldset>
     }
+    @if (showStates().length > 0) {
+      <fieldset class="apart show">
+        <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>
+        <ion-list class="bq-rows">
+          @for (state of showStates(); track state.value) {
+            <!-- The last state ticked cannot be unticked: disabled, and its name says why. -->
+            <ion-item lines="full">
+              <ion-checkbox
+                justify="start"
+                labelPlacement="end"
+                [checked]="state.checked"
+                [disabled]="state.kept"
+                (ionChange)="tickShown(state.value, $event.detail.checked)"
+                ><span class="visually-hidden">{{ state.label }}, {{ state.count }}{{ state.kept ? '. ' + ('LIST_FILTER_SHOW_KEEP' | translate) : '' }}</span
+                ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
+              >
+            </ion-item>
+          }
+        </ion-list>
+        @if (keeping()) {
+          <p class="keep" aria-hidden="true">{{ 'LIST_FILTER_SHOW_KEEP' | translate }}</p>
+        }
+      </fieldset>
+    }
     @if (states().length > 0) {
       <fieldset class="apart states">
         <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>

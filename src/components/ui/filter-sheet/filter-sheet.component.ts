@@ -61,6 +61,8 @@ export interface FilterState {
   readonly reversed: boolean;
   /** The states the list keeps to, e.g. the archive; none for the start. */
   readonly only: readonly string[];
+  /** The states ticked of `FilterSheetModel.show`. */
+  readonly show?: readonly string[];
   readonly picked: readonly string[];
   /** The values chosen of each property of `FilterSheetModel.facets`. */
   readonly facets?: Readonly<Record<string, readonly string[]>>;
@@ -87,6 +89,14 @@ export interface FilterSheetModel {
   readonly orders: (sort: string) => readonly [string, string];
   /** The states to keep to, e.g. the archive, with their counts. */
   readonly only: readonly (FilterOption & { readonly count: number })[];
+  /**
+   * The states shown together, e.g. those in stock and the frozen ones: at
+   * least one stays ticked, `start` while nothing else is chosen.
+   */
+  readonly show?: {
+    readonly options: readonly (FilterOption & { readonly count: number })[];
+    readonly start: readonly string[];
+  };
   /** Groups of values to pick several of, e.g. the styles. */
   readonly groups: readonly {
     readonly title: string;
@@ -143,8 +153,9 @@ export function facetOptions(
 
 /**
  * The one sheet "Sort and filter" of a list: sort as radio rows,
- * below it the order in the words of the sort, the states under "Filter" as
- * boxes with their counts, values as chips to pick several. A
+ * below it the order in the words of the sort, the states to show together
+ * and those to keep to under "Filter" as boxes with their counts, values as
+ * chips to pick several. A
  * group of many values is one row naming the picked, which opens its values
  * as boxes on a page of the sheet, searchable from nine on.
  * Nothing changes until its button "Show 7 methods"; × closes without.
@@ -191,6 +202,7 @@ export class FilterSheetComponent {
   protected readonly sort = linkedSignal(() => this.state().sort);
   protected readonly reversed = linkedSignal(() => this.state().reversed);
   protected readonly only = linkedSignal(() => this.state().only);
+  protected readonly shown = linkedSignal(() => this.state().show ?? []);
   protected readonly picked = linkedSignal(() => this.state().picked);
   protected readonly facetValues = linkedSignal(
     () => this.state().facets ?? {},
@@ -200,6 +212,7 @@ export class FilterSheetComponent {
     sort: this.sort(),
     reversed: this.reversed(),
     only: this.only(),
+    ...(this.model().show ? { show: this.shown() } : {}),
     picked: this.picked(),
     facets: this.facetValues(),
   }));
@@ -235,8 +248,28 @@ export class FilterSheetComponent {
   protected readonly dirty = computed(
     () =>
       this.only().length > 0 ||
+      this.showMoved() ||
       this.picked().length > 0 ||
       Object.values(this.facetValues()).some((values) => values.length > 0),
+  );
+  private readonly showMoved = computed(() => {
+    const start = this.model().show?.start ?? [];
+    const shown = this.shown();
+    return (
+      shown.length !== start.length || shown.some((one) => !start.includes(one))
+    );
+  });
+  /** The states to show, each ticked or not; the last one ticked is kept. */
+  protected readonly showStates = computed(() => {
+    const shown = this.shown();
+    return (this.model().show?.options ?? []).map((state) => ({
+      ...state,
+      checked: shown.includes(state.value),
+      kept: shown.length === 1 && shown[0] === state.value,
+    }));
+  });
+  protected readonly keeping = computed(() =>
+    this.showStates().some((state) => state.kept),
   );
   /** Each property with the names of its chosen values, or "All". */
   protected readonly facetRows = computed(() => {
@@ -367,6 +400,14 @@ export class FilterSheetComponent {
     );
   }
 
+  /** A state to show; the last one ticked stays, as the list shows one at least. */
+  protected tickShown(value: string, checked: boolean): void {
+    this.shown.update((shown) => {
+      const rest = shown.filter((one) => one !== value);
+      return checked ? [...rest, value] : rest.length > 0 ? rest : shown;
+    });
+  }
+
   protected toggle(value: string): void {
     const picked = this.picked();
     this.picked.set(
@@ -411,6 +452,7 @@ export class FilterSheetComponent {
 
   protected reset(): void {
     this.only.set([]);
+    this.shown.set(this.model().show?.start ?? []);
     this.picked.set([]);
     this.facetValues.set({});
   }
