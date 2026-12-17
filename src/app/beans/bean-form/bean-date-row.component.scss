@@ -23,8 +23,10 @@
   gap: var(--bq-space-3);
 }
 
+// A quick button wraps as a whole, never inside its word.
 button {
   min-height: var(--bq-touch-target);
+  white-space: nowrap;
   padding: 0 calc(var(--bq-space-1) / 2);
   border: 0;
   border-radius: var(--bq-radius-pill);

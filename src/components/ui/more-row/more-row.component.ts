@@ -57,7 +57,8 @@ import { PiecesComponent } from '../pieces/pieces.component';
       gap: var(--bq-space-2);
       width: 100%;
       min-height: var(--bq-space-12);
-      padding: 0 var(--bq-space-4);
+      /* Room above and below once the label and its summary wrap. */
+      padding: var(--bq-space-2) var(--bq-space-4);
       border: 0;
       background: transparent;
       color: var(--bq-text-primary);
