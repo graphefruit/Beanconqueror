@@ -12,6 +12,7 @@ import {
   cellNumberText,
   costCell,
   greenBeanFormLayout,
+  hasFrozenData,
   moreFilled,
   originLayout,
 } from '../bean-form-layout-rules';
@@ -380,6 +381,25 @@ describe('bean form layout rules', () => {
       const layout = beanFormLayout(off, legacy);
 
       expect(moreFilled(layout.more, legacy)).toEqual(['BEAN_DATA_EAN']);
+    });
+  });
+
+  describe('hasFrozenData', () => {
+    it('opens freezing that holds a value and folds an empty one', () => {
+      expect(hasFrozenData({})).toBeFalse();
+      expect(
+        hasFrozenData({
+          frozenDate: '',
+          frozenStorageType: 'UNKNOWN',
+        } as never),
+      ).toBeFalse();
+      expect(hasFrozenData({ frozenNote: 'top shelf' })).toBeTrue();
+      expect(
+        hasFrozenData({ unfrozenDate: '2026-01-04T10:00:00.000Z' }),
+      ).toBeTrue();
+      expect(
+        hasFrozenData({ frozenStorageType: 'ZIP_LOCK' } as never),
+      ).toBeTrue();
     });
   });
 

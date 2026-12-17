@@ -30,8 +30,9 @@ let nextId = 0;
   styleUrl: './roast-swatches.component.scss',
   template: `
     <!-- "· 2,5 von 5" stays with the label: no space to break at before it. -->
+    <!-- The group is named by the label alone; its radios say what is chosen. -->
     <!-- prettier-ignore -->
-    <span class="head" [id]="headId">{{ label() | translate }}<span class="value">&nbsp;<span aria-hidden="true">·&nbsp;</span>@if (valueText()) {<span>{{ 'A11Y.RANGE_VALUE_OF_MAX' | translate: headValue() }}</span>} @else {<span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span>}</span></span>
+    <span class="head"><span [id]="headId">{{ label() | translate }}</span><span class="value">&nbsp;<span aria-hidden="true">·&nbsp;</span>@if (valueText()) {<span>{{ 'A11Y.RANGE_VALUE_OF_MAX' | translate: headValue() }}</span>} @else {<span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span>}</span></span>
     <div
       class="fields"
       role="radiogroup"

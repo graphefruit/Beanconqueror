@@ -15,6 +15,8 @@ import { CellComponent } from '../cell.component';
     label="BEAN_DATA_WEIGHT"
     [(value)]="value"
     [kind]="kind()"
+    [multiline]="multiline()"
+    [literal]="literal()"
     [unit]="unit()"
     [unitSaid]="unitSaid()"
     [labelSaid]="labelSaid()"
@@ -34,7 +36,9 @@ import { CellComponent } from '../cell.component';
 })
 class HostComponent {
   public readonly value = signal('');
-  public readonly kind = signal<'decimal' | 'text'>('decimal');
+  public readonly kind = signal<'decimal' | 'text' | 'url'>('decimal');
+  public readonly multiline = signal(false);
+  public readonly literal = signal(false);
   public readonly unit = signal('g');
   public readonly unitSaid = signal('');
   public readonly labelSaid = signal('');
@@ -204,14 +208,55 @@ describe('CellComponent', () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it('wraps text in a field that grows with its lines', async () => {
+  it('wraps a text over several lines in a field that grows with its lines', async () => {
+    host.kind.set('text');
+    host.multiline.set(true);
+    host.value.set('Sweet,\nlong finish');
+    await render();
+
+    expect(field().tagName).toBe('TEXTAREA');
+    expect(field().value).toBe('Sweet,\nlong finish');
+    expect(fieldName()).toBe('Weight');
+  });
+
+  it('keeps any other text on one line, a web address with its keyboard', async () => {
     host.kind.set('text');
     host.value.set('Kiambu AA');
     await render();
 
-    expect(field().tagName).toBe('TEXTAREA');
+    expect(field().tagName).toBe('INPUT');
     expect(field().value).toBe('Kiambu AA');
-    expect(fieldName()).toBe('Weight');
+    expect(field().getAttribute('inputmode')).toBeNull();
+    expect(getComputedStyle(field()).fontWeight).toBe('400');
+
+    host.kind.set('url');
+    await render();
+    expect(field().tagName).toBe('INPUT');
+    expect(field().getAttribute('inputmode')).toBe('url');
+    expect(field().getAttribute('autocapitalize')).toBeNull();
+
+    host.literal.set(true);
+    await render();
+    expect(
+      ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
+        field().getAttribute(name),
+      ),
+    ).toEqual(['none', 'off', 'false']);
+    expect(getComputedStyle(field()).fontWeight).toBe('400');
+  });
+
+  it('shows a stored line break as a space and keeps it until the text is typed in', async () => {
+    host.kind.set('text');
+    host.value.set('Kiambu\nAA');
+    await render();
+
+    expect(field().value).toBe('Kiambu AA');
+    expect(host.value()).toBe('Kiambu\nAA');
+
+    field().value = 'Kiambu AAA';
+    field().dispatchEvent(new Event('input'));
+    await render();
+    expect(host.value()).toBe('Kiambu AAA');
   });
 
   it('shows a value to read as a group named with label and value', async () => {

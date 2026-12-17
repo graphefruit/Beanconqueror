@@ -72,6 +72,7 @@ import {
   cellNumberText,
   costCell,
   greenBeanFormLayout,
+  hasFrozenData,
   moreFilled,
 } from '../../../stores/beans/bean-form-layout-rules';
 import { hasBeanName } from '../../../stores/beans/bean-form-rules';
@@ -132,7 +133,9 @@ export const BEAN_FORM_AI_ROLE = 'ai';
 interface CellView {
   readonly label: string;
   readonly value: string;
-  readonly kind: 'decimal' | 'text';
+  readonly kind: 'decimal' | 'text' | 'url';
+  readonly multiline: boolean;
+  readonly literal: boolean;
   readonly unit: string;
   readonly unitSaid: string;
   readonly required: boolean;
@@ -148,6 +151,12 @@ const SCALES: Readonly<Record<string, string>> = {
   weight: 'A11Y.SET_BEAN_WEIGHT_FROM_SCALE',
 };
 const NUMBER_KEYS: ReadonlySet<string> = new Set(['weight', 'cost', 'co2e_kg']);
+/** Free text over several lines; every other text field is one line. */
+const MULTILINE_KEYS: ReadonlySet<string> = new Set([
+  'aromatics',
+  'note',
+  'frozenNote',
+]);
 const WIDE_KEYS: ReadonlySet<string> = new Set([
   'aromatics',
   'note',
@@ -331,7 +340,9 @@ export class BeanFormComponent {
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly nameMissing = signal(false);
 
-  protected readonly frozenOpen = signal(false);
+  protected readonly frozenOpen = linkedSignal(() =>
+    hasFrozenData(this.opened()),
+  );
   protected readonly moreOpen = signal(false);
 
   /** The photo field puts its photos on this entry. */
@@ -502,7 +513,9 @@ export class BeanFormComponent {
     return {
       label: LABELS[key],
       value: this.typed().get(key) ?? this.shownValue(key, draft, cost.value),
-      kind: number || key === 'cupping_points' ? 'decimal' : 'text',
+      kind: cellKind(key, number),
+      multiline: MULTILINE_KEYS.has(key),
+      literal: key === 'url' || key === 'ean_article_number',
       unit: UNITS[key] ?? (key === 'cost' ? cost.unit : ''),
       unitSaid: key === 'weight' ? this.text('BEAN_PAGE_GRAMS_SAID') : '',
       required: key === 'name',
@@ -848,4 +861,11 @@ export class BeanFormComponent {
 
 function positiveText(value: unknown): boolean {
   return typeof value === 'string' && value.trim() !== '';
+}
+
+function cellKind(key: string, number: boolean): CellView['kind'] {
+  if (number || key === 'cupping_points') {
+    return 'decimal';
+  }
+  return key === 'url' ? 'url' : 'text';
 }

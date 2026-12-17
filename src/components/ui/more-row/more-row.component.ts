@@ -1,13 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   model,
 } from '@angular/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
-
-import { PiecesComponent } from '../pieces/pieces.component';
 
 /**
  * The row that opens what a form keeps folded, "More fields · 4 ⌄": it
@@ -18,7 +17,7 @@ import { PiecesComponent } from '../pieces/pieces.component';
 @Component({
   selector: 'app-more-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PiecesComponent, TranslatePipe],
+  imports: [TranslatePipe],
   template: `
     <button
       type="button"
@@ -26,17 +25,9 @@ import { PiecesComponent } from '../pieces/pieces.component';
       [attr.aria-controls]="controls() || null"
       (click)="expanded.set(!expanded())"
     >
-      @if (summary().length > 0) {
-        <app-pieces
-          class="text"
-          [lead]="label() | translate"
-          [pieces]="summary()"
-        />
-      } @else {
-        <!-- No space to break at between the label and "· 4". -->
-        <!-- prettier-ignore -->
-        <span class="text">{{ label() | translate }}@if (count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ count() }}</span>}</span>
-      }
+      <!-- No space to break at between the label and "· 4" or "·". -->
+      <!-- prettier-ignore -->
+      <span class="text" [class.clamped]="summaryText()">{{ label() | translate }}@if (summaryText()) {<span class="count">&nbsp;<span aria-hidden="true">·</span><span class="visually-hidden">,</span> {{ summaryText() }}</span>} @else if (count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ count() }}</span>}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         @if (expanded()) {
           <path d="M6 15l6-6 6 6" />
@@ -82,10 +73,13 @@ import { PiecesComponent } from '../pieces/pieces.component';
       overflow-wrap: break-word;
     }
 
-    /* The summary after the label: quiet like the count. */
-    app-pieces {
-      --bq-pieces-weight: 400;
-      --bq-pieces-colour: var(--bq-text-secondary);
+    /* A long summary ends after two lines; the button still names all of it. */
+    .clamped {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
 
     .count {
@@ -111,8 +105,8 @@ export class MoreRowComponent {
   /** How many fields it folds; none shown for 0. */
   public readonly count = input(0);
   /** What the folded fields hold, in place of the count, so nothing stored is hidden unsaid. */
-  /** What the folded fields hold, in place of the count, as pieces of a line. */
   public readonly summary = input<readonly string[]>([]);
+  protected readonly summaryText = computed(() => this.summary().join(', '));
   public readonly expanded = model(false);
   /** Id of what it folds, while that is in the page. */
   public readonly controls = input('');

@@ -43,23 +43,37 @@
       ]
     },
     "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cell.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Short texts are one-line fields that do not wrap like the frame's text areas; every field label has the caption size.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light"
       ]
     },
     "cellLabel.color": {
@@ -139,14 +153,22 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "dateValue.present": {
@@ -169,8 +191,23 @@
       ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -263,9 +300,21 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "originActions.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -296,6 +345,12 @@
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -637,12 +692,18 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "textValue.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Short texts are one-line fields that do not wrap like the frame's text areas.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light"
       ]
     },
     "title.height": {
@@ -656,6 +717,25 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     }
   },
   "bean/blend-alt": {
@@ -702,17 +782,34 @@
       ]
     },
     "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
       "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "cell.height": {
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Short texts are one-line fields that do not wrap like the frame's text areas; every field label has the caption size.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light"
       ]
-    },
-    "cell.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
-      "projects": ["320-webkit-dark", "320-webkit-light"]
     },
     "cellLabel.color": {
       "reason": "Labels in the secondary text colour; a tertiary colour is an open token question.",
@@ -772,12 +869,42 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -870,13 +997,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originHead.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -1157,8 +1302,15 @@
       ]
     },
     "textValue.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
-      "projects": ["320-webkit-dark", "320-webkit-light"]
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Short texts are one-line fields that do not wrap like the frame's text areas.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light"
+      ]
     },
     "title.height": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
@@ -1170,6 +1322,29 @@
     },
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "swatches.height": {
+      "reason": "Every field label has one size, the caption size of the cells; the frame draws the swatches' label in body size.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     }
   },
@@ -1217,23 +1392,37 @@
       ]
     },
     "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cell.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Short texts are one-line fields that do not wrap like the frame's text areas; every field label has the caption size.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light"
       ]
     },
     "cellLabel.color": {
@@ -1313,14 +1502,22 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "dateValue.present": {
@@ -1343,8 +1540,23 @@
       ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -1437,9 +1649,21 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "originActions.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -1470,6 +1694,12 @@
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -1811,12 +2041,18 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "textValue.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Short texts are one-line fields that do not wrap like the frame's text areas.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light"
       ]
     },
     "title.height": {
@@ -1830,18 +2066,45 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    }
-  },
-  "bean/grad": {
-    "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    }
+  },
+  "bean/grad": {
+    "card.height": {
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cellLabel.color": {
@@ -1902,19 +2165,42 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -2007,13 +2293,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -2336,6 +2640,25 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     }
   },
   "bean/ki": {
@@ -2444,14 +2767,22 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "dateValue.present": {
@@ -2474,8 +2805,23 @@
       ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -2568,13 +2914,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -2922,18 +3286,49 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    }
-  },
-  "bean/neu": {
-    "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "swatches.height": {
+      "reason": "Every field label has one size, the caption size of the cells; the frame draws the swatches' label in body size.",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    }
+  },
+  "bean/neu": {
+    "card.height": {
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cellLabel.color": {
@@ -2994,19 +3389,42 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -3099,13 +3517,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -3405,18 +3841,49 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    }
-  },
-  "bean/offen": {
-    "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "swatches.height": {
+      "reason": "Every field label has one size, the caption size of the cells; the frame draws the swatches' label in body size.",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    }
+  },
+  "bean/offen": {
+    "card.height": {
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cellLabel.color": {
@@ -3477,19 +3944,42 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -3582,6 +4072,12 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreGroup.color": {
       "reason": "Empty values in the placeholder token #6A5849 (frame #6E5A4B); the tertiary colour is an open token question.",
       "projects": [
@@ -3601,13 +4097,31 @@
         "tablet-landscape-webkit-light"
       ]
     },
+    "moreGroup.height": {
+      "reason": "The 4 below the group heading (see its paddingBottom); its text is as tall as in the frame."
+    },
+    "moreGroup.paddingBottom": {
+      "reason": "The group heading keeps 4 below it, so it never touches the first field when it wraps."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -3930,18 +4444,45 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    }
-  },
-  "bean/rg": {
-    "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    }
+  },
+  "bean/rg": {
+    "card.height": {
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cell.height": {
@@ -4011,12 +4552,42 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -4109,13 +4680,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -4406,12 +4995,46 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     }
   },
   "bean/selbst": {
     "card.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "cellLabel.color": {
       "reason": "Labels in the secondary text colour; a tertiary colour is an open token question.",
@@ -4471,12 +5094,42 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -4569,13 +5222,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -4959,6 +5630,25 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     }
   },
   "bean/unk": {
@@ -4986,8 +5676,23 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "card.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "cellLabel.color": {
       "reason": "Labels in the secondary text colour; a tertiary colour is an open token question.",
@@ -5047,12 +5752,42 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.height": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut). The switch row has the room of the cells above and below its control, so its label stands off the hairline as theirs do.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "decaf.paddingBottom": {
       "reason": "Space split between padding and the control inside; the row height matches.",
@@ -5149,9 +5884,21 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "originHead.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -5167,6 +5914,12 @@
         "390-webkit-dark",
         "390-webkit-light"
       ]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -5457,12 +6210,50 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "swatches.height": {
+      "reason": "Every field label has one size, the caption size of the cells; the frame draws the swatches' label in body size.",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     }
   },
   "green-bean/edit": {
     "card.height": {
-      "reason": "The stock note is one caption line: Caption lines in the app line height 1.4 (frame 1.3): 1.4 pt more per line of the note.",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "The stock note is one caption line: Caption lines in the app line height 1.4 (frame 1.3): 1.4 pt more per line of the note. Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "cellLabel.color": {
       "reason": "Labels in the secondary text colour; a tertiary colour is an open token question.",
@@ -5522,20 +6313,53 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "moreFields.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -5725,18 +6549,45 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    }
-  },
-  "green-bean/neu": {
-    "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    }
+  },
+  "green-bean/neu": {
+    "card.height": {
+      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state). Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cellLabel.color": {
@@ -5797,27 +6648,53 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
         "320-chromium-text200-dark",
         "320-chromium-text200-light",
         "320-webkit-dark",
-        "320-webkit-light"
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "moreFields.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -5984,11 +6861,9 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    }
-  },
-  "green-bean/nogw": {
-    "card.height": {
-      "reason": "No dot at a line end (Lars): the long piece \"ohne Gewicht kein Verbrauch und keine Lagerwarnung\" starts its own line instead of following \"0 Röstungen ·\" (one line more); Caption lines in the app line height 1.4 (frame 1.3): 1.4 pt more per line of the note.",
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -5999,7 +6874,32 @@
         "390-chromium-dark",
         "390-chromium-light",
         "390-webkit-dark",
-        "390-webkit-light"
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    }
+  },
+  "green-bean/nogw": {
+    "card.height": {
+      "reason": "No dot at a line end (Lars): the long piece \"ohne Gewicht kein Verbrauch und keine Lagerwarnung\" starts its own line instead of following \"0 Röstungen ·\" (one line more); Caption lines in the app line height 1.4 (frame 1.3): 1.4 pt more per line of the note. Follows the stacked date rows and the switch row with the room of the cells.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     },
     "cellLabel.color": {
@@ -6060,20 +6960,53 @@
       ]
     },
     "dateRow.height": {
-      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead.",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+      "reason": "At 320 pt \"Heute · Gestern · calendar\" goes below the label in the app; the frame state may show a date instead. Every date row stacks its label over the quick buttons or the date at every width, so all date rows look alike; the frame puts them on one line.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     },
     "moreFields.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -6274,6 +7207,25 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "dateRow.paddingBottom": {
+      "reason": "The quick buttons of 44 end with the date row below its label, so their focus ring stays off the label.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     }
   },
   "roast/edit": {
@@ -6631,6 +7583,82 @@
         "390-webkit-dark",
         "390-webkit-light"
       ]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "moreRow.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
     }
   },
   "roast/edit-lager": {
@@ -6987,6 +8015,82 @@
         "390-chromium-light",
         "390-webkit-dark",
         "390-webkit-light"
+      ]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "moreRow.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     }
   },
@@ -7355,6 +8459,82 @@
         "390-chromium-light",
         "390-webkit-dark",
         "390-webkit-light"
+      ]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "moreRow.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
       ]
     }
   },
@@ -7880,6 +9060,86 @@
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "moreRow.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "swatches.height": {
+      "reason": "Every field label has one size, the caption size of the cells; the frame draws the swatches' label in body size.",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     }
   },
   "roast/neu": {
@@ -8353,6 +9613,86 @@
     },
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "moreRow.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "swatches.height": {
+      "reason": "Every field label has one size, the caption size of the cells; the frame draws the swatches' label in body size.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     }
   },
@@ -8893,6 +10233,86 @@
     },
     "title.paddingRight": {
       "reason": "The title is centred in the app head and wraps there at large text (decided); the frame moves it into the page at 200 %.",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "moreRow.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingBottom": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "roastMore.paddingTop": {
+      "reason": "Folded rows have the room of the bean page's folded rows, 8 above and below.",
+      "projects": [
+        "320-chromium-dark",
+        "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light",
+        "390-chromium-dark",
+        "390-chromium-light",
+        "390-webkit-dark",
+        "390-webkit-light",
+        "tablet-landscape-chromium-dark",
+        "tablet-landscape-chromium-light",
+        "tablet-landscape-webkit-dark",
+        "tablet-landscape-webkit-light"
+      ]
+    },
+    "swatches.height": {
+      "reason": "Every field label has one size, the caption size of the cells; the frame draws the swatches' label in body size.",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     }
   }

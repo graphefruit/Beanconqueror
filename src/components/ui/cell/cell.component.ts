@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -49,7 +50,7 @@ let nextId = 0;
     '[class.wide]': 'place().span === tracks',
     '[class.error]': 'error() !== ""',
     '[class.readonly]': 'readonly()',
-    '[class.words]': "kind() === 'text'",
+    '[class.words]': 'words()',
     '[class.beside]': 'beside()',
     '(click)': 'focusField($event)',
   },
@@ -133,7 +134,7 @@ let nextId = 0;
     }
     <ng-template #fieldTemplate>
       <!-- A text with suggestions is a line: a combobox cannot be a text area. -->
-      @if (kind() === 'text' && !suggest()) {
+      @if (multiline() && !suggest()) {
         <textarea
           #field
           class="value text"
@@ -147,6 +148,7 @@ let nextId = 0;
           [attr.aria-invalid]="error() || warnedBy() ? true : null"
           [attr.aria-required]="required() || null"
           (input)="typed($event)"
+          (blur)="leave()"
         ></textarea>
       } @else {
         <input
@@ -156,13 +158,16 @@ let nextId = 0;
           autocomplete="off"
           [id]="id"
           [attr.inputmode]="kind() === 'text' ? null : kind()"
-          [value]="value()"
+          [attr.autocapitalize]="literal() ? 'none' : null"
+          [attr.autocorrect]="literal() ? 'off' : null"
+          [attr.spellcheck]="literal() ? false : null"
+          [value]="oneLine()"
           [attr.aria-labelledby]="labelledBy()"
           [attr.aria-describedby]="describedBy()"
           [attr.aria-invalid]="error() || warnedBy() ? true : null"
           [attr.aria-required]="required() || null"
           (input)="typed($event)"
-          (blur)="left.emit()"
+          (blur)="leave()"
         />
       }
     </ng-template>
@@ -173,8 +178,14 @@ export class CellComponent {
   public readonly label = input.required<string>();
   /** The value as typed; '' shows "–". */
   public readonly value = model('');
-  /** 'decimal' and 'numeric' choose the keyboard; 'text' wraps long text. */
-  public readonly kind = input<'decimal' | 'numeric' | 'text'>('decimal');
+  /** 'decimal', 'numeric' and 'url' choose the keyboard; 'text' and 'url' are words. */
+  public readonly kind = input<'decimal' | 'numeric' | 'text' | 'url'>(
+    'decimal',
+  );
+  /** A text over several lines, e.g. a note; any other field is one line, where Enter breaks nothing. */
+  public readonly multiline = input(false);
+  /** A value typed as it is, e.g. a web address or a code: no capitals, corrections or spelling marks. */
+  public readonly literal = input(false);
   /** Shown after a value, e.g. "g". */
   public readonly unit = input('');
   /** Words a screen reader adds to the label, e.g. "in minutes and seconds". */
@@ -236,6 +247,28 @@ export class CellComponent {
     () => this.unit() !== '' && this.value() !== '',
   );
   protected readonly shown = computed(() => this.value() || '–');
+  /** Words rather than a number: the grid measures them. */
+  public readonly words = computed(
+    () => this.kind() === 'text' || this.kind() === 'url',
+  );
+  /**
+   * A line break stored by an older version shows as a space in a field of
+   * one line, which would drop it; the stored value stays until it is typed in.
+   */
+  protected readonly oneLine = computed(() =>
+    this.multiline() ? this.value() : this.value().replace(/\s*\n\s*/g, ' '),
+  );
+  private typing = false;
+  /**
+   * The value the grid measures: the one the cell was shown with, or left
+   * with. While it is typed the cell keeps its place; a jump to a row of its
+   * own mid-word would move the fields around it.
+   */
+  public readonly settled = linkedSignal<string, string>({
+    source: this.value,
+    computation: (value, previous) =>
+      this.typing && previous ? previous.value : value,
+  });
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
     const value = this.value();
@@ -264,10 +297,10 @@ export class CellComponent {
     const label = this.labelText().nativeElement;
     const lineHeight = parseFloat(getComputedStyle(label).lineHeight);
     const lines = label.getBoundingClientRect().height / lineHeight;
-    const text = this.kind() === 'text' ? this.field()?.nativeElement : null;
+    const text = this.words() ? this.field()?.nativeElement : null;
     if (text) {
-      // Read so that a grid measures a text again as it is typed.
-      this.value();
+      // Read so that a grid measures a text again once it settled.
+      this.settled();
     }
     return (
       lines > 2.5 ||
@@ -295,6 +328,13 @@ export class CellComponent {
       // not write it back, and the field would keep the typed text.
       field.value = format(field.value);
     }
+    this.typing = true;
     this.value.set(field.value);
+  }
+
+  protected leave(): void {
+    this.typing = false;
+    this.settled.set(this.value());
+    this.left.emit();
   }
 }

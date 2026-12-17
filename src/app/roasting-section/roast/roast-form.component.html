@@ -223,7 +223,7 @@
             (valueChange)="set('roast_custom', $event)"
           />
         }
-        <app-cell label="NOTES" kind="text" [wide]="true" [value]="draft().note" (valueChange)="set('note', $event)" />
+        <app-cell label="NOTES" kind="text" [multiline]="true" [wide]="true" [value]="draft().note" (valueChange)="set('note', $event)" />
       </app-cell-grid>
     }
   </section>

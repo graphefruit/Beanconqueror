@@ -1,3 +1,5 @@
+@use '../../../theme/field-label';
+
 // Label, value and the short line below take the rows of the grid row they
 // stand in, so the values of a row stay on one line when a label wraps.
 :host {
@@ -54,9 +56,7 @@
   gap: var(--bq-space-1);
   align-self: start;
   min-width: 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-subhead);
-  color: var(--bq-text-secondary);
+  @include field-label.field-label;
   cursor: inherit;
 
   // Breaks between words only: a word wider than the cell is measured and
@@ -124,6 +124,12 @@
   flex: 0 1 auto;
   min-width: 2ch;
   field-sizing: content;
+}
+
+// A line too long even for a row of its own ends in "…" until it is
+// focused; screen readers read the whole value.
+:host(.words) input.value {
+  text-overflow: ellipsis;
 }
 
 // Words are body text; numbers stand out in the semibold of the values.
@@ -234,8 +240,8 @@ button {
   }
 }
 
-// A single value as a row of 48: the label at the start in body text, the
-// value with its unit and scale at the end; a note takes the line below.
+// A single value as a row of 48: the label at the start, the value with its
+// unit and scale at the end; a note takes the line below.
 :host(.beside) {
   display: flex;
   flex-wrap: wrap;
@@ -248,8 +254,6 @@ button {
     flex: 1 0 auto;
     align-self: center;
     max-width: 100%;
-    font-size: var(--bq-type-body);
-    line-height: var(--bq-leading-body);
   }
 
   .line {

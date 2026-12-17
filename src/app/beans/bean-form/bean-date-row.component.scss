@@ -1,26 +1,26 @@
-// Label at the start, the date or the quick buttons at the end; they move
-// below the label where both do not fit.
+@use '../../../theme/field-label';
+
+// The label over the quick buttons or the date, both at the text edge as in
+// the cells: every date row looks the same, whatever the length of its label
+// and the width of the screen.
 :host {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--bq-space-1) var(--bq-space-3);
-  min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  display: block;
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4) 0;
 }
 
 .label {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--bq-space-1);
-  color: var(--bq-text-secondary);
+  @include field-label.field-label;
 }
 
+// The buttons of 44 right below the label, so their focus ring stays off
+// its text; they end with the row.
 .quick {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--bq-space-3);
+  gap: 0 var(--bq-space-3);
 }
 
 // A quick button wraps as a whole, never inside its word.
@@ -58,12 +58,7 @@ button {
 
 // A chosen date is a value, as in the roast mask; a tap opens the calendar.
 .date {
+  display: block;
   color: var(--bq-text-primary);
   font-variant-numeric: tabular-nums;
-}
-
-// At large text the label in the size of the cells' labels, the date below it.
-:host-context(.bq-large) .label {
-  flex-basis: 100%;
-  font-size: var(--bq-type-caption);
 }

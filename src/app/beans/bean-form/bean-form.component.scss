@@ -19,11 +19,12 @@
   margin-block-start: calc(var(--bq-space-1) * 1.5);
 }
 
-// A row of 48: a control of 44 and 2 above and below it. A row that opens
-// a choice brings its own layout.
+// A switch row: a control of 44 and the room of the cells above and below
+// it, so its label stands off the hairline as theirs do. A row that opens a
+// choice brings its own layout.
 .row:not(.bq-pick) {
   display: block;
-  padding: calc(var(--bq-space-1) / 2) var(--bq-space-4);
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
 }
 
 .toggle {

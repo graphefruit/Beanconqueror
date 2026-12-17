@@ -1,12 +1,15 @@
+@use '../../../theme/field-label';
+
 :host {
   display: block;
   padding: var(--bq-space-2) var(--bq-space-4) calc(var(--bq-space-1) * 2.5);
 }
 
+// The label in the size of every label of a form.
 .head {
   display: block;
   padding-block-end: var(--bq-space-2);
-  color: var(--bq-text-secondary);
+  @include field-label.field-label;
 }
 
 .value {

@@ -356,20 +356,36 @@ describe('BeanFormComponent', () => {
       expect(harness.db.entry<IBean>('BEANS', 'portion-2')).toEqual(sibling);
     });
 
-    it('folds freezing into one row that names what it holds', async () => {
+    it('opens freezing that holds values, and folds it into one row that names what it holds', async () => {
       withSwitches(true, false);
-      const { element } = await harness.open({
+      const { element, render } = await harness.open({
         bean: ingestBean(JSON.stringify(fullBean())),
       });
+      const row = () =>
+        [...element.querySelectorAll('app-more-row button')].find((button) =>
+          button.textContent?.includes('Frozen information'),
+        );
 
+      expect(row()?.getAttribute('aria-expanded')).toBe('true');
+      expect(element.querySelector('#bean-form-frozenNote')).not.toBeNull();
+
+      (row() as HTMLButtonElement).click();
+      await render();
+      expect(row()?.getAttribute('aria-expanded')).toBe('false');
+      expect(row()?.textContent).toContain('frozen');
+      expect(row()?.textContent).toContain('Zip lock');
+      expect(row()?.textContent).toContain('top shelf');
+      expect(element.querySelector('#bean-form-frozenNote')).toBeNull();
+    });
+
+    it('folds empty freezing of a bean', async () => {
+      withSwitches(true, true);
+      const { element } = await harness.open({});
       const row = [...element.querySelectorAll('app-more-row button')].find(
         (button) => button.textContent?.includes('Frozen information'),
       );
+
       expect(row?.getAttribute('aria-expanded')).toBe('false');
-      expect(row?.textContent).toContain('frozen');
-      expect(row?.textContent).toContain('Zip lock');
-      expect(row?.textContent).toContain('top shelf');
-      expect(element.querySelector('#bean-form-frozenNote')).toBeNull();
     });
   });
 
@@ -829,6 +845,69 @@ describe('BeanFormComponent', () => {
     expect(getComputedStyle(element).hyphens).toBe('manual');
     expect(getComputedStyle(title).hyphens).toBe('manual');
     pages.remove();
+  });
+
+  it('keeps name, web address and the other short texts on one line, notes and taste over several', async () => {
+    withSwitches(true, true);
+    const { element } = await openStored({
+      bean: ingestBean(
+        JSON.stringify({
+          ...fullBean(),
+          name: 'Kiambu\nAA',
+          note: 'Sweet\nlong',
+        }),
+      ),
+    });
+    const field = (key: string) =>
+      element.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `#bean-form-${key} :is(input, textarea)`,
+      );
+
+    expect(
+      ['name', 'url', 'ean_article_number', 'roast_custom'].map(
+        (key) => field(key)?.tagName,
+      ),
+    ).toEqual(['INPUT', 'INPUT', 'INPUT', 'INPUT']);
+    expect(field('url').getAttribute('inputmode')).toBe('url');
+    // Typed as they are: no capitals, corrections or spelling marks.
+    expect(
+      ['url', 'ean_article_number'].map((key) =>
+        field(key).getAttribute('autocapitalize'),
+      ),
+    ).toEqual(['none', 'none']);
+    expect(field('name').getAttribute('autocapitalize')).toBeNull();
+    expect(
+      ['note', 'frozenNote', 'aromatics'].map((key) => field(key)?.tagName),
+    ).toEqual(['TEXTAREA', 'TEXTAREA', 'TEXTAREA']);
+    // A line break of an older version shows as a space and is kept.
+    expect(field('name').value).toBe('Kiambu AA');
+    expect(field('note').value).toBe('Sweet\nlong');
+  });
+
+  it('gives every label of its fields one size, cells, dates, rows and swatches alike', async () => {
+    // The tokens of the app are not loaded here.
+    const root = document.documentElement.style;
+    root.setProperty('--bq-type-caption', '13px');
+    root.setProperty('--bq-type-body', '17px');
+    withSwitches(true, true);
+    const { element } = await openStored({
+      bean: ingestBean(JSON.stringify({ ...fullBean(), roastingDate: '' })),
+    });
+    const size = (selector: string) => {
+      const label = element.querySelector(selector);
+      return label ? getComputedStyle(label).fontSize : `${selector} missing`;
+    };
+
+    expect([
+      size('#bean-form-name .label'),
+      size('#bean-form-roastingDate .label'),
+      size('#bean-form-openDate .label'),
+      size('#bean-form-bean_roasting_type .amount-label'),
+      size('#bean-form-rating .amount-label'),
+      size('#bean-form-roast_range .head'),
+    ]).toEqual(['13px', '13px', '13px', '13px', '13px', '13px']);
+    root.removeProperty('--bq-type-caption');
+    root.removeProperty('--bq-type-body');
   });
 
   it('names the stored roast degree in the head of the swatches, also a half one', async () => {

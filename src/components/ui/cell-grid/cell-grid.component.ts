@@ -79,7 +79,7 @@ export class CellGridComponent {
     effect(() => {
       const narrow = this.narrow();
       const kept = [...narrow].filter(
-        ([cell, text]) => cell.kind() !== 'text' || cell.value() === text,
+        ([cell, text]) => !cell.words() || cell.settled() === text,
       );
       if (kept.length < narrow.size) {
         this.narrow.set(new Map(kept));
@@ -103,7 +103,7 @@ export class CellGridComponent {
           this.narrow.set(
             new Map([
               ...narrow,
-              ...found.map((cell) => [cell, untracked(cell.value)] as const),
+              ...found.map((cell) => [cell, untracked(cell.settled)] as const),
             ]),
           );
         }
