@@ -201,6 +201,14 @@ describe('BeanCardComponent', () => {
     expect(toggled).toBe(0);
   });
 
+  it('shows the mark of a favourite while the card is open with its actions', async () => {
+    await show(stored(), { expanded: true });
+    expect(element().querySelector('button.heart')).not.toBeNull();
+    const mark = element().querySelector('.marks app-card-favourite-mark');
+    expect(mark).not.toBeNull();
+    expect(getComputedStyle(mark).visibility).not.toBe('hidden');
+  });
+
   it('keeps the mark of a favourite where the card does not act, with no heart to tap', async () => {
     await show(stored(), { withActions: false, expanded: true });
     expect(element().querySelector('button.heart')).toBeNull();

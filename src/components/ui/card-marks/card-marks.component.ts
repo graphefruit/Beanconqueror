@@ -61,11 +61,6 @@ export class CardRatingComponent {
       margin-inline-start: var(--bq-space-1);
     }
 
-    /* Kept in place but unseen while the card is open, so the rating does not move. */
-    :host(.away) {
-      visibility: hidden;
-    }
-
     /* 18 as the trophy, coral as the toggle. */
     ion-icon {
       font-size: 1.125rem;

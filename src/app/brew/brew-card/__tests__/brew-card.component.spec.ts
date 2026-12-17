@@ -315,9 +315,9 @@ describe('BrewCardComponent', () => {
     expect(heart().getAttribute('aria-label')).toBe(
       'Favorit, Kiambu AA, Heute · 08:14',
     );
-    // Unseen but in place, so the rating keeps its place when the card opens.
+    // The mark stays visible while open, so a tap on the heart shows at once.
     const mark = element().querySelector('.marks app-card-favourite-mark');
-    expect(getComputedStyle(mark).visibility).toBe('hidden');
+    expect(getComputedStyle(mark).visibility).not.toBe('hidden');
     heart().click();
     expect(emitted).toEqual(['favourite']);
   });
