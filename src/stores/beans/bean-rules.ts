@@ -115,6 +115,13 @@ export function roastShownAs(
   return roast === 'CUSTOM_ROAST' ? 'custom' : 'named';
 }
 
+/** The weight lost in roasting in percent; null unless both weights are known and it lost. */
+export function weightLoss(green: number, roasted: number): number | null {
+  return green > 0 && roasted > 0 && roasted <= green
+    ? ((green - roasted) / green) * 100
+    : null;
+}
+
 /**
  * What a roast lost of the green beans: its share in percent and its grams;
  * undefined unless both weights are known and the roasted beans weigh no
@@ -126,11 +133,8 @@ export function roastWeightLoss(
 ): { percent: number; grams: number } | undefined {
   const green = Number(greenBeanWeight);
   const roasted = Number(roastedWeight);
-  if (green > 0 && roasted > 0 && green >= roasted) {
-    const grams = green - roasted;
-    return { percent: (grams / green) * 100, grams };
-  }
-  return undefined;
+  const percent = weightLoss(green, roasted);
+  return percent === null ? undefined : { percent, grams: green - roasted };
 }
 
 /** What the roaster's code describes; a value from the code replaces the own one. */

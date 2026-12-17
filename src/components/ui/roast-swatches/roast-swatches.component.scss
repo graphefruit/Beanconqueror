@@ -1,0 +1,107 @@
+@use '../../../theme/field-label';
+
+:host {
+  display: block;
+  padding: var(--bq-space-2) var(--bq-space-4) calc(var(--bq-space-1) * 2.5);
+}
+
+// The label in the size of every label of a form.
+.head {
+  display: block;
+  padding-block-end: var(--bq-space-2);
+  @include field-label.field-label;
+}
+
+.value {
+  color: var(--bq-text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fields {
+  display: flex;
+  gap: var(--bq-space-2);
+}
+
+// Each field is its colour; the edge keeps the darkest off a dark card.
+button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  box-shadow: inset 0 0 0 1px var(--bq-border-strong);
+  color: var(--bq-on-roast-dark);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+@for $stage from 1 through 5 {
+  [data-stage='#{$stage}'] {
+    background: var(--bq-roast-#{$stage});
+  }
+}
+
+[data-stage='1'],
+[data-stage='2'] {
+  color: var(--bq-on-roast-light);
+}
+
+// The chosen field: a ring apart from its edge.
+[aria-checked='true'] {
+  box-shadow:
+    inset 0 0 0 3px var(--bq-surface-card),
+    0 0 0 2px var(--bq-text-primary);
+}
+
+// A stored half degree between two fields.
+.mark {
+  position: absolute;
+  inset-block: calc(-1 * var(--bq-space-1));
+  inset-inline-end: calc(-1 * var(--bq-space-1) - var(--bq-space-1) / 2);
+  width: var(--bq-space-1);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-text-primary);
+}
+
+.mark.before {
+  inset-inline: calc(-1 * var(--bq-space-1) - var(--bq-space-1) / 2) auto;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  width: calc(5 * var(--bq-touch-target) + 4 * var(--bq-space-2));
+  max-width: 100%;
+  padding-block-start: var(--bq-space-1);
+  font-size: var(--bq-type-micro);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.kept {
+  display: block;
+  padding-block-start: var(--bq-space-1);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

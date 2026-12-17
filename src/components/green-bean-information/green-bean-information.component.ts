@@ -25,6 +25,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
+import { RoastOpener } from '../../app/roasting-section/roast/roast-opener';
 import { storedOrReported } from '../../classes/storedOrReported';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
@@ -34,7 +35,6 @@ import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
 import { UIImage } from '../../services/uiImage';
 import { UIToast } from '../../services/uiToast';
@@ -81,7 +81,7 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
   ],
 })
 export class GreenBeanInformationComponent {
-  private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly roastOpener = inject(RoastOpener);
   private readonly beanStore = inject(BeanStore);
   private readonly greenBeanCommands = inject(GreenBeanCommands);
   private readonly deleteCommands = inject(DeleteCommands);
@@ -167,6 +167,12 @@ export class GreenBeanInformationComponent {
         visible: this.greenBean().finished === false,
       }),
       popoverAction({
+        role: GREEN_BEAN_ACTION.UNARCHIVE,
+        translationKey: 'BEANS_UNARCHIVE',
+        icon: 'arrow-undo-outline',
+        visible: this.greenBean().finished === true,
+      }),
+      popoverAction({
         role: GREEN_BEAN_ACTION.PHOTO_GALLERY,
         translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
         icon: 'beanconqueror-photo-gallery',
@@ -196,6 +202,9 @@ export class GreenBeanInformationComponent {
         break;
       case GREEN_BEAN_ACTION.BEANS_CONSUMED:
         await this.beansConsumed();
+        break;
+      case GREEN_BEAN_ACTION.UNARCHIVE:
+        await this.unarchive();
         break;
       case GREEN_BEAN_ACTION.PHOTO_GALLERY:
         await this.viewPhotos();
@@ -231,7 +240,7 @@ export class GreenBeanInformationComponent {
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.TRANSFER_ROAST,
     );
-    await this.uiBeanHelper.addRoastedBean(toLegacyGreenBean(this.greenBean()));
+    await this.roastOpener.record(this.greenBean());
   }
 
   public async beansConsumed() {
@@ -249,6 +258,23 @@ export class GreenBeanInformationComponent {
     }
     this.uiToast.showInfoToast('TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY');
     await this.resetSettings();
+  }
+
+  public async unarchive() {
+    this.uiAnalytics.trackEvent(
+      GREEN_BEAN_TRACKING.TITLE,
+      GREEN_BEAN_TRACKING.ACTIONS.UNARCHIVE,
+    );
+    const uuid = this.greenBean().config.uuid;
+    if (
+      await storedOrReported(this.uiAlert, () =>
+        this.greenBeanCommands.unarchive(uuid),
+      )
+    ) {
+      void this.uiToast.showInfoToast(
+        'TOAST_GREEN_BEAN_UNARCHIVED_SUCCESSFULLY',
+      );
+    }
   }
 
   private async resetSettings() {

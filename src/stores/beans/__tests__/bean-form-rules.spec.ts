@@ -6,14 +6,12 @@ import {
   frozenFieldsOnEdit,
   hasBeanName,
   hasSortInformation,
+  lastVarietyPart,
   leftAloneInFrozenGroup,
   needsFrozenId,
   newFrozenId,
   parseBagGrams,
-  roastSeconds,
-  roastTimeOfDay,
-  storedVarietyValues,
-  varietiesForMix,
+  varietyParts,
 } from '../bean-form-rules';
 
 describe('bean form rules', () => {
@@ -167,76 +165,28 @@ describe('bean form rules', () => {
     }
   });
 
-  describe('varietiesForMix', () => {
-    const varieties = ['Ethiopia', 'Brazil'];
-    const cases: [string | undefined, string[]][] = [
-      ['BLEND', ['Ethiopia', 'Brazil']],
-      // Saved with the name of the mix instead of its key.
-      ['Blend', ['Ethiopia', 'Brazil']],
-      ['SINGLE_ORIGIN', ['Ethiopia']],
-      ['UNKNOWN', ['Ethiopia']],
-      [undefined, ['Ethiopia']],
+  describe('varietyParts and lastVarietyPart', () => {
+    const cases: [string, string[], string, string][] = [
+      // text, parts, kept, last
+      [
+        'Bourbon, Typica; Geisha',
+        ['Bourbon', 'Typica', 'Geisha'],
+        'Bourbon, Typica; ',
+        'Geisha',
+      ],
+      ['SL28,Ru', ['SL28', 'Ru'], 'SL28,', 'Ru'],
+      // The space after a comma is typed into the next value.
+      ['SL28, ', ['SL28'], 'SL28,', ' '],
+      // A semicolon without a space is part of a value, for both.
+      ['A;B', ['A;B'], '', 'A;B'],
+      ['Gesha', ['Gesha'], '', 'Gesha'],
     ];
-    for (const [beanMix, expected] of cases) {
-      it(`keeps ${expected.length} for ${String(beanMix)}`, () => {
-        expect(varietiesForMix(beanMix, varieties)).toEqual(expected);
+    for (const [text, parts, kept, last] of cases) {
+      it(`cuts "${text}" the same way`, () => {
+        expect(varietyParts(text)).toEqual(parts);
+        expect(lastVarietyPart(text)).toEqual({ kept, last });
       });
     }
-
-    it('leaves the varieties it gets as they are', () => {
-      const given = ['Ethiopia', 'Brazil'];
-      varietiesForMix('SINGLE_ORIGIN', given);
-      expect(given).toEqual(['Ethiopia', 'Brazil']);
-    });
-  });
-
-  describe('roast times', () => {
-    const NOW = new Date(2026, 10, 28, 15, 30);
-
-    it('shows seconds as that time of the day', () => {
-      expect(new Date(roastTimeOfDay(610, NOW))).toEqual(
-        new Date(2026, 10, 28, 0, 10, 10),
-      );
-    });
-
-    for (const none of [undefined, null, 0]) {
-      it(`shows ${none} as midnight`, () => {
-        expect(new Date(roastTimeOfDay(none, NOW))).toEqual(
-          new Date(2026, 10, 28),
-        );
-      });
-    }
-
-    it('reads the seconds back from the time the picker gives', () => {
-      expect(roastSeconds(roastTimeOfDay(610, NOW))).toBe(610);
-      expect(roastSeconds(new Date(2026, 10, 28, 1, 2, 3).toISOString())).toBe(
-        3723,
-      );
-    });
-  });
-
-  describe('storedVarietyValues', () => {
-    it('splits lists, drops empty parts and skips what is no text', () => {
-      const beans = [
-        {
-          bean_information: [
-            { country: 'Kenya, Ethiopia; Rwanda' },
-            { country: ' ,Peru,, ' },
-            { region: 'Nyeri' },
-            null,
-          ],
-        },
-        { bean_information: [{ country: 12 as unknown as string }] },
-        {},
-      ];
-
-      expect(storedVarietyValues(beans, 'country')).toEqual([
-        'Kenya',
-        'Ethiopia',
-        'Rwanda',
-        'Peru',
-      ]);
-    });
   });
 
   describe('parseBagGrams', () => {

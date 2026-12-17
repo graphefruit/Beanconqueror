@@ -31,6 +31,8 @@ test('photo field of the bean form', async ({ page, baseURL }) => {
 test('photo field of a new bean', async ({ page }) => {
   await startWithBeans(page);
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await page.getByRole('button', { name: /^More fields/ }).click();
   const addPhoto = page.getByRole('button', { name: 'Add Photo' });
   await addPhoto.scrollIntoViewIfNeeded();
   await expect(addPhoto).toBeVisible();

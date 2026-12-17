@@ -9,7 +9,7 @@ import {
 } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
 import { addedBurrs, NewBurr } from './burr-rules';
 import {
@@ -50,10 +50,6 @@ export const SCALE_STEPS: Readonly<Record<'number' | 'micron', number[]>> = {
 
 type StoredMill = DeepReadonly<IMill>;
 
-function copy<T>(value: T): T {
-  return structuredClone(value);
-}
-
 /**
  * The form of `mill`, or of a new grinder: free text, and neither speed nor
  * timer (the class defaults to both on for old grinders). The switches show
@@ -66,9 +62,9 @@ export function millDraft(mill: StoredMill | undefined): MillDraft {
     note: mill?.note ?? '',
     grind_scale: grindScaleOf(mill),
     has_adjustable_speed: mill?.has_adjustable_speed ?? false,
-    speed_range: copy((mill?.speed_range as ISpeedRange) ?? DEFAULT_SPEED),
+    speed_range: jsonCopy((mill?.speed_range as ISpeedRange) ?? DEFAULT_SPEED),
     has_timer: mill?.has_timer ?? false,
-    burrs: copy((mill?.burrs ?? []) as IMillBurr[]),
+    burrs: jsonCopy((mill?.burrs ?? []) as IMillBurr[]),
   };
 }
 
@@ -244,15 +240,15 @@ export function savedMill(
     name: draft.name.trim(),
     note: draft.note,
     ...(draft.model || stored?.model ? { model: draft.model } : {}),
-    ...(keepScale ? { grind_scale: copy(draft.grind_scale) } : {}),
+    ...(keepScale ? { grind_scale: jsonCopy(draft.grind_scale) } : {}),
     has_adjustable_speed: draft.has_adjustable_speed,
     ...(keepsSpeed(draft, stored)
-      ? { speed_range: copy(draft.speed_range) }
+      ? { speed_range: jsonCopy(draft.speed_range) }
       : {}),
     has_timer: draft.has_timer,
     ...(burrs.length > 0
       ? {
-          burrs: copy(burrs).map((burr) => ({
+          burrs: jsonCopy(burrs).map((burr) => ({
             ...burr,
             name: burr.name.trim(),
           })),

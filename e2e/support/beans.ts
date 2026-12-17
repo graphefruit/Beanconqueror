@@ -382,6 +382,28 @@ export async function openAddBean(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
 }
 
+/**
+ * Closes the bean page with its "×", found in the head that names the page:
+ * a mask above it or closing over it has a "Close" of its own.
+ */
+export async function closeBeanPage(page: Page): Promise<void> {
+  await page
+    .getByRole('banner')
+    .filter({
+      has: page.getByRole('heading', {
+        level: 1,
+        name: /^(Add|Edit) (bean|green coffee)$/,
+      }),
+    })
+    .getByRole('button', { name: 'Close' })
+    .click();
+}
+
+/** Opens "More fields" of the bean page, where the fields switched off wait. */
+export async function openMoreFields(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^More fields/ }).click();
+}
+
 /** Saves the bean dialog and waits until it is closed. */
 export async function saveBean(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save' }).click();
@@ -477,4 +499,16 @@ export function seededBean(
     throw new Error(`The data set has no bean "${name}"`);
   }
   return bean;
+}
+
+/**
+ * The pieces of the shares line of a blend ("Shares 90 %", "10 % missing"), each as it is
+ * read: the dots between them are hidden from screen readers.
+ */
+export function sharesPieces(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page
+    .getByRole('status')
+    .filter({ hasText: 'Shares' })
+    .locator('app-pieces .piece');
 }

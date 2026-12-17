@@ -186,17 +186,18 @@ test('Tab and Shift+Tab go round in a dialog above the page', async ({
   const addBean = page.getByRole('button', { name: 'Add bean' });
   await addBean.focus();
   await page.keyboard.press('Enter');
-  const back = page.getByRole('button', { name: 'Back', exact: true });
-  await waitUntilOpen(back);
+  // The bean page closes with "×" in its head.
+  const close = page.getByRole('button', { name: 'Close', exact: true });
+  await waitUntilOpen(close);
 
   await expectTabGoesRound(
     page,
-    back,
+    close,
     page.getByRole('button', { name: 'Save' }),
   );
 
   await page.keyboard.press('Escape');
-  await expect(back).toHaveCount(0);
+  await expect(close).toHaveCount(0);
   await expect(addBean).toBeFocused();
 });
 
@@ -211,7 +212,13 @@ test('Tab and Shift+Tab go round in a popover above a dialog', async ({
     disabled: false,
   });
   await waitUntilOpen(beanName);
+  // The page puts the focus on its title as it opens, and nothing takes it
+  // from the name afterwards.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Add bean' }),
+  ).toBeFocused();
   await beanName.focus();
+  await expect(beanName).toBeFocused();
 
   // The app's popovers, such as the download menu of a brew's flow profile,
   // need a recorded flow profile; a menu of the same kind stands in for them.
@@ -405,18 +412,19 @@ test('three dialogs stacked at first start are peeled off one by one', async ({
   await expect(welcome).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
 
-  const roastType = page.getByRole('button', { name: /^Roast type/ });
+  // The roast style opens a sheet above the bean page.
+  const roastType = page.getByRole('button', { name: /^Roast style/ });
   await roastType.focus();
   await page.keyboard.press('Enter');
-  const choices = page.getByRole('alertdialog', { name: 'Roast type' });
+  const choices = page.getByRole('dialog', { name: 'Roast style' });
   await expect(choices).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(beanName).toHaveCount(0);
   await expect(welcome).toHaveCount(0);
-  const cancel = choices.getByRole('button', { name: 'Cancel' });
-  await expectFocusStaysOn(cancel, behind(page, 'textbox', /^Name/));
+  const unknown = page.getByRole('radio', { name: 'Unknown' });
+  await expectFocusStaysOn(unknown, behind(page, 'textbox', /^Name/));
 
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await expect(choices).toHaveCount(0);
   await expect(roastType).toBeFocused();
   await expect(beanName).toBeVisible();

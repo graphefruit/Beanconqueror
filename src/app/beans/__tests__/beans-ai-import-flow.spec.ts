@@ -1,7 +1,7 @@
 import { Bean } from '../../../classes/bean/bean';
 import { AiImportPhotoGalleryComponent } from '../../../components/ai-import-photo-gallery/ai-import-photo-gallery.component';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
-import { BeansAddComponent } from '../beans-add/beans-add.component';
+import { BeanFormComponent } from '../bean-form/bean-form.component';
 import { BeansPage } from '../beans.page';
 
 interface Gallery {
@@ -72,6 +72,12 @@ describe('BeansPage AI import of a bean', () => {
           });
         },
       },
+      uiBeanHelper: {
+        openBeanForm: (componentProps: unknown) => {
+          created.push({ component: BeanFormComponent, componentProps });
+          return Promise.resolve(addRole);
+        },
+      },
       onDeviceImportService: onDevice,
       cloudAiBeanImportService: cloud,
     }) as BeansPage;
@@ -127,8 +133,12 @@ describe('BeansPage AI import of a bean', () => {
 
         expect(created).toEqual([
           jasmine.objectContaining({
-            component: BeansAddComponent,
-            componentProps: { bean_template: bean },
+            component: BeanFormComponent,
+            componentProps: {
+              template: bean,
+              reuseAttachments: true,
+              recognised: true,
+            },
           }),
         ]);
       });
@@ -186,8 +196,13 @@ describe('BeansPage AI import of a bean', () => {
         );
         expect(created[1]).toEqual(
           jasmine.objectContaining({
-            component: BeansAddComponent,
-            componentProps: { bean_template: bean, reuse_attachments: true },
+            component: BeanFormComponent,
+            componentProps: {
+              template: bean,
+              reuseAttachments: true,
+              recognised: true,
+              photoCount: 2,
+            },
           }),
         );
         expect(bean.attachments).toEqual(['beans/a.jpg']);

@@ -1,0 +1,49 @@
+@use 'option' as typeahead;
+
+:host {
+  display: block;
+  position: relative;
+}
+
+.box {
+  display: contents;
+}
+
+// Floats over what follows, so the form does not jump while typing.
+.list {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  z-index: 10;
+  max-block-size: 60vh;
+  overflow-y: auto;
+  border: 1px solid var(--bq-overlay-border);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-overlay);
+  box-shadow: var(--bq-shadow-overlay);
+  color: var(--bq-text-primary);
+}
+
+.head {
+  padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-1);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.option {
+  gap: var(--bq-space-2);
+
+  @include typeahead.option;
+}
+
+.value {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.alias,
+.count {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+}

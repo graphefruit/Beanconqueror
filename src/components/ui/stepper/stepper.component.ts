@@ -210,7 +210,8 @@ function documentLanguage(): string {
       background: none;
       color: var(--bq-text-primary);
       font: inherit;
-      font-size: var(--bq-type-subhead);
+      /* Never under the size from which iOS zooms into a focused field. */
+      font-size: max(var(--bq-type-subhead), var(--bq-type-input));
       font-weight: 700;
       text-align: center;
     }

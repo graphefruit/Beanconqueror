@@ -148,13 +148,16 @@ export class CollectionStore<T extends StoredEntry> {
    * Puts the entries `build` returns in place of the stored ones with their
    * uuids, with one save. `build` gets the entries as they are when the
    * writes before have ended. Resolves whether all of them were saved; when
-   * not, nothing changed.
+   * not, nothing changed. With no entries to put, nothing is written.
    */
   public replace(
     build: (entries: readonly DeepReadonly<T>[]) => readonly T[],
   ): Promise<boolean> {
     return this.inTurn(async () => {
       const replacements = build(this.entries());
+      if (!replacements.length) {
+        return true;
+      }
       const { saved } = await this.source.applyChanges({
         update: replacements.map((entry) => this.toStored(entry)),
       });
@@ -162,10 +165,14 @@ export class CollectionStore<T extends StoredEntry> {
     });
   }
 
-  /** Removes the entry with this uuid. Resolves whether it was saved. */
-  public remove(uuid: string): Promise<boolean> {
+  /**
+   * Removes the entry with this uuid. Resolves whether it was saved. When
+   * `keep` holds, checked in the turn of the removal right before it, the
+   * entry stays and nothing is written.
+   */
+  public remove(uuid: string, keep?: () => boolean): Promise<boolean> {
     return this.inTurn(async () => {
-      if (!this.find(uuid, 'remove')) {
+      if (!this.find(uuid, 'remove') || keep?.()) {
         return false;
       }
       return (await this.source.applyChanges({ remove: [uuid] })).saved;

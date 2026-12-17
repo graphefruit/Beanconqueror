@@ -1,3 +1,5 @@
+@use '../ui/typeahead/option' as typeahead;
+
 // The field and the list sit in the form as if they were not wrapped.
 :host {
   display: contents;
@@ -19,23 +21,9 @@ ion-item {
 }
 
 .suggestion {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 16px;
-  overflow-wrap: anywhere;
-  cursor: pointer;
+  @include typeahead.option;
 
   & + & {
     border-top: 1px solid var(--ion-item-border-color);
   }
-
-  &.active {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: calc(-1 * var(--bq-focus-ring-width));
-  }
-}
-
-strong {
-  font-weight: 700;
 }

@@ -538,10 +538,11 @@ for (const language of ['en', 'de'] as const) {
       const dialog = page.getByRole('dialog', { name: t('ADD_BEAN') });
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveAttribute('aria-modal', 'true');
-      // The form's segments have their panel inside the dialog, too.
+      // The page has its title inside the dialog, too.
       await expect(
-        openModal(page).getByRole('tabpanel', {
-          name: t('BEAN_TAB_GENERAL_INFORMATION'),
+        openModal(page).getByRole('heading', {
+          level: 1,
+          name: t('ADD_BEAN'),
         }),
       ).toBeVisible();
     });

@@ -7,8 +7,10 @@ import { BEANS } from './support/bean-data';
 import {
   beanAction,
   beanField,
+  closeBeanPage,
   dialogsClosed,
   findBean,
+  openMoreFields,
   saveBean,
   startWithBeans,
   storedBean,
@@ -33,6 +35,8 @@ test('a user is told when the camera refuses to take a bean photo', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('button', { name: 'Take photo' }).click();
 
@@ -65,6 +69,8 @@ test('closing the camera without a photo shows no error', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('button', { name: 'Take photo' }).click();
   await expect
@@ -92,8 +98,10 @@ test('closing the photo picker without a photo shows no error', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: 'Choose', exact: true }).click();
   await expect
     .poll(() => native.calls())
     .toContainEqual({
@@ -104,7 +112,9 @@ test('closing the photo picker without a photo shows no error', async ({
   // Open the choice again: an error shown for the closed picker is up by then.
   await page.getByRole('button', { name: 'Add Photo' }).click();
 
-  await expect(page.getByRole('button', { name: 'Choose' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Choose', exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('An error occurred')).toHaveCount(0);
   await expect(page.getByText('The photo could not be added.')).toHaveCount(0);
 });
@@ -119,8 +129,10 @@ test('a user is told when the photo picker fails', async ({ page, native }) => {
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: 'Choose', exact: true }).click();
 
   await expect(page.getByText('An error occurred')).toBeVisible();
   await expect(page.getByText('The photo could not be added.')).toBeVisible();
@@ -219,7 +231,7 @@ test.describe('a bean with a photo', () => {
     const { card, data } = await startWithPhoto(page, baseURL);
 
     await deletePhotoInForm(page);
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await closeBeanPage(page);
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Yes' })

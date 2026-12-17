@@ -204,6 +204,9 @@ describe('BeanCommands', () => {
   });
 
   describe('saveEdit', () => {
+    /** Saves all fields of `bean`, as the edit form of before did. */
+    const saveEdit = (bean: Bean) => commands.saveEdit(bean.config.uuid, bean);
+
     beforeEach(async () => {
       db.values.set('BEANS', [
         storedBean('a', { name: 'Alpha' }),
@@ -232,7 +235,7 @@ describe('BeanCommands', () => {
       const rev = stored('a').config.rev;
       const bean = formBean('a', { name: 'Legacy', weight: 250 });
 
-      expect(await commands.saveEdit(bean)).toBeTrue();
+      expect(await saveEdit(bean)).toBeTrue();
 
       expect(db.writes('BEANS')).toBe(writes + 1);
       const { config, ...fields } = stored('a');
@@ -246,7 +249,7 @@ describe('BeanCommands', () => {
       const writes = db.writes('BEANS');
       const bean = formBean('f1', { frozenDate: '', unfrozenDate: '' });
 
-      expect(await commands.saveEdit(bean)).toBeTrue();
+      expect(await saveEdit(bean)).toBeTrue();
 
       expect(db.writes('BEANS')).toBe(writes + 1);
       const edited = stored('f1');
@@ -262,7 +265,7 @@ describe('BeanCommands', () => {
 
     it('leaves the group as it is while the bean stays in it', async () => {
       expect(
-        await commands.saveEdit(formBean('f1', { name: 'Still frozen' })),
+        await saveEdit(formBean('f1', { name: 'Still frozen' })),
       ).toBeTrue();
 
       expect(stored('f1').frozenGroupId).toBe('g');
@@ -272,22 +275,32 @@ describe('BeanCommands', () => {
     it('changes neither bean when it could not be saved', async () => {
       db.failingWrites.add('BEANS');
 
-      expect(
-        await commands.saveEdit(formBean('f1', { frozenDate: '' })),
-      ).toBeFalse();
+      expect(await saveEdit(formBean('f1', { frozenDate: '' }))).toBeFalse();
 
       expect(stored('f1').frozenGroupId).toBe('g');
       expect(stored('f2').frozenGroupId).toBe('g');
       expect(storage.getEntryByUUID('f2').frozenGroupId).toBe('g');
     });
 
+    it('writes only the given fields onto the bean as stored now, keeping a change made since the form opened', async () => {
+      const opened = formBean('a');
+      await commands.setFavourite('a', true);
+
+      expect(
+        await commands.saveEdit(opened.config.uuid, { name: 'Alpha 2' }),
+      ).toBeTrue();
+
+      expect(stored('a').name).toBe('Alpha 2');
+      expect(stored('a').favourite).toBeTrue();
+    });
+
     it('stores nothing for a bean that is not stored', async () => {
       const writes = db.writes('BEANS');
 
-      expect(await commands.saveEdit(formBean('a', { name: 'x' }))).toBeTrue();
+      expect(await saveEdit(formBean('a', { name: 'x' }))).toBeTrue();
       const gone = formBean('a');
       gone.config.uuid = 'x';
-      expect(await commands.saveEdit(gone)).toBeFalse();
+      expect(await saveEdit(gone)).toBeFalse();
 
       expect(db.writes('BEANS')).toBe(writes + 1);
     });

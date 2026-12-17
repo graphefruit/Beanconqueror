@@ -290,19 +290,16 @@ for (const language of ['en', 'de'] as const) {
       const bean = openModal(page);
       // On iOS Ionic briefly shows a copy of a focused field while it scrolls
       // it above the keyboard.
-      const roastDate = bean
-        .getByRole('textbox', {
-          name: startsWith(t('BEAN_DATA_ROASTING_DATE')),
-        })
-        .and(page.locator(':not(.cloned-input)'));
-      await expect(roastDate).toHaveAttribute('readonly', '');
-      await expect(roastDate).toHaveAttribute('aria-haspopup', 'dialog');
-      await expect(roastDate).toHaveValue('');
-      await roastDate.focus();
+      // An empty date offers today, yesterday and the date picker as a
+      // named group; the chosen date replaces them and takes the focus.
+      const quick = bean.getByRole('group', {
+        name: t('BEAN_DATA_ROASTING_DATE'),
+      });
+      await quick.getByRole('button', { name: t('TODAY') }).focus();
       await page.keyboard.press('Enter');
-      // In the browser the date is set to today at once; the app opens the
-      // date picker of the system there.
-      await expect(roastDate).not.toHaveValue('');
+      const roastDate = bean.getByRole('button', {
+        name: startsWith(`${t('BEAN_DATA_ROASTING_DATE')}: `),
+      });
       await expect(roastDate).toBeFocused();
     });
 
@@ -316,21 +313,9 @@ for (const language of ['en', 'de'] as const) {
       const name = form.getByRole('textbox', {
         name: startsWith(t('BEAN_DATA_NAME')),
       });
-      await expect(name).toHaveAttribute('required', '');
-      // Saved from another tab, the form goes back to the tab with the name.
-      const general = form.getByRole('tab', {
-        name: startsWith(t('BEAN_TAB_GENERAL_INFORMATION')),
-      });
-      const frozen = form.getByRole('tab', {
-        name: startsWith(t('BEAN_TAB_FROZEN_INFORMATION')),
-      });
-      await frozen.focus();
-      await page.keyboard.press('Enter');
-      await expect(frozen).toHaveAttribute('aria-selected', 'true');
-      await expect(name).toHaveCount(0);
+      await expect(name).toHaveAttribute('aria-required', 'true');
       await click(page, t('SAVE'));
 
-      await expect(general).toHaveAttribute('aria-selected', 'true');
       await expect(name).toHaveAttribute('aria-invalid', 'true');
       await expect(name).toBeFocused();
       await expect(name).toHaveAccessibleDescription(
@@ -339,8 +324,8 @@ for (const language of ['en', 'de'] as const) {
       await expect(liveRegion(page)).toHaveText(
         t('BEAN.VALIDATION.NAME_REQUIRED'),
       );
-      // Ionic's error text is no second live region.
-      await expect(form.locator('.error-text[role="alert"]')).toHaveCount(0);
+      // The error at the field is no second live region.
+      await expect(form.getByRole('alert')).toHaveCount(0);
       await expect(page.getByRole('dialog')).toHaveCount(1);
 
       await name.fill('Kenia');

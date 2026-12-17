@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { RoastOpener } from '../../../app/roasting-section/roast/roast-opener';
 import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
@@ -12,7 +13,6 @@ import { GREEN_BEAN_ACTION } from '../../../enums/green-beans/greenBeanAction';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIGreenBeanHelper } from '../../../services/uiGreenBeanHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
@@ -62,9 +62,10 @@ describe('GreenBeanInformationComponent', () => {
     'detailGreenBean' | 'editGreenBean' | 'repeatGreenBean',
     jasmine.Spy
   >;
-  let addRoastedBean: jasmine.Spy;
+  let record: jasmine.Spy;
   let viewPhotos: jasmine.Spy;
   let archive: jasmine.Spy;
+  let unarchive: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
   let resetFilters: jasmine.Spy;
@@ -83,9 +84,10 @@ describe('GreenBeanInformationComponent', () => {
       editGreenBean: jasmine.createSpy('edit').and.resolveTo(),
       repeatGreenBean: jasmine.createSpy('repeat').and.resolveTo(),
     };
-    addRoastedBean = jasmine.createSpy('addRoastedBean').and.resolveTo();
+    record = jasmine.createSpy('record').and.resolveTo(true);
     viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     archive = jasmine.createSpy('archive').and.resolveTo(true);
+    unarchive = jasmine.createSpy('unarchive').and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast');
     resetFilters = jasmine.createSpy('resetFilters').and.resolveTo(true);
@@ -102,9 +104,9 @@ describe('GreenBeanInformationComponent', () => {
         },
         { provide: SettingsCommands, useValue: { resetFilters } },
         { provide: UIGreenBeanHelper, useValue: helper },
-        { provide: UIBeanHelper, useValue: { addRoastedBean } },
+        { provide: RoastOpener, useValue: { record } },
         { provide: UIImage, useValue: { viewPhotos } },
-        { provide: GreenBeanCommands, useValue: { archive } },
+        { provide: GreenBeanCommands, useValue: { archive, unarchive } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
@@ -214,11 +216,9 @@ describe('GreenBeanInformationComponent', () => {
     expect(helper.detailGreenBean).toHaveBeenCalledTimes(1);
     expect(helper.editGreenBean).toHaveBeenCalledTimes(1);
     expect(helper.repeatGreenBean).toHaveBeenCalledOnceWith(card.greenBean());
-    // The legacy dialogs get a copy they may change.
-    for (const copy of [
-      addRoastedBean.calls.mostRecent().args[0],
-      viewPhotos.calls.mostRecent().args[0],
-    ]) {
+    // The roast mask gets the stored green bean, the legacy photo view a copy it may change.
+    expect(record).toHaveBeenCalledOnceWith(card.greenBean());
+    for (const copy of [viewPhotos.calls.mostRecent().args[0]]) {
       expect(copy).toBeInstanceOf(GreenBean);
       expect((copy as GreenBean).attachments).toEqual(['a.jpg']);
       expect(Object.isFrozen((copy as GreenBean).attachments)).toBeFalse();
@@ -233,6 +233,7 @@ describe('GreenBeanInformationComponent', () => {
       'TRANSFER_ROAST',
       'REPEAT',
       'EDIT',
+      'UNARCHIVE',
       'DELETE',
     ]);
   });
@@ -259,6 +260,29 @@ describe('GreenBeanInformationComponent', () => {
     );
     expect(resetFilters).toHaveBeenCalledTimes(1);
     expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('takes an archived green bean back, then shows the toast', async () => {
+    const card = render(greenBean({ finished: true })).componentInstance;
+    pick.and.resolveTo(GREEN_BEAN_ACTION.UNARCHIVE);
+
+    await card.showBeanActions(new Event('click'));
+
+    expect(unarchive).toHaveBeenCalledOnceWith('brazil');
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_GREEN_BEAN_UNARCHIVED_SUCCESSFULLY',
+    );
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('tells the user and shows no success when taking back was not saved', async () => {
+    unarchive.and.resolveTo(false);
+    spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
+
+    await render(greenBean({ finished: true })).componentInstance.unarchive();
+
+    expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(showInfoToast).not.toHaveBeenCalled();
   });
 
   it('tells the user once and shows no success when archiving was not saved', async () => {

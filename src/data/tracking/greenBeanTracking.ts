@@ -11,6 +11,7 @@ export default {
     REPEAT: 'REPEAT',
     TRANSFER_ROAST: 'TRANSFER_ROAST',
     ARCHIVE: 'ARCHIVE',
+    UNARCHIVE: 'UNARCHIVE',
     PHOTO_VIEW: 'PHOTO_VIEW',
   },
 };

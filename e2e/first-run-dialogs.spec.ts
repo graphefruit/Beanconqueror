@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed } from './support/beans';
+import { closeBeanPage, dialogsClosed } from './support/beans';
 import {
   answerAnalyticsRequests,
   DAY_SECONDS,
@@ -175,7 +175,7 @@ test.describe('welcome dialog', () => {
         includeHidden: true,
       }),
     ).toBeAttached();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await closeBeanPage(page);
 
     await expectWelcomeStep(page, 3, 'Add preparation', 'Preparation');
   });

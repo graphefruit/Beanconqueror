@@ -1019,6 +1019,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Need                                                                   | Use                                                                    | Where                                                         |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Format a number in the app language                                    | `numberText()`, `stepDecimals()`                                       | `src/stores/core/number-text.ts`                              |
+| A time as a clock, "0:42", "62:05", "1:02:03"                          | `clockText()`                                                          | `src/stores/core/clock-text.ts`                               |
 | Read a typed number (comma or point, grouping of the app)              | `typedDecimal()`, `positiveDecimal()`                                  | `src/stores/core/number-text.ts`                              |
 | A value of a brew or bean as shown and said (ratio, amount, time …)    | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …         | `src/stores/core/value-text.ts`                               |
 | Plural translation key                                                 | `pluralKey()`                                                          | `src/stores/core/plural-key.ts`                               |
@@ -1067,12 +1068,22 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Pick a bean, grinder, preparation … in a form                          | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
 | Ticks, chosen row and result of an equipment chooser                   | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
 | Rows, chips, empty state, list head, split view                        | the building blocks                                                    | `src/components/ui/`                                          |
+| A form value as a cell; cells in columns by width                      | `app-cell`, `app-cell-grid`                                            | `src/components/ui/cell/`, `cell-grid/`                       |
+| Symbol of the currency of the settings                                 | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
+| A single value of a form as a row, label and value                     | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
+| One of a few short words (segment), "More fields · n"                  | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
+| Roast degree as five colour fields                                     | `app-roast-swatches`                                                   | `src/components/ui/roast-swatches/`                           |
+| Arrow keys, Home/End and Tab stop of a radio group                     | `radioKeyTarget()`, `chooseByKey()`                                    | `src/components/ui/radio-keys/`                               |
+| An empty origin of a bean                                              | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
 | Focus an element Ionic has not rendered or shown yet                   | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                        | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
 | A sentence under or above a button, said with the button               | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
+| Suggestions while typing in a field (combobox, keys, ARIA)             | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
+| Say how many suggestions a field shows                                 | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
+| Count values across entries, without blanks                            | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 
-The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
-there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to
+The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
+`src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
 `Intl` or `toLocale*String`: it is not a valid language tag and throws.
 
 ## Building and Running Beanconqueror

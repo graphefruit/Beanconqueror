@@ -57,23 +57,22 @@ test('an alert takes focus when it opens and hands it back to its trigger', asyn
   await page.getByRole('button', { name: 'Add bean' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 
-  // Opened from the keyboard: Ionic layers the select's visible wrapper over
-  // its button, so a pointer click on the button itself never lands.
-  const roastType = page.getByRole('button', { name: /^Roast type/ });
-  await roastType.focus();
+  // Leaving the bean page with a change asks first, in an alert.
+  await page
+    .getByRole('textbox', { name: /^Name/, disabled: false })
+    .fill('Kenia');
+  const close = page.getByRole('button', { name: 'Close' });
+  await close.focus();
   await page.keyboard.press('Enter');
 
-  const alert = page.getByRole('alertdialog', { name: 'Roast type' });
+  const alert = page.getByRole('alertdialog');
   await expect(alert).toBeVisible();
-  // The select puts focus on the chosen option while the alert opens, and
-  // Ionic moves it to the alert itself once the alert has opened. Focus put
-  // elsewhere before then would be taken away again.
+  // Ionic moves the focus to the alert itself once it has opened.
   await expect(alert).toBeFocused();
-  await expect(alert.getByRole('radio', { name: 'Unknown' })).toBeVisible();
-  await expect(alert.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(alert.getByRole('button', { name: 'No' })).toBeVisible();
 
-  await alert.getByRole('button', { name: 'Cancel' }).focus();
+  await alert.getByRole('button', { name: 'No' }).focus();
   await page.keyboard.press('Enter');
   await expect(alert).toHaveCount(0);
-  await expect(roastType).toBeFocused();
+  await expect(close).toBeFocused();
 });
