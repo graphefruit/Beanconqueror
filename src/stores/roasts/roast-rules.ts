@@ -264,23 +264,34 @@ type LastRoastBean = DeepReadonly<
 >;
 
 /**
- * The roast done last, of any green bean, by its roast date; of one date the
- * one stored last. A portion frozen later from an older roast is stored
- * later, so the date decides first. Undefined before the first roast.
+ * The roast done last of the green bean `greenBeanUuid`, else of any green
+ * bean, by its roast date; of one date the one stored last. A portion frozen
+ * later from an older roast is stored later, so the date decides first.
+ * Undefined before the first roast.
  */
 export function lastRoast<B extends LastRoastBean>(
   beans: readonly B[],
+  greenBeanUuid = '',
 ): B | undefined {
   let last: B | undefined;
+  let lastOfGreen: B | undefined;
   for (const bean of beans) {
-    if (
-      bean.bean_roast_information?.bean_uuid &&
-      (!last || later(bean, last))
-    ) {
+    const green = bean.bean_roast_information?.bean_uuid;
+    if (!green) {
+      continue;
+    }
+    if (!last || later(bean, last)) {
       last = bean;
     }
+    if (
+      greenBeanUuid &&
+      green === greenBeanUuid &&
+      (!lastOfGreen || later(bean, lastOfGreen))
+    ) {
+      lastOfGreen = bean;
+    }
   }
-  return last;
+  return lastOfGreen ?? last;
 }
 
 function later(bean: LastRoastBean, than: LastRoastBean): boolean {

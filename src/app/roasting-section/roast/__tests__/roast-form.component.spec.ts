@@ -341,6 +341,27 @@ describe('RoastFormComponent', () => {
   describe('recording', () => {
     const last = fullBean('last');
 
+    it('takes the last roast of this green bean before a later one of another', async () => {
+      const other = fullBean('other', {
+        config: { uuid: 'other', unix_timestamp: 1_800_000_000 },
+        bean_roast_information: {
+          ...last.bean_roast_information,
+          bean_uuid: 'peru',
+          roaster_machine: '',
+          roast_length: 300,
+        },
+      });
+      await open({ greenBeanUuid: 'kenya' }, [last, other]);
+
+      expect(
+        element().querySelector('#roast-form-machine')?.textContent,
+      ).toContain('Kaffelogic Nano 7');
+      expect(
+        element().querySelector('button.add-row app-pieces .piece')
+          ?.textContent,
+      ).toBe('9:40');
+    });
+
     it('starts from the green bean, today and the machine of the last roast, with empty measures', async () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
 

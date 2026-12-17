@@ -141,6 +141,19 @@ describe('roast rules', () => {
       expect(lastRoast([])).toBeUndefined();
     });
 
+    it('is the last roast of the green bean being roasted, else the last of any', () => {
+      const other = bean(
+        'other',
+        { config: { uuid: 'other', unix_timestamp: 20 } },
+        { bean_uuid: 'peru' },
+      );
+
+      expect(lastRoast([...beans, other], 'kenya')?.config.uuid).toBe('latest');
+      expect(lastRoast([...beans, other], 'peru')?.config.uuid).toBe('other');
+      expect(lastRoast([...beans, other], 'never')?.config.uuid).toBe('other');
+      expect(lastRoast([...beans, other], '')?.config.uuid).toBe('other');
+    });
+
     it('goes by the roast date first, so a portion frozen later from an older roast is not it', () => {
       const portion = bean('portion', {
         config: { uuid: 'portion', unix_timestamp: 99 },

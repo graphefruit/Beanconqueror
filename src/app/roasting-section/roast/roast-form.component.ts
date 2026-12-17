@@ -221,7 +221,9 @@ export class RoastFormComponent {
       .find((greenBean) => greenBean.config.uuid === uuid);
   });
   private readonly last = computed(() =>
-    this.editing() ? undefined : lastRoast(this.beans.entries()),
+    this.editing()
+      ? undefined
+      : lastRoast(this.beans.entries(), this.greenBean()?.config.uuid),
   );
   private readonly lastTexts = computed(() =>
     lastRoastTexts(this.last()?.bean_roast_information, this.language()),
