@@ -107,7 +107,7 @@ describe('CardLevelListComponent', () => {
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
       'Alle aus Kompakt eine Stufe tiefer, nach Standard',
       'Alle aus Standard eine Stufe tiefer, nach Ausführlich',
-      'Alle Werte, die nicht auf der Karte sind, nach Ausführlich',
+      'Alle aufnehmen: alle Werte, die nicht auf der Karte sind, nach Ausführlich',
     ]);
     expect(buttons[0].textContent?.trim()).toBe('Alle eine Stufe tiefer');
 
