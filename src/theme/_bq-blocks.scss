@@ -232,9 +232,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   // and buttons), so a long title ends before Back. Taps go through to Back.
   ion-toolbar.bq-head:has(
       ion-buttons[slot='start'] > ion-back-button:only-child
-    ):not(.bq-head--main):not(
-      :has(ion-buttons[slot='end'] > *, .bq-backlink)
-    )
+    ):not(.bq-head--main):not(:has(ion-buttons[slot='end'] > *, .bq-backlink))
     ion-title {
     position: absolute;
     inset: 0;
@@ -532,18 +530,29 @@ $bq-page: ':where(.bq-page):is(html *)';
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    > ion-item:first-of-type::part(native),
-    > ion-item:first-of-type
+    // A row may come from a component of its own that wraps its ion-item
+    // (the log link and the reset of a device): it counts as the outer row,
+    // and the row next to it does not. Folded rows (.bq-fold) lie below their
+    // head, so they never start the card.
+    &:not([slot='content'])
+      > ion-item:first-of-type:not(:not(ion-item):has(> ion-item) ~ *),
+    &:not([slot='content'])
+      > :not(ion-item):has(> ion-item):first-child
+      > ion-item {
+      &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-      border-start-start-radius: var(--bq-radius-card);
-      border-start-end-radius: var(--bq-radius-card);
+        border-start-start-radius: var(--bq-radius-card);
+        border-start-end-radius: var(--bq-radius-card);
+      }
     }
 
-    > ion-item:last-of-type::part(native),
-    > ion-item:last-of-type
+    > ion-item:last-of-type:not(:has(~ :not(ion-item) > ion-item)),
+    > :not(ion-item):has(> ion-item):last-child > ion-item {
+      &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-      border-end-start-radius: var(--bq-radius-card);
-      border-end-end-radius: var(--bq-radius-card);
+        border-end-start-radius: var(--bq-radius-card);
+        border-end-end-radius: var(--bq-radius-card);
+      }
     }
 
     // A choice sheet: rows with ion-radio, the chosen one in ink; boxes, too.
@@ -585,6 +594,48 @@ $bq-page: ':where(.bq-page):is(html *)';
       --checkbox-background-checked: var(--bq-text-primary);
       --border-color-checked: var(--bq-text-primary);
       --checkmark-color: var(--bq-surface-card);
+    }
+  }
+
+  // ── Rows folded under a head: ion-accordion-group.bq-fold ────────────────
+  // Head and rows are one card that opens as a whole, as in the concept: the
+  // head is its first row, the rows of the content belong to it.
+  ion-accordion-group.bq-fold {
+    display: block;
+    margin-inline: var(--bq-gutter);
+    overflow: hidden;
+    border: 1px solid var(--bq-card-edge);
+    border-radius: var(--bq-radius-card);
+    background: var(--bq-surface-card);
+    box-shadow: var(--bq-shadow-card);
+
+    ion-accordion {
+      background: none;
+    }
+
+    ion-item[slot='header'] {
+      --background: var(--bq-surface-card);
+      --min-height: 48px;
+      --padding-start: var(--bq-card-pad);
+      --inner-padding-end: var(--bq-card-pad);
+    }
+
+    // A closed last head is the bottom of the card: no line under it.
+    ion-accordion:last-of-type:not(.accordion-expanded)
+      > ion-item[slot='header'] {
+      --border-width: 0;
+      --inner-border-width: 0;
+    }
+
+    .ion-accordion-toggle-icon {
+      color: var(--bq-text-secondary);
+    }
+
+    ion-list.bq-rows {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
     }
   }
 
