@@ -151,7 +151,6 @@ export function brewListRows(
   const rows: BrewRow[] = underStateHeads(
     { open: cards(open), archive: cards(archive) },
     BREW_SHOW,
-    { open: open.length, archive: archive.length },
   );
   if (view.archived > 0 && (rows.length > 0 || !filtered)) {
     // Added in place: a list of 30,000 brews is not copied again.

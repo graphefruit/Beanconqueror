@@ -51,18 +51,14 @@ export function withoutState<S extends string>(
 
 /**
  * The rows of each state in the order of `order`. With rows of more than one
- * state the first row of each carries the head of its state, counted by
- * `counts`; the rows of one state alone are returned as they are, so a long
- * list is not copied.
+ * state the first row of each carries the head of its state, which counts
+ * the rows below it; the rows of one state alone are returned as they are,
+ * so a long list is not copied.
  */
 export function underStateHeads<
   S extends string,
   R extends { readonly head?: StateHead<S> },
->(
-  groups: Readonly<Record<S, R[]>>,
-  order: readonly S[],
-  counts: Readonly<Record<S, number>>,
-): R[] {
+>(groups: Readonly<Record<S, R[]>>, order: readonly S[]): R[] {
   const filled = order.filter((state) => groups[state].length > 0);
   if (filled.length < 2) {
     return filled.length === 1 ? groups[filled[0]] : [];
@@ -70,7 +66,7 @@ export function underStateHeads<
   const rows: R[] = [];
   for (const state of filled) {
     const group = groups[state];
-    rows.push({ ...group[0], head: { state, count: counts[state] } });
+    rows.push({ ...group[0], head: { state, count: group.length } });
     // One by one: a long list spread into push can overrun the stack.
     for (let at = 1; at < group.length; at++) {
       rows.push(group[at]);
@@ -79,16 +75,29 @@ export function underStateHeads<
   return rows;
 }
 
-/** The words of the head of each state: its name, said with its count ("Frozen, 3 beans"). */
+/**
+ * The words of the head of each state of `rows`: its name, said with the
+ * count it shows ("Frozen, 3 beans"); a state without a head counts 0.
+ */
 export function stateHeadWords<S extends string>(
+  rows: readonly { readonly key: string; readonly head?: StateHead<S> }[],
   states: readonly S[],
   name: (state: S) => string,
-  counted: (state: S) => string,
+  counted: (count: number) => string,
 ): Record<S, { readonly label: string; readonly say: string }> {
+  const counts = new Map<S, number>();
+  for (const row of rows) {
+    if (row.head) {
+      counts.set(row.head.state, row.head.count);
+    }
+  }
   return Object.fromEntries(
     states.map((state) => {
       const label = name(state);
-      return [state, { label, say: `${label}, ${counted(state)}` }];
+      return [
+        state,
+        { label, say: `${label}, ${counted(counts.get(state) ?? 0)}` },
+      ];
     }),
   ) as Record<S, { readonly label: string; readonly say: string }>;
 }

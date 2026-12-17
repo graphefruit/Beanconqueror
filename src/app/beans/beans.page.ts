@@ -363,17 +363,13 @@ export class BeansPage {
   });
   /** The head over the cards of each state: "Frozen · 3", said "Frozen, 3 beans". */
   public readonly stateHeads = computed(() => {
-    const counts = this.rows().counts;
     return stateHeadWords(
+      this.rows().rows,
       BEAN_STATES,
       (state) => this.t(BEAN_STATE_NAMES[state]),
-      (state) => {
-        const count = countKey(
-          'BEAN_LIST_COUNT',
-          counts[state],
-          this.language(),
-        );
-        return this.t(count.key, count.params);
+      (count) => {
+        const text = countKey('BEAN_LIST_COUNT', count, this.language());
+        return this.t(text.key, text.params);
       },
     );
   });

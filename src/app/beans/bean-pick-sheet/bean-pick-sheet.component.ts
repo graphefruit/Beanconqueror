@@ -187,19 +187,17 @@ export class BeanPickSheetComponent {
       chosen: picked.has(row.key),
     }));
   });
-  protected readonly heads = computed(() => {
-    const rows = this.found();
-    return stateHeadWords(
+  protected readonly heads = computed(() =>
+    stateHeadWords(
+      this.found(),
       BEAN_STATES,
       (state) => this.t(BEAN_STATE_NAMES[state]),
-      (state) => {
-        const count = rows.find((row) => row.head?.state === state)?.head
-          ?.count;
-        const text = countKey('BEAN_LIST_COUNT', count ?? 0, this.language());
+      (count) => {
+        const text = countKey('BEAN_LIST_COUNT', count, this.language());
         return this.t(text.key, text.params);
       },
-    );
-  });
+    ),
+  );
   /** "2 chosen". */
   protected readonly chosenText = computed(() => {
     const text = countKey(

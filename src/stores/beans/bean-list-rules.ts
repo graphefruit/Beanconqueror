@@ -138,7 +138,7 @@ export function beanListRows<T extends ListBean>(
   const counts = countBySegment(beans);
   const shown = beans.filter((bean) => showing.has(segmentOf(bean)));
   return {
-    rows: byState(frozenBags(shown), counts),
+    rows: byState(frozenBags(shown)),
     shown: shown.length,
     counts,
     archived: showing.has('archive') ? 0 : counts.archive,
@@ -152,16 +152,16 @@ function shownSegments(view: BeanListView): ReadonlySet<BeanSegment> {
   return new Set(isStart(view.states) ? START_STATES : view.states);
 }
 
-/** The rows in the order of the states, a head on the first of each, if several. */
-function byState<T extends ListBean>(
-  rows: BeanRow<T>[],
-  counts: Record<BeanSegment, number>,
-): BeanRow<T>[] {
+/**
+ * The rows in the order of the states, a head on the first of each, if
+ * several; a head counts the cards below it, a frozen bag as one.
+ */
+function byState<T extends ListBean>(rows: BeanRow<T>[]): BeanRow<T>[] {
   const groups = perSegment((): BeanRow<T>[] => []);
   for (const row of rows) {
     groups[segmentOf(row.bean)].push(row);
   }
-  return underStateHeads(groups, BEAN_STATES, counts);
+  return underStateHeads(groups, BEAN_STATES);
 }
 
 /**
@@ -184,11 +184,7 @@ export function beanPickRows<
       });
     }
   }
-  return underStateHeads(groups, BEAN_STATES, {
-    open: groups.open.length,
-    frozen: groups.frozen.length,
-    archive: groups.archive.length,
-  });
+  return underStateHeads(groups, BEAN_STATES);
 }
 
 /**

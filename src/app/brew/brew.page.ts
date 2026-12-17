@@ -544,12 +544,11 @@ export class BrewPage {
 
   /** The head over the cards of each state: "Archived · 3", said "Archived, 3 brews". */
   public readonly stateHeads = computed(() => {
-    const { items } = this.view();
     return stateHeadWords(
+      this.rows(),
       BREW_SHOW,
       (state) => this.t(SEGMENT_KEYS[state]),
-      (state) => {
-        const count = items[state].length;
+      (count) => {
         const text = countKey('BREW_LIST_COUNT', count, this.language());
         return this.t(text.key, { count: this.number(count) });
       },
