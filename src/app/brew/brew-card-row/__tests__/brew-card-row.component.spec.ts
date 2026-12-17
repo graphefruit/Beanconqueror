@@ -164,6 +164,27 @@ describe('BrewCardRowComponent', () => {
     expect(host.cards.estimate()(host.rows()[0])).toBe(200 + 52 + 43);
   });
 
+  it('insets the head of a state as the heads of the days below it', () => {
+    const { fixture, host } = render();
+    const [first, ...rest] = host.rows();
+    host.rows.set([
+      { ...first, head: { state: 'archive', count: 3 } },
+      ...rest,
+    ]);
+    host.heads.set({
+      open: { label: 'Open', say: 'Open, 0 brews' },
+      archive: { label: 'Archived', say: 'Archived, 3 brews' },
+    });
+    const element = fixture.nativeElement as HTMLElement;
+    element.style.setProperty('--bq-gutter', '16px');
+    element.style.setProperty('--bq-space-1', '4px');
+    fixture.detectChanges();
+    const inset = (selector: string) =>
+      getComputedStyle(element.querySelector(selector)).paddingInlineStart;
+    expect(inset('app-group-head')).toBe('20px');
+    expect(inset('app-group-head')).toBe(inset('app-brew-day-head'));
+  });
+
   it('opens one card at a time and runs its heart, its buttons and its sheet', async () => {
     const { fixture, cards } = render();
     const [first, second] = cards();

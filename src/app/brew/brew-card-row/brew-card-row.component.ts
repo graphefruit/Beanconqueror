@@ -27,8 +27,17 @@ export type BrewStateHeads = Readonly<
 @Component({
   selector: 'app-brew-card-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // The heads and the card stay children of the row of the list.
-  styles: ':host { display: contents; }',
+  styles: `
+    /* The heads and the card stay children of the row of the list. */
+    :host {
+      display: contents;
+    }
+
+    /* The head of a state lines up with the heads of the days below it. */
+    app-group-head {
+      padding-inline: calc(var(--bq-gutter) + var(--bq-space-1));
+    }
+  `,
   imports: [
     BrewCardComponent,
     BrewDayHeadComponent,
