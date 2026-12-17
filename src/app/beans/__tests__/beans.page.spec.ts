@@ -226,7 +226,7 @@ describe('BeansPage', () => {
           .map((row) => [row.key, row.head]),
       ).toEqual([
         ['Alpha', { state: 'open', count: 2 }],
-        ['group-bag', { state: 'frozen', count: 3 }],
+        ['group-bag', { state: 'frozen', count: 2 }],
         ['Delta Archive', { state: 'archive', count: 1 }],
       ]);
       expect(page().stateHeads().frozen).toEqual({
@@ -329,7 +329,7 @@ describe('BeansPage', () => {
 
     expect(keys()).toEqual(['Alpha', 'Beta', 'group-bag', 'Gamma Frozen']);
     expect(page().rows().rows[0].head).toEqual({ state: 'open', count: 2 });
-    expect(page().rows().rows[2].head).toEqual({ state: 'frozen', count: 3 });
+    expect(page().rows().rows[2].head).toEqual({ state: 'frozen', count: 2 });
     expect(page().chips()).toEqual([
       { key: 'state:open', label: 'PAGE_BEANS_LIST_OBTAINABLE' },
       { key: 'state:frozen', label: 'FROZEN_BEANS' },

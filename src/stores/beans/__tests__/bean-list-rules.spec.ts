@@ -174,6 +174,27 @@ describe('bean list view', () => {
     ]);
   });
 
+  it('counts the cards of a state in its head, a frozen bag as one', () => {
+    const bag = { frozenDate: FROZEN, frozenGroupId: 'bag' };
+    const beans = [
+      stock,
+      bean('p1', bag),
+      bean('p2', bag),
+      bean('p3', bag),
+      bean('f2', { frozenDate: FROZEN }),
+    ];
+    const result = beanListRows(beans, {
+      query: '',
+      states: ['open', 'frozen'],
+    });
+
+    expect(heads(result)).toEqual([
+      ['stock', 'open', 1],
+      ['group-bag', 'frozen', 2],
+      ['f2', undefined, undefined],
+    ]);
+  });
+
   it('heads only the states that have beans', () => {
     expect(
       heads(beanListRows([stock], { query: '', states: ['open', 'frozen'] })),
@@ -234,7 +255,7 @@ describe('bean list view', () => {
       ['used', 0],
     ]);
     expect(result.rows[1].bean.config.uuid).toBe('p1');
-    expect(result.rows[1].head).toEqual({ state: 'frozen', count: 2 });
+    expect(result.rows[1].head).toEqual({ state: 'frozen', count: 1 });
   });
 
   it('counts the filters set: favourites, states and each property', () => {
