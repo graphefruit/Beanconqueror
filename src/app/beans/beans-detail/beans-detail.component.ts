@@ -270,7 +270,7 @@ export class BeansDetailComponent {
     this.head().photo ? this.shown().attachments[0] : undefined,
   );
   private readonly head = computed(() =>
-    beanDetailHead(this.shown(), this.parameters(), this.freezing()),
+    beanDetailHead(this.shown(), this.freezing()),
   );
   /** "Archived", frozen or thawed, and the roaster. */
   protected readonly lines = computed((): string[][] => {
@@ -575,17 +575,14 @@ export class BeansDetailComponent {
 
   /** One line per variety of a blend: its share, then what is known of it. */
   private varietyLines(): CardValue[] {
-    const parameters = this.parameters();
     return (this.shown().bean_information ?? []).flatMap((variety, index) => {
-      const parts = VARIETY.filter(
-        (key) => key !== 'percentage' && parameters[key] === true,
-      )
+      const parts = VARIETY.filter((key) => key !== 'percentage')
         .map((key) => String(variety[key] ?? '').trim())
         .filter((part) => part !== '' && part !== '0');
       const share = Number(variety.percentage);
       const number = { number: index + 1 };
       const label =
-        parameters.percentage && share > 0
+        share > 0
           ? this.t('BEAN_DETAIL_VARIETY_SHARE', {
               ...number,
               share: numberText(share, this.language(), { max: 1 }),
