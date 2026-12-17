@@ -126,12 +126,18 @@ export async function checkForm(
     textScale,
   });
   // The app shows a scale button only with a connected scale (decided); the browser has
-  // none, so the frame is measured without its scale buttons too.
+  // none, so the frame is measured without its scale buttons too. The green bean row of the
+  // frame keeps a grid column for its button; without the button that column and its 12 pt
+  // gap go as well, else the value would end 12 pt before the edge.
   await frame.evaluate((main) => {
     for (const button of main.querySelectorAll<HTMLElement>(
       'button.side[data-a="scale"]',
     )) {
       button.style.display = 'none';
+      const row = button.parentElement!;
+      if (getComputedStyle(row).display === 'grid') {
+        row.style.gridTemplateColumns = 'minmax(0, 1fr) auto';
+      }
     }
   });
   if (check.onFrame) {

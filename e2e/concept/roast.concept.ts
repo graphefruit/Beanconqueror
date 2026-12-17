@@ -34,6 +34,9 @@ const RESULT = 'ion-content > section:nth-of-type(3)';
 
 const APP: Targets = {
   ...FORM_APP,
+  // The first cell of the grid, as the frame's first `label.cell`: the roast length.
+  cell: `${MEASURE} app-cell`,
+  cellLabel: `${MEASURE} app-cell .label`,
   // The loss, as the frame's first value to read; the development cell comes before it.
   readonlyValue: `${RESULT} app-cell.readonly .value`,
   // The green bean weight on both sides: the frame's first value field.
