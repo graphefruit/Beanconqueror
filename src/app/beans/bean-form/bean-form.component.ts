@@ -135,6 +135,7 @@ interface CellView {
   readonly value: string;
   readonly kind: 'decimal' | 'text' | 'url';
   readonly multiline: boolean;
+  readonly literal: boolean;
   readonly unit: string;
   readonly unitSaid: string;
   readonly required: boolean;
@@ -514,6 +515,7 @@ export class BeanFormComponent {
       value: this.typed().get(key) ?? this.shownValue(key, draft, cost.value),
       kind: cellKind(key, number),
       multiline: MULTILINE_KEYS.has(key),
+      literal: key === 'url' || key === 'ean_article_number',
       unit: UNITS[key] ?? (key === 'cost' ? cost.unit : ''),
       unitSaid: key === 'weight' ? this.text('BEAN_PAGE_GRAMS_SAID') : '',
       required: key === 'name',

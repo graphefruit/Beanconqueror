@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -147,6 +148,7 @@ let nextId = 0;
           [attr.aria-invalid]="error() || warnedBy() ? true : null"
           [attr.aria-required]="required() || null"
           (input)="typed($event)"
+          (blur)="leave()"
         ></textarea>
       } @else {
         <input
@@ -156,13 +158,16 @@ let nextId = 0;
           autocomplete="off"
           [id]="id"
           [attr.inputmode]="kind() === 'text' ? null : kind()"
+          [attr.autocapitalize]="literal() ? 'none' : null"
+          [attr.autocorrect]="literal() ? 'off' : null"
+          [attr.spellcheck]="literal() ? false : null"
           [value]="oneLine()"
           [attr.aria-labelledby]="labelledBy()"
           [attr.aria-describedby]="describedBy()"
           [attr.aria-invalid]="error() || warnedBy() ? true : null"
           [attr.aria-required]="required() || null"
           (input)="typed($event)"
-          (blur)="left.emit()"
+          (blur)="leave()"
         />
       }
     </ng-template>
@@ -179,6 +184,8 @@ export class CellComponent {
   );
   /** A text over several lines, e.g. a note; any other field is one line, where Enter breaks nothing. */
   public readonly multiline = input(false);
+  /** A value typed as it is, e.g. a web address or a code: no capitals, corrections or spelling marks. */
+  public readonly literal = input(false);
   /** Shown after a value, e.g. "g". */
   public readonly unit = input('');
   /** Words a screen reader adds to the label, e.g. "in minutes and seconds". */
@@ -240,7 +247,8 @@ export class CellComponent {
     () => this.unit() !== '' && this.value() !== '',
   );
   protected readonly shown = computed(() => this.value() || '–');
-  protected readonly words = computed(
+  /** Words rather than a number: the grid measures them. */
+  public readonly words = computed(
     () => this.kind() === 'text' || this.kind() === 'url',
   );
   /**
@@ -250,6 +258,17 @@ export class CellComponent {
   protected readonly oneLine = computed(() =>
     this.multiline() ? this.value() : this.value().replace(/\s*\n\s*/g, ' '),
   );
+  private typing = false;
+  /**
+   * The value the grid measures: the one the cell was shown with, or left
+   * with. While it is typed the cell keeps its place; a jump to a row of its
+   * own mid-word would move the fields around it.
+   */
+  public readonly settled = linkedSignal<string, string>({
+    source: this.value,
+    computation: (value, previous) =>
+      this.typing && previous ? previous.value : value,
+  });
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
     const value = this.value();
@@ -280,8 +299,8 @@ export class CellComponent {
     const lines = label.getBoundingClientRect().height / lineHeight;
     const text = this.words() ? this.field()?.nativeElement : null;
     if (text) {
-      // Read so that a grid measures a text again as it is typed.
-      this.value();
+      // Read so that a grid measures a text again once it settled.
+      this.settled();
     }
     return (
       lines > 2.5 ||
@@ -309,6 +328,13 @@ export class CellComponent {
       // not write it back, and the field would keep the typed text.
       field.value = format(field.value);
     }
+    this.typing = true;
     this.value.set(field.value);
+  }
+
+  protected leave(): void {
+    this.typing = false;
+    this.settled.set(this.value());
+    this.left.emit();
   }
 }

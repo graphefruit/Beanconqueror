@@ -14,7 +14,7 @@ import { CellGridComponent } from '../cell-grid.component';
       <app-cell label="Cost" />
       <app-cell [label]="third()" />
       @if (text()) {
-        <app-cell label="Note" kind="text" [value]="text()" />
+        <app-cell label="Note" [kind]="kind()" [value]="text()" />
       }
     </app-cell-grid>
   </div>`,
@@ -24,6 +24,7 @@ class HostComponent {
   public readonly fontSize = signal(16);
   public readonly third = signal('Roast date');
   public readonly text = signal('');
+  public readonly kind = signal<'text' | 'url'>('text');
 }
 
 describe('CellGridComponent', () => {
@@ -97,6 +98,38 @@ describe('CellGridComponent', () => {
     await settle();
 
     expect(spans()).toEqual(['span 3', 'span 3', 'span 3', 'span 3']);
+  });
+
+  it('gives a web address its place in the row again once the long one is gone', async () => {
+    fixture.componentInstance.width.set(690);
+    fixture.componentInstance.kind.set('url');
+    fixture.componentInstance.text.set(
+      'https://www.roaster.example/collections/kiambu-aa-washed',
+    );
+    await settle();
+    expect(spans()).toEqual(['span 4', 'span 4', 'span 4', 'span 12']);
+
+    fixture.componentInstance.text.set('x.de');
+    await settle();
+    expect(spans()).toEqual(['span 3', 'span 3', 'span 3', 'span 3']);
+  });
+
+  it('measures a typed text when the field is left, not while it is typed', async () => {
+    fixture.componentInstance.width.set(690);
+    fixture.componentInstance.text.set('Kurz');
+    await settle();
+    const field = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLInputElement>('app-cell:last-child input');
+    field.focus();
+    field.value = 'Daterra Sweet Collection Reserve Lot 7';
+    field.dispatchEvent(new Event('input'));
+    await settle();
+    expect(spans()).toEqual(['span 3', 'span 3', 'span 3', 'span 3']);
+
+    field.blur();
+    await settle();
+    expect(spans()).toEqual(['span 4', 'span 4', 'span 4', 'span 12']);
   });
 
   it('gives a cell whose word does not fit a row of its own', async () => {

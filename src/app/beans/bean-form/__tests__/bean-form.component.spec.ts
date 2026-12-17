@@ -869,6 +869,13 @@ describe('BeanFormComponent', () => {
       ),
     ).toEqual(['INPUT', 'INPUT', 'INPUT', 'INPUT']);
     expect(field('url').getAttribute('inputmode')).toBe('url');
+    // Typed as they are: no capitals, corrections or spelling marks.
+    expect(
+      ['url', 'ean_article_number'].map((key) =>
+        field(key).getAttribute('autocapitalize'),
+      ),
+    ).toEqual(['none', 'none']);
+    expect(field('name').getAttribute('autocapitalize')).toBeNull();
     expect(
       ['note', 'frozenNote', 'aromatics'].map((key) => field(key)?.tagName),
     ).toEqual(['TEXTAREA', 'TEXTAREA', 'TEXTAREA']);

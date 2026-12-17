@@ -16,6 +16,7 @@ import { CellComponent } from '../cell.component';
     [(value)]="value"
     [kind]="kind()"
     [multiline]="multiline()"
+    [literal]="literal()"
     [unit]="unit()"
     [unitSaid]="unitSaid()"
     [labelSaid]="labelSaid()"
@@ -37,6 +38,7 @@ class HostComponent {
   public readonly value = signal('');
   public readonly kind = signal<'decimal' | 'text' | 'url'>('decimal');
   public readonly multiline = signal(false);
+  public readonly literal = signal(false);
   public readonly unit = signal('g');
   public readonly unitSaid = signal('');
   public readonly labelSaid = signal('');
@@ -231,6 +233,15 @@ describe('CellComponent', () => {
     await render();
     expect(field().tagName).toBe('INPUT');
     expect(field().getAttribute('inputmode')).toBe('url');
+    expect(field().getAttribute('autocapitalize')).toBeNull();
+
+    host.literal.set(true);
+    await render();
+    expect(
+      ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
+        field().getAttribute(name),
+      ),
+    ).toEqual(['none', 'off', 'false']);
     expect(getComputedStyle(field()).fontWeight).toBe('400');
   });
 
