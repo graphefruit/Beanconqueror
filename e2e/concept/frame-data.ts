@@ -312,20 +312,29 @@ export async function editBeanDe(
   await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
 }
 
-/** The green bean page, reached through the profile. */
-export async function openGreenBeansDe(page: Page): Promise<void> {
+/** A list of the profile through its row `row`, shown once its add button `add` is. */
+async function openProfileListDe(
+  page: Page,
+  row: RegExp,
+  add: string,
+): Promise<void> {
   const profile = mainTab(page, /^Profil/);
   await expect(async () => {
     await profile.click();
     await expect(page).toHaveURL(/\/home\/profile$/, { timeout: 2000 });
   }).toPass();
-  await page
-    .getByRole('button', { name: /^Rohkaffee/ })
-    .first()
-    .click();
-  await expect(
-    page.getByRole('button', { name: 'Rohkaffee hinzufügen' }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: row }).first().click();
+  await expect(page.getByRole('button', { name: add }).first()).toBeVisible();
+}
+
+/** The green bean page, reached through the profile. */
+export function openGreenBeansDe(page: Page): Promise<void> {
+  return openProfileListDe(page, /^Rohkaffee/, 'Rohkaffee hinzufügen');
+}
+
+/** The roasting machines, reached through the profile. */
+export function openRoastingMachinesDe(page: Page): Promise<void> {
+  return openProfileListDe(page, /^Röstmaschinen/, 'Röstmaschine hinzufügen');
 }
 
 /** An entry of the menu of a green bean card, e.g. "Bearbeiten" or "Rösten". */

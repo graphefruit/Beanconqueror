@@ -103,6 +103,12 @@ async function show(page: Page, screen: Screen): Promise<void> {
   await startWithFrameData(page, 'de');
   await openGreenBeansDe(page);
   if (screen === 'open') {
+    // At 200 % the card is below the first screen, which the list renders only.
+    const search = page.getByRole('searchbox', {
+      name: 'Rohkaffee durchsuchen',
+    });
+    await search.fill(FRAME.kenia);
+    await search.blur();
     const head = page
       .getByRole('button', { name: new RegExp(`^${FRAME.kenia} ?(,|$)`) })
       .first();
@@ -132,12 +138,17 @@ async function check(
         ? [SHEET_APP, SHEET_FRAME]
         : [LIST_APP, LIST_FRAME];
   const appBoxes = await measure(page, app, conceptFile(`${name}-app`));
+  // On a tablet the list and its detail side by side are a frame of their own.
+  const anchor =
+    tablet(testInfo) && screen !== 'delete'
+      ? 'figure#r-tg'
+      : FRAMES[screen].anchor;
   const { framePage, frame } = await openFrameIn(
     page,
     process.env['CONCEPT_PAGE'] ?? 'index.html',
-    `${FRAMES[screen].anchor} .ph`,
+    `${anchor} .ph`,
     {
-      controls: FRAMES[screen].anchor,
+      controls: anchor,
       state: FRAMES[screen].state,
       textScale: Number(textScale),
     },
@@ -157,10 +168,16 @@ async function check(
   });
 }
 
+const tablet = (testInfo: TestInfo) => testInfo.project.name.includes('tablet');
+
 for (const screen of ['list', 'open', 'detail', 'delete'] as const) {
   test(`green coffee ${screen} against its frame`, async ({
     page,
   }, testInfo) => {
+    test.skip(
+      screen === 'detail' && tablet(testInfo),
+      'beside the list on a tablet: the list there shows it',
+    );
     const textScale = testInfo.project.name.includes('text200') ? '2' : '1';
     await check(page, testInfo, screen, textScale);
   });

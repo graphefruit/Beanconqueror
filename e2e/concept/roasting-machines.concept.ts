@@ -9,6 +9,7 @@ import {
   editBeanDe,
   FRAME,
   openBeansDe,
+  openRoastingMachinesDe,
   startWithFrameData,
 } from './frame-data';
 import { conceptFile, measure, openFrameIn, type Targets } from './measure';
@@ -109,12 +110,7 @@ const SHEET_FRAME: Targets = {
   mark: '.sheet .opt .rd',
 };
 
-async function openMachines(page: Page): Promise<void> {
-  await page.goto('/home/profile/roasting-machines');
-  await expect(
-    page.getByRole('button', { name: 'Röstmaschine hinzufügen' }).first(),
-  ).toBeVisible();
-}
+const openMachines = openRoastingMachinesDe;
 
 async function openCard(page: Page): Promise<void> {
   await openMachines(page);
@@ -167,9 +163,12 @@ const SCREENS: readonly Screen[] = [
         .getByRole('button', { name: 'Röstmaschine hinzufügen' })
         .first()
         .click();
+      // A dialog on a phone, the right column on a tablet.
       await expect(
-        page.getByRole('dialog', { name: 'Neue Röstmaschine' }),
-      ).toBeVisible();
+        page
+          .getByRole('heading', { name: 'Neue Röstmaschine' })
+          .filter({ visible: true }),
+      ).toHaveCount(1);
     },
   },
 ];
@@ -184,8 +183,13 @@ async function check(
   const tag = `machines-${screen.name}-${testInfo.project.name}`;
   const app = await measure(scope, screen.app, conceptFile(`${tag}-app`));
   const [file] = (process.env['CONCEPT_PAGE'] ?? 'index.html').split('#');
-  const { framePage, frame } = await openFrameIn(page, file, screen.anchor, {
-    controls: screen.anchor,
+  // On a tablet the list and its detail side by side are a frame of their own.
+  const anchor =
+    testInfo.project.name.includes('tablet') && screen.anchor === '#r-ml'
+      ? '#r-tm'
+      : screen.anchor;
+  const { framePage, frame } = await openFrameIn(page, file, anchor, {
+    controls: anchor,
     state: screen.state,
     textScale,
   });
@@ -208,6 +212,10 @@ for (const screen of SCREENS) {
   }, testInfo) => {
     test.setTimeout(180_000);
     test.skip(testInfo.project.name.includes('webkit'), 'measured in Chromium');
+    test.skip(
+      screen.name === 'detail' && testInfo.project.name.includes('tablet'),
+      'beside the list on a tablet: the list there shows it',
+    );
     await startWithFrameData(page, 'de');
     await screen.open(page);
     await check(page, testInfo, screen, page);
