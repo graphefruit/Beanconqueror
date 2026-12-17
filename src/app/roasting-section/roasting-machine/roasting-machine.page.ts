@@ -17,6 +17,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { RoastHistoryPage } from '../../../components/roast-history/roast-history.page';
 import { ActiveChipsComponent } from '../../../components/ui/active-chips/active-chips.component';
 import { AddButtonComponent } from '../../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../../components/ui/archive-row/archive-row.component';
@@ -139,6 +140,16 @@ export class RoastingMachinePage extends EquipmentListPage<Machine, never> {
   /** "Unarchive" below the roasts of the machine beside the list. */
   protected unarchive(machine: Machine): Promise<void> {
     return this.act(machine, ROASTING_MACHINE_ACTION.UNARCHIVE);
+  }
+
+  /** "All roasts" beside the list: a modal over list and detail. */
+  protected async allRoasts(machine: Machine): Promise<void> {
+    const opener = document.activeElement as HTMLElement | null;
+    await RoastHistoryPage.open(this.modalController, {
+      at: 'machine',
+      uuid: machine.config.uuid,
+    });
+    opener?.focus();
   }
 }
 

@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+
+import { IonModalToken, NavController } from '@ionic/angular';
 
 import {
   BULLET,
@@ -17,6 +20,10 @@ describe('RoastHistoryPage', () => {
 
   let stores: MachineStores;
   let dismiss: jasmine.Spy;
+  let navigateBack: jasmine.Spy;
+  // Read when the page is made: a modal hosts it, or a route.
+  let hostModal: object | null;
+  let route: object | null;
 
   function show(at: 'machine' | 'green', uuid: string) {
     const fixture = TestBed.createComponent(RoastHistoryPage);
@@ -45,7 +52,17 @@ describe('RoastHistoryPage', () => {
       present: () => Promise.resolve(),
       onWillDismiss: () => Promise.resolve({}),
     });
-    TestBed.configureTestingModule({ providers: setup.providers });
+    navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
+    hostModal = null;
+    route = null;
+    TestBed.configureTestingModule({
+      providers: [
+        ...setup.providers,
+        { provide: NavController, useValue: { navigateBack } },
+        { provide: IonModalToken, useFactory: () => hostModal },
+        { provide: ActivatedRoute, useFactory: () => route },
+      ],
+    });
     useEnglish();
   });
 
@@ -90,7 +107,8 @@ describe('RoastHistoryPage', () => {
     ).toBe('Kenya Kiambu\u00a0· 3 roasts');
   });
 
-  it('closes itself from Back', () => {
+  it('closes itself from Back as a modal', () => {
+    hostModal = {};
     const fixture = show('machine', 'bullet');
     (stores.modals as unknown as { dismiss: jasmine.Spy }).dismiss = dismiss;
 
@@ -103,5 +121,26 @@ describe('RoastHistoryPage', () => {
       (fixture.nativeElement as HTMLElement).querySelector('.meta')
         ?.textContent,
     ).toBe('Aillio Bullet R2\u00a0· 0 roasts');
+  });
+
+  it('is a page of its route on a phone, and Back goes up to the detail', () => {
+    route = {
+      snapshot: {
+        data: { at: 'machine', list: '/home/profile/roasting-machines' },
+        paramMap: convertToParamMap({ uuid: 'nano' }),
+      },
+    };
+    const fixture = TestBed.createComponent(RoastHistoryPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.meta')?.textContent).toBe(
+      'Kaffelogic Nano 7\u00a0· 3 roasts',
+    );
+    element.querySelector<HTMLElement>('ion-button.back')?.click();
+    expect(navigateBack).toHaveBeenCalledWith([
+      '/home/profile/roasting-machines',
+      'nano',
+    ]);
   });
 });

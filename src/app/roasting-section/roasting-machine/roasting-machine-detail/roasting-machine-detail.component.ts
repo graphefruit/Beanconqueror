@@ -7,11 +7,10 @@ import {
   output,
 } from '@angular/core';
 
-import { IonButton, ModalController } from '@ionic/angular';
+import { IonButton } from '@ionic/angular';
 
 import { appTextScale } from '../../../../classes/angular/text-scale';
 import { AsyncImageComponent } from '../../../../components/async-image/async-image.component';
-import { RoastHistoryPage } from '../../../../components/roast-history/roast-history.page';
 import { RoastRowsComponent } from '../../../../components/roast-history/roast-rows.component';
 import {
   ValuePair,
@@ -88,7 +87,7 @@ import { RoastingMachineWording } from '../roasting-machine-wording';
         at="machine"
         [rows]="history().rows"
         [total]="history().total"
-        (all)="showAll()"
+        (all)="allRoasts.emit()"
       />
     } @else {
       <p class="none">
@@ -116,7 +115,6 @@ export class RoastingMachineDetailComponent {
   protected readonly words = inject(RoastingMachineWording);
   private readonly index = inject(RoastIndexStore).index;
   private readonly uiImage = inject(UIImage);
-  private readonly modalController = inject(ModalController);
   private readonly textScale = appTextScale();
 
   public readonly machine = input.required<DeepReadonly<IRoastingMachine>>();
@@ -124,6 +122,8 @@ export class RoastingMachineDetailComponent {
   public readonly titleId = input('');
   /** "Unarchive" below the roasts of an archived machine. */
   public readonly unarchive = output<void>();
+  /** "All roasts n": a page on a phone, a modal beside the list. */
+  public readonly allRoasts = output<void>();
 
   /** At 200 % the photo keeps to a strip, so the roasts stay in sight. */
   protected readonly largeText = computed(() => this.textScale() >= 1.75);
@@ -186,15 +186,5 @@ export class RoastingMachineDetailComponent {
 
   protected async showPhotos(): Promise<void> {
     await this.uiImage.viewPhotos(toLegacyRoastingMachine(this.machine()));
-  }
-
-  /** Every roast by month, over the detail; the focus comes back here. */
-  protected async showAll(): Promise<void> {
-    const opener = document.activeElement as HTMLElement | null;
-    await RoastHistoryPage.open(this.modalController, {
-      at: 'machine',
-      uuid: this.machine().config.uuid,
-    });
-    opener?.focus();
   }
 }

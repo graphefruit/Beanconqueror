@@ -162,6 +162,12 @@ export const routes: Routes = [
     loadComponent: () => import('../green-beans/green-bean-detail.page'),
   },
   {
+    path: 'profile/green-beans/:uuid/roasts',
+    loadComponent: () =>
+      import('../../components/roast-history/roast-history.page'),
+    data: { at: 'green', list: '/home/profile/green-beans' },
+  },
+  {
     path: 'profile/roasting-machines',
     loadComponent: () =>
       import('../roasting-section/roasting-machine/roasting-machine.page'),
@@ -173,6 +179,12 @@ export const routes: Routes = [
     path: 'profile/roasting-machines/:uuid',
     loadComponent: () =>
       import('../roasting-section/roasting-machine/roasting-machine-detail/roasting-machine-detail.page'),
+  },
+  {
+    path: 'profile/roasting-machines/:uuid/roasts',
+    loadComponent: () =>
+      import('../../components/roast-history/roast-history.page'),
+    data: { at: 'machine', list: '/home/profile/roasting-machines' },
   },
   // The profiles of a Sanremo YOU; the machine page of the method leads here.
   {

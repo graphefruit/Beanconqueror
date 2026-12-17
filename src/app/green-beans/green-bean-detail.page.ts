@@ -5,16 +5,10 @@ import {
   inject,
 } from '@angular/core';
 
-import {
-  IonContent,
-  IonFooter,
-  IonHeader,
-  ModalController,
-} from '@ionic/angular';
+import { IonContent, IonFooter, IonHeader } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { RoastHistoryPage } from '../../components/roast-history/roast-history.page';
 import { DetailBarComponent } from '../../components/ui/detail/detail-bar.component';
 import { SaveLineComponent } from '../../components/ui/save-line/save-line.component';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
@@ -92,7 +86,6 @@ export const GREEN_BEANS_ROUTE = '/home/profile/green-beans';
 export class GreenBeanDetailPage extends EquipmentDetailPage<GreenBeanEntry> {
   private readonly menu = inject(GreenBeanMenu);
   private readonly store = inject(GreenBeanStore);
-  private readonly modalController = inject(ModalController);
 
   /** Hidden while Undo of its deletion is offered, so the page goes back. */
   protected readonly entries = computed(() => {
@@ -142,16 +135,15 @@ export class GreenBeanDetailPage extends EquipmentDetailPage<GreenBeanEntry> {
     }
   }
 
-  /** "All roasts" over the details; the focus goes back to its row. */
+  /** "All roasts": the next page in the stack. */
   protected async allRoasts(): Promise<void> {
     const greenBean = this.greenBean();
     if (greenBean) {
-      const opener = document.activeElement as HTMLElement | null;
-      await RoastHistoryPage.open(this.modalController, {
-        at: 'green',
-        uuid: greenBean.config.uuid,
-      });
-      opener?.focus();
+      await this.navController.navigateForward([
+        GREEN_BEANS_ROUTE,
+        greenBean.config.uuid,
+        'roasts',
+      ]);
     }
   }
 }

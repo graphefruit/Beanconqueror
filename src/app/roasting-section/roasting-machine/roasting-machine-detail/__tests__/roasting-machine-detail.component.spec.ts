@@ -83,18 +83,16 @@ describe('RoastingMachineDetailComponent', () => {
     expect(text('ion-item.all .count')).toBe('6');
   });
 
-  it('opens every roast over the detail from "All roasts"', async () => {
+  it('hands "All roasts" to its page or list, which know where it opens', async () => {
     await show(NANO);
+    const all = jasmine.createSpy('allRoasts');
+    fixture.componentInstance.allRoasts.subscribe(all);
 
     element().querySelector<HTMLElement>('ion-item.all')?.click();
     await fixture.whenStable();
 
-    expect(stores.modals.create).toHaveBeenCalledWith(
-      jasmine.objectContaining({
-        id: 'roast-history',
-        componentProps: { at: 'machine', uuid: 'nano' },
-      }),
-    );
+    expect(all).toHaveBeenCalledTimes(1);
+    expect(stores.modals.create).not.toHaveBeenCalled();
   });
 
   it('opens the roasted bean of a row', async () => {

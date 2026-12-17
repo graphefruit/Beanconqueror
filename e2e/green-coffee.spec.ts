@@ -9,8 +9,13 @@ import {
   greenBeanAction,
   greenBeanCard,
   greenBeanNames,
+  machineCard,
+  MACHINES,
   openGreenBeanCard,
+  openMachineCard,
+  openRoastingMachinePage,
   roastHeadPieces,
+  roastHistoryPage,
   roastMask,
   startWithGreenBeans,
   storedGreenBean,
@@ -133,6 +138,67 @@ test('a card shows the stock and the roasts; opened, it roasts and shows the det
   await expect(roastMask(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
+});
+
+test('"All roasts" of a green bean and of a machine is the next page on a phone', async ({
+  page,
+}) => {
+  const data = createRoastingDataSet();
+  const brazil = data.GREEN_BEANS.find(
+    (bean) => bean.name === GREEN_BEANS.brazil,
+  )!;
+  const first = data.BEANS.find(
+    (bean) => bean.bean_roast_information.bean_uuid === brazil.config.uuid,
+  )!;
+  const machine = first.bean_roast_information.roaster_machine;
+  // Five more roasts of the same green bean on the same machine: seven, two more than the detail lists.
+  for (let i = 1; i <= 5; i++) {
+    data.BEANS.push({
+      ...first,
+      name: `${first.name} ${i}`,
+      config: { ...first.config, uuid: `${first.config.uuid}-more-${i}` },
+    });
+  }
+  await startWithGreenBeans(page, data);
+
+  await greenBeanAction(page, GREEN_BEANS.brazil, 'Details');
+  const detail = `/home/profile/green-beans/${brazil.config.uuid}`;
+  await expect(page).toHaveURL(new RegExp(`${detail}$`));
+  await page
+    .getByRole('button', { name: /^All roasts, 7/ })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${detail}/roasts$`));
+  await expect(
+    roastHistoryPage(page).getByRole('heading', { level: 1, name: 'Roasts' }),
+  ).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Profile' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await roastHistoryPage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${detail}$`));
+
+  const machineDetail = `/home/profile/roasting-machines/${machine}`;
+  await openRoastingMachinePage(page);
+  await openMachineCard(page, MACHINES.aillio);
+  await machineCard(page, MACHINES.aillio)
+    .getByRole('button', { name: 'Details', exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${machineDetail}$`));
+  await page
+    .getByRole('button', { name: /^All roasts, 7/ })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${machineDetail}/roasts$`));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await roastHistoryPage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${machineDetail}$`));
 });
 
 test('the search finds by origin and in the archive, which the card names', async ({

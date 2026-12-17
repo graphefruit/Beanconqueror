@@ -317,6 +317,12 @@ export function machineDetailPage(page: Page): Locator {
   return page.locator('app-roasting-machine-detail-page');
 }
 
+/** The page "Roasts" with every roast of a green bean or a machine. */
+export function roastHistoryPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-roast-history-page');
+}
+
 /** The rows of a roast history: the green bean and the line below it as said. */
 export function roastRows(scope: Locator): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)

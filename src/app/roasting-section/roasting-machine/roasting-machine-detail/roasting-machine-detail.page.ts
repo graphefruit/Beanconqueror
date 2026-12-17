@@ -53,6 +53,7 @@ export const ROASTING_MACHINES_ROUTE = '/home/profile/roasting-machines';
         <app-roasting-machine-detail
           [machine]="shown"
           (unarchive)="unarchive(shown)"
+          (allRoasts)="allRoasts(shown)"
         />
       }
     </ion-content>
@@ -87,6 +88,15 @@ export class RoastingMachineDetailPage extends EquipmentDetailPage<Machine> {
     gone: () => void,
   ): Promise<void> {
     return this.menu.run(machine, role, gone);
+  }
+
+  /** "All roasts": the next page in the stack. */
+  protected async allRoasts(machine: Machine): Promise<void> {
+    await this.navController.navigateForward([
+      ROASTING_MACHINES_ROUTE,
+      machine.config.uuid,
+      'roasts',
+    ]);
   }
 
   /** Taken out of the archive, the machine stays in sight. */

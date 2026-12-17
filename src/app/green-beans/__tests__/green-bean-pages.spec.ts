@@ -12,7 +12,6 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
-import { RoastHistoryPage } from '../../../components/roast-history/roast-history.page';
 import { GREEN_BEAN_ACTION } from '../../../enums/green-beans/greenBeanAction';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
@@ -147,12 +146,11 @@ describe('the details page of a green bean', () => {
       expect(menu.run.calls.allArgs()).toContain([KENIA, A.TRANSFER_ROAST]);
       await page['edit']();
       expect(menu.run.calls.allArgs()).toContain([KENIA, A.EDIT]);
-      const open = spyOn(RoastHistoryPage, 'open').and.resolveTo();
+      // "All roasts" is the next page in the stack of the profile.
       await page['allRoasts']();
-      expect(open).toHaveBeenCalledOnceWith(modals, {
-        at: 'green',
-        uuid: 'kenia',
-      });
+      expect(nav.navigateForward.calls.allArgs()).toContain([
+        ['/home/profile/green-beans', 'kenia', 'roasts'],
+      ]);
     });
 
     it('opens its sheet without details and editing; deleting leaves the page', async () => {

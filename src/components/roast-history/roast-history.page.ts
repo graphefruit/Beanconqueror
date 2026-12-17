@@ -5,6 +5,7 @@ import {
   inject,
   input,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
 import {
   IonButton,
@@ -12,9 +13,11 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
+  IonModalToken,
   IonTitle,
   IonToolbar,
   ModalController,
+  NavController,
 } from '@ionic/angular';
 
 import {
@@ -46,8 +49,9 @@ interface Month {
 
 /**
  * "Roasts": every roast of a green bean or a machine, by month, newest
- * first, in the rows of its detail. Over the detail as a modal, on a tablet
- * over list and detail; Back and Escape close it.
+ * first, in the rows of its detail. On a phone a page in the stack of the
+ * profile after the detail; on a tablet a modal over list and detail, which
+ * Back and Escape close.
  */
 @Component({
   selector: 'app-roast-history-page',
@@ -131,6 +135,9 @@ interface Month {
 })
 export class RoastHistoryPage {
   private readonly modalController = inject(ModalController);
+  private readonly navController = inject(NavController);
+  private readonly hostModal = inject(IonModalToken, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true })?.snapshot;
   private readonly index = inject(RoastIndexStore).index;
   private readonly greenBeans = inject(GreenBeanStore);
   private readonly machines = inject(RoastingMachineStore);
@@ -154,9 +161,12 @@ export class RoastHistoryPage {
     await modal.onWillDismiss();
   }
 
-  public readonly at = input.required<RoastHistoryAt>();
+  /** A page takes both from its route. */
+  public readonly at = input<RoastHistoryAt>(
+    (this.route?.data['at'] as RoastHistoryAt | undefined) ?? 'green',
+  );
   /** The green bean or the machine. */
-  public readonly uuid = input.required<string>();
+  public readonly uuid = input<string>(this.route?.paramMap.get('uuid') ?? '');
 
   protected readonly monthKey = (month: Month): string => month.key;
   protected readonly estimate = (month: Month): number =>
@@ -207,11 +217,22 @@ export class RoastHistoryPage {
       .join('\u00a0· ');
   });
 
-  protected close(): Promise<boolean> {
-    return this.modalController.dismiss(
-      undefined,
-      undefined,
-      RoastHistoryPage.COMPONENT_ID,
+  protected async close(): Promise<void> {
+    if (this.hostModal) {
+      await this.modalController.dismiss(
+        undefined,
+        undefined,
+        RoastHistoryPage.COMPONENT_ID,
+      );
+      return;
+    }
+    // Up to the detail rather than back in the history, which a link opened
+    // straight on this page does not have.
+    const list = this.route?.data['list'] as string | undefined;
+    await this.navController.navigateBack(
+      list ? [list, this.uuid()] : '/home/profile',
     );
   }
 }
+
+export default RoastHistoryPage;

@@ -23,6 +23,7 @@ describe('RoastingMachineDetailPage', () => {
 
   let stores: MachineStores;
   let navigateBack: jasmine.Spy;
+  let navigateForward: jasmine.Spy;
   let menu: jasmine.SpyObj<RoastingMachineMenu>;
   let trackEvent: jasmine.Spy;
 
@@ -39,6 +40,7 @@ describe('RoastingMachineDetailPage', () => {
     const setup = machineProviders([NANO, GENE, BEHMOR]);
     stores = setup.stores;
     navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
+    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
     menu = jasmine.createSpyObj<RoastingMachineMenu>('RoastingMachineMenu', [
       'pick',
@@ -52,7 +54,10 @@ describe('RoastingMachineDetailPage', () => {
     TestBed.configureTestingModule({
       providers: [
         ...setup.providers,
-        { provide: NavController, useValue: { navigateBack } },
+        {
+          provide: NavController,
+          useValue: { navigateBack, navigateForward },
+        },
         { provide: RoastingMachineMenu, useValue: menu },
         { provide: UIImage, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent } },
@@ -129,5 +134,20 @@ describe('RoastingMachineDetailPage', () => {
     await fixture.whenStable();
 
     expect(navigateBack).toHaveBeenCalled();
+  });
+
+  it('opens "All roasts" as the next page in the stack of the profile', () => {
+    const fixture = show('nano');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('ion-item.all')
+      ?.click();
+
+    expect(navigateForward).toHaveBeenCalledWith([
+      '/home/profile/roasting-machines',
+      'nano',
+      'roasts',
+    ]);
+    expect(stores.modals.create).not.toHaveBeenCalled();
   });
 });

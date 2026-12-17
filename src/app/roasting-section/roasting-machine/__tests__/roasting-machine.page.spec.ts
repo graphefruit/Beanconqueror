@@ -195,6 +195,25 @@ describe('RoastingMachinePage', () => {
     expect(element.querySelector('app-roasting-machine-form')).not.toBeNull();
   });
 
+  it('opens "All roasts" of the machine beside the list over list and detail', async () => {
+    stores.split.set(true);
+    const fixture = TestBed.createComponent(RoastingMachinePage);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('app-roasting-machine-detail ion-item.all')
+      ?.click();
+    await fixture.whenStable();
+
+    expect(stores.modals.create).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        id: 'roast-history',
+        componentProps: { at: 'machine', uuid: 'nano' },
+      }),
+    );
+    expect(navigateForward).not.toHaveBeenCalled();
+  });
+
   it('says in the right column when there is no machine yet', () => {
     stores.split.set(true);
     stores.machines.set([]);
