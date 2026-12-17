@@ -11,6 +11,7 @@ import { IonContent } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
+import { Brew } from '../../../../classes/brew/brew';
 import { BREW_ACTION } from '../../../../enums/brews/brewAction';
 import { ReducedMotion } from '../../../../services/a11y/reduced-motion.service';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -180,5 +181,13 @@ describe('BrewCardRowComponent', () => {
       second.brew(),
       BREW_ACTION.DELETE,
     ]);
+  });
+
+  it('closes the menu of a card also when its sheet fails to open', async () => {
+    const { host } = render();
+    menu.pick.and.rejectWith(new Error('sheet failed'));
+    await expectAsync(host.cards.more(new Brew(), 'new')).toBeRejected();
+    expect(host.cards.menuFor()).toBeNull();
+    expect(menu.run.calls.count()).toBe(0);
   });
 });

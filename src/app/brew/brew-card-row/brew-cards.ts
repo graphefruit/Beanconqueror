@@ -118,8 +118,12 @@ export class BrewCards {
   /** "…" of a card or a long press on it: its sheet "More actions". */
   public async more(brew: Brew, key: string): Promise<void> {
     this.menuFor.set(key);
-    const role = await this.menu.pick(brew);
-    this.menuFor.set(null);
+    let role: string | undefined;
+    try {
+      role = await this.menu.pick(brew);
+    } finally {
+      this.menuFor.set(null);
+    }
     await this.act(brew, role);
   }
 }
