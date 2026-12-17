@@ -47,15 +47,17 @@ export function greenBeanBar(
 
 const GREEN_BEAN_SHEET: SheetOrder<GREEN_BEAN_ACTION> = {
   head: [A.DETAIL, A.EDIT],
-  byUse: [A.UNARCHIVE, A.TRANSFER_ROAST, A.REPEAT, A.PHOTO_GALLERY],
-  end: [A.BEANS_CONSUMED, A.DELETE],
+  byUse: [A.TRANSFER_ROAST, A.REPEAT, A.PHOTO_GALLERY],
+  end: [A.BEANS_CONSUMED, A.UNARCHIVE, A.DELETE],
 };
 
 /**
  * The sheet "More actions" of a green bean in the order of every sheet of
  * an object (`sheetGroups`). A used-up green bean is archived like any
  * other. In the details (`inDetail`) the bar edits, so details and editing
- * fall away; roasting stays, as brewing does in the sheet of a bean.
+ * fall away; roasting stays, as brewing does in the sheet of a bean. An
+ * archived one is not roasted: taking it out of the archive stands where
+ * archiving would.
  */
 export function greenBeanMenu(
   greenBean: MenuGreenBean,
@@ -66,7 +68,7 @@ export function greenBeanMenu(
     [DETAIL, !inDetail],
     [entry(A.EDIT, 'EDIT', 'pencil-outline'), !inDetail],
     [UNARCHIVE, archived],
-    [ROAST, true],
+    [ROAST, !archived],
     [entry(A.REPEAT, 'BEAN_ACTION_REBUY', 'bag-add-outline'), true],
     [
       entry(

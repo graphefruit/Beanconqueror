@@ -35,10 +35,17 @@ import { GreenBeanActionRunner } from '../../stores/green-beans/green-bean-actio
 import {
   GreenBeanDeleteCounts,
   greenBeanDeleteTexts,
+  greenBeanStock,
 } from '../../stores/green-beans/green-bean-rules';
 import { toLegacyGreenBean } from '../../stores/green-beans/green-bean.store';
+import { roastStats } from '../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../stores/roasts/roast-index.store';
 import { RoastOpener } from '../roasting-section/roast/roast-opener';
-import { translated } from './green-bean-texts';
+import {
+  greenBeanRestLine,
+  greenBeanSheetLine,
+  translated,
+} from './green-bean-texts';
 
 type GreenBeanEntry = DeepReadonly<IGreenBean>;
 
@@ -65,6 +72,7 @@ export class GreenBeanMenu {
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
+  private readonly roastIndex = inject(RoastIndexStore).index;
   private readonly t = appText();
   private readonly language = appLanguage();
 
@@ -94,9 +102,28 @@ export class GreenBeanMenu {
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.POPOVER_ACTIONS,
     );
+    const stats = roastStats(
+      this.roastIndex().byGreenBean.get(greenBean.config.uuid) ?? [],
+    );
+    const language = this.language();
+    const line = greenBeanSheetLine(
+      greenBeanRestLine({
+        weight: greenBean.weight,
+        stock: greenBeanStock(greenBean.weight, stats.green),
+        used: stats.green,
+        detail: false,
+        language,
+        t: this.t,
+      }),
+      stats.count,
+      language,
+      this.t,
+    );
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'green-bean-actions',
       title: greenBean.name,
+      subtitle: line.parts,
+      subtitleSaid: line.said,
       groups: computed(() =>
         sheetGroupsOf(greenBeanMenu(greenBean, inDetail), String),
       ),

@@ -1,4 +1,6 @@
 import { AppText } from '../../interfaces/i18n/appText';
+import { countKey } from '../../stores/core/count-key';
+import { numberText } from '../../stores/core/number-text';
 import { amountText } from '../../stores/core/value-text';
 import { TranslatedText } from '../../stores/delete-rules';
 import { GreenBeanStock } from '../../stores/green-beans/green-bean-rules';
@@ -52,6 +54,26 @@ export function greenBeanRestLine(input: GreenBeanRestInput): BeanRestLine {
   return used
     ? { ...line, side: used, spoken: `${line.spoken}, ${used}` }
     : line;
+}
+
+/**
+ * The line under the name in the sheet "More actions": the stock as its card
+ * shows it and the roasts, "2.400 g von 3.400 g · 7 Röstungen".
+ */
+export function greenBeanSheetLine(
+  rest: BeanRestLine,
+  roasts: number,
+  language: string,
+  t: AppText,
+): { readonly parts: string[]; readonly said: string } {
+  const stock = [rest.strong + (rest.dot ? '\u00a0·' : ''), rest.quiet]
+    .filter((part) => part !== '')
+    .join(' ');
+  const count = countKey('ROAST_COUNT', roasts, language);
+  const roasted = t(count.key, {
+    count: numberText(roasts, language, { max: 0 }),
+  });
+  return { parts: [stock, roasted], said: `${rest.spoken}, ${roasted}` };
 }
 
 /** A text of the rules with its parameters, translated texts among them. */

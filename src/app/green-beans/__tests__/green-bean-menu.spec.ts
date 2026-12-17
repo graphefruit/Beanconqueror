@@ -17,6 +17,9 @@ import { UIImage } from '../../../services/uiImage';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { GreenBeanActionRunner } from '../../../stores/green-beans/green-bean-action-runner';
 import { GreenBeanDeleteCounts } from '../../../stores/green-beans/green-bean-rules';
+import { roastIndex } from '../../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
+import { roasted } from '../../../test-utils/roasting-machine-fixture';
 import { RoastOpener } from '../../roasting-section/roast/roast-opener';
 import { GreenBeanMenu } from '../green-bean-menu';
 
@@ -27,6 +30,7 @@ const greenBean = (fields: Partial<IGreenBean> = {}) =>
     name: 'Kenia',
     finished: false,
     attachments: ['photo.jpg'],
+    weight: 3400,
     config: { uuid: 'kenia' },
     ...fields,
   }) as unknown as DeepReadonly<IGreenBean>;
@@ -70,6 +74,17 @@ describe('GreenBeanMenu', () => {
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: ModalController, useValue: {} },
         {
+          provide: RoastIndexStore,
+          useValue: {
+            index: signal(
+              roastIndex([
+                roasted('kenia', 'nano', 12, { green: 400, roasted: 340 }),
+                roasted('kenia', 'nano', 10, { green: 600, roasted: 510 }),
+              ]),
+            ),
+          },
+        },
+        {
           provide: TabletLayoutService,
           useValue: { tablet: signal(false) },
         },
@@ -87,6 +102,12 @@ describe('GreenBeanMenu', () => {
     expect(await menu.pick(greenBean(), true)).toBe(A.REPEAT);
     const options = pick.calls.mostRecent().args[1];
     expect(options.title).toBe('Kenia');
+    // The stock and the roasts under the name, as the frame of the sheet.
+    expect(options.subtitle).toEqual([
+      '2,400\u00a0g of 3,400\u00a0g',
+      '2 roasts',
+    ]);
+    expect(options.subtitleSaid).toContain('2 roasts');
     expect(
       options.groups().map((group) => group.actions.map((one) => one.role)),
     ).toEqual([

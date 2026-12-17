@@ -35,11 +35,11 @@ describe('green bean action rules', () => {
     ]);
   });
 
-  it('offers taking back first for an archived one, no gallery without photos', () => {
+  it('takes an archived one back where archiving stands, without roasting or a gallery without photos', () => {
     expect(roles(greenBeanMenu(archived, false))).toEqual([
       [A.DETAIL, A.EDIT],
-      [A.UNARCHIVE, A.TRANSFER_ROAST, A.REPEAT],
-      [A.DELETE],
+      [A.REPEAT],
+      [A.UNARCHIVE, A.DELETE],
     ]);
   });
 
