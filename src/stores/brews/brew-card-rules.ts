@@ -1,5 +1,6 @@
 import moment from 'moment';
 
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import {
@@ -211,27 +212,6 @@ export interface BrewCardSets {
   readonly card_view?: DeepReadonly<ICardView>;
 }
 
-function brewSource(
-  visible: (param: CardParam) => boolean,
-  view: DeepReadonly<ICardView> | undefined,
-  sets: Pick<BrewFieldSets, 'manage_parameters'>,
-  espresso: boolean,
-): CardLevelSource<CardParam> {
-  return {
-    keys: allParams(espresso),
-    placed: [],
-    standard: visible,
-    view,
-    compactDefault: 'rating',
-    // The form decides what detailed shows; out of it nothing is shown.
-    detailedDefault: () => true,
-    inForm: (param) => {
-      const field = fieldOf(param, espresso);
-      return field !== undefined && inForm(field, sets, espresso);
-    },
-  };
-}
-
 /**
  * What the views of a brew card are worked out from: the card switches are
  * standard, `card_view` the rest. A value whose field is out of the form
@@ -241,12 +221,20 @@ export function brewCardSource(
   sets: BrewCardSets,
   espresso: boolean,
 ): CardLevelSource<CardParam> {
-  return brewSource(
-    (param) => switchedOn(sets.visible_list_view_parameters ?? {}, param),
-    sets.card_view,
-    sets,
-    espresso,
-  );
+  return {
+    keys: allParams(espresso),
+    placed: [],
+    standard: (param) =>
+      switchedOn(sets.visible_list_view_parameters ?? {}, param),
+    view: sets.card_view,
+    compactDefault: 'rating',
+    // The form decides what detailed shows; out of it nothing is shown.
+    detailedDefault: () => true,
+    inForm: (param) => {
+      const field = fieldOf(param, espresso);
+      return field !== undefined && inForm(field, sets, espresso);
+    },
+  };
 }
 
 /**
@@ -303,6 +291,44 @@ function levelFields(
 }
 
 /**
+ * The names (label keys) of the values a card of `sets` shows closed in
+ * `level` when it has them all; ratio and yield are left out, as they take
+ * no place.
+ */
+export function brewLevelLabels(
+  sets: BrewCardSets,
+  level: CardLevel,
+  espresso: boolean,
+): string[] {
+  return brewLevelFields(sets, level, () => true, espresso)
+    .short.filter((field) => !derivedFrom(field))
+    .map((field) => brewCardLabel(field, espresso));
+}
+
+/**
+ * Whether the template serves espresso: every current method that follows
+ * it is an espresso machine. Its values are then named as an espresso card
+ * names them.
+ */
+export function templateIsEspresso(
+  methods: readonly {
+    readonly use_custom_parameters?: boolean;
+    readonly style_type?: PREPARATION_STYLE_TYPE;
+    readonly finished?: boolean;
+  }[],
+): boolean {
+  const following = methods.filter(
+    (method) => !method.use_custom_parameters && !method.finished,
+  );
+  return (
+    following.length > 0 &&
+    following.every(
+      (method) => method.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+    )
+  );
+}
+
+/**
  * The values of a brew in `level`: closed on the card, and open below it.
  * Only values whose fields are in the form (`sets`) and that have a value
  * (`has`). Ratio and yield stand beside the values they come from, from
@@ -321,23 +347,6 @@ export function brewLevelFields(
     sets,
     espresso,
   );
-}
-
-/**
- * The values of a brew in the standard view as the card shows it until the
- * views can be chosen: those the user chose for the card (`visible`, of the
- * method or of the settings, at most `CARD_FIELD_MAX`), the first six
- * closed, the next four open, for choices stored before the limit.
- */
-export function brewCardFields(
-  visible: (param: CardParam) => boolean,
-  has: (field: BrewCardField) => boolean,
-  sets: Pick<BrewFieldSets, 'manage_parameters'>,
-  espresso: boolean,
-): { short: BrewCardField[]; more: BrewCardField[] } {
-  // No detailed view yet: an open card adds nothing beyond standard.
-  const source = brewSource(visible, { detailed: [] }, sets, espresso);
-  return levelFields(source, 'standard', has, sets, espresso);
 }
 
 /** A change of the views as the sets of a method or of the template store it. */

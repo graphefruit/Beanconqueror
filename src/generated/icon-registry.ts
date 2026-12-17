@@ -519,6 +519,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-unfinish.svg',
   },
   {
+    name: 'beanconqueror-view',
+    path: 'beanconqueror-view.svg',
+  },
+  {
     name: 'beanconqueror-visualizer-logo',
     path: 'beanconqueror-visualizer-logo.svg',
   },

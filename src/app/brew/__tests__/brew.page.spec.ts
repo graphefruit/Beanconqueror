@@ -6,7 +6,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
@@ -51,6 +51,7 @@ class BrewCardStubComponent {
   readonly brew = input<Brew>();
   readonly expanded = input(false);
   readonly menuOpen = input(false);
+  readonly level = input('standard');
 }
 
 /** The stored brews, with the uuid in the event as the storage sends it. */
@@ -527,6 +528,72 @@ describe('BrewPage', () => {
 
     expect(addBrew).toHaveBeenCalledTimes(2);
     expect(event.defaultPrevented).toBeTrue();
+  });
+
+  describe('the button "View"', () => {
+    afterEach(() => localStorage.removeItem('CARD_LEVEL_BREWS'));
+
+    it('names the view and the values of the template in each one, and keeps the chosen view', async () => {
+      useLanguage('de');
+      let props: Record<string, unknown> = {};
+      Object.assign(TestBed.inject(ModalController), {
+        create: (options: { componentProps: Record<string, unknown> }) => {
+          props = options.componentProps;
+          return Promise.resolve({
+            present: () => Promise.resolve(),
+            onWillDismiss: () =>
+              Promise.resolve({ data: 'compact', role: 'choose' }),
+          });
+        },
+      });
+      brews.change([storedBrew('a', 1)]);
+      const measure = spyOn(VirtualListComponent.prototype, 'measure');
+      const { fixture, element } = render();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      // The first view is measured as the list renders: no jump on opening.
+      expect(measure).not.toHaveBeenCalled();
+      const button = element.querySelector('ion-button.card-level');
+      expect(button?.getAttribute('aria-label')).toBe('Ansicht: Standard');
+
+      (button as HTMLElement).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const hints = (props['options'] as { hint: string }[]).map(
+        (option) => option.hint,
+      );
+      expect(hints[0]).toBe('Kopf und Bewertung');
+      // The ratio stands beside dose and quantity and takes no place.
+      expect(hints[1]).toBe('6 Werte: Bewertung, Dosis, Wassermenge …');
+      const shown = fixture.componentInstance;
+      expect(shown.cardLevel.level()).toBe('compact');
+      // The cards are lower: the list measures them anew.
+      expect(measure).toHaveBeenCalled();
+      expect(shown.estimate()).toBeLessThan(180);
+      expect(shown.cardLevel.label()).toBe('Ansicht: Kompakt');
+    });
+
+    it('leads to the fields of the template from "Edit views"', async () => {
+      Object.assign(TestBed.inject(ModalController), {
+        create: () =>
+          Promise.resolve({
+            present: () => Promise.resolve(),
+            onWillDismiss: () => Promise.resolve({ role: 'link' }),
+          }),
+      });
+      const navigate = spyOn(
+        TestBed.inject(Router),
+        'navigateByUrl',
+      ).and.resolveTo(true);
+      const { fixture, element } = render();
+      element.querySelector<HTMLElement>('ion-button.card-level').click();
+      await fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledOnceWith(
+        '/home/profile/fields/template',
+      );
+    });
   });
 
   it('searches only once typing pauses, not on every keystroke', async () => {
