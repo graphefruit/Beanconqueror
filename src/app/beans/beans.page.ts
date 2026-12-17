@@ -285,7 +285,7 @@ export class BeansPage {
     const words = (kind: BeanFilterKind, value: string): string => {
       switch (kind) {
         case 'favourite':
-          return this.t('BEAN_LIST_ONLY_FAVOURITES');
+          return this.t('LIST_CHIP_FAVOURITES');
         case 'state':
           return this.t(value === 'frozen' ? 'FROZEN_BEANS' : 'TAB_ARCHIVE');
         case 'type':

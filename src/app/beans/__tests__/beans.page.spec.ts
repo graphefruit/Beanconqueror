@@ -456,7 +456,7 @@ describe('BeansPage', () => {
         .chips()
         .map((chip) => chip.label),
     ).toEqual([
-      'BEAN_LIST_ONLY_FAVOURITES',
+      'LIST_CHIP_FAVOURITES',
       'BEAN_ROASTING_TYPE_ESPRESSO',
       'LIST_CHIP_RATING_FROM',
       'LIST_CHIP_ROAST_RANGE',

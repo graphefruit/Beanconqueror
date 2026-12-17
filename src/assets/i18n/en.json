@@ -2535,6 +2535,7 @@
     "LIST_LIMITS": "Limits",
     "LIST_LIMIT_REMOVE": "{{name}}, remove filter",
     "LIST_LIMITS_RESET": "Reset all",
+    "LIST_CHIP_FAVOURITES": "Favourites",
     "LIST_CHIP_RATING_FROM": "Rating from {{lower}}",
     "LIST_CHIP_RATING_RANGE": "Rating {{lower}}–{{upper}}",
     "LIST_CHIP_ROAST_RANGE": "Roast {{lower}}–{{upper}}",

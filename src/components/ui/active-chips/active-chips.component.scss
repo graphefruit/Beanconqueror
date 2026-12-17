@@ -63,7 +63,6 @@
   min-height: var(--bq-space-8);
   font: inherit;
   font-size: var(--bq-type-caption);
-  font-weight: 600;
   line-height: var(--bq-leading-caption);
   white-space: nowrap;
   cursor: pointer;
@@ -87,12 +86,15 @@
     var(--bq-space-3);
   border: 1px solid var(--bq-text-primary);
   border-radius: var(--bq-radius-pill);
-  background: transparent;
+  // Filled as a card, so a chip stands off the sand of the page.
+  background: var(--bq-surface-card);
   color: var(--bq-text-primary);
+  font-weight: 500;
 
+  // Grows with the text: 16 at 14, never a speck beside large text.
   ion-icon {
     flex: none;
-    font-size: var(--bq-space-4);
+    font-size: 1.15em;
   }
 }
 
@@ -103,6 +105,7 @@
   border-radius: var(--bq-radius-pill);
   background: transparent;
   color: var(--bq-text-accent);
+  font-weight: 600;
 }
 
 .status {
