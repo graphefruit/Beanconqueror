@@ -16,12 +16,18 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIGreenBeanHelper } from '../../../services/uiGreenBeanHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
-import { BeanStore } from '../../../stores/beans/bean.store';
+import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
 import { DeleteCommands } from '../../../stores/delete-commands';
 import { GreenBeanCommands } from '../../../stores/green-beans/green-bean-commands';
+import { ingestGreenBean } from '../../../stores/green-beans/green-bean.store';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
+import {
+  legacyGreenBeanEntry,
+  legacyRoastedBeanEntry,
+} from '../../../test-utils/legacy-bean-entries';
 import {
   ActionsPopoverComponent,
   PopoverAction,
@@ -299,5 +305,68 @@ describe('GreenBeanInformationComponent', () => {
     );
     expect(showInfoToast).not.toHaveBeenCalled();
     expect(resetFilters).not.toHaveBeenCalled();
+  });
+
+  describe('with older data', () => {
+    let roasts = 0;
+    /** A roast of `green` as the bean store reads it. */
+    const stored = (
+      greenWeight: unknown,
+      fields: Record<string, unknown> = {},
+    ) => {
+      const entry = legacyRoastedBeanEntry('green-bean-0');
+      entry.config.uuid = `roast-${++roasts}`;
+      entry.bean_roast_information.green_bean_weight = greenWeight;
+      Object.assign(entry, fields);
+      return ingestBean(JSON.stringify(entry));
+    };
+    const legacyGreenBean = () =>
+      freezeInDev(ingestGreenBean(JSON.stringify(legacyGreenBeanEntry())));
+
+    it('reads the weight stored as text and a cost of null', () => {
+      beans.set([stored(250)]);
+      const element = render(legacyGreenBean()).nativeElement as HTMLElement;
+
+      expect(texts(element).slice(1)).toEqual([
+        '-',
+        '1',
+        '250g of 1000g (750g)',
+      ]);
+    });
+
+    itKnownWrong(
+      'adds up the green bean weights of roasts stored as text',
+      'joins them as text',
+      () => {
+        beans.set([stored('300'), stored(100)]);
+        const element = render(legacyGreenBean()).nativeElement as HTMLElement;
+
+        expect(texts(element).slice(2)).toEqual(['2', '400g of 1000g (600g)']);
+      },
+    );
+
+    it('counts the frozen portions of a roast once and the green weight of each', () => {
+      beans.set([
+        stored(92, { frozenGroupId: 'bag', weight: 78 }),
+        stored(92, { frozenGroupId: 'bag', weight: 78 }),
+        stored(46, { frozenGroupId: 'bag', weight: 39 }),
+      ]);
+      const element = render(legacyGreenBean()).nativeElement as HTMLElement;
+
+      expect(texts(element).slice(2)).toEqual(['1', '230g of 1000g (770g)']);
+    });
+
+    // Freezing a bag used up without brews keeps it with 0 g and no group.
+    it('counts the empty rest of a frozen bag not as a roast of its own', () => {
+      const date = '2026-11-28T10:00:00.000Z';
+      beans.set([
+        stored(92, { frozenGroupId: 'bag', weight: 78, roastingDate: date }),
+        stored(92, { frozenGroupId: 'bag', weight: 78, roastingDate: date }),
+        stored(0, { weight: 0, roastingDate: date }),
+      ]);
+      const element = render(legacyGreenBean()).nativeElement as HTMLElement;
+
+      expect(texts(element).slice(2, 3)).toEqual(['1']);
+    });
   });
 });

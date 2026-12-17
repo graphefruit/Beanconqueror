@@ -13,10 +13,11 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIImage } from '../../../services/uiImage';
 import { UIRoastingMachineHelper } from '../../../services/uiRoastingMachineHelper';
 import { UIToast } from '../../../services/uiToast';
-import { BeanStore } from '../../../stores/beans/bean.store';
+import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
 import { DeleteCommands } from '../../../stores/delete-commands';
 import { RoastingMachineCommands } from '../../../stores/roasting-machines/roasting-machine-commands';
+import { legacyRoastedBeanEntry } from '../../../test-utils/legacy-bean-entries';
 import {
   ActionsPopoverComponent,
   PopoverAction,
@@ -184,5 +185,39 @@ describe('RoastingMachineInformationCardComponent', () => {
 
     await fixture.componentInstance.showPhoto(new Event('click'));
     expect(viewPhotos).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with older data', () => {
+    let roasts = 0;
+    /** A bean roasted on `machineUuid` as the bean store reads it. */
+    const stored = (
+      machineUuid: string | null,
+      fields: Record<string, unknown> = {},
+    ) => {
+      const entry = legacyRoastedBeanEntry('green');
+      entry.config.uuid = `roast-${++roasts}`;
+      entry.bean_roast_information.roaster_machine = machineUuid;
+      Object.assign(entry, fields);
+      return ingestBean(JSON.stringify(entry));
+    };
+
+    it('counts each frozen portion and the empty rest of the bag, and adds up their roasted weight', () => {
+      beans.set([
+        stored('gene', { frozenGroupId: 'bag', weight: 78 }),
+        stored('gene', { frozenGroupId: 'bag', weight: 78 }),
+        stored('gene', { frozenGroupId: 'bag', weight: 39 }),
+        stored('gene', { weight: 0 }),
+      ]);
+      const element = render(machine()).nativeElement as HTMLElement;
+
+      expect(texts(element)).toEqual(['4', '195']);
+    });
+
+    it('reads a roasted weight stored as text and leaves out beans of a deleted machine', () => {
+      beans.set([stored('gene'), stored(''), stored(null), stored('deleted')]);
+      const element = render(machine()).nativeElement as HTMLElement;
+
+      expect(texts(element)).toEqual(['1', '250']);
+    });
   });
 });

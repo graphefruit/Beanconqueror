@@ -16,8 +16,12 @@ import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIGreenBeanHelper } from '../../../../services/uiGreenBeanHelper';
 import { DeepReadonly } from '../../../../stores/core/read-only';
-import { GreenBeanStore } from '../../../../stores/green-beans/green-bean.store';
+import {
+  GreenBeanStore,
+  ingestGreenBean,
+} from '../../../../stores/green-beans/green-bean.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { legacyGreenBeanEntry } from '../../../../test-utils/legacy-bean-entries';
 import { GreenBeanSortComponent } from '../green-bean-sort/green-bean-sort.component';
 import { GreenBeansPage } from '../green-beans.page';
 
@@ -184,6 +188,30 @@ describe('GreenBeansPage', () => {
     shown.uiSearchText.set('');
     shown.research();
     expect(shown.showToolbar()).toBeFalse();
+  });
+
+  it('searches no origin, but the article number an older version stored as a number', () => {
+    entries.set([
+      ingestGreenBean(JSON.stringify(legacyGreenBeanEntry())),
+      greenBean('Aceh', {
+        bean_information: [
+          { country: 'Indonesia', region: 'Gayo' },
+        ] as IGreenBean['bean_information'],
+      }),
+    ]);
+    const shown = page();
+
+    expect(names(shown)).toEqual(['Aceh', 'Raw Kenya']);
+    for (const text of ['indonesia', 'gayo', 'kenya']) {
+      shown.uiSearchText.set(text);
+      shown.research();
+      expect(names(shown))
+        .withContext(text)
+        .toEqual(text === 'kenya' ? ['Raw Kenya'] : []);
+    }
+    shown.uiSearchText.set('4006');
+    shown.research();
+    expect(names(shown)).toEqual(['Raw Kenya']);
   });
 
   it('adds a green bean through its dialog', async () => {

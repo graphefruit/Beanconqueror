@@ -581,6 +581,45 @@ describe('DeleteCommands', () => {
       expect(commands.brewCount('greenBean', 'unknown')).toBe(0);
     });
 
+    it('deletes the frozen portions and the empty rest of the bag of an older version with it', async () => {
+      const portion = (uuid: string, fields: Record<string, unknown>) =>
+        stored(
+          uuid,
+          {
+            roastingDate: '2026-11-28T10:00:00.000Z',
+            bean_roast_information: {
+              bean_uuid: 'doomed',
+              green_bean_weight: '92',
+            },
+            ...fields,
+          },
+          3,
+        );
+      await start({
+        ...seed(),
+        BEANS: [
+          portion('portion-1', { frozenGroupId: 'bag', weight: '78' }),
+          portion('portion-2', { frozenGroupId: 'bag', weight: 78 }),
+          portion('rest', { weight: 0 }),
+          stored('bought'),
+        ],
+        BREWS: [
+          brew('brew-1', 'portion-1'),
+          brew('brew-2', 'portion-2'),
+          brew('other', 'bought'),
+        ],
+      });
+
+      expect(commands.beanBrewCounts('greenBean', 'doomed')).toEqual({
+        deleted: 2,
+        kept: 0,
+      });
+      expect(await commands.deleteGreenBean('doomed')).toBe('deleted');
+
+      expect(database.uuids('BEANS')).toEqual(['bought']);
+      expect(database.uuids('BREWS')).toEqual(['other']);
+    });
+
     it('saves only the green beans when nothing was roasted from it', async () => {
       await start({ ...seed(), GREEN_BEANS: [stored('lonely')] });
 

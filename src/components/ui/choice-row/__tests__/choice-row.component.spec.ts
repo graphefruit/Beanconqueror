@@ -107,6 +107,9 @@ describe('ChoiceRowComponent', () => {
     const line = (
       fixture.nativeElement as HTMLElement
     ).querySelector<HTMLElement>('.description');
+    // Hit testing finds only what is in the viewport; the dots of the specs
+    // run before push the fixture further down the page with every spec.
+    line.scrollIntoView();
     const { x, y, width, height } = line.getBoundingClientRect();
     (
       document.elementFromPoint(x + width / 2, y + height / 2) as HTMLElement
