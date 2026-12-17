@@ -90,7 +90,9 @@ const SEGMENTS = [1, 2, 3, 4] as const;
       font-style: italic;
     }
 
-    .text {
+    /* The rest keeps one line; the bag after it moves below it where the
+       card is too narrow, as at 200 % on a small phone. */
+    .strong {
       white-space: nowrap;
     }
 
@@ -132,10 +134,6 @@ const SEGMENTS = [1, 2, 3, 4] as const;
 
     :host(.large) .strong {
       font-size: var(--bq-type-value-large);
-    }
-
-    :host(.large) .text {
-      white-space: normal;
     }
   `,
   host: {
