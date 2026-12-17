@@ -3860,7 +3860,8 @@
         "STEPPER_OFF_DECREASE": "{{name}}: aus, verringern",
         "STEPPER_OFF_INCREASE": "{{name}}: aus, erhöhen",
         "STEPPER_OFF_SAID": "{{name}}: aus",
-        "STEPPER_SWITCH_OFF": "{{name}}: ausschalten"
+        "STEPPER_SWITCH_OFF": "{{name}}: ausschalten",
+        "STEPPER_UNSET": "nicht gesetzt"
     },
     "DATA_BACKUP": {
         "SECTION_STATUS": "Stand",

@@ -20,20 +20,27 @@ import {
     [min]="0.1"
     [max]="1"
     [step]="0.1"
-    [value]="weight()"
+    [value]="weight() ?? 0.1"
+    [unset]="weight() === null"
     [off]="off()"
+    [start]="start()"
     [fixedDecimals]="fixed()"
     (valueChange)="changed($event)"
     (announce)="heard.push($event)"
   />`,
 })
 class HostComponent {
-  public readonly weight = signal(0.5);
+  public readonly weight = signal<number | null>(0.5);
   public readonly off = signal<boolean | null>(null);
+  public readonly start = signal<number | null>(null);
   public readonly fixed = signal(false);
   public readonly heard: string[] = [];
 
   public changed(next: number | null): void {
+    if (next === null && this.start() !== null) {
+      this.weight.set(null);
+      return;
+    }
     if (next === null) {
       this.off.set(true);
       return;
@@ -91,6 +98,7 @@ describe('StepperComponent', () => {
         STEPPER_OFF_INCREASE: '{{name}}: aus, erhöhen',
         STEPPER_OFF_SAID: '{{name}}: aus',
         STEPPER_SWITCH_OFF: '{{name}}: ausschalten',
+        STEPPER_UNSET: 'nicht gesetzt',
       },
     });
     translate.use('de');
@@ -235,6 +243,64 @@ describe('StepperComponent', () => {
     expect(host().weight()).toBe(0.5);
     expect(field().value).toBe('0,5');
     expect(host().heard).toEqual([]);
+  });
+
+  describe('not set', () => {
+    beforeEach(async () => {
+      host().start.set(0.5);
+      host().weight.set(null);
+      await settle();
+    });
+
+    it('shows a dash and names the buttons as not set', () => {
+      expect(field().value).toBe('');
+      expect(field().placeholder).toBe('–');
+      expect(field().getAttribute('aria-description')).toBe('nicht gesetzt');
+      expect(
+        buttons().map((button) => button.getAttribute('aria-label')),
+      ).toEqual([
+        'Timer-Start ab nicht gesetzt, verringern',
+        'Timer-Start ab nicht gesetzt, erhöhen',
+      ]);
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('false');
+    });
+
+    it('takes the start with − as well as with +', async () => {
+      buttons()[0].click();
+      await settle();
+      expect(host().weight()).toBe(0.5);
+      host().weight.set(null);
+      await settle();
+      buttons()[1].click();
+      await settle();
+      expect(host().weight()).toBe(0.5);
+      expect(host().heard).toEqual([
+        'Timer-Start ab 0,5 Gramm',
+        'Timer-Start ab 0,5 Gramm',
+      ]);
+    });
+
+    it('is not set again when 0 is typed or the field is cleared', async () => {
+      host().weight.set(0.7);
+      await settle();
+      await type('0');
+      expect(host().weight()).toBeNull();
+      expect(field().value).toBe('');
+      host().weight.set(0.7);
+      await settle();
+      await type(' ');
+      expect(host().weight()).toBeNull();
+      expect(host().heard).toEqual([
+        'Timer-Start ab nicht gesetzt',
+        'Timer-Start ab nicht gesetzt',
+      ]);
+    });
+
+    it('stops at the smallest value instead of clearing', async () => {
+      host().weight.set(0.1);
+      await settle();
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+    });
   });
 
   describe('with off', () => {
