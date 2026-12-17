@@ -1394,7 +1394,7 @@ describe('devices group', () => {
           'app-compatible-devices-link a',
         );
         expect(links.length).toBe(1);
-        expect(links[0].textContent.trim()).toBe(
+        expect(links[0].textContent).toContain(
           'Compatible devices on beanconqueror.com',
         );
         expect(harness.element.textContent).not.toContain('Supported');

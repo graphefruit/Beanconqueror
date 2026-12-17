@@ -20,8 +20,10 @@ export const COMPATIBLE_DEVICES_URL =
   selector: 'app-compatible-devices-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, IonIcon],
-  // The link is the text action of the blocks (.bq-textlink); its symbol
-  // after the words.
+  // The link is the text action of the blocks (.bq-textlink). It runs as
+  // text, so its symbol follows the last word, held to it by a word joiner
+  // (U+2060, hidden from screen readers), also where the link wraps on a
+  // narrow screen. The padding keeps a target of 44 around a line of text.
   styles: `
     :host {
       display: block;
@@ -30,18 +32,22 @@ export const COMPATIBLE_DEVICES_URL =
 
     /* The domain is one long word: at 320 and 200 % text it breaks. */
     a {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--bq-space-1);
-      max-width: 100%;
+      display: inline;
+      padding-block: var(--bq-space-3);
       overflow-wrap: anywhere;
+    }
+
+    ion-icon {
+      width: 1em;
+      height: 1em;
+      margin-inline-start: var(--bq-space-1);
+      color: inherit;
+      vertical-align: -0.125em;
     }
   `,
   template: `
-    <a class="bq-textlink" [href]="url" (click)="open($event)">
-      {{ 'DEVICES.COMPATIBLE_DEVICES' | translate }}
-      <ion-icon name="open-outline" aria-hidden="true" />
-    </a>
+    <!-- prettier-ignore -->
+    <a class="bq-textlink" [href]="url" (click)="open($event)">{{ 'DEVICES.COMPATIBLE_DEVICES' | translate }}<span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" /></a>
   `,
 })
 export class CompatibleDevicesLinkComponent {

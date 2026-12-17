@@ -427,3 +427,37 @@ export async function expectRowsRoundedLikeCard(card: Locator): Promise<void> {
   expect(rows.length, 'rows in the card').toBeGreaterThan(1);
   expect(misrounded(rows), 'rows rounded unlike their card').toEqual([]);
 }
+
+/**
+ * The symbol at the end of each link on the front page (e.g. "opens the website") follows the
+ * last word of the link, on its line and in its size, also where the link wraps.
+ */
+export async function expectLinkSymbolsAfterText(page: Page): Promise<void> {
+  const front = await frontPage(page);
+  const apart: string[] = await front.evaluate((root) =>
+    [...root.querySelectorAll('a[href]')]
+      .filter(
+        (link) => link.querySelector('ion-icon') && link.checkVisibility(),
+      )
+      .flatMap((link) => {
+        const icon = link.querySelector('ion-icon')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        range.setEndBefore(link.querySelector('ion-icon')!);
+        const last = [...range.getClientRects()]
+          .filter((box) => box.width > 0)
+          .sort((a, b) => a.top - b.top || a.right - b.right)
+          .at(-1)!;
+        const size = parseFloat(getComputedStyle(link).fontSize);
+        const name = link.textContent!.trim();
+        return icon.left - last.right > 8 ||
+          icon.top >= last.bottom ||
+          icon.width < size * 0.9
+          ? [
+              `${name} (gap ${Math.round(icon.left - last.right)}, ${Math.round(icon.width)} wide)`,
+            ]
+          : [];
+      }),
+  );
+  expect(apart, 'link symbols away from their text').toEqual([]);
+}
