@@ -21,6 +21,7 @@ import { RoastHistoryPage } from '../../../components/roast-history/roast-histor
 import { ActiveChipsComponent } from '../../../components/ui/active-chips/active-chips.component';
 import { AddButtonComponent } from '../../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../../components/ui/archive-row/archive-row.component';
+import { BarTitleComponent } from '../../../components/ui/bar-title/bar-title.component';
 import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../../components/ui/group-head/group-head.component';
@@ -82,6 +83,7 @@ type Machine = DeepReadonly<IRoastingMachine>;
     IonHeader,
     IonBackButton,
     IonContent,
+    BarTitleComponent,
     ListHeadComponent,
     AddButtonComponent,
     ActiveChipsComponent,

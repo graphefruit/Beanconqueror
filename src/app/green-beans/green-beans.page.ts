@@ -35,6 +35,7 @@ import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
+import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { DetailBarComponent } from '../../components/ui/detail/detail-bar.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
@@ -121,6 +122,7 @@ const ARCHIVE = 'archive';
     NgTemplateOutlet,
     TranslatePipe,
     HeaderComponent,
+    BarTitleComponent,
     ListHeadComponent,
     AddButtonComponent,
     ActiveChipsComponent,
@@ -183,7 +185,6 @@ export class GreenBeansPage {
   private readonly paneForm = viewChild(BeanFormComponent);
   public readonly recent = new RecentSearches('green-bean');
   public readonly typing = signal(false);
-  public readonly titleAway = signal(false);
   private readonly scroll = new ScrollAway();
   private readonly screenReader = inject(ScreenReaderState).on;
   /** The "+" stays while a screen reader runs, which finds it by order. */
@@ -321,13 +322,6 @@ export class GreenBeansPage {
     this.query.set(query);
     this.open.set(new Set());
     this.list()?.scrollToTop();
-  }
-
-  public toTop(): void {
-    this.list()?.scrollToTop();
-    this.host.nativeElement
-      .querySelector<HTMLElement>('app-list-head .title')
-      ?.focus({ preventScroll: true });
   }
 
   /** The filter "Archive" on or off; off from its chip, focus on the filter. */
