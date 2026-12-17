@@ -230,6 +230,27 @@ describe('ListRowComponent', () => {
     ).toBeTrue();
   });
 
+  it('puts the box to tick at the end of the name line and leaves the width below to the text', async () => {
+    fixture.componentInstance.object.set(true);
+    fixture.componentInstance.checked.set(false);
+    fixture.componentInstance.subtitle.set([]);
+    await settle();
+    const rect = (selector: string) =>
+      element().querySelector(selector).getBoundingClientRect();
+    const middle = (box: DOMRect) => box.top + box.height / 2;
+    const title = rect('.title');
+    // On the middle of the name, which is one line here.
+    expect(Math.abs(middle(rect('.tick')) - middle(title))).toBeLessThan(2);
+    // Without a line below the name, no empty line is kept for one.
+    expect(rect('.top').height).toBeLessThanOrEqual(title.height + 2);
+    // The line below the name may run on under the box.
+    for (const below of ['.text', '.values']) {
+      expect(rect(below).right)
+        .withContext(below)
+        .toBeGreaterThanOrEqual(rect('.tick').right - 2);
+    }
+  });
+
   it('chooses instead of opening beside a detail and marks the one shown', async () => {
     fixture.componentInstance.current.set(false);
     await settle();

@@ -68,6 +68,7 @@ export interface SublineGroup {
     '[class.open]': 'expanded()',
     '[class.object]': 'objectCard()',
     '[class.current]': 'current() === true || checked() === true',
+    '[class.ticks]': 'checked() !== undefined',
     '[class.one-line]': 'titleLines() === 1',
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
