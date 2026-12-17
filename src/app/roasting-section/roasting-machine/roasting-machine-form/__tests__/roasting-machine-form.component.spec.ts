@@ -6,6 +6,7 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../../assets/i18n/en.json';
+import { refreshTextScale } from '../../../../../classes/angular/text-scale';
 import { RoastingMachine } from '../../../../../classes/roasting-machine/roasting-machine';
 import { PhotoAddComponent } from '../../../../../components/photo-add/photo-add.component';
 import { IRoastingMachine } from '../../../../../interfaces/roasting-machine/iRoastingMachine';
@@ -224,6 +225,31 @@ describe('RoastingMachineFormComponent', () => {
     expect(field('name').value).toBe('Lost');
     expect(closed).not.toHaveBeenCalled();
     expect(showInfoToast).not.toHaveBeenCalled();
+  });
+
+  it('puts the title below close and save at 200 %, in one line each word', async () => {
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      await show();
+      const host = element();
+      host.style.cssText = 'display:block;width:320px';
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const rows = host.querySelectorAll('ion-header ion-toolbar');
+      expect(rows.length).toBe(2);
+      const title = rows[1].querySelector<HTMLElement>('[role="heading"]');
+      expect(title?.textContent?.trim()).toBe('New roasting machine');
+      // "New roasting machine" in at most two lines of 32px text.
+      expect(title.getBoundingClientRect().height).toBeLessThan(100);
+      expect(
+        host.querySelector('ion-header').getBoundingClientRect().height,
+      ).toBeLessThan(200);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('may leave beside the list at once while nothing changed', async () => {

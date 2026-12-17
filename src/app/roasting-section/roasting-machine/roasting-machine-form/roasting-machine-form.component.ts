@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -24,6 +25,7 @@ import {
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
+import { appTextScale } from '../../../../classes/angular/text-scale';
 import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-machine';
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
@@ -61,6 +63,7 @@ type Machine = DeepReadonly<IRoastingMachine>;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     CellComponent,
     PhotoAddComponent,
     IonHeader,
@@ -83,29 +86,42 @@ type Machine = DeepReadonly<IRoastingMachine>;
             />
           </ion-button>
         </ion-buttons>
-        <!-- Not ion-title: the title grows with the text and may wrap. -->
-        <div class="bq-form-title centred">
-          <span
-            [id]="titleId"
-            role="heading"
-            tabindex="-1"
-            [attr.aria-level]="headingLevel"
-            >{{
-              t(
-                machine()
-                  ? 'ROASTING_MACHINE_FORM_EDIT'
-                  : 'ROASTING_MACHINE_FORM_NEW'
-              )
-            }}</span
-          >
-        </div>
+        @if (!largeText()) {
+          <!-- Not ion-title: the title grows with the text and may wrap. -->
+          <div class="bq-form-title centred">
+            <ng-container [ngTemplateOutlet]="title" />
+          </div>
+        }
         <ion-buttons slot="end">
           <ion-button class="save" [disabled]="saving()" (click)="save()">{{
             t('SAVE')
           }}</ion-button>
         </ion-buttons>
       </ion-toolbar>
+      <!-- At large text the title below ✕ and Save, which leave it no room. -->
+      @if (largeText()) {
+        <ion-toolbar class="bq-head title-row">
+          <div class="bq-form-title">
+            <ng-container [ngTemplateOutlet]="title" />
+          </div>
+        </ion-toolbar>
+      }
     </ion-header>
+    <ng-template #title>
+      <span
+        [id]="titleId"
+        role="heading"
+        tabindex="-1"
+        [attr.aria-level]="headingLevel"
+        >{{
+          t(
+            machine()
+              ? 'ROASTING_MACHINE_FORM_EDIT'
+              : 'ROASTING_MACHINE_FORM_NEW'
+          )
+        }}</span
+      >
+    </ng-template>
     <ion-content>
       <section
         class="bq-card group"
@@ -142,6 +158,9 @@ export class RoastingMachineFormComponent implements OnInit {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   protected readonly t = appText();
+  private readonly textScale = appTextScale();
+  /** From 175 % on the title gets a row of its own. */
+  protected readonly largeText = computed(() => this.textScale() >= 1.75);
 
   public static readonly COMPONENT_ID = 'roasting-machine-form';
   protected readonly titleId = 'roasting-machine-form-title';

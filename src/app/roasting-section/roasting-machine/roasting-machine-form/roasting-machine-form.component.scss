@@ -18,9 +18,13 @@ photo-add {
   @include hairline.from-text-edge;
 }
 
-// "Save" in the head: 16/600 in the colour of actions, a target of 44.
+// "Save" in the head: 16/600 in the colour of actions, a target of 44, 12
+// off the edge. In a toolbar Ionic colours its buttons by --ion-toolbar-color.
 .save {
   --color: var(--bq-text-accent);
+  --ion-toolbar-color: var(--bq-text-accent);
+  --padding-start: var(--bq-space-3);
+  --padding-end: var(--bq-space-3);
   min-height: var(--bq-touch-target);
   font-size: var(--bq-type-body);
   font-weight: 600;
