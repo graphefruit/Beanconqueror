@@ -56,7 +56,7 @@ export class BeanListViewParameter implements IBeanParameter {
     this.url = false;
     this.ean_article_number = false;
     this.cupping_points = false;
-    // In the detailed view of the card by default (the form setting), not
+    // In the detailed view of the card by default (a card-only value), not
     // in the standard one, where a bean without aromas would hold a "–".
     this.cupped_flavor = false;
     this.decaffeinated = false;
