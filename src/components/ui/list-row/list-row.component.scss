@@ -436,6 +436,25 @@
   }
 }
 
+// The box of a card to tick, at the place of the arrow; ticked, filled in
+// ink with its mark.
+.tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--chevron-size);
+  height: var(--chevron-size);
+  border: 2px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-control);
+
+  &.on {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+    color: var(--bq-surface-card);
+  }
+}
+
 .marks-line {
   display: flex;
   align-items: center;

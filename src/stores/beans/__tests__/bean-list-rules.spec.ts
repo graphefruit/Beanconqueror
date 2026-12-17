@@ -5,6 +5,7 @@ import {
   beanFilterCount,
   beanFilterValues,
   beanListRows,
+  beanPickRows,
   beansByName,
   countBySegment,
   isActiveBean,
@@ -415,5 +416,46 @@ describe('offered states', () => {
   it('shows the beans in stock when none chosen is offered', () => {
     expect(offeredStates(['frozen'], ['open'])).toEqual(['open']);
     expect(offeredStates([], ['open', 'frozen'])).toEqual(['open']);
+  });
+});
+
+describe('bean pick rows', () => {
+  const beans = [
+    entry('Zeta', { roaster: 'Nord' }),
+    entry('Alpha', { finished: true, roaster: 'Süd' }),
+    entry('Beta', { frozenDate: FROZEN_AT, frozenGroupId: 'bag' }),
+    entry('Beta', { frozenDate: FROZEN_AT, frozenGroupId: 'bag' }),
+    entry('Ägypten', { roaster: 'Nord' }),
+  ].map((bean, at) => ({
+    ...bean,
+    config: { ...bean.config, uuid: `b${at}` },
+  }));
+  const shown = (query: string) =>
+    beanPickRows(beans, query).map(
+      (row) =>
+        `${row.head ? `[${row.head.state} ${row.head.count}] ` : ''}${row.bean.name}`,
+    );
+
+  it('offers every bean, each portion of a bag on its own, by name under the head of its state', () => {
+    expect(shown('')).toEqual([
+      '[open 2] Ägypten',
+      'Zeta',
+      '[frozen 2] Beta',
+      'Beta',
+      '[archive 1] Alpha',
+    ]);
+    expect(beanPickRows(beans, '').map((row) => row.key)).toEqual([
+      'b4',
+      'b0',
+      'b2',
+      'b3',
+      'b1',
+    ]);
+  });
+
+  it('finds by name or roaster, the heads counting the hits', () => {
+    expect(shown('aegy')).toEqual(['Ägypten']);
+    expect(shown('nord')).toEqual(['Ägypten', 'Zeta']);
+    expect(shown('a')).toEqual(['[open 1] Ägypten', '[archive 1] Alpha']);
   });
 });

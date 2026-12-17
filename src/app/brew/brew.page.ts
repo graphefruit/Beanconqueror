@@ -38,7 +38,9 @@ import {
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
+  FacetWords,
   FilterFacet,
+  FilterOption,
   FilterSheetComponent,
   FilterSheetModel,
   FilterState,
@@ -109,7 +111,7 @@ import { AppClock } from '../../stores/core/app-clock';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { ratingRangeText } from '../../stores/core/filter-value';
-import { shownStates } from '../../stores/core/list-states';
+import { shownStates, stateHeadWords } from '../../stores/core/list-states';
 import { numberText, rangePin } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -117,6 +119,7 @@ import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
+import { BeanPickSheetComponent } from '../beans/bean-pick-sheet/bean-pick-sheet.component';
 import { CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { BrewCardComponent } from './brew-card/brew-card.component';
 import { BrewDayHeadComponent } from './brew-day-head/brew-day-head.component';
@@ -542,19 +545,15 @@ export class BrewPage {
   /** The head over the cards of each state: "Archived · 3", said "Archived, 3 brews". */
   public readonly stateHeads = computed(() => {
     const { items } = this.view();
-    const head = (state: BrewSegment) => {
-      const label = this.t(SEGMENT_KEYS[state]);
-      const count = countKey(
-        'BREW_LIST_COUNT',
-        items[state].length,
-        this.language(),
-      );
-      const said = this.t(count.key, {
-        count: this.number(items[state].length),
-      });
-      return { label, say: `${label}, ${said}` };
-    };
-    return { open: head('open'), archive: head('archive') };
+    return stateHeadWords(
+      BREW_SHOW,
+      (state) => this.t(SEGMENT_KEYS[state]),
+      (state) => {
+        const count = items[state].length;
+        const text = countKey('BREW_LIST_COUNT', count, this.language());
+        return this.t(text.key, { count: this.number(count) });
+      },
+    );
   });
 
   public constructor() {
@@ -806,6 +805,7 @@ export class BrewPage {
     const words = {
       done: this.t('LIST_FILTER_DONE'),
       search: this.t('SEARCH'),
+      archived: this.t('ARCHIVED'),
       none: (query: string) => this.t('LIST_FILTER_SEARCH_NONE', { query }),
     };
     return {
@@ -830,14 +830,7 @@ export class BrewPage {
           `${this.number(lower)}–${this.number(upper)}`,
         pin: rangePin,
       },
-      openFacet: (facet, chosen) =>
-        pickFacetValues(
-          this.modalController,
-          this.tabletLayout.tablet(),
-          facet,
-          chosen,
-          words,
-        ),
+      openFacet: (facet, chosen) => this.openFacet(facet, chosen, words),
       // The boxes under "Filter" count within the states ticked.
       counts: (chosen) =>
         new Map(
@@ -854,18 +847,6 @@ export class BrewPage {
     };
   }
 
-  /**
-   * The entries a property offers: the current ones by name, as their lists
-   * show them; the filter of before left the archived ones out as well.
-   */
-  private choosable<T extends Named & { readonly finished?: unknown }>(
-    entries: readonly T[],
-  ): T[] {
-    return entries
-      .filter((entry) => entry.finished !== true)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
-
   /** The method a tool belongs to. */
   private methodOfTool(tool: string): string | undefined {
     return this.preparations
@@ -878,10 +859,16 @@ export class BrewPage {
   /** The properties of the sheet, each with the values it can choose. */
   private facets(): FilterFacet[] {
     const option = (value: string, label: string) => ({ value, label });
-    const named = (entries: readonly Named[]) =>
-      this.choosable(entries).map((entry) =>
-        option(entry.config.uuid, entry.name),
-      );
+    // All by name, the archived too: their brews are filtered as well.
+    const named = (
+      entries: readonly (Named & { readonly finished?: unknown })[],
+    ): FilterOption[] =>
+      [...entries]
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+        .map((entry) => ({
+          ...option(entry.config.uuid, entry.name),
+          archived: entry.finished === true,
+        }));
     const tools = [...this.facetNames().method_of_preparation_tools].map(
       ([uuid, label]) => option(uuid, label),
     );
@@ -926,6 +913,21 @@ export class BrewPage {
         start: BREW_START,
       },
     };
+  }
+
+  /** The beans as cards to tick, the other properties as boxes. */
+  private openFacet(
+    facet: FilterFacet,
+    chosen: readonly string[],
+    words: FacetWords,
+  ): Promise<readonly string[] | undefined> {
+    const tablet = this.tabletLayout.tablet();
+    return facet.key === 'bean'
+      ? BeanPickSheetComponent.pick(this.modalController, tablet, chosen, {
+          ...words,
+          title: facet.title,
+        })
+      : pickFacetValues(this.modalController, tablet, facet, chosen, words);
   }
 
   /** What the sheet chose, as filter, sort and the states offered. */

@@ -278,14 +278,14 @@ test('the sheet filters by a state and a property, stores the filter, and the ×
     .toEqual(brewFilter());
 });
 
-test('the sheet of a property offers the current grinders by name', async ({
+test('the sheet of a property offers the grinders by name, the archived under their head', async ({
   page,
 }) => {
   await startWithBrews(page);
   await openBrewProperty(page, 'Grinder');
   await expect(
     brewPropertySheet(page, 'Grinder').getByRole('checkbox'),
-  ).toHaveText([BREW_MILLS.electric, BREW_MILLS.hand]);
+  ).toHaveText([BREW_MILLS.electric, BREW_MILLS.hand, BREW_MILLS.archived]);
 });
 
 test('the search finds notes, preparation methods, roasters and origins, archived hits under their head', async ({

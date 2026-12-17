@@ -4,7 +4,10 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { ChoiceMultiSheetComponent } from '../../choice-multi-sheet/choice-multi-sheet.component';
+import {
+  ChoiceMultiSheetComponent,
+  MultiChoiceSection,
+} from '../../choice-multi-sheet/choice-multi-sheet.component';
 import {
   FilterFacet,
   FilterSheetComponent,
@@ -307,6 +310,7 @@ describe('FilterSheetComponent', () => {
     const words = {
       done: 'Fertig',
       search: 'Suchen',
+      archived: 'Archiviert',
       none: (query: string) => `Nichts zu „${query}“`,
     };
     const facet: FilterFacet = {
@@ -315,6 +319,7 @@ describe('FilterSheetComponent', () => {
       options: Array.from({ length: 9 }, (_, index) => ({
         value: `b${index}`,
         label: `Bohne ${index}`,
+        archived: index === 8,
       })),
     };
     picked = { data: { chosen: ['b1'] }, role: 'choose' };
@@ -339,6 +344,13 @@ describe('FilterSheetComponent', () => {
     expect(() => sheet.detectChanges()).not.toThrow();
     expect(sheet.nativeElement.querySelectorAll('ion-checkbox').length).toBe(9);
     expect(props.searchName).toBe('Suchen, Bohnensorte');
+    // The archived values under a head of their own.
+    const heads = (sheet.nativeElement as HTMLElement).querySelectorAll('h2');
+    expect([...heads].map((one) => one.textContent.trim())).toEqual([
+      'Archiviert',
+    ]);
+    const sections = props.sections as MultiChoiceSection[];
+    expect(sections[1].options.map((one) => one.value)).toEqual(['b8']);
     expect(props.none('x')).toBe('Nichts zu „x“');
 
     picked = { data: undefined, role: 'backdrop' };

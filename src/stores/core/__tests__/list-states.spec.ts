@@ -2,6 +2,7 @@ import {
   isStartStates,
   shownStates,
   StateHead,
+  stateHeadWords,
   underStateHeads,
   withoutState,
 } from '../list-states';
@@ -54,6 +55,19 @@ describe('list-states', () => {
     expect(withoutState<State>(['archive'], 'archive', START)).toEqual([
       'open',
     ]);
+  });
+
+  it('names the head of each state, said with its count', () => {
+    expect(
+      stateHeadWords<State>(
+        ['open', 'archive'],
+        (state) => state.toUpperCase(),
+        (state) => `${state.length} beans`,
+      ),
+    ).toEqual({
+      open: { label: 'OPEN', say: 'OPEN, 4 beans' },
+      archive: { label: 'ARCHIVE', say: 'ARCHIVE, 7 beans' },
+    } as ReturnType<typeof stateHeadWords<State>>);
   });
 
   describe('underStateHeads', () => {

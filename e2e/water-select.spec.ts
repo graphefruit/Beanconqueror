@@ -118,12 +118,16 @@ test('the brew filter chooses several waters', async ({ page }) => {
   await page.getByRole('tab', { name: /^Brews/ }).click();
   await openBrewProperty(page, 'Water');
   const chooser = brewPropertySheet(page, 'Water');
-  // The filter of the current brews leaves the archived waters out as well.
+  // The archived waters last, under their own head.
   await expect(chooser.getByRole('checkbox')).toHaveText([
     WATERS.bottled,
     WATERS.spring,
     WATERS.tap,
+    WATERS.archived,
   ]);
+  await expect(
+    chooser.getByRole('heading', { name: 'Archived' }),
+  ).toBeVisible();
   await chooser.getByRole('checkbox', { name: WATERS.tap }).click();
   await chooser.getByRole('checkbox', { name: WATERS.bottled }).click();
   await chooser.getByRole('button', { name: 'Done', exact: true }).click();

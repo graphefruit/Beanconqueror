@@ -122,6 +122,18 @@ describe('BeanCardComponent', () => {
     fixture = TestBed.createComponent(BeanCardComponent);
   });
 
+  it('is a box to tick in a chooser, without its heart as a button', async () => {
+    await show(stored(), {
+      chosen: true,
+      withActions: false,
+      level: 'compact',
+    });
+    const head = element().querySelector('button.head');
+    expect(head.getAttribute('role')).toBe('checkbox');
+    expect(head.getAttribute('aria-checked')).toBe('true');
+    expect(element().querySelector('app-card-heart')).toBeNull();
+  });
+
   it('shows the six values as delivered: roaster and roast type below the name, rating and heart in the head, the rest below it, age and category as cells', async () => {
     await show(stored());
 

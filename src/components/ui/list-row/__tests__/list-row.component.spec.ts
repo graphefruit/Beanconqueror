@@ -15,6 +15,8 @@ import { ListRowComponent, SublineGroup } from '../list-row.component';
     panelId="mill-1-actions"
     [expanded]="open()"
     [current]="current()"
+    [checked]="checked()"
+    [objectCard]="object()"
     (toggled)="open.set(!open())"
     (held)="held = held + 1"
   >
@@ -31,6 +33,8 @@ class HostComponent {
   public readonly open = signal(false);
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
+  public readonly checked = signal<boolean | undefined>(undefined);
+  public readonly object = signal(false);
   public readonly subtitle = signal<readonly (string | SublineGroup)[]>([
     'Zahl',
   ]);
@@ -203,6 +207,27 @@ describe('ListRowComponent', () => {
     fixture.componentInstance.side.set('Archiviert');
     await settle();
     expect(element().querySelector('.side').textContent).toBe('Archiviert');
+  });
+
+  it('is a box to tick in a chooser of several, its box at the place of the arrow', async () => {
+    fixture.componentInstance.object.set(true);
+    fixture.componentInstance.checked.set(false);
+    await settle();
+    expect(head().getAttribute('role')).toBe('checkbox');
+    expect(head().getAttribute('aria-checked')).toBe('false');
+    expect(head().getAttribute('aria-expanded')).toBeNull();
+    expect(element().querySelector('ion-icon.chevron')).toBeNull();
+    const tick = element().querySelector('.tick');
+    expect(tick.classList.contains('on')).toBeFalse();
+
+    head().click();
+    fixture.componentInstance.checked.set(true);
+    await settle();
+    expect(head().getAttribute('aria-checked')).toBe('true');
+    expect(tick.classList.contains('on')).toBeTrue();
+    expect(
+      element().querySelector('app-list-row').classList.contains('current'),
+    ).toBeTrue();
   });
 
   it('chooses instead of opening beside a detail and marks the one shown', async () => {

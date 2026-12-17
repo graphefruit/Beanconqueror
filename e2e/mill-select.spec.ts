@@ -156,8 +156,14 @@ test('the brew filter chooses several grinders', async ({ page }) => {
   await page.getByRole('tab', { name: /^Brews/ }).click();
   await openBrewProperty(page, 'Grinder');
   const chooser = brewPropertySheet(page, 'Grinder');
-  // The filter of the current brews leaves the archived grinders out as well.
-  await expect(chooser.getByRole('checkbox')).toHaveCount(3);
+  // The archived grinders too, under their own head: their brews are filtered as well.
+  await expect(chooser.getByRole('checkbox')).toHaveCount(4);
+  await expect(
+    chooser.getByRole('heading', { name: 'Archived' }),
+  ).toBeVisible();
+  await expect(chooser.getByRole('checkbox').last()).toHaveAccessibleName(
+    new RegExp(`^${MILLS.archived}`),
+  );
   await chooser
     .getByRole('checkbox', { name: new RegExp(`^${MILLS.hand}`) })
     .click();

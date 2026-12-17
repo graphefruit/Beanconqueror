@@ -1,0 +1,26 @@
+// The search and the count on the gutter of the cards, 8 apart.
+ion-searchbar.bq-field.search {
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+}
+
+.status {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.none {
+  display: block;
+  padding-block-start: var(--bq-space-3);
+  font-size: var(--bq-type-body);
+}
+
+// A text button of the head in coral, as on the other sheets to choose in.
+ion-toolbar ion-button.bq-text {
+  --color: var(--bq-text-accent);
+  --ion-toolbar-color: var(--bq-text-accent);
+  font-weight: 600;
+  letter-spacing: normal;
+}

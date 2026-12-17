@@ -8,6 +8,7 @@ import {
   underStateHeads,
   withoutState,
 } from '../core/list-states';
+import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { isFrozen } from './bean-rules';
 
@@ -63,6 +64,13 @@ export const BEAN_STATES: readonly BeanSegment[] = [
   'frozen',
   'archive',
 ];
+
+/** The name of each state, in the sheet, on its chip and over its cards. */
+export const BEAN_STATE_NAMES: Readonly<Record<BeanSegment, string>> = {
+  open: 'PAGE_BEANS_LIST_OBTAINABLE',
+  frozen: 'FROZEN_BEANS',
+  archive: 'ARCHIVED',
+};
 
 /** What the list shows while nothing else is chosen: the beans in stock. */
 export const START_STATES: readonly BeanSegment[] = ['open'];
@@ -154,6 +162,33 @@ function byState<T extends ListBean>(
     groups[segmentOf(row.bean)].push(row);
   }
   return underStateHeads(groups, BEAN_STATES, counts);
+}
+
+/**
+ * The cards of the bean chooser of a filter: every bean, also each frozen
+ * portion on its own, as each is a bean of its brews; found by name or
+ * roaster, by name under the head of its state, counted by the hits.
+ */
+export function beanPickRows<
+  T extends ListBean & { readonly name: string; readonly roaster?: string },
+>(beans: readonly T[], query: string): BeanRow<T>[] {
+  const groups = perSegment((): BeanRow<T>[] => []);
+  for (const bean of beansByName(beans)) {
+    // Older versions stored names as numbers or null.
+    const roaster = String(bean.roaster ?? '');
+    if (nameMatches(String(bean.name), query) || nameMatches(roaster, query)) {
+      groups[segmentOf(bean)].push({
+        key: bean.config.uuid,
+        bean,
+        portions: [],
+      });
+    }
+  }
+  return underStateHeads(groups, BEAN_STATES, {
+    open: groups.open.length,
+    frozen: groups.frozen.length,
+    archive: groups.archive.length,
+  });
 }
 
 /**

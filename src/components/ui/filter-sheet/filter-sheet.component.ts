@@ -52,6 +52,8 @@ export interface FilterOption {
   readonly value: string;
   readonly label: string;
   readonly count?: number;
+  /** Archived: the sheet of a property lists it under a head of its own. */
+  readonly archived?: boolean;
 }
 
 /** What the sheet sets: sort, its order, the states ticked and the values picked. */
@@ -542,13 +544,16 @@ export class FilterSheetComponent {
 export interface FacetWords {
   readonly done: string;
   readonly search: string;
+  /** The head over the archived values. */
+  readonly archived: string;
   /** What a search without hits says, e.g. "No value matches “x”.". */
   readonly none: (query: string) => string;
 }
 
 /**
- * Opens the sheet of a property: boxes with a search from nine values.
- * Resolves the values chosen; undefined when it was closed without.
+ * Opens the sheet of a property: boxes with a search from nine values, the
+ * archived ones under their own head. Resolves the values chosen; undefined
+ * when it was closed without.
  */
 export async function pickFacetValues(
   modalController: ModalController,
@@ -563,7 +568,16 @@ export async function pickFacetValues(
     ChoiceMultiSheetComponent,
     {
       title: facet.title,
-      sections: [{ title: '', options: facet.options }],
+      sections: [
+        {
+          title: '',
+          options: facet.options.filter((option) => !option.archived),
+        },
+        {
+          title: words.archived,
+          options: facet.options.filter((option) => option.archived),
+        },
+      ],
       chosen,
       doneLabel: words.done,
       searchLabel: words.search,

@@ -78,3 +78,17 @@ export function underStateHeads<
   }
   return rows;
 }
+
+/** The words of the head of each state: its name, said with its count ("Frozen, 3 beans"). */
+export function stateHeadWords<S extends string>(
+  states: readonly S[],
+  name: (state: S) => string,
+  counted: (state: S) => string,
+): Record<S, { readonly label: string; readonly say: string }> {
+  return Object.fromEntries(
+    states.map((state) => {
+      const label = name(state);
+      return [state, { label, say: `${label}, ${counted(state)}` }];
+    }),
+  ) as Record<S, { readonly label: string; readonly say: string }>;
+}

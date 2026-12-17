@@ -38,6 +38,7 @@ import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { toPlainData } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BeanPickSheetComponent } from '../../beans/bean-pick-sheet/bean-pick-sheet.component';
 import { BrewCardComponent } from '../brew-card/brew-card.component';
 import { BrewMenu } from '../brew-menu';
 import { BrewPage } from '../brew.page';
@@ -107,11 +108,12 @@ describe('BrewPage', () => {
   let menu: jasmine.SpyObj<BrewMenu>;
   let waters: FakeStoreSource;
   let vessels: FakeStoreSource;
+  let mills: FakeStoreSource;
 
   beforeEach(async () => {
     brews = new FakeBrews();
     const beans = new FakeStoreSource();
-    const mills = new FakeStoreSource();
+    mills = new FakeStoreSource();
     const preparations = new FakeStoreSource();
     waters = new FakeStoreSource();
     vessels = new FakeStoreSource();
@@ -440,6 +442,34 @@ describe('BrewPage', () => {
     open.and.resolveTo(undefined);
     await shown.openFilter();
     expect(settings().brew_filter.OPEN.favourite).toBeTrue();
+  });
+
+  it('offers every bean in its chooser of cards, and archived entries under their head', async () => {
+    const shown = page();
+    await mills.load([
+      { name: 'Mill', config: { uuid: 'mill' } },
+      { name: 'Old mill', config: { uuid: 'old' }, finished: true },
+    ]);
+    brews.change([storedBrew('a', 1)]);
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    await shown.openFilter();
+    const [, , model] = open.calls.mostRecent().args;
+    const options = (key: string) =>
+      model.facets
+        ?.find((facet) => facet.key === key)
+        ?.options.map((option) => `${option.value} ${!!option.archived}`);
+    expect(options('bean')).toEqual(['done true', 'bean false']);
+    expect(options('mill')).toEqual(['mill false', 'old true']);
+
+    const pick = spyOn(BeanPickSheetComponent, 'pick').and.resolveTo(['done']);
+    const bean = model.facets?.find((facet) => facet.key === 'bean');
+    expect(await model.openFacet?.(bean, ['bean'])).toEqual(['done']);
+    expect(pick).toHaveBeenCalledWith(
+      jasmine.anything(),
+      false,
+      ['bean'],
+      jasmine.objectContaining({ title: bean?.title }),
+    );
   });
 
   it('counts in the sheet what its choice would show', async () => {

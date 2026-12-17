@@ -86,6 +86,8 @@ import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
 import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
 import {
+  BEAN_STATE_NAMES,
+  BEAN_STATES,
   beanFilterCount,
   BeanFilterKind,
   beanFilterValues,
@@ -111,6 +113,7 @@ import { BeanStore, readOnlyLegacyBean } from '../../stores/beans/bean.store';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { ratingRangeText } from '../../stores/core/filter-value';
+import { stateHeadWords } from '../../stores/core/list-states';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
@@ -148,13 +151,6 @@ const ROASTING_TYPES = [
   'ESPRESSO',
   'OMNI',
 ] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
-
-/** The name of each state, in the sheet, on its chip and over its cards. */
-const STATE_NAMES: Readonly<Record<BeanSegment, string>> = {
-  open: 'PAGE_BEANS_LIST_OBTAINABLE',
-  frozen: 'FROZEN_BEANS',
-  archive: 'ARCHIVED',
-};
 
 /** The values of the sheet: states, and the picks prefixed by their group. */
 const TYPE = 'type:';
@@ -339,7 +335,7 @@ export class BeansPage {
         case 'favourite':
           return this.t('LIST_CHIP_FAVOURITES');
         case 'state':
-          return this.t(STATE_NAMES[value as BeanSegment]);
+          return this.t(BEAN_STATE_NAMES[value as BeanSegment]);
         case 'type':
           return this.t(`BEAN_ROASTING_TYPE_${value}`);
         case 'roaster':
@@ -368,16 +364,18 @@ export class BeansPage {
   /** The head over the cards of each state: "Frozen · 3", said "Frozen, 3 beans". */
   public readonly stateHeads = computed(() => {
     const counts = this.rows().counts;
-    const head = (state: BeanSegment) => {
-      const label = this.t(STATE_NAMES[state]);
-      const count = countKey('BEAN_LIST_COUNT', counts[state], this.language());
-      return { label, say: `${label}, ${this.t(count.key, count.params)}` };
-    };
-    return {
-      open: head('open'),
-      frozen: head('frozen'),
-      archive: head('archive'),
-    };
+    return stateHeadWords(
+      BEAN_STATES,
+      (state) => this.t(BEAN_STATE_NAMES[state]),
+      (state) => {
+        const count = countKey(
+          'BEAN_LIST_COUNT',
+          counts[state],
+          this.language(),
+        );
+        return this.t(count.key, count.params);
+      },
+    );
   });
   /** "Sort and filter, sorted by bean name, ascending, 2 filters set". */
   public readonly filterSay = computed(() => {
@@ -746,7 +744,7 @@ export class BeansPage {
             show: {
               options: offered.map((state) => ({
                 value: state,
-                label: this.t(STATE_NAMES[state]),
+                label: this.t(BEAN_STATE_NAMES[state]),
                 count: all[state],
               })),
               start: START_STATES,
