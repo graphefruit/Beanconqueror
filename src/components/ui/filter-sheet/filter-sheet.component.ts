@@ -23,6 +23,7 @@ import {
   IonList,
   IonRadio,
   IonRadioGroup,
+  IonRange,
   IonSearchbar,
   IonToolbar,
   ModalController,
@@ -38,15 +39,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { focusControl } from '../../../app/settings/group/focus-setting';
 import { SEARCH_FROM } from '../../../data/search';
+import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+import { ChipGroupComponent } from '../chip-group/chip-group.component';
 import {
   ChoiceMultiSheetComponent,
   MultiChoiceResult,
 } from '../choice-multi-sheet/choice-multi-sheet.component';
-import {
-  ChoiceSheetComponent,
-  openChosen,
-} from '../choice-sheet/choice-sheet.component';
+import { openChosen } from '../choice-sheet/choice-sheet.component';
 
 /** A value of a section; `label` is shown as given, `count` after it. */
 export interface FilterOption {
@@ -59,10 +59,14 @@ export interface FilterOption {
 export interface FilterState {
   readonly sort: string;
   readonly reversed: boolean;
-  /** The states the list keeps to, e.g. the archive; none for the start. */
+  /** The states the list keeps to, e.g. the favourites; none for the start. */
   readonly only: readonly string[];
   /** The states ticked of `FilterSheetModel.show`. */
   readonly show?: readonly string[];
+  /** The part of the list shown, of `FilterSheetModel.segments`. */
+  readonly segment?: string;
+  /** The range chosen of `FilterSheetModel.range`. */
+  readonly range?: FilterRange;
   readonly picked: readonly string[];
   /** The values chosen of each property of `FilterSheetModel.facets`. */
   readonly facets?: Readonly<Record<string, readonly string[]>>;
@@ -70,16 +74,32 @@ export interface FilterState {
   readonly arrange?: boolean;
 }
 
+export interface FilterRange {
+  readonly lower: number;
+  readonly upper: number;
+}
+
+/** A state to keep to, e.g. the favourites, with how many it holds. */
+export type FilterStateOption = FilterOption & { readonly count: number };
+
+/**
+ * A part of the list shown on its own, e.g. the archive, with the states
+ * it offers and their counts in it.
+ */
+export interface FilterSegment {
+  readonly value: string;
+  readonly label: string;
+  readonly only: readonly FilterStateOption[];
+}
+
 /**
  * A property with many values, e.g. the beans: a row that names what is
- * chosen and opens a sheet of its own with boxes, or with radio
- * rows for a `single` value.
+ * chosen and opens a sheet of its own with boxes.
  */
 export interface FilterFacet {
   readonly key: string;
   readonly title: string;
   readonly options: readonly FilterOption[];
-  readonly single?: boolean;
 }
 
 /** The sections of the sheet of one list, in the words of the list. */
@@ -88,13 +108,29 @@ export interface FilterSheetModel {
   /** The two orders of a sort: "Used last first", "Unused longest first". */
   readonly orders: (sort: string) => readonly [string, string];
   /** The states to keep to, e.g. the archive, with their counts. */
-  readonly only: readonly (FilterOption & { readonly count: number })[];
+  readonly only: readonly FilterStateOption[];
+  /**
+   * The parts of the list, one shown at a time, the first by default; each
+   * brings its states in place of `only`. Ticked states narrow within it.
+   */
+  readonly segments?: readonly FilterSegment[];
+  /** A range of numbers, e.g. the rating, as a slider with two knobs. */
+  readonly range?: {
+    readonly title: string;
+    readonly min: number;
+    readonly max: number;
+    readonly step: number;
+    /** The range in words, e.g. "2–5". */
+    readonly text: (range: FilterRange) => string;
+    /** The value on the pin of a knob. */
+    readonly pin: (value: number) => string;
+  };
   /**
    * The states shown together, e.g. those in stock and the frozen ones: at
    * least one stays ticked, `start` while nothing else is chosen.
    */
   readonly show?: {
-    readonly options: readonly (FilterOption & { readonly count: number })[];
+    readonly options: readonly FilterStateOption[];
     readonly start: readonly string[];
   };
   /** Groups of values to pick several of, e.g. the styles. */
@@ -179,8 +215,11 @@ export function facetOptions(
     IonRadioGroup,
     IonRadio,
     IonCheckbox,
+    IonRange,
     IonSearchbar,
+    RangeNameDirective,
     SearchbarNameDirective,
+    ChipGroupComponent,
   ],
   styleUrl: './filter-sheet.component.scss',
   templateUrl: './filter-sheet.component.html',
@@ -207,6 +246,25 @@ export class FilterSheetComponent {
   protected readonly facetValues = linkedSignal(
     () => this.state().facets ?? {},
   );
+  /** The first part of the list, shown without a choice. */
+  private readonly firstSegment = computed(
+    () => this.model().segments?.[0]?.value,
+  );
+  protected readonly segment = linkedSignal(
+    () => this.state().segment ?? this.firstSegment(),
+  );
+  /** The whole range of the model, which leaves nothing out. */
+  private readonly fullRange = computed((): FilterRange | undefined => {
+    const range = this.model().range;
+    return range && { lower: range.min, upper: range.max };
+  });
+  protected readonly range = linkedSignal(
+    () => this.state().range ?? this.fullRange(),
+  );
+  protected readonly rangeText = computed(() => {
+    const range = this.range();
+    return range ? this.model().range?.text(range) : '';
+  });
 
   protected readonly current = computed((): FilterState => ({
     sort: this.sort(),
@@ -215,6 +273,8 @@ export class FilterSheetComponent {
     ...(this.model().show ? { show: this.shown() } : {}),
     picked: this.picked(),
     facets: this.facetValues(),
+    ...(this.segment() === undefined ? {} : { segment: this.segment() }),
+    ...(this.range() === undefined ? {} : { range: this.range() }),
   }));
   protected readonly orders = computed(() => this.model().orders(this.sort()));
   /** The custom sort is chosen: its button instead of the order. */
@@ -245,13 +305,19 @@ export class FilterSheetComponent {
     }));
   });
   /** Whether a filter differs from the start; the sort is no filter. */
-  protected readonly dirty = computed(
-    () =>
+  protected readonly dirty = computed(() => {
+    const range = this.range();
+    const full = this.fullRange();
+    return (
       this.only().length > 0 ||
       this.showMoved() ||
       this.picked().length > 0 ||
-      Object.values(this.facetValues()).some((values) => values.length > 0),
-  );
+      this.segment() !== this.firstSegment() ||
+      range?.lower !== full?.lower ||
+      range?.upper !== full?.upper ||
+      Object.values(this.facetValues()).some((values) => values.length > 0)
+    );
+  });
   private readonly showMoved = computed(() => {
     const start = this.model().show?.start ?? [];
     const shown = this.shown();
@@ -282,10 +348,14 @@ export class FilterSheetComponent {
       return { facet, summary: names.join(', '), chosen: values.length > 0 };
     });
   });
-  /** The states of the model, each with whether it is ticked. */
+  /** The states of the part shown, each with whether it is ticked. */
   protected readonly states = computed(() => {
     const only = this.only();
-    return this.model().only.map((state) => ({
+    const model = this.model();
+    const offered =
+      model.segments?.find((one) => one.value === this.segment())?.only ??
+      model.only;
+    return offered.map((state) => ({
       ...state,
       checked: only.includes(state.value),
     }));
@@ -455,6 +525,16 @@ export class FilterSheetComponent {
     this.shown.set(this.model().show?.start ?? []);
     this.picked.set([]);
     this.facetValues.set({});
+    this.segment.set(this.firstSegment());
+    this.range.set(this.fullRange());
+  }
+
+  /** Ionic gives a two-knob range as an object, a one-knob range as a number. */
+  protected chooseRange(value: unknown): void {
+    if (typeof value === 'object' && value !== null) {
+      const { lower, upper } = value as FilterRange;
+      this.range.set({ lower, upper });
+    }
   }
 
   /** The sheet of a property; what it closes with is chosen. */
@@ -487,16 +567,15 @@ export class FilterSheetComponent {
 
 /** The words of the sheet of a property. */
 export interface FacetWords {
-  /** The first radio row of a single value: "All". */
-  readonly all: string;
   readonly done: string;
   readonly search: string;
+  /** What a search without hits says, e.g. "No value matches “x”.". */
+  readonly none: (query: string) => string;
 }
 
 /**
- * Opens the sheet of a property: boxes with a search from nine
- * values, radio rows for a `single` value with "All" first. Resolves the
- * values chosen; undefined when it was closed without.
+ * Opens the sheet of a property: boxes with a search from nine values.
+ * Resolves the values chosen; undefined when it was closed without.
  */
 export async function pickFacetValues(
   modalController: ModalController,
@@ -505,19 +584,6 @@ export async function pickFacetValues(
   chosen: readonly string[],
   words: FacetWords,
 ): Promise<readonly string[] | undefined> {
-  if (facet.single) {
-    const value = await openChosen<string>(
-      modalController,
-      tablet,
-      ChoiceSheetComponent,
-      {
-        title: facet.title,
-        options: [{ value: '', label: words.all }, ...facet.options],
-        value: chosen[0] ?? '',
-      },
-    );
-    return value === undefined ? undefined : value ? [value] : [];
-  }
   const result = await openChosen<MultiChoiceResult>(
     modalController,
     tablet,
@@ -528,6 +594,9 @@ export async function pickFacetValues(
       chosen,
       doneLabel: words.done,
       searchLabel: words.search,
+      // The sheet names its search after the property: "Search, Beans".
+      searchName: `${words.search}, ${facet.title}`,
+      none: words.none,
     },
   );
   return result?.chosen;

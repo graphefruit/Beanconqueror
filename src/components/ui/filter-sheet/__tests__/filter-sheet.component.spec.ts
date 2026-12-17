@@ -4,6 +4,7 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { ChoiceMultiSheetComponent } from '../../choice-multi-sheet/choice-multi-sheet.component';
 import {
   FilterFacet,
   FilterSheetComponent,
@@ -256,10 +257,9 @@ describe('FilterSheetComponent', () => {
           ],
         },
         {
-          key: 'rating',
-          title: 'Bewertung',
-          single: true,
-          options: [{ value: '4:5', label: 'Ab 4' }],
+          key: 'mill',
+          title: 'Mühle',
+          options: [{ value: 'm1', label: 'Comandante' }],
         },
       ],
     });
@@ -273,7 +273,7 @@ describe('FilterSheetComponent', () => {
         (row) =>
           `${row.querySelector('.facet-title').textContent} ${row.querySelector('.facet-chosen').textContent}`,
       );
-    expect(rows()).toEqual(['Bohnensorte Guji', 'Bewertung LIST_FILTER_ALL']);
+    expect(rows()).toEqual(['Bohnensorte Guji', 'Mühle LIST_FILTER_ALL']);
 
     /** Chooses in the sheet of the property at `index` as `picked` says. */
     const choose = async (index: number) => {
@@ -286,9 +286,9 @@ describe('FilterSheetComponent', () => {
     expect(opened).toEqual(['Bohnensorte: b2']);
     expect(rows()[0]).toBe('Bohnensorte Kiambu AA, Guji');
 
-    picked = { data: '4:5', role: 'choose' };
+    picked = { data: { chosen: ['m1'] }, role: 'choose' };
     await choose(1);
-    expect(rows()[1]).toBe('Bewertung Ab 4');
+    expect(rows()[1]).toBe('Mühle Comandante');
 
     // Closed without a choice: nothing changes.
     picked = { data: undefined, role: 'backdrop' };
@@ -299,22 +299,30 @@ describe('FilterSheetComponent', () => {
     await settle();
     expect(rows()).toEqual([
       'Bohnensorte LIST_FILTER_ALL',
-      'Bewertung LIST_FILTER_ALL',
+      'Mühle LIST_FILTER_ALL',
     ]);
   });
 
-  it('opens the sheet of a property with boxes, or radio rows for one value', async () => {
-    const words = { all: 'Alle', done: 'Fertig', search: 'Suchen' };
+  it('opens the sheet of a property with boxes, searchable from nine values', async () => {
+    const words = {
+      done: 'Fertig',
+      search: 'Suchen',
+      none: (query: string) => `Nichts zu „${query}“`,
+    };
     const facet: FilterFacet = {
       key: 'bean',
       title: 'Bohnensorte',
-      options: [{ value: 'b1', label: 'Kiambu AA' }],
+      options: Array.from({ length: 9 }, (_, index) => ({
+        value: `b${index}`,
+        label: `Bohne ${index}`,
+      })),
     };
     picked = { data: { chosen: ['b1'] }, role: 'choose' };
     expect(await pickFacetValues(modals, false, facet, [], words)).toEqual([
       'b1',
     ]);
-    expect(modals.create.calls.mostRecent().args[0].componentProps).toEqual(
+    const props = modals.create.calls.mostRecent().args[0].componentProps;
+    expect(props).toEqual(
       jasmine.objectContaining({
         title: 'Bohnensorte',
         chosen: [],
@@ -322,22 +330,126 @@ describe('FilterSheetComponent', () => {
       }),
     );
 
-    const single = { ...facet, single: true };
-    picked = { data: '', role: 'choose' };
-    expect(await pickFacetValues(modals, true, single, ['b1'], words)).toEqual(
-      [],
-    );
-    const props = modals.create.calls.mostRecent().args[0].componentProps;
-    expect(props.value).toBe('b1');
-    expect(props.options[0]).toEqual({ value: '', label: 'Alle' });
-    picked = { data: 'b1', role: 'choose' };
-    expect(await pickFacetValues(modals, true, single, [], words)).toEqual([
-      'b1',
-    ]);
+    // With nine values the sheet shows its search, which needs a name and
+    // the words for no hit; without them the sheet failed to render.
+    const sheet = TestBed.createComponent(ChoiceMultiSheetComponent);
+    for (const [key, value] of Object.entries(props)) {
+      sheet.componentRef.setInput(key, value);
+    }
+    expect(() => sheet.detectChanges()).not.toThrow();
+    expect(sheet.nativeElement.querySelectorAll('ion-checkbox').length).toBe(9);
+    expect(props.searchName).toBe('Suchen, Bohnensorte');
+    expect(props.none('x')).toBe('Nichts zu „x“');
+
     picked = { data: undefined, role: 'backdrop' };
     expect(
-      await pickFacetValues(modals, true, single, [], words),
+      await pickFacetValues(modals, true, facet, [], words),
     ).toBeUndefined();
+  });
+
+  it('shows one part of the list at a time, its states narrowing within it', async () => {
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      only: [],
+      segments: [
+        {
+          value: 'open',
+          label: 'Offen',
+          only: [{ value: 'chart_data', label: 'Mit Graph', count: 619 }],
+        },
+        {
+          value: 'archive',
+          label: 'Archiviert',
+          only: [{ value: 'chart_data', label: 'Mit Graph', count: 12 }],
+        },
+      ],
+    });
+    await settle();
+    const segments = () =>
+      [...element().querySelectorAll('app-chip-group [role="radio"]')].map(
+        (one) =>
+          `${one.textContent.trim()} ${one.getAttribute('aria-checked')}`,
+      );
+    expect(segments()).toEqual(['Offen true', 'Archiviert false']);
+    expect(box('Mit Graph').querySelector('.count').textContent).toBe('619');
+    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
+      'ion-button.reset',
+    );
+    expect(reset.disabled).toBeTrue();
+
+    element()
+      .querySelectorAll<HTMLElement>('app-chip-group [role="radio"]')[1]
+      .click();
+    tick('Mit Graph', true);
+    await settle();
+    // Archive and graph together: the archived brews with a graph.
+    expect(segments()).toEqual(['Offen false', 'Archiviert true']);
+    expect(box('Mit Graph').querySelector('.count').textContent).toBe('12');
+    expect(box('Mit Graph').checked).toBeTrue();
+    expect(reset.disabled).toBeFalse();
+
+    element().querySelector<HTMLElement>('.foot ion-button').click();
+    await settle();
+    expect(dismissed[0].data).toEqual(
+      jasmine.objectContaining({ segment: 'archive', only: ['chart_data'] }),
+    );
+
+    reset.click();
+    await settle();
+    expect(segments()).toEqual(['Offen true', 'Archiviert false']);
+    expect(box('Mit Graph').checked).toBeFalse();
+  });
+
+  it('chooses a range with a slider of two knobs, the whole range by default', async () => {
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      range: {
+        title: 'Bewertung',
+        min: 0,
+        max: 5,
+        step: 0.5,
+        text: ({ lower, upper }: { lower: number; upper: number }) =>
+          `${lower}–${upper}`,
+        pin: (value: number) => `${value}`,
+      },
+    });
+    await settle();
+    const slider = element().querySelector<HTMLIonRangeElement>('ion-range');
+    expect(slider.dualKnobs).toBeTrue();
+    expect(slider.min).toBe(0);
+    expect(slider.max).toBe(5);
+    expect(slider.step).toBe(0.5);
+    expect(element().querySelector('.range-head').textContent).toContain(
+      'Bewertung0–5',
+    );
+    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
+      'ion-button.reset',
+    );
+    expect(reset.disabled).toBeTrue();
+
+    slider.dispatchEvent(
+      new CustomEvent('ionChange', {
+        detail: { value: { lower: 2.5, upper: 5 } },
+      }),
+    );
+    // A one-knob value is no range and changes nothing.
+    slider.dispatchEvent(
+      new CustomEvent('ionChange', { detail: { value: 3 } }),
+    );
+    await settle();
+    expect(element().querySelector('.range-head').textContent).toContain(
+      '2.5–5',
+    );
+    expect(reset.disabled).toBeFalse();
+    element().querySelector<HTMLElement>('.foot ion-button').click();
+    await settle();
+    expect(dismissed[0].data).toEqual(
+      jasmine.objectContaining({ range: { lower: 2.5, upper: 5 } }),
+    );
+
+    reset.click();
+    await settle();
+    expect(element().querySelector('.range-head').textContent).toContain('0–5');
   });
 
   it('opens as a sheet on a phone and as a dialog on a tablet', async () => {

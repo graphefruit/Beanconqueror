@@ -291,3 +291,21 @@ ion-footer {
     color: var(--bq-text-primary);
   }
 }
+
+// "Current | Archive" 8 above the boxes of its states.
+.segments {
+  display: block;
+  margin-block-end: var(--bq-space-2);
+}
+
+// The range as a property row: its name and the range chosen above the slider.
+.range {
+  margin-block-start: var(--bq-space-3);
+}
+
+.range-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  margin: 0;
+}

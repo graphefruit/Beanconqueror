@@ -32,11 +32,15 @@ export interface BrewListView {
 export interface BrewFilterState {
   readonly sort: string;
   readonly reversed: boolean;
-  /** The states ticked under "Filter": favourite, best brew, graph, archive. */
+  /** The states ticked under "Filter": favourite, best brew, graph. */
   readonly only: readonly string[];
   readonly picked: readonly string[];
-  /** The values chosen of each property, by its key (`BREW_FACETS`, rating). */
+  /** The values chosen of each property, by its key (`BREW_FACETS`). */
   readonly facets?: Readonly<Record<string, readonly string[]>>;
+  /** The part shown: the current brews ("open") or the archive. */
+  readonly segment?: string;
+  /** The rating range; 0 below takes the unrated brews along. */
+  readonly range?: { readonly lower: number; readonly upper: number };
 }
 
 /** The properties of the sheet, each a list of uuids of the stored filter. */
@@ -51,13 +55,11 @@ export const BREW_FACETS = [
 
 export type BrewFacet = (typeof BREW_FACETS)[number];
 
-/** The states under "Filter", in their order, with the field they set. */
-export const BREW_STATES = [
-  'favourite',
-  'best_brew',
-  'chart_data',
-  'archive',
-] as const;
+/**
+ * The states under "Filter", in their order, with the field they set; they
+ * narrow the current brews and the archive alike.
+ */
+export const BREW_STATES = ['favourite', 'best_brew', 'chart_data'] as const;
 
 /** The filter of a new installation: nothing left out. */
 export function defaultBrewFilter(maxRating: number): IBrewPageFilter {
@@ -266,7 +268,6 @@ export function toBrewFilterState(
     favourite: filter.favourite,
     best_brew: filter.best_brew,
     chart_data: filter.chart_data,
-    archive: show === 'archive',
   };
   const { rating } = filter;
   return {
@@ -276,14 +277,13 @@ export function toBrewFilterState(
       sort.sort_order !== forward(after),
     only: BREW_STATES.filter((state) => ticked[state]),
     picked: [],
-    facets: {
-      ...Object.fromEntries(
-        BREW_FACETS.map((facet) => [facet, [...(filter[facet] ?? [])]]),
-      ),
-      // A narrowing range is one value "lower:upper", kept as stored.
-      rating: ratingNarrows(rating, maxRating)
-        ? [`${rating.lower}:${rating.upper}`]
-        : [],
+    facets: Object.fromEntries(
+      BREW_FACETS.map((facet) => [facet, [...(filter[facet] ?? [])]]),
+    ),
+    segment: show === 'archive' ? 'archive' : 'open',
+    range: {
+      lower: Math.max(rating?.lower ?? 0, 0),
+      upper: rating?.upper ?? maxRating,
     },
   };
 }
@@ -317,10 +317,10 @@ export function fromBrewFilterState(
   for (const state_ of ['favourite', 'best_brew', 'chart_data'] as const) {
     filter[state_] = state.only.includes(state_);
   }
-  const [rating] = state.facets?.rating ?? [];
-  if (rating) {
-    const [lower, upper] = rating.split(':').map(Number);
-    filter.rating = { lower, upper };
+  if (state.range) {
+    // The ratings are 0 and up, so 0 below is the stored "whole scale" -1.
+    const { lower, upper } = state.range;
+    filter.rating = { lower: lower > 0 ? lower : -1, upper };
   }
   const after = state.sort as BREW_SORT_AFTER;
   const order = forward(after);
@@ -334,7 +334,7 @@ export function fromBrewFilterState(
           : BREW_SORT_ORDER.ASCENDING
         : order,
     },
-    show: state.only.includes('archive') ? 'archive' : 'active',
+    show: state.segment === 'archive' ? 'archive' : 'active',
   };
 }
 
