@@ -214,12 +214,6 @@ function documentLanguage(): string {
       text-align: center;
     }
 
-    .switch-off {
-      width: var(--bq-space-8);
-      color: var(--bq-text-secondary);
-      font-size: var(--bq-type-micro);
-    }
-
     .unit {
       margin-inline-end: var(--bq-space-1);
       font-size: var(--bq-type-micro);
