@@ -560,10 +560,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       --color-checked: var(--bq-text-primary);
     }
 
-    // A slider on its own row under its label, in ink.
+    // A slider on its own row under its label, in the accent of every
+    // slider of the app (app.scss).
     ion-range {
-      --bar-background-active: var(--bq-text-primary);
-      --knob-background: var(--bq-text-primary);
       width: 100%;
     }
 
@@ -579,8 +578,30 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // Ionic draws the label above a slider at 75 % and its value at 12, and
+    // insets a slider in a row by 18 against a cut-off knob, which moved its
+    // label off the start of the other rows. Label and value take the size of
+    // the other labels, the label starts where they do and wraps instead of
+    // ending in "…"; the knob at its smallest value ends there.
     ion-range::part(label) {
+      max-width: 100%;
+      transform: none;
       color: var(--bq-text-primary);
+      font-size: var(--bq-type-body);
+      line-height: var(--bq-leading-body);
+      white-space: normal;
+    }
+
+    ion-range > [slot] {
+      font-size: var(--bq-type-body);
+    }
+
+    ion-range.range-item-start-adjustment {
+      padding-inline-start: calc(var(--knob-size) / 2);
+
+      &::part(label) {
+        margin-inline-start: calc(var(--knob-size) / -2);
+      }
     }
 
     // A field ends in its underline, which keeps off the card edge like the
