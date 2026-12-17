@@ -323,9 +323,21 @@ export function roastRows(scope: Locator): Locator {
   return scope.locator('app-roast-rows ion-item.roast');
 }
 
+/**
+ * A dialog of the machines by its title. Ionic puts the content into the
+ * dialog through a slot, so it is found by its element: the dialog role sits
+ * in the shadow root and holds none of the content.
+ */
+export function machineDialog(page: Page, title: string): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('ion-modal').filter({
+    has: page.getByRole('heading', { level: 1, name: title, exact: true }),
+  });
+}
+
 /** The sheet that chooses the machine of a roast. */
 export function machinePickSheet(page: Page): Locator {
-  return page.getByRole('dialog', { name: 'Choose roasting machine' });
+  return machineDialog(page, 'Choose roasting machine');
 }
 
 /** Opens the menu of a card ("More actions for …") of the green bean page. */

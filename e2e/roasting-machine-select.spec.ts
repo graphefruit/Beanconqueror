@@ -12,6 +12,7 @@ import {
 } from './support/beans';
 import {
   createRoastingDataSet,
+  machineDialog,
   machinePickSheet,
   MACHINES,
   storedMachine,
@@ -112,7 +113,7 @@ test('"New roasting machine" adds one named as searched and chooses it for the r
     .fill('Hottop KN-8828B');
   await expect(sheet.getByText('No roasting machine matches')).toBeVisible();
   await sheet.getByRole('button', { name: 'New roasting machine' }).click();
-  const form = page.getByRole('dialog', { name: 'New roasting machine' });
+  const form = machineDialog(page, 'New roasting machine');
   await expect(form.getByRole('textbox', { name: /^Name/ })).toHaveValue(
     'Hottop KN-8828B',
   );
