@@ -726,22 +726,7 @@
     "TOAST_GREEN_BEAN_UNARCHIVED_SUCCESSFULLY": "Green bean unarchived",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Roasting machine added",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Roasting machine edited",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Roaster archived",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Delete roaster? All referenced roasted beans will be updated and will not be deleted",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Roaster deleted",
-    "EDIT_ROASTING_MACHINE": "Edit",
-    "DETAIL_ROASTING_MACHINE": "Roaster details",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Add a name",
-            "NOTES": "Add notes for this roaster"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Roasting Machines",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "You have not added a roaster",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "You have not archived a roaster",
-    "CHOOSE_ROASTING_MACHINES": "Choose roaster",
-    "CHOOSE_ROASTING_MACHINE": "Choose roaster",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favourite",
     "TOAST_BREW_FAVOURITE_ADDED": "Favourite added",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favourite removed",
@@ -3818,7 +3803,6 @@
         "ADD_SINGLE_FROZEN_BAG": "Add single frozen bag",
         "ADD_GREEN_BEAN": "Add green bean",
         "ADD_REFERENCE_GRAPH": "Add reference graph",
-        "ADD_ROASTING_MACHINE": "Add roasting machine",
         "ARCHIVED_BREW": "Archived brew",
         "BREW_OPTIONS": "Brew options",
         "CALCULATE_BEVERAGE_QUANTITY": "Calculate beverage quantity",

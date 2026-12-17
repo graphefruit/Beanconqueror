@@ -7,7 +7,17 @@ import {
   type BeanDataSet,
 } from './bean-data';
 import { BEAN_TEST_NOW, type StoredBean } from './beans';
-import { openFromProfile } from './profile';
+import {
+  cardAction,
+  cardFacts,
+  cardSubline,
+  listCard,
+  listCardButton,
+  listCards,
+  listNames,
+  openListCard,
+} from './list-cards';
+import { openFromProfile, profileHub, showProfileHub } from './profile';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
 import type { SyntheticBeanInformation } from './synthetic-data';
@@ -73,6 +83,7 @@ export interface StoredGreenBean {
 export interface RoastingTestSettings {
   show_roasting_section: boolean;
   show_archived_mills: boolean;
+  show_archived_roasting_machines?: boolean;
   show_archived_green_beans: boolean;
   green_bean_sort?: Record<
     'OPEN' | 'ARCHIVED',
@@ -256,13 +267,70 @@ export async function startWithGreenBeans(
   ).toBeVisible();
 }
 
-/** Like `startWithGreenBeans`, then shows the roasting machine page through its tab. */
+/**
+ * Starts the app as an installation that holds the roasting data set, with the browser clock at
+ * `BEAN_TEST_NOW`, and shows the roasting machines from the profile.
+ */
 export async function startWithRoastingMachines(
   page: Page,
   data: object = createRoastingDataSet(),
 ): Promise<void> {
-  await startWithGreenBeans(page, data);
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
   await openRoastingMachinePage(page);
+}
+
+/** The row of the profile that leads to the roasting machines. */
+export async function openRoastingMachinePage(page: Page): Promise<void> {
+  await showProfileHub(page);
+  await profileHub(page)
+    .getByRole('button', { name: /^Roasting machines/i })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Add roasting machine' }),
+  ).toBeVisible();
+}
+
+// Roasting machines ----------------------------------------------------------------------------
+
+/** The cards of the machine list, as every equipment list has them. */
+export const machineCards = listCards;
+export const machineCard = listCard;
+export const machineCardButton = listCardButton;
+export const machineNames = listNames;
+export const machineSubline = cardSubline;
+export const machineFacts = cardFacts;
+export const openMachineCard = openListCard;
+export const machineAction = cardAction;
+
+/** The last row of the list, "Archive · 1 roasting machine", there only while machines are archived. */
+export function machineArchiveRow(page: Page): Locator {
+  return page.getByRole('button', {
+    name: /^Archive, \d+ roasting machines?$/,
+  });
+}
+
+/** The page of a machine, not the list left open below it in the stack. */
+export function machineDetailPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-roasting-machine-detail-page');
+}
+
+/** The rows of a roast history: the green bean and the line below it as said. */
+export function roastRows(scope: Locator): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return scope.locator('app-roast-rows ion-item.roast');
+}
+
+/** The sheet that chooses the machine of a roast. */
+export function machinePickSheet(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Choose roasting machine' });
+}
+
+/** Opens the menu of a card ("More actions for …") of the green bean page. */
+export async function openCardMenu(card: Locator, name: string): Promise<void> {
+  await card.getByRole('button', { name: `More actions for ${name}` }).click();
 }
 
 /** The tabs at the bottom of the roasting section. */
@@ -273,60 +341,6 @@ export function sectionTab(
   return page.locator('app-roasting-section ion-tab-bar').getByRole('tab', {
     name,
   });
-}
-
-export async function openRoastingMachinePage(page: Page): Promise<void> {
-  await sectionTab(page, 'Roasting Machines').click();
-  await expect(
-    page.getByRole('button', { name: 'Add roasting machine' }),
-  ).toBeVisible();
-}
-
-// Roasting machines ----------------------------------------------------------------------------
-
-/** The cards of the machine page. A card has neither a role nor a name, so it is found by its element. */
-export function machineCards(page: Page): Locator {
-  return page
-    .locator('roasting-machine-information-card')
-    .filter({ visible: true });
-}
-
-export function machineCard(page: Page, name: string): Locator {
-  return machineCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
-  });
-}
-
-/** The names of the machine cards on screen, from top to bottom. */
-export async function machineNames(page: Page): Promise<string[]> {
-  return (await machineCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
-  );
-}
-
-/** One of the tabs "Current" and "Archive" above the machine list. */
-export function machineSegment(
-  page: Page,
-  name: 'Current' | 'Archive',
-): Locator {
-  return page
-    .locator('app-roasting-machine')
-    .getByRole('tab', { name, exact: true });
-}
-
-/** Opens the menu of a card ("More actions for …") of either page. */
-export async function openCardMenu(card: Locator, name: string): Promise<void> {
-  await card.getByRole('button', { name: `More actions for ${name}` }).click();
-}
-
-/** Opens the menu of a machine card and picks an entry. */
-export async function machineAction(
-  page: Page,
-  name: string,
-  action: string,
-): Promise<void> {
-  await openCardMenu(machineCard(page, name), name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /** The entries of the menu of a card, which is closed again. */

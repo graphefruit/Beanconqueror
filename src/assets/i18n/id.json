@@ -559,23 +559,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Green bean diarsipkan",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Mesin roasting ditambahkan",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Mesin roasting diubah",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Roaster diarsipkan",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Hapus roaster? Semua biji kopi yang direferensikan akan diperbarui dan tidak akan dihapus",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Roaster dihapus",
-    "EDIT_ROASTING_MACHINE": "Ubah",
-    "DETAIL_ROASTING_MACHINE": "Roaster detail",
     "DELETE_WATER_QUESTION": "Hapus air? Semua minuman yang direferensikan akan diperbarui dan tidak akan dihapus",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Tambahkan nama",
-            "NOTES": "Tambahkan catatan tentang roaster ini"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Mesin sangrai",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Anda belum menambahkan roaster",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Anda belum mengarsipkan roaster",
-    "CHOOSE_ROASTING_MACHINES": "Pilih roaster",
-    "CHOOSE_ROASTING_MACHINE": "Pilih roaster",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favorit",
     "TOAST_BREW_FAVOURITE_ADDED": "Favorit ditambahkan",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favorit dihapus",

@@ -559,23 +559,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Grønne bønner arkivert",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Kaffebrenner lagt til",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Kaffebrenner redigert",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Kaffebrenner arkivert",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Slette kaffebrenner? Alle refererte brente bønner vil bli oppdatert og vil ikke bli slettet",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Kaffebrenner slettet",
-    "EDIT_ROASTING_MACHINE": "Rediger",
-    "DETAIL_ROASTING_MACHINE": "Detaljer om kaffebrenner",
     "DELETE_WATER_QUESTION": "Slette vanntype? Alle refererte brygg vil bli oppdatert og vil ikke bli slettet",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Legg til et navn",
-            "NOTES": "Legg til merknad for denne kaffebrenneren"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Kaffebrennere",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Du har ikke lagt til en kaffebrenner",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Du har ikke arkivert en kaffebrenner",
-    "CHOOSE_ROASTING_MACHINES": "Velg kaffebrenner",
-    "CHOOSE_ROASTING_MACHINE": "Velg kaffebrenner",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favoritt",
     "TOAST_BREW_FAVOURITE_ADDED": "Favoritt lagt til",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favoritt fjernet",

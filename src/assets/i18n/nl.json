@@ -559,23 +559,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Groene bonen gearchiveerd",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Roostermachine toegevoegd",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Brandmachine bewerkt",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Brander gearchiveerd",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Brander verwijderen? Alle gebrande bonen waarnaar verwezen wordt, worden bijgewerkt en niet verwijderd.",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Brander verwijderd",
-    "EDIT_ROASTING_MACHINE": "Bewerk",
-    "DETAIL_ROASTING_MACHINE": "Details van de brander",
     "DELETE_WATER_QUESTION": "Water verwijderen? Alle gerefereerde brouwsels worden bijgewerkt en niet verwijderd",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Voeg een naam toe",
-            "NOTES": "Opmerkingen toevoegen voor deze brander"
-        }
-    },
     "NAV_ROASTING_MACHINE": "koffierooster machines",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "U hebt geen koffiebrander toegevoegd",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "je hebt geen koffiebrander gearchiveerd",
-    "CHOOSE_ROASTING_MACHINES": "koffiebrander",
-    "CHOOSE_ROASTING_MACHINE": "koffiebrander",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favoriet",
     "TOAST_BREW_FAVOURITE_ADDED": "Favoriet toegevoegd",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favoriet verwijderd",

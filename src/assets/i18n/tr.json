@@ -559,23 +559,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Yeşil çekirdek arşivlendi",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Kavurma makinesi eklendi",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Kavurma makinesi düzenlendi",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Kavurma arşivlendi",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Kavurma makinesi silinsin mi? Referans verilen tüm kavrulmuş çekirdekler güncellenecek ve silinmeyecek",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Kavurma silindi",
-    "EDIT_ROASTING_MACHINE": "Düzenle",
-    "DETAIL_ROASTING_MACHINE": "Kavurma detayları",
     "DELETE_WATER_QUESTION": "Suyu sil? Referans alınan tüm demlemeler güncellenecek ve silinmeyecek",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "İsim ekle",
-            "NOTES": "Bu kavurma makinesi için not ekle"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Kavurma makinesi",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Hiç kavurma makinesi eklemediniz",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Herhangi bir kavurma makinesini arşivlemediniz",
-    "CHOOSE_ROASTING_MACHINES": "Kavurma makinelerini seçin",
-    "CHOOSE_ROASTING_MACHINE": "Kavurma makinesini seçin",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favori",
     "TOAST_BREW_FAVOURITE_ADDED": "Favori eklendi",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favori silindi",

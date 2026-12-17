@@ -559,23 +559,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Πράσινοι κόκκοι αρχειοθετήθηκαν",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Προστέθηκε καβουρδιστήρι",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Το καβουρδιστήρι επεξεργάστηκε",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Το καβουρδιστήρι αρχειοθετήθηκε",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Διαγραφή καβουρδιστηρίου; Όλοι οι αναφερόμενοι καβουρδισμένοι κόκκοι θα ενημερωθούν και δεν θα διαγραφούν",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Το καβουρδιστήρι διαγράφηκε",
-    "EDIT_ROASTING_MACHINE": "Επεξεργασία",
-    "DETAIL_ROASTING_MACHINE": "Λεπτομέρειες καβουρδιστηρίου",
     "DELETE_WATER_QUESTION": "Διαγραφή νερού; Όλες οι αναφερόμενες παρασκευές θα ενημερωθούν και δεν θα διαγραφούν",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Προσθέστε ένα όνομα",
-            "NOTES": "Προσθέστε σημειώσεις για αυτό το καβουρδιστήρι"
-        }
-    },
     "NAV_ROASTING_MACHINE": "καβουρδιστήρια",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Δεν έχετε προσθέσει ένα καβουρδιστήρι",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Δεν έχετε αρχειοθετήσει ένα καβουρδιστήρι",
-    "CHOOSE_ROASTING_MACHINES": "Επιλέξτε καβουρδιστήρι",
-    "CHOOSE_ROASTING_MACHINE": "Επιλέξτε καβουρδιστήρι",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Αγαπημένο",
     "TOAST_BREW_FAVOURITE_ADDED": "Προστέθηκε στα αγαπημένα",
     "TOAST_BREW_FAVOURITE_REMOVED": "Το αγαπημένο αφαιρέθηκε",

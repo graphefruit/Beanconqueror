@@ -101,7 +101,7 @@ const SCREENS: {
     part: 'roasting, the helpers and the barista mode',
     routes: [
       '/roasting-section/dashboard',
-      '/roasting-section/roasting-machine',
+      '/home/profile/roasting-machines',
       '/helper',
       '/helper/brew-ratio',
       '/helper/water-hardness',
@@ -114,8 +114,8 @@ const SCREENS: {
       await show(page, '/roasting-section/dashboard');
       await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
       await addNamed(page, t, 'Kenya AA');
-      await show(page, '/roasting-section/roasting-machine');
-      await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
+      await show(page, '/home/profile/roasting-machines');
+      await addBy(page, t('ROASTING_MACHINE_ADD'));
       await addNamed(page, t, 'Kaffeeröster 1');
     },
   },
@@ -129,7 +129,6 @@ const LIST_CARDS: Record<string, string> = {
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
   '/roasting-section/dashboard': 'green-bean-information',
-  '/roasting-section/roasting-machine': 'roasting-machine-information-card',
 };
 
 async function start(page: Page, language: Language): Promise<void> {

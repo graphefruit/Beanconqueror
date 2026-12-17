@@ -559,23 +559,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Zelené zrno archivované",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Pražička pridaná",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Pražička upravená",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Pražička archivovaná",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Zmazať túto pražičku? Všetky pražené zrná spojené s ňou budú aktualizované, ale nie vymazané",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Pražička vymazaná",
-    "EDIT_ROASTING_MACHINE": "Upraviť",
-    "DETAIL_ROASTING_MACHINE": "Podrobnosti pražičky",
     "DELETE_WATER_QUESTION": "Zmazať túto vodu? Všetky prípravy spojené s ňou budú aktualizované, ale nie vymazané",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Pridať meno",
-            "NOTES": "Pridajte poznámky k tejto pražičke"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Pražičky",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Nepridali ste pražičku",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Nearchivovali ste pražičku",
-    "CHOOSE_ROASTING_MACHINES": "Vyberte pražičku",
-    "CHOOSE_ROASTING_MACHINE": "Vyberte pražičku",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Obľúbené",
     "TOAST_BREW_FAVOURITE_ADDED": "Pridané medzi obľúbené",
     "TOAST_BREW_FAVOURITE_REMOVED": "Odstránené z obľúbených",
