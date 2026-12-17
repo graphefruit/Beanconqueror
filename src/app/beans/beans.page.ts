@@ -50,6 +50,7 @@ import {
   FilterSheetModel,
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
+import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
@@ -91,9 +92,11 @@ import {
   beanListRows,
   BeanRow,
   beansByName,
-  BeanState,
+  BeanSegment,
+  offeredStates,
   roasterCounts,
   segmentOf,
+  START_STATES,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
 import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
@@ -145,18 +148,26 @@ const ROASTING_TYPES = [
   'OMNI',
 ] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
 
+/** The name of each state, in the sheet, on its chip and over its cards. */
+const STATE_NAMES: Readonly<Record<BeanSegment, string>> = {
+  open: 'PAGE_BEANS_LIST_OBTAINABLE',
+  frozen: 'FROZEN_BEANS',
+  archive: 'ARCHIVED',
+};
+
 /** The values of the sheet: states, and the picks prefixed by their group. */
 const TYPE = 'type:';
 const ROASTER = 'roaster:';
 
 /**
- * The beans (V5 T1–T3): a head with title, search and "Sort and filter",
- * a chip for each filter value, the cards of the beans in stock. Frozen,
- * archived and favourite beans show by the boxes under "Filter" in the
- * sheet (V5-11 b); a search finds over all states, each card naming its
- * state. One card is open at a time; "…" and a long press open the sheet
- * "More actions". The sort and the filters are stored as those of the
- * beans in stock were, the states are not.
+ * The beans: a head with title, search and "Sort and filter",
+ * a chip for each filter value, the cards of the beans in stock. The boxes
+ * under "Show" in the sheet add frozen and archived beans or take the
+ * stock away, "Only favourites" narrows them; a search finds over all
+ * states. With several states the cards go by state under a head each.
+ * One card is open at a time; "…" and a long press open the sheet "More
+ * actions". The sort and the filters are stored as those of the beans in
+ * stock were, the states are not.
  */
 @Component({
   selector: 'beans',
@@ -173,6 +184,7 @@ const ROASTER = 'roaster:';
     HeaderComponent,
     HeaderButtonComponent,
     ListHeadComponent,
+    GroupHeadComponent,
     ActiveChipsComponent,
     EmptyStateComponent,
     AddButtonComponent,
@@ -222,8 +234,11 @@ export class BeansPage {
   );
 
   public readonly query = signal('');
-  /** The states ticked under "Filter"; none shows the beans in stock. */
-  private readonly states = signal<readonly BeanState[]>([]);
+  /** The states ticked under "Show", of those the settings offer. */
+  private readonly chosenStates = signal<readonly BeanSegment[]>(START_STATES);
+  private readonly states = computed(() =>
+    offeredStates(this.chosenStates(), this.offeredStates()),
+  );
   /** The key of the open card. */
   public readonly open = signal<string | null>(null);
   /** The uuid of the bean whose sheet is open. */
@@ -274,6 +289,16 @@ export class BeansPage {
     });
   });
 
+  /** The beans in stock, and frozen and archived ones where the settings show them. */
+  private readonly offeredStates = computed((): BeanSegment[] => {
+    const settings = this.settings();
+    return [
+      'open',
+      ...(settings.freeze_coffee_beans === true ? ['frozen' as const] : []),
+      ...(settings.show_archived_beans === true ? ['archive' as const] : []),
+    ];
+  });
+
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
   );
@@ -313,7 +338,7 @@ export class BeansPage {
         case 'favourite':
           return this.t('LIST_CHIP_FAVOURITES');
         case 'state':
-          return this.t(value === 'frozen' ? 'FROZEN_BEANS' : 'TAB_ARCHIVE');
+          return this.t(STATE_NAMES[value as BeanSegment]);
         case 'type':
           return this.t(`BEAN_ROASTING_TYPE_${value}`);
         case 'roaster':
@@ -338,6 +363,20 @@ export class BeansPage {
       key: chip.key,
       label: words(chip.kind, chip.value),
     }));
+  });
+  /** The head over the cards of each state: "Frozen · 3", said "Frozen, 3 beans". */
+  public readonly stateHeads = computed(() => {
+    const counts = this.rows().counts;
+    const head = (state: BeanSegment) => {
+      const label = this.t(STATE_NAMES[state]);
+      const count = countKey('BEAN_LIST_COUNT', counts[state], this.language());
+      return { label, say: `${label}, ${this.t(count.key, count.params)}` };
+    };
+    return {
+      open: head('open'),
+      frozen: head('frozen'),
+      archive: head('archive'),
+    };
   });
   /** "Sort and filter, sorted by bean name, ascending, 2 filters set". */
   public readonly filterSay = computed(() => {
@@ -466,7 +505,7 @@ export class BeansPage {
     if (!(await this.store(filter, sort))) {
       return;
     }
-    this.states.set(states);
+    this.chosenStates.set(states);
     this.open.set(null);
     this.list()?.scrollToTop();
   }
@@ -484,7 +523,7 @@ export class BeansPage {
     if (!(await this.store(this.none(), this.sort()))) {
       return;
     }
-    this.states.set([]);
+    this.chosenStates.set(START_STATES);
     this.query.set('');
     this.focusAfterRender('app-list-head .filter');
     void this.toast
@@ -493,7 +532,7 @@ export class BeansPage {
       })
       .then(async (undone) => {
         if (undone && (await this.store(before.filter, this.sort()))) {
-          this.states.set(before.states);
+          this.chosenStates.set(before.states);
           this.query.set(before.query);
           this.toast.announceUndone();
         }
@@ -511,7 +550,7 @@ export class BeansPage {
     if (!(await this.store(next.filter, this.sort()))) {
       return;
     }
-    this.states.set(next.states);
+    this.chosenStates.set(next.states);
     this.open.set(null);
     if (this.chips().length === 0) {
       this.focusAfterRender('app-list-head .filter');
@@ -595,7 +634,7 @@ export class BeansPage {
   private listOf(
     filter: IBeanPageFilter,
     sort: IBeanPageSort,
-    states: readonly BeanState[],
+    states: readonly BeanSegment[],
   ) {
     const byUuid = this.beanStore.byUuid();
     const query = this.query();
@@ -636,7 +675,8 @@ export class BeansPage {
           ? BEAN_SORT_AFTER.NAME
           : sort.sort_after,
       reversed: sort.sort_order === BEAN_SORT_ORDER.DESCENDING,
-      only: [...(filter.favourite ? ['favourite'] : []), ...this.states()],
+      only: filter.favourite ? ['favourite'] : [],
+      show: this.states(),
       picked: [
         ...(filter.bean_roasting_type ?? []).map((type) => TYPE + type),
         ...(filter.bean_roaster ?? []).map((roaster) => ROASTER + roaster),
@@ -648,7 +688,7 @@ export class BeansPage {
   private fromFilterState(state: FilterState): {
     filter: IBeanPageFilter;
     sort: IBeanPageSort;
-    states: BeanState[];
+    states: BeanSegment[];
   } {
     const picked = (prefix: string) =>
       state.picked
@@ -675,16 +715,17 @@ export class BeansPage {
                 ? BEAN_SORT_ORDER.DESCENDING
                 : BEAN_SORT_ORDER.ASCENDING,
             },
-      states: (['frozen', 'archive'] as const).filter((one) =>
-        state.only.includes(one),
+      states: offeredStates(
+        (state.show ?? []) as BeanSegment[],
+        this.offeredStates(),
       ),
     };
   }
 
   private filterModel(): FilterSheetModel {
-    const settings = this.settings();
-    const all = this.listOf(this.none(), this.sort(), []).counts;
+    const all = this.listOf(this.none(), this.sort(), START_STATES).counts;
     const favourites = this.entries().filter((bean) => bean.favourite).length;
+    const offered = this.offeredStates();
     return {
       sorts: this.sortChoices().map((choice) => ({
         value: choice.after,
@@ -697,25 +738,20 @@ export class BeansPage {
           label: this.t('BEAN_LIST_ONLY_FAVOURITES'),
           count: favourites,
         },
-        ...(settings.freeze_coffee_beans === true
-          ? [
-              {
-                value: 'frozen',
-                label: this.t('FROZEN_BEANS'),
-                count: all.frozen,
-              },
-            ]
-          : []),
-        ...(settings.show_archived_beans === true
-          ? [
-              {
-                value: 'archive',
-                label: this.t('TAB_ARCHIVE'),
-                count: all.archive,
-              },
-            ]
-          : []),
       ],
+      // With the stock alone there is nothing to choose.
+      ...(offered.length > 1
+        ? {
+            show: {
+              options: offered.map((state) => ({
+                value: state,
+                label: this.t(STATE_NAMES[state]),
+                count: all[state],
+              })),
+              start: START_STATES,
+            },
+          }
+        : {}),
       groups: this.filterGroups(),
       ...this.filterCounts(),
     };
