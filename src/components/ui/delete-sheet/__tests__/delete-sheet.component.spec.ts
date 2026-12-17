@@ -95,6 +95,24 @@ describe('DeleteSheetComponent', () => {
     );
   });
 
+  it('shows a text translated beforehand instead of its plural text', async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 3);
+    fixture.componentRef.setInput('deletePlural', 'TOOL_DELETE');
+    fixture.componentRef.setInput(
+      'text',
+      '9 Röstbohnen (aus 7 Röstungen) und 28 Brühungen werden mit gelöscht.',
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('p').textContent).toBe(
+      '9 Röstbohnen (aus 7 Röstungen) und 28 Brühungen werden mit gelöscht.',
+    );
+  });
+
   it('offers "Cancel" as its last answer only where asked, which closes without one', async () => {
     TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const fixture = TestBed.createComponent(DeleteSheetComponent);

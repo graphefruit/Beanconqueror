@@ -171,7 +171,6 @@
     "SURE_QUESTION": "本当によろしいですか？",
     "DELETE_BREW_QUESTION": "この抽出を削除しますか？",
     "DELETE_BEAN_QUESTION": "豆を削除しますか？関連する抽出もすべて削除されます！",
-    "DELETE_GREEN_BEAN_QUESTION": "生豆を削除しますか？関連する焙煎豆および抽出もすべて削除されます！",
     "DELETE_MILL_QUESTION": "グラインダーを削除しますか？関連する抽出もすべて削除されます！",
     "DELETE_PREPARATION_METHOD_QUESTION": "抽出方法を削除しますか？関連する抽出もすべて削除されます！",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "ファイルシステムが見つからないため、アプリを正しく起動できませんでした",

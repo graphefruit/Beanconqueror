@@ -153,6 +153,23 @@ export const routes: Routes = [
     path: 'profile/mills/:uuid',
     loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
   },
+  {
+    path: 'profile/green-beans',
+    loadComponent: () => import('../green-beans/green-beans.page'),
+  },
+  {
+    path: 'profile/green-beans/:uuid',
+    loadComponent: () => import('../green-beans/green-bean-detail.page'),
+  },
+  {
+    path: 'profile/green-beans/:uuid/roasts',
+    loadComponent: () => import('../green-beans/green-bean-roasts.page'),
+  },
+  {
+    path: 'profile/roasting-machines',
+    loadComponent: () =>
+      import('../roasting-section/roasting-machine/roasting-machine.page'),
+  },
   // The profiles of a Sanremo YOU; the machine page of the method leads here.
   {
     path: 'profile/preparations/:uuid/sanremo/profiles',

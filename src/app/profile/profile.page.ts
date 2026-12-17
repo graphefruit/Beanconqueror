@@ -52,6 +52,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIHelper } from '../../services/uiHelper';
 import { AppClock } from '../../stores/core/app-clock';
 import { DeviceState } from '../../stores/devices/device-state';
+import { GreenBeanStore } from '../../stores/green-beans/green-bean.store';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import {
@@ -69,9 +70,9 @@ import {
   infoState,
   insightEntries,
   privacyState,
-  roastingEntries,
   StateLine,
 } from '../../stores/profile-hub-rules';
+import { RoastingMachineStore } from '../../stores/roasting-machines/roasting-machine.store';
 import { BackupCommands } from '../../stores/settings/backup-commands';
 import { devicesOverview } from '../../stores/settings/device-rules';
 import {
@@ -197,6 +198,9 @@ export class ProfilePage {
   private readonly preparationEntries = inject(PreparationStore).entries;
   private readonly millEntries = inject(MillStore).entries;
   private readonly waterEntries = inject(WaterStore).entries;
+  private readonly greenBeanEntries = inject(GreenBeanStore).entries;
+  private readonly roastingMachineEntries =
+    inject(RoastingMachineStore).entries;
   private readonly vesselEntries = inject(VesselStore).entries;
   private readonly deviceState = inject(DeviceState);
   private readonly speechAvailable = inject(TextToSpeechService).available;
@@ -262,7 +266,24 @@ export class ProfilePage {
   public readonly vessels = computed(() =>
     countLine('VESSEL.PROFILE', this.vesselEntries(), this.settings().language),
   );
-  public readonly roasting = computed(() => roastingEntries(this.settings()));
+  /** Green coffee and roasting machines, while roasting is switched on. */
+  public readonly roastingVisible = computed(
+    () => this.settings().show_roasting_section,
+  );
+  public readonly greenBeans = computed(() =>
+    countLine(
+      'PROFILE_GREEN_BEANS',
+      this.greenBeanEntries(),
+      this.settings().language,
+    ),
+  );
+  public readonly roastingMachines = computed(() =>
+    countLine(
+      'PROFILE_ROASTING_MACHINES',
+      this.roastingMachineEntries(),
+      this.settings().language,
+    ),
+  );
   /** Listed while an active Sanremo YOU preparation method exists. */
   public readonly baristaMode = computed(() =>
     baristaModeEntry(this.preparationEntries()),

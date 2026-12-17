@@ -19,7 +19,6 @@ import {
   insightEntries,
   isSettingsGroup,
   privacyState,
-  roastingEntries,
   sectionSwitch,
 } from '../profile-hub-rules';
 import {
@@ -103,14 +102,9 @@ describe('profile hub rules', () => {
     );
   });
 
-  it('lists roasting and reference graphs only while switched on', () => {
+  it('lists the reference graphs only while switched on', () => {
     const links = (entries: readonly { link: string }[]) =>
       entries.map((entry) => entry.link);
-    expect(roastingEntries({ show_roasting_section: false })).toEqual([]);
-    expect(links(roastingEntries({ show_roasting_section: true }))).toEqual([
-      '/roasting-section/dashboard',
-      '/roasting-section/roasting-machine',
-    ]);
     expect(links(insightEntries({ show_graph_section: false }))).toEqual([
       '/home/profile/statistic',
       '/helper',

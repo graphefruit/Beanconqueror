@@ -38,11 +38,6 @@ export const routes: Routes = withAppReadyResolver([
     children: HomeRoutes,
   },
   {
-    path: 'roasting-section',
-    loadComponent: () => import('./roasting-section/roasting-section.page'),
-    loadChildren: () => import('./roasting-section/roasting-section.routes'),
-  },
-  {
     path: 'helper',
     loadChildren: () => import('./helper/helper.routes'),
   },
@@ -64,4 +59,7 @@ export const routes: Routes = withAppReadyResolver([
   movedToProfile('water-section/water', 'water'),
   movedToProfile('graph-section', 'graph'),
   movedToProfile('graph-section/graph', 'graph'),
+  movedToProfile('roasting-section', 'green-beans'),
+  movedToProfile('roasting-section/dashboard', 'green-beans'),
+  movedToProfile('roasting-section/roasting-machine', 'roasting-machines'),
 ]);
