@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import {
   AlertController,
@@ -10,6 +11,10 @@ import {
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import {
+  FlavorListComponent,
+  ListedFlavor,
+} from '../../../components/ui/flavor-list/flavor-list.component';
 import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -68,6 +73,14 @@ describe('CuppingPageComponent', () => {
 
   function fieldOf(index: number): HTMLInputElement {
     return steppers()[index].querySelector('input');
+  }
+
+  /** The aromas the page hands its list, which cuts them to its height. */
+  function aromaNames(): string[] {
+    return fixture.debugElement
+      .query(By.directive(FlavorListComponent))
+      .componentInstance.items()
+      .map((item: ListedFlavor) => item.label);
   }
 
   async function settle(): Promise<void> {
@@ -171,9 +184,7 @@ describe('CuppingPageComponent', () => {
     // The correction is never "not set".
     expect(fieldOf(10).value).toBe('0,0');
     expect(element().textContent).toContain('Kiambu · V60');
-    expect(element().querySelector('app-flavor-list').textContent).toContain(
-      'Limette',
-    );
+    expect(aromaNames()).toContain('Limette');
   });
 
   it('takes 5 for a feature not set and steps the score', async () => {
@@ -285,9 +296,7 @@ describe('CuppingPageComponent', () => {
     ) => void;
     change({ predefined_flavors: {}, custom_flavors: ['Honig'] });
     await settle();
-    expect(element().querySelector('app-flavor-list').textContent).toContain(
-      'Honig',
-    );
+    expect(aromaNames()).toContain('Honig');
   });
 
   it('opens the diagram of the current values', async () => {

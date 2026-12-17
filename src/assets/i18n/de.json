@@ -641,7 +641,9 @@
         "SCORE_SHOWN": "{{score}} von 110",
         "SCORE_PART": "{{score}} von 110 · {{count}} von 10 Merkmalen",
         "YOUR_CUPPING": "Deine Verkostung",
-        "YOUR_AROMAS": "Deine Aromen"
+        "YOUR_AROMAS": "Deine Aromen",
+        "MORE_AROMAS": "und {{count}} weitere",
+        "ALL_AROMAS": "Alle {{count}} Aromen"
     },
     "CUPPING_BREW": "Verkostung",
     "TAB_ARCHIVE": "Archiv",

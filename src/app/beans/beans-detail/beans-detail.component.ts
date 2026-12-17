@@ -93,7 +93,12 @@ import {
 } from '../../../stores/core/value-text';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { cuppingScoreText, flavorCells } from '../../cupping/cupping-texts';
+import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
+import {
+  cuppingScoreText,
+  flavorCells,
+  shownFlavors,
+} from '../../cupping/cupping-texts';
 import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
 import { beanRestLine } from '../bean-card/bean-card-texts';
 import { BeanRestComponent } from '../bean-card/bean-rest.component';
@@ -676,6 +681,13 @@ export class BeansDetailComponent {
       this.openURL();
     } else if (key === 'cupping') {
       void this.showCupping();
+    } else if (key === 'flavors:all') {
+      void CuppingAromasSheetComponent.open(
+        this.modalController,
+        this.tabletLayout.tablet(),
+        this.t('CUPPING.YOUR_AROMAS'),
+        shownFlavors(this.shown().cupped_flavor, this.translate),
+      );
     }
   }
 

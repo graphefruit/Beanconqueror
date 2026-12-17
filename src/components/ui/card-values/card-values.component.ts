@@ -63,8 +63,12 @@ export interface CardValue {
   readonly hiddenIn?: readonly CardForm[];
   /** A note: at most two lines, then "…". */
   readonly clamp?: boolean;
-  /** Aromas: shown as a list with the colours of the wheel. */
+  /**
+   * Aromas: a list with the colours of the wheel, cut after four lines;
+   * with `flavorsAll` a button below reads all (`opened` with "key:all").
+   */
   readonly flavors?: readonly ListedFlavor[];
+  readonly flavorsAll?: boolean;
   /**
    * The value is a button with "›" that opens what it names (the bean, the
    * grinder, a chart); `opened` reports its key.
@@ -156,7 +160,7 @@ const NONE: ReadonlySet<string> = new Set();
       }
     </ng-template>
     <!-- prettier-ignore -->
-    <ng-template #piece let-part>@if (part.flavors; as flavors) {<app-flavor-list [items]="flavors" />} @else if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
+    <ng-template #piece let-part>@if (part.flavors; as flavors) {<app-flavor-list [items]="flavors" [lines]="4" [all]="!!part.flavorsAll" (allOpened)="opened.emit(part.key + ':all')" />} @else if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
   `,
 })
 export class CardValuesComponent {

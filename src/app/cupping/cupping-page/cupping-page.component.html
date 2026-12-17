@@ -15,7 +15,7 @@
       <h2 class="bq-section-title" id="cupping-aromas">{{ 'CUPPING_BREW_TAB_AROMA' | translate }}</h2>
       <div class="bq-card">
         @if (flavors().length) {
-          <app-flavor-list class="list" [items]="flavors()" />
+          <app-flavor-list class="list" [items]="flavors()" [lines]="4" />
         }
         <button type="button" class="link" aria-haspopup="dialog" (click)="openFlavors()"
                 [attr.aria-label]="flavors().length ? ('CUPPING.ADD_AROMAS_CHOSEN' | translate: { count: flavors().length }) : ('ADD_AROMA_FLAVOR' | translate)">

@@ -26,7 +26,7 @@ test('cupping page of a brew', async ({ page }) => {
   await openBrewCupping(page);
   await shot(page, 'brew-page');
   await cuppingPage(page)
-    .getByRole('button', { name: 'Add aromas/flavors' })
+    .getByRole('button', { name: /^Add aromas/ })
     .click();
   await expect(flavorSheet(page)).toBeVisible();
   await shot(page, 'aroma-sheet');

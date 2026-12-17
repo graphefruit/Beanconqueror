@@ -118,7 +118,12 @@ import { preparationPicture } from '../../../stores/preparations/preparation-rul
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { vesselText } from '../../../stores/vessels/vessel-rules';
-import { cuppingScoreText, flavorCells } from '../../cupping/cupping-texts';
+import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
+import {
+  cuppingScoreText,
+  flavorCells,
+  shownFlavors,
+} from '../../cupping/cupping-texts';
 import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupping-view-sheet.component';
 import { VesselWording } from '../../vessel/vessel-wording';
 import {
@@ -820,6 +825,13 @@ export class BrewDetailComponent {
         return this.showExtractionChart();
       case 'cupping':
         return this.showCupping();
+      case 'flavors:all':
+        return CuppingAromasSheetComponent.open(
+          this.modalController,
+          this.tabletLayout.tablet(),
+          this.t('BREW_DETAIL_FLAVORS'),
+          shownFlavors(this.data().cupped_flavor, this.translate),
+        );
       case 'pressure_profile':
         this.uiHelper.openExternalWebpage(this.data().pressure_profile);
         return;

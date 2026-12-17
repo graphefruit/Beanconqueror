@@ -72,6 +72,7 @@ export function flavorCells(
           label,
           shown: flavors.map((each) => each.label).join(' · '),
           flavors,
+          flavorsAll: true,
           wide: true,
         },
       ]
