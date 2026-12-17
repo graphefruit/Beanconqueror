@@ -69,7 +69,7 @@ interface Fact {
 const SEGMENTS = [1, 2, 3, 4] as const;
 
 /**
- * The card of a bean (V5 T1, Jan/Lars 11.12.): its photo, if it has one,
+ * The card of a bean: its photo, if it has one,
  * the name, roaster or "Self-roasted" and country below it, decaffeinated and
  * thawed in a line of their own, the bar of what is left of the bag (only
  * the bar; the words are said and shown in the detail), then rating with
