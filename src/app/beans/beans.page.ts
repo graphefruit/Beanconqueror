@@ -24,7 +24,7 @@ import { addIcons } from 'ionicons';
 import { scanOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { countBy, omit } from 'lodash';
+import { omit } from 'lodash';
 import moment from 'moment';
 
 import { errorSummary } from '../../classes/log/logSummary';
@@ -87,10 +87,12 @@ import {
   beanFilterCount,
   BeanFilterKind,
   beanFilterValues,
+  BeanListResult,
   beanListRows,
   BeanRow,
   beansByName,
   BeanState,
+  roasterCounts,
   segmentOf,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
@@ -715,18 +717,63 @@ export class BeansPage {
           : []),
       ],
       groups: this.filterGroups(),
-      result: (chosen) => {
+      ...this.filterCounts(),
+    };
+  }
+
+  /**
+   * What the sheet counts for the state chosen: the beans it would show,
+   * those of each roaster, and the archived matches when none shows.
+   */
+  private filterCounts(): Pick<FilterSheetModel, 'result' | 'counts' | 'note'> {
+    // The result and the note below it ask for the same state in turn.
+    let last:
+      { chosen: FilterState; list: BeanListResult<BeanEntry> } | undefined;
+    const listFor = (chosen: FilterState) => {
+      if (last?.chosen !== chosen) {
         const { filter, sort, states } = this.fromFilterState(chosen);
-        const { shown } = this.listOf(filter, sort, states);
-        const text = countKey('BEAN_LIST_COUNT', shown, this.language());
+        last = { chosen, list: this.listOf(filter, sort, states) };
+      }
+      return last.list;
+    };
+    return {
+      result: (chosen) => {
+        const text = countKey(
+          'BEAN_LIST_COUNT',
+          listFor(chosen).shown,
+          this.language(),
+        );
+        return this.t(text.key, text.params);
+      },
+      counts: (chosen) => {
+        const { states } = this.fromFilterState(chosen);
+        const counts = roasterCounts(this.entries(), {
+          query: this.query(),
+          states,
+        });
+        return new Map(
+          [...counts].map(([roaster, count]) => [ROASTER + roaster, count]),
+        );
+      },
+      // Nothing to show, but the archive holds matches: said so, as the list
+      // does once the sheet is closed.
+      note: (chosen) => {
+        const { shown, archived } = listFor(chosen);
+        if (shown > 0 || archived === 0) {
+          return '';
+        }
+        const text = countKey(
+          'BEAN_LIST_ARCHIVE_MATCHES',
+          archived,
+          this.language(),
+        );
         return this.t(text.key, text.params);
       },
     };
   }
 
-  /** The properties to pick: roasting types, and the roasters with their beans. */
+  /** The properties to pick: roasting types, and the roasters (counted by `counts`). */
   private filterGroups(): FilterSheetModel['groups'] {
-    const perRoaster = countBy(this.entries(), (bean) => bean.roaster);
     return [
       {
         title: this.t('BEAN_DATA_ROASTING_TYPE'),
@@ -740,7 +787,6 @@ export class BeansPage {
         options: filterRoasters(this.entries()).map((roaster) => ({
           value: ROASTER + roaster,
           label: roaster,
-          count: perRoaster[roaster],
         })),
       },
     ].filter((group) => group.options.length > 0);

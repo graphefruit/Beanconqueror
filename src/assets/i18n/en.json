@@ -2602,7 +2602,7 @@
     "LIST_FILTER_SHOW_BUTTON": "Show",
     "LIST_FILTER_ALL_VALUES": "all {{count}}",
     "LIST_FILTER_BACK": "Back to Sort and filter",
-    "LIST_FILTER_NONE": "None",
+    "LIST_FILTER_CLEAR_SELECTION": "Clear selection",
     "LIST_FILTER_SEARCH_VALUES": "Search values",
     "LIST_FILTER_SEARCH_NONE": "No value matches “{{query}}”.",
     "LIST_SORT_OWN": "Custom sort",

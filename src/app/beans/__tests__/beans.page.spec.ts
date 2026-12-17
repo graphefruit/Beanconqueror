@@ -322,20 +322,43 @@ describe('BeansPage', () => {
     expect(keys()).toEqual(['Espresso Roast']);
   });
 
-  it('counts the beans of each roaster, old beans without one left out', async () => {
+  it('counts the beans of each roaster in the states the result counts, old beans without one left out', async () => {
     entries.set([...BEANS, storedBean('No Roaster', { roaster: '' })]);
     const opened = sheet(() => undefined);
 
     await page().openFilter();
 
-    expect(opened().model.groups[1].options).toEqual([
-      {
-        value: 'roaster:Coffee Collective',
-        label: 'Coffee Collective',
-        count: 1,
-      },
-      { value: 'roaster:The Barn', label: 'The Barn', count: 2 },
+    const { model, state } = opened();
+    expect(model.groups[1].options).toEqual([
+      { value: 'roaster:Coffee Collective', label: 'Coffee Collective' },
+      { value: 'roaster:The Barn', label: 'The Barn' },
     ]);
+    const counts = (only: string[]) =>
+      Object.fromEntries(model.counts?.({ ...state, only }) ?? []);
+    expect(counts([])).toEqual(
+      jasmine.objectContaining({
+        'roaster:Coffee Collective': 1,
+        'roaster:The Barn': 1,
+      }),
+    );
+    expect(counts(['archive'])).toEqual({ 'roaster:The Barn': 1 });
+  });
+
+  it('says below the result that the beans picked are in the archive', async () => {
+    entries.set([
+      ...BEANS,
+      storedBean('Epsilon Archive', { finished: true, roaster: 'Bonanza' }),
+    ]);
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    const { model, state } = opened();
+    const picked = { ...state, picked: ['roaster:Bonanza'] };
+    expect(model.result(picked)).toBe('BEAN_LIST_COUNT_OTHER');
+    expect(model.note?.(picked)).toBe('BEAN_LIST_ARCHIVE_MATCHES_ONE');
+    expect(model.note?.({ ...picked, only: ['archive'] })).toBe('');
+    expect(model.note?.({ ...state, picked: ['roaster:The Barn'] })).toBe('');
   });
 
   it('keeps the sort by the language when only a box was ticked', async () => {

@@ -112,7 +112,7 @@ describe('FilterSheetComponent', () => {
       LIST_FILTER_STATES: 'Filter',
       LIST_FILTER_ALL_VALUES: 'alle {{count}}',
       LIST_FILTER_BACK: 'Zurück zu Sortieren und filtern',
-      LIST_FILTER_NONE: 'Keine',
+      LIST_FILTER_CLEAR_SELECTION: 'Auswahl aufheben',
       LIST_FILTER_SEARCH_VALUES: 'Werte durchsuchen',
       LIST_FILTER_SEARCH_NONE: 'Kein Wert passt zu „{{query}}“.',
     });
@@ -512,7 +512,11 @@ describe('FilterSheetComponent', () => {
         [...element().querySelectorAll('.facet-title')].map((title) =>
           title.textContent.trim(),
         );
+      // The heading names the section for screen readers only.
       expect(element().querySelectorAll('section h2').length).toBe(1);
+      expect(element().querySelector('section h2').className).toBe(
+        'visually-hidden',
+      );
       expect(titles()).toEqual(['Röster', 'Bohnensorte']);
 
       row().click();
@@ -535,7 +539,7 @@ describe('FilterSheetComponent', () => {
       );
     });
 
-    it('goes back with the picks named in the row, the picked first on the page, and clears them with "None"', async () => {
+    it('goes back with the picks named in the row, the picked first on the page, and clears them with "Clear selection"', async () => {
       row().click();
       await settle();
       tick('Roaster 150', true);
@@ -561,12 +565,57 @@ describe('FilterSheetComponent', () => {
       const none = element().querySelector<HTMLElement & { disabled: boolean }>(
         'ion-button.reset',
       );
-      expect(none.textContent.trim()).toBe('Keine');
+      expect(none.textContent.trim()).toBe('Auswahl aufheben');
       expect(none.disabled).toBeFalse();
       none.click();
       await settle();
       expect(box('The Barn').checked).toBeFalse();
       expect(none.disabled).toBeTrue();
     });
+
+    it('counts the values in the states ticked, as the result does', async () => {
+      fixture.componentRef.setInput('model', {
+        ...MODEL,
+        groups: [...MODEL.groups, { title: 'Röster', options: ROASTERS }],
+        counts: (state: FilterState) =>
+          new Map([
+            ['r:The Barn', state.only.includes('archive') ? 4 : 2],
+            ['r:Bonanza', 1],
+          ]),
+      });
+      await settle();
+      tick('Archiv', true);
+      await settle();
+      row().click();
+      await settle();
+
+      expect(shownBoxes().slice(0, 2)).toEqual(['The Barn', 'Bonanza']);
+      expect(
+        box('The Barn').querySelector('.visually-hidden').textContent,
+      ).toBe('The Barn, 4');
+      expect(box('Rösterei Ölmühle').querySelector('.count').textContent).toBe(
+        '0',
+      );
+    });
+  });
+
+  it('says below the result what its note adds, and with it in the status', async () => {
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      note: (state: FilterState) =>
+        state.picked.length > 0 ? '2 passende Bohnen liegen im Archiv.' : '',
+    });
+    await settle();
+    expect(element().querySelector('.foot .note')).toBeNull();
+
+    chip('Espresso').click();
+    await settle();
+
+    expect(element().querySelector('.foot .note').textContent.trim()).toBe(
+      '2 passende Bohnen liegen im Archiv.',
+    );
+    expect(element().querySelector('.foot [role=status]').textContent).toBe(
+      '8 Zubereitungen. 2 passende Bohnen liegen im Archiv.',
+    );
   });
 });
