@@ -8,6 +8,7 @@ import {
   countBySegment,
   isActiveBean,
   perSegment,
+  roasterCounts,
   segmentOf,
 } from '../bean-list-rules';
 
@@ -218,5 +219,36 @@ describe('bean list view', () => {
         ['frozen', 'archive'],
       ),
     ).toBe(9);
+  });
+});
+
+describe('roaster counts', () => {
+  const beans = [
+    entry('a', { roaster: 'Barn' }),
+    entry('b', { roaster: 'Barn', finished: true }),
+    entry('c', { roaster: 'Coffee Collective', finished: true }),
+    entry('d', { roaster: 'Barn', frozenDate: FROZEN_AT }),
+  ];
+
+  it('counts only the beans in stock while no state is ticked, as the result does', () => {
+    expect([...roasterCounts(beans, { query: '', states: [] })]).toEqual([
+      ['Barn', 1],
+    ]);
+  });
+
+  it('counts the states ticked', () => {
+    expect([
+      ...roasterCounts(beans, { query: '', states: ['archive'] }),
+    ]).toEqual([
+      ['Barn', 1],
+      ['Coffee Collective', 1],
+    ]);
+  });
+
+  it('counts all states while searching', () => {
+    expect([...roasterCounts(beans, { query: 'x', states: [] })]).toEqual([
+      ['Barn', 3],
+      ['Coffee Collective', 1],
+    ]);
   });
 });

@@ -106,6 +106,10 @@ export interface FilterSheetModel {
   readonly arrange?: { readonly sort: string; readonly label: string };
   /** The words of the button for `state`: "7 methods". */
   readonly result: (state: FilterState) => string;
+  /** The counts of the values of the groups for `state`, in place of their own. */
+  readonly counts?: (state: FilterState) => ReadonlyMap<string, number>;
+  /** A sentence below the result for `state`, e.g. that matches are archived. */
+  readonly note?: (state: FilterState) => string;
 }
 
 /** The role the sheet closes with when its button was chosen. */
@@ -208,6 +212,25 @@ export class FilterSheetComponent {
   protected readonly result = computed(() =>
     this.model().result(this.current()),
   );
+  protected readonly note = computed(
+    () => this.model().note?.(this.current()) ?? '',
+  );
+  protected readonly status = computed(() =>
+    [this.result(), this.note()].filter((part) => !!part).join('. '),
+  );
+  /** The groups of the model with the counts for the state chosen. */
+  private readonly counted = computed(() => {
+    const counts = this.model().counts?.(this.current());
+    return this.model().groups.map((group) => ({
+      title: group.title,
+      options: counts
+        ? group.options.map((option) => ({
+            ...option,
+            count: counts.get(option.value) ?? 0,
+          }))
+        : group.options,
+    }));
+  });
   /** Whether a filter differs from the start; the sort is no filter. */
   protected readonly dirty = computed(
     () =>
@@ -240,7 +263,7 @@ export class FilterSheetComponent {
    */
   protected readonly groups = computed(() => {
     const picked = this.picked();
-    return this.model().groups.map((group) => ({
+    return this.counted().map((group) => ({
       title: group.title,
       row: group.options.length >= ROW_FROM,
       chosen: group.options
@@ -261,7 +284,7 @@ export class FilterSheetComponent {
   protected readonly query = signal('');
   protected readonly facet = computed(() => {
     const at = this.page();
-    const group = at === null ? undefined : this.model().groups[at];
+    const group = at === null ? undefined : this.counted()[at];
     if (!group) {
       return undefined;
     }

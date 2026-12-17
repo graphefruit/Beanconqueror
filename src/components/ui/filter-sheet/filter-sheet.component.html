@@ -154,10 +154,13 @@
     <!-- What it shows above "Show" (two words at most), which is
          named with it; Ionic reads an aria-label once, the text follows. -->
     <p class="result" aria-hidden="true">{{ result() }}</p>
+    @if (note()) {
+      <p class="result note" aria-hidden="true">{{ note() }}</p>
+    }
     <ion-button class="bq-primary" color="accent" expand="block" (click)="close($event.target, true)">
       <span class="visually-hidden">{{ 'LIST_FILTER_APPLY' | translate: { result: result() } }}</span>
       <span aria-hidden="true">{{ 'LIST_FILTER_SHOW_BUTTON' | translate }}</span>
     </ion-button>
-    <span class="visually-hidden" role="status">{{ result() }}</span>
+    <span class="visually-hidden" role="status">{{ status() }}</span>
   </div>
 </ion-footer>

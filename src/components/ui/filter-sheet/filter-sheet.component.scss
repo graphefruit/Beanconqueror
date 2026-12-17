@@ -237,6 +237,11 @@ ion-footer {
   font-variant-numeric: tabular-nums;
 }
 
+// The note keeps 4 below the result it belongs to.
+.note {
+  margin-block-start: calc(var(--bq-space-1) - var(--bq-space-2));
+}
+
 .foot {
   padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
   border-block-start: 1px solid var(--bq-border-card);

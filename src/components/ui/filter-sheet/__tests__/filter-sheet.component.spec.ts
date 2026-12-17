@@ -572,5 +572,50 @@ describe('FilterSheetComponent', () => {
       expect(box('The Barn').checked).toBeFalse();
       expect(none.disabled).toBeTrue();
     });
+
+    it('counts the values in the states ticked, as the result does', async () => {
+      fixture.componentRef.setInput('model', {
+        ...MODEL,
+        groups: [...MODEL.groups, { title: 'Röster', options: ROASTERS }],
+        counts: (state: FilterState) =>
+          new Map([
+            ['r:The Barn', state.only.includes('archive') ? 4 : 2],
+            ['r:Bonanza', 1],
+          ]),
+      });
+      await settle();
+      tick('Archiv', true);
+      await settle();
+      row().click();
+      await settle();
+
+      expect(shownBoxes().slice(0, 2)).toEqual(['The Barn', 'Bonanza']);
+      expect(
+        box('The Barn').querySelector('.visually-hidden').textContent,
+      ).toBe('The Barn, 4');
+      expect(box('Rösterei Ölmühle').querySelector('.count').textContent).toBe(
+        '0',
+      );
+    });
+  });
+
+  it('says below the result what its note adds, and with it in the status', async () => {
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      note: (state: FilterState) =>
+        state.picked.length > 0 ? '2 passende Bohnen liegen im Archiv.' : '',
+    });
+    await settle();
+    expect(element().querySelector('.foot .note')).toBeNull();
+
+    chip('Espresso').click();
+    await settle();
+
+    expect(element().querySelector('.foot .note').textContent.trim()).toBe(
+      '2 passende Bohnen liegen im Archiv.',
+    );
+    expect(element().querySelector('.foot [role=status]').textContent).toBe(
+      '8 Zubereitungen. 2 passende Bohnen liegen im Archiv.',
+    );
   });
 });

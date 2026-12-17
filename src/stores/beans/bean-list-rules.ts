@@ -93,14 +93,7 @@ export function beanListRows<T extends ListBean>(
   beans: readonly T[],
   view: BeanListView,
 ): BeanListResult<T> {
-  const searching = view.query.trim() !== '';
-  const showing = new Set<BeanSegment>(
-    searching
-      ? ['open', 'frozen', 'archive']
-      : view.states.length > 0
-        ? view.states
-        : ['open'],
-  );
+  const showing = shownSegments(view);
   const counts = countBySegment(beans);
   const shown = beans.filter((bean) => showing.has(segmentOf(bean)));
   return {
@@ -109,6 +102,34 @@ export function beanListRows<T extends ListBean>(
     counts,
     archived: showing.has('archive') ? 0 : counts.archive,
   };
+}
+
+function shownSegments(view: BeanListView): ReadonlySet<BeanSegment> {
+  if (view.query.trim() !== '') {
+    return new Set(['open', 'frozen', 'archive']);
+  }
+  return new Set(view.states.length > 0 ? view.states : ['open']);
+}
+
+/**
+ * The beans of each roaster in the states the list shows with `view`, so a
+ * roaster counts what the result of the filter counts.
+ */
+export function roasterCounts(
+  beans: readonly Pick<
+    DeepReadonly<IBean>,
+    'roaster' | 'finished' | 'frozenDate' | 'unfrozenDate'
+  >[],
+  view: BeanListView,
+): ReadonlyMap<string, number> {
+  const showing = shownSegments(view);
+  const counts = new Map<string, number>();
+  for (const bean of beans) {
+    if (showing.has(segmentOf(bean))) {
+      counts.set(bean.roaster, (counts.get(bean.roaster) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 /** One row per bean; the frozen portions of a bag in the row of the first. */
