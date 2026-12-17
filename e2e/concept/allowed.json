@@ -263,9 +263,21 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "originActions.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -296,6 +308,12 @@
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -870,13 +888,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originHead.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -1437,9 +1473,21 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "originActions.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -1470,6 +1518,12 @@
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -2007,13 +2061,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -2568,13 +2640,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -3099,13 +3189,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -3582,6 +3690,12 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreGroup.color": {
       "reason": "Empty values in the placeholder token #6A5849 (frame #6E5A4B); the tertiary colour is an open token question.",
       "projects": [
@@ -3601,13 +3715,31 @@
         "tablet-landscape-webkit-light"
       ]
     },
+    "moreGroup.height": {
+      "reason": "The 4 below the group heading (see its paddingBottom); its text is as tall as in the frame."
+    },
+    "moreGroup.paddingBottom": {
+      "reason": "The group heading keeps 4 below it, so it never touches the first field when it wraps."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "quick.paddingLeft": {
       "reason": "The scan button keeps 2 pt beside its text inside its target; the frame has none.",
@@ -4109,13 +4241,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -4569,13 +4719,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -5149,9 +5317,21 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "originHead.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -5167,6 +5347,12 @@
         "390-webkit-dark",
         "390-webkit-light"
       ]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -5529,13 +5715,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -5811,13 +6015,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
@@ -6067,13 +6289,31 @@
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreFields.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreFields.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "moreRow.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
+    "moreRow.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "moreRow.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
     "originMore.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "originMore.paddingBottom": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
+    },
+    "originMore.paddingTop": {
+      "reason": "Room above and below the row once its text wraps, so it never touches the card edge; the row height of 48 matches."
     },
     "rating.height": {
       "reason": "Every field row of the form is 60 pt (a control of 44, 8 above and below); the frame draws the rating row 56.",
