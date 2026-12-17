@@ -69,8 +69,8 @@ interface Fact {
 const SEGMENTS = [1, 2, 3, 4] as const;
 
 /**
- * The card of a bean (V5 T1, Jan/Lars 11.12.): its photo or a bean, the
- * name, roaster or "Self-roasted" and country below it, decaffeinated and
+ * The card of a bean (V5 T1, Jan/Lars 11.12.): its photo, if it has one,
+ * the name, roaster or "Self-roasted" and country below it, decaffeinated and
  * thawed in a line of their own, the bar of what is left of the bag (only
  * the bar; the words are said and shown in the detail), then rating with
  * the heart, the bean age and the other values. Which values it shows the
@@ -106,7 +106,9 @@ const SEGMENTS = [1, 2, 3, 4] as const;
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
-      <app-thumb bqLead icon="beanconqueror-beans" [photo]="photo()" />
+      @if (photo(); as path) {
+        <app-thumb bqLead icon="beanconqueror-beans" [photo]="path" />
+      }
       <div bqValues class="values">
         @if (traits()) {
           <p class="traits">{{ traits() }}</p>

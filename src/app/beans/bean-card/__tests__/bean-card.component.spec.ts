@@ -172,6 +172,14 @@ describe('BeanCardComponent', () => {
     expect(text('.values')).not.toContain('reicht');
   });
 
+  it('shows a picture only for a bean with a photo, so the name starts at the edge', async () => {
+    await show(stored());
+    expect(element().querySelector('app-thumb')).toBeNull();
+
+    await show(stored({ attachments: ['beans/kiambu.jpg'] }));
+    expect(element().querySelector('app-thumb')).not.toBeNull();
+  });
+
   it('counts the age on when the app comes back the next day', async () => {
     await show(stored());
     expect(text('.grid')).toContain('19 Tage');
