@@ -3,6 +3,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { CardLevel, cardLevelKeys } from '../core/card-level-rules';
 import { DeepReadonly } from '../core/read-only';
+import { StoredFlavor } from '../cupping/cupping-rules';
 import {
   BeanCardKey,
   beanCardLabel,
@@ -255,9 +256,23 @@ export function beanLine(
 
 /** A value of the card: a key to translate, a stored text, a date or a cost. */
 export type BeanCardValue =
-  Part | { readonly date: string } | { readonly cost: number };
+  | Part
+  | { readonly date: string }
+  | { readonly cost: number }
+  | { readonly flavors: StoredFlavor };
 
 type CardBean = DeepReadonly<IBean>;
+
+function hasFlavors(flavor: StoredFlavor | undefined): boolean {
+  return (
+    Object.values(flavor?.predefined_flavors ?? {}).some(
+      (on) => on !== false,
+    ) ||
+    (flavor?.custom_flavors ?? []).some(
+      (text) => typeof text === 'string' && text.trim() !== '',
+    )
+  );
+}
 
 function text(value: string | number): BeanCardValue | undefined {
   const shown = String(value).trim();
@@ -326,6 +341,10 @@ const VALUES: Readonly<
   cost: (bean) => (bean.cost > 0 ? { cost: bean.cost } : undefined),
   aromatics: stored('aromatics'),
   cupping_points: stored('cupping_points'),
+  cupped_flavor: (bean) =>
+    hasFlavors(bean.cupped_flavor)
+      ? { flavors: bean.cupped_flavor }
+      : undefined,
   url: stored('url'),
   ean_article_number: stored('ean_article_number'),
   region: origin('region'),

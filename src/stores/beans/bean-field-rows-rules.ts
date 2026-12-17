@@ -168,6 +168,7 @@ export const BEAN_CARD_KEYS = [
   'cost',
   'aromatics',
   'cupping_points',
+  'cupped_flavor',
   'url',
   'ean_article_number',
   'region',
@@ -196,6 +197,7 @@ const LABELS = new Map([...FORM, ...BEAN_VARIETY_FIELDS]);
 const CARD_LABELS = new Map<BeanFieldKey, string>([
   ['weight', 'BEAN_SORT_WEIGHT_REMAINING'],
   ['roastingDate', 'BEAN_SORT_BEAN_AGE'],
+  ['cupped_flavor', 'CUPPING.YOUR_AROMAS'],
 ]);
 
 /** The label of the field `key` in the bean form and the details. */

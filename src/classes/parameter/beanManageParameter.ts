@@ -16,6 +16,7 @@ export class BeanManageParameter implements IBeanParameter {
   public url: boolean;
   public ean_article_number: boolean;
   public cupping_points: boolean;
+  public cupped_flavor: boolean;
   public decaffeinated: boolean;
 
   public bean_roasting_type: boolean;
@@ -55,6 +56,7 @@ export class BeanManageParameter implements IBeanParameter {
     this.url = true;
     this.ean_article_number = false;
     this.cupping_points = false;
+    this.cupped_flavor = true;
     this.decaffeinated = true;
     this.bean_roasting_type = true;
     this.rating = true;
@@ -94,6 +96,7 @@ export class BeanManageParameter implements IBeanParameter {
     this.url = true;
     this.ean_article_number = true;
     this.cupping_points = true;
+    this.cupped_flavor = true;
     this.decaffeinated = true;
     this.bean_roasting_type = true;
     this.rating = true;
