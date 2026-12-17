@@ -98,11 +98,12 @@ describe('CuppingFlavorSheetComponent', () => {
     expect(changes.at(-1).custom_flavors).toEqual(['Honig']);
   });
 
-  it('keeps a typed own aroma when it is closed', async () => {
+  it('keeps a typed own aroma however the sheet is closed', async () => {
     const field = element().querySelector<HTMLInputElement>('.own input');
     field.value = 'Honig';
     field.dispatchEvent(new Event('input'));
-    element().querySelector<HTMLElement>('app-sheet-head button').click();
+    await settle();
+    fixture.destroy();
     expect(changes.at(-1).custom_flavors).toEqual(['Malz', 'Honig']);
   });
 });

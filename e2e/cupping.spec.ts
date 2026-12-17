@@ -121,14 +121,20 @@ test('aromas ticked in the sheet count on the page and are saved once', async ({
   await flavorSheet(page)
     .getByRole('checkbox', { name: 'Lime', exact: true })
     .click();
-  await flavorSheet(page).getByRole('button', { name: 'Close' }).click();
+  // An own aroma still typed counts as well, also when the sheet is left
+  // with Escape (or swiped away) instead of its button.
+  await flavorSheet(page)
+    .getByRole('textbox', { name: 'Individual aroma' })
+    .fill('Malt');
+  await page.keyboard.press('Escape');
   await expect(flavorSheet(page)).toHaveCount(0);
-  await expect(cuppingAromas(page)).toHaveText('Lime');
+  await expect(cuppingAromas(page)).toHaveText('Lime · Malt');
 
   await cuppingPage(page).getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
   const stored = await storedBrewCupping(page);
   expect(stored.cupped_flavor.predefined_flavors).toEqual({ '4': true });
+  expect(stored.cupped_flavor.custom_flavors).toEqual(['Malt']);
 });
 
 test('the brew details show the cupping to read and open it for editing', async ({

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
@@ -104,6 +105,9 @@ export class CuppingFlavorSheetComponent {
 
   constructor() {
     addIcons({ addOutline, checkmarkOutline, chevronDownOutline, close });
+    // However the sheet goes (×, swipe, Escape, back), an own aroma still
+    // typed in its field is taken, as a typed value is on the page.
+    inject(DestroyRef).onDestroy(() => this.addOwn());
   }
 
   protected isOpen(flavor: ShownFlavor): boolean {
@@ -150,7 +154,6 @@ export class CuppingFlavorSheetComponent {
   }
 
   protected close(from: EventTarget | null): void {
-    this.addOwn();
     void closeSheet(from);
   }
 
