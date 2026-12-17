@@ -366,10 +366,20 @@ export class BeansPage {
   });
   /** The head over the cards of each state: "Frozen · 3", said "Frozen, 3 beans". */
   public readonly stateHeads = computed(() => {
-    const counts = this.rows().counts;
+    // Said with the count the head shows: its cards, a frozen bag as one.
+    const counts = new Map<BeanSegment, number>();
+    for (const row of this.rows().rows) {
+      if (row.head) {
+        counts.set(row.head.state, row.head.count);
+      }
+    }
     const head = (state: BeanSegment) => {
       const label = this.t(STATE_NAMES[state]);
-      const count = countKey('BEAN_LIST_COUNT', counts[state], this.language());
+      const count = countKey(
+        'BEAN_LIST_COUNT',
+        counts.get(state) ?? 0,
+        this.language(),
+      );
       return { label, say: `${label}, ${this.t(count.key, count.params)}` };
     };
     return {

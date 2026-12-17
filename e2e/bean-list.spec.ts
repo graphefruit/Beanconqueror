@@ -174,7 +174,7 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
   await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
   await expect(stateHeads(page)).toHaveText(['Frozen · 2', 'Archived · 3']);
   await expect(stateHeads(page).first()).toHaveAccessibleName(
-    'Frozen, 4 beans',
+    'Frozen, 2 beans',
   );
   await page.getByRole('button', { name: 'Reset all', exact: true }).click();
   await expect
