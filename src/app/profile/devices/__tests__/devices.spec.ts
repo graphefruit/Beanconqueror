@@ -11,6 +11,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UIHelper } from '../../../../services/uiHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import {
@@ -77,6 +78,7 @@ describe('devices group', () => {
   let infoToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let announce: jasmine.Spy;
+  let openExternalWebpage: jasmine.Spy;
 
   async function show<T>(
     component: new (...args: never[]) => T,
@@ -96,7 +98,9 @@ describe('devices group', () => {
     infoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     announceUndone = jasmine.createSpy('announceUndone');
     announce = jasmine.createSpy('announce').and.returnValue(true);
+    openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     harness = new SectionHarness<unknown>(component, [
+      { provide: UIHelper, useValue: { openExternalWebpage } },
       provideRouter([]),
       { provide: PreparationStore, useValue: { entries: preparations } },
       { provide: UIPreparationHelper, useValue: { connectDevice } },
@@ -1377,6 +1381,32 @@ describe('devices group', () => {
         '/home/profile/info/logs?focus=logs.bluetooth',
       );
     });
+
+    for (const [name, page] of [
+      ['scale', ScaleDeviceComponent],
+      ['pressure sensor', PressureDeviceComponent],
+      ['thermometer', TemperatureDeviceComponent],
+      ['refractometer', RefractometerDeviceComponent],
+    ] as [string, new (...args: never[]) => unknown][]) {
+      it(`links the page of the ${name} to the compatible devices on the website instead of listing them`, async () => {
+        await show(page);
+        const links = harness.element.querySelectorAll<HTMLAnchorElement>(
+          'app-compatible-devices-link a',
+        );
+        expect(links.length).toBe(1);
+        expect(links[0].textContent.trim()).toBe(
+          'Compatible devices on beanconqueror.com',
+        );
+        expect(harness.element.textContent).not.toContain('Supported');
+
+        const click = new MouseEvent('click', { cancelable: true });
+        links[0].dispatchEvent(click);
+        expect(click.defaultPrevented).toBeTrue();
+        expect(openExternalWebpage).toHaveBeenCalledOnceWith(
+          'https://beanconqueror.com/blog/compatible-devices/',
+        );
+      });
+    }
 
     it('stores the values of the thermometer', async () => {
       await show(TemperatureDeviceComponent, {

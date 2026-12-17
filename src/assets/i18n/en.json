@@ -917,8 +917,7 @@
         "CONNECTED_SUCCESSFULLY": "Scale connected",
         "DISCONNECTED_SUCCESSFULLY": "Scale disconnected",
         "DISCONNECT_FAILED": "Scale could not be disconnected",
-        "DISCONNECTED_UNPLANNED": "Scale disconnected unexpectedly",
-        "INFORMATION_DESCRIPTION": "Supported scales are: Decent Scale, Acaia, Felicita, Hiroia Jimmy, Skale 2, DiFluid Microbalance, Smartchef Scale, Blackcoffee.io, Bookoo Mini Scale, Timemore Black Mirror 2 and Eureka Precisa. Note: If the Eureka Precisa recieves a negative value, the timer stops"
+        "DISCONNECTED_UNPLANNED": "Scale disconnected unexpectedly"
     },
     "QR": {
         "WRONG_QRCODE_DESCRIPTION": "Invalid QR code or unrecognised content",
@@ -1001,8 +1000,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Pressure device disconnected",
         "DISCONNECT_FAILED": "Pressure device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Pressure device disconnected unexpectedly",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep pressure device connected even when app is in the background",
-        "INFORMATION_DESCRIPTION": "Supported devices are: Popsicle, Pressensor, Smart Espresso Profiler, Bookoo Espresso Monitor"
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep pressure device connected even when app is in the background"
     },
     "POPOVER_SHOW_BREWS": "Show brews",
     "LAST_USED_GRIND_SIZE_SETTING": "Last grind setting",
@@ -1220,7 +1218,6 @@
         "DISCONNECT_FAILED": "Temperature device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Temperature device disconnected unexpectedly",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep thermometer connected even when app is in the background",
-        "INFORMATION_DESCRIPTION": "Supported devices are: ETI Ltd BLE Thermometers (ThermaQ Blue, BlueTherm, etc), Combustion Inc., Meater (not Meater+ or Meater 2)",
         "THRESHOLD_ACTIVE": "Start timer with predefined temperature"
     },
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Pressure device is only usable with the preparation style 'Espresso'",
@@ -1243,7 +1240,6 @@
         "DISCONNECT_FAILED": "Refractometer device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Refractometer device disconnected unexpectedly",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep refractometer connected even when app is in the background",
-        "INFORMATION_DESCRIPTION": "Supported devices are: DiFluid R2",
         "READ_END": "Test finished - result received",
         "TEST_TYPE": "Test type",
         "TEST_TYPES": {
@@ -3947,6 +3943,7 @@
         "MAXIMIZE_OFF": "Full screen off",
         "MAXIMIZE_APPLIES": "Start opens the live view when a scale, pressure sensor, thermometer or machine delivers values; not in barista mode",
         "BLUETOOTH_LOG": "Bluetooth log file",
+        "COMPATIBLE_DEVICES": "Compatible devices on beanconqueror.com",
         "THIS_DEVICE_LOG_STATE_ON": "On · in Info & help › Logs",
         "THIS_DEVICE_LOG_STATE_OFF": "Off · in Info & help › Logs",
         "CONNECTION_MESSAGES": "Connection messages",

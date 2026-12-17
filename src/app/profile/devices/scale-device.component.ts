@@ -60,6 +60,7 @@ import {
 } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
+import { CompatibleDevicesLinkComponent } from './compatible-devices-link.component';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
@@ -83,6 +84,7 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CompatibleDevicesLinkComponent,
     SaveOnReleaseDirective,
     SectionTitleComponent,
     SectionHeadingsDirective,

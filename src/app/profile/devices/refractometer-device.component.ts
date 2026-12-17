@@ -36,6 +36,7 @@ import {
   SectionTitleComponent,
 } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
+import { CompatibleDevicesLinkComponent } from './compatible-devices-link.component';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
@@ -52,6 +53,7 @@ const TEST_TYPES: readonly ChoiceOption<TEST_TYPE_ENUM>[] = [
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CompatibleDevicesLinkComponent,
     SaveOnReleaseDirective,
     SectionTitleComponent,
     SectionHeadingsDirective,
