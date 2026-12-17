@@ -1,20 +1,24 @@
 import { inject, Service } from '@angular/core';
 
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
+import { finishedAs } from '../core/collection-store';
 import { RoastingMachineStore } from './roasting-machine.store';
 
 /**
  * The writes of the roasting machine area; deleting is DeleteCommands'.
- * Add, edit and archive resolve whether it was saved; when not, the stored
+ * Edit and archiving resolve whether it was saved; when not, the stored
  * machine is as it was. Asking, toasts and tracking stay with the caller.
  */
 @Service()
 export class RoastingMachineCommands {
   private readonly machines = inject(RoastingMachineStore);
 
-  /** The storage gives the new machine its uuid and time. */
-  public async add(machine: IRoastingMachine): Promise<boolean> {
-    return (await this.machines.add(machine)) !== undefined;
+  /**
+   * The storage gives the new machine its uuid and time; resolves with the
+   * uuid, undefined when it was not saved.
+   */
+  public add(machine: IRoastingMachine): Promise<string | undefined> {
+    return this.machines.add(machine);
   }
 
   /**
@@ -32,8 +36,10 @@ export class RoastingMachineCommands {
   }
 
   public archive(uuid: string): Promise<boolean> {
-    return this.machines.update(uuid, (machine) => {
-      machine.finished = true;
-    });
+    return this.machines.update(uuid, finishedAs(true));
+  }
+
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.machines.update(uuid, finishedAs(false));
   }
 }
