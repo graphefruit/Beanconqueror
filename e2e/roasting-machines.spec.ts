@@ -9,6 +9,7 @@ import {
   machineCard,
   machineCardButton,
   machineDetailPage,
+  machineDialog,
   machineFacts,
   machineNames,
   MACHINES,
@@ -114,7 +115,7 @@ test('one form adds a machine, which needs a name', async ({ page }) => {
   await startWithRoastingMachines(page);
 
   await page.getByRole('button', { name: 'Add roasting machine' }).click();
-  const form = page.getByRole('dialog', { name: 'New roasting machine' });
+  const form = machineDialog(page, 'New roasting machine');
   await expect(form).toBeVisible();
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   const name = form.getByRole('textbox', { name: /^Name/ });

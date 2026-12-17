@@ -12,8 +12,10 @@ import {
 } from './support/beans';
 import {
   createRoastingDataSet,
+  machineDialog,
   machinePickSheet,
   MACHINES,
+  roastMask,
   storedMachine,
   storedRoastedBeans,
   type RoastingDataSet,
@@ -59,7 +61,9 @@ async function openSheet(page: Page): Promise<void> {
 
 /** Saves the roast, then leaves the bean page unchanged. */
 async function saveRoast(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Save' }).click();
+  await roastMask(page)
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(page.getByRole('button', { name: /^Edit roast/ })).toBeVisible();
   await closeBeanPage(page);
   await dialogsClosed(page);
@@ -112,11 +116,14 @@ test('"New roasting machine" adds one named as searched and chooses it for the r
     .fill('Hottop KN-8828B');
   await expect(sheet.getByText('No roasting machine matches')).toBeVisible();
   await sheet.getByRole('button', { name: 'New roasting machine' }).click();
-  const form = page.getByRole('dialog', { name: 'New roasting machine' });
+  const form = machineDialog(page, 'New roasting machine');
   await expect(form.getByRole('textbox', { name: /^Name/ })).toHaveValue(
     'Hottop KN-8828B',
   );
   await form.getByRole('button', { name: 'Save', exact: true }).click();
+  // The form and the sheet close; the mask shows the new machine.
+  await expect(form).toHaveCount(0);
+  await expect(machinePickSheet(page)).toHaveCount(0);
 
   await expect(
     toast(page, '“Hottop KN-8828B” added and chosen for this roast.'),
