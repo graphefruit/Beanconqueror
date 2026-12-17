@@ -389,6 +389,15 @@ describe('BrewPage', () => {
   });
 
   it('keeps what the sheet chose: filter and sort stored, the archive for this visit', async () => {
+    await (
+      TestBed.inject(UIPreparationStorage) as unknown as FakeStoreSource
+    ).load([
+      {
+        name: 'V60',
+        config: { uuid: 'prep' },
+        tools: [{ name: 'Paper', config: { uuid: 'tool' } }],
+      },
+    ]);
     const shown = page();
     brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
     const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
@@ -420,10 +429,12 @@ describe('BrewPage', () => {
       start: ['open'],
     });
     expect(state.show).toEqual(['open']);
+    // The grinder before the accessories, as on the brew.
     expect(model.facets?.map((facet) => facet.key)).toEqual([
       'bean',
       'method_of_preparation',
       'mill',
+      'method_of_preparation_tools',
     ]);
     expect(model.range).toEqual(
       jasmine.objectContaining({ min: 0, max: 5, step: 1 }),

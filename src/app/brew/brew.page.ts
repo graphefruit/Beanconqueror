@@ -788,8 +788,8 @@ export class BrewPage {
     const facets: [BrewFacet, FilterFacet['options']][] = [
       ['bean', named(this.beans.entries())],
       ['method_of_preparation', named(this.preparations.entries())],
-      ['method_of_preparation_tools', tools],
       ['mill', named(this.mills.entries())],
+      ['method_of_preparation_tools', tools],
       [
         'water',
         this.settings().show_water_section ? named(this.waters.entries()) : [],
