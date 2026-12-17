@@ -210,7 +210,16 @@ describe('RoastingMachineFormComponent', () => {
 
     type('name', 'Lost');
     await save();
+    // The storage tells of it after loading its alert; waited for here, so
+    // no message of it outlives the test and covers later ones.
+    const storageMessage = (
+      UIAlert.getInstance() as unknown as { showMessage: jasmine.Spy }
+    ).showMessage;
+    for (let i = 0; i < 50 && storageMessage.calls.count() === 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve));
+    }
 
+    expect(storageMessage.calls.count() + showMessage.calls.count()).toBe(1);
     expect(stored()[0].name).toBe('Kaffelogic Nano 7');
     expect(field('name').value).toBe('Lost');
     expect(closed).not.toHaveBeenCalled();
