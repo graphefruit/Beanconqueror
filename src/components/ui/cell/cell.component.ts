@@ -144,7 +144,7 @@ let nextId = 0;
           [value]="value()"
           [attr.aria-labelledby]="labelledBy()"
           [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-invalid]="error() || warnedBy() ? true : null"
           [attr.aria-required]="required() || null"
           (input)="typed($event)"
         ></textarea>
@@ -159,7 +159,7 @@ let nextId = 0;
           [value]="value()"
           [attr.aria-labelledby]="labelledBy()"
           [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-invalid]="error() || warnedBy() ? true : null"
           [attr.aria-required]="required() || null"
           (input)="typed($event)"
           (blur)="left.emit()"
@@ -188,6 +188,8 @@ export class CellComponent {
   public readonly required = input(false);
   /** Translation key of what is wrong with the value; replaces the source. */
   public readonly error = input('');
+  /** Id of a warning about the value shown outside the cell, e.g. on a row below. */
+  public readonly warnedBy = input('');
   /** A value to read, not to type, e.g. a calculated one. */
   public readonly readonly = input(false);
   /** Takes a row of the grid on its own. */
@@ -247,8 +249,11 @@ export class CellComponent {
       ...(this.unitSaid() && this.unitShown() ? [this.unitId] : []),
     ].join(' '),
   );
-  protected readonly describedBy = computed(() =>
-    this.error() || this.source() ? this.noteId : null,
+  protected readonly describedBy = computed(
+    () =>
+      [this.error() || this.source() ? this.noteId : '', this.warnedBy()]
+        .filter((id) => id)
+        .join(' ') || null,
   );
 
   /**

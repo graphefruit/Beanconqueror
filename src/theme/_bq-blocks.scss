@@ -416,6 +416,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   // A row of 48 that opens a choice: its name, the value in the text colour
   // at the end (below the name where both do not fit), and ›.
   .bq-pick.row {
+    gap: var(--bq-space-3);
     min-height: var(--bq-space-12);
   }
 
@@ -438,6 +439,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   .bq-pick-shown {
     margin-inline-start: auto;
+    line-height: var(--bq-leading-caption);
     color: var(--bq-text-primary);
     text-align: end;
     overflow-wrap: break-word;
@@ -466,6 +468,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   ion-toolbar.bq-head .bq-form-title.centred {
     padding-inline-end: var(--bq-space-12);
     text-align: center;
+    hyphens: manual;
   }
 
   // A switch of a form page off as an outline on the card, on in the accent.

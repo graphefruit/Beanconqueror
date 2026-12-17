@@ -1,5 +1,11 @@
 @use '../../../theme/hairline';
 
+// Words break between each other only, as the frames draw them; a word wider
+// than its line may still break, without a hyphen.
+:host {
+  hyphens: manual;
+}
+
 // The cells bring their own padding, so the card only rounds and frames them.
 // Cards stand 10 apart, 6 below their title.
 .roast-card {
@@ -116,7 +122,8 @@ app-roast-swatches {
   }
 }
 
-// The part of a frozen portion as a row of its own below the green weight.
+// The part of a frozen portion and the warnings about a weight: each a row
+// of its own below the value, across the card.
 .note {
   margin: 0;
   padding: calc(var(--bq-space-1) / 2) var(--bq-space-4) var(--bq-space-2);
@@ -129,4 +136,10 @@ app-roast-swatches {
 // In dark mode the cards stand off the page by an edge, as there is no shadow.
 :host-context(.ion-palette-dark) .roast-card {
   border-color: var(--bq-border-card);
+}
+
+// A warning about a value: the value is kept, the row says what to check.
+.note.warning {
+  color: var(--bq-warn);
+  font-weight: 600;
 }

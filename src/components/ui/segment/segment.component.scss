@@ -1,6 +1,6 @@
+// The track and the hint are parts of the row the segment stands in.
 :host {
-  display: block;
-  max-width: 100%;
+  display: contents;
 }
 
 // The track of the app's segments, the chosen option a pill framed in the
@@ -56,10 +56,8 @@ button {
 }
 
 // Where the options do not fit side by side, and always at large text:
-// rows of a choice sheet, the text at the start and a radio ring at the end.
-:host(:has(.stacked)) {
-  flex: 1 1 100%;
-}
+// rows of a choice sheet across the row, the text at the start and a radio
+// ring at the end.
 
 .ring {
   display: none;
@@ -67,6 +65,7 @@ button {
 
 .stacked {
   display: flex;
+  flex: 1 1 100%;
   flex-direction: column;
   width: 100%;
   padding: 0;
@@ -113,6 +112,7 @@ button {
 
 .hint {
   display: block;
+  flex-basis: 100%;
   padding-block-start: var(--bq-space-1);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);

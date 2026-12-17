@@ -45,11 +45,14 @@
         [value]="draft().green_bean_weight"
         [scaleLabel]="scaleShown() ? 'A11Y.SET_GREEN_BEAN_WEIGHT_FROM_SCALE' : ''"
         [source]="greenSource()"
-        [error]="stockWarning()"
+        [warnedBy]="stockWarning() ? 'roast-form-stock-warning' : ''"
         (valueChange)="set('green_bean_weight', $event)"
         (scalePressed)="weigh('green_bean_weight')"
       />
     </app-cell-grid>
+    @if (stockWarning()) {
+      <p class="note warning" id="roast-form-stock-warning">{{ stockWarning() }}</p>
+    }
     @if (portionLine()) {
       <p class="note">{{ portionLine() }}</p>
     }
@@ -65,7 +68,7 @@
           {{ dateText() }}
         </button>
       </app-field-row>
-      <app-field-row label="BEAN_DATA_ROASTING_TYPE" [above]="true">
+      <app-field-row label="BEAN_DATA_ROASTING_TYPE">
         <app-segment
           label="BEAN_DATA_ROASTING_TYPE"
           [options]="categories"
@@ -180,12 +183,15 @@
         [value]="draft().weight"
         [scaleLabel]="scaleShown() ? 'A11Y.SET_ROASTED_BEAN_WEIGHT_FROM_SCALE' : ''"
         [source]="weightSource()"
-        [error]="overGreen() ? 'ROAST_OVER_GREEN' : ''"
+        [warnedBy]="overGreen() ? 'roast-form-over-green' : ''"
         (valueChange)="set('weight', $event)"
         (scalePressed)="weigh('weight')"
       />
       <app-cell label="ROASTING_SECTION.BEAN.WEIGHT_LOSS" [readonly]="true" [value]="lossText()" />
     </app-cell-grid>
+    @if (overGreen()) {
+      <p class="note warning" id="roast-form-over-green">{{ overGreenText() }}</p>
+    }
     @if (!editing()) {
       <app-roast-swatches
         label="BEAN_DATA_ROAST_NAME"

@@ -25,7 +25,7 @@ let nextId = 0;
   imports: [TranslatePipe],
   styleUrl: './field-row.component.scss',
   template: `
-    <div #row class="amount" [class.stacked]="above() || stacked()">
+    <div #row class="amount" [class.stacked]="stacked()">
       <!-- prettier-ignore -->
       <span class="amount-label"><span [id]="labelId">{{ label() | translate }}</span>@if (note()) {<span class="note">&nbsp;·&nbsp;{{ note() | translate }}</span>}</span>
       <span class="amount-in"><ng-content /></span>
@@ -37,8 +37,6 @@ export class FieldRowComponent {
   public readonly label = input.required<string>();
   /** Translation key of a quiet word after the label, e.g. "not given". */
   public readonly note = input('');
-  /** The label above the control at every text size. */
-  public readonly above = input(false);
 
   /** The id of the label, for the `aria-labelledby` of the control. */
   public readonly labelId = `bq-field-row-${nextId++}`;

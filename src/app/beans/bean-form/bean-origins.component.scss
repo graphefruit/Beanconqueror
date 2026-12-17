@@ -17,10 +17,12 @@
   color: var(--bq-text-secondary);
 }
 
-// A line between the parts of the card, from the text edge: below the mix,
-// above "More details"; an open origin of a blend hangs on its own row.
-.origin:not(:first-child, .origin-head + .origin),
-app-more-row {
+// A line between the parts of the card, from the text edge: below the mix
+// and below the row of an origin of a blend, above "More details" and above
+// copying and removing an origin.
+.origin:not(:first-child),
+app-more-row,
+.actions {
   @include hairline.from-text-edge;
 }
 
@@ -53,6 +55,7 @@ app-more-row {
   .share {
     flex: none;
     min-width: 5ch;
+    line-height: var(--bq-leading-caption);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -80,7 +83,9 @@ app-more-row {
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0 var(--bq-space-4);
+  min-height: var(--bq-touch-target);
   padding: 0 var(--bq-space-4);
 }
 

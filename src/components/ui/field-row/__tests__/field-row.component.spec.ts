@@ -60,7 +60,9 @@ describe('FieldRowComponent', () => {
     const label = element
       .querySelector('.amount-label')
       .getBoundingClientRect();
-    const value = element.querySelector('.amount-in').getBoundingClientRect();
+    const value = element
+      .querySelector('.amount-in > *')
+      .getBoundingClientRect();
 
     expect(Math.round(value.top)).toBeLessThan(Math.round(label.bottom));
     expect(value.left).toBeGreaterThan(label.left);
@@ -79,7 +81,9 @@ describe('FieldRowComponent', () => {
     const label = element
       .querySelector('.amount-label')
       .getBoundingClientRect();
-    const value = element.querySelector('.amount-in').getBoundingClientRect();
+    const value = element
+      .querySelector('.amount-in > *')
+      .getBoundingClientRect();
 
     expect(element.querySelector('.amount')?.classList).toContain('stacked');
     expect(value.top).toBeGreaterThanOrEqual(label.bottom - 1);

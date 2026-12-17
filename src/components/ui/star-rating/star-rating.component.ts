@@ -50,11 +50,11 @@ const STARS: readonly number[] = [1, 2, 3, 4, 5];
     </div>
   `,
   styles: `
-    /* The stars grow with the text; the first and the last star line up
-       with the text edge, the target reaching over it. */
+    /* The stars grow with the text. Below its label the first star lines
+       up with the text edge, its target reaching over it. */
     :host {
       display: inline-flex;
-      margin-inline: calc(-1 * var(--bq-space-2));
+      margin-inline-start: calc(var(--bq-space-1) * -2.5);
     }
 
     .stars {

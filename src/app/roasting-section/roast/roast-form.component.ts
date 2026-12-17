@@ -68,6 +68,7 @@ import {
   positiveDecimal,
   typedNumberText,
 } from '../../../stores/core/number-text';
+import { joinPieces } from '../../../stores/core/pieces';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { roastUse } from '../../../stores/green-beans/green-bean-rules';
@@ -385,6 +386,10 @@ export class RoastFormComponent {
     () =>
       this.green() > 0 && positiveDecimal(this.draft().weight) > this.green(),
   );
+  /** "More than the green bean weight (120 g) – please check." */
+  protected readonly overGreenText = computed(() =>
+    this.text('ROAST_OVER_GREEN', { grams: this.grams(this.green()) }),
+  );
 
   protected readonly lastLine = computed(() => {
     const last = this.lastTexts();
@@ -683,13 +688,13 @@ export class RoastFormComponent {
       return [];
     }
     return [
-      [
+      joinPieces([
         greenBean.name,
         this.text('ROAST_HEAD_GREEN'),
         ...(free === null
           ? []
           : [this.text('ROAST_HEAD_FREE', { grams: this.grams(free) })]),
-      ].join(' · '),
+      ]),
     ];
   }
 
@@ -700,13 +705,13 @@ export class RoastFormComponent {
     const rest = this.rest();
     const day = roastDayText(bean?.roastingDate ?? '', this.language());
     return [
-      [
-        bean?.name ?? '',
-        part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
-        day ? this.text('ROAST_HEAD_ROASTED', { date: day }) : '',
-      ]
-        .filter((text) => text)
-        .join(' · '),
+      joinPieces(
+        [
+          bean?.name ?? '',
+          part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
+          day ? this.text('ROAST_HEAD_ROASTED', { date: day }) : '',
+        ].filter((text) => text),
+      ),
       rest === null
         ? ''
         : this.text('ROAST_HEAD_LEFT', { grams: this.grams(rest) }),

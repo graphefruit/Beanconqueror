@@ -339,7 +339,7 @@ describe('RoastFormComponent', () => {
 
       expect(text()).toContain('ROAST_FORM_RECORD');
       expect(text()).toContain(
-        'Kenya Kiambu · ROAST_HEAD_GREEN · ROAST_HEAD_FREE',
+        'Kenya Kiambu ·\u00a0ROAST_HEAD_GREEN ·\u00a0ROAST_HEAD_FREE',
       );
       expect(
         element().querySelector('#roast-form-machine')?.textContent,
@@ -399,16 +399,34 @@ describe('RoastFormComponent', () => {
     it('warns of more green bean than in stock and of a roasted weight over the green one, live', async () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
 
+      // Each warning a row of its own below the card's value, which it describes.
+      const warning = (id: string) => element().querySelector(`#${id}`);
+      const describes = (label: string, id: string) =>
+        field(label).getAttribute('aria-describedby')?.split(' ').includes(id);
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '3000');
-      expect(noteOf('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT')).toBe(
+      expect(warning('roast-form-stock-warning')?.textContent).toBe(
         'ROAST_STOCK_OVER',
       );
+      expect(
+        describes(
+          'ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT',
+          'roast-form-stock-warning',
+        ),
+      ).toBeTrue();
+      expect(
+        field('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT').getAttribute(
+          'aria-invalid',
+        ),
+      ).toBe('true');
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
-      expect(noteOf('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT')).toBe('');
+      expect(warning('roast-form-stock-warning')).toBeNull();
       await type('BEAN_DATA_WEIGHT_AFTER_ROASTING', '130');
-      expect(noteOf('BEAN_DATA_WEIGHT_AFTER_ROASTING')).toBe(
+      expect(warning('roast-form-over-green')?.textContent).toBe(
         'ROAST_OVER_GREEN',
       );
+      expect(
+        describes('BEAN_DATA_WEIGHT_AFTER_ROASTING', 'roast-form-over-green'),
+      ).toBeTrue();
       await type('BEAN_DATA_WEIGHT_AFTER_ROASTING', '101');
       expect(text()).toContain('15.8');
     });
@@ -598,7 +616,7 @@ describe('RoastFormComponent', () => {
         (line) => line.textContent,
       );
       expect(lines).toEqual([
-        'Kenya Kiambu · ROAST_HEAD_ROASTED',
+        'Kenya Kiambu ·\u00a0ROAST_HEAD_ROASTED',
         'ROAST_HEAD_LEFT',
       ]);
       expect(

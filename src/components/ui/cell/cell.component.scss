@@ -92,6 +92,7 @@
 .value {
   flex: 1 1 4ch;
   min-width: 0;
+  min-height: calc(var(--bq-space-6) + var(--bq-space-1));
   margin: 0;
   padding: 0;
   border: 0;
@@ -214,17 +215,11 @@ button {
   overflow-wrap: break-word;
 }
 
-// A hint at the field (a name missing, seconds over 59, more than in
-// stock): a warning, as the value is still kept.
-:host(.error) {
-  .label,
-  .note {
-    color: var(--bq-warn);
-  }
-
-  .note {
-    font-weight: 600;
-  }
+// A hint at the field (a name missing, seconds over 59): a warning in its
+// colour, the label keeps its own, as the value is still kept.
+:host(.error) .note {
+  color: var(--bq-warn);
+  font-weight: 600;
 }
 
 // The field with suggestions takes the place of the value; the list floats
@@ -273,5 +268,20 @@ button {
 
   .note {
     flex-basis: 100%;
+  }
+}
+
+// At large text a row stands its value below its label, at the text edge.
+:host-context(.bq-large):host(.beside) {
+  .label {
+    flex-basis: 100%;
+  }
+
+  .line {
+    margin-inline-start: 0;
+  }
+
+  .value {
+    text-align: start;
   }
 }

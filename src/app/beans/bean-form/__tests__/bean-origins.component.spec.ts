@@ -139,7 +139,7 @@ describe('BeanOriginsComponent', () => {
     await click('Single Origin');
 
     expect(harness.form.ask).toHaveBeenCalledOnceWith(
-      'Ethiopia · Guji',
+      'Ethiopia ·\u00a0Guji',
       'Remove 1 origin?',
       'BEAN_PAGE_ORIGIN_REMOVE',
       'CANCEL',
@@ -291,7 +291,7 @@ describe('BeanOriginsComponent', () => {
       'false',
       'false',
     ]);
-    expect(heads[1].textContent).toContain('Ethiopia · Guji');
+    expect(heads[1].textContent).toContain('Ethiopia ·\u00a0Guji');
     expect(element.querySelector('app-cell')).toBeNull();
   });
 

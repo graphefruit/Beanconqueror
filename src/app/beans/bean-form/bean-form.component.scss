@@ -1,5 +1,11 @@
 @use '../../../theme/hairline';
 
+// Words break between each other only, as the frames draw them; a word wider
+// than its line may still break, without a hyphen.
+:host {
+  hyphens: manual;
+}
+
 // The cards of the page hold cells and rows edge to edge; the cells and rows
 // keep the text edge themselves. Cards stand 10 apart, 6 below their title.
 .group {
@@ -91,6 +97,7 @@ app-bean-origins {
 
 .stock-value {
   font-weight: 600;
+  line-height: var(--bq-leading-caption);
   font-variant-numeric: tabular-nums;
 }
 
