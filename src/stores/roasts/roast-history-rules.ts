@@ -239,3 +239,38 @@ export function roastAmountText(
     `${value === null ? '?' : numberText(value, language, { max: 0 })}\u00a0g`;
   return `${text(row.green)} → ${text(row.roasted)}`;
 }
+
+/** The rows of a month, and its first day in unix seconds; null for rows without a date that can be read. */
+export interface RoastMonth<R> {
+  readonly at: number | null;
+  readonly rows: R[];
+}
+
+/**
+ * Rows by the month of their date in the time zone of the device, in the
+ * order given; rows without a date that can be read share the last group.
+ */
+export function roastMonths<R extends { readonly date: string }>(
+  rows: readonly R[],
+): RoastMonth<R>[] {
+  const months = new Map<number | null, R[]>();
+  for (const row of rows) {
+    const time = Date.parse(row.date);
+    const day = new Date(time);
+    const at = Number.isNaN(time)
+      ? null
+      : new Date(day.getFullYear(), day.getMonth(), 1).getTime() / 1000;
+    const known = months.get(at);
+    if (known) {
+      known.push(row);
+    } else {
+      months.set(at, [row]);
+    }
+  }
+  const dated = [...months].filter(([at]) => at !== null);
+  const undated = months.get(null);
+  return [
+    ...dated.map(([at, monthRows]) => ({ at, rows: monthRows })),
+    ...(undated ? [{ at: null, rows: undated }] : []),
+  ];
+}

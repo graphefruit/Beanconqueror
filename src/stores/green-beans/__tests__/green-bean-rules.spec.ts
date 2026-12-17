@@ -10,9 +10,14 @@ import { ingestBean } from '../../beans/bean.store';
 import { roastIndex } from '../../roasts/roast-history-rules';
 import {
   greenBeanDeleteCounts,
+  greenBeanDeleteTexts,
+  greenBeanHead,
+  greenBeanLine,
+  greenBeanList,
   greenBeanMatches,
+  greenBeanSortChoices,
+  greenBeanSortShown,
   greenBeanStock,
-  greenBeanView,
   isSortActive,
   repeatedGreenBean,
   roastedFrom,
@@ -61,93 +66,6 @@ describe('green bean rules', () => {
         ),
       ).toBeFalse();
       expect(isSortActive(sortBy(BEAN_SORT_AFTER.NAME))).toBeTrue();
-    });
-  });
-
-  describe('greenBeanView', () => {
-    const beans = [
-      greenBean('kenya', { date: '2026-02-19', unix_timestamp: 2 }),
-      greenBean('Brazil', { date: '2026-01-30', unix_timestamp: 3 }),
-      greenBean('ethiopia', { unix_timestamp: 1 }),
-    ];
-
-    it('keeps the order given without a sort and does not change the list', () => {
-      const given = Object.freeze([...beans]);
-
-      expect(names(greenBeanView(given, '', UNSORTED))).toEqual([
-        'kenya',
-        'Brazil',
-        'ethiopia',
-      ]);
-      expect(
-        names(
-          greenBeanView(
-            given,
-            '',
-            sortBy(BEAN_SORT_AFTER.NAME, BEAN_SORT_ORDER.UNKOWN),
-          ),
-        ),
-      ).toEqual(['kenya', 'Brazil', 'ethiopia']);
-    });
-
-    it('sorts by the upper-case name, descending in reverse', () => {
-      expect(
-        names(greenBeanView(beans, '', sortBy(BEAN_SORT_AFTER.NAME))),
-      ).toEqual(['Brazil', 'ethiopia', 'kenya']);
-      expect(
-        names(
-          greenBeanView(
-            beans,
-            '',
-            sortBy(BEAN_SORT_AFTER.NAME, BEAN_SORT_ORDER.DESCENDING),
-          ),
-        ),
-      ).toEqual(['kenya', 'ethiopia', 'Brazil']);
-    });
-
-    it('puts the newest first for "ascending" by either date', () => {
-      expect(
-        names(greenBeanView(beans, '', sortBy(BEAN_SORT_AFTER.PURCHASE_DATE))),
-      ).toEqual(['kenya', 'Brazil', 'ethiopia']);
-      expect(
-        names(greenBeanView(beans, '', sortBy(BEAN_SORT_AFTER.CREATION_DATE))),
-      ).toEqual(['Brazil', 'kenya', 'ethiopia']);
-      expect(
-        names(
-          greenBeanView(
-            beans,
-            '',
-            sortBy(BEAN_SORT_AFTER.PURCHASE_DATE, BEAN_SORT_ORDER.DESCENDING),
-          ),
-        ),
-      ).toEqual(['ethiopia', 'Brazil', 'kenya']);
-    });
-
-    it('keeps the order for a criterion the page does not offer', () => {
-      expect(
-        names(greenBeanView(beans, '', sortBy(BEAN_SORT_AFTER.RATING))),
-      ).toEqual(['kenya', 'Brazil', 'ethiopia']);
-    });
-
-    it('finds the search text in name, notes, flavours and article number', () => {
-      const searched = [
-        greenBean('Kenya AA'),
-        greenBean('Brazil', {
-          note: 'Cooperative',
-          ean_article_number: '4006',
-        }),
-        greenBean('Ethiopia', { aromatics: 'Jasmine' }),
-        { ...greenBean('Broken'), note: undefined as unknown as string },
-      ];
-      const found = (text: string) =>
-        names(greenBeanView(searched, text, UNSORTED));
-
-      expect(found('KENYA')).toEqual(['Kenya AA']);
-      expect(found('cooperative')).toEqual(['Brazil']);
-      expect(found('jasmine')).toEqual(['Ethiopia']);
-      expect(found('4006')).toEqual(['Brazil']);
-      expect(found('sumatra')).toEqual([]);
-      expect(found('')).toEqual(['Kenya AA', 'Brazil', 'Ethiopia', 'Broken']);
     });
   });
 
@@ -519,6 +437,286 @@ describe('green bean rules', () => {
       repeated.bean_information.push({ country: 'Peru' } as IBeanInformation);
 
       expect(template.bean_information).toEqual([indonesia()]);
+    });
+  });
+
+  describe('greenBeanLine', () => {
+    const origin = (fields: Partial<IBeanInformation>) =>
+      ({
+        country: '',
+        region: '',
+        processing: '',
+        ...fields,
+      }) as IBeanInformation;
+
+    it('names country, region and processing of one origin, region and processing yielding', () => {
+      expect(
+        greenBeanLine({
+          finished: false,
+          decaffeinated: false,
+          bean_information: [
+            origin({
+              country: 'Kenia',
+              region: 'Kiambu',
+              processing: 'Washed',
+            }),
+          ],
+        }),
+      ).toEqual([
+        { text: 'Kenia' },
+        { text: 'Kiambu', yields: true },
+        { text: 'Washed', yields: true },
+      ]);
+    });
+
+    it('starts with "Archived", names each country of several origins once and ends with decaf', () => {
+      expect(
+        greenBeanLine({
+          finished: true,
+          decaffeinated: true,
+          bean_information: [
+            origin({ country: 'Brasilien', region: 'Cerrado' }),
+            origin({ country: 'Indien' }),
+            origin({ country: 'Brasilien' }),
+          ],
+        }),
+      ).toEqual([
+        { key: 'ARCHIVED' },
+        { text: 'Brasilien' },
+        { text: 'Indien' },
+        { key: 'BEAN_DATA_DECAFFEINATED', short: 'BEAN_CARD_DECAF_SHORT' },
+      ]);
+    });
+
+    it('leaves out empty values of older versions, never "null" or "0"', () => {
+      expect(
+        greenBeanLine({
+          finished: false,
+          decaffeinated: false,
+          bean_information: [
+            {
+              country: null,
+              region: 0,
+              processing: 'Natural',
+            } as unknown as IBeanInformation,
+          ],
+        }),
+      ).toEqual([{ text: 'Natural', yields: true }]);
+      expect(
+        greenBeanLine({
+          finished: false,
+          decaffeinated: false,
+          bean_information: undefined,
+        }),
+      ).toEqual([]);
+    });
+  });
+
+  describe('greenBeanHead', () => {
+    it('puts "Archived" on a line of its own, then the countries and decaf', () => {
+      expect(
+        greenBeanHead({
+          finished: true,
+          decaffeinated: true,
+          bean_information: [
+            { country: 'Peru', region: 'Cajamarca' } as IBeanInformation,
+          ],
+        }),
+      ).toEqual([
+        [{ key: 'ARCHIVED' }],
+        [{ text: 'Peru' }, { key: 'BEAN_DATA_DECAFFEINATED' }],
+      ]);
+      expect(
+        greenBeanHead({
+          finished: false,
+          decaffeinated: false,
+          bean_information: [],
+        }),
+      ).toEqual([]);
+    });
+  });
+
+  describe('greenBeanList', () => {
+    const shelf = [
+      {
+        ...greenBean('Peru', { date: '2026-03-01' }),
+        weight: 0,
+        finished: true,
+        bean_information: [],
+      },
+      {
+        ...greenBean('Kenia', { date: '2026-02-01' }),
+        weight: 0,
+        finished: false,
+        bean_information: [],
+      },
+      {
+        ...greenBean('Sidamo', { date: '2026-01-01', note: 'peru lot' }),
+        weight: 0,
+        finished: false,
+        bean_information: [],
+      },
+    ];
+    const view = (fields: Partial<Parameters<typeof greenBeanList>[1]>) =>
+      greenBeanList(shelf, {
+        query: '',
+        archive: false,
+        archiveShown: true,
+        sort: UNSORTED,
+        index: roastIndex([]),
+        ...fields,
+      });
+
+    it('lists the current green beans, counting only them', () => {
+      expect(view({})).toEqual({
+        shown: [shelf[1], shelf[2]],
+        total: 2,
+        archived: 0,
+      });
+    });
+
+    it('adds the archived ones with the filter, counting all', () => {
+      const list = view({ archive: true });
+      expect(names(list.shown)).toEqual(['Peru', 'Kenia', 'Sidamo']);
+      expect(list.total).toBe(3);
+      expect(list.archived).toBe(1);
+    });
+
+    it('finds archived ones by a search, counting all only when one is found', () => {
+      const peru = view({ query: ' peru ' });
+      expect(names(peru.shown)).toEqual(['Peru', 'Sidamo']);
+      expect(peru.total).toBe(3);
+      expect(peru.archived).toBe(1);
+      const kenia = view({ query: 'kenia' });
+      expect(names(kenia.shown)).toEqual(['Kenia']);
+      expect(kenia.total).toBe(2);
+    });
+
+    it('never shows archived ones while the settings hide the archive', () => {
+      const list = view({ archive: true, archiveShown: false, query: 'peru' });
+      expect(names(list.shown)).toEqual(['Sidamo']);
+      expect(list.total).toBe(2);
+    });
+  });
+
+  describe('greenBeanDeleteTexts', () => {
+    it('names the roasted beans, the roasts they come from where portions make them more, and the brews', () => {
+      expect(
+        greenBeanDeleteTexts(
+          { beans: 9, roasts: 7, brews: 28, keptBrews: 2 },
+          'de',
+        ),
+      ).toEqual({
+        text: [
+          {
+            key: 'GREEN_BEAN_DELETE_TEXT_BREWS',
+            params: {
+              beans: {
+                key: 'GREEN_BEAN_DELETE_BEANS_FROM_OTHER',
+                params: { count: 7, beans: 9 },
+              },
+              brews: {
+                key: 'GREEN_BEAN_DELETE_BREWS_OTHER',
+                params: { count: 28 },
+              },
+            },
+          },
+          {
+            key: 'GREEN_BEAN_DELETE_KEEPS_BREWS_OTHER',
+            params: { count: 2 },
+          },
+          { key: 'DELETE_SHEET_BACKUP', params: {} },
+        ],
+        along: [
+          {
+            key: 'GREEN_BEAN_DELETED_ALONG_BREWS',
+            params: {
+              beans: {
+                key: 'GREEN_BEAN_DELETE_BEANS_OTHER',
+                params: { count: 9 },
+              },
+              brews: {
+                key: 'GREEN_BEAN_DELETE_BREWS_OTHER',
+                params: { count: 28 },
+              },
+            },
+          },
+        ],
+      });
+    });
+
+    it('names one roasted bean without brews in the singular', () => {
+      const texts = greenBeanDeleteTexts(
+        { beans: 1, roasts: 1, brews: 0, keptBrews: 0 },
+        'de',
+      );
+      expect(texts.text).toEqual([
+        {
+          key: 'GREEN_BEAN_DELETE_TEXT_ONE',
+          params: {
+            beans: {
+              key: 'GREEN_BEAN_DELETE_BEANS_ONE',
+              params: { count: 1 },
+            },
+          },
+        },
+        { key: 'DELETE_SHEET_BACKUP', params: {} },
+      ]);
+      expect(texts.along).toEqual([
+        {
+          key: 'GREEN_BEAN_DELETED_ALONG',
+          params: {
+            beans: { key: 'GREEN_BEAN_DELETE_BEANS_ONE', params: { count: 1 } },
+          },
+        },
+      ]);
+    });
+
+    it('has no texts without a roast', () => {
+      expect(
+        greenBeanDeleteTexts(
+          { beans: 0, roasts: 0, brews: 0, keptBrews: 0 },
+          'de',
+        ),
+      ).toEqual({ text: [], along: [] });
+    });
+  });
+
+  describe('greenBeanSortChoices', () => {
+    const afters = (stored: IBeanPageSort) =>
+      greenBeanSortChoices(stored).map((choice) => choice.after);
+
+    it('offers last roasted, purchase date, weight left and name, last roasted first from the start', () => {
+      expect(afters(UNSORTED)).toEqual([
+        BEAN_SORT_AFTER.ROASTING_DATE,
+        BEAN_SORT_AFTER.PURCHASE_DATE,
+        BEAN_SORT_AFTER.WEIGHT_REMAINING,
+        BEAN_SORT_AFTER.NAME,
+      ]);
+      expect(greenBeanSortShown(UNSORTED)).toEqual({
+        after: BEAN_SORT_AFTER.ROASTING_DATE,
+        reversed: false,
+      });
+    });
+
+    it('keeps a stored sort by creation date as a fifth one, in its direction', () => {
+      const created = sortBy(
+        BEAN_SORT_AFTER.CREATION_DATE,
+        BEAN_SORT_ORDER.DESCENDING,
+      );
+      expect(afters(created)).toContain(BEAN_SORT_AFTER.CREATION_DATE);
+      expect(greenBeanSortShown(created)).toEqual({
+        after: BEAN_SORT_AFTER.CREATION_DATE,
+        reversed: true,
+      });
+    });
+
+    it('sorts by the last roast for a stored sort the list does not offer', () => {
+      expect(
+        greenBeanSortShown(
+          sortBy(BEAN_SORT_AFTER.RATING, BEAN_SORT_ORDER.DESCENDING),
+        ),
+      ).toEqual({ after: BEAN_SORT_AFTER.ROASTING_DATE, reversed: false });
     });
   });
 });
