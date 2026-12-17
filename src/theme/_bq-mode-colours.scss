@@ -54,3 +54,12 @@ $warn-dark: #f2b866;
   --il-wasser-tief: #4a7390;
   --il-wasser-hell: #c9dce8;
 }
+
+// An edge of 1 around a drawing in the edge role: glass, light metal and
+// white parts are barely 1.4:1 against their tile, the edge stays at 3:1 or
+// more in both modes.
+@mixin illustration-edge {
+  filter: drop-shadow(1px 0 0 var(--il-kante))
+    drop-shadow(-1px 0 0 var(--il-kante)) drop-shadow(0 1px 0 var(--il-kante))
+    drop-shadow(0 -1px 0 var(--il-kante));
+}

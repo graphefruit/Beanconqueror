@@ -1,3 +1,5 @@
+@use 'bq-mode-colours' as mode;
+
 // Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
 // look. Values come from bq-tokens.scss only.
@@ -724,10 +726,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-icon {
       width: 80%;
       height: 80%;
-      filter: drop-shadow(1px 0 0 var(--il-kante))
-        drop-shadow(-1px 0 0 var(--il-kante))
-        drop-shadow(0 1px 0 var(--il-kante))
-        drop-shadow(0 -1px 0 var(--il-kante));
+      @include mode.illustration-edge;
     }
 
     // The photo of a machine, whole on its tile.
