@@ -1,6 +1,8 @@
 import { Directive, HostListener, inject, Input } from '@angular/core';
 import { NgModel } from '@angular/forms';
 
+import { typedDecimal } from '../stores/core/number-text';
+
 @Directive({ selector: '[ngModel][max-number-value]' })
 export class MaxNumberValueDirective {
   private readonly model = inject(NgModel);
@@ -16,9 +18,8 @@ export class MaxNumberValueDirective {
     if (val === '') {
       val = '0';
     }
-    val = val.replace(/,/g, '.');
-
-    const parsedFloat: number = parseFloat(val);
+    // Its fields are also number fields, which have read the grouping.
+    const parsedFloat: number = typedDecimal(val);
     if (parsedFloat > this.value) {
       this.model.control.setValue(0);
     } else {

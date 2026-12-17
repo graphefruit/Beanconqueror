@@ -128,6 +128,7 @@ import {
   shotImportRows,
   shotTimeOfDay,
 } from '../../../stores/brews/shot-import-rules';
+import { typedDecimal } from '../../../stores/core/number-text';
 import {
   brewStopProgram,
   ChosenStop,
@@ -1680,7 +1681,8 @@ export class BrewBrewingPreparationDeviceComponent
     ) {
       let val = params.preinfusionPauseStart;
       if (typeof val === 'string') {
-        val = parseFloat((val as string).replace(/,/g, '.'));
+        // The number field has read the grouping already.
+        val = typedDecimal(val);
       }
       if (!isNaN(val)) {
         // Truncate to one decimal place, e.g. 2.98 -> 2.9
@@ -1706,7 +1708,8 @@ export class BrewBrewingPreparationDeviceComponent
     ) {
       let val = params.preinfusionPauseTime;
       if (typeof val === 'string') {
-        val = parseFloat((val as string).replace(/,/g, '.'));
+        // The number field has read the grouping already.
+        val = typedDecimal(val);
       }
       if (!isNaN(val)) {
         // Truncate to one decimal place, e.g. 2.98 -> 2.9

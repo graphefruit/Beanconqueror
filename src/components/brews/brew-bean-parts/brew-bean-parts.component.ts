@@ -276,7 +276,10 @@ export class BrewBeanPartsComponent {
   }
 
   protected setWeight(index: number, key: BeanPartWeight, value: unknown) {
-    const grams = gramsOfText(value as string);
+    const grams = gramsOfText(
+      value as string,
+      this.translate.getCurrentLang() ?? 'en',
+    );
     if (grams === (this.parts()[index]?.[key] ?? 0)) {
       return;
     }

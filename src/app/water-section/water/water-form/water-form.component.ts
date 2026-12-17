@@ -442,7 +442,7 @@ export class WaterFormComponent implements OnInit {
     const sca =
       field === 'total_alkalinity'
         ? khAgainstSca({
-            value: parseAmount(draft.total_alkalinity),
+            value: parseAmount(draft.total_alkalinity, this.words.language()),
             unit: WATER_UNIT_KEYS.includes(key) ? key : undefined,
           })
         : undefined;
@@ -468,7 +468,11 @@ export class WaterFormComponent implements OnInit {
 
   /** The general hardness from calcium and magnesium, as the button names it. */
   protected readonly calculated = computed(() => {
-    const amount = hardnessFromIons(this.draft(), this.base()?.type);
+    const amount = hardnessFromIons(
+      this.draft(),
+      this.words.language(),
+      this.base()?.type,
+    );
     if (!amount) {
       return undefined;
     }

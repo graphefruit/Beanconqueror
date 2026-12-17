@@ -12,11 +12,12 @@ import {
   ModalController,
 } from '@ionic/angular';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { typedDecimal } from '../../../stores/core/number-text';
 
 @Component({
   selector: 'app-brew-brix-calculator',
@@ -39,6 +40,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 export class BrewBrixCalculatorComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly translate = inject(TranslateService);
 
   public static COMPONENT_ID = 'brew-brix-calculator';
 
@@ -53,7 +55,10 @@ export class BrewBrixCalculatorComponent {
   }
 
   public async setBrix() {
-    const brix = parseFloat(String(this.brix).replace(',', '.'));
+    const brix =
+      typeof this.brix === 'number'
+        ? this.brix
+        : typedDecimal(this.brix, this.translate.getCurrentLang() ?? 'en');
     if (Number.isNaN(brix)) {
       // Unreadable input must not overwrite the TDS already entered.
       this.dismiss();

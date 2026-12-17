@@ -14,6 +14,7 @@ import {
   rangeValueText,
   spokenValueText,
   steppedRangeValue,
+  typedRangeValue,
 } from '../../../directive/range-name.directive';
 
 /** Live region key of a stepped value: a newer one replaces it while it waits. */
@@ -29,22 +30,22 @@ export interface StepperBounds {
  * The number typed into a stepper, kept within its bounds and rounded to the
  * decimals of its step; `null` for "off" (0 or the word for off) where the
  * stepper can be switched off; undefined if the text is no number. Takes a
- * decimal comma as well as a point.
+ * decimal comma as well as a point and the grouping of `language`.
  */
 export function parseStepperValue(
   text: string,
   bounds: StepperBounds,
+  language: string,
   offWord?: string,
 ): number | null | undefined {
-  const normalized = text.replace(/\s/g, '').replace(',', '.');
+  const typed = typedRangeValue(text, language);
   if (
     offWord !== undefined &&
-    (normalized.toLowerCase() === offWord.toLowerCase() ||
-      Number(normalized) === 0)
+    (text.replace(/\s/g, '').toLowerCase() === offWord.toLowerCase() ||
+      typed === 0)
   ) {
-    return normalized === '' ? undefined : null;
+    return null;
   }
-  const typed = normalized === '' ? Number.NaN : Number(normalized);
   if (!Number.isFinite(typed)) {
     return undefined;
   }
@@ -347,6 +348,7 @@ export class StepperComponent {
     const typed = parseStepperValue(
       field.value,
       this.bounds(),
+      documentLanguage(),
       this.canSwitchOff() ? offWord : undefined,
     );
     const current = this.isOff() ? null : this.value();

@@ -50,13 +50,14 @@ export function hardnessFromIons(
     | 'general_hardness'
     | 'general_hardness_type'
   >,
+  language: string,
   type?: WATER_TYPES,
 ): { value: number; unit: string } | undefined {
   const typed = draft.general_hardness_type;
   const unit = ['UNKNOWN', ''].includes(typed) ? 'MG_L' : typed;
   const per = PER_MMOL[unit === 'MG_L' ? 'PPM' : unit];
-  const calcium = parseAmount(draft.calcium);
-  const magnesium = parseAmount(draft.magnesium);
+  const calcium = parseAmount(draft.calcium, language);
+  const magnesium = parseAmount(draft.magnesium, language);
   if (
     !per ||
     WATER_PRESETS.some((preset) => preset.type === type) ||
@@ -68,7 +69,7 @@ export function hardnessFromIons(
     return undefined;
   }
   const value = hardnessIn(per, calcium, magnesium);
-  return value === parseAmount(draft.general_hardness)
+  return value === parseAmount(draft.general_hardness, language)
     ? undefined
     : { value, unit };
 }
@@ -84,9 +85,10 @@ const CALCULATOR_UNITS = ['DH', 'MMOL_L', 'PPM'] as const;
 export function calculatedHardness(
   calcium: string,
   magnesium: string,
+  language: string,
 ): readonly WaterAmount[] | undefined {
-  const ca = parseAmount(calcium);
-  const mg = parseAmount(magnesium);
+  const ca = parseAmount(calcium, language);
+  const mg = parseAmount(magnesium, language);
   if (ca === 0 && mg === 0) {
     return undefined;
   }

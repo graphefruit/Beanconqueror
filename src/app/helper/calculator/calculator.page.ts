@@ -95,7 +95,7 @@ const CALCULATORS: Readonly<Record<CalculatorKind, Calculator>> = {
       { label: 'PAGE_HELPER_BREW_RATIO_WATER_WEIGHT', ...GRAMS },
     ],
     results: ([coffee, water], words) => {
-      const ratio = brewRatio(coffee, water);
+      const ratio = brewRatio(coffee, water, words.language());
       const value =
         ratio === undefined
           ? undefined
@@ -123,7 +123,7 @@ const CALCULATORS: Readonly<Record<CalculatorKind, Calculator>> = {
       { label: 'WATER_SECTION.WATER.MAGNESIUM', ...MG_L },
     ],
     results: ([calcium, magnesium], words) => {
-      const amounts = calculatedHardness(calcium, magnesium);
+      const amounts = calculatedHardness(calcium, magnesium, words.language());
       return HARDNESS_LABELS.map(([label, saidLabel = label], index) => {
         const amount = amounts?.[index];
         const said = amount
