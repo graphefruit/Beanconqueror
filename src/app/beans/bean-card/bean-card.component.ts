@@ -85,7 +85,7 @@ type BeanEntry = DeepReadonly<IBean>;
 const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
 
 /**
- * The card of a bean: its photo or a bean, the name, and below it the facts
+ * The card of a bean: its photo, if it has one, the name, and below it the facts
  * of the bean (frozen, thawed, decaffeinated) before roaster and roast type,
  * in at most two lines; rating and heart, a button of its own, at the end of
  * the head; the rest of the bag below the head, then the values of the view
@@ -135,7 +135,9 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
-      <app-thumb bqLead icon="beanconqueror-beans" [photo]="photo()" />
+      @if (photo(); as path) {
+        <app-thumb bqLead icon="beanconqueror-beans" [photo]="path" />
+      }
       @if (view().rating; as rating) {
         <app-card-rating bqMarks [rating]="rating" />
       }

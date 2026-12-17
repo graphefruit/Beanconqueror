@@ -139,6 +139,14 @@ describe('BeanCardComponent', () => {
     ]);
   });
 
+  it('shows a picture only for a bean with a photo, so the name starts at the edge', async () => {
+    await show(stored());
+    expect(element().querySelector('app-thumb')).toBeNull();
+
+    await show(stored({ attachments: ['beans/kiambu.jpg'] }));
+    expect(element().querySelector('app-thumb')).not.toBeNull();
+  });
+
   it('names the button short and reads the values as a list after it', async () => {
     await show(stored());
 

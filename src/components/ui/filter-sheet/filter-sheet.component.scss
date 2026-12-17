@@ -158,8 +158,14 @@ ion-checkbox {
   font-variant-numeric: tabular-nums;
 }
 
-.group {
+// The groups 12 apart, the first at the top of the section; the rows of a
+// group are a list, which would lose its margin to the rule above.
+.properties > * + * {
   margin-block-start: var(--bq-space-3);
+}
+
+.properties > h2 + * {
+  margin-block-start: 0;
 }
 
 .chips {
@@ -202,7 +208,9 @@ ion-checkbox {
   }
 }
 
-ion-searchbar.search {
+// As wide as the rows below it and 8 above them; the search of the blocks
+// would take the gutter a second time and no room below.
+:host ion-searchbar.bq-field.search {
   padding: 0 0 var(--bq-space-2);
 }
 
@@ -227,6 +235,11 @@ ion-footer {
   color: var(--bq-text-secondary);
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+// The note keeps 4 below the result it belongs to.
+.note {
+  margin-block-start: calc(var(--bq-space-1) - var(--bq-space-2));
 }
 
 .foot {

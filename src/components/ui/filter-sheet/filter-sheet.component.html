@@ -9,7 +9,7 @@
       <div class="head">
         <h1 class="title">{{ facet.title }}</h1>
         <ion-button class="reset bq-text" fill="clear" [disabled]="!facet.any" (click)="clearPage()">{{
-          'LIST_FILTER_NONE' | translate
+          'LIST_FILTER_CLEAR_SELECTION' | translate
         }}</ion-button>
       </div>
     } @else {
@@ -102,8 +102,9 @@
       </fieldset>
     }
     @if (groups().length > 0 || facetRows().length > 0) {
-      <section class="apart" aria-labelledby="filter-sheet-properties">
-        <h2 id="filter-sheet-properties" class="legend">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
+      <section class="apart properties" aria-labelledby="filter-sheet-properties">
+        <!-- Named for screen readers only; the groups name themselves. -->
+        <h2 id="filter-sheet-properties" class="visually-hidden">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
         @for (group of groups(); track group.title; let index = $index) {
           @if (group.row) {
             @let summary = group.chosen || ('LIST_FILTER_ALL_VALUES' | translate: { count: group.options.length });
@@ -153,10 +154,13 @@
     <!-- What it shows above "Show" (two words at most), which is
          named with it; Ionic reads an aria-label once, the text follows. -->
     <p class="result" aria-hidden="true">{{ result() }}</p>
+    @if (note()) {
+      <p class="result note" aria-hidden="true">{{ note() }}</p>
+    }
     <ion-button class="bq-primary" color="accent" expand="block" (click)="close($event.target, true)">
       <span class="visually-hidden">{{ 'LIST_FILTER_APPLY' | translate: { result: result() } }}</span>
       <span aria-hidden="true">{{ 'LIST_FILTER_SHOW_BUTTON' | translate }}</span>
     </ion-button>
-    <span class="visually-hidden" role="status">{{ result() }}</span>
+    <span class="visually-hidden" role="status">{{ status() }}</span>
   </div>
 </ion-footer>
