@@ -598,8 +598,9 @@ new code ◀─signal── CollectionStore      entries
   the brew as it is stored when it runs, never the brew on the screen, and
   resolves whether it was saved; the callers show their toast only then.
   The list and the Home tab follow the change through the storage event, not
-  through `brewAction`; the brews of a bean (`associated-brews`) still read
-  their brews again on `brewAction`.
+  through `brewAction`; so do the brews of a bean, method, grinder, water or
+  vessel (`associated-brews`), which show the same cards as the list
+  (`app-brew-card-row` with `BrewCards`).
   The brew filter keeps the filter being edited in a signal and takes its
   options (pressure profiles, top of the rating range, whether the chosen
   methods have tools) from the rows of `BrewListStore` and the

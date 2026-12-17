@@ -13,9 +13,9 @@
 </ion-header>
 <ion-content>
     @if(rows().length > 0) {
-      <app-virtual-list [items]="rows()" [itemKey]="rowKey" [estimateSize]="180" [clearOfAddButton]="false">
+      <app-virtual-list [items]="rows()" [itemKey]="rowKey" [estimateSize]="cards.estimate()" [clearOfAddButton]="false">
         <ng-template [appVirtualRow]="rows()" let-row>
-          <brew-information [collapsed]="false" [forBean]="forBean()" [brew]="row | brewOfRow: shownWith()" />
+          <app-brew-card-row [row]="row" [cards]="cards" />
         </ng-template>
       </app-virtual-list>
     } @else {
