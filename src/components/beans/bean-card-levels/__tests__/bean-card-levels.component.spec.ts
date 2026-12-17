@@ -181,7 +181,7 @@ describe('BeanCardLevelsComponent', () => {
     expect(words(element.querySelector('section .note'))).toBe(
       de.BEAN_CARD_LEVELS_COMPACT_NOTE,
     );
-    expect(element.querySelectorAll('button.down').length).toBe(3);
+    expect(element.querySelectorAll('button.down').length).toBe(4);
   });
 
   it('marks the values with a fixed place, without a handle', async () => {
@@ -445,6 +445,37 @@ describe('BeanCardLevelsComponent', () => {
     expect(none.length).toBe(BEAN_CARD_KEYS.length - 1);
     expect(none.every((item) => item.classList.contains('off'))).toBeTrue();
     expect(row(element, 'roaster')?.classList).not.toContain('off');
+  });
+
+  it('moves all values off the card into detailed, focuses detailed and offers Undo', async () => {
+    let undo: (taken: boolean) => void = () => undefined;
+    showUndoToast.and.returnValue(
+      new Promise<boolean>((resolve) => (undo = resolve)),
+    );
+    settings.set(onCard(['roaster'], { compact: [], detailed: [] }));
+    const { element, fixture } = await render();
+
+    element
+      .querySelector('#bean-card-level-none')
+      ?.closest('section')
+      ?.querySelector<HTMLButtonElement>('button.down')
+      ?.click();
+    await fixture.whenStable();
+
+    const moved = BEAN_CARD_KEYS.length - 1;
+    expect(settings().bean_card_view?.detailed?.length).toBe(moved);
+    expect(showUndoToast).toHaveBeenCalledOnceWith(
+      'CARD_LEVEL_MOVED_OTHER',
+      { count: String(moved), level: de.CARD_LEVEL_DETAILED },
+      jasmine.anything(),
+    );
+    expect(document.activeElement?.id).toBe('bean-card-level-detailed');
+
+    undo(true);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(settings().bean_card_view?.detailed).toEqual([]);
+    expect(document.activeElement?.id).toBe('bean-card-level-none');
   });
 
   it('takes back with "Undo" only the values it moved', async () => {

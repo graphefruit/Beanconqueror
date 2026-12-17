@@ -62,7 +62,7 @@ import {
       [names]="names()"
       [compactNote]="'BREW_CARD_LEVELS_COMPACT_NOTE' | translate"
       (opened)="open($event)"
-      (lowered)="actions.lower($event)"
+      (movedAll)="actions.moveAll($event)"
       (moved)="actions.drag($event)"
     />
   `,

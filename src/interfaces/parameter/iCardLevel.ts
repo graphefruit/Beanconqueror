@@ -50,9 +50,11 @@ export interface CardLevelMove<K extends string> {
   readonly by: number;
 }
 
-/** The group a value of `level` goes to one level down. */
-export function cardLevelBelow(level: CardLevel): CardGroup {
-  return CARD_GROUPS[CARD_GROUPS.indexOf(level) + 1];
+/** Where "all" of `from` goes: one group down, from off the card into detailed. */
+export function cardLevelAllTo(from: CardGroup): CardGroup {
+  return from === 'none'
+    ? 'detailed'
+    : CARD_GROUPS[CARD_GROUPS.indexOf(from) + 1];
 }
 
 /** A value in the editor of the views. */

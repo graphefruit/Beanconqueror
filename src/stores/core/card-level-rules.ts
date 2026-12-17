@@ -3,7 +3,7 @@ import {
   CARD_LEVELS,
   CardGroup,
   CardLevel,
-  cardLevelBelow,
+  cardLevelAllTo,
   CardLevelRow,
   CardLevelSection,
 } from '../../interfaces/parameter/iCardLevel';
@@ -21,7 +21,7 @@ import { DeepReadonly } from './read-only';
  * The types live beside the stored data, so building blocks can show them.
  */
 export type { CardGroup, CardLevel, CardLevelRow, CardLevelSection };
-export { CARD_LEVELS, cardLevelBelow };
+export { CARD_LEVELS, cardLevelAllTo };
 
 /** Compact fits one line, also at the narrowest width. */
 const COMPACT_MAX = 2;
@@ -307,20 +307,19 @@ export function setCardLevel<K extends string>(
 }
 
 /**
- * Moves the shown values of the group `from` one group down: compact to
- * standard, standard to detailed, detailed off the card. A value out of the
- * form keeps its group. Undefined when the group shows none.
+ * Moves the shown values of the group `from` to `cardLevelAllTo`: compact to
+ * standard, standard to detailed, detailed off the card, off the card into
+ * detailed. A value out of the form keeps its group. Undefined when the
+ * group shows none.
  */
-export function cardLevelDown<K extends string>(
+export function cardLevelMoveAll<K extends string>(
   source: CardLevelSource<K>,
-  from: CardLevel,
+  from: CardGroup,
 ): CardLevelChange<K> | undefined {
-  const to = cardLevelBelow(from);
+  const to = cardLevelAllTo(from);
   const after = new Map(cardGroups(source));
-  for (const [key, group] of after) {
-    if (group === from && source.inForm(key)) {
-      after.set(key, to);
-    }
+  for (const key of cardLevelMovedAll(source, from)) {
+    after.set(key, to);
   }
   return changeTo(source, after);
 }
@@ -410,14 +409,18 @@ export function cardLevelsBack<K extends string>(
   return changeTo(source, after);
 }
 
-/** The values "All one level down" moves out of `level`: those in the form. */
-export function cardLevelLowered<K extends string>(
+/** The values "all" moves out of `from`: those in the form its target takes. */
+export function cardLevelMovedAll<K extends string>(
   source: CardLevelSource<K>,
-  level: CardLevel,
+  from: CardGroup,
 ): K[] {
   const groups = cardGroups(source);
+  const to = cardLevelAllTo(from);
   return source.keys.filter(
-    (key) => groups.get(key) === level && source.inForm(key),
+    (key) =>
+      groups.get(key) === from &&
+      source.inForm(key) &&
+      cardLevelAllowed(source, key, to),
   );
 }
 

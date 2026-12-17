@@ -4,8 +4,6 @@ import {
   CARD_GROUP_CHOICE_NAMES,
   CARD_GROUP_NAMES,
   CardGroup,
-  CardLevel,
-  cardLevelBelow,
   CardLevelMove,
   CardLevelName,
   CardLevelSection,
@@ -16,9 +14,10 @@ import { UIAlert } from '../../services/uiAlert';
 import { UIToast } from '../../services/uiToast';
 import {
   cardLevelAllowed,
+  cardLevelAllTo,
   CardLevelChange,
-  cardLevelDown,
-  cardLevelLowered,
+  cardLevelMoveAll,
+  cardLevelMovedAll,
   cardLevelsBack,
   CardLevelSource,
   moveCardValue,
@@ -62,12 +61,12 @@ export interface CardLevelActions<K extends string> {
   move(key: K, by: number): Promise<void>;
   drag(move: CardLevelMove<K>): void;
   /**
-   * "All one level down": the shown values of `level` go one group down,
-   * the focus to its heading, and a toast says how many and offers "Undo",
-   * which takes back only those values. Detailed asks first, as its values
-   * leave the card.
+   * "All one level down" (and "Add all" off the card): the
+   * shown values of `from` go to `cardLevelAllTo`, and a toast says how many
+   * and offers "Undo", which takes back only those values. Detailed asks
+   * first, as its values leave the card.
    */
-  lower(level: CardLevel): Promise<void>;
+  moveAll(from: CardGroup): Promise<void>;
 }
 
 type Store<K extends string> = (make: CardLevelMake<K>) => Promise<boolean>;
@@ -89,49 +88,45 @@ async function removeAllConfirmed(
 }
 
 /**
- * "All one level down" of `level`, with its toast and "Undo"; the values it
- * moves are read when the change is written, after the ones before it.
+ * "All" of `from`, with its toast and "Undo"; the values it moves are read
+ * when the change is written, after the ones before it.
  */
-function lowerLevel<K extends string>(
+function moveAllOf<K extends string>(
   host: CardLevelHost<K>,
   store: Store<K>,
-): (level: CardLevel) => Promise<void> {
+): (from: CardGroup) => Promise<void> {
   const uiToast = inject(UIToast);
   const uiAlert = inject(UIAlert);
   const destroyRef = inject(DestroyRef);
   const t = appText();
   const language = appLanguage();
-  return async (level) => {
-    if (level === 'detailed' && !(await removeAllConfirmed(uiAlert, t))) {
+  return async (from) => {
+    if (from === 'detailed' && !(await removeAllConfirmed(uiAlert, t))) {
       return;
     }
+    const to = cardLevelAllTo(from);
     let before: CardLevelSource<K> | undefined;
-    let lowered: K[] = [];
+    let moved: K[] = [];
     const ownToast = host.takesOwnFields?.() ?? false;
-    host.focusHead(level);
+    // Brought onto the card, the values are looked at where they now stand.
+    host.focusHead(from === 'none' ? to : from);
     const stored = await store((source) => {
       before = source;
-      lowered = cardLevelLowered(source, level);
-      return cardLevelDown(source, level);
+      moved = cardLevelMovedAll(source, from);
+      return cardLevelMoveAll(source, from);
     });
     const was = before;
     if (!stored || ownToast || !was) {
       return;
     }
     const undo = await uiToast.showUndoToast(
-      pluralKey('CARD_LEVEL_MOVED', lowered.length, language()),
-      {
-        count: String(lowered.length),
-        level: t(CARD_GROUP_NAMES[cardLevelBelow(level)]),
-      },
+      pluralKey('CARD_LEVEL_MOVED', moved.length, language()),
+      { count: String(moved.length), level: t(CARD_GROUP_NAMES[to]) },
       { until: destroyRef },
     );
-    if (
-      undo &&
-      (await store((source) => cardLevelsBack(source, was, lowered)))
-    ) {
+    if (undo && (await store((source) => cardLevelsBack(source, was, moved)))) {
       uiToast.announceUndone();
-      host.focusHead(level);
+      host.focusHead(from);
     }
   };
 }
@@ -175,6 +170,6 @@ export function cardLevelActions<K extends string>(
     },
     move,
     drag: ({ key, by }) => void move(key, by),
-    lower: lowerLevel(host, store),
+    moveAll: moveAllOf(host, store),
   };
 }

@@ -23,8 +23,7 @@ import {
   CARD_GROUP_CHOICE_NAMES,
   CARD_GROUP_NAMES,
   CardGroup,
-  CardLevel,
-  cardLevelBelow,
+  cardLevelAllTo,
   CardLevelMove,
   CardLevelName,
   CardLevelSection,
@@ -39,11 +38,26 @@ const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {
   detailed: 'CARD_LEVEL_DETAILED_NOTE',
 };
 
+/** The button that moves all values of a group, shown and said. */
+const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
+  compact: { shown: 'CARD_LEVEL_DOWN', say: 'CARD_LEVEL_DOWN_SAY' },
+  standard: { shown: 'CARD_LEVEL_DOWN', say: 'CARD_LEVEL_DOWN_SAY' },
+  // Below detailed the values leave the card: said as such.
+  detailed: {
+    shown: 'CARD_LEVEL_REMOVE_ALL',
+    say: 'CARD_LEVEL_REMOVE_ALL_SAY',
+  },
+  // Shown without its target ("Add all"), said with it: a longer label no
+  // longer fits beside the long heading on a phone and drops below it.
+  none: { shown: 'CARD_LEVEL_ADD_ALL', say: 'CARD_LEVEL_ADD_ALL_SAY' },
+};
+
 /**
  * The values of a list card in its views, compact within standard within
  * detailed, and those not on the card: per group a heading with its count
  * ("Standard 6 of 6 · full"), the button "All one level down" ("Remove
- * all" in detailed) while the group shows a value, and the values in the order of the card. A value
+ * all" in detailed, "Add all" off the card) while the group
+ * has a value in the form, and the values in the order of the card. A value
  * out of the form stays grey at its place and counts nothing. A tap on a
  * value asks the page for its sheet, which changes its group and moves it
  * without dragging; the handle moves it within its group. The headings are
@@ -88,21 +102,24 @@ const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {
               ) | translate: section.params
             }}</span>
           </h2>
-          @if (section.below) {
+          @if (section.all) {
             <button
               type="button"
               class="down"
               [attr.aria-label]="
-                section.below.say
+                section.all.say
                   | translate
                     : {
                         from: (section.title | translate),
-                        to: (section.below.to | translate),
+                        to: (section.all.to | translate),
                       }
               "
-              (click)="lowered.emit(section.level!)"
+              (click)="movedAll.emit(section.group)"
             >
-              {{ section.below.shown | translate }}
+              {{
+                section.all.shown
+                  | translate: { to: (section.all.to | translate) }
+              }}
             </button>
           }
         </div>
@@ -191,18 +208,16 @@ export class CardLevelListComponent<K extends string> {
   public readonly idPrefix = input.required<string>();
   /** The row of `key` asks for its sheet. */
   public readonly opened = output<K>();
-  /** "All one level down" of a view. */
-  public readonly lowered = output<CardLevel>();
+  /** "All one level down" of a group, or all off the card into detailed. */
+  public readonly movedAll = output<CardGroup>();
   /** A value was dragged within its group. */
   public readonly moved = output<CardLevelMove<K>>();
 
   protected readonly shown = computed(() =>
     this.sections().map((section) => {
       const names = this.names();
-      const level = section.group === 'none' ? undefined : section.group;
       return {
         group: section.group,
-        level,
         headId: `${this.idPrefix()}${section.group}`,
         title: CARD_GROUP_NAMES[section.group],
         choice: CARD_GROUP_CHOICE_NAMES[section.group],
@@ -215,19 +230,12 @@ export class CardLevelListComponent<K extends string> {
           section.max !== undefined && section.count > section.max
             ? { count: section.count, max: section.max }
             : undefined,
-        below:
-          level && section.rows.some((row) => row.inForm)
-            ? {
-                to: CARD_GROUP_NAMES[cardLevelBelow(level)],
-                // Below detailed the values leave the card: said as such.
-                ...(level === 'detailed'
-                  ? {
-                      shown: 'CARD_LEVEL_REMOVE_ALL',
-                      say: 'CARD_LEVEL_REMOVE_ALL_SAY',
-                    }
-                  : { shown: 'CARD_LEVEL_DOWN', say: 'CARD_LEVEL_DOWN_SAY' }),
-              }
-            : undefined,
+        all: section.rows.some((row) => row.inForm)
+          ? {
+              to: CARD_GROUP_NAMES[cardLevelAllTo(section.group)],
+              ...ALL_TEXTS[section.group],
+            }
+          : undefined,
         rows: section.rows.map((row) => ({
           key: row.key,
           name: names.get(row.key)?.name ?? row.key,
