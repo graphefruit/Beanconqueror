@@ -238,7 +238,7 @@ describe('BrewPage', () => {
     shown.showArchive();
 
     expect(keys(shown)).toEqual(['b']);
-    expect(shown.filterWords()).toBe('1 filter');
+    expect(shown.chips()).toEqual([{ key: 'state:archive', label: 'Archive' }]);
     expect(shown.status()).toBe('1 of 2 brews');
   });
 
@@ -255,7 +255,7 @@ describe('BrewPage', () => {
 
     expect(keys(shown)).toEqual(['a', 'archive-head', 'c']);
     expect(shown.narrowed()).toBeTrue();
-    expect(shown.filterWords()).toBe('');
+    expect(shown.chips()).toEqual([]);
     expect(shown.status()).toBe('2 of 3 brews');
   });
 
@@ -280,7 +280,7 @@ describe('BrewPage', () => {
 
     expect(settings().brew_filter.OPEN.bean).toEqual(['bean']);
     expect(shown.query()).toBe('');
-    expect(shown.filterWords()).toBe('1 Filter');
+    expect(shown.chips()).toEqual([{ key: 'bean:bean', label: 'Open' }]);
     expect(shown.suggestions()).toEqual([]);
   });
 
@@ -403,6 +403,50 @@ describe('BrewPage', () => {
     expect(settings().brew_filter.OPEN).toEqual(
       new Settings().GET_BREW_FILTER(),
     );
+  });
+
+  it('gives each value a chip in words, the name of its property where the entry is gone', () => {
+    useLanguage('de');
+    const shown = page();
+    brews.change([storedBrew('a', 1)]);
+    setFilter({
+      favourite: true,
+      bean: ['bean', 'gone'],
+      mill: ['mill'],
+      profiles: ['Blooming'],
+      rating: { lower: 3, upper: 5 },
+    });
+
+    expect(shown.chips().map((chip) => chip.label)).toEqual([
+      'Favoriten',
+      'Open',
+      'Bohnensorte',
+      'Mill',
+      'Blooming',
+      'Bewertung ab 3',
+    ]);
+    expect(shown.filters()).toBe(6);
+  });
+
+  it('removes only the value of a chip', async () => {
+    const shown = page();
+    brews.change([storedBrew('a', 1)]);
+    setFilter({ bean: ['bean', 'done'], favourite: true });
+
+    await shown.removeChip('bean:bean');
+    expect(settings().brew_filter.OPEN.bean).toEqual(['done']);
+    expect(settings().brew_filter.OPEN.favourite).toBeTrue();
+
+    shown.showArchive();
+    await shown.removeChip('state:archive');
+    expect(shown.chips().map((chip) => chip.key)).toEqual([
+      'state:favourite',
+      'bean:done',
+    ]);
+
+    saved = false;
+    await shown.removeChip('state:favourite');
+    expect(settings().brew_filter.OPEN.favourite).toBeTrue();
   });
 
   it('keeps the filter where it cannot be stored', async () => {

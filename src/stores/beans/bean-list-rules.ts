@@ -1,5 +1,6 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
+import { FilterValue, filterValue } from '../core/filter-value';
 import { DeepReadonly } from '../core/read-only';
 import { isFrozen } from './bean-rules';
 
@@ -138,26 +139,103 @@ function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
   return rows;
 }
 
+export type BeanFilterKind =
+  | 'favourite'
+  | 'state'
+  | 'type'
+  | 'roaster'
+  | 'rating'
+  | 'roast'
+  | 'from'
+  | 'to';
+
 /**
- * The filters set (V5 T3): favourites, each state ticked, and each property
- * that differs from the start `none`; the sort is no filter.
+ * The values that narrow the list, one chip each: favourites, each state
+ * ticked, each roasting type and roaster, then each range and date that
+ * differs from the start `none`. The sort is no filter.
  */
+export function beanFilterValues(
+  filter: IBeanPageFilter,
+  none: IBeanPageFilter,
+  states: readonly BeanState[],
+): FilterValue<BeanFilterKind>[] {
+  const differs = (a: unknown, b: unknown) =>
+    JSON.stringify(a) !== JSON.stringify(b);
+  const each = (kind: BeanFilterKind, values: readonly string[] = []) =>
+    [...new Set(values)].map((value) => filterValue(kind, value));
+  const when = (set: unknown, kind: BeanFilterKind, value = '') =>
+    set ? [filterValue(kind, value)] : [];
+  return [
+    ...when(filter.favourite, 'favourite'),
+    ...each('state', states),
+    ...each('type', filter.bean_roasting_type),
+    ...each('roaster', filter.bean_roaster),
+    ...when(differs(filter.rating, none.rating), 'rating'),
+    ...when(differs(filter.roast_range, none.roast_range), 'roast'),
+    ...when(filter.roastingDateStart, 'from', filter.roastingDateStart),
+    ...when(filter.roastingDateEnd, 'to', filter.roastingDateEnd),
+  ];
+}
+
+/** The filters set, as many as there are chips. */
 export function beanFilterCount(
   filter: IBeanPageFilter,
   none: IBeanPageFilter,
   states: readonly BeanState[],
 ): number {
-  const differs = (a: unknown, b: unknown) =>
-    JSON.stringify(a) !== JSON.stringify(b);
-  return (
-    [
-      filter.favourite,
-      differs(filter.rating, none.rating),
-      differs(filter.roast_range, none.roast_range),
-      (filter.bean_roasting_type ?? []).length > 0,
-      (filter.bean_roaster ?? []).length > 0,
-      !!filter.roastingDateStart,
-      !!filter.roastingDateEnd,
-    ].filter(Boolean).length + states.length
+  return beanFilterValues(filter, none, states).length;
+}
+
+/**
+ * Filter and states without the value of the chip `key`; a range or date
+ * goes back to the start `none`. Without a roaster left the field goes, as
+ * an empty list would let no bean pass.
+ */
+export function withoutBeanFilterValue(
+  filter: IBeanPageFilter,
+  none: IBeanPageFilter,
+  states: readonly BeanState[],
+  key: string,
+): { filter: IBeanPageFilter; states: BeanState[] } {
+  const chip = beanFilterValues(filter, none, states).find(
+    (one) => one.key === key,
   );
+  const next = { ...filter };
+  const rest = states.filter(
+    (state) => chip?.kind !== 'state' || state !== chip.value,
+  );
+  switch (chip?.kind) {
+    case 'favourite':
+      next.favourite = false;
+      break;
+    case 'type':
+      next.bean_roasting_type = filter.bean_roasting_type.filter(
+        (type) => String(type) !== chip.value,
+      );
+      break;
+    case 'roaster': {
+      const roasters = filter.bean_roaster.filter(
+        (roaster) => roaster !== chip.value,
+      );
+      if (roasters.length > 0) {
+        next.bean_roaster = roasters;
+      } else {
+        delete next.bean_roaster;
+      }
+      break;
+    }
+    case 'rating':
+      next.rating = none.rating;
+      break;
+    case 'roast':
+      next.roast_range = none.roast_range;
+      break;
+    case 'from':
+      next.roastingDateStart = '';
+      break;
+    case 'to':
+      next.roastingDateEnd = '';
+      break;
+  }
+  return { filter: next, states: rest };
 }

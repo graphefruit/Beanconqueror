@@ -2,6 +2,7 @@ import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
+import { FilterValue, filterValue } from '../core/filter-value';
 import { DeepReadonly } from '../core/read-only';
 import { ListRow } from '../preparations/preparation-list-rules';
 import { BrewListRow, BrewSegment } from './brew-list-rules';
@@ -149,28 +150,79 @@ export function ratingNarrows(
   return !!rating && (rating.lower !== -1 || rating.upper !== maxRating);
 }
 
-/** The filters set, each property and each state once; the number of the filter line. */
+export type BrewFilterKind = 'state' | BrewFacet | 'rating';
+
+/**
+ * The values that narrow the list, one chip each: the states ticked, the
+ * archive among them, each value of each property, the rating range. Tools
+ * narrow only with a method.
+ */
+export function brewFilterValues(
+  filter: DeepReadonly<IBrewPageFilter>,
+  show: BrewShow,
+  maxRating: number,
+): FilterValue<BrewFilterKind>[] {
+  const ticked: Record<(typeof BREW_STATES)[number], boolean> = {
+    favourite: filter.favourite,
+    best_brew: filter.best_brew,
+    chart_data: filter.chart_data,
+    archive: show === 'archive',
+  };
+  const withMethod = filter.method_of_preparation.length > 0;
+  return [
+    ...BREW_STATES.filter((state) => ticked[state]).map((state) =>
+      filterValue<BrewFilterKind>('state', state),
+    ),
+    ...BREW_FACETS.filter(
+      (facet) => facet !== 'method_of_preparation_tools' || withMethod,
+    ).flatMap((facet) =>
+      [...new Set(filter[facet] ?? [])].map((value) =>
+        filterValue<BrewFilterKind>(facet, value),
+      ),
+    ),
+    ...(ratingNarrows(filter.rating, maxRating)
+      ? [filterValue<BrewFilterKind>('rating')]
+      : []),
+  ];
+}
+
+/** The filters set, as many as there are chips. */
 export function brewFilterCount(
   filter: DeepReadonly<IBrewPageFilter>,
   show: BrewShow,
   maxRating: number,
 ): number {
-  const facets = BREW_FACETS.filter(
-    (facet) =>
-      (filter[facet]?.length ?? 0) > 0 &&
-      // Tools narrow only with a method.
-      (facet !== 'method_of_preparation_tools' ||
-        filter.method_of_preparation.length > 0),
-  ).length;
-  const states = [filter.favourite, filter.best_brew, filter.chart_data].filter(
-    Boolean,
-  ).length;
-  return (
-    facets +
-    states +
-    Number(ratingNarrows(filter.rating, maxRating)) +
-    Number(show === 'archive')
+  return brewFilterValues(filter, show, maxRating).length;
+}
+
+/**
+ * Filter and archive state without the value of the chip `key`. Without a
+ * method left the tools go too, as they narrow only with one.
+ */
+export function withoutBrewFilterValue(
+  filter: DeepReadonly<IBrewPageFilter>,
+  show: BrewShow,
+  maxRating: number,
+  key: string,
+): { filter: IBrewPageFilter; show: BrewShow } {
+  const chip = brewFilterValues(filter, show, maxRating).find(
+    (one) => one.key === key,
   );
+  const next = structuredClone(filter) as IBrewPageFilter;
+  if (chip?.kind === 'state' && chip.value !== 'archive') {
+    next[chip.value as 'favourite' | 'best_brew' | 'chart_data'] = false;
+  } else if (chip?.kind === 'rating') {
+    next.rating = defaultBrewFilter(maxRating).rating;
+  } else if (chip && chip.kind !== 'state') {
+    next[chip.kind] = next[chip.kind].filter((value) => value !== chip.value);
+    if (next.method_of_preparation.length === 0) {
+      next.method_of_preparation_tools = [];
+    }
+  }
+  return {
+    filter: next,
+    show: chip?.key === 'state:archive' ? 'active' : show,
+  };
 }
 
 /** The filter with the values of a chosen suggestion added to their field. */

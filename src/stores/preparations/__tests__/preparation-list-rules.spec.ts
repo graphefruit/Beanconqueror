@@ -293,33 +293,31 @@ describe('what the head of the list shows', () => {
   it('names the state shown and the chosen styles as chips', () => {
     expect(activeChips(DEFAULT_LIST_STATE)).toEqual([]);
     expect(activeChips(state({ show: 'archive' }))).toEqual([
-      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ARCHIVE'] },
+      { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
     ]);
     expect(
       activeChips(
         state({ show: 'archive', styles: [S.ESPRESSO, S.POUR_OVER] }),
       ),
     ).toEqual([
-      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ARCHIVE'] },
-      {
-        key: 'styles',
-        labels: ['PREPARATION_STYLE_ESPRESSO', 'PREPARATION_STYLE_POUR_OVER'],
-      },
+      { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
+      { key: `style:${S.ESPRESSO}`, label: 'PREPARATION_STYLE_ESPRESSO' },
+      { key: `style:${S.POUR_OVER}`, label: 'PREPARATION_STYLE_POUR_OVER' },
     ]);
   });
 
   it('removes what a chip names', () => {
     const narrowed = state({
       show: 'archive',
-      styles: [S.ESPRESSO],
+      styles: [S.ESPRESSO, S.POUR_OVER],
       sort: 'name',
     });
 
     expect(withoutChip(narrowed, 'show')).toEqual(
-      state({ styles: [S.ESPRESSO], sort: 'name' }),
+      state({ styles: [S.ESPRESSO, S.POUR_OVER], sort: 'name' }),
     );
-    expect(withoutChip(narrowed, 'styles')).toEqual(
-      state({ show: 'archive', sort: 'name' }),
+    expect(withoutChip(narrowed, `style:${S.ESPRESSO}`)).toEqual(
+      state({ show: 'archive', styles: [S.POUR_OVER], sort: 'name' }),
     );
   });
 

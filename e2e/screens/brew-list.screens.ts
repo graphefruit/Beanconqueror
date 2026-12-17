@@ -91,7 +91,9 @@ test('preparation chooser of a new brew', async ({ page }) => {
 test('brew list filtered and searched', async ({ page }) => {
   await startWithBrews(page);
   await brewSearch(page).fill('nord');
-  await expect(page.locator('brew app-filter-line')).toHaveText('3 of 8 brews');
+  await expect(page.locator('brew app-active-chips .status')).toHaveText(
+    '3 of 8 brews',
+  );
   await shot(page, 'list-searched');
 });
 

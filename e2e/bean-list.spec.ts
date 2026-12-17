@@ -79,7 +79,7 @@ test('the list shows the beans in stock by name, each card with its bar, rating 
   await expect(page.getByRole('tab', { name: /^Available/ })).toHaveCount(0);
 });
 
-test('frozen and archived beans show by the boxes under "Filter"; one line counts the filters and resets them', async ({
+test('frozen and archived beans show by the boxes under "Filter"; a chip for each, and "Reset all"', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -98,10 +98,12 @@ test('frozen and archived beans show by the boxes under "Filter"; one line count
   await showBeanSegment(page, 'Frozen');
   // The three portions of one bag share a card.
   await expect(beanCards(page)).toHaveCount(2);
-  const line = page.getByRole('button', {
-    name: /^1 filter, \d+ of \d+ beans$/,
-  });
-  await expect(line).toBeVisible();
+  const chips = page.getByRole('group', { name: 'Limits' }).getByRole('button');
+  await expect(chips).toHaveText(['Frozen']);
+  await expect(chips).toHaveAccessibleName('Frozen, remove filter');
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: /^\d+ of \d+ beans$/ }),
+  ).toBeVisible();
   await expect(beanFilterButton(page)).toHaveAccessibleName(/, 1 filter set$/);
 
   await showBeanSegment(page, 'Archive');
@@ -112,14 +114,24 @@ test('frozen and archived beans show by the boxes under "Filter"; one line count
     /, Archived$/,
   );
 
-  // × resets the filters, the message brings them back.
-  await page.getByRole('button', { name: 'Reset filters' }).first().click();
+  // From two chips on "Reset all" ends the line; the message brings them back.
+  await (
+    await openBeanFilter(page)
+  )
+    .getByRole('checkbox', { name: /^Frozen,/ })
+    .click();
+  await sheet(page)
+    .getByRole('button', { name: /^Show / })
+    .click();
+  await dialogsClosed(page);
+  await expect(chips).toHaveText(['Frozen', 'Archive', 'Reset all']);
+  await page.getByRole('button', { name: 'Reset all', exact: true }).click();
   await expect
     .poll(async () => (await beanNames(page)).slice(0, 2))
     .toEqual(STOCK.slice(0, 2));
-  await expect(line).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(beanCards(page)).toHaveCount(3);
+  await expect(chips).toHaveText(['Frozen', 'Archive', 'Reset all']);
 });
 
 test('a search finds over all states and names the state of each card', async ({
@@ -136,7 +148,7 @@ test('a search finds over all states and names the state of each card', async ({
     new RegExp(`^${BEANS.frozen} ?, Frozen, EF1`),
   );
   await expect(
-    page.getByRole('button', { name: /^2 of \d+ beans$/ }),
+    page.getByRole('paragraph').filter({ hasText: /^2 of \d+ beans$/ }),
   ).toBeVisible();
 
   await searchBeans(page, 'nothing like it');

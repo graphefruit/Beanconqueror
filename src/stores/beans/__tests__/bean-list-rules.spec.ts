@@ -3,12 +3,14 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import {
   beanFilterCount,
+  beanFilterValues,
   beanListRows,
   beansByName,
   countBySegment,
   isActiveBean,
   perSegment,
   segmentOf,
+  withoutBeanFilterValue,
 } from '../bean-list-rules';
 
 const FROZEN_AT = '2026-01-10T10:00:00.000Z';
@@ -217,6 +219,77 @@ describe('bean list view', () => {
         none,
         ['frozen', 'archive'],
       ),
-    ).toBe(9);
+    ).toBe(10);
+  });
+
+  describe('a chip for each filter value', () => {
+    const none: IBeanPageFilter = {
+      favourite: false,
+      rating: { upper: 5, lower: 0 },
+      roast_range: { upper: 5, lower: 0 },
+      bean_roasting_type: [],
+      roastingDateStart: '',
+      roastingDateEnd: '',
+      bean_roaster: undefined,
+    };
+    const set = {
+      ...none,
+      favourite: true,
+      rating: { upper: 5, lower: 3 },
+      roast_range: { upper: 4, lower: 1 },
+      bean_roasting_type: ['FILTER', 'OMNI'],
+      roastingDateStart: '2026-01-01',
+      roastingDateEnd: '2026-02-01',
+      bean_roaster: ['The Barn', 'Bonanza', 'The Barn'],
+    } as unknown as IBeanPageFilter;
+
+    it('names states, each type and roaster, ranges and dates', () => {
+      expect(beanFilterValues(none, none, [])).toEqual([]);
+      expect(
+        beanFilterValues(set, none, ['frozen']).map((one) => one.key),
+      ).toEqual([
+        'favourite',
+        'state:frozen',
+        'type:FILTER',
+        'type:OMNI',
+        'roaster:The Barn',
+        'roaster:Bonanza',
+        'rating',
+        'roast',
+        'from:2026-01-01',
+        'to:2026-02-01',
+      ]);
+    });
+
+    it('removes only the value of the chip', () => {
+      const without = (key: string) =>
+        withoutBeanFilterValue(set, none, ['frozen', 'archive'], key);
+      expect(without('roaster:The Barn').filter.bean_roaster).toEqual([
+        'Bonanza',
+      ]);
+      expect(without('type:OMNI').filter.bean_roasting_type).toEqual(
+        set.bean_roasting_type.slice(0, 1),
+      );
+      expect(without('state:frozen')).toEqual({
+        filter: set,
+        states: ['archive'],
+      });
+      expect(without('favourite').filter.favourite).toBeFalse();
+      expect(without('rating').filter.rating).toEqual(none.rating);
+      expect(without('roast').filter.roast_range).toEqual(none.roast_range);
+      expect(without('from:2026-01-01').filter.roastingDateStart).toBe('');
+      expect(without('to:2026-02-01').filter.roastingDateEnd).toBe('');
+      expect(without('unknown')).toEqual({
+        filter: set,
+        states: ['frozen', 'archive'],
+      });
+    });
+
+    it('drops the roasters with the last one, which would let no bean pass', () => {
+      const one = { ...none, bean_roaster: ['Bonanza'] };
+      const next = withoutBeanFilterValue(one, none, [], 'roaster:Bonanza');
+      expect('bean_roaster' in next.filter).toBeFalse();
+      expect(one.bean_roaster).toEqual(['Bonanza']);
+    });
   });
 });
