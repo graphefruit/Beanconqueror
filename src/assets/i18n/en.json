@@ -1004,7 +1004,6 @@
     "BEAN_ROAST_RANGE_HALF_KEPT": "Stays until you choose a field",
     "BEAN_ROAST_RANGE_STORED_AT": "{{stage}} of {{max}}, stored is {{value}}",
     "BEAN_FORM_GROUP_PURCHASE": "Purchase",
-    "BEAN_FORM_GROUP_ROASTER": "From the roaster",
     "BEAN_FORM_GROUP_ORIGIN": "Origin",
     "BEAN_FORM_GROUP_MISC": "Other",
     "BEAN_ORIGIN_SHARES": "Shares {{sum}} %",

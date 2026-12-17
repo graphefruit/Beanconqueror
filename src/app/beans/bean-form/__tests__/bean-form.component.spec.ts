@@ -144,7 +144,6 @@ const BEAN_FIELDS = [
   'url',
   'ean_article_number',
   'co2e_kg',
-  'finished',
   'note',
   'attachments',
   'frozenDate',
@@ -159,7 +158,6 @@ const GREEN_FIELDS = [
   'aromatics',
   'note',
   'weight',
-  'finished',
   'cost',
   'attachments',
   'url',
@@ -376,6 +374,32 @@ describe('BeanFormComponent', () => {
   });
 
   describe('the page', () => {
+    it('keeps a field switched off in "More fields" also with a value, and names it there', async () => {
+      const settings = new Settings();
+      settings.bean_manage_parameters = switches(true);
+      settings.bean_manage_parameters.co2e_kg = false;
+      harness.form.settings.set(settings);
+      const { element } = await harness.open({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+
+      const row = element.querySelector(
+        'app-more-row button[aria-controls="bean-form-more"]',
+      );
+      expect(row?.getAttribute('aria-expanded')).toBe('false');
+      expect(row?.textContent).toContain('CO2e (kg) per kg roasted coffee');
+      expect(element.querySelector('#bean-form-co2e_kg')).toBeNull();
+    });
+
+    it('offers no switch to archive; the menu of the bean archives it', async () => {
+      const { element } = await openStored({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+
+      expect(element.querySelector('#bean-form-finished')).toBeNull();
+      expect(element.textContent).not.toContain('Archive');
+    });
+
     it('names a new bean, an edited one and a green bean with the titles of the concept', async () => {
       const title = async (inputs: Record<string, unknown>) =>
         (await harness.open(inputs)).element

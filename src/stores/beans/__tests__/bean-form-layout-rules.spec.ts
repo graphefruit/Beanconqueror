@@ -12,6 +12,7 @@ import {
   cellNumberText,
   costCell,
   greenBeanFormLayout,
+  moreFilled,
   originLayout,
 } from '../bean-form-layout-rules';
 
@@ -79,7 +80,7 @@ function moreKeys(layout: BeanFormLayout): Record<string, string[]> {
 describe('bean form layout rules', () => {
   describe('beanFormLayout', () => {
     it('lays out a new bean of a new installation as the concept draws it', () => {
-      const layout = beanFormLayout(factory(), {}, false);
+      const layout = beanFormLayout(factory(), {});
 
       expect(layout.sections).toEqual({
         bean: ['name', 'roaster', 'roastingDate', 'weight', 'cost'],
@@ -88,25 +89,43 @@ describe('bean form layout rules', () => {
         tasting: ['aromatics', 'rating', 'note'],
       });
       expect(moreKeys(layout)).toEqual({
-        purchase: ['buyDate', 'openDate', 'bestDate'],
-        roaster: ['url', 'ean_article_number', 'co2e_kg', 'cupping_points'],
+        purchase: [
+          'buyDate',
+          'openDate',
+          'bestDate',
+          'url',
+          'ean_article_number',
+          'co2e_kg',
+        ],
         origin: ['certification', 'purchasing_price', 'fob_price'],
-        other: ['attachments'],
+        other: ['cupping_points', 'attachments'],
       });
       expect(layout.moreCount).toBe(11);
       expect(layout.more.map((group) => group.label)).toEqual([
         'BEAN_FORM_GROUP_PURCHASE',
-        'BEAN_FORM_GROUP_ROASTER',
         'BEAN_FORM_GROUP_ORIGIN',
         'BEAN_FORM_GROUP_MISC',
       ]);
     });
 
-    it('offers "Finished?" only for a stored bean', () => {
-      expect(moreKeys(beanFormLayout(factory(), {}, true)).other).toEqual([
-        'attachments',
-        'finished',
+    it('offers no switch to archive a stored bean, which its menu does', () => {
+      const keys = Object.values(moreKeys(beanFormLayout(factory(), {})));
+
+      expect(keys.flat()).not.toContain('finished');
+    });
+
+    it('places a field by its switch alone, in a new bean as in a stored one', () => {
+      const added = beanFormLayout(factory(), {});
+      const stored = { co2e_kg: 4.2, url: 'https://roaster.example' };
+      const edited = beanFormLayout(factory(), stored);
+
+      expect(edited.sections).toEqual(added.sections);
+      expect(edited.more).toEqual(added.more);
+      expect(moreFilled(edited.more, stored)).toEqual([
+        'BEAN_DATA_URL',
+        'BEAN_DATA_CO2E_KG',
       ]);
+      expect(moreFilled(added.more, {})).toEqual([]);
     });
 
     it('puts every field switched off into its group of more fields', () => {
@@ -123,7 +142,7 @@ describe('bean form layout rules', () => {
         beanMix: false,
         bean_information: false,
       };
-      const layout = beanFormLayout(off, {}, false);
+      const layout = beanFormLayout(off, {});
 
       expect(layout.sections).toEqual({
         bean: ['name', 'roaster', 'roastingDate', 'weight'],
@@ -132,21 +151,23 @@ describe('bean form layout rules', () => {
         tasting: [],
       });
       expect(moreKeys(layout)).toEqual({
-        purchase: ['buyDate', 'openDate', 'bestDate', 'cost'],
-        roaster: [
+        purchase: [
+          'buyDate',
+          'openDate',
+          'bestDate',
+          'cost',
           'url',
           'ean_article_number',
           'co2e_kg',
-          'bean_roasting_type',
-          'roast_range',
-          'roast',
-          'decaffeinated',
-          'cupping_points',
         ],
+        roast: ['bean_roasting_type', 'roast_range', 'roast', 'decaffeinated'],
         // The origins hide as one: their own switches only count with them.
         origin: ['beanMix', 'bean_information'],
-        other: ['aromatics', 'rating', 'note', 'attachments'],
+        other: ['aromatics', 'cupping_points', 'rating', 'note', 'attachments'],
       });
+      expect(layout.more.map((group) => group.label)).toContain(
+        'BEAN_PAGE_ROAST',
+      );
     });
 
     it('keeps the fields a bean needs, also where they were stored off', () => {
@@ -158,7 +179,7 @@ describe('bean form layout rules', () => {
         weight: false,
       };
 
-      expect(beanFormLayout(stored, {}, false).sections.bean).toEqual([
+      expect(beanFormLayout(stored, {}).sections.bean).toEqual([
         'name',
         'roaster',
         'roastingDate',
@@ -167,7 +188,7 @@ describe('bean form layout rules', () => {
       ]);
     });
 
-    it('shows a field switched off where the bean holds a value', () => {
+    it('keeps a field switched off in "More fields" also with a value, and names it there', () => {
       const off: IBeanParameter = {
         ...factory(),
         url: false,
@@ -192,27 +213,36 @@ describe('bean form layout rules', () => {
         bean_information: [{ country: 'Kenia' } as IBeanInformation],
         attachments: ['a.jpg'],
       };
-      const layout = beanFormLayout(off, bean, false);
+      const layout = beanFormLayout(off, bean);
 
       expect(layout.sections).toEqual({
         bean: [
           'name',
           'roaster',
           'roastingDate',
-          'buyDate',
           'weight',
           'cost',
-          'url',
           'attachments',
         ],
-        roast: ['bean_roasting_type', 'roast_range', 'roast', 'decaffeinated'],
-        origin: ['beanMix', 'bean_information'],
-        tasting: ['aromatics', 'cupping_points', 'rating', 'note'],
+        roast: [],
+        origin: [],
+        tasting: ['aromatics', 'rating', 'note'],
       });
+      expect(moreFilled(layout.more, bean)).toEqual([
+        'BEAN_DATA_BUY_DATE',
+        'BEAN_DATA_URL',
+        'BEAN_DATA_ROASTING_TYPE',
+        'BEAN_DATA_ROAST_NAME',
+        'BEAN_DATA_ROAST_NAME_TYPE',
+        'BEAN_DATA_DECAFFEINATED',
+        'BEAN_SORT_MIX',
+        'BEAN_SORT_INFORMATION',
+        'BEAN_DATA_CUPPING_POINTS',
+      ]);
     });
 
     it('takes a new bean as it is stored for one without any value', () => {
-      const layout = beanFormLayout(allOff(), NEW_BEAN, false);
+      const layout = beanFormLayout(allOff(), NEW_BEAN);
 
       expect(layout.sections).toEqual({
         bean: ['name', 'roaster', 'roastingDate', 'weight'],
@@ -220,16 +250,7 @@ describe('bean form layout rules', () => {
         origin: [],
         tasting: [],
       });
-      expect(moreKeys(layout).roaster).toEqual([
-        'url',
-        'ean_article_number',
-        'co2e_kg',
-        'bean_roasting_type',
-        'roast_range',
-        'roast',
-        'decaffeinated',
-        'cupping_points',
-      ]);
+      expect(moreFilled(layout.more, NEW_BEAN)).toEqual([]);
     });
 
     for (const unknown of ['UNKNOWN', 'Unknown', '', null, undefined]) {
@@ -239,7 +260,7 @@ describe('bean form layout rules', () => {
           bean_roasting_type: unknown,
         } as unknown as Partial<IBean>;
 
-        expect(beanFormLayout(allOff(), bean, false).sections.roast).toEqual(
+        expect(moreFilled(beanFormLayout(allOff(), bean).more, bean)).toEqual(
           [],
         );
       });
@@ -263,23 +284,16 @@ describe('bean form layout rules', () => {
       const layout = beanFormLayout(
         { ...allOff(), bean_information: true },
         legacy,
-        false,
       );
 
-      expect(layout.sections.bean).toEqual([
-        'name',
-        'roaster',
-        'roastingDate',
-        'weight',
-        'cost',
-        'ean_article_number',
+      expect(moreFilled(layout.more, legacy)).toEqual([
+        'BEAN_DATA_COST',
+        'BEAN_DATA_EAN',
+        'BEAN_DATA_ROASTING_TYPE',
+        'BEAN_DATA_ROAST_NAME',
+        'BEAN_DATA_ROAST_NAME_TYPE',
+        'BEAN_DATA_CUPPING_POINTS',
       ]);
-      expect(layout.sections.roast).toEqual([
-        'bean_roasting_type',
-        'roast_range',
-        'roast',
-      ]);
-      expect(layout.sections.tasting).toEqual(['cupping_points']);
       expect(moreKeys(layout).origin).not.toContain('fob_price');
     });
 
@@ -300,21 +314,19 @@ describe('bean form layout rules', () => {
         cupping_points: '0',
         rating: 0,
       };
-      const layout = beanFormLayout(off, fresh, false);
+      const layout = beanFormLayout(off, fresh);
 
-      expect(layout.sections.roast).not.toContain('roast');
-      expect(layout.sections.roast).not.toContain('bean_roasting_type');
-      expect(layout.sections.origin).toEqual(['bean_information']);
-      expect(layout.sections.tasting).toEqual(['aromatics', 'note']);
+      expect(moreFilled(layout.more, fresh)).toEqual([]);
     });
 
     it('shows the type of roast for an own roast name alone', () => {
       const off = { ...factory(), roast: false };
 
-      expect(
-        beanFormLayout(off, { roast_custom: 'Nordic light' }, false).sections
-          .roast,
-      ).toContain('roast');
+      const bean = { roast_custom: 'Nordic light' };
+
+      expect(moreFilled(beanFormLayout(off, bean).more, bean)).toEqual([
+        'BEAN_DATA_ROAST_NAME_TYPE',
+      ]);
     });
 
     it('shows mix and origins for a stored bean with several origins', () => {
@@ -327,9 +339,9 @@ describe('bean form layout rules', () => {
         ],
       };
 
-      expect(beanFormLayout(off, bean, false).sections.origin).toEqual([
-        'beanMix',
-        'bean_information',
+      expect(moreFilled(beanFormLayout(off, bean).more, bean)).toEqual([
+        'BEAN_SORT_MIX',
+        'BEAN_SORT_INFORMATION',
       ]);
     });
 
@@ -341,7 +353,7 @@ describe('bean form layout rules', () => {
         ],
       };
 
-      expect(moreKeys(beanFormLayout(factory(), bean, false)).origin).toEqual([
+      expect(moreKeys(beanFormLayout(factory(), bean)).origin).toEqual([
         'purchasing_price',
         'fob_price',
       ]);
@@ -350,12 +362,11 @@ describe('bean form layout rules', () => {
     it('lists the share switched off only for a blend', () => {
       const off = { ...factory(), percentage: false };
 
-      expect(moreKeys(beanFormLayout(off, {}, false)).origin).not.toContain(
+      expect(moreKeys(beanFormLayout(off, {})).origin).not.toContain(
         'percentage',
       );
       expect(
-        moreKeys(beanFormLayout(off, { beanMix: BEAN_MIX_ENUM.BLEND }, false))
-          .origin,
+        moreKeys(beanFormLayout(off, { beanMix: BEAN_MIX_ENUM.BLEND })).origin,
       ).toContain('percentage');
     });
 
@@ -366,10 +377,9 @@ describe('bean form layout rules', () => {
         ean_article_number: 4006381333931,
         bean_information: [null],
       } as unknown as Partial<IBean>;
-      const layout = beanFormLayout(off, legacy, false);
+      const layout = beanFormLayout(off, legacy);
 
-      expect(layout.sections.bean).toContain('ean_article_number');
-      expect(layout.sections.bean).not.toContain('url');
+      expect(moreFilled(layout.more, legacy)).toEqual(['BEAN_DATA_EAN']);
     });
   });
 
@@ -500,10 +510,8 @@ describe('bean form layout of freezing and of green beans', () => {
   ];
 
   it('shows the fields of freezing only while freezing is on', () => {
-    expect(beanFormLayout(factory(), {}, true).frozen).toEqual([]);
-    expect(beanFormLayout(factory(), {}, true, true).frozen).toEqual(
-      frozenFields,
-    );
+    expect(beanFormLayout(factory(), {}).frozen).toEqual([]);
+    expect(beanFormLayout(factory(), {}, true).frozen).toEqual(frozenFields);
   });
 
   for (const frozen of [
@@ -513,24 +521,20 @@ describe('bean form layout of freezing and of green beans', () => {
     { frozenStorageType: 'COFFEE_BAG' },
   ] as Partial<IBean>[]) {
     it(`keeps showing freezing for a bean with ${Object.keys(frozen)[0]}, also with freezing off`, () => {
-      expect(beanFormLayout(factory(), frozen, true).frozen).toEqual(
-        frozenFields,
-      );
+      expect(beanFormLayout(factory(), frozen).frozen).toEqual(frozenFields);
     });
   }
 
   it('takes no storage type of before for frozen data', () => {
     expect(
-      beanFormLayout(
-        factory(),
-        { frozenStorageType: 'UNKNOWN' } as Partial<IBean>,
-        true,
-      ).frozen,
+      beanFormLayout(factory(), {
+        frozenStorageType: 'UNKNOWN',
+      } as Partial<IBean>).frozen,
     ).toEqual([]);
   });
 
   it('lays out a new green bean with the rare fields in "More fields"', () => {
-    const layout = greenBeanFormLayout({}, false);
+    const layout = greenBeanFormLayout({});
 
     expect(layout.sections).toEqual({
       bean: ['name', 'date', 'weight', 'cost'],
@@ -550,17 +554,14 @@ describe('bean form layout of freezing and of green beans', () => {
     expect(layout.moreCount).toBe(5);
   });
 
-  it('shows the rare fields of a green bean that hold a value, and "Finished?" of a stored one', () => {
-    const layout = greenBeanFormLayout(
-      {
-        url: 'https://importer.example',
-        ean_article_number: '400',
-        cupping_points: '86',
-        decaffeinated: true,
-        attachments: ['a.jpg'],
-      },
-      true,
-    );
+  it('shows the rare fields of a green bean that hold a value', () => {
+    const layout = greenBeanFormLayout({
+      url: 'https://importer.example',
+      ean_article_number: '400',
+      cupping_points: '86',
+      decaffeinated: true,
+      attachments: ['a.jpg'],
+    });
 
     expect(layout.sections.bean).toEqual([
       'name',
@@ -578,7 +579,7 @@ describe('bean form layout of freezing and of green beans', () => {
       'rating',
       'note',
     ]);
-    expect(moreKeys(layout)).toEqual({ other: ['finished'] });
+    expect(layout.more).toEqual([]);
   });
 
   it('puts the harvest of a green bean into the grid of its origin', () => {

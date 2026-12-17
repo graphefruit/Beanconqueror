@@ -25,8 +25,8 @@ import { toast } from './support/toast';
 
 /**
  * Editing a bean on the bean page: what "Save" stores, how the page is left
- * without saving (with a question once something was changed), and
- * archiving from "More fields".
+ * without saving (with a question once something was changed), and that
+ * an archived bean stays archived; archiving itself is in the menu.
  */
 
 const DISCARD_QUESTION = /Bean information has been changed/;
@@ -193,26 +193,24 @@ test('Escape asks before a changed bean is dropped', async ({ page }) => {
   expect(await storedBeans(page)).toEqual(data.BEANS);
 });
 
-test('switching on "Archive" in "More fields" archives the bean without a rating question', async ({
+test('editing an archived bean offers no archive switch and keeps it archived', async ({
   page,
 }) => {
   await startWithBeans(page);
 
-  await beanAction(page, BEANS.ethiopia, 'Edit');
+  await showBeanSegment(page, 'Archive');
+  await beanAction(page, BEANS.archived, 'Edit');
   await page.getByRole('button', { name: /^More fields/ }).click();
-  await page.getByRole('switch', { name: 'Archive' }).click();
+  await expect(page.getByRole('switch', { name: 'Archive' })).toHaveCount(0);
+  await beanField(page, /^Weight/).fill('300');
+  await beanField(page, /^Weight/).blur();
   await saveBean(page);
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
   await dialogsClosed(page);
-  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
-  await expect.poll(() => beanStateCount(page, 'Archive')).toBe(4);
-  expect(await storedBean(page, BEANS.ethiopia)).toMatchObject({
+  expect(await storedBean(page, BEANS.archived)).toMatchObject({
     finished: true,
-    rating: 0,
+    weight: 300,
   });
-
-  await showBeanSegment(page, 'Archive');
-  await expect(beanCard(page, BEANS.ethiopia)).toBeVisible();
-  expect(await beanNames(page)).toContain(BEANS.ethiopia);
+  await expect(beanCard(page, BEANS.archived)).toBeVisible();
 });

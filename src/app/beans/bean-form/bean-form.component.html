@@ -119,7 +119,7 @@
 
   @if (layout().moreCount > 0) {
     <div class="bq-card group">
-      <app-more-row label="BEAN_PAGE_MORE_FIELDS" [count]="layout().moreCount" [(expanded)]="moreOpen" controls="bean-form-more" />
+      <app-more-row label="BEAN_PAGE_MORE_FIELDS" [count]="layout().moreCount" [summary]="moreSummary()" [(expanded)]="moreOpen" controls="bean-form-more" />
       @if (moreOpen()) {
         <div id="bean-form-more">
           @for (group of blocks().more; track group.label) {
@@ -232,11 +232,6 @@
     @case ('decaffeinated') {
       <ion-toggle id="bean-form-decaffeinated" class="row toggle bq-form-toggle" justify="space-between" [labelPlacement]="large() ? 'stacked' : 'start'" [attr.alignment]="large() ? 'start' : 'center'" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
         'BEAN_DATA_DECAFFEINATED' | translate
-      }}</ion-toggle>
-    }
-    @case ('finished') {
-      <ion-toggle id="bean-form-finished" class="row toggle bq-form-toggle" justify="space-between" [labelPlacement]="large() ? 'stacked' : 'start'" [attr.alignment]="large() ? 'start' : 'center'" [checked]="!!draft().finished" (ionChange)="set('finished', $event.detail.checked)">{{
-        'FINISHED' | translate
       }}</ion-toggle>
     }
     @case ('rating') {

@@ -14,16 +14,16 @@ import { hasSortInformation, isBlendMix } from './bean-form-rules';
 
 /**
  * Where the bean form puts each field: in its section while the bean
- * fields switch it on or it holds a value, else in a group of "More
- * fields". The form follows the settings; nothing shows only because it
- * could.
+ * fields switch it on, else in a group of "More fields", also with a
+ * value, so that a field stays in one place between adding and editing.
+ * "More fields" names the folded fields that hold a value.
  */
 
 /** The sections of the form, below the title, in this order. */
 export type BeanFormSection = 'bean' | 'roast' | 'origin' | 'tasting';
 
 /** The groups of "More fields", in this order. */
-export type BeanMoreGroup = 'purchase' | 'roaster' | 'origin' | 'other';
+export type BeanMoreGroup = 'purchase' | 'roast' | 'origin' | 'other';
 
 /** The fields of a frozen bean, which have no switch of their own. */
 export const FROZEN_KEYS = [
@@ -34,11 +34,11 @@ export const FROZEN_KEYS = [
 ] as const;
 
 /**
- * A field of the form: a switch of the bean fields, "Finished?", a field of
- * a frozen bean, or the buy date of a green bean.
+ * A field of the form: a switch of the bean fields, a field of a frozen
+ * bean, or the buy date of a green bean.
  */
 export type BeanFormKey =
-  keyof IBeanParameter | 'finished' | 'date' | (typeof FROZEN_KEYS)[number];
+  keyof IBeanParameter | 'date' | (typeof FROZEN_KEYS)[number];
 
 export interface BeanFormField {
   readonly key: BeanFormKey;
@@ -68,7 +68,7 @@ interface Place {
   readonly key: BeanFormKey;
   readonly label: string;
   readonly section: BeanFormSection;
-  /** Where it goes while it is off and empty. */
+  /** Where it goes while it is off. */
   readonly group: BeanMoreGroup;
   readonly filled: (bean: FormBean) => boolean;
 }
@@ -97,6 +97,11 @@ function chosen(value: unknown): boolean {
   return filled(value) && !NO_CHOICE.includes(value as string);
 }
 
+/** Whether a stored field holds a value: a number, a text, a choice or a ticked box. */
+export function holdsValue(value: unknown): boolean {
+  return value === true || chosen(value);
+}
+
 /**
  * Every field of the bean form, in its order. The roast fields count as a
  * value only where they differ from what a new bean has.
@@ -122,35 +127,35 @@ const PLACES: readonly Place[] = [
     filled(b.weight),
   ),
   place('cost', 'BEAN_DATA_COST', 'bean', 'purchase', (b) => filled(b.cost)),
-  place('url', 'BEAN_DATA_URL', 'bean', 'roaster', (b) => filled(b.url)),
-  place('ean_article_number', 'BEAN_DATA_EAN', 'bean', 'roaster', (b) =>
+  place('url', 'BEAN_DATA_URL', 'bean', 'purchase', (b) => filled(b.url)),
+  place('ean_article_number', 'BEAN_DATA_EAN', 'bean', 'purchase', (b) =>
     filled(b.ean_article_number),
   ),
-  place('co2e_kg', 'BEAN_DATA_CO2E_KG', 'bean', 'roaster', (b) =>
+  place('co2e_kg', 'BEAN_DATA_CO2E_KG', 'bean', 'purchase', (b) =>
     filled(b.co2e_kg),
   ),
   place(
     'bean_roasting_type',
     'BEAN_DATA_ROASTING_TYPE',
     'roast',
-    'roaster',
+    'roast',
     (b) => chosen(b.bean_roasting_type),
   ),
-  place('roast_range', 'BEAN_DATA_ROAST_NAME', 'roast', 'roaster', (b) =>
+  place('roast_range', 'BEAN_DATA_ROAST_NAME', 'roast', 'roast', (b) =>
     filled(b.roast_range),
   ),
   place(
     'roast',
     'BEAN_DATA_ROAST_NAME_TYPE',
     'roast',
-    'roaster',
+    'roast',
     (b) => chosen(b.roast) || filled(b.roast_custom),
   ),
   place(
     'decaffeinated',
     'BEAN_DATA_DECAFFEINATED',
     'roast',
-    'roaster',
+    'roast',
     (b) => b.decaffeinated === true,
   ),
   place(
@@ -168,12 +173,8 @@ const PLACES: readonly Place[] = [
   place('aromatics', 'BEAN_DATA_AROMATICS', 'tasting', 'other', (b) =>
     filled(b.aromatics),
   ),
-  place(
-    'cupping_points',
-    'BEAN_DATA_CUPPING_POINTS',
-    'tasting',
-    'roaster',
-    (b) => filled(b.cupping_points),
+  place('cupping_points', 'BEAN_DATA_CUPPING_POINTS', 'tasting', 'other', (b) =>
+    filled(b.cupping_points),
   ),
   place('rating', 'BREW_DATA_RATING', 'tasting', 'other', (b) =>
     filled(b.rating),
@@ -192,7 +193,7 @@ const PLACES: readonly Place[] = [
 
 const GROUP_LABELS: Readonly<Record<BeanMoreGroup, string>> = {
   purchase: 'BEAN_FORM_GROUP_PURCHASE',
-  roaster: 'BEAN_FORM_GROUP_ROASTER',
+  roast: 'BEAN_PAGE_ROAST',
   origin: 'BEAN_FORM_GROUP_ORIGIN',
   other: 'BEAN_FORM_GROUP_MISC',
 };
@@ -209,14 +210,13 @@ function place(
 
 /**
  * The places of the fields of `bean` with the switches `set`: a field
- * switched on or holding a value in its section, any other in its group of
- * "More fields". "Finished?" is only for a stored bean and always in
- * "More fields".
+ * switched on in its section, any other in its group of "More fields".
+ * Photos, whose switch the form leaves aside, sit in the section once
+ * there are some.
  */
 export function beanFormLayout(
   set: Readonly<IBeanParameter>,
   bean: FormBean,
-  editing: boolean,
   freezing = false,
 ): BeanFormLayout {
   const fields = beanFormFields(set);
@@ -231,8 +231,11 @@ export function beanFormLayout(
     more.set(group, [...(more.get(group) ?? []), field]);
 
   for (const { key, label, section, group, filled } of PLACES) {
-    const on = key !== 'attachments' && fields[key as keyof IBeanParameter];
-    if (on || filled(bean)) {
+    const on =
+      key === 'attachments'
+        ? filled(bean)
+        : fields[key as keyof IBeanParameter];
+    if (on) {
       sections[section].push(key);
     } else {
       toMore(group, { key, label });
@@ -248,10 +251,30 @@ export function beanFormLayout(
       }
     }
   }
-  if (editing) {
-    toMore('other', { key: 'finished', label: 'FINISHED' });
-  }
   return withGroups(sections, more, frozenKeys(freezing, bean));
+}
+
+/**
+ * The labels of the fields in "More fields" that hold a value in `bean`,
+ * in their order, so that the folded row says what it hides. A value of
+ * an origin counts where any origin holds it.
+ */
+export function moreFilled(
+  more: readonly BeanMoreFields[],
+  bean: FormBean,
+): string[] {
+  const origins = bean.bean_information ?? [];
+  return more
+    .flatMap((group) => group.fields)
+    .filter(({ key }) => {
+      const place = PLACES.find((each) => each.key === key);
+      return place
+        ? place.filled(bean)
+        : origins.some((origin) =>
+            filled(origin?.[key as keyof IBeanInformation]),
+          );
+    })
+    .map(({ label }) => label);
 }
 
 /** The fields of freezing: shown while freezing is on, or the bean holds any. */
@@ -345,13 +368,9 @@ const GREEN_PLACES: readonly Readonly<{
 /**
  * The fields of a green bean: name, buy date, weight, cost, one origin,
  * flavour, rating and notes always; the rarer ones once they hold a value,
- * else in "More fields", where "Finished?" of a stored one waits too. The
- * green bean has no switches of its own.
+ * else in "More fields". The green bean has no switches of its own.
  */
-export function greenBeanFormLayout(
-  greenBean: FormGreenBean,
-  editing: boolean,
-): BeanFormLayout {
+export function greenBeanFormLayout(greenBean: FormGreenBean): BeanFormLayout {
   const sections: Record<BeanFormSection, BeanFormKey[]> = {
     bean: [],
     roast: [],
@@ -365,9 +384,6 @@ export function greenBeanFormLayout(
     } else {
       rare.push({ key, label });
     }
-  }
-  if (editing) {
-    rare.push({ key: 'finished', label: 'FINISHED' });
   }
   const more = new Map<BeanMoreGroup, BeanFormField[]>(
     rare.length > 0 ? [['other', rare]] : [],

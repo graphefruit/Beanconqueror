@@ -10,7 +10,6 @@ import {
   greenBeanAction,
   greenBeanCard,
   greenBeanNames,
-  greenBeanSegment,
   startWithGreenBeans,
   storedGreenBean,
   storedGreenBeans,
@@ -150,7 +149,7 @@ test('saving an edited green bean stores the changed values', async ({
   // What is left after the roasts of the green bean.
   await expect(page.getByText('Stock', { exact: true })).toBeVisible();
   await openMoreFields(page);
-  await expect(page.getByRole('switch', { name: 'Archive' })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Archive' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add Photo' })).toBeVisible();
 
   await textField(page, 'Name').fill('Brazil Cerrado Mineiro');
@@ -223,32 +222,6 @@ test('closing, the back key and Escape ask before the changes are dropped', asyn
     await expect(greenBeanCard(page, 'Dropped')).toHaveCount(0);
   }
   expect(await storedGreenBeans(page)).toEqual(data.GREEN_BEANS);
-});
-
-test('switching on "Archive" in "More fields" moves the green bean to the archive', async ({
-  page,
-}) => {
-  await startWithGreenBeans(page);
-
-  await greenBeanAction(page, GREEN_BEANS.ethiopia, 'Edit');
-  await openMoreFields(page);
-  await page.getByRole('switch', { name: 'Archive' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(toast(page, 'Green bean edited')).toBeVisible();
-  await dialogsClosed(page);
-  expect(await greenBeanNames(page)).toEqual([
-    GREEN_BEANS.brazil,
-    GREEN_BEANS.kenya,
-  ]);
-  expect((await storedGreenBean(page, GREEN_BEANS.ethiopia))?.finished).toBe(
-    true,
-  );
-  await showTab(greenBeanSegment(page, 'Archive'));
-  expect(await greenBeanNames(page)).toEqual([
-    GREEN_BEANS.ethiopia,
-    GREEN_BEANS.sumatra,
-  ]);
 });
 
 test('a long press on a card opens the green bean for editing', async ({

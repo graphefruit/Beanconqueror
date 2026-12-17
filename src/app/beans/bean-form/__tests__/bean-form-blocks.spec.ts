@@ -30,7 +30,7 @@ describe('beanBlocks', () => {
           'bean_information',
           'certification',
           'fob_price',
-          'finished',
+          'decaffeinated',
         ],
         false,
       ),
@@ -38,7 +38,7 @@ describe('beanBlocks', () => {
       { kind: 'mix' },
       { kind: 'origins' },
       { kind: 'origin-fields', keys: ['certification', 'fob_price'] },
-      { kind: 'row', key: 'finished' },
+      { kind: 'row', key: 'decaffeinated' },
     ]);
   });
 });

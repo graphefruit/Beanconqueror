@@ -72,6 +72,7 @@ import {
   cellNumberText,
   costCell,
   greenBeanFormLayout,
+  moreFilled,
 } from '../../../stores/beans/bean-form-layout-rules';
 import { hasBeanName } from '../../../stores/beans/bean-form-rules';
 import {
@@ -383,13 +384,14 @@ export class BeanFormComponent {
   /** The places of the fields, from what the page opened with, so nothing jumps while typing. */
   protected readonly layout = computed(() =>
     this.green()
-      ? greenBeanFormLayout(this.start(), this.editing())
-      : beanFormLayout(
-          this.beanFields(),
-          this.start(),
-          this.editing(),
-          this.freezing(),
-        ),
+      ? greenBeanFormLayout(this.start())
+      : beanFormLayout(this.beanFields(), this.start(), this.freezing()),
+  );
+  /** The folded fields that hold a value, named in "More fields". */
+  protected readonly moreSummary = computed(() =>
+    moreFilled(this.layout().more, this.draft()).map((label) =>
+      this.text(label),
+    ),
   );
   private readonly custom = computed(
     () =>
