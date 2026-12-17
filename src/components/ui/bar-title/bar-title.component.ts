@@ -40,11 +40,13 @@ import { virtualListOf } from '../../virtual-list/virtual-list.component';
       display: contents;
     }
 
-    /* 17/600 after Back, one line. */
+    /* One line, 2 after Back; without Back 4 in, so its text lines up with
+       the gutter of the list. */
     button {
       min-width: 0;
       max-width: 100%;
       min-height: var(--bq-touch-target);
+      margin-inline-start: calc(var(--bq-space-1) / 2);
       padding: 0 var(--bq-space-2);
       overflow: hidden;
       border: 0;
@@ -52,8 +54,8 @@ import { virtualListOf } from '../../virtual-list/virtual-list.component';
       background: transparent;
       color: var(--bq-text-primary);
       font: inherit;
-      font-size: var(--bq-type-backlink);
-      font-weight: 600;
+      font-size: var(--bq-type-body);
+      font-weight: 700;
       text-overflow: ellipsis;
       white-space: nowrap;
       cursor: pointer;
@@ -66,6 +68,10 @@ import { virtualListOf } from '../../virtual-list/virtual-list.component';
         outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
         outline-offset: calc(-1 * var(--bq-focus-ring-width));
       }
+    }
+
+    :host(:first-child) button {
+      margin-inline-start: var(--bq-space-1);
     }
   `,
 })

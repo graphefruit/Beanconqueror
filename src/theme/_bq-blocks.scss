@@ -263,6 +263,19 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-size: var(--bq-type-backlink);
   }
 
+  // Once the title of a list sits in its bar, a hairline parts the bar from
+  // the list scrolling below it. Drawn as a line below the header, as
+  // app.scss takes every shadow off the header.
+  ion-header:has(app-bar-title > button:not([hidden]))::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    display: block;
+    height: 1px;
+    background: var(--bq-border-card);
+  }
+
   ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {
     padding-inline: calc(var(--bq-space-1) / 2) 0;
     font-weight: 400;

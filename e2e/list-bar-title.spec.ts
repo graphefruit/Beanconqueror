@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { openFromProfile } from './support/profile';
@@ -35,6 +35,16 @@ const LISTS: {
   },
 ];
 
+/** The line below the header: its height and colour, or "none". */
+function hairline(header: Locator): Promise<string> {
+  return header.evaluate((element) => {
+    const line = getComputedStyle(element, '::after');
+    return line.display === 'none' || line.height === '0px'
+      ? 'none'
+      : `${line.height} ${line.backgroundColor}`;
+  });
+}
+
 for (const list of LISTS) {
   test(`${list.page}: the bar names the list once its title has scrolled away`, async ({
     page,
@@ -55,15 +65,20 @@ for (const list of LISTS) {
     const bar = page
       .locator(`${list.page} ion-header`)
       .getByRole('button', { name: `${list.title}. Back to top` });
+    const header = page.locator(`${list.page} ion-header`);
     await expect(heading).toBeVisible();
     await expect(bar).toBeHidden();
+    await expect.poll(() => hairline(header)).toBe('none');
 
     await scrollToEnd(page.locator(list.page).locator(VIRTUAL_LIST).first());
     await expect(bar).toBeVisible();
+    // A hairline parts the bar from the list while the bar names it.
+    await expect.poll(() => hairline(header)).toBe('1px rgba(33, 25, 20, 0.1)');
 
     await bar.click();
     await expect(heading).toBeFocused();
     await expect(heading).toBeInViewport();
     await expect(bar).toBeHidden();
+    await expect.poll(() => hairline(header)).toBe('none');
   });
 }

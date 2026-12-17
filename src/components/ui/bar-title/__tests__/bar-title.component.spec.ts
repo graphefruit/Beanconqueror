@@ -24,8 +24,12 @@ import { BarTitleComponent } from '../bar-title.component';
       <ion-header></ion-header>
       <ion-content><h1 id="mill-title" tabindex="-1">Mühlen</h1></ion-content>
     </section>
-    <section class="page">
+    <section
+      class="page"
+      style="--bq-type-body: 1rem; --bq-space-1: 4px; --bq-space-2: 8px"
+    >
       <ion-header>
+        <button type="button" class="back">Profil</button>
         <app-bar-title title="Mühlen" titleId="mill-title" />
       </ion-header>
       <ion-content>
@@ -41,7 +45,10 @@ class HostComponent {}
   imports: [BarTitleComponent, VirtualListComponent, VirtualRowDirective],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
-    <section class="page">
+    <section
+      class="page"
+      style="--bq-type-body: 1rem; --bq-space-1: 4px; --bq-space-2: 8px"
+    >
       <ion-header>
         <app-bar-title title="Brühungen" titleId="brew-title" />
       </ion-header>
@@ -154,6 +161,12 @@ describe('BarTitleComponent', () => {
       expect(bar().hidden).toBeTrue();
     });
 
+    it('is set in the body size, bold, 2 after Back', () => {
+      const style = getComputedStyle(bar());
+      expect([style.fontSize, style.fontWeight]).toEqual(['16px', '700']);
+      expect(style.marginInlineStart).toBe('2px');
+    });
+
     it('follows the last of several changes reported at once', async () => {
       seen(false, true);
       await fixture.whenStable();
@@ -188,6 +201,14 @@ describe('BarTitleComponent', () => {
 
   describe('on a page with a virtual list', () => {
     beforeEach(() => create(ListHostComponent));
+
+    it('starts 4 in from the bar without Back, its text 8 further', () => {
+      const style = getComputedStyle(bar());
+      expect([style.marginInlineStart, style.paddingInlineStart]).toEqual([
+        '4px',
+        '8px',
+      ]);
+    });
 
     it('lets the list jump to its top, so it renders the rows there again', async () => {
       const content = element().querySelector('ion-content') as HTMLElement & {
