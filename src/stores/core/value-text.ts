@@ -1,4 +1,3 @@
-import currencyToSymbolMap from 'currency-symbol-map/map';
 import moment from 'moment';
 
 import { AppText } from '../../interfaces/i18n/appText';
@@ -15,6 +14,7 @@ import {
   spokenFormats,
 } from '../preparations/preparation-card-rules';
 import { ratingDisplay } from '../settings/settings-view-rules';
+import { currencySymbol } from './currency';
 import { decimalSign, languageTag, numberText } from './number-text';
 import { pluralKey } from './plural-key';
 
@@ -405,10 +405,10 @@ export function costValue(
   language: string,
   currency: string,
 ): ValueText {
-  const symbol =
-    (currencyToSymbolMap as Record<string, string | undefined>)[currency] ??
-    currency;
-  return figureText(numberText(cost, language, { min: 2, max: 2 }), symbol);
+  return figureText(
+    numberText(cost, language, { min: 2, max: 2 }),
+    currencySymbol(currency),
+  );
 }
 
 /** As `costValue`, its text. */
