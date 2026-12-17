@@ -5,7 +5,6 @@ import { BEANS } from './support/bean-data';
 import { beanAction, startWithBeans } from './support/beans';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { localDateTime } from './support/local-time';
 
 /**
  * Text grows with the user's text size, but the app itself does not zoom:
@@ -112,7 +111,17 @@ test.describe('brew cards at 200 % text size', () => {
   test('the brew list card keeps labels, date and time readable', async ({
     page,
   }) => {
-    const clock = localDateTime(now).slice(-5);
+    // The time with 24 hours in the time zone of the browser: "10:30",
+    // "08:30" in UTC.
+    const clock = await page.evaluate(
+      (at) =>
+        new Intl.DateTimeFormat('en', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(at),
+      now.getTime(),
+    );
     await page.getByRole('tab', { name: 'Brews' }).click();
     const card = page.locator('brew app-brew-card').first();
     await expect(card).toBeVisible();
@@ -279,7 +288,7 @@ test.describe('screen text at 200 % text size', () => {
 
   test('freeze dialog lines', async ({ page }) => {
     await startWithBeans(page);
-    await beanAction(page, BEANS.alpha, 'Freeze coffee bean');
+    await beanAction(page, BEANS.alpha, 'Freeze');
     // Wrapped lines must keep their spacing instead of running into each
     // other.
     await expectTextToGrow(

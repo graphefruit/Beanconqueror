@@ -1,0 +1,39 @@
+// The page of a brew or bean detail: its groups as cards on the gutter of
+// the page, the note in its own line breaks, Copy below it, the main button
+// in the footer above a line.
+@mixin page {
+  ion-content {
+    --background: var(--bq-surface-page);
+  }
+
+  .detail {
+    padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-4);
+  }
+
+  // A note keeps its line breaks; a long line still wraps.
+  .note {
+    margin: 0;
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  // 15/600 in the colour of actions, a target of 44.
+  .copy {
+    --padding-start: 0;
+    --padding-end: var(--bq-space-2);
+    --color: var(--bq-text-accent);
+    min-height: var(--bq-touch-target);
+    margin: var(--bq-space-1) 0 0;
+    font-size: var(--bq-type-group);
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  ion-footer {
+    background: var(--bq-surface-page);
+    box-shadow: 0 -1px 0 var(--bq-border-subtle);
+  }
+}

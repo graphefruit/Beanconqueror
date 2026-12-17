@@ -103,7 +103,8 @@ export function brewListView(
  * their head, else at the end the row "Archive · 12 brews", which counts with
  * the same filters and is left out without an archived match (V5 T3). Where
  * the filters (`filtered`) leave no current brew, the empty list says what
- * the archive holds instead of the row.
+ * the archive holds instead of the row. Sorted by date (`byDate`), the
+ * current brews come under heads of their days.
  */
 export function brewListRows(
   view: BrewListView,
@@ -111,34 +112,36 @@ export function brewListRows(
   show: BrewShow,
   archive: boolean,
   filtered: boolean,
-): ListRow<BrewListRow>[] {
-  const card = (item: BrewListRow): ListRow<BrewListRow> => ({
+  byDate = false,
+): BrewRow[] {
+  const card = (item: BrewListRow): BrewRow => ({
     kind: 'card',
     key: item.key,
     item,
   });
-  const rows = view.items.map(card);
+  const rows: BrewRow[] = byDate
+    ? withDayHeads(view.items)
+    : view.items.map(card);
+  // Added in place: a list of 30,000 brews is not copied again.
   if (view.archiveHits.length > 0) {
-    return [
-      ...rows,
+    rows.push(
       {
         kind: 'archiveHead',
         key: 'archive-head',
         count: view.archiveHits.length,
       },
       ...view.archiveHits.map(card),
-    ];
-  }
-  return archive &&
+    );
+  } else if (
+    archive &&
     show === 'active' &&
     query.trim() === '' &&
     view.archived > 0 &&
     (rows.length > 0 || !filtered)
-    ? [
-        ...rows,
-        { kind: 'archiveRow', key: 'archive-row', count: view.archived },
-      ]
-    : rows;
+  ) {
+    rows.push({ kind: 'archiveRow', key: 'archive-row', count: view.archived });
+  }
+  return rows;
 }
 
 /** Whether the rating range leaves out a brew: the whole scale with unrated does not. */
@@ -281,4 +284,65 @@ export function fromBrewFilterState(
     },
     show: state.only.includes('archive') ? 'archive' : 'active',
   };
+}
+
+/** The heads above the first card of a day: its month at a change, and the day. */
+export interface BrewDayHeads {
+  /** The month at a change of month; `first` only read out. */
+  readonly month?: { readonly first: boolean };
+  /** The brews of the day. */
+  readonly count: number;
+  /** When the first brew of the day was made, in seconds. */
+  readonly at: number;
+}
+
+/**
+ * A card of the brew list. Sorted by date it shows only its time, and the
+ * first card of a day carries the heads above it in its row: a head of its
+ * own would be an item of the list for a screen reader and for the size of
+ * the list, without a control.
+ */
+export type BrewCardRow = Extract<ListRow<BrewListRow>, { kind: 'card' }> & {
+  readonly timeOnly?: boolean;
+  readonly heads?: BrewDayHeads;
+};
+
+export type BrewRow =
+  BrewCardRow | Exclude<ListRow<BrewListRow>, { kind: 'card' }>;
+
+/**
+ * The cards of `items` for a list sorted by date: each shows only its
+ * time, and the first of a day carries the head of its day with the count,
+ * and at a change of month the month. The day and month come with each row
+ * (`local`), so no time is worked out here. A brew without a time (sorted
+ * last) keeps its date and gets no head.
+ */
+export function withDayHeads(items: readonly BrewListRow[]): BrewCardRow[] {
+  const rows: BrewCardRow[] = [];
+  let month = '';
+  let day = '';
+  let heads:
+    { count: number; at: number; month?: { first: boolean } } | undefined;
+  for (const item of items) {
+    const { local, time } = item;
+    if (local === undefined || time === undefined) {
+      rows.push({ kind: 'card', key: item.key, item });
+      continue;
+    }
+    if (local.day !== day || !heads) {
+      // Counted on while the day lasts; no row is copied.
+      heads = {
+        count: 1,
+        at: time,
+        month: local.month !== month ? { first: month === '' } : undefined,
+      };
+      day = local.day;
+      month = local.month;
+      rows.push({ kind: 'card', key: item.key, item, timeOnly: true, heads });
+    } else {
+      heads.count++;
+      rows.push({ kind: 'card', key: item.key, item, timeOnly: true });
+    }
+  }
+  return rows;
 }

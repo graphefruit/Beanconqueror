@@ -2,12 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   OnInit,
   signal,
-  untracked,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -28,6 +26,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
 import { appText } from '../../../services/i18n/app-language';
@@ -190,15 +189,10 @@ export class MachinePage implements OnInit {
   public constructor() {
     addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
     // Disconnected or deleted, here or elsewhere: no machine is left to show.
-    let shown = false;
-    effect(() => {
-      if (this.type() !== PreparationDeviceType.NONE) {
-        shown = true;
-      } else if (shown) {
-        // Only the machine being gone counts, not later writes to the method.
-        void untracked(() => this.leave());
-      }
-    });
+    closeWhenGone(
+      () => this.type() !== PreparationDeviceType.NONE,
+      () => this.leave(),
+    );
   }
 
   public ngOnInit(): void {

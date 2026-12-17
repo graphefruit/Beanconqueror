@@ -8,6 +8,7 @@ import { TranslateService } from '@ngx-translate/core';
 import type { BrewGraphViewComponent } from '../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
 import { ShareService } from '../../../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -22,8 +23,12 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { BrewListStore } from '../../../../stores/brews/brew-list.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { createMockTranslateService } from '../../../../test-utils/mock-services';
+import { VesselWording } from '../../../vessel/vessel-wording';
+import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const IMAGE = 'data:image/png;base64,AAEC';
@@ -61,7 +66,7 @@ describe('BrewDetailComponent sharing the graph', () => {
         { provide: ModalController, useValue: {} },
         { provide: AlertController, useValue: {} },
         { provide: Platform, useValue: { is: () => true } },
-        { provide: TranslateService, useValue: {} },
+        { provide: TranslateService, useValue: createMockTranslateService() },
         { provide: UIHelper, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
         { provide: UIAnalytics, useValue: {} },
@@ -73,6 +78,10 @@ describe('BrewDetailComponent sharing the graph', () => {
         { provide: BrewCommands, useValue: {} },
         { provide: FlowProfileReader, useValue: {} },
         { provide: UIGraphHelper, useValue: {} },
+        { provide: BrewMenu, useValue: {} },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: VesselWording, useValue: {} },
+        { provide: BrewListStore, useValue: { rows: signal([]) } },
       ],
     });
     component = TestBed.runInInjectionContext(() => new BrewDetailComponent());
@@ -88,6 +97,26 @@ describe('BrewDetailComponent sharing the graph', () => {
     await component.shareFlowProfile();
 
     expect(exportImage).toHaveBeenCalledOnceWith();
+    expect(shareService.shareFile).toHaveBeenCalledOnceWith('', IMAGE);
+    expect(uiAlert.showMessage).not.toHaveBeenCalled();
+  });
+
+  it('shares the graph only once it is read, instead of saying it failed', async () => {
+    let read: () => void = () => undefined;
+    Reflect.set(
+      component,
+      'flowRead',
+      new Promise<void>((resolve) => {
+        read = resolve;
+      }),
+    );
+    showGraph(undefined);
+
+    const sharing = component.shareFlowProfile();
+    showGraph({ exportImage } as unknown as BrewGraphViewComponent);
+    read();
+    await sharing;
+
     expect(shareService.shareFile).toHaveBeenCalledOnceWith('', IMAGE);
     expect(uiAlert.showMessage).not.toHaveBeenCalled();
   });

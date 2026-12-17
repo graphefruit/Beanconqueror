@@ -226,6 +226,7 @@ export class BrewShareComponent implements OnInit {
 
   private source(brew: Brew): BrewShareSource {
     const settings = this.settings();
+    const language = this.translate.getCurrentLang() ?? 'en';
     const timestamp = brew.config.unix_timestamp;
     const beans = this.beanNames.view(brew);
     return {
@@ -251,16 +252,18 @@ export class BrewShareComponent implements OnInit {
       texts: {
         date: this.formatDate.transform(timestamp, [settings.date_format]),
         time: this.formatDate.transform(timestamp, ['HH:mm']),
-        ratio: text(() =>
-          brew.getBrewRatio(this.translate.getCurrentLang() ?? 'en'),
-        ),
-        brewTime: text(() => brew.getFormattedTotalCoffeeBrewTime()),
+        ratio: text(() => brew.getBrewRatio(language)),
+        brewTime: text(() => brew.getFormattedTotalCoffeeBrewTime(language)),
         extractionYield: text(() => brew.getExtractionYield()),
         temperatureTime: text(() =>
-          brew.getFormattedTotalCoffeeTemperatureTime(),
+          brew.getFormattedTotalCoffeeTemperatureTime(language),
         ),
-        bloomingTime: text(() => brew.getFormattedTotalCoffeeBloomingTime()),
-        firstDripTime: text(() => brew.getFormattedTotalCoffeeFirstDripTime()),
+        bloomingTime: text(() =>
+          brew.getFormattedTotalCoffeeBloomingTime(language),
+        ),
+        firstDripTime: text(() =>
+          brew.getFormattedTotalCoffeeFirstDripTime(language),
+        ),
         water: text(() => brew.getWater().name),
         beanAge: text(() => brew.getCalculatedBeanAge()),
         tools: brew.method_of_preparation_tools.map((uuid) =>

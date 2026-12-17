@@ -112,8 +112,7 @@ export class VirtualRowDirective<T> {
       overflow-anchor: none;
     }
     :host(.clear-of-add-button) {
-      /* 56px is the size of Ionic's floating button. */
-      padding-bottom: calc(56px + 2 * var(--bq-space-4));
+      padding-bottom: var(--bq-clear-of-add);
     }
     :host(.card) .panel {
       /* Ionic's card margin. */
@@ -192,10 +191,13 @@ export class VirtualListComponent<T> {
   public readonly items = input.required<readonly T[]>();
   public readonly itemKey = input.required<(item: T) => RowKey>();
   /**
-   * The height of a row before it is measured. Measured rows keep their
-   * height when it changes; `measure` forgets them.
+   * The height of a row before it is measured, the same for all rows or by
+   * the item of the row. Measured rows keep their height when it changes;
+   * `measure` forgets them.
    */
-  public readonly estimateSize = input.required<number>();
+  public readonly estimateSize = input.required<
+    number | ((item: T) => number)
+  >();
   /** Whether a floating add button lies over the end of the list. */
   public readonly clearOfAddButton = input(true);
   /**
@@ -260,13 +262,15 @@ export class VirtualListComponent<T> {
     () => {
       const items = this.items();
       const key = this.itemKey();
-      const size = this.estimateSize();
+      const estimate = this.estimateSize();
+      const size = (index: number) =>
+        typeof estimate === 'number' ? estimate : estimate(items[index]);
       const kept = this.keptIndexes();
       return {
         scrollElement: this.scroller(),
         count: items.length,
         getItemKey: (index) => key(items[index]),
-        estimateSize: () => size,
+        estimateSize: size,
         rangeExtractor: (range) =>
           withIndexes(defaultRangeExtractor(range), kept),
         // Only the ResizeObserver measures a row: when it is rendered, its
@@ -278,11 +282,11 @@ export class VirtualListComponent<T> {
             this.observeRows();
           }
           const measured = entry ? measureElement(element, entry, instance) : 0;
+          const index = instance.indexFromElement(element);
           return measured > 0
             ? measured
-            : (instance.itemSizeCache.get(
-                instance.options.getItemKey(instance.indexFromElement(element)),
-              ) ?? size);
+            : (instance.itemSizeCache.get(instance.options.getItemKey(index)) ??
+                size(index));
         },
         // A hidden page (another tab) has no height and reads as scrolled to
         // the top. The list keeps its rows and position meanwhile, so that
@@ -529,22 +533,34 @@ export class VirtualListComponent<T> {
    * false when nothing there takes it.
    */
   private focusInPlaceOfLastRow(): boolean {
-    const document = this.host.nativeElement.ownerDocument;
     const index = Math.min(
       this.lastFocusedRow?.index ?? 0,
       this.items().length - 1,
     );
-    const element = this.rowElements().find(
-      ({ nativeElement }) =>
-        nativeElement.getAttribute('data-index') === `${index}`,
-    )?.nativeElement;
-    for (const control of element?.querySelectorAll<HTMLElement>(FOCUSABLE) ??
-      []) {
+    const rendered = this.rowElements()
+      .map(({ nativeElement }) => ({
+        element: nativeElement,
+        at: Number(nativeElement.getAttribute('data-index')),
+      }))
+      .sort((one, other) => one.at - other.at);
+    // A row without a control (the head of a day) passes the focus on to the
+    // next row, or to the one before at the end of the list.
+    const order = [
+      ...rendered.filter((row) => row.at >= index),
+      ...rendered.filter((row) => row.at < index).reverse(),
+    ];
+    return order.some((row) => this.focusIn(row.element));
+  }
+
+  /** Focuses the first control in `element` that takes the focus. */
+  private focusIn(element: HTMLElement): boolean {
+    const document = this.host.nativeElement.ownerDocument;
+    for (const control of element.querySelectorAll<HTMLElement>(FOCUSABLE)) {
       // An Ionic button takes focus with the button in its shadow root.
       (
         control.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE) ?? control
       ).focus();
-      if (element?.contains(document.activeElement)) {
+      if (element.contains(document.activeElement)) {
         return true;
       }
     }

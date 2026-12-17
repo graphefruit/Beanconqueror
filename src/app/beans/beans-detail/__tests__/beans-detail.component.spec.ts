@@ -1,56 +1,52 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
-import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
-import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { NgxStarsComponent } from 'ngx-stars';
 
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
+import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
+import { BEAN_ACTION } from '../../../../enums/beans/beanAction';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIHelper } from '../../../../services/uiHelper';
-import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import {
   BeanUsage,
   BeanUsageStore,
 } from '../../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { BeanMenu } from '../../bean-menu';
 import { BeansDetailComponent } from '../beans-detail.component';
 
 const NOW = Date.parse('2026-03-01T08:00:00.000Z');
 const DAY = 86_400_000;
 
-/** Ionic renders and marks the selection asynchronously. */
-async function until(condition: () => boolean): Promise<void> {
-  for (let frame = 0; frame < 120 && !condition(); frame++) {
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-  }
-}
-
 /** Text as a reader gets it: whitespace collapsed. */
-function readable(element: Element): string {
-  return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+function readable(element: Element | null): string {
+  return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * The bean details: the head as the card of the bean with the rest of its
+ * bag, the values in topical groups, each where the bean has it, a
+ * blend by variety, the roast log of a bean roasted by the user, and the
+ * actions of bar, sheet and footer.
+ */
 describe('BeansDetailComponent', () => {
   let settings: Settings;
   const storedSettings = signal(new Settings());
   const stored = signal(new Map<string, DeepReadonly<IBean>>());
   const usage = signal(new Map<string, BeanUsage>());
-
-  beforeAll(() => {
-    defineSegment();
-    defineSegmentButton();
-  });
+  let menu: jasmine.SpyObj<BeanMenu>;
 
   beforeEach(() => {
     stored.set(new Map());
@@ -58,7 +54,16 @@ describe('BeansDetailComponent', () => {
     settings = new Settings();
     settings.freeze_coffee_beans = true;
     settings.date_format = 'DD.MM.YYYY';
+    for (const key of Object.keys(settings.bean_manage_parameters)) {
+      (settings.bean_manage_parameters as unknown as Record<string, boolean>)[
+        key
+      ] = true;
+    }
     storedSettings.set(settings);
+    menu = jasmine.createSpyObj<BeanMenu>('BeanMenu', {
+      pick: Promise.resolve(undefined),
+      run: Promise.resolve(),
+    });
 
     TestBed.configureTestingModule({
       imports: [BeansDetailComponent],
@@ -85,16 +90,15 @@ describe('BeansDetailComponent', () => {
           }),
         },
         {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings },
-        },
-        {
-          provide: UIRoastingMachineStorage,
+          provide: RoastingMachineStore,
           useValue: {
-            getByUUID: (uuid: string) =>
-              uuid === 'machine' ? { name: 'Aillio Bullet' } : undefined,
+            entries: signal([
+              { config: { uuid: 'machine' }, name: 'Aillio Bullet' },
+            ]),
           },
         },
+        { provide: BeanMenu, useValue: menu },
+        { provide: AppClock, useValue: { today: signal(NOW) } },
         { provide: BeanStore, useValue: { byUuid: stored } },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
         { provide: BeanUsageStore, useValue: { usage } },
@@ -105,65 +109,43 @@ describe('BeansDetailComponent', () => {
     translate.use('en');
   });
 
-  /** Opens the details of `bean` on the tab `segment`. */
   async function open(
     bean: IBean,
-    segment: string,
   ): Promise<ComponentFixture<BeansDetailComponent>> {
     const fixture = TestBed.createComponent(BeansDetailComponent);
     fixture.componentRef.setInput('bean', bean);
-    fixture.componentInstance.segment.set(segment);
     fixture.autoDetectChanges();
     await fixture.whenStable();
-    // Ionic shows its elements once they are hydrated.
-    const element = fixture.nativeElement as HTMLElement;
-    await until(() =>
-      [...element.querySelectorAll('ion-card, ion-item')].every((item) =>
-        item.classList.contains('hydrated'),
-      ),
-    );
     return fixture;
   }
 
-  it('shows when a frozen bean was frozen and thawed, but not its frozen id', async () => {
-    const thawed = new Bean();
-    Object.assign(thawed, {
-      name: 'Theta Aufgetaut',
-      roastingDate: new Date(NOW - 120 * DAY).toISOString(),
-      frozenDate: new Date(NOW - 100 * DAY).toISOString(),
-      unfrozenDate: new Date(NOW - 5 * DAY).toISOString(),
-      frozenId: 'TA1',
+  /** Kiambu AA: a single origin with a value in most fields. */
+  function kiambu(): IBean {
+    const bean = new Bean();
+    Object.assign(bean, {
+      name: 'Kiambu AA',
+      roaster: 'The Barn',
+      roastingDate: new Date(NOW - 26 * DAY).toISOString(),
+      bestDate: new Date(NOW - 10 * DAY).toISOString(),
+      buyDate: new Date(NOW - 20 * DAY).toISOString(),
+      bean_roasting_type: 'FILTER',
+      roast: 'CITY_ROAST',
+      roast_range: 2,
+      beanMix: 'SINGLE_ORIGIN',
+      weight: 250,
+      cost: 18.9,
+      rating: 4.5,
+      favourite: true,
+      aromatics: 'Blackcurrant',
+      url: 'https://example.com',
+      note: 'Juicy',
+      bean_information: [
+        { country: 'Kenya', region: 'Kiambu', variety: 'SL28', percentage: 0 },
+      ],
     });
-    thawed.config.uuid = 'thawed';
-    const stored = JSON.parse(JSON.stringify(thawed)) as IBean;
-
-    const fixture = await open(stored, 'frozen');
-    const element = fixture.nativeElement as HTMLElement;
-    const panel = element.querySelector('[appTabPanel]');
-    const tab = element.querySelector('ion-segment-button[value="frozen"]');
-    await until(() => panel.getAttribute('aria-labelledby') === tab.id);
-
-    expect(panel.getAttribute('role')).toBe('tabpanel');
-    expect(panel.getAttribute('aria-labelledby')).toBe(tab.id);
-    expect(readable(tab)).toBe('Frozen information');
-    // Each field is a label above its value.
-    expect(
-      [...panel.querySelectorAll('ion-item')].map((item) =>
-        [...item.querySelectorAll('ion-label > *')].map(readable),
-      ),
-    ).toEqual([
-      ['Frozen date:', '21.11.2025'],
-      ['Unfrozen date:', '24.02.2026'],
-      ['Freezing storage type:', 'Unknown'],
-      ['Frozen notes:', ''],
-    ]);
-    // As laid out, so each field and value is read on its own.
-    expect((panel as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Frozen date: 21.11.2025 Unfrozen date: 24.02.2026 Freezing storage type: Unknown Frozen notes:',
-    );
-    // The id of the frozen bag, which the card shows, is missing here.
-    expect(element.textContent).not.toContain('TA1');
-  });
+    bean.config.uuid = 'kiambu';
+    return JSON.parse(JSON.stringify(bean)) as IBean;
+  }
 
   /** Gamma Blend of the E2E data set: a blend of three varieties. */
   function blend(): IBean {
@@ -175,9 +157,6 @@ describe('BeansDetailComponent', () => {
       weight: 1000,
       cost: 30,
       rating: 5,
-      roast: 'CUSTOM_ROAST',
-      roast_custom: 'Hausröstung',
-      bean_roasting_type: 'FILTER',
       bean_information: [
         ['Ethiopia', 50],
         ['Brazil', 30],
@@ -188,181 +167,234 @@ describe('BeansDetailComponent', () => {
     return JSON.parse(JSON.stringify(bean)) as IBean;
   }
 
-  /** The tabs by their names, with the one selected. */
-  function tabs(element: HTMLElement): [string, boolean][] {
-    return [...element.querySelectorAll('ion-segment-button')].map((tab) => [
-      readable(tab),
-      tab.classList.contains('segment-button-checked'),
-    ]);
+  function headings(element: HTMLElement): string[] {
+    return [...element.querySelectorAll('app-detail-group h3')].map(readable);
   }
 
-  /** The buttons of the header and the footer by their names. */
-  function buttons(element: HTMLElement): string[] {
+  /** Label and value of each cell of a group. */
+  function cells(element: HTMLElement, group: string): string[][] {
     return [
       ...element.querySelectorAll(
-        'ion-header ion-button, ion-footer ion-button',
+        `app-detail-group[data-group="${group}"] .bq-card-value`,
       ),
-    ].map(
-      (button) =>
-        button.shadowRoot
-          ?.querySelector('button')
-          ?.getAttribute('aria-label') ??
-        button.getAttribute('aria-label') ??
-        readable(button),
-    );
+    ].map((cell) => [
+      readable(cell.querySelector('dt')),
+      readable(cell.querySelector('dd')),
+    ]);
   }
 
-  it('follows a change of the rating scale while it is open', async () => {
-    const fixture = await open(blend(), 'general');
-    const panel = (fixture.nativeElement as HTMLElement).querySelector(
-      '[appTabPanel]',
+  it('heads the details with the bean and the rest of its bag, and shows its values in groups', async () => {
+    usage.set(
+      new Map([
+        ['kiambu', { brews: 4, grams: 37, lastBrewAt: (NOW - DAY) / 1000 }],
+      ]),
     );
-    expect(panel.querySelector('ngx-stars')).not.toBeNull();
+    const fixture = await open(kiambu());
+    const element = fixture.nativeElement as HTMLElement;
 
-    const custom = new Settings();
-    Object.assign(custom, settings, { bean_rating: 10 });
-    storedSettings.set(custom);
-    await fixture.whenStable();
+    const head = element.querySelector('app-detail-head');
+    expect(readable(head.querySelector('h2'))).toBe('Kiambu AA');
+    expect(readable(head.querySelector('p.lines'))).toBe('The Barn');
+    expect(readable(head.querySelector('app-card-rating'))).toContain('4.5');
+    expect(head.querySelector('.heart').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    // The rest of the bag as on its card, said in words.
+    expect(readable(head.querySelector('app-bean-rest .text'))).toBe(
+      '213 g of 250 g',
+    );
+    expect(readable(head.querySelector('.rest .visually-hidden'))).toContain(
+      '213',
+    );
+    // Large: the four segments share the width of the head.
+    const segment = head.querySelector('app-bean-rest .bars i');
+    expect(getComputedStyle(segment).flexGrow).toBe('1');
 
-    expect(panel.querySelector('ngx-stars')).toBeNull();
-    expect(readable(panel.querySelector('ion-range ion-badge'))).toBe('5');
+    expect(headings(element)).toEqual([
+      'Freshness',
+      'Roast',
+      'Origin',
+      'Purchase',
+      'Tasting and aromas',
+      'Note',
+    ]);
+    expect(cells(element, 'freshness')).toEqual([
+      ['Roast date', '03.02.2026'],
+      ['Bean age', '26 Days'],
+      ['Best date', '19.02.2026'],
+    ]);
+    expect(cells(element, 'origin')).toEqual([
+      ['Country', 'Kenya'],
+      ['Region', 'Kiambu'],
+      ['Variety', 'SL28'],
+    ]);
+    expect(cells(element, 'purchase')[0]).toEqual(['Cost', '18.90 €']);
+    expect(element.querySelector('.brews').getAttribute('aria-label')).toBe(
+      'Brews of this bean, 4, last 28.02.2026',
+    );
+    expect(readable(element.querySelector('ion-footer'))).toBe('Brew');
   });
 
-  // Brews, usage, age and the favourite mark of the card are not shown here.
-  // "Roast type" is the kind of roast (filter, espresso), not the roast degree
-  // the card shows under the same label.
-  it('shows the general information of a bean to read only', async () => {
-    settings.bean_manage_parameters.bean_information = true;
-    // 900 of 1000 g left at 25 g a brew: the words of the bar of the card.
+  it('says beside the rest how many brews it is enough for', async () => {
+    // 37 g in two brews: 18.5 g each, and 213 g left are enough for 11.
     usage.set(
-      new Map([['blend', { brews: 4, grams: 100, lastBrewAt: undefined }]]),
+      new Map([['kiambu', { brews: 2, grams: 37, lastBrewAt: undefined }]]),
     );
-    const fixture = await open(blend(), 'general');
-    const element = fixture.nativeElement as HTMLElement;
-    const panel = element.querySelector<HTMLElement>('[appTabPanel]');
-    await until(() => tabs(element).some(([, selected]) => selected));
+    const fixture = await open(kiambu());
+    const head = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head',
+    );
 
-    const title = element.querySelector('ion-header [role="heading"]');
+    expect(readable(head.querySelector('app-bean-rest .side'))).toBe(
+      'enough for 11 brews',
+    );
+    expect(readable(head.querySelector('.rest .visually-hidden'))).toBe(
+      'Remaining 213 of 250 grams, enough for 11 brews',
+    );
+  });
+
+  it('sets numbers as figures, the elevation with its unit', async () => {
+    const bean = kiambu();
+    Object.assign(bean.bean_information[0], { elevation: '1700' });
+    const fixture = await open(bean);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const value = (key: string) =>
+      element.querySelector(
+        `app-detail-group .bq-card-value[data-key="${key}"] dd`,
+      );
+    for (const key of ['roast_range', 'cost', 'weight', 'elevation']) {
+      expect(value(key).classList).withContext(key).toContain('figure');
+    }
+    expect(readable(value('elevation'))).toBe('1,700 m');
+    // A text stays a text.
+    expect(value('region').classList).not.toContain('figure');
+  });
+
+  it('names its bar by the kind of entry, with Back, Edit and the sheet', async () => {
+    const fixture = await open(kiambu());
+    const bar = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-bar',
+    );
+
+    const title = bar.querySelector('[role="heading"]');
     expect([readable(title), title.getAttribute('aria-level')]).toEqual([
-      'Bean details',
+      'Bean',
       '1',
     ]);
-    expect(buttons(element)).toEqual(['Back', 'Edit bean', 'Cancel']);
-    expect(tabs(element)).toEqual([
-      ['General', true],
-      ['Frozen information', false],
-      ['Variety information', false],
-    ]);
-    expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: Roast type: Filter Rating 5 Blend: Blend More information Weight: 1000 Remaining, enough for 36 brews Cost: 30 Flavour profile: Decaffeinated: Website: Archive?: Notes:',
-    );
-    const heading = panel.querySelector('[role="heading"]');
-    expect([readable(heading), heading.getAttribute('aria-level')]).toEqual([
-      'More information',
-      '2',
-    ]);
-    const rating = panel.querySelector('ion-range');
-    expect(rating.getAttribute('disabled')).toBe('true');
     expect(
-      rating.shadowRoot
-        ?.querySelector('[role="slider"]')
-        ?.getAttribute('aria-label'),
-    ).toBe('Rating');
-    const stars = fixture.debugElement.query(
-      (node) => node.name === 'ngx-stars',
-    ).componentInstance as NgxStarsComponent;
-    await until(() => stars.rating === 5);
-    await fixture.whenStable();
-    expect(
-      panel.querySelector('ngx-stars [role="img"]').getAttribute('aria-label'),
-    ).toBe('Rating: 5 of 5 stars');
-    expect(
-      [...panel.querySelectorAll('ion-checkbox')].map((checkbox) => [
-        readable(checkbox),
-        checkbox.getAttribute('disabled'),
-      ]),
-    ).toEqual([
-      ['Decaffeinated:', 'true'],
-      ['Archive?:', 'true'],
-    ]);
-    expect(panel.querySelector('ion-item[button]').textContent).toContain(
-      'Website:',
-    );
-    // Nothing to type in; the checkboxes and the range carry hidden inputs.
-    expect(
-      element.querySelectorAll(
-        'input:not([type="hidden"], [type="checkbox"]), textarea, ion-input, ion-textarea',
-      ).length,
-    ).toBe(0);
+      [...bar.querySelectorAll('ion-button')].map((button) =>
+        button.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Back', 'Edit bean', 'More actions for Kiambu AA']);
   });
 
-  it('says the rest of the bag anew when the language of the app changes', async () => {
-    usage.set(
-      new Map([['blend', { brews: 0, grams: 0.5, lastBrewAt: undefined }]]),
-    );
-    const fixture = await open(blend(), 'general');
-    const panel = (
-      fixture.nativeElement as HTMLElement
-    ).querySelector<HTMLElement>('[appTabPanel]');
-    expect(panel.innerText).toContain('Remaining 999.5 g');
-
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('de', {
-      BEAN_CARD_REMAINING_GRAMS: 'Restmenge {{grams}} g',
+  it('shows stored values also with their field switched off, but not rest and rating', async () => {
+    Object.assign(settings.bean_manage_parameters, {
+      roastingDate: false,
+      bestDate: false,
+      openDate: false,
+      note: false,
+      weight: false,
+      rating: false,
     });
-    translate.use('de');
-    await fixture.whenStable();
+    storedSettings.set(settings);
+    const fixture = await open(kiambu());
+    const element = fixture.nativeElement as HTMLElement;
 
-    expect(panel.innerText).toContain('Restmenge 999,5 g');
+    expect(headings(element)).toContain('Freshness');
+    expect(headings(element)).toContain('Note');
+    expect(element.querySelector('app-bean-rest')).toBeNull();
+    expect(element.querySelector('app-card-rating')).toBeNull();
   });
 
-  it('has the frozen tab for a bean that was never frozen', async () => {
-    const fixture = await open(blend(), 'frozen');
-    const panel = (
-      fixture.nativeElement as HTMLElement
-    ).querySelector<HTMLElement>('[appTabPanel]');
+  it('shows the roaster, photo and varieties of a blend also with their fields switched off', async () => {
+    Object.assign(settings.bean_manage_parameters, {
+      roaster: false,
+      attachments: false,
+      country: false,
+      percentage: false,
+    });
+    storedSettings.set(settings);
+    const fixture = await open({ ...blend(), attachments: ['photo.jpg'] });
+    const element = fixture.nativeElement as HTMLElement;
 
-    expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Frozen date: Unfrozen date: Freezing storage type: Unknown Frozen notes:',
+    expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
+      'Rösterei Süd',
     );
+    const thumb = fixture.debugElement.query(By.css('app-thumb'));
+    expect((thumb.componentInstance as ThumbComponent).photo()).toBe(
+      'photo.jpg',
+    );
+    expect(cells(element, 'origin')).toEqual([
+      ['Variety 1 · 50 %', 'Ethiopia'],
+      ['Variety 2 · 30 %', 'Brazil'],
+      ['Variety 3 · 20 %', 'Colombia'],
+    ]);
   });
 
-  it('shows each variety of a blend as a section of its own', async () => {
-    settings.bean_manage_parameters.bean_information = true;
-    const fixture = await open(blend(), 'sortinformation');
-    const panel = (
-      fixture.nativeElement as HTMLElement
-    ).querySelector<HTMLElement>('[appTabPanel]');
+  it('calls a bag empty whose doses add up to it in floating point', async () => {
+    // 57 doses of 17.3 g and one of 13.9 g are 999.999999999999 g.
+    const grams = [...Array<number>(57).fill(17.3), 13.9].reduce(
+      (sum, dose) => sum + dose,
+      0,
+    );
+    usage.set(
+      new Map([['blend', { brews: 58, grams, lastBrewAt: undefined }]]),
+    );
+    const fixture = await open(blend());
+    const rest = readable(
+      (fixture.nativeElement as HTMLElement).querySelector('app-bean-rest'),
+    );
 
-    expect(
-      [...panel.querySelectorAll('[role="heading"]')].map((heading) => [
-        readable(heading),
-        heading.getAttribute('aria-level'),
-      ]),
-    ).toEqual([
-      ['1. Bean Type', '2'],
-      ['2. Bean Type', '2'],
-      ['3. Bean Type', '2'],
-    ]);
-    expect(
-      [...panel.querySelectorAll('.field-label')]
-        .map(readable)
-        .filter((label) => ['Country:', 'Percentage:'].includes(label)),
-    ).toEqual([
-      'Country:',
-      'Percentage:',
-      'Country:',
-      'Percentage:',
-      'Country:',
-      'Percentage:',
-    ]);
-    const values = panel.innerText;
-    for (const shown of ['Ethiopia', '50', 'Brazil', '30', 'Colombia', '20']) {
-      expect(values).toContain(shown);
-    }
+    expect(rest).toContain('empty');
+    expect(rest).not.toContain(' of 1,000');
   });
-  /** A self-roasted bean: the details show its roast first. */
-  function roasted(): IBean {
+
+  it('shows each variety of a blend as a line with its share', async () => {
+    const fixture = await open(blend());
+
+    expect(cells(fixture.nativeElement as HTMLElement, 'origin')).toEqual([
+      ['Variety 1 · 50 %', 'Ethiopia'],
+      ['Variety 2 · 30 %', 'Brazil'],
+      ['Variety 3 · 20 %', 'Colombia'],
+    ]);
+  });
+
+  it('dates a frozen bean under freshness, with its id, and thaws it from the footer', async () => {
+    const frozen = {
+      ...kiambu(),
+      frozenDate: new Date(NOW - 100 * DAY).toISOString(),
+      frozenId: 'TA1',
+      frozenStorageType: 'ZIP_LOCK',
+      frozenNote: 'Upper drawer',
+    } as IBean;
+    const fixture = await open(frozen);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(cells(element, 'freshness').slice(3)).toEqual([
+      ['Frozen date', '21.11.2025'],
+      ['Frozen id', 'TA1'],
+      ['Freezing storage type', en.BEAN_FREEZING_STORAGE_TYPE_ZIP_LOCK],
+      ['Frozen notes', 'Upper drawer'],
+    ]);
+    // The head names it frozen and its roaster; its id stands once, above.
+    const line = readable(element.querySelector('app-detail-head p.lines'));
+    expect(line).toContain('The Barn');
+    expect(line).not.toContain('TA1');
+    expect(readable(element.querySelector('ion-footer'))).toBe(
+      en.POPOVER_UNFREEZE_COFFEE_BEAN,
+    );
+    element.querySelector<HTMLElement>('ion-footer ion-button').click();
+    await fixture.whenStable();
+    expect(menu.run.calls.allArgs()).toContain([
+      jasmine.anything(),
+      BEAN_ACTION.UNFREEZE,
+      jasmine.any(Function),
+    ]);
+  });
+
+  it('shows the roast log of a bean roasted by the user', async () => {
     const bean = blend();
     Object.assign(bean.bean_roast_information, {
       bean_uuid: 'green',
@@ -370,106 +402,164 @@ describe('BeansDetailComponent', () => {
       drop_temperature: 210,
       roast_length: 725,
       first_crack_minute: 480,
+      first_crack_temperature: 196,
       second_crack_minute: 0,
       green_bean_weight: 1200,
     });
-    return bean;
-  }
-
-  it('shows the roast of a self-roasted bean on a tab of its own', async () => {
-    const fixture = await open(roasted(), 'roastinformation');
+    const fixture = await open(bean);
     const element = fixture.nativeElement as HTMLElement;
-    await until(() => tabs(element).some(([, selected]) => selected));
 
-    expect(tabs(element)[0]).toEqual(['Roast information', true]);
-    expect(
-      [...element.querySelectorAll<HTMLElement>('[appTabPanel] ion-item')]
-        .map((item) => item.innerText.replace(/\s+/g, ' ').trim())
-        .slice(0, 9),
-    ).toEqual([
-      'Final temperature of roast: 210',
-      'Roast length: 00:12:05',
-      'Roasting machine: Aillio Bullet',
-      'Green bean weight: 1200',
-      'Weight after roasting: 1000',
-      'Weight loss: 16.67% (200.0g)',
-      'First crack minute: 00:08:00',
-      'First crack temperature: 0',
-      'Second crack minute: -',
+    expect(headings(element)).toContain('Roast log');
+    expect(cells(element, 'roastLog')).toEqual([
+      ['Roasting machine', 'Aillio Bullet'],
+      ['Green bean weight', '1,200 g'],
+      ['Weight after roasting', '1,000 g'],
+      ['Weight loss', '16.67 % (200 g)'],
+      // Shown as a clock, said in words.
+      ['Roast length', '12:0512 minutes 5 seconds'],
+      ['First crack', '8:00 · 196 °C8 minutes, 196 °C'],
+      ['Final temperature of roast', '210 °C'],
+    ]);
+    for (const key of ['green_bean_weight', 'weight_after']) {
+      expect(
+        element.querySelector(`.bq-card-value[data-key="${key}"] dd`).classList,
+      )
+        .withContext(key)
+        .toContain('figure');
+    }
+  });
+
+  it('shows an old bean with numbers stored as text and missing values', async () => {
+    const old = {
+      ...kiambu(),
+      weight: '250',
+      cost: null,
+      roastingDate: null,
+      bestDate: undefined,
+      url: null,
+      bean_information: [],
+    } as unknown as IBean;
+    const fixture = await open(old);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(headings(element)).not.toContain('Freshness');
+    expect(headings(element)).not.toContain('Origin');
+    expect(cells(element, 'purchase')).toEqual([
+      ['Buy date', '09.02.2026'],
+      ['Weight', '250 g'],
     ]);
   });
 
-  it('shows the stored state of the bean, also after it was saved again', async () => {
-    const bean = blend();
+  it('follows the stored bean and a change of the language', async () => {
+    const bean = kiambu();
     stored.set(new Map([[bean.config.uuid, bean]]));
-    const fixture = await open(bean, 'general');
+    usage.set(
+      new Map([['kiambu', { brews: 0, grams: 0.5, lastBrewAt: undefined }]]),
+    );
+    const fixture = await open(bean);
     const element = fixture.nativeElement as HTMLElement;
-    const panelText = () =>
-      element
-        .querySelector<HTMLElement>('[appTabPanel]')
-        .innerText.replace(/\s+/g, ' ');
-    expect(panelText()).toContain('Name: Gamma Blend');
 
-    const edited: IBean = { ...roasted(), name: 'Gamma Neu', rating: 3 };
-    stored.set(new Map([[bean.config.uuid, edited]]));
+    stored.set(
+      new Map([[bean.config.uuid, { ...bean, name: 'Kiambu Neu', rating: 3 }]]),
+    );
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      VALUE_REST: '{{rest}} g von {{weight}} g',
+    });
+    translate.use('de');
     await fixture.whenStable();
 
-    const panel = panelText();
-    expect(panel).toContain('Name: Gamma Neu');
-    expect(panel).toContain('Rating 3');
-    expect(tabs(element)[0][0]).toBe('Roast information');
+    expect(readable(element.querySelector('app-detail-head h2'))).toBe(
+      'Kiambu Neu',
+    );
+    expect(readable(element.querySelector('app-bean-rest'))).toContain(
+      '249,5 g von 250 g',
+    );
+  });
+
+  it('closes once the bean is deleted', async () => {
+    const bean = kiambu();
+    stored.set(new Map([[bean.config.uuid, bean]]));
+    const fixture = await open(bean);
+    const modal = TestBed.inject(
+      ModalController,
+    ) as jasmine.SpyObj<ModalController>;
+
+    stored.set(new Map());
+    await fixture.whenStable();
+
+    expect(modal.dismiss.calls.allArgs()).toEqual([
+      [{ dismissed: true }, undefined, 'bean-detail'],
+    ]);
   });
 
   it('edits a copy of the shown bean', async () => {
     const bean = blend();
-    const fixture = await open(bean, 'general');
+    const fixture = await open(bean);
     const helper = TestBed.inject(UIBeanHelper) as jasmine.SpyObj<UIBeanHelper>;
 
     await fixture.componentInstance.edit();
 
     const edited = helper.editBean.calls.mostRecent().args[0];
     expect(edited).toBeInstanceOf(Bean);
-    expect(edited).not.toBe(bean as unknown as Bean);
     expect(edited.name).toBe('Gamma Blend');
     expect(edited.bean_information).not.toBe(bean.bean_information);
   });
 
   it('shows a rating on a custom scale as a number', async () => {
     settings.bean_rating = 10;
-    const fixture = await open({ ...blend(), rating: 7.5 }, 'general');
-    const element = fixture.nativeElement as HTMLElement;
+    const fixture = await open({ ...blend(), rating: 7.5 });
 
-    expect(element.querySelector('ngx-stars.brew-stars')).toBeNull();
     expect(
-      readable(element.querySelector('ion-range .ion-text-right ion-badge')),
-    ).toBe('7.5');
+      readable(
+        (fixture.nativeElement as HTMLElement).querySelector('app-card-rating'),
+      ),
+    ).toContain('7.5/10');
   });
 
-  it('opens the website of the bean and closes itself', async () => {
-    const fixture = await open(
-      { ...blend(), url: 'https://example.com' },
-      'general',
+  it('opens the website, the brews and the sheet of the bean', async () => {
+    usage.set(
+      new Map([['kiambu', { brews: 2, grams: 30, lastBrewAt: undefined }]]),
     );
+    const fixture = await open(kiambu());
+    const element = fixture.nativeElement as HTMLElement;
     const helper = TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>;
-    const modal = TestBed.inject(
-      ModalController,
-    ) as jasmine.SpyObj<ModalController>;
 
-    fixture.componentInstance.openURL();
-    fixture.componentInstance.dismiss();
+    element.querySelector<HTMLButtonElement>('[data-key="url"] button').click();
+    element.querySelector<HTMLButtonElement>('.brews').click();
+    menu.pick.and.resolveTo(BEAN_ACTION.DELETE);
+    element.querySelector<HTMLElement>('app-detail-bar .more').click();
+    await fixture.whenStable();
 
     expect(helper.openExternalWebpage.calls.allArgs()).toEqual([
       ['https://example.com'],
     ]);
-    expect(modal.dismiss.calls.allArgs()).toEqual([
-      [{ dismissed: true }, undefined, 'bean-detail'],
+    expect(menu.run.calls.allArgs()).toContain([
+      jasmine.anything(),
+      BEAN_ACTION.SHOW_BREWS,
     ]);
+    expect(menu.pick.calls.allArgs()).toContain([
+      jasmine.anything(),
+      { inDetail: true },
+    ]);
+    // Deleting or archiving closes the details.
+    const [, role, gone] = menu.run.calls.mostRecent().args;
+    expect(role).toBe(BEAN_ACTION.DELETE);
+    gone();
+    expect(
+      (
+        TestBed.inject(ModalController) as jasmine.SpyObj<ModalController>
+      ).dismiss.calls.count(),
+    ).toBe(1);
   });
 
   it('opens nothing for a bean without a website', async () => {
-    const fixture = await open(blend(), 'general');
+    const fixture = await open({ ...kiambu(), url: '' });
     fixture.componentInstance.openURL();
     const helper = TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>;
     expect(helper.openExternalWebpage.calls.count()).toBe(0);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-key="url"]'),
+    ).toBeNull();
   });
 });

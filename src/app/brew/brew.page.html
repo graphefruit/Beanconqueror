@@ -46,12 +46,19 @@
     <ng-template [appVirtualRow]="shown" let-row>
       @switch (row.kind) {
         @case ('card') {
+          @if (row.heads; as heads) {
+            @if (heads.month; as month) {
+              <app-brew-day-head kind="month" [at]="heads.at" [first]="month.first" [today]="today()" />
+            }
+            <app-brew-day-head kind="day" [at]="heads.at" [count]="heads.count" [today]="today()" />
+          }
           @let brew = row.item | brewOfRow: shownWith();
           <app-brew-card
             [attr.data-list-key]="row.key"
             [brew]="brew"
             [level]="cardLevel.level()"
             [expanded]="open() === row.key"
+            [timeOnly]="!!row.timeOnly"
             [menuOpen]="menuFor() === row.key"
             (toggled)="toggle(row.key)"
             (action)="act(brew, $event)"

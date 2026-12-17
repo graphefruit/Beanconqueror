@@ -1,0 +1,198 @@
+// The grid of a list card: rows 10 apart, columns 12. The card's own width
+// decides the columns, never the text size, so a phone at 130 % keeps two.
+:host {
+  --cell-row-gap: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
+
+  display: block;
+  container-type: inline-size;
+}
+
+.bq-card-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cell-row-gap) var(--bq-space-3);
+  margin: 0;
+}
+
+.bq-card-value {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// Each form of the grid by the card's width; a cell may be left out of some
+// (the recipe as a pair or as its parts). In a cell of a row, label and
+// value keep one line; what does not fit is measured and gets the full
+// width, where it wraps. A narrow card is 320 pt at 130 % text.
+@container (width < 15em) {
+  :host(:not(.list)) .bq-card-value {
+    &.hide-narrow {
+      display: none;
+    }
+
+    &.full-narrow {
+      grid-column: 1 / -1;
+    }
+
+    &:not(.full-narrow) > * {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+@container (15em <= width < 520px) {
+  :host(:not(.list)) .bq-card-value {
+    &.hide-two {
+      display: none;
+    }
+
+    &.full2 {
+      grid-column: 1 / -1;
+    }
+
+    &:not(.full2) > * {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+// A tablet, a phone turned sideways.
+@container (width >= 520px) {
+  .bq-card-values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :host(:not(.list)) .bq-card-value {
+    &.hide-three {
+      display: none;
+    }
+
+    &.full3 {
+      grid-column: 1 / -1;
+    }
+
+    &:not(.full3) > * {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+// At 200 % text one value per line, its label above it.
+:host(.list) .bq-card-values {
+  display: flex;
+  flex-direction: column;
+}
+
+:host(.list) .bq-card-value.hide-list {
+  display: none;
+}
+
+// A note: at most two lines, in every form.
+.bq-card-value.clamp > .bq-card-value-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+}
+
+// While measuring: each part at its natural width on one line.
+.bq-card-values.measuring .bq-card-value > * {
+  width: max-content;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+// No colon; a label breaks between words only, never inside one.
+.bq-card-value-label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-placeholder);
+  hyphens: manual;
+  overflow-wrap: normal;
+}
+
+// A text: a grinder, a water, a country.
+.bq-card-value-text {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+  overflow-wrap: break-word;
+}
+
+// A number, its unit set smaller.
+.bq-card-value-text.figure {
+  font-size: var(--bq-type-value);
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+.piece {
+  white-space: nowrap;
+}
+
+// The sign between the two values of a pair, as a unit.
+.joint {
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+.star {
+  margin-inline-end: var(--bq-space-1);
+  font-size: 0.875em;
+  vertical-align: -0.0625em;
+  color: var(--bq-text-accent);
+}
+
+// A value that opens what it names: the value itself is the button, with
+// "›" after it and a target of 44 high that does not move the row.
+.link {
+  position: relative;
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--bq-touch-target);
+    transform: translateY(-50%);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.chevron {
+  margin-inline-start: var(--bq-space-1);
+  font-size: 1em;
+  vertical-align: -0.125em;
+  color: var(--bq-text-secondary);
+}

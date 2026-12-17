@@ -203,12 +203,12 @@ ion-label {
     white-space: normal;
   }
 }
-ion-modal:not(.bq-sheet) {
+ion-modal:not(.bq-sheet, .bq-detail-modal) {
   --min-height: 100% !important;
 }
 // Sheets keep Ionic's own width (full width on phones), so tablets can show
 // them as a narrower panel.
-ion-modal:not(.modal-sheet, .bq-sheet) {
+ion-modal:not(.modal-sheet, .bq-sheet, .bq-detail-modal) {
   --min-width: 100% !important;
 }
 

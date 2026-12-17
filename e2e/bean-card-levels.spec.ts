@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { BEANS } from './support/bean-data';
+import { BEANS, ROASTER_NORTH } from './support/bean-data';
 import {
   beanCard,
   beanCardHead,
@@ -139,8 +139,9 @@ test('all of a view one level down, back with "Undo", and the bean card follows 
   page,
 }) => {
   await startWithBeans(page);
+  // Compact as delivered: the age below the name.
   await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
-    /, Bean age 10 Days$/,
+    /, 10 days old, /,
   );
   await openBeanCard(page);
 
@@ -151,9 +152,10 @@ test('all of a view one level down, back with "Undo", and the bean card follows 
     })
     .click();
   await expect(head).toBeFocused();
-  await expect(toast(page, '4 values moved to Detailed')).toBeVisible();
+  // The rest of the bag stands in compact as delivered and stays.
+  await expect(toast(page, '3 values moved to Detailed')).toBeVisible();
   await expect(row(page, 'Detailed', 'Roaster')).toBeVisible();
-  await toastButton(page, '4 values moved to Detailed', 'Undo').click();
+  await toastButton(page, '3 values moved to Detailed', 'Undo').click();
   await expect(row(page, 'Standard', 'Roaster')).toBeVisible();
   await expect(head).toBeFocused();
   await expect(head).toHaveAccessibleName('Standard, 5 of 6 values');
@@ -168,9 +170,9 @@ test('all of a view one level down, back with "Undo", and the bean card follows 
   await expect(row(page, 'Not on the card', 'Bean age')).toBeVisible();
   await openBeansTab(page);
   await expect(beanCardHead(page, BEANS.alpha)).not.toHaveAccessibleName(
-    /Bean age/,
+    /days old/,
   );
-  await expect(beanCard(page, BEANS.alpha)).not.toContainText('10 Days');
+  await expect(beanCard(page, BEANS.alpha)).not.toContainText('10 days old');
 });
 
 test('a stored card of more than six values stays as it is and says so', async ({
@@ -216,10 +218,18 @@ test('the preview shows a bean of the list in the chosen view', async ({
   await expect(page.getByText(/the preview shows example values/)).toHaveCount(
     0,
   );
-  const card = page.getByRole('button', { name: /Bean age/ });
+  // The bean brewed last, in standard with its roaster.
+  const card = page
+    .getByRole('button', { name: new RegExp(`^${BEANS.alpha} ?,`) })
+    .filter({ visible: true });
+  await expect(card).toHaveAccessibleName(new RegExp(`, ${ROASTER_NORTH}, `));
   await levels.getByRole('radio', { name: 'Compact' }).click();
   await expect(levels.getByRole('radio', { name: 'Compact' })).toBeChecked();
-  // Compact: the name and the age, no other value.
-  await expect(card).toBeVisible();
-  await expect(card).not.toHaveAccessibleName(/Rating|Remaining|Roaster/);
+  // Compact: the name, the age and the rest of the bag, no other value.
+  await expect(card).toHaveAccessibleName(
+    // Chrome puts a space after the last word of the name.
+    new RegExp(
+      `^${BEANS.alpha} ?, 10 days old, Remaining 213\\.5 of 250 grams$`,
+    ),
+  );
 });

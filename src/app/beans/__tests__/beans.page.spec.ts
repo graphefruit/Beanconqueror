@@ -467,7 +467,7 @@ describe('BeansPage', () => {
       fixture.detectChanges();
 
       expect(
-        (opened.props['options'] as { value: string }[]).map(
+        (opened.props.options as { value: string }[]).map(
           (option) => option.value,
         ),
       ).toEqual(['compact', 'standard', 'detailed']);
@@ -513,11 +513,42 @@ describe('BeansPage', () => {
 
     expect(marked).toBe('Alpha');
     expect(page().menuFor()).toBeNull();
+    expect(menu.pick.calls.mostRecent().args).toEqual([
+      alpha,
+      { portion: false },
+    ]);
     expect(menu.run.calls.allArgs()).toEqual([
       [alpha, BEAN_ACTION.BEANS_CONSUMED, jasmine.any(Function)],
     ]);
     // Gone from the list: the card closes.
     expect(page().open()).toBeNull();
+  });
+
+  it('keeps the card marked while the choice "Share …" is open', async () => {
+    const alpha = entries()[0];
+    let marked: string | null = null;
+    menu.pick.and.resolveTo('SHARE_CHOICE');
+    menu.run.and.callFake(() => {
+      marked = page().menuFor();
+      return Promise.resolve();
+    });
+
+    await page().more(alpha);
+
+    expect(marked).toBe('Alpha');
+    expect(page().menuFor()).toBeNull();
+  });
+
+  it('opens the sheet of a portion of a bag as one', async () => {
+    const alpha = entries()[0];
+    menu.pick.and.resolveTo(undefined);
+
+    await page().more(alpha, true);
+
+    expect(menu.pick.calls.mostRecent().args).toEqual([
+      alpha,
+      { portion: true },
+    ]);
   });
 
   it('carries out a button of an opened card', async () => {
@@ -528,6 +559,35 @@ describe('BeansPage', () => {
     expect(menu.run.calls.allArgs()).toEqual([
       [beta, 'BREW', jasmine.any(Function)],
     ]);
+  });
+
+  it('moves the focus on when a card leaves the list by a filter, as a heart tapped under "Only favourites"', async () => {
+    sheet((state) => ({ ...state, only: ['favourite'] }));
+    await page().openFilter();
+    const [alpha] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.callFake((bean) => {
+      entries.update((all) =>
+        all.map((one) => (one === bean ? { ...one, favourite: false } : one)),
+      );
+      return Promise.resolve();
+    });
+
+    await page().act(alpha, 'TOGGLE_FAVOURITE');
+
+    expect(keys()).toEqual([]);
+    // The card is gone: no card stays open, the focus moves on.
+    expect(page().open()).toBeNull();
+  });
+
+  it('leaves the focus on a card that stays', async () => {
+    const [alpha] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.resolveTo();
+
+    await page().act(alpha, 'TOGGLE_FAVOURITE');
+
+    expect(page().open()).toBe(keys()[0]);
   });
 
   it('names the button of the sheet with the sort and the filters set', async () => {

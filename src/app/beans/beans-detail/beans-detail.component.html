@@ -1,386 +1,69 @@
 <ion-header>
-  <app-header [title]="'DETAIL_BEAN' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
-    <app-header-button header-slot="end" icon="create" buttonClass="big-icon-only" [ariaLabel]="'EDIT_BEAN' | translate" (clicked)="edit()" />
-  </app-header>
+  <app-detail-bar
+    [title]="'BEAN_DETAIL_TITLE' | translate"
+    [name]="shown().name"
+    [menuOpen]="menuOpen()"
+    editLabel="BEAN_DETAIL_EDIT"
+    (back)="dismiss()"
+    (edit)="edit()"
+    (more)="more()"
+  />
 </ion-header>
 <ion-content>
-
-  <ion-segment scrollable="true" [(ngModel)]="segment" class="ion-padding-vertical" style="padding-top:0px;">
-    @if (roastTab()) {
-      <ion-segment-button value="roastinformation">
-        <ion-label>{{"BEAN_TAB_ROAST_INFORMATION" | translate }}
-        </ion-label>
-      </ion-segment-button>
-    }
-    <ion-segment-button value="general">
-      <ion-label>{{"BEAN_TAB_GENERAL_INFORMATION" | translate }}
-      </ion-label>
-    </ion-segment-button>
-    @if (settings.freeze_coffee_beans) {
-      <ion-segment-button value="frozen">
-        <ion-label>{{"BEAN_TAB_FROZEN_INFORMATION" | translate }}
-        </ion-label>
-      </ion-segment-button>
-    }
-    @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bean_information])) {
-      <ion-segment-button value="sortinformation">
-        <ion-label>{{"BEAN_TAB_SORT_INFORMATION" | translate }}
-        </ion-label>
-      </ion-segment-button>
-    }
-  </ion-segment>
-  <div appTabPanel>
-    @switch (segment()) {
-      @case ('roastinformation') {
-        <div>
-          <ion-card class="popover" style="display:flex; flex-direction: column;">
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.DROP_TEMPERATURE" | translate}}:</div>
-                <div class="field-value">{{shown().bean_roast_information.drop_temperature}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.ROAST_LENGTH" | translate}}:</div>
-                <div class="field-value">{{roastLength()}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.ROASTER_MACHINE" | translate}}:</div>
-                <div class="field-value">{{roastingMachineName()}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT" | translate}}:</div>
-                <div class="field-value">{{shown().bean_roast_information.green_bean_weight}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_WEIGHT_AFTER_ROASTING" | translate}}:</div>
-                <div class="field-value">{{shown().weight}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.WEIGHT_LOSS" | translate}}:</div>
-                <div class="field-value">{{weightLoss()}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE" | translate}}:</div>
-                <div class="field-value">{{firstCrack()}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.FIRST_CRACK_TEMPERATURE" | translate}}:</div>
-                <div class="field-value">{{shown().bean_roast_information.first_crack_temperature}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.SECOND_CRACK_MINUTE" | translate}}:</div>
-                <div class="field-value">{{secondCrack()}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.SECOND_CRACK_TEMPERATURE" | translate}}:</div>
-                <div class="field-value">{{shown().bean_roast_information.second_crack_temperature}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.OUTSIDE_TEMPERATURE" | translate}}:</div>
-                <div class="field-value">{{shown().bean_roast_information.outside_temperature}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"ROASTING_SECTION.BEAN.HUMIDITY" | translate}}:</div>
-                <div class="field-value">{{shown().bean_roast_information.humidity}}</div>
-              </ion-label>
-            </ion-item>
-          </ion-card>
+  <div class="detail">
+    <app-detail-head [name]="shown().name" [lines]="lines()">
+      <app-thumb bqLead icon="beanconqueror-beans" [photo]="photo()" />
+      @if (rating(); as shown) {
+        <app-card-rating bqMarks [rating]="shown" />
+      }
+      <app-card-heart
+        bqMarks
+        [on]="!!shown().favourite"
+        [label]="'CARD_FAVOURITE' | translate: { name: shown().name }"
+        (toggled)="toggleFavourite()"
+      />
+      @if (rest(); as line) {
+        <div bqBelow class="rest">
+          <app-bean-rest large aria-hidden="true" [rest]="line" />
+          <span class="visually-hidden">{{ line.spoken }}</span>
         </div>
       }
-      @case ('general') {
-        <div>
-          <ion-card class="popover" style="display:flex; flex-direction: column;">
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_NAME" | translate}}:</div>
-                <div class="field-value">{{shown().name}}</div>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_ROASTER" | translate}}:</div>
-                <div class="field-value">{{shown().roaster}}</div>
-              </ion-label>
-            </ion-item>
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.buyDate])) {
-              <ion-item>
-                <ion-label>
-                  <div class="field-label">{{"BEAN_DATA_BUY_DATE" | translate}}:</div>
-                  @if (shown().buyDate) {
-                    <div class="field-value">{{shown().buyDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-                  }
-                  @if (!shown().buyDate) {
-                    <div class="field-value">-</div>
-                  }
-                </ion-label>
-              </ion-item>
-            }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bestDate])) {
-              <ion-item>
-                <ion-label>
-                  <div class="field-label">{{"BEAN_DATA_BEST_DATE" | translate}}:</div>
-                  @if (shown().bestDate) {
-                    <div class="field-value">{{shown().bestDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-                  }
-                  @if (!shown().bestDate) {
-                    <div class="field-value">-</div>
-                  }
-                </ion-label>
-              </ion-item>
-            }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.openDate])) {
-              <ion-item>
-                <ion-label>
-                  <div class="field-label">{{"BEAN_DATA_OPEN_DATE" | translate}}:</div>
-                  @if (shown().openDate) {
-                    <div class="field-value">{{shown().openDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-                  }
-                  @if (!shown().openDate) {
-                    <div class="field-value">-</div>
-                  }
-                </ion-label>
-              </ion-item>
-            }
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_ROASTING_DATE" | translate}}:</div>
-                <div class="field-value">{{shown().roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-              </ion-label>
-            </ion-item>
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bean_roasting_type])) {
-              <ion-item>
-                <ion-label>
-                  <div class="field-label">{{"BEAN_DATA_ROASTING_TYPE" | translate}}:</div>
-                  <div class="field-value">{{"BEAN_ROASTING_TYPE_" + shown().bean_roasting_type | translate}}</div>
-                </ion-label>
-              </ion-item>
-            }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range])) {
-              <ion-item>
-                <ion-label  position="stacked" style="min-height:30px;">{{"BEAN_DATA_ROAST_NAME" | translate}}</ion-label>
-              </ion-item>
-            }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range])) {
-              <ion-item style='margin-top:-10px;'>
-                <ion-range [rangeLabel]="'BEAN_DATA_ROAST_NAME' | translate" rangeOfMax  style="padding-left:10px;padding-top:0;padding-bottom:0px;padding-right:0px;" disabled="true" [value]="shown().roast_range" snaps="true" max="5" min="0" step="0.5">
-                  <div slot="end">
-                    <ngx-stars #beanStars [starsName]="'BEAN_DATA_ROAST_NAME' | translate" [readonly]="true" [initialStars]="shown().roast_range"  class="bean-display ion-margin-top" />
-                  </div>
-                </ion-range>
-              </ion-item>
-            }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast])) {
-              <ion-item>
-                <ion-label>
-                  <div class="field-label">{{"BEAN_DATA_ROAST_NAME" | translate}}:</div>
-                  @if (roast() === 'custom') {
-                    <div class="field-value">
-                    {{shown().roast_custom}}</div>
-                  }
-                  @if (roast() === 'named') {
-                    <div class="field-value">
-                      {{"ROAST_TYPE_" + shown().roast | translate}}
-                    </div>
-                  }
-                  @if (roast() === 'unknown') {
-                    <div class="field-value">
-                      -
-                    </div>
-                  }
-                </ion-label>
-              </ion-item>
-            }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
-              <ion-item >
-                <ion-label position="stacked" style="min-height:30px;">{{"BREW_DATA_RATING" | translate }}&nbsp;<ion-badge
-                style="vertical-align: top;">{{shown().rating}}</ion-badge>
-              </ion-label>
-            </ion-item>
+    </app-detail-head>
+    @for (group of groups(); track group.id) {
+      <app-detail-group [heading]="group.heading" [attr.data-group]="group.id">
+        @switch (group.id) {
+          @case ('note') {
+            <p class="note">{{ note() }}</p>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
-            <ion-item style='margin-top:-10px;'>
-              <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax  style="padding-left:10px;padding-top:0;padding-bottom:0px;padding-right:0px;" [value]="shown().rating" [max]="settings.bean_rating" [step]="$safeNavigationMigration(settings?.bean_rating_steps)"  disabled="true" min="0" snaps="true">
-                <div slot="end">
-                  @if (shown().rating !== 0 && !customRatingRange()) {
-                    <ngx-stars #beanRating [color]="'#BFB9B0'"  [initialStars]="shown().rating"  [maxStars]="5"  [readonly]="true" [wholeStars]="true" class="ion-float-right brew-stars"  />
-                  }
-                  @if (shown().rating > 0 && customRatingRange()) {
-                    <div  class="ion-text-right">
-                      <ion-badge>{{shown().rating | toFixed: 2}}</ion-badge>
-                    </div>
-                  }
-                </div>
-              </ion-range>
-            </ion-item>
+          @case ('photos') {
+            <photo-view [data]="photoBean()" />
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.beanMix])) {
-            <ion-item class="ion-margin-bottom">
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_MIX" | translate}}:</div>
-                <div class="field-value">{{"BEAN_MIX_" + shown().beanMix | translate}}</div>
-              </ion-label>
-            </ion-item>
+          @default {
+            <app-card-values [values]="group.values" (opened)="open($event)" />
           }
-        </ion-card>
-        <ion-card style="display:flex; flex-direction: column;">
-          <ion-item lines="none">
-            <span role="heading" aria-level="2" class="ion-title ion-padding-top ion-no-padding-bottom">{{"BEAN_SORT_MORE_INFORMATION" | translate }}</span>
-          </ion-item>
-          <ion-item>
-            <ion-label>
-              <div class="field-label">{{"BEAN_DATA_WEIGHT" | translate}}:</div>
-              <div class="field-value">{{shown().weight}}</div>
-            </ion-label>
-          </ion-item>
-          @if (remaining()) {
-            <ion-item>
-              <ion-label>
-                <div class="field-value">{{remaining()}}</div>
-              </ion-label>
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cost])) {
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_COST" | translate}}:</div>
-                <div class="field-value">{{shown().cost}}</div>
-              </ion-label>
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.aromatics])) {
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_AROMATICS" | translate}}:</div>
-                <div class="field-value">{{shown().aromatics}}</div>
-              </ion-label>
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cupping_points])) {
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_CUPPING_POINTS" | translate}}:</div>
-                <div class="field-value">{{shown().cupping_points}}</div>
-              </ion-label>
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.decaffeinated])) {
-            <ion-item>
-              <ion-checkbox justify="start" label-placement="start" [checked]="shown().decaffeinated" disabled="true">{{"BEAN_DATA_DECAFFEINATED" | translate}}:</ion-checkbox>
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.url])) {
-            <ion-item (click)="openURL()" tappable button lines="inset">
-              <ion-label >
-                <div class="field-label">{{"BEAN_DATA_URL" | translate}}:</div>
-                <div class="field-value">{{shown().url}}</div>
-              </ion-label>
-              @if (shown().url) {
-                <ion-icon aria-hidden="true" style="position: relative; top: 5px;" name="globe-outline" slot="end" />
-              }
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.ean_article_number])) {
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_EAN" | translate}}:</div>
-                <div class="field-value">{{shown().ean_article_number}}</div>
-              </ion-label>
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.co2e_kg])) {
-            <ion-item>
-              <ion-label>
-                <div class="field-label">{{"BEAN_DATA_CO2E_KG" | translate}}:</div>
-                <div class="field-value">{{shown().co2e_kg}}</div>
-              </ion-label>
-            </ion-item>
-          }
-          <ion-item>
-            <ion-checkbox justify="start" label-placement="start" [checked]="shown().finished" disabled="true">{{"FINISHED" | translate}}?:</ion-checkbox>
-          </ion-item>
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.note])) {
-            <ion-item  class="ion-margin-bottom">
-              <ion-label>
-                <div class="field-label">{{"NOTES" | translate}}:</div>
-                <pre>{{shown().note}}</pre>
-              </ion-label>
-            </ion-item>
-          }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.attachments]) && shown().attachments?.length > 0) {
-            <div>
-              <photo-view [data]="photoBean()" />
-            </div>
-          }
-        </ion-card>
-      </div>
+        }
+      </app-detail-group>
     }
-    @case ('frozen') {
-      <div>
-        <ion-card class="popover" style="display:flex; flex-direction: column;">
-          <ion-item >
-            <ion-label>
-              <div class="field-label">{{"BEAN_DATA_FROZEN_DATE" | translate}}:</div>
-              <div class="field-value">{{shown().frozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-            </ion-label>
-          </ion-item>
-          <ion-item>
-            <ion-label>
-              <div class="field-label">{{"BEAN_DATA_UNFROZEN_DATE" | translate}}:</div>
-              <div class="field-value">{{shown().unfrozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-            </ion-label>
-          </ion-item>
-          <ion-item>
-            <ion-label>
-              <div class="field-label">{{"BEAN_DATA_FROZEN_STORAGE_TYPE" | translate}}:</div>
-              <div class="field-value">{{"BEAN_FREEZING_STORAGE_TYPE_" + shown().frozenStorageType | translate}}</div>
-            </ion-label>
-          </ion-item>
-          <ion-item>
-            <ion-label>
-              <div class="field-label">{{"BEAN_DATA_FROZEN_NOTE" | translate}}:</div>
-              <pre>{{shown().frozenNote}}</pre>
-            </ion-label>
-          </ion-item>
-        </ion-card>
-      </div>
+    @if (brews(); as brews) {
+      <button
+        type="button"
+        class="brews"
+        [attr.aria-label]="brews.said"
+        (click)="showBrews()"
+      >
+        <span class="label">{{ 'BEAN_DETAIL_BREWS' | translate }}</span>
+        <span class="count">
+          <!-- prettier-ignore -->
+          <span class="part">{{ brews.count }}@if (brews.last) {&#160;·}</span>
+          @if (brews.last) {
+            <span class="part">{{ brews.last }}</span>
+          }
+          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        </span>
+      </button>
     }
-    @case ('sortinformation') {
-      <div>
-        <bean-detail-sort-information [data]="shown()" />
-      </div>
-    }
-  }
-</div>
+  </div>
 </ion-content>
 <ion-footer class="ion-no-border">
-  <ion-row>
-    <ion-col size="12">
-      <ion-button (click)="dismiss()" color="accent" expand="block" fill="outline"
-      tappable>{{"CANCEL" | translate}}</ion-button>
-    </ion-col>
-
-  </ion-row>
+  <app-save-line detail [label]="main().translationKey" (save)="runMain()" />
 </ion-footer>

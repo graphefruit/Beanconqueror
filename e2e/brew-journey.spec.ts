@@ -9,10 +9,20 @@ import {
   leaveBrewForm,
   openAddBrew,
   saveBrew,
-  topDialog,
   WATER,
 } from './support/brew-form';
 import { brewCards } from './support/brew-list';
+import {
+  detailBarButton,
+  detailGroup,
+  detailGroupNames,
+  detailHead,
+  detailMainButton,
+  detailName,
+  details,
+  detailTerms,
+  detailValue,
+} from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { localDateTime } from './support/local-time';
 import { toast } from './support/toast';
@@ -65,52 +75,63 @@ test('a new brew shows its entered values in the list and in the details', async
 
   await expect(toast(page, 'Brew added successfully')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(2);
-  // Newest brew first; the card names rating, dose, water, brew ratio,
-  // grind setting; the temperature follows on the open card (V5 T1).
-  await expect(brewList(page)).toContainText(
-    'Rating 3, Dose 15.5 g, Amount of water 250 g, Brew ratio 1 / 16.13, Grind Setting 14 clicks',
-  );
+  // Newest brew first; the card reads the rating in its head, then dose and
+  // water as one value, ratio and time as one, the grind setting.
+  const newest = brewCards(page).first();
+  await expect(newest).toContainText('Rating 3 of 5');
+  await expect(newest).toContainText('Dose and Amount of water');
+  await expect(newest).toContainText('15.5 g and 250 g');
+  await expect(newest).toContainText('1 to 16.1 and not recorded');
+  await expect(
+    newest.getByRole('definition').filter({ hasText: '14 clicks' }),
+  ).toBeVisible();
 
   await brewAction(page, 'Details');
-  // Read in the default sort order, as shown on screen: one list without
-  // sections.
-  // Ionic puts the content of a dialog into it through a slot, so locators
-  // below the dialog find nothing; the aria snapshot follows the slot.
-  // eslint-disable-next-line playwright/no-raw-locators -- the labels are text
-  const details = page.locator('brew-detail');
-  for (const name of ['Before brewing', 'While brewing', 'After brewing']) {
-    await expect(details.getByRole('heading', { name })).toHaveCount(0);
+  // The values stand in topical groups, whatever order the form has; the
+  // bean names the head and opens its details.
+  await expect(detailName(page)).toHaveText('Ethiopia Yirgacheffe Natural');
+  await expect(
+    detailName(page).getByRole('button', {
+      name: 'Ethiopia Yirgacheffe Natural',
+    }),
+  ).toBeVisible();
+  // The rating stands in the head, so no result is left to group.
+  expect(await detailGroupNames(page)).toEqual([
+    'Recipe',
+    'Grinding',
+    'Equipment',
+    'Note',
+  ]);
+  // Dose and water as one value; the brew time is not recorded, so the
+  // ratio stands alone.
+  expect(await detailTerms(detailGroup(page, 'Recipe'))).toEqual([
+    'Dose → amount',
+    'Brew ratio',
+    'Brew Temperature',
+  ]);
+  expect(await detailTerms(detailGroup(page, 'Grinding'))).toEqual([
+    'Grinder',
+    'Grind Setting',
+  ]);
+  // Grinder and method are buttons that open them.
+  for (const name of ['Comandante C40', 'V60']) {
+    await expect(
+      details(page).getByRole('definition').getByRole('button', { name }),
+    ).toBeVisible();
   }
-  await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - 'button "Bean Type: Ethiopia Yirgacheffe Natural"'
-    - 'button "Grinder: Comandante C40"'
-    - 'button "Preparation: V60"'
-  `);
-  let previous = -1;
-  for (const label of [
-    'Bean Type:',
-    'Brew ratio:',
-    'Dose (g):',
-    'Grinder:',
-    'Grind Setting:',
-    'Preparation:',
-    'Brew Temperature:',
-    'Brew time:',
-    'Amount of water:',
-    'Beverage quantity:',
-    'Rating:',
-    'Notes:',
-    'Creation Date',
-  ]) {
-    const box = await details.getByText(label, { exact: true }).boundingBox();
-    expect(box?.y, label).toBeGreaterThan(previous);
-    previous = box!.y;
-  }
-  // The beverage quantity keeps its unit on its line (no-break space).
-  await expect(details).toContainText(
-    /Ethiopia Yirgacheffe Natural[^]*1 \/ 16\.13[^]*15\.5[^]*14 clicks[^]*94[^]*00:00:00[^]*250 \(g\)[^]*0\s\(g\)[^]*3[^]*Juicy, bright/,
+  // Written as the card writes them; a value not recorded is left out.
+  await expect(detailValue(page, 'Dose → amount')).toContainText(
+    /15\.5\sg[^]*250\sg/,
   );
-  await expect(details).toContainText(localDateTime(BREW_TEST_START));
+  await expect(detailValue(page, 'Grind Setting')).toHaveText('14 clicks');
+  await expect(detailValue(page, 'Brew Temperature')).toHaveText(/94\s°C/);
+  await expect(detailHead(page)).toContainText('★ 3');
+  await expect(detailGroup(page, 'Note')).toContainText('Juicy, bright');
+  // The day in the format of the settings, the time with 24 hours.
+  const [day, time] = localDateTime(BREW_TEST_START).split(' ');
+  const head = detailHead(page);
+  await expect(head).toContainText(day);
+  await expect(head).toContainText(time);
 });
 
 test('editing a brew opens it with its values and saves the change', async ({
@@ -126,9 +147,8 @@ test('editing a brew opens it with its values and saves the change', async ({
 
   await expect(toast(page, 'Brew has been edited')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(1);
-  await expect(brewList(page)).toContainText(
-    'Dose 20 g, Amount of water 300 g, Brew ratio 1 / 15.00',
-  );
+  await expect(brewList(page)).toContainText('20 g and 300 g');
+  await expect(brewList(page)).toContainText('1 to 15.0');
 });
 
 test('repeating a brew opens a new brew pre-filled from it', async ({
@@ -148,21 +168,22 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   await expect(brewCards(page)).toHaveCount(2);
   await expect(
     brewCards(page).filter({
-      hasText: 'Dose 18 g, Amount of water 300 g, Brew ratio 1 / 16.67',
+      hasText: '18 g and 300 g',
     }),
   ).toHaveCount(2);
 });
 
 test('the brew details offer repeat and edit', async ({ page }) => {
   await brewAction(page, 'Details');
-  await page.getByRole('button', { name: 'Repeat brew' }).click();
+  await expect(detailMainButton(page)).toHaveAccessibleName('Repeat');
+  await detailMainButton(page).click();
   await expect(
     page.getByRole('heading', { name: 'New brew', exact: true }),
   ).toBeVisible();
   await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
   await leaveBrewForm(page);
 
-  await page.getByRole('button', { name: 'Edit brew' }).click();
+  await detailBarButton(page, 'Edit').click();
   await expect(page.getByText('Edit brew')).toBeVisible();
   await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
 });
@@ -222,9 +243,7 @@ test('leaving an edited brew asks first', async ({ page }) => {
   await expect(question).toContainText(DISCARD_QUESTION);
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(brewList(page)).toContainText(
-    'Dose 18 g, Amount of water 300 g',
-  );
+  await expect(brewList(page)).toContainText('18 g and 300 g');
 });
 
 test('deleting a brew asks first and removes it', async ({ page }) => {

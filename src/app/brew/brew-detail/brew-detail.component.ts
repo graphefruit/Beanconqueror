@@ -1,11 +1,10 @@
-import { DecimalPipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import {
-  afterRenderEffect,
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -13,47 +12,36 @@ import {
 } from '@angular/core';
 
 import {
-  AlertController,
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonChip,
-  IonCol,
   IonContent,
   IonFooter,
-  IonGrid,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonPopover,
-  IonRow,
   ModalController,
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  clipboardOutline,
-  create,
   cutOutline,
-  download,
+  downloadOutline,
   expandOutline,
-  globeOutline,
   shareSocialOutline,
+  trophy,
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Chart, ChartConfiguration } from 'chart.js';
 import moment from 'moment';
 
 import {
-  aroundBlockGroups,
+  BrewDetailGroupId,
+  brewDetailGroups,
+  BrewDetailKey,
+} from '../../../brew-session/rules/brewDetailGroups';
+import {
   BREW_DETAIL_FIELDS,
-  brewFieldGroups,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
+import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { Preparation } from '../../../classes/preparation/preparation';
@@ -61,23 +49,30 @@ import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { BrewGraphViewComponent } from '../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
-import { HeaderButtonComponent } from '../../../components/header/header-button.component';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
-import { HeaderComponent } from '../../../components/header/header.component';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
+import { ActionSheetComponent } from '../../../components/ui/action-sheet/action-sheet.component';
+import {
+  CardHeartComponent,
+  CardRating,
+  CardRatingComponent,
+} from '../../../components/ui/card-marks/card-marks.component';
+import {
+  CardValue,
+  CardValuesComponent,
+} from '../../../components/ui/card-values/card-values.component';
+import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
+import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
-import { ItemButtonDirective } from '../../../directive/item-button.directive';
-import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
-import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
-import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { BREW_ACTION } from '../../../enums/brews/brewAction';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBrew } from '../../../interfaces/brew/iBrew';
-import { BrewFunction } from '../../../pipes/brew/brewFunction';
-import { FormatDatePipe } from '../../../pipes/formatDate';
-import { MillFunction } from '../../../pipes/mill/millFunction';
-import { ToFixedPipe } from '../../../pipes/toFixed';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { ShareService } from '../../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
@@ -90,16 +85,48 @@ import { UILog } from '../../../services/uiLog';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import {
+  BrewCardField,
+  brewCardLabel,
+} from '../../../stores/brews/brew-card-rules';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { BrewListStore } from '../../../stores/brews/brew-list.store';
+import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import {
   applyFlowCut,
   beforeCutPathOf,
   FlowCutSave,
 } from '../../../stores/brews/flow-cut-rules';
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
+import { sanremoMachineValues } from '../../../stores/brews/sanremo-brew-rules';
+import { numberText } from '../../../stores/core/number-text';
+import { pluralKey } from '../../../stores/core/plural-key';
+import {
+  amountText,
+  amountValue,
+  coffeeBrewTimeShown,
+  figureText,
+  grindText,
+  millSpeedText,
+  ratingText,
+  settingsDay,
+  timeText,
+  ValueText,
+} from '../../../stores/core/value-text';
+import { shownBurrName } from '../../../stores/mills/burr-rules';
+import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { VesselTextPipe } from '../../vessel/vessel-text.pipe';
+import { vesselText } from '../../../stores/vessels/vessel-rules';
+import { VesselWording } from '../../vessel/vessel-wording';
+import {
+  brewCardText,
+  brewCardValue,
+  brewCardView,
+  brewCardWords,
+} from '../brew-card/brew-card-texts';
+import { BrewCuppingChartComponent } from '../brew-cupping-chart/brew-cupping-chart.component';
+import { BrewMenu } from '../brew-menu';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
@@ -110,49 +137,87 @@ import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-
  */
 let noPreparation: Preparation | undefined;
 
+/** The values of the recipe the card of the brew writes, by its field. */
+const CARD_FIELDS: Partial<Record<BrewDetailKey, BrewCardField>> = {
+  grind_weight: 'grind_weight',
+  brew_ratio: 'ratio',
+  brew_time: 'brew_time',
+  brew_temperature: 'brew_temperature',
+  brew_temperature_time: 'brew_temperature_time',
+  coffee_blooming_time: 'coffee_blooming_time',
+  coffee_first_drip_time: 'coffee_first_drip_time',
+  pressure_profile: 'pressure_profile',
+};
+
+/** Labels shorter than on the card, so two times share a row. */
+const SHORT_LABELS: Readonly<
+  Record<string, ((espresso: boolean) => string) | undefined>
+> = {
+  coffee_blooming_time: (espresso) =>
+    espresso ? 'BREW_DETAIL_PREINFUSION' : 'BREW_DETAIL_BLOOM',
+  coffee_first_drip_time: () => 'BREW_DETAIL_FIRST_DRIP',
+};
+
+/** The headings of the groups. */
+const HEADINGS: Readonly<Record<BrewDetailGroupId, string>> = {
+  beans: 'BREW_DETAIL_GROUP_BEANS',
+  recipe: 'BREW_DETAIL_GROUP_RECIPE',
+  machine: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE',
+  graph: 'BREW_DETAIL_GROUP_GRAPH',
+  grind: 'BREW_DETAIL_GROUP_GRIND',
+  result: 'BREW_DETAIL_GROUP_RESULT',
+  equipment: 'BREW_DETAIL_GROUP_EQUIPMENT',
+  note: 'DETAIL_GROUP_NOTE',
+  photos: 'DETAIL_GROUP_PHOTOS',
+};
+
+/** A group as the details show it. */
+interface ShownGroup {
+  readonly id: BrewDetailGroupId;
+  readonly heading: string;
+  readonly values: readonly CardValue[];
+}
+
+type ShownText = Partial<ValueText> & { readonly shown: string };
+
+/**
+ * The details of a brew, over the list it was opened from: the head as the
+ * card of the brew (bean, roaster and age, day and time, trophy, rating,
+ * heart), then its values in topical groups (`brewDetailGroups`): recipe,
+ * the machine of a Sanremo brew, the graph, grinding, result, equipment,
+ * note and photos. Bean, grinder, method, extraction yield and cupping are
+ * buttons that open what they name. The bar edits and opens the sheet with
+ * the actions of the graph; Repeat is the main button. It follows the stored
+ * brew, and closes once the brew is deleted.
+ */
 @Component({
   selector: 'brew-detail',
   templateUrl: './brew-detail.component.html',
   styleUrls: ['./brew-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    NgTemplateOutlet,
-    ItemButtonDirective,
+    TranslatePipe,
     BrewGraphViewComponent,
     PhotoViewComponent,
-    DecimalPipe,
-    KeyValuePipe,
-    TranslatePipe,
-    FormatDatePipe,
-    ToFixedPipe,
-    BrewFunction,
-    MillFunction,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-    HeaderButtonComponent,
+    CardValuesComponent,
+    CardRatingComponent,
+    CardHeartComponent,
+    DetailBarComponent,
+    DetailGroupComponent,
+    DetailHeadComponent,
+    SaveLineComponent,
+    ThumbComponent,
     IonHeader,
+    IonContent,
+    IonFooter,
     IonButton,
     IonIcon,
-    IonContent,
-    IonCard,
-    IonItem,
-    IonLabel,
-    IonChip,
-    IonGrid,
-    IonRow,
-    IonCol,
-    IonCardHeader,
-    IonCardContent,
-    IonPopover,
-    IonList,
-    IonFooter,
-    VesselTextPipe,
   ],
 })
 export class BrewDetailComponent {
   private readonly modalController = inject(ModalController);
-  uiHelper = inject(UIHelper);
-  readonly uiBrewHelper = inject(UIBrewHelper);
+  private readonly uiHelper = inject(UIHelper);
+  private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiExcel = inject(UIExcel);
   private readonly uiBeanHelper = inject(UIBeanHelper);
@@ -162,23 +227,34 @@ export class BrewDetailComponent {
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
-  private readonly alertCtrl = inject(AlertController);
   private readonly uiLog = inject(UILog);
   private readonly shareService = inject(ShareService);
   private readonly brewCommands = inject(BrewCommands);
   private readonly flowProfileReader = inject(FlowProfileReader);
   private readonly uiGraphHelper = inject(UIGraphHelper);
   private readonly visualizer = inject(VisualizerService);
+  private readonly menu = inject(BrewMenu);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly vesselWording = inject(VesselWording);
+  private readonly rows = inject(BrewListStore).rows;
 
   public static readonly COMPONENT_ID = 'brew-detail';
-  public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   public readonly brew = input<IBrew>();
+
+  /** The stored state of the brew; undefined once it is deleted. */
+  private readonly stored = computed(() => {
+    const uuid = this.brew()?.config?.uuid;
+    return uuid ? this.rows().find((row) => row.uuid === uuid)?.raw : undefined;
+  });
   /**
    * The shown brew; a new instance after each change. Taken from the input at
-   * once: repeat and edit in the header can be tapped while the modal still
-   * opens.
+   * once: the bar can be tapped while the modal still opens.
    */
   public readonly data = linkedSignal(() => {
+    const stored = this.stored();
+    if (stored) {
+      return toLegacyBrew(stored);
+    }
     const data = new Brew();
     const brew = this.brew();
     if (brew) {
@@ -187,115 +263,225 @@ export class BrewDetailComponent {
     return data;
   });
 
-  private readonly cuppingChart =
-    viewChild<ElementRef<HTMLCanvasElement>>('cuppingChart');
   public readonly loaded = signal(false);
+  protected readonly menuOpen = signal(false);
 
   /** The graph of the brew as read from its file; undefined while it is read. */
   protected readonly flow = signal<BrewFlow | null | undefined>(undefined);
   protected readonly reference = signal<BrewFlow | null>(null);
-  protected readonly avgFlow = computed(() => averageFlow(this.flow()));
-  protected readonly peakFlow = computed(() => peakFlow(this.flow()));
+  /** The graph being read; shared only once it is there. */
+  private flowRead: Promise<void> = Promise.resolve();
+  private readonly injector = inject(Injector);
   private readonly graphView = viewChild(BrewGraphViewComponent);
   protected readonly graphMarks = computed(() =>
     brewMarksIn(this.translate, this.data()),
   );
 
-  protected readonly choosenPreparation = computed(() =>
-    this.data().getPreparation(),
+  private readonly preparation = computed(() => this.data().getPreparation());
+  private readonly mill = computed(() => this.data().getMill());
+  private readonly espresso = computed(
+    () => this.preparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
-  protected readonly mill = computed(() => this.data().getMill());
   private readonly beanNames = inject(BrewBeanNames);
-  protected readonly beans = computed(() => this.beanNames.view(this.data()));
-  protected readonly uiShowCupping = computed(() =>
-    this.uiBrewHelper.showCupping(this.data()),
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly dateFormat = computed(() => this.settings().date_format);
+  private readonly bestBrewOn = computed(() => this.settings().best_brew);
+  private readonly language = appLanguage();
+  private readonly t = appText();
+  private readonly words = brewCardWords(this.settings, this.language, this.t);
+  private readonly beans = computed(() =>
+    this.beanNames.view(
+      this.data(),
+      this.beanNames.textsOf(this.t, this.dateFormat(), this.language()),
+    ),
   );
 
-  private readonly shownSettings = inject(SettingsStore).settings;
-  protected readonly dateFormat = computed(
-    () => this.shownSettings().date_format,
-  );
   private readonly preparations = inject(PreparationStore).entries;
+  // Only the switches and the order, so other changes of the settings lay
+  // nothing out anew.
+  private readonly fieldSettings = computed(
+    () => ({
+      manage_parameters: this.settings().manage_parameters,
+      brew_order: this.settings().brew_order,
+    }),
+    {
+      equal: (a, b) =>
+        a.manage_parameters === b.manage_parameters &&
+        a.brew_order === b.brew_order,
+    },
+  );
   /**
-   * The shown fields, in the configured order, with the place of the machine
-   * among them. They follow
-   * changes of settings and preparation while the details are open, e.g. when
-   * the brew is edited from here.
+   * The fields switched on, by the settings or the preparation of the brew.
+   * They follow changes of settings and preparation while the details are
+   * open, e.g. when the brew is edited from here.
    */
-  protected readonly brewFields = computed(() => {
+  private readonly layout = computed(() => {
     const uuid = this.data().method_of_preparation;
     const preparation =
       this.preparations().find((entry) => entry.config.uuid === uuid) ??
       (noPreparation ??= new Preparation());
     return brewFieldLayout(
       BREW_DETAIL_FIELDS,
-      this.shownSettings(),
+      this.fieldSettings(),
       preparation,
     );
   });
-  /** The machine of a Sanremo brew stands among the fields. */
-  protected readonly machineShown = computed(
+  private readonly machineShown = computed(
     () =>
-      this.data()?.preparationDeviceBrew?.type ===
+      this.data().preparationDeviceBrew?.type ===
       PreparationDeviceType.SANREMO_YOU,
   );
-  /**
-   * The fields before and after the machine; without it they are one card,
-   * as in the form (V5 T6 point 4).
-   */
-  protected readonly fields = computed(() =>
-    this.machineShown()
-      ? aroundBlockGroups(brewFieldGroups(this.brewFields()))
-      : {
-          before: [],
-          after: brewFieldGroups(
-            this.brewFields().filter((key) => key !== 'blocks'),
-          ),
-        },
+
+  /** The name: the beans as the card names them. */
+  protected readonly name = computed(
+    () => this.beans().name || this.t('BREW_CARD_NO_BEAN'),
   );
-  /** The rows the creation date ends, unless the last card is a grid. */
-  protected readonly lastRows = computed(() => {
-    const last = this.fields().after.at(-1);
-    return last?.kind === 'rows' ? last.keys : [];
+  /** One bean names the head and opens its details. */
+  protected readonly beanLinked = computed(
+    () =>
+      this.beans().shares.length === 0 &&
+      !!this.data().bean &&
+      !!this.data().getBean()?.config?.uuid,
+  );
+  /** Roaster and age of the bean, or the count of beans; day and time. */
+  protected readonly lines = computed((): string[][] => {
+    const brew = this.data();
+    const beans = this.beans();
+    const count = beans.shares.length;
+    const age = count === 0 ? brew.getCalculatedBeanAge() : -1;
+    const first =
+      count > 0
+        ? [
+            this.t(pluralKey('BREW_DETAIL_BEANS', count, this.language()), {
+              count,
+            }),
+          ]
+        : [
+            beans.roaster,
+            age > -1 && brew.getBean()?.roastingDate
+              ? this.t('BREW_DETAIL_BEAN_AGE', { day: age })
+              : '',
+          ].filter((part) => !!part);
+    const at = brew.config.unix_timestamp;
+    const when = [
+      settingsDay(at, this.dateFormat()) ?? '',
+      timeText(at, this.language()),
+    ];
+    return first.length > 0 ? [first, when] : [when];
+  });
+  protected readonly picture = computed(() =>
+    preparationPicture(this.preparation().type),
+  );
+  protected readonly best = computed(
+    () => !!this.bestBrewOn() && !!this.data().best_brew,
+  );
+  /** "★ 4" in the head, where the rating is switched on and given. */
+  protected readonly rating = computed((): CardRating | undefined => {
+    const brew = this.data();
+    if (!this.layout().includes('rating') || !(brew.rating > 0)) {
+      return undefined;
+    }
+    const words = this.words();
+    const text = ratingText(
+      brew.rating,
+      words.ratingMax,
+      words.ratingSteps,
+      words.language,
+      words.t,
+    );
+    return text
+      ? {
+          label: this.t('BREW_DATA_RATING'),
+          shown: text.shown,
+          spoken: text.spoken,
+        }
+      : undefined;
   });
 
-  constructor() {
-    this.drawCuppingChart();
+  protected readonly avgFlow = computed(() => averageFlow(this.flow()));
+  protected readonly peakFlow = computed(() => peakFlow(this.flow()));
+  /** Average and peak flow below the graph. */
+  protected readonly flowValues = computed((): CardValue[] => {
+    const flows: [string, string, number][] = [
+      ['flow_average', 'BREW_DETAIL_FLOW_AVERAGE', this.avgFlow()],
+      ['flow_peak', 'BREW_DETAIL_FLOW_PEAK', this.peakFlow()],
+    ];
+    return flows.map(([key, label, flow]) => {
+      const number = numberText(flow, this.language(), { max: 2 });
+      return {
+        key,
+        label: this.t(label),
+        shown: `${number} g/s`,
+        figure: { number, unit: 'g/s' },
+        spoken: this.t('BREW_DETAIL_FLOW_SAID', { flow: number }),
+      };
+    });
+  });
+
+  /** Mode and stop weight of a Sanremo brew. */
+  protected readonly machineValues = computed((): CardValue[] => {
+    const { mode, stopAtWeight } = sanremoMachineValues(
+      this.data().preparationDeviceBrew?.params,
+    );
+    return [
+      ...this.cell(
+        'mode',
+        'SANREMO_BREW.MODE',
+        mode ? { shown: this.t(mode.key, mode.params) } : undefined,
+      ),
+      ...this.cell(
+        'stop',
+        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT',
+        stopAtWeight === undefined
+          ? undefined
+          : amountValue(stopAtWeight, 'g', this.language(), 1),
+      ),
+    ];
+  });
+
+  protected readonly note = computed(() =>
+    String(this.data().note ?? '').trim(),
+  );
+
+  /** The groups with their values; a group without one is gone. */
+  protected readonly groups = computed((): ShownGroup[] => {
+    const brew = this.data();
+    const groups = brewDetailGroups(this.layout(), {
+      severalBeans: this.beans().shares.length > 0,
+      machine: this.machineShown(),
+      graph: !!brew.flow_profile,
+      has: (key) => {
+        switch (key) {
+          case 'machine':
+            return this.machineValues().length > 0;
+          case 'note':
+            return this.note() !== '';
+          case 'attachments':
+            return (brew.attachments?.length ?? 0) > 0;
+          default:
+            return this.valuesOf(key).length > 0;
+        }
+      },
+    });
+    return groups.map((group) => ({
+      id: group.id,
+      heading: this.t(HEADINGS[group.id]),
+      values:
+        group.id === 'recipe'
+          ? this.recipe(group.keys)
+          : group.keys.flatMap((key) => this.valuesOf(key)),
+    }));
+  });
+
+  public constructor() {
     addIcons({
-      create,
-      globeOutline,
-      download,
-      shareSocialOutline,
-      expandOutline,
-      clipboardOutline,
       cutOutline,
+      downloadOutline,
+      expandOutline,
+      shareSocialOutline,
+      trophy,
     });
-  }
-  /**
-   * Draws the tasting chart once its canvas is shown, anew for each shown
-   * brew (after an edit), on the canvas that brew is shown with.
-   */
-  private drawCuppingChart(): void {
-    afterRenderEffect((onCleanup) => {
-      const canvas = this.cuppingChart()?.nativeElement;
-      const data = this.data();
-      if (!canvas) {
-        return;
-      }
-      const chart = new Chart(
-        canvas,
-        // The helper builds the configuration without the types of Chart.js.
-        this.uiBrewHelper.getCuppingChartData(
-          data,
-        ) as unknown as ChartConfiguration,
-      );
-      onCleanup(() => chart.destroy());
-    });
-  }
-  public openURL(_url: string) {
-    if (_url) {
-      this.uiHelper.openExternalWebpage(_url);
-    }
+    closeWhenGone(this.stored, () => this.dismiss());
   }
 
   public async ionViewDidEnter() {
@@ -304,7 +490,8 @@ export class BrewDetailComponent {
       BREW_TRACKING.ACTIONS.DETAIL,
     );
     this.loaded.set(true);
-    await this.loadFlow();
+    this.flowRead = this.loadFlow();
+    await this.flowRead;
   }
 
   /** Reads the graph of the brew with the reference it was made against. */
@@ -322,9 +509,320 @@ export class BrewDetailComponent {
     this.reference.set(reference.flow);
   }
 
-  public copyNotesToClipboard() {
-    this.uiHelper.copyToClipboard(this.data().note);
+  /**
+   * The recipe as the card writes it: dose with quantity and ratio with
+   * time in pairs, the brew time from the first drip after the temperature;
+   * a profile that is an address opens it.
+   */
+  private recipe(keys: readonly BrewDetailKey[]): CardValue[] {
+    const brew = this.data();
+    const espresso = this.espresso();
+    const words = this.words();
+    const card = (key: BrewDetailKey): BrewCardField | undefined => {
+      if (key === 'brew_quantity') {
+        return espresso ? 'other_quantity' : 'quantity';
+      }
+      if (key === 'brew_beverage_quantity') {
+        return espresso ? 'quantity' : 'other_quantity';
+      }
+      return CARD_FIELDS[key];
+    };
+    const fields = keys.map(card).filter((field) => field !== undefined);
+    const cells = brewCardView({
+      level: 'detailed',
+      fields: { short: fields, more: [] },
+      expanded: false,
+      espresso,
+      value: (field) =>
+        brewCardValue(
+          field,
+          this.t(brewCardLabel(field, espresso)),
+          brewCardText(brew, field, espresso, words),
+        ),
+      t: this.t,
+    }).cells.map((cell) =>
+      SHORT_LABELS[cell.key]
+        ? {
+            ...cell,
+            label: this.t(SHORT_LABELS[cell.key](espresso)),
+            labelSaid: undefined,
+          }
+        : cell.key === 'pressure_profile'
+          ? {
+              ...cell,
+              wide: true,
+              link: !!brew.pressure_profile?.toLowerCase().startsWith('http'),
+            }
+          : cell,
+    );
+    const coffee = keys.includes('calculated_coffee_brew_time')
+      ? this.valuesOf('calculated_coffee_brew_time')
+      : [];
+    const after = cells.findIndex((cell) => cell.key === 'brew_temperature');
+    const at = after < 0 ? cells.length : after + 1;
+    return [...cells.slice(0, at), ...coffee, ...cells.slice(at)];
   }
+
+  /** The cells of `key`; none where the brew has no value. */
+  private valuesOf(key: BrewDetailKey): CardValue[] {
+    return this.cells[key]?.() ?? [];
+  }
+
+  private readonly recipeOf = (key: BrewDetailKey) => () => this.recipe([key]);
+  private readonly cardOf = (key: BrewDetailKey, field: BrewCardField) => () =>
+    this.cardCell(key, field);
+  /** The mill of the brew; none without one. */
+  private shownMill() {
+    return this.data().mill ? this.mill() : undefined;
+  }
+
+  /** How each value of the details is written. */
+  private readonly cells: Partial<Record<BrewDetailKey, () => CardValue[]>> = {
+    grind_weight: this.recipeOf('grind_weight'),
+    brew_quantity: this.recipeOf('brew_quantity'),
+    brew_beverage_quantity: this.recipeOf('brew_beverage_quantity'),
+    brew_ratio: this.recipeOf('brew_ratio'),
+    brew_time: this.recipeOf('brew_time'),
+    brew_temperature: this.recipeOf('brew_temperature'),
+    brew_temperature_time: this.recipeOf('brew_temperature_time'),
+    coffee_blooming_time: this.recipeOf('coffee_blooming_time'),
+    coffee_first_drip_time: this.recipeOf('coffee_first_drip_time'),
+    pressure_profile: this.recipeOf('pressure_profile'),
+    tds: this.cardOf('tds', 'tds'),
+    coffee_type: this.cardOf('coffee_type', 'coffee_type'),
+    coffee_concentration: this.cardOf(
+      'coffee_concentration',
+      'coffee_concentration',
+    ),
+    method_of_preparation_tool: this.cardOf(
+      'method_of_preparation_tool',
+      'method_of_preparation_tool',
+    ),
+    water: this.cardOf('water', 'water'),
+    bean_type: () => this.beanShares(),
+    bean_weight_in: () => this.beanWeightIn(),
+    grind_size: () =>
+      this.cell(
+        'grind_size',
+        'BREW_DATA_GRIND_SIZE',
+        grindText(
+          this.data().grind_size,
+          this.shownMill(),
+          this.language(),
+          this.t,
+        ),
+      ),
+    burr: () =>
+      this.cell('burr', 'BREW_DATA_MILL_BURR', {
+        shown: shownBurrName(this.shownMill(), this.data()),
+      }),
+    // A grinder without speed or timer has no such value.
+    mill_speed: () =>
+      this.shownMill()?.has_adjustable_speed === false
+        ? []
+        : this.cell(
+            'mill_speed',
+            'MILL_SPEED',
+            millSpeedText(this.data().mill_speed, this.language(), this.t),
+          ),
+    mill_timer: () =>
+      this.shownMill()?.has_timer === false
+        ? []
+        : this.cardCell('mill_timer', 'mill_timer'),
+    calculated_extraction_yield: () =>
+      this.cardCell('calculated_extraction_yield', 'ey', { link: true }),
+    mill: () =>
+      this.cell(
+        'mill',
+        'BREW_DATA_MILL',
+        { shown: this.shownMill()?.name ?? '' },
+        { link: true, wide: true },
+      ),
+    method_of_preparation: () =>
+      this.cell(
+        'method_of_preparation',
+        'BREW_DATA_PREPARATION_METHOD',
+        {
+          shown: this.data().method_of_preparation
+            ? this.preparation().name
+            : '',
+        },
+        { link: true, wide: true },
+      ),
+    vessel: () => this.vessel(),
+    calculated_coffee_brew_time: () =>
+      this.cell(
+        'calculated_coffee_brew_time',
+        'BREW_DATA_CALCULATED_COFFEE_BREW_TIME',
+        figureText(
+          coffeeBrewTimeShown(
+            this.data(),
+            this.words().msDigits,
+            this.language(),
+          ) ?? '',
+        ),
+      ),
+    // A given rating stands in the head.
+    rating: () =>
+      this.data().rating > 0
+        ? []
+        : this.cell('rating', 'BREW_DATA_RATING', {
+            shown: this.t('VALUE_NOT_RATED'),
+          }),
+    flavors: () =>
+      this.cell(
+        'flavors',
+        'BREW_DETAIL_FLAVORS',
+        { shown: this.flavors() },
+        { wide: true },
+      ),
+    cupping: () =>
+      this.uiBrewHelper.showCupping(this.data())
+        ? this.cell(
+            'cupping',
+            'BREW_HEADER_CUPPING',
+            { shown: this.t('BREW_DETAIL_CUPPING_CHART') },
+            { link: true, wide: true },
+          )
+        : [],
+    cupping_note: () =>
+      this.cell(
+        'cupping_note',
+        'BREW_DETAIL_CUPPING_NOTE',
+        { shown: String(this.data().cupping?.notes ?? '').trim() },
+        { wide: true },
+      ),
+  };
+
+  private vessel(): CardValue[] {
+    const brew = this.data();
+    const vessel = brew.vessel ? brew.getVessel() : undefined;
+    return this.cell('vessel', 'BREW_DATA_VESSEL', {
+      shown: vessel
+        ? vesselText(vessel, (grams) => this.vesselWording.grams(grams))
+        : '',
+    });
+  }
+
+  /** A value of the card of the brew, under the name the card gives it. */
+  private cardCell(
+    key: BrewDetailKey,
+    field: BrewCardField,
+    more: Partial<CardValue> = {},
+  ): CardValue[] {
+    const espresso = this.espresso();
+    const text = brewCardText(this.data(), field, espresso, this.words());
+    return text
+      ? [
+          {
+            ...brewCardValue(
+              field,
+              this.t(brewCardLabel(field, espresso)),
+              text,
+            ),
+            key,
+            ...more,
+          },
+        ]
+      : [];
+  }
+
+  private cell(
+    key: string,
+    label: string,
+    text: ShownText | undefined,
+    more: Partial<CardValue> = {},
+  ): CardValue[] {
+    return text?.shown
+      ? [
+          {
+            key,
+            label: this.t(label),
+            shown: text.shown,
+            spoken: text.spoken,
+            figure: text.figure,
+            ...more,
+          },
+        ]
+      : [];
+  }
+
+  /** The weight of the beans, of several beans with their shares. */
+  private beanWeightIn(): CardValue[] {
+    const [value] = this.cardCell('bean_weight_in', 'bean_weight_in');
+    const shares = this.beans().beanWeightInText;
+    if (!value || !shares) {
+      return value ? [value] : [];
+    }
+    return [
+      {
+        ...value,
+        wide: true,
+        figure: undefined,
+        shown: `${value.shown} · ${shares}`,
+        spoken: `${value.spoken ?? value.shown}, ${shares}`,
+      },
+    ];
+  }
+
+  /** One line per bean, "Kiambu AA · 9 g", each opening its bean. */
+  private beanShares(): CardValue[] {
+    return this.beans().shares.map((share, index) => {
+      const grams = amountText(share.grindWeight, 'g', this.language(), 1);
+      return {
+        key: `bean-${index}`,
+        label: this.t('BREW_DETAIL_BEAN_NUMBER', { number: index + 1 }),
+        shown: grams ? `${share.label} · ${grams}` : share.label,
+        wide: true,
+        link: !!share.bean,
+      };
+    });
+  }
+
+  /** The aromas of the brew, the common ones first. */
+  private flavors(): string {
+    const flavor = this.data().cupped_flavor;
+    const custom = flavor?.custom_flavors;
+    return [
+      ...Object.keys(flavor?.predefined_flavors ?? {}).map((key) =>
+        this.t(`CUPPING_${key}`),
+      ),
+      ...(Array.isArray(custom) ? custom.map(String) : []),
+    ].join(', ');
+  }
+
+  /** A linked value was tapped: opens what it names. */
+  protected async open(key: string): Promise<void> {
+    if (key.startsWith('bean-')) {
+      const share = this.beans().shares[Number(key.slice('bean-'.length))];
+      await this.detailBean(share?.bean);
+      return;
+    }
+    switch (key) {
+      case 'mill':
+        return this.uiMillHelper.detailMill(this.data().getMill());
+      case 'method_of_preparation':
+        return this.uiPreparationHelper.detailPreparation(this.preparation());
+      case 'calculated_extraction_yield':
+        return this.showExtractionChart();
+      case 'cupping':
+        return BrewCuppingChartComponent.open(
+          this.modalController,
+          this.data().cupping,
+          this.tabletLayout.tablet(),
+        );
+      case 'pressure_profile':
+        this.uiHelper.openExternalWebpage(this.data().pressure_profile);
+        return;
+      default:
+        return;
+    }
+  }
+
+  public async copyNotesToClipboard(): Promise<void> {
+    await this.uiHelper.copyToClipboard(this.data().note);
+  }
+
   public async detailBean(uuid = this.data().bean) {
     const bean =
       this.data()
@@ -332,43 +830,99 @@ export class BrewDetailComponent {
         .find((_bean) => _bean.config.uuid === uuid) ?? this.data().getBean();
     await this.uiBeanHelper.detailBean(bean);
   }
-  public async detailPreparation() {
-    await this.uiPreparationHelper.detailPreparation(
-      this.data().getPreparation(),
-    );
-  }
-  public async detailMill() {
-    await this.uiMillHelper.detailMill(this.data().getMill());
-  }
 
   public dismiss(): void {
-    this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
+    void this.modalController.dismiss(
+      { dismissed: true },
       undefined,
       BrewDetailComponent.COMPONENT_ID,
     );
   }
 
   public async repeat() {
-    await this.uiBrewHelper.repeatBrew(this.data());
+    await this.menu.run(this.data(), BREW_ACTION.REPEAT);
   }
+
   public async edit() {
     const returningBrew: Brew = await this.uiBrewHelper.editBrew(this.data());
     if (returningBrew) {
       this.data.set(returningBrew);
       // Editing can replace the graph or its reference.
-      await this.loadFlow();
+      this.flowRead = this.loadFlow();
+      await this.flowRead;
     }
   }
+
+  protected async toggleFavourite(): Promise<void> {
+    await this.menu.run(this.data(), BREW_ACTION.TOGGLE_FAVOURITE);
+  }
+
+  /** The sheet of "…": what the card offers, and the graph. */
+  protected async more(): Promise<void> {
+    this.menuOpen.set(true);
+    const role = await this.menu.pick(this.data(), { inDetail: true });
+    this.menuOpen.set(false);
+    switch (role) {
+      case undefined:
+        return;
+      case BREW_ACTION.CUT_GRAPH:
+        return this.cutFlowProfile();
+      case BREW_ACTION.SHARE_GRAPH:
+        return this.shareFlowProfile();
+      case BREW_ACTION.EXPORT_GRAPH:
+        return this.exportGraph();
+      default:
+        return this.menu.run(this.data(), role);
+    }
+  }
+
   /** Shows the graph large, with its chips and the time slider. */
   public async maximizeFlowGraph() {
     await this.uiGraphHelper.detailBrewGraph(this.data());
   }
 
+  /** Asks for the file to export the graph as, and exports it. */
+  private async exportGraph(): Promise<void> {
+    const as = (role: string, translationKey: string) => ({
+      role,
+      translationKey,
+      icon: 'download-outline',
+    });
+    const role = await ActionSheetComponent.pick(this.modalController, {
+      id: 'brew-graph-export',
+      title: this.t('BREW_DETAIL_EXPORT_GRAPH_TITLE'),
+      groups: signal([
+        {
+          actions: [
+            as('xlsx', 'DOWNLOAD_XLSX'),
+            as('json', 'DOWNLOAD_JSON'),
+            as('visualizer', 'MANUAL_EXPORT_TO_VISUALIZER'),
+          ],
+        },
+      ]),
+      tablet: this.tabletLayout.tablet(),
+    });
+    switch (role) {
+      case 'xlsx':
+        return this.downloadFlowProfile();
+      case 'json':
+        return this.downloadJSONProfile();
+      case 'visualizer':
+        return this.downloadVisualizerProfile();
+      default:
+        return;
+    }
+  }
+
   public async shareFlowProfile() {
     let shared = false;
+    // Shared from the sheet while the graph is still read: once it shows.
+    await this.flowRead;
+    if (this.data().flow_profile && !this.graphView()) {
+      await new Promise<void>((resolve) =>
+        afterNextRender(() => resolve(), { injector: this.injector }),
+      );
+    }
     try {
       const view = this.graphView();
       if (view) {
@@ -425,26 +979,14 @@ export class BrewDetailComponent {
         JSON.stringify(jsonParsed),
         true,
       );
-      // No popup needed anymore, because we share the file now
-      /*if (this.platform.is('android')) {
-              const alert = await this.alertCtrl.create({
-                header: this.translate.instant('DOWNLOADED'),
-                subHeader: this.translate.instant('FILE_DOWNLOADED_SUCCESSFULLY', {
-                  fileName: filename,
-                }),
-                buttons: ['OK'],
-              });
-              await alert.present();
-            }*/
     }
   }
+
   public async downloadFlowProfile() {
     await this.uiExcel.exportBrewFlowProfile(this.flow() ?? new BrewFlow());
   }
 
-  public async showExtractionChart(event): Promise<void> {
-    event.stopPropagation();
-    event.stopImmediatePropagation();
+  public async showExtractionChart(): Promise<void> {
     this.uiAnalytics.trackEvent(
       BREW_TRACKING.TITLE,
       BREW_TRACKING.ACTIONS.EXTRACTION_GRAPH,
@@ -467,9 +1009,7 @@ export class BrewDetailComponent {
     ).default;
   }
 
-  public async cutFlowProfile(event): Promise<void> {
-    event.stopPropagation();
-    event.stopImmediatePropagation();
+  public async cutFlowProfile(): Promise<void> {
     if (!this.data().flow_profile) {
       return;
     }
@@ -566,9 +1106,4 @@ export class BrewDetailComponent {
       true,
     );
   }
-
-  protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;
-  protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
-  protected readonly PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
-  protected readonly SanremoYOUMode = SanremoYOUMode;
 }

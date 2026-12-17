@@ -295,6 +295,13 @@ export function brewCards(page: Page): Locator {
     .filter({ has: page.locator(BREW_CARD) });
 }
 
+/** The row of the list that holds the card of `name`, with the heads of its day. */
+export function brewRow(page: Page, name: BrewName): Locator {
+  return brewCards(page).filter({
+    has: page.locator(`${BREW_CARD}[data-brew="${BREWS[name]}"]`),
+  });
+}
+
 /** A brew card; the rows of the archive have none. */
 const BREW_CARD = 'app-brew-card';
 
@@ -480,6 +487,26 @@ export function brewCardLabels(
         : '[bqValues] .bq-card-value-label',
     )
     .evaluateAll((labels) =>
-      labels.map((label) => (label.textContent ?? '').trim()),
+      labels
+        // A pair of the recipe or its parts: only one shows at a width.
+        .filter((label) => (label as HTMLElement).offsetParent !== null)
+        .map(
+          (label) =>
+            (
+              label.querySelector('[aria-hidden="true"]') ?? label
+            ).textContent?.trim() ?? '',
+        ),
     );
+}
+
+/** The line of a compact brew card below its title, as shown; '' without. */
+export function brewCardLine(card: Locator): Promise<string> {
+  return card.evaluate((element) =>
+    (
+      element.querySelector('app-brew-line [aria-hidden="true"]')
+        ?.textContent ?? ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
 }

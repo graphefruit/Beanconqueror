@@ -166,7 +166,7 @@ export class BrewCardLevelsComponent {
     const writing = this.editor.changeCardView(this.data(), (sets) => {
       // A copy: a method changes its sets in place, and "Undo" keeps the source.
       const change = make(brewCardSource(jsonCopy(sets), espresso));
-      return change ? brewCardPatch(change) : undefined;
+      return change ? brewCardPatch(change, espresso) : undefined;
     });
     this.changes.update((changes) => changes + 1);
     const stored = await writing;

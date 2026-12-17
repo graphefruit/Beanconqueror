@@ -22,14 +22,12 @@ import {
 export type BrewParameterKey = BrewOrderField;
 
 /**
- * An entry of the layout: a brew parameter, a block without an order of its
+ * An entry of the layout: a brew parameter, a value without an order of its
  * own that is placed with one of them, or the blocks of machine and devices.
  */
 export type BrewFieldKey =
   | BrewParameterKey
-  | 'bean_age'
   | 'brew_ratio'
-  | 'graph'
   | 'calculated_coffee_brew_time'
   | 'calculated_extraction_yield'
   | 'blocks';
@@ -96,15 +94,6 @@ function parameter(_key: BrewParameterKey): BrewFieldEntry {
     visible: (_input) => _input.parameters[_key],
   };
 }
-
-/**
- * The graph of the brew details is placed with the brew time, but stays when
- * the brew time is hidden: it is shown whenever the brew has one.
- */
-const GRAPH: BrewFieldEntry = {
-  key: 'graph',
-  sortedAs: 'brew_time',
-};
 
 /** The brew time from the first drip on, placed with the brew time. */
 const CALCULATED_COFFEE_BREW_TIME: BrewFieldEntry = {
@@ -184,8 +173,8 @@ export const BREW_FORM_FIELDS: BrewFieldTable = [
 ];
 
 /**
- * The fields of the brew details. They always end with the creation date,
- * which has no sort order of its own.
+ * The fields of the brew details: only which of them are shown counts, the
+ * details group them by topic (`brewDetailGroups`).
  */
 export const BREW_DETAIL_FIELDS: BrewFieldTable = [
   parameter('grind_size'),
@@ -193,9 +182,6 @@ export const BREW_DETAIL_FIELDS: BrewFieldTable = [
   parameter('brew_temperature'),
   parameter('method_of_preparation'),
   parameter('bean_type'),
-  // Placed with the bean, but shown without it as well.
-  { key: 'bean_age', sortedAs: 'bean_type' },
-  { key: 'brew_ratio', sortedAs: 'bean_type' },
   parameter('mill'),
   parameter('mill_speed'),
   parameter('mill_timer'),
@@ -204,9 +190,7 @@ export const BREW_DETAIL_FIELDS: BrewFieldTable = [
   parameter('bean_weight_in'),
   parameter('vessel'),
   parameter('water'),
-  BLOCKS,
   parameter('brew_temperature_time'),
-  GRAPH,
   parameter('brew_time'),
   CALCULATED_COFFEE_BREW_TIME,
   parameter('coffee_blooming_time'),
@@ -261,20 +245,6 @@ export function brewFieldLayout(
     shown.splice(blocks, 0, BLOCKS);
   }
   return shown.map((entry) => entry.key);
-}
-
-/**
- * The shown fields before and after the blocks. The views render the blocks
- * once between them, so a new layout never creates them anew.
- */
-export function aroundBlocks(_layout: BrewFieldLayout): {
-  before: readonly BrewFieldKey[];
-  after: readonly BrewFieldKey[];
-} {
-  const blocks = _layout.indexOf('blocks');
-  return blocks < 0
-    ? { before: _layout, after: [] }
-    : { before: _layout.slice(0, blocks), after: _layout.slice(blocks + 1) };
 }
 
 /** Values that stand side by side when they follow each other (V5 T6). */

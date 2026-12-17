@@ -18,11 +18,23 @@
                 tooltip='{{field.tooltip | translate}}'
                 [tooltipTopic]="field.label | translate" />
     </ion-item>
+    @if (!readonly()) {
     <ion-item>
       <ion-range [rangeLabel]="field.label | translate" style='padding-left:10px;padding-right:0px;padding-top:0px;padding-bottom:0px;' [ngModel]="values()[field.key]" (ngModelChange)="setValue(field.key, $event)" max="10" min="0" step="0.1" />
     </ion-item>
+    }
   }
 
+  @if (readonly()) {
+    @if (values().notes) {
+      <ion-item lines="none">
+        <ion-label class="ion-text-wrap">
+          <h2>{{"BREW_DATA_NOTES" | translate }}</h2>
+          <p class="note">{{ values().notes }}</p>
+        </ion-label>
+      </ion-item>
+    }
+  } @else {
   <ion-item lines="none">
       <ion-label  id='note' position="stacked">{{"BREW_DATA_NOTES" | translate }}</ion-label>
       <ion-textarea style='margin-top:20px;' aria-labelledby='note' [ngModel]="values().notes" (ngModelChange)="setNotes($event)" autocapitalize="sentences" autocomplete="true" autocorrect="true"
@@ -30,5 +42,6 @@
                     rows="5"
                     spellcheck="true" />
   </ion-item>
+  }
 
 </ion-card>

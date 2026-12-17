@@ -28,3 +28,8 @@ export function brewQuantityTypeName(type: string): string {
   );
   return key ? UNIT_SYMBOLS[key] : '';
 }
+
+/** The unit a quantity is shown with: an unknown or missing one as grams, the unit a brew starts with. */
+export function brewQuantityUnit(type: string): string {
+  return brewQuantityTypeName(type) || UNIT_SYMBOLS.GR;
+}

@@ -10,8 +10,8 @@ import {
   openAddBrew,
   saveBrew,
   showBrewsTab,
-  topDialog,
 } from './support/brew-form';
+import { detailGroup, detailValue } from './support/details';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
 import { timeInput } from './support/overlays';
 import { openFromProfile } from './support/profile';
@@ -168,11 +168,11 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // Details show the brew time with hours and keep their leading zeros, in
-    // the list without sections.
-    await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - text: "/Brew time: 00:0${total} Bloom Time \\\\/ Pre-infusion: 0${bloom}/"
-  `);
+    // Details show the times as the card does, minutes without a leading
+    // zero, in the recipe.
+    const recipe = detailGroup(page, 'Recipe');
+    await expect(recipe).toContainText(total);
+    await expect(detailValue(page, 'Bloom', recipe)).toHaveText(bloom);
   });
 
   test('an espresso method takes the first drip from the scale and changes it at its mark', async ({
@@ -209,7 +209,7 @@ test.describe(() => {
     const brewTime = seconds(total) - seconds(drip);
     await expect(page.getByText(/Coffee Brew Time:/)).toHaveText(
       new RegExp(
-        `Coffee Brew Time:\\s*00:00:${String(brewTime).padStart(2, '0')}$`,
+        `Coffee Brew Time:\\s*0:${String(brewTime).padStart(2, '0')}$`,
       ),
     );
 
@@ -244,12 +244,9 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // The details list their fields without sections. A colon would end the
-    // YAML key of the snapshot, so \W stands for it.
-    // eslint-disable-next-line playwright/no-raw-locators -- Ionic slots the dialog content
-    await expect(page.locator('brew-detail')).toMatchAriaSnapshot(`
-    - text: /First drip time\\W+00\\W0${chosen}\\b/
-  `);
+    await expect(
+      detailValue(page, 'First drip', detailGroup(page, 'Recipe')),
+    ).toHaveText(`0:0${chosen}`);
   });
 
   // Tapping the pressure tile zeroes the sensor; keyboard and screen reader

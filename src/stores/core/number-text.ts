@@ -114,6 +114,7 @@ export function typedNumberText(value: number, language: string): string {
   return String(value).replace('.', decimalSign(language));
 }
 
-function decimalSign(language: string): string {
+/** The sign between whole and decimals in `language`: "," in German. */
+export function decimalSign(language: string): string {
   return numberText(1.5, language, { max: 1 }).charAt(1);
 }

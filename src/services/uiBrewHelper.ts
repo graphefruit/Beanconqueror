@@ -761,6 +761,7 @@ export class UIBrewHelper {
     const modal = await this.modalController.create({
       component: BrewDetailComponent,
       id: BrewDetailComponent.COMPONENT_ID,
+      cssClass: 'bq-detail-modal',
       componentProps: { brew: _brew },
     });
     await modal.present();

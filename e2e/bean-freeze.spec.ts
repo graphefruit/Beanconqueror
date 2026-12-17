@@ -4,6 +4,7 @@ import {
   BEAN_TEST_NOW,
   beanAction,
   beanCard,
+  beanCardHead,
   beanCards,
   beanField,
   beanStateCount,
@@ -39,7 +40,7 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   const data = await startWithBeans(page);
   const before = seededBean(data, BEANS.alpha);
 
-  await beanAction(page, BEANS.alpha, 'Freeze coffee bean');
+  await beanAction(page, BEANS.alpha, 'Freeze');
   // 250 g less the 36.5 g that were brewed can be frozen; nothing is yet.
   await expect(page.getByText('Left unfrozen: 213.5g / 0g')).toBeVisible();
   const create = page.getByRole('button', { name: 'Freeze bean' });
@@ -102,7 +103,10 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   await openBeansTab(page);
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
   await showBeanSegment(page, 'Frozen');
-  await expect(beanCard(page, BEANS.alpha)).toContainText(frozen.frozenId);
+  // Compact names the frozen portion and since when, its id in the detail.
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.alpha} ?, Frozen, since .+, 1 portion, \\d+ grams$`),
+  );
 });
 
 test('freezing a whole bag keeps the bean and marks it as frozen', async ({
@@ -112,7 +116,7 @@ test('freezing a whole bag keeps the bean and marks it as frozen', async ({
   const before = seededBean(data, BEANS.small);
   await findBean(page, BEANS.small);
 
-  await beanAction(page, BEANS.small, 'Freeze coffee bean');
+  await beanAction(page, BEANS.small, 'Freeze');
   await expect(page.getByText('Left unfrozen: 20g / 0g')).toBeVisible();
   await beanField(page, 'Edit freeze date').click();
   await page.getByRole('button', { name: 'Freeze bean' }).click();

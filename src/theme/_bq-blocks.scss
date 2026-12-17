@@ -356,19 +356,9 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-weight: 600;
   }
 
-  // ── The values of a list card (brew card, its preview) ────────────────────
-  // Three columns, two on a narrow card or with large text (V5 T1, 3.2): the
-  // name above, the value below, one edge. The card is the container.
-  .bq-card-values {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--bq-space-3) var(--bq-space-4);
-  }
-
-  @container (max-width: 20em) {
-    .bq-card-values {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  // A card reached by keyboard or screen reader scrolls clear of the "+".
+  ion-content:has(app-virtual-list.clear-of-add-button)::part(scroll) {
+    scroll-padding-block-end: var(--bq-clear-of-add);
   }
 
   // A card of example values in a preview: no entry, so its edge is dashed.
@@ -376,30 +366,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     outline: 1px dashed var(--bq-border-strong);
     outline-offset: -1px;
     border-radius: var(--bq-radius-card);
-  }
-
-  .bq-card-value {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .bq-card-value-label {
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-    overflow-wrap: anywhere;
-  }
-
-  .bq-card-value-text {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: var(--bq-space-2);
-    font-size: var(--bq-type-body);
-    font-weight: 600;
-    line-height: var(--bq-leading-caption);
-    overflow-wrap: anywhere;
   }
 
   // ── Section title above a card of rows ────────────────────────────────────
@@ -724,6 +690,23 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     // app.scss squares every modal on wide screens (--border-radius with
     // !important), so the dialog is rounded on its part.
+    &::part(content) {
+      border-radius: var(--bq-radius-card);
+    }
+  }
+
+  // The details of a brew or bean: the whole screen of a phone, a window of
+  // 680 over the list on a tablet, 24 from its edges.
+  ion-modal.bq-detail-modal {
+    --width: 100%;
+    --height: 100%;
+  }
+
+  &.bq-tablet ion-modal.bq-detail-modal {
+    --width: min(680px, calc(100% - 2 * var(--bq-space-6)));
+    --height: calc(100% - 2 * var(--bq-space-6));
+    --backdrop-opacity: var(--ion-backdrop-opacity);
+
     &::part(content) {
       border-radius: var(--bq-radius-card);
     }

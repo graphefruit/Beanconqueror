@@ -1,12 +1,13 @@
+import { AppText } from '../../../../interfaces/i18n/appText';
 import { lagState } from '../../../../stores/preparations/lag-rules';
 import {
   LagEntry,
   StopEntry,
 } from '../../../../stores/preparations/machine-rules';
-import { lagTexts, stopTexts, Translate, weightText } from '../machine-texts';
+import { lagTexts, stopTexts, weightText } from '../machine-texts';
 
 /** Writes the key with its parameters, so a test sees both. */
-const translate: Translate = (key, params) =>
+const translate: AppText = (key, params) =>
   params ? `${key} ${JSON.stringify(params)}` : key;
 
 function entry(fields: Partial<LagEntry>): LagEntry {

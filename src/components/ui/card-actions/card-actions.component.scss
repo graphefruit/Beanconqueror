@@ -9,6 +9,23 @@
   gap: var(--bq-space-2);
 }
 
+// The last action and "…" as one piece: it grows to the end of the line,
+// moves to the next one as a whole and, wider than the bar, wraps the words
+// of the action (with hyphens) instead of leaving "…" alone.
+.end {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: var(--bq-space-2);
+  min-width: 0;
+  max-width: 100%;
+
+  .pill {
+    min-width: 0;
+    hyphens: auto;
+  }
+}
+
 .pill,
 .more {
   position: relative;
@@ -75,11 +92,11 @@
 // Large text (from about 150 % at 320 pt): "Edit" over the full width, the
 // main action and "…" below it.
 @container (max-width: 12.5em) {
-  .pill:first-child {
+  .actions > .pill:first-child {
     flex-basis: 100%;
   }
 
-  .pill:nth-child(2) {
+  .end .pill {
     flex: 1;
   }
 }

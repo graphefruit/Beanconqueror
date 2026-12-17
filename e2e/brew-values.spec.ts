@@ -17,6 +17,8 @@ import {
   setInForm,
   WATER,
 } from './support/brew-form';
+import { brewCards } from './support/brew-list';
+import { detailDefinition, detailValue } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { NativeError } from './support/native';
 import { readStoredValue } from './support/stored-values';
@@ -43,7 +45,7 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   await start(page);
   await openAddBrew(page);
   const water = brewField(page, WATER);
-  await expect(water).toHaveAccessibleName('Amount of water (1 / ? , ? g/l)');
+  await expect(water).toHaveAccessibleName('Amount of water (– , ? g/l)');
 
   // The number fields clean up their input; the rules are component tests
   // of the directives, this checks they are on the dose field.
@@ -60,13 +62,13 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   await fillBrewField(page, 'Dose (g)', '15');
   await fillBrewField(page, WATER, '250');
   await expect(water).toHaveAccessibleName(
-    'Amount of water (1 / 16.67 , 60 g/l)',
+    /^Amount of water \(1\s:\s16\.7 , 60 g\/l\)$/,
   );
   // A decimal comma is read as a point.
   await fillBrewField(page, 'Dose (g)', '16,5');
   await expect(dose).toHaveValue('16.5');
   await expect(water).toHaveAccessibleName(
-    'Amount of water (1 / 15.15 , 66 g/l)',
+    /^Amount of water \(1\s:\s15\.2 , 66 g\/l\)$/,
   );
 
   // Switching the water unit to ml keeps the ratio as it is.
@@ -83,14 +85,22 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
     }),
   ).toBeVisible();
   await expect(water).toHaveAccessibleName(
-    'Amount of water (1 / 15.15 , 66 g/l)',
+    /^Amount of water \(1\s:\s15\.2 , 66 g\/l\)$/,
   );
   await saveBrew(page);
 
-  // The card shows dose, water in its unit and the ratio apart.
-  await expect(brewList(page)).toContainText(
-    'Dose 16.5 g, Amount of water 250 ml, Brew ratio 1 / 15.15',
-  );
+  // The card shows dose and water in its unit as one value, said once with
+  // their names, and the ratio beside the time.
+  const list = brewCards(page).first();
+  await expect(
+    list.getByRole('term').filter({ hasText: 'Dose and Amount of water' }),
+  ).toHaveCount(1);
+  await expect(
+    list.getByRole('definition').filter({ hasText: '16.5 g and 250 ml' }),
+  ).toHaveCount(1);
+  await expect(
+    list.getByRole('definition').filter({ hasText: '1 to 15.2 and' }),
+  ).toHaveCount(1);
 });
 
 test('TDS gives the extraction yield from dose and beverage quantity', async ({
@@ -121,11 +131,13 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   await saveBrew(page);
 
   await brewAction(page, 'Details');
+  // The yield is the button that opens its chart.
   await expect(
-    page.getByText('Extraction Yield %:', { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('20.25', { exact: true })).toBeVisible();
-  await expect(page.getByText('1.35', { exact: true })).toBeVisible();
+    detailDefinition(page, 'Extraction yield').getByRole('button'),
+  ).toHaveText(/^20\.25\s%/);
+  await expect(detailValue(page, 'Total dissolved solids (TDS)')).toHaveText(
+    /^1\.35\s%$/,
+  );
 });
 
 test('a user is told when the camera refuses to take a brew photo', async ({
@@ -186,7 +198,7 @@ test('tasting notes picked in the cupping are shown in the brew details', async 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await brewAction(page, 'Details');
-  await expect(page.getByText('Lime', { exact: true })).toBeVisible();
+  await expect(detailValue(page, 'Aromas')).toHaveText('Lime');
 });
 
 test('grind time and brew time keep their stored value when their fields are shown again', async ({

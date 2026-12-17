@@ -1,0 +1,237 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { chevronForwardOutline, star } from 'ionicons/icons';
+
+import { refitOnResize } from '../../../classes/angular/refit-on-resize';
+import { appTextScale } from '../../../classes/angular/text-scale';
+import { windowSizes } from '../../../classes/angular/window-size';
+import { fullAmong, tooWide, valuesAsList } from './card-values-rules';
+
+/**
+ * The forms of the grid by the card's width: two columns, two on a narrow
+ * card (320 pt at 130 %), three, and the list of large text.
+ */
+export type CardForm = 'two' | 'narrow' | 'three' | 'list';
+
+/** A part of a cell that holds two values, "18 g" of "18 g → 37,2 g". */
+export interface CardValuePart {
+  readonly shown: string;
+  readonly figure?: { readonly number: string; readonly unit: string };
+}
+
+/** A value of a list card under its label. */
+export interface CardValue {
+  /** Unique on the card. */
+  readonly key: string;
+  readonly label: string;
+  readonly shown: string;
+  /** A number and its unit, set as a number; none for a text. */
+  readonly figure?: { readonly number: string; readonly unit: string };
+  /** A star before the value: a rating. */
+  readonly star?: boolean;
+  /** Always the full width: a grinder, a water. */
+  readonly wide?: boolean;
+  /**
+   * Said instead of what is shown, with its unit in words; the shown text
+   * is then hidden from screen readers. Without it the shown text is read.
+   */
+  readonly spoken?: string;
+  /** Said instead of the label: "Dosis und Getränk" for "Dosis → Getränk". */
+  readonly labelSaid?: string;
+  /** Two values in one cell with `joint` between them: "18 g → 37,2 g". */
+  readonly parts?: readonly CardValuePart[];
+  readonly joint?: string;
+  /** The forms the cell is left out of, as a pair of the recipe and its parts. */
+  readonly hiddenIn?: readonly CardForm[];
+  /** A note: at most two lines, then "…". */
+  readonly clamp?: boolean;
+  /**
+   * The value is a button with "›" that opens what it names (the bean, the
+   * grinder, a chart); `opened` reports its key.
+   */
+  readonly link?: boolean;
+}
+
+interface CardValueCell extends CardValue {
+  /** Said instead of what is shown, where the two differ. */
+  readonly said?: string;
+  /** Over the full width of two columns, of a narrow card and of three. */
+  readonly full2: boolean;
+  readonly fullNarrow: boolean;
+  readonly full3: boolean;
+  readonly hidden: Readonly<Record<Exclude<CardForm, 'list'>, boolean>> & {
+    readonly list: boolean;
+  };
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The values of a brew or bean card as a term–value list in a grid. The
+ * card's own width decides the columns in CSS (two, three from 520 px), so
+ * a new card is drawn right at once; at 200 % text the values become a
+ * list. A value can be a button that opens what it names, marked "›". A
+ * cell can hold two values (the recipe) and be left out of some
+ * forms of the grid, where its parts stand as cells of their own. A label or value that does not fit its column on one line takes the
+ * full width, as does a single cell left over in a row. Numbers 17/600 with
+ * their unit smaller, texts 16/400, labels 14 in the quietest text colour.
+ */
+@Component({
+  selector: 'app-card-values',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonIcon, NgTemplateOutlet],
+  styleUrl: './card-values.component.scss',
+  host: { '[class.list]': 'listed()' },
+  template: `
+    <dl #grid class="bq-card-values">
+      @for (cell of rows(); track cell.key) {
+        <div
+          class="bq-card-value"
+          [class.full2]="cell.full2"
+          [class.full-narrow]="cell.fullNarrow"
+          [class.full3]="cell.full3"
+          [class.hide-two]="cell.hidden.two"
+          [class.hide-narrow]="cell.hidden.narrow"
+          [class.hide-three]="cell.hidden.three"
+          [class.hide-list]="cell.hidden.list"
+          [class.clamp]="!!cell.clamp"
+          [attr.data-key]="cell.key"
+        >
+          <!-- prettier-ignore -->
+          <dt class="bq-card-value-label">@if (cell.labelSaid) {<span aria-hidden="true">{{ cell.label }}</span><span class="visually-hidden">{{ cell.labelSaid }}</span>} @else {{{ cell.label }}}</dt>
+          <dd
+            class="bq-card-value-text"
+            [class.figure]="!!cell.figure || !!cell.parts"
+          >
+            @if (cell.link) {
+              <button
+                type="button"
+                class="link"
+                (click)="opened.emit(cell.key)"
+              >
+                <ng-container
+                  [ngTemplateOutlet]="value"
+                  [ngTemplateOutletContext]="{ $implicit: cell }"
+                /><ion-icon
+                  class="chevron"
+                  name="chevron-forward-outline"
+                  aria-hidden="true"
+                />
+              </button>
+            } @else {
+              <ng-container
+                [ngTemplateOutlet]="value"
+                [ngTemplateOutletContext]="{ $implicit: cell }"
+              />
+            }
+          </dd>
+        </div>
+      }
+    </dl>
+    <ng-template #value let-cell>
+      <!-- prettier-ignore -->
+      <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
+      @if (cell.said) {
+        <span class="visually-hidden">{{ cell.said }}</span>
+      }
+    </ng-template>
+    <!-- prettier-ignore -->
+    <ng-template #piece let-part>@if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
+  `,
+})
+export class CardValuesComponent {
+  public readonly values = input.required<readonly CardValue[]>();
+  /** A value that is a link was tapped: its key. */
+  public readonly opened = output<string>();
+
+  private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
+  private readonly textScale = appTextScale();
+  private readonly windowSize = windowSizes();
+
+  protected readonly listed = computed(() => valuesAsList(this.textScale()));
+
+  /** Cells that did not fit their column when last measured. */
+  private readonly cut = signal(NONE);
+
+  protected readonly rows = computed((): CardValueCell[] => {
+    const values = this.values();
+    const cut = this.cut();
+    const wide = values.map(
+      (value) => !!value.wide || !!value.clamp || cut.has(value.key),
+    );
+    const shownIn = (form: CardForm) =>
+      values.map((value) => !value.hiddenIn?.includes(form));
+    const two = fullAmong(shownIn('two'), wide, 2);
+    const narrow = fullAmong(shownIn('narrow'), wide, 2);
+    const three = fullAmong(shownIn('three'), wide, 3);
+    return values.map((value, index) => ({
+      ...value,
+      said: value.spoken !== value.shown ? value.spoken : undefined,
+      full2: two[index],
+      fullNarrow: narrow[index],
+      full3: three[index],
+      hidden: {
+        two: !!value.hiddenIn?.includes('two'),
+        narrow: !!value.hiddenIn?.includes('narrow'),
+        three: !!value.hiddenIn?.includes('three'),
+        list: !!value.hiddenIn?.includes('list'),
+      },
+    }));
+  });
+
+  public constructor() {
+    addIcons({ chevronForwardOutline, star });
+    // Measured when the texts, the text size or the window change, not on
+    // every render; the measure itself does not depend on what it decided
+    // before, so it settles in one step.
+    afterRenderEffect(() => {
+      this.values();
+      this.textScale();
+      this.windowSize();
+      untracked(() => this.fit());
+    });
+    // A grid first drawn without its width, as in a dialog that still opens,
+    // is measured again once it has one.
+    refitOnResize(this.grid, () => this.fit());
+  }
+
+  /** Gives a cell whose label or value would be cut off the full width. */
+  private fit(): void {
+    if (this.listed()) {
+      this.cut.set(NONE);
+      return;
+    }
+    const grid = this.grid().nativeElement;
+    const column = parseFloat(getComputedStyle(grid).gridTemplateColumns);
+    const cells = [...grid.querySelectorAll<HTMLElement>('.bq-card-value')];
+    // Each part on one line at its natural width, read in one layout and
+    // undone before anything is drawn.
+    grid.classList.add('measuring');
+    const widths = cells.map((cell) => ({
+      key: cell.getAttribute('data-key') ?? '',
+      natural: Math.max(
+        ...[...cell.children].map((part) => part.getBoundingClientRect().width),
+      ),
+    }));
+    grid.classList.remove('measuring');
+    const cut = tooWide(widths, column);
+    const before = this.cut();
+    if (cut.size !== before.size || [...cut].some((key) => !before.has(key))) {
+      this.cut.set(cut);
+    }
+  }
+}

@@ -173,7 +173,7 @@ describe('BeanCardLevelsComponent', () => {
     const { element } = await render();
 
     expect(heads(element)).toEqual([
-      'Kompakt 1 von 2',
+      'Kompakt 2 von 2 · voll',
       'Standard 6 von 6 · voll',
       jasmine.stringMatching(/^Ausführlich \d+ Werte$/),
       jasmine.stringMatching(/^Nicht auf der Karte \d+ Werte?$/),
@@ -218,7 +218,7 @@ describe('BeanCardLevelsComponent', () => {
         ?.querySelector('.open')
         ?.getAttribute('aria-label'),
     ).toBe(
-      `${de.BEAN_SORT_WEIGHT_REMAINING}, ${de.BEAN_CARD_LEVELS_FIXED_BAR}, ${de.CARD_LEVEL_FROM_STANDARD}. ${de.CARD_LEVEL_CHANGE}`,
+      `${de.BEAN_SORT_WEIGHT_REMAINING}, ${de.BEAN_CARD_LEVELS_FIXED_BAR}, ${de.CARD_LEVEL_FROM_COMPACT}. ${de.CARD_LEVEL_CHANGE}`,
     );
   });
 
@@ -278,8 +278,8 @@ describe('BeanCardLevelsComponent', () => {
 
     expect(levels.actions.allowed('country', 'standard')).toBeTrue();
     await levels.actions.choose('country', 'standard');
-    expect(levels.actions.allowed('roast', 'compact')).toBeTrue();
-    await levels.actions.choose('roast', 'compact');
+    // Compact as delivered is full: the rest and the age.
+    expect(levels.actions.allowed('roast', 'compact')).toBeFalse();
     expect(levels.actions.allowed('rating', 'compact')).toBeFalse();
     expect(levels.actions.allowed('region', 'standard')).toBeFalse();
   });
@@ -337,7 +337,6 @@ describe('BeanCardLevelsComponent', () => {
         bean_visible_list_view_parameters: {
           roaster: false,
           country: false,
-          weight: false,
           rating: false,
           roast: false,
         },
@@ -345,7 +344,7 @@ describe('BeanCardLevelsComponent', () => {
     );
     expect(showUndoToast).toHaveBeenCalledOnceWith(
       'CARD_LEVEL_MOVED_OTHER',
-      { count: '5', level: de.CARD_LEVEL_DETAILED },
+      { count: '4', level: de.CARD_LEVEL_DETAILED },
       jasmine.anything(),
     );
     await fixture.whenStable();
@@ -364,8 +363,8 @@ describe('BeanCardLevelsComponent', () => {
 
     expect(change).toHaveBeenCalledTimes(1);
     expect(showUndoToast).toHaveBeenCalledOnceWith(
-      'CARD_LEVEL_MOVED_ONE',
-      { count: '1', level: de.CARD_LEVEL_STANDARD },
+      'CARD_LEVEL_MOVED_OTHER',
+      { count: '2', level: de.CARD_LEVEL_STANDARD },
       jasmine.anything(),
     );
     expect(heads(element)[0]).toBe('Kompakt 0 von 2');

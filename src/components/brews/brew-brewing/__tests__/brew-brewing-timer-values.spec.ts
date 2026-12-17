@@ -186,12 +186,13 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       Object.assign(component, {
         calculatedCoffeeBrewTime: { nativeElement: shown },
         timer: timerField(30, 0),
+        language: () => 'de',
       });
       data.coffee_first_drip_time = 8;
 
       component.brewTimeTicked(undefined);
 
-      expect(shown.textContent).toBe('00:00:22');
+      expect(shown.textContent).toBe('0:22');
     });
 
     it('sets the first drip time to the running brew time', () => {

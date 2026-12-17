@@ -231,6 +231,48 @@ describe('BrewPage', () => {
     expect(keys(shown)).toEqual(['a']);
   });
 
+  it('heads the days and months of a list sorted by date, the cards then with their time only', () => {
+    const shown = page();
+    const day = 86_400;
+    // 14 and 13 December 2026 and 30 November 2026, at noon UTC.
+    const dec14 = Date.UTC(2026, 11, 14, 12) / 1000;
+    brews.change([
+      storedBrew('a', dec14),
+      storedBrew('b', dec14 - 3600),
+      storedBrew('c', dec14 - day),
+      storedBrew('d', dec14 - 14 * day),
+    ]);
+    const rows = shown.rows();
+    // The heads stand in the first card of each day: one row per brew.
+    expect(keys(shown)).toEqual(['a', 'b', 'c', 'd']);
+    expect(
+      rows.map((row) =>
+        row.kind === 'card'
+          ? [row.timeOnly, row.heads?.count, !!row.heads?.month]
+          : [],
+      ),
+    ).toEqual([
+      [true, 2, true],
+      [true, undefined, false],
+      [true, 1, false],
+      [true, 1, true],
+    ]);
+
+    settings.set({
+      ...settings(),
+      brew_sort: {
+        ...settings().brew_sort,
+        OPEN: {
+          sort_after: BREW_SORT_AFTER.RATING,
+          sort_order: BREW_SORT_ORDER.DESCENDING,
+        },
+      },
+    });
+    expect(
+      shown.rows().every((row) => row.kind === 'card' && !row.heads),
+    ).toBeTrue();
+  });
+
   it('shows the archive, which counts as a filter', () => {
     useLanguage('en');
     const shown = page();
@@ -563,14 +605,19 @@ describe('BrewPage', () => {
       const hints = (props['options'] as { hint: string }[]).map(
         (option) => option.hint,
       );
-      expect(hints[0]).toBe('Kopf und Bewertung');
+      expect(hints[0]).toBe('Kopf und Dosis, Wassermenge');
       // The ratio stands beside dose and quantity and takes no place.
       expect(hints[1]).toBe('6 Werte: Bewertung, Dosis, Wassermenge …');
       const shown = fixture.componentInstance;
       expect(shown.cardLevel.level()).toBe('compact');
       // The cards are lower: the list measures them anew.
       expect(measure).toHaveBeenCalled();
-      expect(shown.estimate()).toBeLessThan(180);
+      const [first] = shown.rows();
+      // A card of compact with the heads of its day and month above it.
+      expect(shown.estimate()(first)).toBe(100 + 43);
+      expect(
+        shown.estimate()({ kind: 'archiveRow', key: 'archive-row', count: 1 }),
+      ).toBe(56);
       expect(shown.cardLevel.label()).toBe('Ansicht: Kompakt');
     });
 

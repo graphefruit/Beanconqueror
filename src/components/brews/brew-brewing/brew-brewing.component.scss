@@ -65,7 +65,7 @@
   }
 
   // Below 30em the labels beside the scale buttons are cut off ("Kaff..").
-  @include value-grid.cards(30em);
+  @include value-grid.cards;
 }
 
 // The first line after an import (V5 T8 point 4): the origin and "Undo",

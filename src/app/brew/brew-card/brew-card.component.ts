@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,9 +9,10 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { heart, heartOutline, trophy } from 'ionicons/icons';
+import { trophy } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
@@ -20,10 +20,16 @@ import {
   CardAction,
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
+import {
+  CardHeartComponent,
+  CardRatingComponent,
+} from '../../../components/ui/card-marks/card-marks.component';
+import { CardValuesComponent } from '../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
 import {
@@ -31,32 +37,35 @@ import {
   brewCardLabel,
   brewCardNoteShown,
   brewLevelFields,
+  brewWhen,
 } from '../../../stores/brews/brew-card-rules';
+import { AppClock } from '../../../stores/core/app-clock';
 import { CardLevel } from '../../../stores/core/card-level-rules';
+import { ValueText } from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { BrewMenu } from '../brew-menu';
-import { brewCardText, brewCardWords } from './brew-card-texts';
+import { BrewLineComponent } from './brew-card-head';
+import {
+  brewCardText,
+  brewCardValue,
+  brewCardView,
+  brewCardWords,
+} from './brew-card-texts';
 
-/** A value of the card in words. */
-interface CardValue {
-  readonly field: BrewCardField;
-  readonly label: string;
-  readonly text: string;
-}
-
-/** Height of the graph of an open card, without its box (V5 T1). */
+/** Height of the graph of an open card, without its box. */
 const GRAPH_HEIGHT = 120;
 
 /**
- * The card of a brew (V5 T1): the picture of its method, the beans as its
- * name, when and with what below, and the values of the view chosen for the
- * list (`level`); the heart in the rating cell is a button of its own, away
- * from the arrow of the head.
- * Opened, up to four more values, the note and the graph follow, then
- * Edit · Repeat · "…" as the last line. A long press opens the sheet of "…".
- * The page carries out the actions.
+ * The card of a brew: the picture of its method, the beans as its name,
+ * when and with what below, and the values of the view chosen for the list
+ * (`level`): compact in one line below the title, standard with the recipe
+ * in pairs, detailed with all of them. The rating and the heart, a button
+ * of its own, stand at the end of the head, the arrow below them. Opened,
+ * up to four more values and the graph follow, then Edit · Repeat · "…" as
+ * the last line. A long press opens the sheet of "…". The button of the card
+ * has a short name; the values follow it as a term–value list. Under a head
+ * of its day the card shows only the time. The page carries out the actions.
  */
 @Component({
   selector: 'app-brew-card',
@@ -67,22 +76,29 @@ const GRAPH_HEIGHT = 120;
     '[class.lifted]': 'menuOpen()',
   },
   imports: [
-    NgTemplateOutlet,
     TranslatePipe,
+    BrewLineComponent,
+    CardHeartComponent,
+    CardRatingComponent,
     IonIcon,
     ListRowComponent,
     CardActionsComponent,
+    CardValuesComponent,
     ThumbComponent,
     GraphDisplayCardComponent,
   ],
   template: `
     <app-list-row
+      objectCard
+      valuesRead
+      [line]="level() !== 'compact'"
+      [titleLines]="level() === 'detailed' ? 2 : 1"
+      [tileAtLargeText]="false"
       [title]="name()"
       [subtitle]="subtitle()"
       [said]="said()"
       [expanded]="expanded()"
       [panelId]="panelId()"
-      [valuesHidden]="false"
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
@@ -92,46 +108,27 @@ const GRAPH_HEIGHT = 120;
         [image]="picture().image"
         [photo]="photo()"
       />
-      <div bqValues class="bq-card-values">
-        @if (!hasRating()) {
-          <div class="bq-card-value">
-            <span class="bq-card-value-label" aria-hidden="true"></span>
-            <span class="bq-card-value-text">
-              <ng-container [ngTemplateOutlet]="marks" />
-            </span>
-          </div>
-        }
-        @for (value of short(); track value.field) {
-          <div class="bq-card-value">
-            <span class="bq-card-value-label" aria-hidden="true">{{
-              value.label
-            }}</span>
-            <span class="bq-card-value-text">
-              <span aria-hidden="true">{{ value.text }}</span>
-              @if (value.field === 'rating') {
-                <ng-container [ngTemplateOutlet]="marks" />
-              }
-            </span>
-          </div>
-        }
-      </div>
-      <!-- One element per block: only so does it reach its slot, 16 apart. -->
-      @if (expanded() && extra().length > 0) {
-        <div bqExtra class="bq-card-values" aria-hidden="true">
-          @for (value of extra(); track value.field) {
-            <div class="bq-card-value">
-              <span class="bq-card-value-label">{{ value.label }}</span>
-              <span class="bq-card-value-text">{{ value.text }}</span>
-            </div>
-          }
-        </div>
+      @if (best()) {
+        <ion-icon bqMarks class="best" name="trophy" aria-hidden="true" />
       }
-      @if (expanded() && note()) {
-        <p bqExtra class="note">
-          <span class="visually-hidden"
-            >{{ 'BREW_DATA_NOTES' | translate }}: </span
-          >{{ note() }}
-        </p>
+      @if (view().rating; as rating) {
+        <app-card-rating bqMarks [rating]="rating" />
+      }
+      <app-card-heart
+        bqMarks
+        [on]="!!brew().favourite"
+        [label]="'CARD_FAVOURITE' | translate: { name: actionsName() }"
+        (toggled)="favourite.emit()"
+      />
+      @if (view().line; as line) {
+        <app-brew-line bqLine [line]="line" />
+      }
+      @if (view().cells.length > 0) {
+        <app-card-values bqValues [values]="view().cells" />
+      }
+      <!-- One element per block: only so does it reach its slot, 16 apart. -->
+      @if (view().more.length > 0) {
+        <app-card-values bqExtra [values]="view().more" />
       }
       @if (expanded() && brew().flow_profile) {
         <graph-display-card
@@ -151,30 +148,11 @@ const GRAPH_HEIGHT = 120;
         />
       }
     </app-list-row>
-    <ng-template #marks>
-      <button
-        type="button"
-        class="heart"
-        [attr.aria-pressed]="!!brew().favourite"
-        [attr.aria-label]="
-          'BREW_CARD_FAVOURITE' | translate: { name: actionsName() }
-        "
-        (click)="favourite.emit()"
-      >
-        <ion-icon
-          [name]="brew().favourite ? 'heart' : 'heart-outline'"
-          aria-hidden="true"
-        />
-      </button>
-      @if (best()) {
-        <ion-icon class="best" name="trophy" aria-hidden="true" />
-      }
-    </ng-template>
   `,
 })
 export class BrewCardComponent {
   private readonly settings = inject(SettingsStore).settings;
-  private readonly menu = inject(BrewMenu);
+  private readonly beanNames = inject(BrewBeanNames);
   private readonly t = appText();
 
   /** A new instance after every change of the brew or what it names. */
@@ -182,6 +160,8 @@ export class BrewCardComponent {
   /** The view of the list: which values show closed and opened. */
   public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
+  /** Under a head of its day: the line below the title shows only the time. */
+  public readonly timeOnly = input(false);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
   /** A button of an opened card: its role. */
@@ -204,27 +184,45 @@ export class BrewCardComponent {
     () => this.preparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
 
-  protected readonly name = computed(() => {
-    this.language();
-    return this.menu.nameOf(this.brew());
-  });
+  /** The names and shares of the beans, as the menu names the brew. */
+  private readonly beans = computed(() =>
+    this.beanNames.view(
+      this.brew(),
+      this.beanNames.textsOf(this.t, this.dateFormat(), this.language()),
+    ),
+  );
+  protected readonly name = computed(
+    () => this.beans().name || this.t('BREW_CARD_NO_BEAN'),
+  );
   protected readonly panelId = computed(
     () => `brew-${this.brew().config.uuid}-actions`,
   );
-  private readonly when = computed(() => {
-    this.language();
-    return this.menu.whenOf(this.brew());
+  private readonly dateFormat = computed(() => this.settings().date_format);
+  private readonly today = inject(AppClock).today;
+  /** ["Today", "08:14"], following the day, the date format and the language. */
+  private readonly whenParts = computed(() => {
+    const { date, time } = brewWhen(
+      this.brew().config.unix_timestamp,
+      this.dateFormat(),
+      this.t,
+      this.language(),
+      moment(this.today()),
+    );
+    return [date, time];
   });
+  private readonly when = computed(() => this.whenParts().join(' · '));
   /** "Kiambu AA, Today · 08:14": names the heart, the bar and "…". */
   protected readonly actionsName = computed(
     () => `${this.name()}, ${this.when()}`,
   );
-  /** "Today 08:14 · V60". */
-  protected readonly subtitle = computed(() =>
-    [this.when().replace(' · ', ' '), this.preparation().name].filter(
-      (part) => !!part,
-    ),
-  );
+  /** "Today 08:14 · V60", under the head of its day "08:14 · V60". */
+  protected readonly subtitle = computed(() => {
+    const [date, time] = this.whenParts();
+    return [
+      this.timeOnly() ? time : `${date} ${time}`,
+      this.preparation().name,
+    ].filter((part) => !!part);
+  });
 
   protected readonly picture = computed(() =>
     preparationPicture(this.preparation().type),
@@ -255,10 +253,6 @@ export class BrewCardComponent {
     () => this.settings().visible_list_view_parameters,
   );
   private readonly templateViews = computed(() => this.settings().card_view);
-  private readonly ratingScale = computed(() => this.settings().brew_rating);
-  private readonly ratingSteps = computed(
-    () => this.settings().brew_rating_steps,
-  );
 
   /** The fields of the form and the views of the card: of the method, or of the template. */
   private readonly sets = computed(() => {
@@ -277,60 +271,64 @@ export class BrewCardComponent {
     return brewLevelFields(
       this.sets(),
       this.level(),
-      (field) => this.textOf(brew, field) !== '',
+      (field) => this.textOf(brew, field) !== undefined,
       this.espresso(),
     );
   });
 
-  protected readonly short = computed(() => this.values(this.fields().short));
-  protected readonly extra = computed(() => this.values(this.fields().more));
-  protected readonly hasRating = computed(() =>
-    this.fields().short.includes('rating'),
-  );
-  protected readonly note = computed(() => {
+  private readonly note = computed(() => {
     const sets = this.sets();
     return brewCardNoteShown(!!sets.visible_list_view_parameters?.note, sets)
       ? (this.brew().note ?? '').trim()
       : '';
   });
 
-  /** Said after the name: when, with what, the values in words. */
-  protected readonly said = computed(() => {
+  /** "Kiambu AA 9 g, Guji 9 g" of a brew of several beans. */
+  private readonly shares = computed(() => this.beans().sharesText);
+
+  /** What the card shows in its view: rating, line, cells. */
+  protected readonly view = computed(() => {
     const brew = this.brew();
-    const parts = [
+    const espresso = this.espresso();
+    return brewCardView({
+      level: this.level(),
+      fields: this.fields(),
+      expanded: this.expanded(),
+      espresso,
+      value: (field) =>
+        brewCardValue(
+          field,
+          this.t(brewCardLabel(field, espresso)),
+          this.textOf(brew, field),
+        ),
+      t: this.t,
+      note: this.note(),
+      shares: this.shares(),
+    });
+  });
+
+  /** Said after the name: when, with what; the values follow as a list. */
+  protected readonly said = computed(() => {
+    const name = spokenName([
       this.when(),
       this.preparation().name,
       this.best() ? this.t('POPOVER_BEST_BREW') : undefined,
-      // The star is a picture of the scale, not a word.
-      ...[...this.short(), ...(this.expanded() ? this.extra() : [])].map(
-        (value) => `${value.label} ${value.text.replace('★ ', '')}`,
-      ),
-      brew.isArchived() ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,
-    ];
-    const name = spokenName(parts);
+      this.brew().isArchived()
+        ? this.t('PREPARATION_LIST_IN_ARCHIVE')
+        : undefined,
+    ]);
     return name ? `, ${name}` : '';
   });
 
   public constructor() {
-    addIcons({ heart, heartOutline, trophy });
+    addIcons({ trophy });
   }
 
-  private values(fields: readonly BrewCardField[]): CardValue[] {
-    const brew = this.brew();
-    return fields.map((field) => ({
-      field,
-      label: this.t(brewCardLabel(field, this.espresso())),
-      text: this.textOf(brew, field),
-    }));
-  }
+  /** How the card writes its values, in the app language. */
+  private readonly words = brewCardWords(this.settings, this.language, this.t);
 
-  /** How the card writes numbers and ratings, in the app language. */
-  private readonly words = computed(() =>
-    brewCardWords(this.language(), this.ratingScale(), this.ratingSteps()),
-  );
-
-  /** A value in words; '' where the brew has none. */
-  private textOf(brew: Brew, field: BrewCardField): string {
+  /** A value in words; undefined where the brew has none. */
+  private textOf(brew: Brew, field: BrewCardField): ValueText | undefined {
     return brewCardText(brew, field, this.espresso(), this.words());
   }
 }

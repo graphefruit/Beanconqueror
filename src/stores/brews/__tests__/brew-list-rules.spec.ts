@@ -320,6 +320,45 @@ describe('filterAndSort', () => {
     ).toEqual(['c', 'a', 'b']);
   });
 
+  it('puts brews without a time last in either order and reads a time stored as text', () => {
+    const odd = toListRows([
+      stored('a1', { at: 1_765_700_000 }),
+      { ...stored('none'), config: { uuid: 'none' } },
+      stored('b', { at: 1_765_600_000 }),
+      {
+        ...stored('text'),
+        config: { uuid: 'text', unix_timestamp: 'gestern' },
+      },
+      { ...stored('c'), config: { uuid: 'c', unix_timestamp: '1765650000' } },
+    ]);
+    const byDate = (order: BREW_SORT_ORDER) =>
+      uuids(
+        filterAndSort(
+          odd,
+          noFilter(),
+          { sort_after: BREW_SORT_AFTER.BREW_DATE, sort_order: order },
+          references,
+        ),
+      );
+    expect(byDate(BREW_SORT_ORDER.DESCENDING)).toEqual([
+      'a1',
+      'c',
+      'b',
+      'none',
+      'text',
+    ]);
+    expect(byDate(BREW_SORT_ORDER.ASCENDING)).toEqual([
+      'b',
+      'c',
+      'a1',
+      'none',
+      'text',
+    ]);
+    expect(odd[4].time).toBe(1_765_650_000);
+    expect(odd[1].time).toBeUndefined();
+    expect(odd[1].local).toBeUndefined();
+  });
+
   it('keeps the stored order for the same value and reverses it descending', () => {
     expect(sorted(BREW_SORT_AFTER.RATING, BREW_SORT_ORDER.ASCENDING)).toEqual([
       'b',

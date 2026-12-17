@@ -81,6 +81,7 @@ import {
   brewFilterCount,
   brewListRows,
   brewListView,
+  BrewRow,
   BrewShow,
   defaultBrewFilter,
   fromBrewFilterState,
@@ -94,11 +95,11 @@ import {
   SearchFacet,
   searchSuggestions,
 } from '../../stores/brews/brew-search-rules';
+import { AppClock } from '../../stores/core/app-clock';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
-import { ListRow } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
@@ -106,17 +107,23 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { BrewCardComponent } from './brew-card/brew-card.component';
+import { BrewDayHeadComponent } from './brew-day-head/brew-day-head.component';
 import { BrewMenu } from './brew-menu';
 
-type Row = ListRow<BrewListRow>;
+type Row = BrewRow;
 type BrewState = (typeof BREW_STATES)[number];
 
-/** The height of a closed card in each view, before it is measured. */
+/** The height of a closed card in each view, before it is measured (390 pt). */
 const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
-  compact: 120,
-  standard: 180,
-  detailed: 260,
+  compact: 100,
+  standard: 200,
+  detailed: 300,
 };
+
+/** The heights of the heads of a day and a month, and of the other rows. */
+const DAY_HEAD_ESTIMATE = 43;
+const MONTH_HEAD_ESTIMATE = 46;
+const ROW_ESTIMATE = 56;
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -214,6 +221,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
     GroupHeadComponent,
     AddButtonComponent,
     BrewCardComponent,
+    BrewDayHeadComponent,
     BrewOfRowPipe,
     VirtualListComponent,
     VirtualRowDirective,
@@ -254,10 +262,21 @@ export class BrewPage {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
     url: CARD_VIEWS_LINK,
   });
-  /** The height of a card before it is measured, by the view. */
-  public readonly estimate = computed(
-    () => BREW_CARD_ESTIMATE[this.cardLevel.level()],
-  );
+  /** The height of a row before it is measured: a card by the view, with its heads. */
+  public readonly estimate = computed(() => {
+    const card = BREW_CARD_ESTIMATE[this.cardLevel.level()];
+    return (row: Row): number => {
+      if (row.kind !== 'card') {
+        return ROW_ESTIMATE;
+      }
+      const heads = row.heads;
+      if (!heads) {
+        return card;
+      }
+      const month = heads.month && !heads.month.first ? MONTH_HEAD_ESTIMATE : 0;
+      return card + DAY_HEAD_ESTIMATE + month;
+    };
+  });
 
   public readonly query = signal('');
   /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
@@ -304,6 +323,10 @@ export class BrewPage {
       this.archive(),
     ),
   );
+  /** Sorted by date, the list has a head for each day and month. */
+  private readonly byDate = computed(
+    () => sortEntry(this.sort().sort_after)[0] === BREW_SORT_AFTER.BREW_DATE,
+  );
   public readonly rows = computed(() =>
     brewListRows(
       this.view(),
@@ -311,8 +334,11 @@ export class BrewPage {
       this.shownState(),
       this.archive(),
       this.filters() > 0,
+      this.byDate(),
     ),
   );
+  /** The current day, for "Today" and "Yesterday" in the heads, as the cards read it. */
+  public readonly today = inject(AppClock).today;
 
   /** No search and no sort without a brew. */
   public readonly searchable = computed(() => this.brewList.rows().length > 0);

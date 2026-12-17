@@ -209,7 +209,7 @@ describe('filters of brews with more than one bean', () => {
         return brew;
       };
 
-      expect(brewOf(twoBeans('x')).getBrewRatio()).toBe('1 / 16.67');
+      expect(brewOf(twoBeans('x')).getBrewRatio()).toBe('1\u00a0:\u00a016.7');
       expect(brewOf(twoBeans('x')).getBrewRatio()).toBe(
         brewOf(single('y', 'A')).getBrewRatio(),
       );

@@ -12,10 +12,12 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { IBrew } from '../../../../interfaces/brew/iBrew';
+import { BrewBeanNames } from '../../../../services/brewBeanNames/brew-bean-names';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { CardLevel } from '../../../../stores/core/card-level-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewMenu } from '../../brew-menu';
@@ -29,6 +31,7 @@ describe('BrewCardComponent', () => {
   let fixture: ComponentFixture<BrewCardComponent>;
   let settings: WritableSignal<Settings>;
   let preparation: Preparation;
+  let shares = '';
   const emitted: string[] = [];
 
   function element(): HTMLElement {
@@ -53,7 +56,9 @@ describe('BrewCardComponent', () => {
     (UISettingsStorage as unknown as Statics).instance = {
       getSettings: () => settings(),
     };
-    return Object.assign(new Brew(), {
+    const brew = new Brew();
+    brew.config.unix_timestamp = new Date(2026, 11, 14, 8, 14).getTime() / 1000;
+    return Object.assign(brew, {
       bean: 'bean-1',
       method_of_preparation: 'prep-1',
       mill: 'mill-1',
@@ -81,14 +86,38 @@ describe('BrewCardComponent', () => {
     fixture.detectChanges();
   }
 
-  /** The values shown, label and value, in their order. */
+  /** What `element` shows, without what only a screen reader reads. */
+  function shown(element: Element): string {
+    const copy = element.cloneNode(true) as Element;
+    copy
+      .querySelectorAll('.visually-hidden')
+      .forEach((hidden) => hidden.remove());
+    return copy.textContent
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /** The values shown, label and value, in their order; units spaced as words. */
   function values(selector = '[bqValues] .bq-card-value'): string[] {
-    return [...element().querySelectorAll(selector)].map(
-      (cell) =>
-        `${cell.querySelector('.bq-card-value-label').textContent.trim()}: ${cell
-          .querySelector('.bq-card-value-text')
-          ?.textContent.trim()}`,
-    );
+    return [...element().querySelectorAll(selector)]
+      .filter((cell) => getComputedStyle(cell).display !== 'none')
+      .map(
+        (cell) =>
+          `${shown(cell.querySelector('.bq-card-value-label'))}: ${shown(
+            cell.querySelector('.bq-card-value-text'),
+          )}`,
+      );
+  }
+
+  /** The line of compact below the title, as shown. */
+  function line(): string | undefined {
+    const flow = element().querySelector('app-brew-line');
+    return flow ? shown(flow) : undefined;
+  }
+
+  function rating(): Element | null {
+    return element().querySelector('.marks app-card-rating');
   }
 
   function heart(): HTMLButtonElement {
@@ -107,15 +136,33 @@ describe('BrewCardComponent', () => {
           provide: BrewMenu,
           useValue: {
             nameOf: (brew: Brew) => brew.getBean().name,
-            whenOf: () => 'Heute · 08:14',
+            whenParts: () => ['Heute', '08:14'],
           },
+        },
+        {
+          provide: BrewBeanNames,
+          useValue: {
+            view: (brew: Brew) => ({
+              name: brew.getBean().name,
+              sharesText: shares,
+            }),
+            textsOf: () => ({}),
+          },
+        },
+        // 14 December 2026, 20:00: the brews of the tests are of today.
+        {
+          provide: AppClock,
+          useValue: { today: signal(new Date(2026, 11, 14, 20).getTime()) },
         },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
     translate.use('de');
+    shares = '';
     fixture = TestBed.createComponent(BrewCardComponent);
+    // A phone of 390: two columns of values.
+    element().style.width = '358px';
     fixture.componentInstance.action.subscribe((role) => emitted.push(role));
     fixture.componentInstance.more.subscribe(() => emitted.push('more'));
     fixture.componentInstance.favourite.subscribe(() =>
@@ -131,7 +178,7 @@ describe('BrewCardComponent', () => {
     (UISettingsStorage as unknown as Statics).instance = undefined;
   });
 
-  it('heads the card with the beans, when and with what, and the first six chosen values', () => {
+  it('heads the card with the beans, when and with what, the rating, and the recipe in pairs', () => {
     render(makeBrew());
 
     expect(element().querySelector('.title').textContent).toContain(
@@ -142,31 +189,32 @@ describe('BrewCardComponent', () => {
         part.textContent.trim(),
       ),
     ).toEqual(['Heute 08:14', 'V60 02']);
-    // The ratio in the app language too, as the preview of the card shows it.
+    expect(shown(rating())).toBe('★ 4,5');
+    expect(rating().querySelector('.visually-hidden').textContent).toBe(
+      'Bewertung 4,5 von 5',
+    );
     expect(values()).toEqual([
-      'Bewertung: ★ 4,5',
-      'Dosis: 15 g',
-      'Wassermenge: 250 g',
-      'Brühverhältnis: 1 / 16,67',
-      'Brühzeit: 03:10',
+      'Dosis → Menge: 15 g → 250 g',
+      'Verhältnis · Zeit: 1 : 16,7 · 3:10',
       'Mahlgrad: 24',
-      'Brühtemperatur: 93',
+      'Brühtemperatur: 93 °C',
     ]);
+    expect(line()).toBeUndefined();
     // Opened only: more values, the note and the actions.
-    expect(element().querySelector('.note')).toBeNull();
+    expect(element().querySelector('[bqExtra]')).toBeNull();
     expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
   it('shows the values anew when the language of the app changes', () => {
     render(makeBrew());
-    expect(values()[0]).toBe('Bewertung: ★ 4,5');
+    expect(values()[0]).toBe('Dosis → Menge: 15 g → 250 g');
 
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
     fixture.detectChanges();
 
-    expect(values()[0]).toBe(`${en.BREW_DATA_RATING}: ★ 4.5`);
+    expect(values()[0]).toBe(`${en.BREW_CARD_DOSE_AMOUNT}: 15 g → 250 g`);
   });
 
   // Older versions stored the grind size as a number; the list must render.
@@ -180,26 +228,58 @@ describe('BrewCardComponent', () => {
     expect(values()).toContain('Mahlgrad: 24');
   });
 
-  it('says the values after the name, the star of the scale left out', () => {
+  it('names the card button short and reads the values as a list after it, with their units', () => {
     render(makeBrew());
-    const said = element().querySelector('.title .visually-hidden');
-    expect(said.textContent).toContain(
-      'Heute, 08:14, V60 02, Bewertung 4,5, Dosis 15 g',
+    const head = element().querySelector('button.head');
+    const said = head.querySelector('.title .visually-hidden').textContent;
+    expect(said).toBe(', Heute, 08:14, V60 02');
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(head.textContent).not.toContain('Dosis');
+    const values = element().querySelector('app-list-row .values');
+    expect(values.closest('[aria-hidden="true"]')).toBeNull();
+    const recipe = values.querySelector('[data-key="recipe"]');
+    expect(recipe.querySelector('dt .visually-hidden').textContent).toBe(
+      'Dosis und Wassermenge',
     );
-    // The values are only shown; the heart among them is a button.
+    expect(recipe.querySelector('dd .visually-hidden').textContent).toBe(
+      '15\u00a0g und 250\u00a0g',
+    );
     expect(
-      element()
-        .querySelector('[bqValues] .bq-card-value-label')
-        .getAttribute('aria-hidden'),
-    ).toBe('true');
+      values.querySelector('[data-key="ratio_time"] dd .visually-hidden')
+        .textContent,
+    ).toBe('1 zu 16,7 und 3 Minuten 10 Sekunden');
   });
 
-  it('has a heart of its own in the rating cell, pressed for a favourite', () => {
+  it('shows only the time under the head of its day', () => {
+    render(makeBrew());
+    fixture.componentRef.setInput('timeOnly', true);
+    fixture.detectChanges();
+    expect(
+      [...element().querySelectorAll('.part')].map((part) =>
+        part.textContent.trim(),
+      ),
+    ).toEqual(['08:14', 'V60 02']);
+    // The day is still said with the card.
+    expect(element().querySelector('.title .visually-hidden').textContent).toBe(
+      ', Heute, 08:14, V60 02',
+    );
+  });
+
+  it('keeps the title to one line in compact and standard, two in detailed', () => {
+    render(makeBrew());
+    expect(element().querySelector('app-list-row').classList).toContain(
+      'one-line',
+    );
+    render(makeBrew(), false, 'detailed');
+    expect(element().querySelector('app-list-row').classList).toContain(
+      'two-lines',
+    );
+  });
+
+  it('has a heart of its own at the end of the head, pressed for a favourite', () => {
     render(makeBrew({ favourite: true }));
 
-    expect(heart().closest('.bq-card-value').textContent).toContain(
-      'Bewertung',
-    );
+    expect(heart().closest('.marks')).not.toBeNull();
     expect(heart().closest('button.head')).toBeNull();
     expect(heart().getAttribute('aria-pressed')).toBe('true');
     expect(heart().getAttribute('aria-label')).toBe(
@@ -209,10 +289,101 @@ describe('BrewCardComponent', () => {
     expect(emitted).toEqual(['favourite']);
   });
 
-  it('keeps the heart without a rating, in a cell of its own', () => {
+  describe('in the head', () => {
+    // The tokens of the app, which tests do not load.
+    const TOKENS = {
+      '--bq-space-1': '4px',
+      '--bq-space-2': '8px',
+      '--bq-space-3': '12px',
+      '--bq-space-4': '16px',
+      '--bq-space-6': '24px',
+      '--bq-space-8': '32px',
+      '--bq-card-pad': '12px',
+      '--bq-touch-target': '44px',
+    };
+
+    beforeEach(() => {
+      for (const [name, value] of Object.entries(TOKENS)) {
+        document.documentElement.style.setProperty(name, value);
+      }
+    });
+
+    afterEach(() => {
+      for (const name of Object.keys(TOKENS)) {
+        document.documentElement.style.removeProperty(name);
+      }
+    });
+
+    it('keeps the tap of the heart 8 above the arrow and inside the card', () => {
+      render(makeBrew({ favourite: true }));
+      const tap = heart().getBoundingClientRect();
+      const arrow = element()
+        .querySelector('.marks .chevron')
+        .getBoundingClientRect();
+      const card = element()
+        .querySelector('app-list-row')
+        .getBoundingClientRect();
+      expect(tap.width).toBe(44);
+      expect(tap.height).toBe(44);
+      expect(arrow.top - tap.bottom).toBeGreaterThanOrEqual(8);
+      expect(tap.top).toBeGreaterThanOrEqual(card.top);
+      expect(tap.right).toBeLessThanOrEqual(card.right);
+    });
+
+    it('takes a tap on the heart itself, and leaves one on the trophy to the card', () => {
+      settings.set(Object.assign(new Settings(), { best_brew: true }));
+      render(makeBrew({ favourite: true, best_brew: true }));
+      expect(getComputedStyle(heart()).pointerEvents).toBe('auto');
+      const trophy = element()
+        .querySelector('.marks .best')
+        .getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        trophy.left + trophy.width / 2,
+        trophy.top + trophy.height / 2,
+      );
+      expect(trophy.width).toBeGreaterThan(0);
+      expect(hit.closest('button')?.classList).toContain('head');
+    });
+  });
+
+  it('keeps the heart without a rating, and no rating in the head', () => {
     render(makeBrew({ rating: 0 }));
-    expect(values()[0]).toBe(': ');
+    expect(rating()).toBeNull();
+    expect(values()[0]).toBe('Dosis → Menge: 15 g → 250 g');
+    expect(heart().closest('.marks')).not.toBeNull();
     expect(heart().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('marks what an older brew lacks with "–" at its place, said as not recorded', () => {
+    render(
+      makeBrew({
+        rating: 0,
+        brew_quantity: 0,
+        brew_time: 0,
+        grind_size: '',
+        brew_temperature: 0,
+      }),
+    );
+    expect(values()).toEqual([
+      'Dosis → Menge: 15 g → –',
+      'Verhältnis · Zeit: – · –',
+      'Mahlgrad: –',
+      'Brühtemperatur: –',
+    ]);
+    expect(
+      element().querySelector('[data-key="grind_size"] dd .visually-hidden')
+        .textContent,
+    ).toBe('nicht erfasst');
+    render(makeBrew({ brew_quantity: 0 }), false, 'compact');
+    expect(line()).toBe('15 g → – Menge');
+  });
+
+  it('draws the line below the head in standard, not in compact', () => {
+    render(makeBrew({}));
+    expect(element().querySelector('app-list-row .rule')).not.toBeNull();
+    fixture.componentRef.setInput('level', 'compact');
+    fixture.detectChanges();
+    expect(element().querySelector('app-list-row .rule')).toBeNull();
   });
 
   it('shows the beverage of an espresso and a rating out of the scale as points', () => {
@@ -221,11 +392,8 @@ describe('BrewCardComponent', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
     render(brew);
 
-    expect(values().slice(0, 3)).toEqual([
-      'Bewertung: 8/10',
-      'Dosis: 15 g',
-      'Getränkemenge: 36,2 g',
-    ]);
+    expect(shown(rating())).toBe('8/10');
+    expect(values()[0]).toBe('Dosis → Getränk: 15 g → 36,2 g');
   });
 
   it('shows up to four more chosen values, the note and the actions once opened', () => {
@@ -243,27 +411,25 @@ describe('BrewCardComponent', () => {
     expect(
       values('[bqExtra] .bq-card-value').map((value) => value.split(':')[0]),
     ).toEqual([
-      'Gelöste Stoffe (TDS %)',
+      'Gelöste Stoffe (TDS)',
       'Extraktionsausbeute',
       'Mühle',
       'Getränkemenge',
+      'Notizen',
     ]);
     expect(values('[bqExtra] .bq-card-value')[1]).toBe(
       'Extraktionsausbeute: 20,98 %',
     );
     expect(values('[bqExtra] .bq-card-value')[2]).toBe('Mühle: Comandante C40');
-    // Each part reaches its slot, 16 apart: the values and the note in the
-    // part an open card adds, the actions as its last line.
-    const row = element().querySelector('app-list-row');
-    expect(row.querySelector('.extra > .bq-card-values')).not.toBeNull();
-    expect(row.querySelector('.extra > .note')).not.toBeNull();
-    expect(row.querySelector('.panel > app-card-actions')).not.toBeNull();
-    expect(
-      row.querySelector('.panel > .bq-card-values, .panel > .note'),
-    ).toBeNull();
-    expect(element().querySelector('.note').textContent).toContain(
-      'Klar, Beere, lang im Abgang.',
+    expect(values('[bqExtra] .bq-card-value')[4]).toBe(
+      'Notizen: Klar, Beere, lang im Abgang.',
     );
+    // Each part reaches its slot, 16 apart: the values in the part an open
+    // card adds, the actions as its last line.
+    const row = element().querySelector('app-list-row');
+    expect(row.querySelector('.extra > app-card-values')).not.toBeNull();
+    expect(row.querySelector('.panel > app-card-actions')).not.toBeNull();
+    expect(row.querySelector('.panel > app-card-values')).toBeNull();
     const buttons = [
       ...element().querySelectorAll<HTMLButtonElement>(
         'app-card-actions .pill',
@@ -291,15 +457,14 @@ describe('BrewCardComponent', () => {
         },
       }),
     );
+    render(makeBrew());
+    expect(rating()).toBeNull();
     render(makeBrew(), true);
 
-    expect(values().map((value) => value.split(':')[0])).not.toContain(
-      'Bewertung',
-    );
-    expect(values().map((value) => value.split(':')[0])).not.toContain(
-      'Brühzeit',
-    );
-    expect(element().querySelector('.note')).toBeNull();
+    const labels = values().map((value) => value.split(':')[0]);
+    expect(labels).not.toContain('Brühzeit');
+    expect(labels).toContain('Brühverhältnis');
+    expect(element().querySelector('[data-key="note"]')).toBeNull();
   });
 
   it('shows no value and no note of a field that is not in the form', () => {
@@ -319,10 +484,10 @@ describe('BrewCardComponent', () => {
     render(makeBrew(), true);
 
     const labels = values().map((value) => value.split(':')[0]);
-    expect(labels).not.toContain('Dosis');
+    expect(labels).not.toContain('Dosis → Menge');
     expect(labels).not.toContain('Brühverhältnis');
-    expect(labels[0]).toBe('Bewertung');
-    expect(element().querySelector('.note')).toBeNull();
+    expect(labels[0]).toBe('Wassermenge');
+    expect(element().querySelector('[data-key="note"]')).toBeNull();
     expect(element().querySelector('app-list-row').textContent).not.toContain(
       '15 g',
     );
@@ -332,44 +497,50 @@ describe('BrewCardComponent', () => {
     const labels = (selector?: string) =>
       values(selector).map((value) => value.split(':')[0]);
 
-    it('shows the head and the rating in compact, the rest of standard once opened', () => {
+    it('shows compact as one line below the title, the rest of standard once opened', () => {
       render(makeBrew(), false, 'compact');
-      expect(values()).toEqual(['Bewertung: ★ 4,5']);
+      expect(values()).toEqual([]);
+      expect(line()).toBe('15 g → 250 g Menge');
+      expect(rating()).toBeNull();
+      // The line belongs to the name of the card.
+      expect(
+        element().querySelector('button.head app-brew-line .visually-hidden')
+          .textContent,
+      ).toBe(', Dosis 15\u00a0g, Wassermenge 250\u00a0g');
 
       render(makeBrew(), true, 'compact');
-      expect(values()).toEqual(['Bewertung: ★ 4,5']);
+      expect(shown(rating())).toBe('★ 4,5');
+      // Four values besides the rating in the head.
       expect(labels('[bqExtra] .bq-card-value')).toEqual([
-        'Dosis',
-        'Wassermenge',
-        'Brühverhältnis',
-        'Brühzeit',
+        'Verhältnis · Zeit',
         'Mahlgrad',
+        'Brühtemperatur',
+        'Mühle',
       ]);
     });
 
-    it('shows all values the brew has in detailed, without a limit', () => {
+    it('shows all values the brew has in detailed, without a limit, and the shares of several beans', () => {
+      shares = 'Kiambu AA 9 g, Guji 6 g';
       render(makeBrew(), false, 'detailed');
 
       expect(labels()).toEqual([
-        'Bewertung',
-        'Dosis',
-        'Wassermenge',
-        'Brühverhältnis',
-        'Brühzeit',
+        'Dosis → Menge',
+        'Verhältnis · Zeit',
         'Mahlgrad',
         'Brühtemperatur',
         'Mühle',
         'Getränkemenge',
+        'Bohnen',
       ]);
+      expect(shown(rating())).toBe('★ 4,5');
     });
 
-    it('shows the beverage of an espresso in compact once opened', () => {
+    it('shows the beverage of an espresso in compact', () => {
       const brew = makeBrew({ brew_beverage_quantity: 36 });
       preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
       render(brew, true, 'compact');
 
-      expect(values()).toEqual(['Bewertung: ★ 4,5']);
-      expect(labels('[bqExtra] .bq-card-value')).toContain('Getränkemenge');
+      expect(line()).toBe('15 g → 36 g Getränk');
       expect(labels('[bqExtra] .bq-card-value')).not.toContain('Wassermenge');
     });
 
@@ -385,7 +556,7 @@ describe('BrewCardComponent', () => {
       preparation.card_view = { compact: ['grind_weight'] };
       render(brew, false, 'compact');
 
-      expect(values()).toEqual([': ', 'Dosis: 15 g']);
+      expect(line()).toBe('15 g Dosis');
     });
   });
 
@@ -401,9 +572,9 @@ describe('BrewCardComponent', () => {
     };
     render(brew);
 
-    expect(values().map((value) => value.split(':')[0])).not.toContain(
-      'Bewertung',
+    expect(rating()).toBeNull();
+    expect(values().map((value) => value.split(':')[0])).toContain(
+      'Dosis → Menge',
     );
-    expect(values().map((value) => value.split(':')[0])).toContain('Dosis');
   });
 });

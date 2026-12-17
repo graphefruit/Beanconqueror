@@ -51,8 +51,8 @@ export interface CardLevelSource<K extends string> {
   /** The stored card switch of a value: on is standard. */
   readonly standard: (key: K) => boolean;
   readonly view: DeepReadonly<ICardView> | undefined;
-  /** Compact as delivered: this value, while it is in standard. */
-  readonly compactDefault: K;
+  /** Compact as delivered: these values, while they are in standard. */
+  readonly compactDefault: readonly K[];
   /** Detailed as delivered: whether it shows this value. */
   readonly detailedDefault: (key: K) => boolean;
   /** Whether the form records the value; if not, it is neither shown nor counted. */
@@ -88,7 +88,7 @@ function groupOf<K extends string>(
   if (source.standard(key)) {
     const inCompact = compact
       ? compact.includes(key)
-      : key === source.compactDefault;
+      : source.compactDefault.includes(key);
     return inCompact ? 'compact' : 'standard';
   }
   const inDetailed = detailed
@@ -125,28 +125,46 @@ export function cardOrder<K extends string>(source: CardLevelSource<K>): K[] {
   ];
 }
 
+/** How a card shows the values of its views beyond what it lets through. */
+export interface CardLevelShow<K extends string> {
+  /**
+   * Keeps its place closed without passing `shown`, so that a card can mark
+   * it as missing; open, only values that pass `shown` follow.
+   */
+  readonly held?: (key: K) => boolean;
+  /** Shown elsewhere on an open card (the rating in its head): not counted. */
+  readonly free?: (key: K) => boolean;
+}
+
 /**
  * The values a card in `level` shows that `shown` lets through (in the form,
  * with a value): closed at most the limit of the view; open first those over
- * the limit, then those of the next view, together at most `CARD_MORE`.
+ * the limit, then those of the next view, together at most `CARD_MORE`
+ * besides those `free`.
  */
 export function cardLevelKeys<K extends string>(
   source: CardLevelSource<K>,
   level: CardLevel,
   shown: (key: K) => boolean,
+  { held = () => false, free = () => false }: CardLevelShow<K> = {},
 ): { short: K[]; more: K[] } {
   const groups = cardGroups(source);
-  const order = cardOrder(source).filter(shown);
-  const upTo = (view: CardLevel) =>
-    order.filter((key) => rank(groups.get(key) ?? 'none') <= rank(view));
-  const own = upTo(level);
+  const order = cardOrder(source);
+  const upTo = (view: CardLevel, passes: (key: K) => boolean) =>
+    order.filter(
+      (key) => passes(key) && rank(groups.get(key) ?? 'none') <= rank(view),
+    );
+  const own = upTo(level, (key) => shown(key) || held(key));
   const short = own.slice(0, MAX[level]);
   const next = NEXT[level];
-  const added = next ? upTo(next).filter((key) => !own.includes(key)) : [];
-  return {
-    short,
-    more: [...own.slice(short.length), ...added].slice(0, CARD_MORE),
-  };
+  const added = next
+    ? upTo(next, shown).filter((key) => !own.includes(key))
+    : [];
+  let counted = 0;
+  const more = [...own.slice(short.length).filter(shown), ...added].filter(
+    (key) => free(key) || counted++ < CARD_MORE,
+  );
+  return { short, more };
 }
 
 /** The groups of the editor with their values, counts and limits. */
@@ -413,9 +431,12 @@ export function changedPart<N extends string, T extends object>(
     : {};
 }
 
-/** The view chosen on this device as stored; standard without one. */
-export function cardLevelOf(stored: string | null): CardLevel {
-  return CARD_LEVELS.find((level) => level === stored) ?? 'standard';
+/** The view chosen on this device as stored; `first` without one. */
+export function cardLevelOf(
+  stored: string | null,
+  first: CardLevel,
+): CardLevel {
+  return CARD_LEVELS.find((level) => level === stored) ?? first;
 }
 
 /** Standard names this many of its values, then "…". */

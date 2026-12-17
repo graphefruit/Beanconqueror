@@ -46,7 +46,10 @@ export async function listNames(page: Page): Promise<string[]> {
 export async function cardSubline(card: Locator): Promise<string[]> {
   return card.evaluate((element) =>
     [...element.querySelectorAll('.sub .part')].map((part) =>
-      (part.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      // A part with a short form, as it reads in full.
+      ((part.querySelector('.long') ?? part).textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim(),
     ),
   );
 }

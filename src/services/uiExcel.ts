@@ -16,7 +16,9 @@ import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
 import { BEAN_ROASTING_TYPE_ENUM } from '../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../enums/beans/mix';
+import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBeanInformation } from '../interfaces/bean/iBeanInformation';
+import { numberText } from '../stores/core/number-text';
 import { burrOfBrew, burrsOf } from '../stores/mills/burr-rules';
 import { BrewBeanNames } from './brewBeanNames/brew-bean-names';
 import {
@@ -36,6 +38,20 @@ import { UIMillStorage } from './uiMillStorage';
 import { UIPreparationStorage } from './uiPreparationStorage';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIStorage } from './uiStorage';
+
+/**
+ * The ratio as the export has always written it, "1 / 16.67" or "1 / ?":
+ * programs that read the file keep their format, whatever the app shows.
+ */
+function exportedRatio(brew: Brew): string {
+  const quantity =
+    brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
+      ? brew.brew_beverage_quantity
+      : brew.brew_quantity;
+  return quantity > 0 && brew.grind_weight > 0
+    ? `1 / ${numberText(quantity / brew.grind_weight, 'en', { min: 2, max: 2, grouping: false })}`
+    : '1 / ?';
+}
 
 @Service()
 export class UIExcel {
@@ -681,7 +697,7 @@ export class UIExcel {
           brew.config.unix_timestamp,
           this.settings.date_format + ' HH:mm:ss',
         ),
-        brew.getBrewRatio(),
+        exportedRatio(brew),
         brew.getCalculatedBeanAge(),
         brew.getBean().finished,
         brew.getBean().config.uuid,

@@ -2,6 +2,7 @@ import {
   BREW_QUANTITY_TYPES_ENUM,
   BREW_QUANTITY_UNITS,
   brewQuantityTypeName,
+  brewQuantityUnit,
 } from '../../../enums/brews/brewQuantityTypes';
 import BaristamodeBrew from '../baristamodeBrew';
 import { Brew } from '../brew';
@@ -18,6 +19,13 @@ describe('Unit of the brew quantity', () => {
     expect(brewQuantityTypeName('oz')).toBe('');
     expect(brewQuantityTypeName('g')).toBe('');
     expect(brewQuantityTypeName(undefined)).toBe('');
+  });
+
+  it('writes an unknown or missing unit as grams, the unit a brew starts with', () => {
+    expect(brewQuantityUnit('ML')).toBe('ml');
+    expect(brewQuantityUnit('GR')).toBe('g');
+    expect(brewQuantityUnit('oz')).toBe('g');
+    expect(brewQuantityUnit(undefined)).toBe('g');
   });
 
   it('offers the stored keys with their symbols', () => {

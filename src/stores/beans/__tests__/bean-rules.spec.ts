@@ -5,7 +5,6 @@ import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import {
   beanAgeInDays,
-  crackTime,
   hasFrozenInformation,
   hasPhotos,
   isBlend,
@@ -14,7 +13,6 @@ import {
   isSelfRoasted,
   refreshFromQrCode,
   roastShownAs,
-  roastTime,
   roastWeightLoss,
   showsCostPerKg,
 } from '../bean-rules';
@@ -339,32 +337,15 @@ describe('bean rules of the details', () => {
     expect(shownAs('CITY_ROAST')).toBe('named');
   });
 
-  it('roastTime writes seconds as a clock time', () => {
-    const cases: [number | null | undefined, string][] = [
-      [0, '00:00:00'],
-      [725, '00:12:05'],
-      [725.9, '00:12:05'],
-      [3600 * 25 + 61, '01:01:01'],
-      [null, '-'],
-      [undefined, '-'],
-    ];
-    for (const [seconds, shown] of cases) {
-      expect(roastTime(seconds)).withContext(String(seconds)).toBe(shown);
-    }
-  });
-
-  it('crackTime shows no crack for none or 0', () => {
-    expect(crackTime(480)).toBe('00:08:00');
-    expect(crackTime(0)).toBe('-');
-    expect(crackTime(undefined)).toBe('-');
-  });
-
   it('roastWeightLoss needs both weights and no gain', () => {
-    expect(roastWeightLoss(1200, 1000)).toBe('16.67% (200.0g)');
-    expect(roastWeightLoss('250', '250')).toBe('0.00% (0.0g)');
-    expect(roastWeightLoss(1000, 1200)).toBe('-');
-    expect(roastWeightLoss(0, 1000)).toBe('-');
-    expect(roastWeightLoss(1000, undefined)).toBe('-');
+    expect(roastWeightLoss(1200, 1000)).toEqual({
+      percent: (200 / 1200) * 100,
+      grams: 200,
+    });
+    expect(roastWeightLoss('250', '250')).toEqual({ percent: 0, grams: 0 });
+    expect(roastWeightLoss(1000, 1200)).toBeUndefined();
+    expect(roastWeightLoss(0, 1000)).toBeUndefined();
+    expect(roastWeightLoss(1000, undefined)).toBeUndefined();
   });
 });
 

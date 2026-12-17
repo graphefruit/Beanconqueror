@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { brewField, fillBrewField } from './support/brew-form';
 import { graphBrewAction } from './support/brew-list';
+import { detailBarButton, detailGroup, detailValue } from './support/details';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -33,8 +34,8 @@ async function openDetailsOfBrewWithGraph(page: Page): Promise<void> {
 }
 
 function graphOf(page: Page) {
-  return page
-    .locator('brew-detail app-brew-graph-view')
+  return detailGroup(page, 'Graph')
+    .locator('app-brew-graph-view')
     .getByRole('img', { name: /^Flow profile graph\./ });
 }
 
@@ -43,13 +44,19 @@ test('the brew details draw the graph, hide a line by its chip and maximize it',
 }) => {
   await openDetailsOfBrewWithGraph(page);
 
-  const details = page.locator('brew-detail');
   const graph = graphOf(page);
   await graph.scrollIntoViewIfNeeded();
   await expect(graph.locator('.uplot canvas')).toBeVisible();
-  await expect(details.getByText(/^Ø\s[\d.]+ g\/s$/)).toBeVisible();
+  // Average and peak flow below the graph.
+  const curve = detailGroup(page, 'Graph');
+  await expect(detailValue(page, 'Average flow', curve)).toHaveText(
+    /^[\d.]+\sg\/s$/,
+  );
+  await expect(detailValue(page, 'Peak flow', curve)).toHaveText(
+    /^[\d.]+\sg\/s$/,
+  );
 
-  const weight = details
+  const weight = curve
     .locator('app-brew-graph-view')
     .getByRole('button', { name: 'Weight', exact: true });
   await expect(weight).toHaveAttribute('aria-pressed', 'true');
@@ -58,10 +65,10 @@ test('the brew details draw the graph, hide a line by its chip and maximize it',
   await expect(graph).not.toHaveAccessibleName(/Weight \(g\)/);
   // The time slider belongs to the maximized graph only.
   await expect(
-    details.locator('app-brew-graph-view').getByRole('slider'),
+    curve.locator('app-brew-graph-view').getByRole('slider'),
   ).toHaveCount(0);
 
-  const maximize = details.getByRole('button', { name: 'Maximize flow graph' });
+  const maximize = curve.getByRole('button', { name: 'Enlarge graph' });
   await maximize.click();
   const large = page.locator('app-graph-detail');
   await expect(
@@ -87,21 +94,23 @@ test('the brew details still draw the graph after the brew is edited', async ({
   page,
 }) => {
   await openDetailsOfBrewWithGraph(page);
-  const details = page.locator('brew-detail');
   await expect(graphOf(page).locator('.uplot canvas')).toBeAttached();
 
-  await details.getByRole('button', { name: 'Edit brew' }).click();
+  await detailBarButton(page, 'Edit').click();
   const edit = page.locator('brew-edit');
   await expect(brewField(page, 'Dose (g)')).toBeVisible();
   await fillBrewField(page, 'Dose (g)', '21');
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toHaveCount(0);
 
-  await expect(details.getByText('21', { exact: true })).toBeVisible();
+  // The dose as the details write it, with its unit.
+  await expect(
+    detailValue(page, 'Dose → amount', detailGroup(page, 'Recipe')),
+  ).toHaveText(/^21\sg\s→/);
   const graph = graphOf(page);
   await graph.scrollIntoViewIfNeeded();
   await expect(graph.locator('.uplot canvas')).toBeVisible();
   await expect(
-    details.getByRole('button', { name: 'Maximize flow graph' }),
+    detailGroup(page, 'Graph').getByRole('button', { name: 'Enlarge graph' }),
   ).toBeVisible();
 });

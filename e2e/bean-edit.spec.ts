@@ -45,9 +45,9 @@ test('saving an edited bean stores only the changed values', async ({
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
   const card = beanCard(page, 'Alpha Umbenannt');
-  // 263.5 g left at 18.25 g a brew.
+  // 263.5 g left of the new weight.
   await expect(beanCardHead(page, 'Alpha Umbenannt')).toHaveAccessibleName(
-    /, Remaining, enough for 14 brews,/,
+    /, Remaining 263\.5 of 300 grams$/,
   );
   await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
 

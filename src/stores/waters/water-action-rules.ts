@@ -1,6 +1,7 @@
 import { WATER_ACTION } from '../../enums/water/waterActions';
 import { IWater } from '../../interfaces/water/iWater';
 import { DeepReadonly } from '../core/read-only';
+import { sheetGroups, SheetOrder } from '../core/sheet-order';
 
 /** An action of a water card or of the water detail. */
 export interface WaterActionEntry {
@@ -43,6 +44,12 @@ export interface WaterMenuContext {
   readonly inDetail?: boolean;
 }
 
+const WATER_SHEET: SheetOrder<WATER_ACTION> = {
+  head: [A.DETAIL, A.EDIT, A.PHOTO_CHANGE],
+  byUse: [A.SHOW_BREWS, A.DUPLICATE],
+  end: [A.ARCHIVE, A.UNARCHIVE, A.DELETE],
+};
+
 /**
  * The sheet "More actions" of a water card or of the water detail, in groups
  * (V4 K3, V5 T2): details and editing on top, then its brews and duplicating,
@@ -56,34 +63,25 @@ export function waterMenu(
     Partial<Pick<DeepReadonly<IWater>, 'attachments'>>,
   context: WaterMenuContext,
 ): WaterActionEntry[][] {
-  const top =
-    context.inDetail !== true
-      ? [DETAIL, EDIT]
-      : (water.attachments?.length ?? 0) > 0
-        ? [EDIT, PHOTO]
-        : [EDIT];
-  const brews: WaterActionEntry[] =
-    context.brews > 0
-      ? [
-          {
-            ...entry(
-              A.SHOW_BREWS,
-              'POPOVER_SHOW_BREWS',
-              'reorder-three-outline',
-            ),
-            count: context.brews,
-          },
-        ]
-      : [];
-  const keep = water.finished
-    ? UNARCHIVE
-    : entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline');
-  return [
-    top,
+  const inDetail = context.inDetail === true;
+  const shown: [WaterActionEntry, boolean][] = [
+    [DETAIL, !inDetail],
+    [EDIT, true],
+    [PHOTO, inDetail && (water.attachments?.length ?? 0) > 0],
     [
-      ...brews,
-      entry(A.DUPLICATE, 'PREPARATION_ACTION_DUPLICATE', 'copy-outline'),
+      {
+        ...entry(A.SHOW_BREWS, 'POPOVER_SHOW_BREWS', 'reorder-three-outline'),
+        count: context.brews,
+      },
+      context.brews > 0,
     ],
-    [keep, { ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true }],
+    [entry(A.DUPLICATE, 'PREPARATION_ACTION_DUPLICATE', 'copy-outline'), true],
+    [entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline'), !water.finished],
+    [UNARCHIVE, !!water.finished],
+    [{ ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true }, true],
   ];
+  return sheetGroups(
+    shown.filter(([, show]) => show).map(([action]) => action),
+    WATER_SHEET,
+  );
 }

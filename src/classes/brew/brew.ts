@@ -33,6 +33,13 @@ import {
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
 import { numberText } from '../../stores/core/number-text';
+import {
+  coffeeBrewTimeShown,
+  durationShown,
+  NO_VALUE,
+  ratioShown,
+} from '../../stores/core/value-text';
+import { msDigitsOf } from '../../stores/settings/settings-view-rules';
 import { Bean } from '../bean/bean';
 import { Mill } from '../mill/mill';
 import { Config } from '../objectConfig/objectConfig';
@@ -473,29 +480,13 @@ export class Brew implements IBrew {
     return +parsedFloat.toFixed(dp);
   }
 
-  /** "1 / 16.67" in `language`, the app language where it is shown. */
+  /** "1 : 16,7" in `language`, the app language where it is shown; a dash without dose or quantity. */
   public getBrewRatio(language = 'en'): string {
-    const grindWeight: number = this.grind_weight;
-    let brewQuantity: number;
-
-    if (this.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
-      brewQuantity = this.brew_quantity;
-    } else {
-      brewQuantity = this.brew_beverage_quantity;
-    }
-    let ratio: string = '1 / ';
-
-    if (brewQuantity > 0 && grindWeight > 0) {
-      ratio += numberText(brewQuantity / grindWeight, language, {
-        min: 2,
-        max: 2,
-        grouping: false,
-      });
-    } else {
-      ratio += '?';
-    }
-
-    return ratio;
+    const quantity =
+      this.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
+        ? this.brew_beverage_quantity
+        : this.brew_quantity;
+    return ratioShown(this.grind_weight, quantity, language) ?? NO_VALUE;
   }
 
   /** "60 g/l" in `language`, the app language where it is shown. */
@@ -545,199 +536,51 @@ export class Brew implements IBrew {
     return moment.unix(this.config.unix_timestamp).format(format);
   }
 
-  public getMillisecondsFormat() {
-    const millisecondsDigits: number =
-      this.getSettingsStorageInstance().getSettings()
-        .brew_milliseconds_leading_digits;
-    if (millisecondsDigits === 3) {
-      return '.SSS';
-    } else if (millisecondsDigits === 2) {
-      return '.SS';
-    }
-    return '.S';
+  /** A time of the brew as the card shows it, the milliseconds as set. */
+  private formattedTime(
+    seconds: number,
+    milliseconds: number,
+    language: string,
+  ): string {
+    return (
+      durationShown(seconds, milliseconds, this.msDigits(), language) ?? '0:00'
+    );
   }
 
-  public getFormattedTotalCoffeeBrewTime(): string {
-    const secs = this.brew_time;
-
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted: string;
-    if (millisecondsEnabled) {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.brew_time_milliseconds)
-        .format('mm:ss' + this.getMillisecondsFormat());
-    } else {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.brew_time_milliseconds)
-        .format('mm:ss');
-    }
-
-    if (moment.utc(secs * 1000).hours() > 0) {
-      if (millisecondsEnabled) {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.brew_time_milliseconds)
-          .format('HH:mm:ss' + this.getMillisecondsFormat());
-      } else {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.brew_time_milliseconds)
-          .format('HH:mm:ss');
-      }
-    }
-    return formatted;
+  private msDigits(): number {
+    return msDigitsOf(this.getSettingsStorageInstance().getSettings());
   }
 
-  public getFormattedTotalMillTimerTime(): string {
-    const secs = this.mill_timer;
-
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted: string;
-    if (millisecondsEnabled) {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.mill_timer_milliseconds)
-        .format('mm:ss' + this.getMillisecondsFormat());
-    } else {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.mill_timer_milliseconds)
-        .format('mm:ss');
-    }
-
-    if (moment.utc(secs * 1000).hours() > 0) {
-      if (millisecondsEnabled) {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.mill_timer_milliseconds)
-          .format('HH:mm:ss' + this.getMillisecondsFormat());
-      } else {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.mill_timer_milliseconds)
-          .format('HH:mm:ss');
-      }
-    }
-    return formatted;
-  }
-  public getFormattedTotalCoffeeTemperatureTime(): string {
-    const secs = this.brew_temperature_time;
-
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted: string;
-    if (millisecondsEnabled) {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.brew_temperature_time_milliseconds)
-        .format('mm:ss' + this.getMillisecondsFormat());
-    } else {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.brew_temperature_time_milliseconds)
-        .format('mm:ss');
-    }
-
-    if (moment.utc(secs * 1000).hours() > 0) {
-      if (millisecondsEnabled) {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.brew_temperature_time_milliseconds)
-          .format('HH:mm:ss' + this.getMillisecondsFormat());
-      } else {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.brew_temperature_time_milliseconds)
-          .format('HH:mm:ss');
-      }
-    }
-    return formatted;
-  }
-  public getFormattedTotalCoffeeBloomingTime(): string {
-    const secs = this.coffee_blooming_time;
-
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted: string;
-    if (millisecondsEnabled) {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.coffee_blooming_time_milliseconds)
-        .format('mm:ss' + this.getMillisecondsFormat());
-    } else {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.coffee_blooming_time_milliseconds)
-        .format('mm:ss');
-    }
-
-    if (moment.utc(secs * 1000).hours() > 0) {
-      if (millisecondsEnabled) {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.coffee_blooming_time_milliseconds)
-          .format('HH:mm:ss' + this.getMillisecondsFormat());
-      } else {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.coffee_blooming_time_milliseconds)
-          .format('HH:mm:ss');
-      }
-    }
-    return formatted;
+  public getFormattedTotalCoffeeBrewTime(language = 'en'): string {
+    return this.formattedTime(
+      this.brew_time,
+      this.brew_time_milliseconds,
+      language,
+    );
   }
 
-  public getFormattedTotalCoffeeFirstDripTime(): string {
-    const secs = this.coffee_first_drip_time;
-
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted: string;
-    if (millisecondsEnabled) {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.coffee_first_drip_time_milliseconds)
-        .format('mm:ss' + this.getMillisecondsFormat());
-    } else {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.coffee_first_drip_time_milliseconds)
-        .format('mm:ss');
-    }
-
-    if (moment.utc(secs * 1000).hours() > 0) {
-      if (millisecondsEnabled) {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.coffee_first_drip_time_milliseconds)
-          .format('HH:mm:ss' + this.getMillisecondsFormat());
-      } else {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.coffee_first_drip_time_milliseconds)
-          .format('HH:mm:ss');
-      }
-    }
-    return formatted;
+  public getFormattedTotalCoffeeTemperatureTime(language = 'en'): string {
+    return this.formattedTime(
+      this.brew_temperature_time,
+      this.brew_temperature_time_milliseconds,
+      language,
+    );
   }
 
-  public getFormattedBrewTime(): string {
-    const secs = this.brew_time;
-    let formattingStr: string = 'HH:mm:ss';
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    if (millisecondsEnabled) {
-      formattingStr = 'HH:mm:ss' + this.getMillisecondsFormat();
-    }
-    const formatted = moment
-      .utc(secs * 1000)
-      .add('milliseconds', this.brew_time_milliseconds)
-      .format(formattingStr);
-    return formatted;
+  public getFormattedTotalCoffeeBloomingTime(language = 'en'): string {
+    return this.formattedTime(
+      this.coffee_blooming_time,
+      this.coffee_blooming_time_milliseconds,
+      language,
+    );
+  }
+
+  public getFormattedTotalCoffeeFirstDripTime(language = 'en'): string {
+    return this.formattedTime(
+      this.coffee_first_drip_time,
+      this.coffee_first_drip_time_milliseconds,
+      language,
+    );
   }
 
   /**
@@ -761,34 +604,9 @@ export class Brew implements IBrew {
     return grams * 0.008;
   }
 
-  public getFormattedCoffeeBrewTime(): string {
-    const secs = this.brew_time;
-    let formattingStr: string = 'HH:mm:ss';
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    if (millisecondsEnabled) {
-      formattingStr = 'HH:mm:ss' + this.getMillisecondsFormat();
-    }
-    const start = moment()
-      .startOf('day')
-      .add('seconds', secs)
-      .add('milliseconds', this.brew_time_milliseconds);
-    if (
-      this.coffee_first_drip_time > 0 ||
-      this.coffee_first_drip_time_milliseconds
-    ) {
-      const diffing = moment()
-        .startOf('day')
-        .add('seconds', this.coffee_first_drip_time)
-        .add('milliseconds', this.coffee_first_drip_time_milliseconds);
-      if (this.coffee_first_drip_time > this.brew_time) {
-        return ' - ' + moment.utc(diffing.diff(start)).format(formattingStr);
-      } else {
-        return moment.utc(start.diff(diffing)).format(formattingStr);
-      }
-    } else {
-      return start.format(formattingStr);
-    }
+  /** The brew time after the first drip, as the card shows times. */
+  public getFormattedCoffeeBrewTime(language = 'en'): string {
+    return coffeeBrewTimeShown(this, this.msDigits(), language) ?? '0:00';
   }
 
   private getBeanStorageInstance(): UIBeanStorage {

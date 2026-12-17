@@ -253,6 +253,8 @@ for (const language of ['en', 'de'] as const) {
       route: string;
       open: (page: Page, t: Texts) => Promise<void>;
       sections?: string[];
+      /** Level-3 headings among those of the dialog: groups of values. */
+      groups?: string[];
     }[] = [
       {
         name: 'add bean',
@@ -275,7 +277,8 @@ for (const language of ['en', 'de'] as const) {
             t('DETAIL'),
           );
         },
-        sections: ['BEAN_SORT_MORE_INFORMATION'],
+        // The name of the bean heads its groups.
+        groups: ['BEAN_DETAIL_GROUP_ROAST', 'BEAN_DETAIL_GROUP_PURCHASE'],
       },
       {
         name: 'add brew',
@@ -294,6 +297,7 @@ for (const language of ['en', 'de'] as const) {
             t('DETAIL'),
           );
         },
+        groups: ['BREW_DETAIL_GROUP_RECIPE'],
       },
       {
         // The sheets "Sort beans" and "Filter beans" are left to the bean
@@ -384,6 +388,17 @@ for (const language of ['en', 'de'] as const) {
           expect(
             outline.filter(({ level }) => level === 2).map(({ name }) => name),
           ).toEqual(dialog.sections.map((key) => t(key)));
+        }
+        if (dialog.groups) {
+          // The details draw their groups once the dialog has opened.
+          await expect(
+            visible(page.getByRole('heading', { level: 3 })).first(),
+          ).toBeVisible();
+          const outline = await headingOutline(page);
+          expect(outline.filter(({ level }) => level === 2)).toHaveLength(1);
+          expect(
+            outline.filter(({ level }) => level === 3).map(({ name }) => name),
+          ).toEqual(expect.arrayContaining(dialog.groups.map((key) => t(key))));
         }
       });
     }

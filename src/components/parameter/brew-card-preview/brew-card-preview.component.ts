@@ -7,8 +7,11 @@ import {
   signal,
 } from '@angular/core';
 
+import { BrewLineComponent } from '../../../app/brew/brew-card/brew-card-head';
 import {
   brewCardText,
+  brewCardValue,
+  brewCardView,
   brewCardWords,
   exampleField,
 } from '../../../app/brew/brew-card/brew-card-texts';
@@ -27,14 +30,23 @@ import {
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { CardLevel } from '../../../stores/core/card-level-rules';
+import {
+  amountValue,
+  figureText,
+  ratingText,
+  ratioText,
+  ValueText,
+} from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { CardRatingComponent } from '../../ui/card-marks/card-marks.component';
 import { CardPreviewComponent } from '../../ui/card-preview/card-preview.component';
+import { CardValuesComponent } from '../../ui/card-values/card-values.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
-import { exampleText } from '../brew-field-preview/brew-field-preview.component';
+import { exampleValue } from '../brew-field-preview/brew-field-preview.component';
 import {
   brewCardSetsOf,
   CustomParameters,
@@ -53,7 +65,7 @@ interface PreviewCard {
   readonly title: string;
   readonly subtitle: readonly string[];
   readonly picture: { readonly icon: string; readonly image?: string };
-  readonly texts: ReadonlyMap<BrewCardField, string>;
+  readonly texts: ReadonlyMap<BrewCardField, ValueText | undefined>;
   readonly sample: boolean;
 }
 
@@ -66,7 +78,14 @@ interface PreviewCard {
 @Component({
   selector: 'app-brew-card-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardPreviewComponent, ListRowComponent, ThumbComponent],
+  imports: [
+    BrewLineComponent,
+    CardRatingComponent,
+    CardPreviewComponent,
+    CardValuesComponent,
+    ListRowComponent,
+    ThumbComponent,
+  ],
   template: `
     <app-card-preview
       headId="brew-card-preview-title"
@@ -74,6 +93,11 @@ interface PreviewCard {
       [(level)]="level"
     >
       <app-list-row
+        objectCard
+        valuesRead
+        [line]="level() !== 'compact'"
+        [titleLines]="level() === 'detailed' ? 2 : 1"
+        [tileAtLargeText]="false"
         [class.bq-sample-card]="card().sample"
         [title]="card().title"
         [subtitle]="card().subtitle"
@@ -87,23 +111,17 @@ interface PreviewCard {
           [icon]="card().picture.icon"
           [image]="card().picture.image"
         />
-        <div bqValues class="bq-card-values">
-          @for (value of values().short; track value.field) {
-            <div class="bq-card-value">
-              <span class="bq-card-value-label">{{ value.label }}</span>
-              <span class="bq-card-value-text">{{ value.text }}</span>
-            </div>
-          }
-        </div>
-        @if (expanded() && values().more.length > 0) {
-          <div bqExtra class="bq-card-values" aria-hidden="true">
-            @for (value of values().more; track value.field) {
-              <div class="bq-card-value">
-                <span class="bq-card-value-label">{{ value.label }}</span>
-                <span class="bq-card-value-text">{{ value.text }}</span>
-              </div>
-            }
-          </div>
+        @if (view().rating; as rating) {
+          <app-card-rating bqMarks [rating]="rating" />
+        }
+        @if (view().line; as line) {
+          <app-brew-line bqLine [line]="line" />
+        }
+        @if (view().cells.length > 0) {
+          <app-card-values bqValues [values]="view().cells" />
+        }
+        @if (view().more.length > 0) {
+          <app-card-values bqExtra [values]="view().more" />
         }
       </app-list-row>
     </app-card-preview>
@@ -143,13 +161,7 @@ export class BrewCardPreviewComponent {
   });
 
   // Only the parts of the settings the words need, as the card reads them.
-  private readonly ratingScale = computed(() => this.settings().brew_rating);
-  private readonly ratingSteps = computed(
-    () => this.settings().brew_rating_steps,
-  );
-  private readonly words = computed(() =>
-    brewCardWords(this.language(), this.ratingScale(), this.ratingSteps()),
-  );
+  private readonly words = brewCardWords(this.settings, this.language, this.t);
 
   /** The method, or "Template". */
   private readonly name = computed(() => {
@@ -218,51 +230,54 @@ export class BrewCardPreviewComponent {
     ) as Record<BrewCardField, string>;
   });
 
-  /** The values the card shows closed and open in the chosen view. */
-  protected readonly values = computed(() => {
+  /** What the card shows closed and open in the chosen view. */
+  protected readonly view = computed(() => {
     const texts = this.card().texts;
     const labels = this.labels();
-    const fields = brewLevelFields(
-      this.sets(),
-      this.level(),
-      (field) => !!texts.get(field),
-      this.espresso(),
-    );
-    const shown = (list: readonly BrewCardField[]) =>
-      list.map((field) => ({
-        field,
-        label: labels[field],
-        text: texts.get(field) ?? '',
-      }));
-    return { short: shown(fields.short), more: shown(fields.more) };
+    const espresso = this.espresso();
+    return brewCardView({
+      level: this.level(),
+      fields: brewLevelFields(
+        this.sets(),
+        this.level(),
+        (field) => texts.get(field) !== undefined,
+        espresso,
+      ),
+      expanded: this.expanded(),
+      espresso,
+      value: (field) => brewCardValue(field, labels[field], texts.get(field)),
+      t: this.t,
+    });
   });
 
-  /** Said after the title, as the card of the list says it: when, with what, the values. */
+  /** Said after the title, as the card of the list says it: when, with what. */
   protected readonly said = computed(() => {
-    const name = spokenName([
-      ...this.card().subtitle,
-      ...[
-        ...this.values().short,
-        ...(this.expanded() ? this.values().more : []),
-      ].map((value) => `${value.label} ${value.text.replace('★ ', '')}`),
-    ]);
+    const name = spokenName(this.card().subtitle);
     return name ? `, ${name}` : '';
   });
 
-  private sample(field: BrewCardField): string {
+  private sample(field: BrewCardField): ValueText | undefined {
     const words = this.words();
     if (field === 'rating') {
-      return words.rating(SAMPLE_RATING);
+      return ratingText(
+        SAMPLE_RATING,
+        words.ratingMax,
+        words.ratingSteps,
+        words.language,
+        words.t,
+      );
     }
     if (field === 'ratio') {
       // The examples of ground coffee and water, 15 g and 250 g.
-      return `1 / ${words.number(250 / 15, 2, 2)}`;
+      return ratioText(15, 250, words.language, words.t);
     }
     const extra = SAMPLE_EXTRA[field];
-    if (extra !== undefined) {
-      return field === 'ey' ? `${words.number(extra)} %` : String(extra);
+    if (extra === undefined) {
+      const from = exampleField(field, this.espresso());
+      return from ? exampleValue(from, this.t) : undefined;
     }
-    const from = exampleField(field, this.espresso());
-    return from ? exampleText(from, this.t) : '';
+    return field === 'ey'
+      ? amountValue(extra, '%', words.language)
+      : figureText(String(extra));
   }
 }

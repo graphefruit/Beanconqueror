@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { LongPressDirective } from '../../../../directive/long-press.directive';
 import { ListRowComponent, SublineGroup } from '../list-row.component';
 
@@ -14,7 +15,6 @@ import { ListRowComponent, SublineGroup } from '../list-row.component';
     panelId="mill-1-actions"
     [expanded]="open()"
     [current]="current()"
-    [valuesHidden]="valuesHidden()"
     (toggled)="open.set(!open())"
     (held)="held = held + 1"
   >
@@ -35,7 +35,6 @@ class HostComponent {
     'Zahl',
   ]);
   public readonly values = signal(true);
-  public readonly valuesHidden = signal(true);
   public held = 0;
 }
 
@@ -57,6 +56,10 @@ describe('ListRowComponent', () => {
 
   // The spacing tokens of the app (bq-tokens.scss), which tests do not load.
   const TOKENS = {
+    '--bq-space-1': '4px',
+    '--bq-card-pad': '12px',
+    '--bq-touch-target': '44px',
+    '--bq-card-line': 'rgba(33, 25, 20, 0.16)',
     '--bq-space-2': '8px',
     '--bq-space-3': '12px',
     '--bq-space-4': '16px',
@@ -145,14 +148,6 @@ describe('ListRowComponent', () => {
     expect(element().textContent).not.toContain('Mehr zeigen');
   });
 
-  it('leaves the values in reach of a screen reader where the card hides its words itself', async () => {
-    fixture.componentInstance.valuesHidden.set(false);
-    await settle();
-    expect(
-      element().querySelector('.values').hasAttribute('aria-hidden'),
-    ).toBeFalse();
-  });
-
   it('puts the actions last, at the end of an open card, 16 below what it adds', async () => {
     const values = element().querySelector('.values');
     expect(head().contains(values)).toBeFalse();
@@ -166,7 +161,11 @@ describe('ListRowComponent', () => {
     const parts = [...element().querySelector('app-list-row').children].map(
       (part) => part.className.split(' ')[0],
     );
-    expect(parts).toEqual(['head', 'values', 'extra', 'panel']);
+    expect(parts).toEqual(['top', 'below', 'values', 'extra', 'panel']);
+    // Nothing below the head: it takes no place.
+    expect(getComputedStyle(element().querySelector('.below')).display).toBe(
+      'none',
+    );
     const extra = element().querySelector('.extra');
     expect(extra.querySelector('.extra-link').textContent).toBe('Alle Details');
     expect(extra.closest('[aria-hidden]')).toBeNull();
@@ -308,5 +307,424 @@ describe('ListRowComponent', () => {
     expect(getComputedStyle(gh, '::after').content).toBe('"\u00a0ppm"');
     // The last one names its unit itself.
     expect(kh.hasAttribute('data-unit')).toBeFalse();
+  });
+
+  it('keeps the title 600 and the arrow in the button, without marks or line', () => {
+    expect(getComputedStyle(head().querySelector('.title')).fontWeight).toBe(
+      '600',
+    );
+    expect(element().querySelector('.marks')).toBeNull();
+    expect(element().querySelector('.rule')).toBeNull();
+    expect(head().querySelector('.chevron')).not.toBeNull();
+  });
+
+  describe('as the card of a brew or bean', () => {
+    @Component({
+      imports: [ListRowComponent],
+      template: `<app-list-row
+        objectCard
+        [line]="line()"
+        title="Kiambu AA"
+        [subtitle]="['Heute 08:14', 'V60']"
+        panelId="brew-1-actions"
+        [expanded]="open()"
+        (toggled)="open.set(!open())"
+      >
+        <span bqLead class="lead-tile">Bild</span>
+        <span bqMarks class="stars">★ 4</span>
+        <!-- A card lets its own buttons among the marks take taps. -->
+        <button
+          bqMarks
+          type="button"
+          class="heart"
+          style="pointer-events: auto"
+        >
+          Favorit
+        </button>
+        <span bqValues>Werte</span>
+        <span bqExtra class="more">Mehr</span>
+      </app-list-row>`,
+    })
+    class CardHostComponent {
+      public readonly open = signal(false);
+      public readonly line = signal(true);
+    }
+
+    let card: ComponentFixture<CardHostComponent>;
+
+    function root(): HTMLElement {
+      return card.nativeElement as HTMLElement;
+    }
+
+    function box(selector: string): DOMRect {
+      return root().querySelector(selector).getBoundingClientRect();
+    }
+
+    beforeEach(async () => {
+      card = TestBed.createComponent(CardHostComponent);
+      card.detectChanges();
+      await card.whenStable();
+    });
+
+    it('sets rating and heart at the end of the head, the arrow below them, outside the button', () => {
+      const button = root().querySelector('button.head');
+      const marks = root().querySelector('.marks');
+      expect(marks.querySelector('.stars')).not.toBeNull();
+      expect(marks.querySelector('.heart')).not.toBeNull();
+      expect(marks.lastElementChild.classList).toContain('chevron');
+      expect(button.contains(marks)).toBeFalse();
+      expect(button.querySelector('.chevron')).toBeNull();
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      // The arrow lies below the marks, at the same end.
+      expect(box('.marks .chevron').top).toBeGreaterThanOrEqual(
+        box('.marks .heart').bottom - 0.5,
+      );
+      expect(box('.marks .chevron').right).toBeCloseTo(box('.marks').right, 0);
+      expect(box('.marks').right).toBeCloseTo(
+        box('app-list-row').right - 16,
+        0,
+      );
+    });
+
+    it('leaves a tap on the arrow, the rating or a trophy to the button of the card', () => {
+      for (const selector of ['.marks .chevron', '.marks .stars']) {
+        const mark = box(selector);
+        const hit = document.elementFromPoint(
+          mark.left + mark.width / 2,
+          mark.top + mark.height / 2,
+        );
+        expect(hit.closest('button')?.classList)
+          .withContext(selector)
+          .toContain('head');
+      }
+      const heart = box('.marks .heart');
+      expect(
+        document
+          .elementFromPoint(heart.left + 4, heart.top + heart.height / 2)
+          .closest('button').classList,
+      ).toContain('heart');
+    });
+
+    it('keeps the arrow 8 below the 44 of a heart tap that starts at the edge of the card', () => {
+      // 12 of padding and 32 of the tap below it, then 8.
+      expect(box('.marks .chevron').top - box('app-list-row').top).toBeCloseTo(
+        52,
+        0,
+      );
+    });
+
+    it('draws one neutral line of 1 px between head and values, from padding edge to padding edge', () => {
+      const rule = root().querySelector('.rule');
+      expect(rule.getAttribute('aria-hidden')).toBe('true');
+      const host = box('app-list-row');
+      expect(box('.rule').height).toBe(1);
+      expect(box('.rule').left).toBeCloseTo(host.left + 16, 0);
+      expect(box('.rule').right).toBeCloseTo(host.right - 16, 0);
+      expect(box('.rule').top).toBeGreaterThan(box('.top').bottom);
+      expect(box('.rule').bottom).toBeLessThan(box('.values').top);
+      expect(getComputedStyle(rule).backgroundColor).toBe(
+        'rgba(33, 25, 20, 0.16)',
+      );
+    });
+
+    it('draws a second line between the values and what an open card adds, 10 from each', async () => {
+      // The stack of the app (bq-tokens.scss): 8 between the blocks.
+      document.documentElement.style.setProperty('--bq-stack', '8px');
+      card.componentInstance.open.set(true);
+      card.detectChanges();
+      await card.whenStable();
+      const extra = root().querySelector('.extra');
+      const line = getComputedStyle(extra, '::before');
+      expect(line.height).toBe('1px');
+      expect(line.backgroundColor).toBe('rgba(33, 25, 20, 0.16)');
+      // 10 above the line, the line, 10 below it.
+      expect(box('.more').top - box('.values').bottom).toBeCloseTo(21, 0);
+      document.documentElement.style.removeProperty('--bq-stack');
+    });
+
+    it('sets the marks and the arrow in a row below the text at large text sizes', async () => {
+      root().querySelector<HTMLElement>('app-list-row').style.width = '180px';
+      card.detectChanges();
+      await card.whenStable();
+      const head = box('button.head');
+      const marks = box('.marks');
+      expect(head.width).toBeGreaterThan(140);
+      expect(marks.top).toBeGreaterThanOrEqual(head.bottom);
+      expect(box('.marks .chevron').top).toBeLessThan(marks.bottom);
+      expect(box('.marks .chevron').right).toBeCloseTo(marks.right, 0);
+      expect(box('.marks .heart').left).toBeLessThan(
+        box('.marks .chevron').left,
+      );
+    });
+
+    it('draws no line in the compact view', async () => {
+      card.componentInstance.line.set(false);
+      card.detectChanges();
+      await card.whenStable();
+      expect(root().querySelector('.rule')).toBeNull();
+    });
+
+    it('sets the title 17/700 and keeps 12 above the head', () => {
+      const title = root().querySelector('.title');
+      expect(getComputedStyle(title).fontWeight).toBe('700');
+      expect(getComputedStyle(title).fontSize).toBe('17px');
+      expect(box('.top').top - box('app-list-row').top).toBeCloseTo(12, 0);
+    });
+  });
+  describe('as the card of a brew with values to read', () => {
+    @Component({
+      imports: [ListRowComponent],
+      template: `<app-list-row
+        objectCard
+        valuesRead
+        [titleLines]="lines()"
+        [tileAtLargeText]="false"
+        [title]="title()"
+        [subtitle]="['08:14', 'V60']"
+        panelId="brew-2-actions"
+      >
+        <span bqLead class="lead-tile">Bild</span>
+        <span bqLine class="flow">18 g → 36 g Getränk</span>
+        <dl bqValues>
+          <dt>Mahlgrad</dt>
+          <dd>12</dd>
+        </dl>
+      </app-list-row>`,
+    })
+    class BrewHostComponent {
+      public readonly lines = signal<1 | 2>(1);
+      public readonly title = signal(
+        'Daterra Sweet Collection Natural Reserve Lot 7',
+      );
+    }
+
+    let card: ComponentFixture<BrewHostComponent>;
+
+    function root(): HTMLElement {
+      return card.nativeElement as HTMLElement;
+    }
+
+    function title(): HTMLElement {
+      return root().querySelector('.title');
+    }
+
+    async function width(px: number): Promise<void> {
+      root().querySelector<HTMLElement>('app-list-row').style.width = `${px}px`;
+      card.detectChanges();
+      await card.whenStable();
+    }
+
+    beforeEach(async () => {
+      // A line height of the app's token: "normal" depends on the fonts of
+      // the system and does not grow in proportion with the text.
+      document.documentElement.style.setProperty('--bq-leading-caption', '1.4');
+      // The default text size, also in the shared signal the row reads: a
+      // spec before this one may have left either behind.
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+      card = TestBed.createComponent(BrewHostComponent);
+      card.detectChanges();
+      await card.whenStable();
+      await width(358);
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--bq-leading-caption');
+    });
+
+    it('sets the dot between two parts of the line below the title in the middle of its space', () => {
+      // The part pulls its first line back by the dot (bare card); the dot
+      // itself must not move with it, or it sticks to the part before.
+      const part = root().querySelectorAll('.sub .part')[1];
+      expect(getComputedStyle(part).textIndent).not.toBe('0px');
+      expect(getComputedStyle(part, '::before').textIndent).toBe('0px');
+      expect(getComputedStyle(part, '::before').textAlign).toBe('center');
+    });
+
+    it('lets a screen reader read the values after the button, and the line below the title with it', () => {
+      expect(
+        root().querySelector('.values').getAttribute('aria-hidden'),
+      ).toBeNull();
+      expect(
+        root().querySelector('button.head').querySelector('.flow'),
+      ).not.toBeNull();
+    });
+
+    it('keeps the title to one line, cut with "…", or to two, never inside a word', async () => {
+      const line = title().getBoundingClientRect().height;
+      expect(getComputedStyle(title()).textOverflow).toBe('ellipsis');
+      expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+      card.componentInstance.lines.set(2);
+      card.detectChanges();
+      await card.whenStable();
+      expect(title().getBoundingClientRect().height).toBeCloseTo(2 * line, 0);
+      expect(getComputedStyle(title()).hyphens).toBe('manual');
+      expect(getComputedStyle(title()).overflowWrap).toBe('normal');
+    });
+
+    it('drops the picture at 200 % text, whatever the width, and gives the title two lines', async () => {
+      const line = title().getBoundingClientRect().height;
+      const lead = () =>
+        getComputedStyle(root().querySelector('.lead')).display;
+      // Narrow at normal text: still the picture and one line.
+      await width(160);
+      expect(lead()).not.toBe('none');
+      expect(title().getBoundingClientRect().height).toBeCloseTo(line, 0);
+      try {
+        document.documentElement.style.fontSize = '200%';
+        refreshTextScale(document);
+        await width(358);
+        expect(lead()).toBe('none');
+        expect(root().querySelector('app-list-row').classList).toContain(
+          'large-text',
+        );
+        // Two lines of twice the size.
+        const twice = parseFloat(getComputedStyle(title()).lineHeight);
+        expect(twice).toBeCloseTo(2 * line, 0);
+        expect(title().getBoundingClientRect().height).toBeCloseTo(
+          2 * twice,
+          0,
+        );
+      } finally {
+        document.documentElement.style.fontSize = '';
+        refreshTextScale(document);
+      }
+    });
+  });
+
+  describe('with a line below the title that fits itself', () => {
+    @Component({
+      imports: [ListRowComponent],
+      template: `<app-list-row
+        objectCard
+        fitSubline
+        title="Kolumbien Decaf"
+        [subtitle]="subtitle()"
+        said=", Rest 213 von 250 Gramm"
+        panelId="bean-1-actions"
+      >
+        <span bqBelow class="rest">213 g von 250 g</span>
+      </app-list-row>`,
+    })
+    class BeanHostComponent {
+      public readonly subtitle = signal<readonly SublineGroup[]>([
+        {
+          pieces: ['Entkoffeiniert'],
+          unit: '',
+          short: 'Entkoff.',
+        },
+        { pieces: ['Rösterei Nord am Hafen Altona'], unit: '', yields: true },
+        { pieces: ['Full City Roast'], unit: '' },
+      ]);
+    }
+
+    let card: ComponentFixture<BeanHostComponent>;
+
+    function root(): HTMLElement {
+      return card.nativeElement as HTMLElement;
+    }
+
+    function sub(): HTMLElement {
+      return root().querySelector('.sub');
+    }
+
+    /** Seen: neither left out nor hidden out of the flow for measuring. */
+    function seen(element: Element): boolean {
+      const style = getComputedStyle(element);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    }
+
+    function shown(): string[] {
+      return [...sub().querySelectorAll<HTMLElement>('.part')]
+        .filter(seen)
+        .map((part) =>
+          [...part.childNodes]
+            .filter((node) =>
+              node instanceof HTMLElement
+                ? seen(node)
+                : node.nodeType === Node.TEXT_NODE,
+            )
+            .map((node) => node.textContent)
+            .join(''),
+        );
+    }
+
+    async function width(px: number): Promise<void> {
+      root().querySelector<HTMLElement>('app-list-row').style.width = `${px}px`;
+      window.dispatchEvent(new Event('resize'));
+      card.detectChanges();
+      await card.whenStable();
+      card.detectChanges();
+      await card.whenStable();
+    }
+
+    beforeEach(async () => {
+      document.documentElement.style.setProperty('--bq-leading-caption', '1.4');
+      document.documentElement.style.setProperty('--bq-type-caption', '14px');
+      card = TestBed.createComponent(BeanHostComponent);
+      card.detectChanges();
+      await card.whenStable();
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--bq-leading-caption');
+      document.documentElement.style.removeProperty('--bq-type-caption');
+    });
+
+    it('keeps every part whole where they fit in two lines', async () => {
+      await width(600);
+      expect(shown()).toEqual([
+        'Entkoffeiniert',
+        'Rösterei Nord am Hafen Altona',
+        'Full City Roast',
+      ]);
+      expect(sub().classList).not.toContain('short');
+    });
+
+    it('shortens a fact first, then leaves out what yields, never more than two lines', async () => {
+      await width(290);
+      expect(sub().classList).toContain('short');
+      expect(sub().classList).not.toContain('yield');
+      expect(shown()).toEqual([
+        'Entkoff.',
+        'Rösterei Nord am Hafen Altona',
+        'Full City Roast',
+      ]);
+
+      await width(250);
+      expect(sub().classList).toContain('yield');
+      expect(shown()).toEqual(['Entkoff.', 'Full City Roast']);
+      expect(sub().getBoundingClientRect().height).toBeLessThanOrEqual(
+        2 * 14 * 1.4 + 0.5,
+      );
+    });
+
+    it('measures again when a hidden page shows, as after a change of the settings in another tab', async () => {
+      const row = root().querySelector<HTMLElement>('app-list-row');
+      row.style.width = '250px';
+      // An Ionic page in the background is not displayed: nothing to measure.
+      root().style.display = 'none';
+      card.detectChanges();
+      await card.whenStable();
+      expect(sub().classList).not.toContain('yield');
+
+      root().style.display = '';
+      // The line gets its width back: a resize, not a render of the card.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      card.detectChanges();
+      await card.whenStable();
+      expect(sub().classList).toContain('yield');
+      expect(shown()).toEqual(['Entkoff.', 'Full City Roast']);
+    });
+
+    it('puts what lies below the head over the width of the card, read with the button', () => {
+      const below = root().querySelector('.below');
+      expect(below.getAttribute('aria-hidden')).toBe('true');
+      expect(below.textContent).toContain('213 g von 250 g');
+      expect(root().querySelector('.top').nextElementSibling).toBe(below);
+      expect(root().querySelector('button.head .title').textContent).toContain(
+        'Rest 213 von 250 Gramm',
+      );
+    });
   });
 });

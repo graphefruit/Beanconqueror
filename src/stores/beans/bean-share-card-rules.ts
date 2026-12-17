@@ -1,13 +1,13 @@
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../enums/beans/beanFreezingStorage';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import type { IBean } from '../../interfaces/bean/iBean';
+import type { AppText } from '../../interfaces/i18n/appText';
 import type { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import {
   describeShareCardRating,
   SHARE_CARD_MAX_STARS,
   shareCardRating,
   type ShareCardRating,
-  type Translate,
 } from '../brews/brew-share-card-rules';
 import { pluralKey } from '../core/plural-key';
 import type { DeepReadonly } from '../core/read-only';
@@ -33,7 +33,7 @@ export interface BeanShareSource {
   readonly language: string;
   readonly formatDate: (date: string) => string;
   readonly formatNumber: (value: number) => string;
-  readonly t: Translate;
+  readonly t: AppText;
 }
 
 export type BeanShareMark =
@@ -262,7 +262,7 @@ export function beanSharePhotoSrc(path: string, base64: string): string {
 export function describeBeanShareCard(
   card: BeanShareCard,
   shown: { readonly note: boolean; readonly photo: boolean },
-  t: Translate,
+  t: AppText,
 ): string {
   const name = card.roastingType
     ? `${card.name} (${card.roastingType})`

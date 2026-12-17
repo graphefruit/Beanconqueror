@@ -3,6 +3,7 @@ import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IGrindScale } from '../../interfaces/mill/iMill';
+import { LocalDay, localDay, storedSeconds } from '../core/local-day';
 import { DeepReadonly } from '../core/read-only';
 import { field, textField } from '../core/stored-entry-fields';
 import { grindFits } from '../mills/mill-rules';
@@ -27,6 +28,10 @@ export interface BrewListRow {
   readonly uuid: string;
   readonly raw: StoredBrew;
   readonly at: unknown;
+  /** When it was made, in seconds; undefined for a stored time that is none. */
+  readonly time?: number;
+  /** Its day and month on this device, read once with the brew. */
+  readonly local?: LocalDay;
   readonly bean: unknown;
   /**
    * The beans of a brew of several, in their order; undefined for a single
@@ -192,11 +197,14 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
     const before = seen.get(uuid) ?? 0;
     seen.set(uuid, before + 1);
     const tools = value('method_of_preparation_tools');
+    const time = storedSeconds(config?.unix_timestamp);
     rows.push({
       key: before === 0 ? uuid : `${uuid}#${before}`,
       uuid,
       raw: brew,
       at: config?.unix_timestamp,
+      time,
+      local: time === undefined ? undefined : localDay(time),
       bean: value('bean'),
       beans: hasBeanParts(brew) ? beanUuidsOfBrew(brew) : undefined,
       mill: value('mill'),
@@ -368,7 +376,7 @@ function sortKey(
       byUuid.get(row[key] as string)?.sortName ?? '';
   switch (sortAfter) {
     case BREW_SORT_AFTER.BREW_DATE:
-      return (row) => row.at;
+      return (row) => row.time;
     case BREW_SORT_AFTER.RATING:
       return (row) => row.rating;
     case BREW_SORT_AFTER.GRINDER:
@@ -385,7 +393,8 @@ function sortKey(
 /**
  * The rows that pass the filter, in the chosen order. The sort is stable;
  * descending reverses the ascending order, so brews of the same value come
- * last stored first. Without a known order no brew is listed.
+ * last stored first. By date, brews without a time come last. Without a
+ * known order no brew is listed.
  */
 export function filterAndSort(
   rows: readonly BrewListRow[],
@@ -397,12 +406,20 @@ export function filterAndSort(
   if (sort.sort_order === BREW_SORT_ORDER.UNKOWN || key === undefined) {
     return [];
   }
-  const sorted = rows
-    .filter((row) => matchesFilter(row, filter))
-    .sort((a, b) => compareValues(key(a), key(b)));
-  return sort.sort_order === BREW_SORT_ORDER.DESCENDING
-    ? sorted.reverse()
-    : sorted;
+  const shown = rows.filter((row) => matchesFilter(row, filter));
+  // A brew without a time has no place among the days: it comes last in
+  // either order, as stored.
+  const timeless =
+    sort.sort_after === BREW_SORT_AFTER.BREW_DATE
+      ? shown.filter((row) => row.time === undefined)
+      : [];
+  const sorted = (
+    timeless.length > 0 ? shown.filter((row) => row.time !== undefined) : shown
+  ).sort((a, b) => compareValues(key(a), key(b)));
+  if (sort.sort_order === BREW_SORT_ORDER.DESCENDING) {
+    sorted.reverse();
+  }
+  return timeless.length > 0 ? [...sorted, ...timeless] : sorted;
 }
 
 /**

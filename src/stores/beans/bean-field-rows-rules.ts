@@ -198,9 +198,14 @@ const CARD_LABELS = new Map<BeanFieldKey, string>([
   ['roastingDate', 'BEAN_SORT_BEAN_AGE'],
 ]);
 
+/** The label of the field `key` in the bean form and the details. */
+export function beanFieldLabel(key: BeanFieldKey): string {
+  return LABELS.get(key) ?? key;
+}
+
 /** The label of the value `key` on the bean card. */
 export function beanCardLabel(key: BeanCardKey): string {
-  return CARD_LABELS.get(key) ?? LABELS.get(key) ?? key;
+  return CARD_LABELS.get(key) ?? beanFieldLabel(key);
 }
 
 /** The fields of the form: those on, those off, how many are on. */
@@ -285,7 +290,8 @@ export function beanCardSource(
     placed: BEAN_CARD_PLACED,
     standard: (key) => visible[key] === true,
     view: settings.bean_card_view,
-    compactDefault: 'roastingDate',
+    // Name, age and the rest of the bag are enough to choose a bean.
+    compactDefault: ['weight', 'roastingDate'],
     detailedDefault: (key) => form !== undefined && beanFieldInForm(form, key),
     inForm: () => true,
   };

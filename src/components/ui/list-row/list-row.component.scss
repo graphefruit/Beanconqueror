@@ -32,12 +32,19 @@
   box-shadow: var(--bq-shadow-card-open);
 }
 
+// The head: the button, and on a brew or bean card the marks beside it.
+.top {
+  display: flex;
+  align-items: flex-start;
+}
+
 // Picture and arrow on the middle of the text (V5 T10).
 .head {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--bq-space-3);
-  width: 100%;
+  min-width: 0;
   min-height: calc(var(--bq-space-12) + var(--bq-space-2));
   padding: 0;
   border: 0;
@@ -174,11 +181,71 @@
   display: inline-block;
   max-width: 100%;
 
+  // Not pulled back with the first line of a part that wraps (bare card),
+  // so it stays in the middle between the two parts.
   &::before {
     content: '·';
     display: inline-block;
     width: 1em;
+    text-indent: 0;
     text-align: center;
+  }
+}
+
+// A line that fits itself (a bean): two lines at most, each part on one
+// line, cut with "…" only when it alone is wider than the line. Where that
+// is too little, a part takes its short form, then a part that yields is
+// left out (`sublineFit`). What is left out stays measurable, hidden and
+// out of the flow, so each form is worked out from one reading.
+.shorter {
+  display: none;
+}
+
+:host(.fit-sub) {
+  .sub {
+    position: relative;
+    max-height: calc(2 * var(--bq-type-caption) * var(--bq-leading-caption));
+  }
+
+  .part {
+    position: relative;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: top;
+  }
+
+  .shorter,
+  .sub.short .long,
+  .sub.yield .yields {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: inline;
+    visibility: hidden;
+  }
+
+  .sub.short .shorter {
+    position: static;
+    visibility: visible;
+  }
+}
+
+// On a brew card a part wider than its line (a long name of a method)
+// wraps inside, its next lines at the start of the line, not under the
+// cut-off dot.
+:host(.bare) .part {
+  padding-inline-start: 1em;
+  text-indent: -1em;
+}
+
+// The rest of a bag below the head: 6 below it, as the line of the head
+// has 2 of its own below the text.
+.below {
+  margin-block-start: calc(var(--bq-space-1) / -2);
+
+  &:empty {
+    display: none;
   }
 }
 
@@ -206,79 +273,93 @@
 // Large text (from about 150 % at 320 pt, as the actions below): the
 // picture beside the first line, the text runs below it over the full
 // width, one part of the line below the title per line; the arrow stays on
-// the first line, which keeps room for it.
+// the first line, which keeps room for it. `$card` narrows the rules to the
+// cards of one kind (see the end of the file).
+@mixin large-text($card) {
+  :host(#{$card}) {
+    .head {
+      display: flow-root;
+      width: auto;
+    }
+
+    .lead {
+      float: inline-start;
+      margin-block-start: calc(
+        (
+            var(--title-size) *
+              var(--bq-leading-caption) - var(--bq-space-8) - var(--bq-space-2)
+          ) /
+          2
+      );
+      margin-inline-end: var(--bq-space-3);
+    }
+
+    .text,
+    .line,
+    .side {
+      display: block;
+    }
+
+    .sub {
+      max-height: none;
+      margin-block-start: var(--bq-text-gap);
+      overflow: visible;
+    }
+
+    .parts {
+      margin-inline-start: 0;
+    }
+
+    .part {
+      display: block;
+      overflow: visible;
+      padding-inline-start: 0;
+      text-indent: 0;
+      white-space: normal;
+
+      &::before {
+        content: none;
+      }
+    }
+
+    // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm".
+    .piece {
+      display: block;
+    }
+
+    .piece[data-unit]::after {
+      content: '\00a0' attr(data-unit);
+    }
+
+    .dot {
+      display: none;
+    }
+  }
+}
+
 @container (max-width: 12.5em) {
+  @include large-text(':not(.bare)');
+
   // 12 at the sides instead of 16 (--bq-card-pad), so a long name keeps a
-  // word more per line; the card itself is the container and keeps its
-  // padding, so its content reaches 4 into it.
-  .head,
-  .panel,
-  .extra,
-  .values {
-    margin-inline: calc(var(--bq-card-pad) - var(--bq-space-4));
+  // word more per line beside the picture; the card itself is the container
+  // and keeps its padding, so its content reaches 4 into it.
+  :host(:not(.bare)) {
+    .head,
+    .panel,
+    .extra,
+    .values {
+      margin-inline: calc(var(--bq-card-pad) - var(--bq-space-4));
+    }
   }
 
-  .head {
-    display: flow-root;
-    width: auto;
-  }
-
-  .lead {
-    float: inline-start;
-    margin-block-start: calc(
-      (
-          var(--title-size) *
-            var(--bq-leading-caption) - var(--bq-space-8) - var(--bq-space-2)
-        ) /
-        2
-    );
-    margin-inline-end: var(--bq-space-3);
-  }
-
-  .text,
-  .line,
-  .side {
-    display: block;
-  }
-
-  .title::before {
+  :host(:not(.object)) .title::before {
     content: '';
     float: inline-end;
     width: calc(var(--chevron-size) + var(--bq-space-1));
     height: 1px;
   }
 
-  .sub {
-    margin-block-start: var(--bq-text-gap);
-    overflow: visible;
-  }
-
-  .parts {
-    margin-inline-start: 0;
-  }
-
-  .part {
-    display: block;
-
-    &::before {
-      content: none;
-    }
-  }
-
-  // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm" (V5 3.2).
-  .piece {
-    display: block;
-  }
-
-  .piece[data-unit]::after {
-    content: '\00a0' attr(data-unit);
-  }
-
-  .dot {
-    display: none;
-  }
-
-  .chevron {
+  :host(:not(.object)) .chevron {
     position: absolute;
     top: calc(
       var(--bq-space-2) +
@@ -288,4 +369,179 @@
     inset-inline-end: var(--bq-card-pad);
     padding-inline: 0;
   }
+}
+
+// ── The card of a brew or bean ────────────────────────────────────────────
+// 12 above and below, 16 at the sides, 10 to the next card; the title 17/700
+// and the line below it in one block of 44 beside the tile, which is 2 lower
+// than the title. In dark mode an edge, as the surface alone is too close to
+// the page.
+:host(.object) {
+  margin-block-end: calc(var(--bq-card-gap) + var(--bq-space-1) / 2);
+  padding: var(--bq-card-pad) var(--bq-space-4);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-list-card-edge);
+}
+
+:host(.object.open) {
+  padding-block-end: var(--bq-space-4);
+  box-shadow:
+    var(--bq-shadow-card-open),
+    inset 0 0 0 1px var(--bq-list-card-edge);
+}
+
+:host(.object) .head {
+  align-items: flex-start;
+  min-height: var(--bq-touch-target);
+}
+
+:host(.object) .lead {
+  margin-block-start: calc(var(--bq-space-1) / 2);
+}
+
+:host(.object) .text {
+  gap: 0;
+}
+
+:host(.object) .title {
+  font-weight: 700;
+}
+
+// Rating and heart in a line of 28, the arrow of 20 below at the same end.
+// Above the button of the card, but only a button among the marks takes a
+// tap (it sets pointer-events: auto itself); a tap on the rating, a trophy
+// or the arrow falls through to the card. The tap of 44 of a heart reaches
+// from the edge of the card 32 down; the arrow keeps 8 below that.
+.marks {
+  --marks-line: calc(var(--bq-space-6) + var(--bq-space-1));
+
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+
+  .chevron {
+    --chevron-size: min(1.25rem, var(--bq-space-8));
+
+    align-self: flex-end;
+    margin-block-start: calc(
+      var(--bq-touch-target) - var(--bq-card-pad) - var(--marks-line) +
+        var(--bq-space-2)
+    );
+    padding-inline: 0;
+  }
+}
+
+.marks-line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) / 2);
+  min-height: var(--marks-line);
+}
+
+// The one line between head and values, from padding edge to padding edge,
+// 10 from each.
+.rule {
+  height: 1px;
+  margin-block: calc(var(--bq-space-1) / 2);
+  background: var(--bq-card-line);
+}
+
+// A second one between the values and what an open card adds, also 10 from
+// each: the 16 above the added part less 6, the gap below it and 2.
+:host(.object) .extra::before {
+  content: '';
+  height: 1px;
+  margin-block: calc(var(--bq-space-1) / 2 - var(--bq-space-2))
+    calc(var(--bq-space-1) / 2);
+  background: var(--bq-card-line);
+}
+
+// Large text, as above: the marks and the arrow move below the text, the
+// arrow to the end.
+@mixin large-marks($card) {
+  :host(.object#{$card}) {
+    .top {
+      flex-wrap: wrap;
+    }
+
+    .head {
+      flex-basis: 100%;
+    }
+
+    // The heart keeps its tap of 44 inside the row.
+    .marks-line {
+      min-height: var(--bq-touch-target);
+    }
+
+    .marks {
+      flex-basis: 100%;
+      flex-direction: row;
+      align-items: center;
+      gap: var(--bq-space-3);
+      margin-block-start: var(--bq-space-1);
+    }
+
+    .marks .chevron {
+      align-self: center;
+      margin-block-start: 0;
+      margin-inline-start: auto;
+    }
+  }
+}
+
+@container (max-width: 12.5em) {
+  @include large-marks(':not(.bare)');
+}
+
+// A title kept to one or two lines ends in "…" and breaks only between
+// words; the full name is read from the text.
+:host(.one-line) .title,
+:host(.two-lines) .title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  hyphens: manual;
+
+  .first,
+  .word {
+    display: inline;
+    hyphens: manual;
+  }
+}
+
+:host(.one-line) .title {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:host(.two-lines) .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+// A card without its picture at large text (a brew) changes its form at
+// 200 % text, as its values do (`valuesAsList`), whatever its width: the text
+// takes the width, all of it at the padding edge, and a title of one line
+// gets two.
+@include large-text('.bare.large-text');
+@include large-marks('.bare.large-text');
+
+:host(.bare.large-text) .lead {
+  display: none;
+}
+
+:host(.bare.large-text.one-line) .title {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }

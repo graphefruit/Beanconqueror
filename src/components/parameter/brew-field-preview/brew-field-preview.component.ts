@@ -19,11 +19,8 @@ import {
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import {
-  appLanguage,
-  AppText,
-  appText,
-} from '../../../services/i18n/app-language';
+import { AppText } from '../../../interfaces/i18n/appText';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
   BrewOrderField,
   isBrewOrderField,
@@ -32,6 +29,11 @@ import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rul
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
+import {
+  asShown,
+  figureText,
+  ValueText,
+} from '../../../stores/core/value-text';
 import { CustomParameters } from '../custom-parameter-editor';
 
 /**
@@ -231,6 +233,18 @@ export class BrewFieldPreviewComponent {
   private example(key: BrewOrderField): string {
     return exampleText(key, this.t);
   }
+}
+
+/** The example value of a field as a value of a card: a number with its unit as such. */
+export function exampleValue(
+  key: BrewOrderField,
+  t: AppText,
+): ValueText | undefined {
+  const example: string | Example | undefined =
+    EXAMPLES[key as keyof typeof EXAMPLES];
+  return typeof example === 'object' && 'unit' in example
+    ? figureText(String(example.value), t(example.unit))
+    : asShown(exampleText(key, t));
 }
 
 /** The example value of a field, as the previews show it; '' for none. */

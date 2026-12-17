@@ -14,6 +14,7 @@ import {
   showCuppingRadar,
   startForCupping,
 } from '../support/cupping';
+import { detailValue } from '../support/details';
 
 /** The screens of the tasting dialog and its aroma picker, for `pnpm e2e:screens`. */
 
@@ -81,9 +82,7 @@ test('tasting dialog of a bean', async ({ page }) => {
 test('details of a tasted brew', async ({ page }) => {
   await startForCupping(page, { brew: CUPPED });
   await brewAction(page, 'Details');
-  await expect(
-    page.locator('brew-detail').getByRole('heading', { name: 'Tasting' }),
-  ).toBeAttached();
+  await expect(detailValue(page, 'Tasting')).toBeAttached();
   await page.clock.runFor(2_000);
   await page.locator('brew-detail ion-content').evaluate(async (content) => {
     await (

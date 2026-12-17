@@ -14,6 +14,8 @@ import {
   changedPart,
 } from '../core/card-level-rules';
 import { DeepReadonly } from '../core/read-only';
+import { timeText } from '../core/value-text';
+import { lastUsedText } from '../mills/mill-card-rules';
 import { BrewOrderField } from './brew-field-order-rules';
 import {
   brewFieldInForm,
@@ -216,6 +218,33 @@ export interface BrewCardSets {
   readonly card_view?: DeepReadonly<ICardView>;
 }
 
+/** The quantity of a brew and the other one, swapped for an espresso. */
+const QUANTITY_SWAP: Readonly<Partial<Record<string, CardParam>>> = {
+  brew_quantity: 'brew_beverage_quantity',
+  brew_beverage_quantity: 'brew_quantity',
+};
+
+/**
+ * The stored compact view names the quantity of the brew as
+ * `brew_quantity`, whatever kind of method wrote it: the template serves
+ * filter and espresso alike. An espresso reads and writes it as its
+ * beverage.
+ */
+function compactOfEspresso(
+  view: DeepReadonly<ICardView> | undefined,
+): DeepReadonly<ICardView> | undefined {
+  const compact: unknown = view?.compact;
+  return Array.isArray(compact)
+    ? {
+        ...view,
+        // Keys are text; anything else is no key of the card.
+        compact: compact
+          .filter((key): key is string => typeof key === 'string')
+          .map((key) => QUANTITY_SWAP[key] ?? key),
+      }
+    : view;
+}
+
 /**
  * What the views of a brew card are worked out from: the card switches are
  * standard, `card_view` the rest. A value whose field is out of the form
@@ -230,8 +259,12 @@ export function brewCardSource(
     placed: [],
     standard: (param) =>
       switchedOn(sets.visible_list_view_parameters ?? {}, param),
-    view: sets.card_view,
-    compactDefault: 'rating',
+    view: espresso ? compactOfEspresso(sets.card_view) : sets.card_view,
+    // Compact as delivered is the recipe in one line: dose → quantity.
+    compactDefault: [
+      'grind_weight',
+      paramOf('quantity', espresso) ?? 'brew_quantity',
+    ],
     // The form decides what detailed shows; out of it nothing is shown.
     detailedDefault: () => true,
     inForm: (param) => {
@@ -287,9 +320,19 @@ function levelFields(
 ): { short: BrewCardField[]; more: BrewCardField[] } {
   const shows = (field: BrewCardField) =>
     inForm(field, sets, espresso) && has(field);
-  const keys = cardLevelKeys(source, level, (param) => {
-    const field = fieldOf(param, espresso);
-    return field !== undefined && shows(field);
+  // Compact and standard keep a fixed place for a value the brew lacks, so
+  // every card of the list is alike; detailed and an open card leave it out.
+  const holds = level !== 'detailed';
+  const held = (field: BrewCardField) => holds && inForm(field, sets, espresso);
+  const byParam =
+    (test: (field: BrewCardField) => boolean) => (param: CardParam) => {
+      const field = fieldOf(param, espresso);
+      return field !== undefined && test(field);
+    };
+  const keys = cardLevelKeys(source, level, byParam(shows), {
+    held: byParam(held),
+    // The rating of an open card stands in its head, not among its values.
+    free: (param) => param === 'rating',
   });
   const groups = [keys.short, keys.more].map((group) =>
     fieldsOf(group, espresso),
@@ -309,7 +352,7 @@ function levelFields(
           ? index === 1 && from.every((one) => shown.includes(one))
           : from.every((one) => shown.includes(one)) &&
             from.some((one) => group.includes(one));
-      return placed && shows(field);
+      return placed && (shows(field) || (index === 0 && held(field)));
     }),
   );
   return { short, more };
@@ -380,13 +423,22 @@ export interface BrewCardPatch {
   card_view?: ICardView<CardParam>;
 }
 
-/** `change` as the fields of the method or the template it changes. */
+/**
+ * `change` as the fields of the method or the template it changes; of an
+ * espresso its compact view names the quantity as stored (see
+ * `compactOfEspresso`).
+ */
 export function brewCardPatch(
   change: CardLevelChange<CardParam>,
+  espresso = false,
 ): BrewCardPatch {
+  const view =
+    espresso && change.view.compact
+      ? (compactOfEspresso(change.view) as ICardView<CardParam>)
+      : change.view;
   return {
     ...changedPart('visible_list_view_parameters', change.standard),
-    ...changedPart('card_view', change.view),
+    ...changedPart('card_view', view),
   };
 }
 
@@ -407,7 +459,7 @@ export const BREW_CARD_LABELS: Readonly<Record<BrewCardField, string>> = {
   brew_time: 'BREW_DATA_TIME',
   grind_size: 'BREW_DATA_GRIND_SIZE',
   brew_temperature: 'BREW_DATA_BREW_TEMPERATURE',
-  tds: 'BREW_DATA_TDS',
+  tds: 'BREW_CARD_TDS',
   ey: 'BREW_CARD_EXTRACTION_YIELD',
   mill: 'BREW_DATA_MILL',
   coffee_first_drip_time: 'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
@@ -421,7 +473,7 @@ export const BREW_CARD_LABELS: Readonly<Record<BrewCardField, string>> = {
   coffee_type: 'BREW_DATA_COFFEE_TYPE',
   coffee_concentration: 'BREW_DATA_COFFEE_CONCENTRATION',
   method_of_preparation_tool: 'BREW_DATA_PREPARATION_METHOD_TOOL',
-  bean_age_by_brew_date: 'BREW_INFORMATION_BEAN_AGE',
+  bean_age_by_brew_date: 'BREW_CARD_BEAN_AGE',
   brew_temperature_time: 'BREW_DATA_TEMPERATURE_TIME',
 };
 
@@ -486,24 +538,18 @@ export function brewCardParamLabel(
 
 /**
  * When a brew was made, for the line under its name: "Today", "Yesterday"
- * or the date in the format of the settings, and the time.
+ * or the date in the format of the settings, and the time as the app
+ * language writes it.
  */
 export function brewWhen(
   at: number,
   dateFormat: string,
-  words: { readonly today: string; readonly yesterday: string },
+  t: (key: string) => string,
+  language: string,
   now: moment.Moment,
 ): { date: string; time: string } {
-  const made = moment.unix(at);
-  const days = now
-    .clone()
-    .startOf('day')
-    .diff(made.clone().startOf('day'), 'days');
-  const date =
-    days === 0
-      ? words.today
-      : days === 1
-        ? words.yesterday
-        : made.format(dateFormat);
-  return { date, time: made.format('HH:mm') };
+  return {
+    date: lastUsedText(at, dateFormat, t, now) ?? '',
+    time: timeText(at, language),
+  };
 }

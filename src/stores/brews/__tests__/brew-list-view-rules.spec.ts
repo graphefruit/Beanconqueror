@@ -1,14 +1,16 @@
 import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
-import { BrewListRow } from '../brew-list-rules';
+import { BrewListRow, filterAndSort, toListRows } from '../brew-list-rules';
 import {
   brewFilterCount,
   brewListRows,
   brewListView,
+  BrewRow,
   defaultBrewFilter,
   fromBrewFilterState,
   toBrewFilterState,
+  withDayHeads,
   withSuggestion,
 } from '../brew-list-view-rules';
 
@@ -24,7 +26,107 @@ function filter(values: Partial<IBrewPageFilter> = {}): IBrewPageFilter {
   return { ...defaultBrewFilter(5), ...values };
 }
 
+/** A stored brew made at noon of `date` ("2026-12-14"), or with `stamp` as stored. */
+function brewAt(
+  key: string,
+  date: string | undefined,
+  stamp?: unknown,
+): BrewListRow {
+  const stored = {
+    config: {
+      uuid: key,
+      unix_timestamp:
+        date === undefined
+          ? stamp
+          : new Date(`${date}T12:00:00`).getTime() / 1000,
+    },
+  };
+  return { ...toListRows([stored])[0], key };
+}
+
 describe('brew-list-view-rules', () => {
+  describe('withDayHeads', () => {
+    /** Each row; the first card of a day with its heads in brackets. */
+    const shown = (rows: readonly BrewRow[]) =>
+      rows.map((one) => {
+        if (one.kind !== 'card') {
+          return one.key;
+        }
+        const heads = one.heads;
+        const month = heads?.month
+          ? `month${heads.month.first ? ' first' : ''}, `
+          : '';
+        return `${heads ? `[${month}day ${heads.count}] ` : ''}${one.key}${
+          one.timeOnly ? ' time' : ''
+        }`;
+      });
+
+    it('heads each day with its count and each change of month in the first card of the day, the first month only read out', () => {
+      const rows = [
+        brewAt('b1', '2026-12-14'),
+        brewAt('b2', '2026-12-14'),
+        brewAt('b3', '2026-12-13'),
+        brewAt('b4', '2026-11-30'),
+      ];
+      const headed = withDayHeads(rows);
+      expect(shown(headed)).toEqual([
+        '[month first, day 2] b1 time',
+        'b2 time',
+        '[day 1] b3 time',
+        '[month, day 1] b4 time',
+      ]);
+      expect(headed[0].heads?.at).toBe(rows[0].time);
+      // The list keeps one row per brew.
+      expect(headed.length).toBe(rows.length);
+    });
+
+    for (const order of [
+      BREW_SORT_ORDER.DESCENDING,
+      BREW_SORT_ORDER.ASCENDING,
+    ]) {
+      it(`gives every row its own key and each day one head with brews without a time, ${order}`, () => {
+        const sorted = filterAndSort(
+          [
+            brewAt('a1', '2026-12-14'),
+            brewAt('none', undefined, undefined),
+            brewAt('b', '2026-12-13'),
+            brewAt('text', undefined, 'gestern'),
+            brewAt('a2', '2026-12-14'),
+          ],
+          filter(),
+          { sort_after: BREW_SORT_AFTER.BREW_DATE, sort_order: order },
+          { beans: new Map(), mills: new Map(), preparations: new Map() },
+        );
+        const rows = withDayHeads(sorted);
+        const keys = rows.map((one) => one.key);
+        expect(new Set(keys).size).toBe(keys.length);
+        // Without a time: last, without a head, with their date.
+        expect(shown(rows).slice(-2)).toEqual(['none', 'text']);
+        expect(rows.filter((one) => one.heads).length).toBe(2);
+        expect(rows.find((one) => one.heads?.count === 2)).toBeDefined();
+      });
+    }
+
+    it('heads only the current brews, not the archived hits of a search', () => {
+      const view = brewListView(
+        {
+          open: [brewAt('b1', '2026-12-14')],
+          archive: [brewAt('a1', '2026-12-14')],
+        },
+        counts,
+        'ki',
+        'active',
+        true,
+      );
+      const rows = brewListRows(view, 'ki', 'active', true, false, true);
+      expect(shown(rows)).toEqual([
+        '[month first, day 1] b1 time',
+        'archive-head',
+        'a1',
+      ]);
+    });
+  });
+
   describe('brewListView', () => {
     it('shows the current brews and counts the archived ones that match', () => {
       const view = brewListView({ open, archive }, counts, '', 'active', true);

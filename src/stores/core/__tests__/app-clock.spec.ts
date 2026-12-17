@@ -56,6 +56,18 @@ describe('AppClock', () => {
     expect(tick).toHaveBeenCalledTimes(1);
   });
 
+  it('moves to the next day within a minute of midnight while the app runs', () => {
+    jasmine.clock().mockDate(new Date(2026, 11, 14, 23, 59, 30));
+    const clock = TestBed.inject(AppClock);
+    expect(clock.today()).toBe(new Date(2026, 11, 14).getTime());
+
+    jasmine.clock().tick(MINUTE);
+    expect(clock.today()).toBe(new Date(2026, 11, 15).getTime());
+    // And again a day later.
+    jasmine.clock().tick(24 * 60 * MINUTE);
+    expect(clock.today()).toBe(new Date(2026, 11, 16).getTime());
+  });
+
   it('takes the time on demand', () => {
     const clock = TestBed.inject(AppClock);
     jasmine.clock().tick(1_000);

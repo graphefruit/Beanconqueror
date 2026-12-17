@@ -30,6 +30,7 @@ import { TransformDateDirective } from '../../../directive/transform-date';
 import { IBeanRoastInformation } from '../../../interfaces/bean/iBeanRoastInformation';
 import { DatetimePopoverComponent } from '../../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { appLanguage } from '../../../services/i18n/app-language';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   roastSeconds,
@@ -37,6 +38,7 @@ import {
 } from '../../../stores/beans/bean-form-rules';
 import { roastWeightLoss } from '../../../stores/beans/bean-rules';
 import { AppClock } from '../../../stores/core/app-clock';
+import { weightLossText } from '../../../stores/core/value-text';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { mirroredFields } from '../bean-form-fields';
 
@@ -98,12 +100,14 @@ export class BeanRoastInformationComponent {
   public readonly form = this.roast.form;
   public readonly weight = this.roasted.form.controls.weight;
 
-  protected readonly weightLoss = computed(() =>
-    roastWeightLoss(
+  private readonly language = appLanguage();
+  protected readonly weightLoss = computed(() => {
+    const loss = roastWeightLoss(
       this.roast.value().green_bean_weight,
       this.roasted.value().weight,
-    ),
-  );
+    );
+    return loss ? weightLossText(loss, this.language()).shown : '-';
+  });
   /** The times as times of today, which the time field and picker show. */
   protected readonly times = computed(() => {
     const value = this.roast.value();

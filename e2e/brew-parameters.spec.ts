@@ -22,6 +22,7 @@ import {
   vesselField,
   WATER,
 } from './support/brew-form';
+import { detailGroup, detailTerms } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { showScreen } from './support/navigation';
 import { openPreparationDetailRow } from './support/preparations';
@@ -150,7 +151,7 @@ test('an espresso method replaces the amount of water by first drip and coffee b
   await fillBrewField(page, 'Dose (g)', '18');
   await fillBrewField(page, BEVERAGE, '36');
   await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
-    'Beverage quantity (1 / 2.00 , 500 g/l)',
+    /^Beverage quantity \(1\s:\s2\.00 , 500 g\/l\)$/,
   );
 
   // Switching the method in the open form switches the field set.
@@ -205,15 +206,18 @@ test('the fields of the template hide and show fields in the brew form', async (
   // Extraction yield needs ground coffee, beverage quantity and TDS.
   await expect(page.getByText(/Extraction Yield %:/)).toBeVisible();
 
-  // Hidden fields are hidden in the details too.
-  await leaveBrewForm(page);
+  // The details show the fields switched on that the brew has, and never
+  // one switched off, even where the brew still has a value for it.
+  await brewField(page, 'Coffee Type').fill('Espresso');
+  await fillBrewField(page, 'Total dissolved solids %', '1,35');
+  await saveBrew(page);
   await brewAction(page, 'Details');
-  await expect(page.getByText('Coffee Type:', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText('Total dissolved solids %:', { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('Grind Setting:', { exact: true })).toHaveCount(
-    0,
+  const result = detailGroup(page, 'Result');
+  expect(await detailTerms(result)).toEqual(
+    expect.arrayContaining(['Coffee Type', 'Total dissolved solids (TDS)']),
+  );
+  expect(await detailTerms(detailGroup(page, 'Grinding'))).not.toContain(
+    'Grind Setting',
   );
 });
 

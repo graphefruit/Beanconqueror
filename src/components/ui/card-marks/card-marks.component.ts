@@ -1,0 +1,113 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  output,
+} from '@angular/core';
+
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { heart, heartOutline } from 'ionicons/icons';
+
+/** A rating as the head of a card shows and says it. */
+export interface CardRating {
+  readonly label: string;
+  readonly shown: string;
+  readonly spoken: string;
+}
+
+/**
+ * "★ 4" among the marks at the end of the head of a brew or bean card, said
+ * with its label and scale; a card and its preview show it alike.
+ */
+@Component({
+  selector: 'app-card-rating',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    /* 15/600. */
+    :host {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      line-height: var(--bq-leading-caption);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+  `,
+  template: `<!-- prettier-ignore -->
+    <span aria-hidden="true">{{ rating().shown }}</span><span
+      class="visually-hidden"
+      >{{ rating().label }} {{ rating().spoken }}</span
+    >`,
+})
+export class CardRatingComponent {
+  public readonly rating = input.required<CardRating>();
+}
+
+/**
+ * The heart at the end of the head of a brew or bean card: a toggle named
+ * `label`, filled while `on`. 28 seen in the line of the marks, a tap of 44
+ * from the edge of the card down, into its padding at the end; the arrow
+ * keeps 8 below it.
+ */
+@Component({
+  selector: 'app-card-heart',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonIcon],
+  styles: `
+    :host {
+      display: contents;
+    }
+
+    .heart {
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+      width: var(--bq-touch-target);
+      height: var(--bq-touch-target);
+      margin-block: calc(-1 * var(--bq-card-pad))
+        calc(
+          var(--bq-space-6) + var(--bq-space-1) - var(--bq-touch-target) +
+            var(--bq-card-pad)
+        );
+      margin-inline: calc(-1 * var(--bq-space-1)) calc(-1 * var(--bq-space-3));
+      padding: 0;
+      border: 0;
+      border-radius: var(--bq-radius-pill);
+      background: transparent;
+      color: var(--bq-text-accent);
+      cursor: pointer;
+      /* The marks let taps through to the card; the heart takes its own. */
+      pointer-events: auto;
+    }
+
+    /* Coral as the button, over the colour of all icons (app.scss). */
+    ion-icon {
+      font-size: 1.375rem;
+      color: inherit;
+    }
+
+    .heart:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    }
+  `,
+  template: `
+    <button
+      type="button"
+      class="heart"
+      [attr.aria-pressed]="on()"
+      [attr.aria-label]="label()"
+      (click)="toggled.emit()"
+    >
+      <ion-icon [name]="on() ? 'heart' : 'heart-outline'" aria-hidden="true" />
+    </button>
+  `,
+})
+export class CardHeartComponent {
+  public readonly on = input.required<boolean>();
+  public readonly label = input.required<string>();
+  public readonly toggled = output<void>();
+
+  public constructor() {
+    addIcons({ heart, heartOutline });
+  }
+}

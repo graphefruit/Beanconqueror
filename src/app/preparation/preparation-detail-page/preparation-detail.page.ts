@@ -26,6 +26,7 @@ import { closeOutline, ellipsisHorizontal, flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { HeaderComponent } from '../../../components/header/header.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -185,7 +186,6 @@ export class PreparationDetailPage {
     const preparation = this.preparation();
     return preparation ? machineAsked(preparation) : undefined;
   });
-  private shown = false;
   private leaving = false;
   /** Only the answer to the newest question is shown. */
   private question = 0;
@@ -193,14 +193,7 @@ export class PreparationDetailPage {
   public constructor() {
     addIcons({ closeOutline, ellipsisHorizontal, flashOutline });
     inject(DestroyRef).onDestroy(() => this.destroyed.set(true));
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.preparation()) {
-        this.shown = true;
-      } else if (this.shown) {
-        void untracked(() => this.leave());
-      }
-    });
+    closeWhenGone(this.preparation, () => this.leave());
     // The state of the machine is asked once the method is known, and
     // again when its machine changes.
     effect(() => {

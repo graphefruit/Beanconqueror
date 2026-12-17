@@ -1,0 +1,24 @@
+import { afterRenderEffect, ElementRef, Signal } from '@angular/core';
+
+/**
+ * Calls `fit` again whenever the width of `element` changes, as when a
+ * dialog that still opens gives its content its width. Call in an injection
+ * context; the observer ends with the component.
+ */
+export function refitOnResize(
+  element: Signal<ElementRef<HTMLElement>>,
+  fit: () => void,
+): void {
+  afterRenderEffect((onCleanup) => {
+    const target = element().nativeElement;
+    let width = target.getBoundingClientRect().width;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width !== width) {
+        width = entry.contentRect.width;
+        fit();
+      }
+    });
+    observer.observe(target);
+    onCleanup(() => observer.disconnect());
+  });
+}

@@ -134,7 +134,8 @@ describe('BeanRoastInformationComponent', () => {
   it('shows the weight loss and follows both weights', async () => {
     await open();
     const loss = field('ROASTING_SECTION.BEAN.WEIGHT_LOSS');
-    expect(loss.value).toBe('16.67% (50.0g)');
+    // In the app language, through the one formatter of values.
+    expect(loss.value).toBe('16.67\u00a0% (50\u00a0g)');
 
     component.weight.setValue(400);
     await fixture.whenStable();
@@ -277,10 +278,10 @@ describe('BeanRoastInformationComponent', () => {
       expect(component.form.controls.humidity.value).toBeNull();
       expect(component.form.controls.roaster_machine.value).toBeNull();
       expect(component.form.controls.roast_length.value).toBe(0);
-      // Fixed to a number only when the bean is saved.
-      expect(component.weight.value).toBe('250' as unknown as number);
+      // The bean reads a weight stored as text as a number.
+      expect(component.weight.value).toBe(250);
       expect(field('ROASTING_SECTION.BEAN.WEIGHT_LOSS').value).toBe(
-        '16.67% (50.0g)',
+        '16.67\u00a0% (50\u00a0g)',
       );
       expect(JSON.stringify(bean)).toBe(before);
     });
@@ -299,7 +300,7 @@ describe('BeanRoastInformationComponent', () => {
       );
       expect(bean.bean_roast_information.humidity).toBeNull();
       expect(field('ROASTING_SECTION.BEAN.WEIGHT_LOSS').value).toBe(
-        '18.75% (60.0g)',
+        '18.75\u00a0% (60\u00a0g)',
       );
     });
   });

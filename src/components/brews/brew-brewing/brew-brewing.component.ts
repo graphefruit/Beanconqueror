@@ -1542,7 +1542,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const element: HTMLElement | undefined =
       this.calculatedCoffeeBrewTime?.nativeElement;
     if (element) {
-      element.textContent = this.data.getFormattedCoffeeBrewTime();
+      element.textContent = this.data.getFormattedCoffeeBrewTime(
+        this.language(),
+      );
     }
   }
 

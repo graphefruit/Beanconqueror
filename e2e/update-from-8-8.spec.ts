@@ -9,6 +9,7 @@ import {
   showBrewsTab,
 } from './support/brew-form';
 import { brewCards } from './support/brew-list';
+import { detailBarButton, detailName } from './support/details';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import {
@@ -148,8 +149,8 @@ test.describe('when UPDATE_16 fails at the first start', () => {
     await showBrewsTab(page);
     await expect(brewCards(page).first()).toBeVisible();
     await brewAction(page, 'Details');
-    await expect(page.getByRole('button', { name: 'Edit brew' })).toBeVisible();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(detailBarButton(page, 'Edit')).toBeVisible();
+    await detailBarButton(page, 'Back').click();
     await dialogsClosed(page);
 
     await openBeansTab(page);
@@ -158,10 +159,8 @@ test.describe('when UPDATE_16 fails at the first start', () => {
     await card.getByRole('button').first().click();
     await card.getByRole('button', { name: /^More actions for / }).click();
     await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
-    await expect(
-      page.getByRole('dialog', { name: 'Bean details' }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(detailName(page)).toBeVisible();
+    await detailBarButton(page, 'Back').click();
     await dialogsClosed(page);
 
     await showBrewsTab(page);

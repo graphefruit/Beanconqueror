@@ -4,6 +4,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
+import { AppText } from '../../interfaces/i18n/appText';
+
 /**
  * The language of the app, so texts computed from it follow a change. Call in
  * an injection context. It is the name of the translation file ('zh_TW'), not
@@ -15,9 +17,6 @@ export function appLanguage(): Signal<string> {
     initialValue: translate.getCurrentLang() ?? 'en',
   });
 }
-
-/** A text of the app by its key, translated with its parameters. */
-export type AppText = (key: string, params?: Record<string, unknown>) => string;
 
 /**
  * Translates in the language of the app. The translations are signals, so a
