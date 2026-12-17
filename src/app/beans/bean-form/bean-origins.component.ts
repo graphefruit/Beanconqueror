@@ -32,6 +32,7 @@ import { BEAN_VARIETY_FIELDS } from '../../../stores/beans/bean-field-rows-rules
 import {
   cellNumberText,
   originLayout,
+  OriginLayout,
 } from '../../../stores/beans/bean-form-layout-rules';
 import { isBlendMix } from '../../../stores/beans/bean-form-rules';
 import {
@@ -154,7 +155,13 @@ export class BeanOriginsComponent {
   private readonly opened = computed(
     () => this.chosenOpen() ?? new Set(this.origins().length > 1 ? [] : [0]),
   );
-  private readonly detailsOpened = signal<ReadonlySet<number>>(new Set());
+  /**
+   * The places of the fields of each origin with its details open, as they
+   * were on opening: a detail typed into keeps its place until they close.
+   */
+  private readonly detailsOpened = signal<ReadonlyMap<number, OriginLayout>>(
+    new Map(),
+  );
   /** What was typed into a number, until it is a number to show again. */
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
 
@@ -212,14 +219,9 @@ export class BeanOriginsComponent {
   protected readonly suggest = inject(OriginSuggestions).suggest;
 
   private view(origin: IBeanInformation, index: number): OriginView {
-    const layout = originLayout(
-      this.set(),
-      origin ?? {},
-      this.blend(),
-      this.green(),
-    );
-    const moreOpen = this.detailsOpened().has(index);
-    const grid = moreOpen ? [...layout.grid, ...layout.more] : layout.grid;
+    const layout = this.layoutOf(origin);
+    const held = this.detailsOpened().get(index);
+    const grid = held ? [...held.grid, ...held.more] : layout.grid;
     const share = layout.share
       ? this.cell(origin, index, 'percentage')
       : undefined;
@@ -238,9 +240,13 @@ export class BeanOriginsComponent {
       open,
       share,
       grid: grid.map((key) => this.cell(origin, index, key)),
-      moreCount: layout.more.length,
-      moreOpen,
+      moreCount: (held ?? layout).more.length,
+      moreOpen: !!held,
     };
+  }
+
+  private layoutOf(origin: IBeanInformation | undefined): OriginLayout {
+    return originLayout(this.set(), origin ?? {}, this.blend(), this.green());
   }
 
   private cell(
@@ -281,7 +287,13 @@ export class BeanOriginsComponent {
   }
 
   protected toggleDetails(index: number): void {
-    this.detailsOpened.update((opened) => toggled(opened, index));
+    this.detailsOpened.update((opened) => {
+      const next = new Map(opened);
+      if (!next.delete(index)) {
+        next.set(index, this.layoutOf(this.shown()[index]));
+      }
+      return next;
+    });
   }
 
   /**

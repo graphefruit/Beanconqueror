@@ -106,6 +106,44 @@ describe('BeanOriginsComponent', () => {
     ]);
   });
 
+  it('keeps a detail typed into in its place until the details close', async () => {
+    const { element, render, click } = await show({
+      origins: [KENYA],
+      mix: 'SINGLE_ORIGIN',
+    });
+    await click('More details');
+    const farm = element.querySelector<HTMLInputElement>(
+      '[id$="-0-farm"] input',
+    );
+    farm.value = 'Gatomboya';
+    farm.dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+
+    const open = [
+      'Country',
+      'Region',
+      'Variety',
+      'Processing',
+      'Elevation',
+      'Harvested',
+      'Farm',
+      'Farmer',
+    ];
+    expect(labels(element)).toEqual(open);
+    await click('More details');
+    await click('More details');
+    expect(labels(element)).toEqual([
+      'Country',
+      'Region',
+      'Variety',
+      'Processing',
+      'Farm',
+      'Elevation',
+      'Harvested',
+      'Farmer',
+    ]);
+  });
+
   it('suggests own and known countries in the country field', async () => {
     const { element, render } = await show({
       origins: [{} as IBeanInformation],
