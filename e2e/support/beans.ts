@@ -483,3 +483,15 @@ export function seededBean(
   }
   return bean;
 }
+
+/**
+ * The pieces of the shares line of a blend ("Shares 90 %", "10 % missing"), each as it is
+ * read: the dots between them are hidden from screen readers.
+ */
+export function sharesPieces(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page
+    .getByRole('status')
+    .filter({ hasText: 'Shares' })
+    .locator('app-pieces .piece');
+}

@@ -8,6 +8,7 @@ import {
   findBean,
   openAddBean,
   saveBean,
+  sharesPieces,
   startWithBeans,
   storedBean,
   suggestionField,
@@ -59,9 +60,7 @@ test('origins added to a blend on the bean page are stored with their shares', a
   // The new origin is open alone and takes the share still missing.
   await expect(beanField(page, /^Percentage/)).toHaveValue('40');
   await suggestionField(page, 'Country').fill('Peru');
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Shares' }),
-  ).toHaveText('Shares 100 %');
+  await expect(sharesPieces(page)).toHaveText(['Shares 100 %']);
   await saveBean(page);
 
   expect(await storedVarieties(page, 'Hausmischung')).toEqual([
