@@ -64,6 +64,32 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
   await expect(
     page.getByRole('dialog', { name: `Brews: ${MILLS.hand}` }),
   ).toBeVisible();
+  // The bar of the redesigned pages: Back as a chevron, the title in one line.
+  const back = page
+    .getByRole('button', { name: 'Back', exact: true })
+    .filter({ visible: true })
+    .last();
+  await expect
+    .poll(() =>
+      back.evaluate((button) => {
+        const host =
+          button.closest('ion-button') ??
+          (button.getRootNode() as ShadowRoot).host;
+        return {
+          oneLine: !!host?.closest('ion-toolbar.bq-head'),
+          symbol: host?.querySelector('ion-icon')?.getAttribute('name'),
+          title: host
+            ?.closest('ion-toolbar')
+            ?.querySelector('[role="heading"][aria-level="1"]')
+            ?.textContent?.trim(),
+        };
+      }),
+    )
+    .toEqual({
+      oneLine: true,
+      symbol: 'beanconqueror-chevron-back',
+      title: 'Brews',
+    });
   const cards = associatedBrewCards(page);
   const chip = page.getByRole('button', {
     name: `Remove filter: ${MILLS.hand} · ${BEANS.overused} · V60`,

@@ -1,6 +1,9 @@
 <ion-header>
-  <app-header [title]="'NAV_BREWS' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
+  <!-- The bar of the redesigned pages it opens from: Back as a chevron, the title in one line. -->
+  <app-header class="bq-head-symbols" singleLine [title]="'NAV_BREWS' | translate">
+    <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="dismiss()">
+      <ion-icon slot="icon-only" name="beanconqueror-chevron-back" aria-hidden="true" />
+    </ion-button>
   </app-header>
   @if (narrowed()) {
     <div class="filter">

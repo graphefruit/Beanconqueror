@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import {
+  IonButton,
   IonContent,
   IonFooter,
   IonHeader,
@@ -23,7 +24,6 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import {
   VirtualListComponent,
@@ -72,7 +72,7 @@ const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
     IonHeader,
     IonContent,
     HeaderComponent,
-    HeaderDismissButtonComponent,
+    IonButton,
     IonIcon,
     IonFooter,
   ],
