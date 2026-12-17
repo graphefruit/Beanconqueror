@@ -453,6 +453,12 @@
     background: var(--bq-text-primary);
     color: var(--bq-surface-card);
   }
+
+  // The global icon colour is a faint tone; the mark takes the box's.
+  ion-icon {
+    color: inherit;
+    font-size: calc(var(--chevron-size) - var(--bq-space-1));
+  }
 }
 
 .marks-line {

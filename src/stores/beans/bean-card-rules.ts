@@ -427,3 +427,61 @@ export function bagFrozenDate(
   const [day] = days;
   return days.size === 1 && day ? day : undefined;
 }
+
+/** A value of a row of the bean chooser of a filter, in the order the row shows it. */
+export type BeanPickValue =
+  | { readonly kind: 'roaster'; readonly part: Part }
+  | { readonly kind: 'roasted'; readonly date: string }
+  | { readonly kind: 'used'; readonly grams: number; readonly weight: number }
+  | { readonly kind: 'type'; readonly key: string }
+  | {
+      readonly kind: 'frozen';
+      readonly key: string;
+      readonly id?: string;
+      readonly date?: string;
+    };
+
+/**
+ * What a row of the bean chooser of a filter names after the name of the
+ * bean, as the bean selection of before did: roaster, roast date, what of
+ * the bag its brews consumed (`usedGrams`), roast type, and frozen or thawed
+ * with the frozen id and the day it was frozen. What is not recorded is left
+ * out; a frozen bean keeps its roaster here.
+ */
+export function beanPickValues(
+  bean: CardBean,
+  usedGrams: number,
+): BeanPickValue[] {
+  const roaster = roasterPart(bean);
+  const type = known(bean.bean_roasting_type, 'BEAN_ROASTING_TYPE_');
+  const weight = bean.weight;
+  const thawed = !!bean.frozenDate && !!bean.unfrozenDate;
+  const values: BeanPickValue[] = [
+    ...(roaster ? [{ kind: 'roaster' as const, part: roaster }] : []),
+    ...(bean.roastingDate
+      ? [{ kind: 'roasted' as const, date: bean.roastingDate }]
+      : []),
+    ...(weight > 0 && Number.isFinite(weight)
+      ? [
+          {
+            kind: 'used' as const,
+            // To a tenth of a gram, as the rest of the bag is shown.
+            grams: Math.round(Math.max(0, usedGrams) * 10) / 10,
+            weight,
+          },
+        ]
+      : []),
+    ...(type && 'key' in type
+      ? [{ kind: 'type' as const, key: type.key }]
+      : []),
+  ];
+  if (isFrozen(bean) || thawed) {
+    values.push({
+      kind: 'frozen',
+      key: thawed ? THAWED_KEY : 'FROZEN_BEANS',
+      ...(bean.frozenId ? { id: bean.frozenId } : {}),
+      ...(bean.frozenDate ? { date: bean.frozenDate } : {}),
+    });
+  }
+  return values;
+}

@@ -314,3 +314,38 @@ test('the search finds notes, preparation methods, roasters and origins, archive
     page.getByRole('heading', { name: 'Archived, 1 brew' }),
   ).toBeVisible();
 });
+
+test('the bean filter lists every bean with its facts, the archived ones under their head', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await openBrewProperty(page, 'Bean Type');
+  const chooser = brewPropertySheet(page, 'Bean Type');
+  await expect(
+    chooser.getByRole('heading', { name: /^Archived, \d+ beans?$/ }),
+  ).toBeVisible();
+  // A box named in the order of its row: name, roaster, roast date, consumed, roast type.
+  const alpha = chooser.getByRole('checkbox', {
+    name: new RegExp(
+      `^${BEANS.alpha} ?, Rösterei Nord, Roast date: .+, Consumed: `,
+    ),
+  });
+  await expect(alpha).toHaveAttribute('aria-checked', 'false');
+  await alpha.click();
+  await expect(alpha).toHaveAttribute('aria-checked', 'true');
+  await expect(chooser.getByRole('status')).toHaveText('1 chosen');
+
+  await chooser
+    .getByRole('textbox')
+    .or(chooser.getByRole('searchbox'))
+    .fill('iota');
+  const archived = chooser.getByRole('checkbox', {
+    name: new RegExp(`^${BEANS.archived}`),
+  });
+  await archived.click();
+  await chooser.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(brewPropertyRow(page, 'Bean Type')).toHaveAccessibleName(
+    `Bean Type, ${BEANS.alpha}, ${BEANS.archived}`,
+  );
+});

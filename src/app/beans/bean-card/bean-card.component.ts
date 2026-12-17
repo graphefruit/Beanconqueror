@@ -136,7 +136,6 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
       [side]="side()"
       [said]="said()"
       [expanded]="expanded()"
-      [checked]="chosen()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
       (held)="more.emit()"
@@ -216,8 +215,6 @@ export class BeanCardComponent {
   public readonly withActions = input(true);
   /** Example values in a preview, not a stored bean: the edge is dashed. */
   public readonly sample = input(false);
-  /** In a chooser of several: whether the bean is ticked; the card is its box. */
-  public readonly chosen = input<boolean | undefined>(undefined);
   public readonly toggled = output<void>();
   /** A button of an opened card: its role. */
   public readonly action = output<string>();

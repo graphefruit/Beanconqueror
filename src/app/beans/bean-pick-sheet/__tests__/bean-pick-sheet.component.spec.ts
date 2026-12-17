@@ -52,7 +52,7 @@ describe('BeanPickSheetComponent', () => {
     const heads = sheet['heads']();
     return sheet['rows']().flatMap((row) => [
       ...(row.head ? [`# ${heads[row.head.state].say}`] : []),
-      `${row.bean.name} ${row.chosen}`,
+      `${row.title} ${row.chosen}`,
     ]);
   }
 
@@ -64,9 +64,16 @@ describe('BeanPickSheetComponent', () => {
 
   beforeEach(async () => {
     entries.set([
-      stored('open', 'Kiambu', { roaster: 'The Barn' }),
+      stored('open', 'Kiambu', {
+        roaster: 'The Barn',
+        roastingDate: '2025-11-20T10:00:00.000Z',
+        weight: 250,
+        bean_roasting_type: 'FILTER' as IBean['bean_roasting_type'],
+      }),
       stored('frozen', 'Sidamo', {
+        roaster: 'Nord',
         frozenDate: '2026-01-10T10:00:00.000Z',
+        frozenId: 'K01',
       }),
       stored('done', 'Alto', { finished: true }),
     ]);
@@ -76,7 +83,13 @@ describe('BeanPickSheetComponent', () => {
         { provide: BeanStore, useValue: { entries } },
         {
           provide: BeanUsageStore,
-          useValue: { usage: signal(new Map<string, BeanUsage>()) },
+          useValue: {
+            usage: signal(
+              new Map<string, BeanUsage>([
+                ['open', { brews: 4, grams: 72, lastBrewAt: 0 }],
+              ]),
+            ),
+          },
         },
         {
           provide: SettingsStore,
@@ -112,6 +125,24 @@ describe('BeanPickSheetComponent', () => {
     expect(element().querySelector('.status').textContent.trim()).toBe(
       '1 ausgewählt',
     );
+  });
+
+  it('names roaster, roast date, what is consumed, roast type and freezing below the name, said in that order', () => {
+    const [kiambu, sidamo] = fixture.componentInstance['rows']();
+    expect(kiambu.title).toBe('Kiambu');
+    expect(kiambu.parts).toEqual([
+      'The Barn',
+      jasmine.stringMatching(/^Röstdatum: 20\.\s.+\s2025$/),
+      'Verbraucht: 72g von 250g (178g)',
+      'Filter',
+    ]);
+    expect(kiambu.said).toBe(
+      `, The Barn, Röstdatum: ${kiambu.said.split('Röstdatum: ')[1].split(',')[0]}, Verbraucht: 72g von 250g (178g), Filter`,
+    );
+    expect(sidamo.parts).toEqual([
+      'Nord',
+      jasmine.stringMatching(/^Gefroren K01, Gefrierdatum: 10\.\s/),
+    ]);
   });
 
   it('ticks by a tap on the card and closes with the beans ticked', async () => {
