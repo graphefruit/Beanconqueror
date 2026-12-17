@@ -27,10 +27,10 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
+import { windowSizes } from '../../../classes/angular/window-size';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { valuesAsList } from '../../../components/ui/card-values/card-values-rules';
 import { CuppingNetComponent } from '../../../components/ui/cupping-net/cupping-net.component';
 import { FlavorListComponent } from '../../../components/ui/flavor-list/flavor-list.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
@@ -64,7 +64,7 @@ import {
 } from '../../../stores/cupping/cupping-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { CuppingFlavorSheetComponent } from '../cupping-flavor-sheet/cupping-flavor-sheet.component';
-import { shownFlavors } from '../cupping-texts';
+import { cuppingBig, lastWordApart, shownFlavors } from '../cupping-texts';
 import { CuppingViewSheetComponent } from '../cupping-view-sheet/cupping-view-sheet.component';
 
 /** Whose cupping the page edits. */
@@ -132,7 +132,11 @@ export class CuppingPageComponent {
   protected readonly tablet = this.tabletLayout.tablet;
   private readonly textScale = appTextScale();
   /** Large text: no small net, every stepper below its name. */
-  protected readonly big = computed(() => valuesAsList(this.textScale()));
+  private readonly windowSize = windowSizes();
+  protected readonly big = computed(() => {
+    this.windowSize();
+    return cuppingBig(this.textScale(), window.innerWidth);
+  });
   protected readonly max = CUPPING_MAX;
   protected readonly step = CUPPING_STEP;
 
@@ -151,7 +155,6 @@ export class CuppingPageComponent {
     () => this.stored().flavor as IFlavor,
   );
   protected readonly flavor = linkedSignal(() => this.startFlavor());
-  private readonly touched = signal<ReadonlySet<CuppingValue>>(new Set());
   private saving = false;
 
   protected readonly rows = CUPPING_VALUES.map((key) => {
@@ -166,6 +169,10 @@ export class CuppingPageComponent {
       stepMin: key === 'cuppers_correction' ? null : CUPPING_STEP,
     };
   });
+  /** The names of the rows, their last word apart for the (i) after it. */
+  protected readonly names = this.rows.map((row) =>
+    lastWordApart(this.translate.instant(row.label) as string),
+  );
 
   protected readonly flavors = computed(() =>
     shownFlavors(this.flavor(), this.translate),
@@ -245,7 +252,6 @@ export class CuppingPageComponent {
       ...work,
       [key]: key === 'cuppers_correction' ? (value ?? 0) : value,
     }));
-    this.touched.update((touched) => new Set([...touched, key]));
   }
 
   protected said(message: string): void {
@@ -302,7 +308,6 @@ export class CuppingPageComponent {
     });
   }
 
-  /** Stays open when it could not be saved, so nothing of it is lost. */
   /**
    * Stays open when it could not be saved, so nothing of it is lost. What
    * changed elsewhere since opening (a sync) is kept; a value changed in
@@ -315,31 +320,8 @@ export class CuppingPageComponent {
     this.commitTyped();
     this.saving = true;
     try {
-      const current = this.readStored();
-      if (!current) {
-        await this.uiAlert.showMessage(
-          'CUPPING.GONE',
-          'CUPPING_BREW',
-          undefined,
-          true,
-        );
-        return;
-      }
-      const merged = mergedCupping(
-        this.stored(),
-        current,
-        this.work(),
-        this.touched(),
-        this.flavor(),
-      );
-      if (
-        merged.conflict &&
-        (await this.uiAlert.showConfirm(
-          'CUPPING.CHANGED_MEANWHILE',
-          'SURE_QUESTION',
-          true,
-        )) !== 'YES'
-      ) {
+      const merged = await this.mergedOrAsked();
+      if (!merged) {
         return;
       }
       const { kind, uuid } = this.target();
@@ -359,6 +341,49 @@ export class CuppingPageComponent {
       'saved',
       CuppingPageComponent.COMPONENT_ID,
     );
+  }
+
+  /**
+   * What to save onto what is stored now, or undefined when the entry is gone
+   * or the user keeps the other change. A sync while it asks is merged in;
+   * it asks again only when that sync changed what it asked about.
+   */
+  private async mergedOrAsked(): Promise<
+    ReturnType<typeof mergedCupping> | undefined
+  > {
+    let asked = '';
+    for (;;) {
+      const current = this.readStored();
+      if (!current) {
+        await this.uiAlert.showMessage(
+          'CUPPING.GONE',
+          'CUPPING_BREW',
+          undefined,
+          true,
+        );
+        return undefined;
+      }
+      const merged = mergedCupping(
+        this.stored(),
+        current,
+        this.work(),
+        this.flavor(),
+      );
+      const conflicts = merged.conflicts.join('\n');
+      if (conflicts === '' || conflicts === asked) {
+        return merged;
+      }
+      if (
+        (await this.uiAlert.showConfirm(
+          'CUPPING.CHANGED_MEANWHILE',
+          'SURE_QUESTION',
+          true,
+        )) !== 'YES'
+      ) {
+        return undefined;
+      }
+      asked = conflicts;
+    }
   }
 
   /** The cupping as stored now; undefined once the entry is deleted. */

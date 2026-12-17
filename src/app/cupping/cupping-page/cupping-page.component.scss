@@ -102,6 +102,7 @@
   .count {
     color: var(--bq-text-secondary);
     font-size: var(--bq-type-caption);
+    white-space: nowrap;
   }
 
   .chevron {
@@ -159,6 +160,15 @@
     white-space: nowrap;
   }
 
+  // Large text: "of 110" on a line of its own under the number.
+  .big & .keep {
+    display: block;
+  }
+
+  .big & .of {
+    margin-inline-start: 0;
+  }
+
   .part {
     display: block;
     color: var(--bq-text-secondary);
@@ -173,6 +183,10 @@
 .net {
   flex: none;
   width: 80px;
+}
+
+.keep {
+  white-space: nowrap;
 }
 
 .info {

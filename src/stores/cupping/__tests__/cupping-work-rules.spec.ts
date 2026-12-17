@@ -105,7 +105,6 @@ describe('saving over a cupping changed meanwhile', () => {
       stored,
       stored,
       cuppingWork(stored.cupping),
-      new Set(),
       {},
     );
     expect(merged.cupping.body as unknown).toBe('x');
@@ -126,14 +125,11 @@ describe('saving over a cupping changed meanwhile', () => {
       },
     };
     const work = { ...cuppingWork(opened.cupping), brightness: 7.5 };
-    const merged = mergedCupping(
-      opened,
-      current,
-      work,
-      new Set(['brightness']),
-      { predefined_flavors: { '4': true, '11': true }, custom_flavors: [] },
-    );
-    expect(merged.conflict).toBe(false);
+    const merged = mergedCupping(opened, current, work, {
+      predefined_flavors: { '4': true, '11': true },
+      custom_flavors: [],
+    });
+    expect(merged.conflicts).toEqual([]);
     expect(merged.cupping.body).toBe(8);
     expect(merged.cupping.finish).toBe(6);
     expect(merged.cupping.brightness).toBe(7.5);
@@ -151,15 +147,28 @@ describe('saving over a cupping changed meanwhile', () => {
       flavor: opened.flavor,
     };
     const work = { ...cuppingWork(opened.cupping), body: 6 };
-    const merged = mergedCupping(
-      opened,
-      current,
-      work,
-      new Set(['body']),
-      opened.flavor,
-    );
-    expect(merged.conflict).toBe(true);
+    const merged = mergedCupping(opened, current, work, opened.flavor);
+    expect(merged.conflicts).toEqual(['body:8']);
     expect(merged.cupping.body).toBe(6);
+  });
+
+  it('removes one of two equal own aromas, and adds one added in both places once', () => {
+    const twice = {
+      cupping: opened.cupping,
+      flavor: { predefined_flavors: {}, custom_flavors: ['Malz', 'Malz'] },
+    };
+    const now = {
+      cupping: opened.cupping,
+      flavor: {
+        predefined_flavors: {},
+        custom_flavors: ['Malz', 'Malz', 'Honig'],
+      },
+    };
+    const merged = mergedCupping(twice, now, cuppingWork(opened.cupping), {
+      predefined_flavors: {},
+      custom_flavors: ['Malz', 'Honig'],
+    });
+    expect(merged.flavor.custom_flavors).toEqual(['Malz', 'Honig']);
   });
 
   it('sees a conflict when the note was changed in both places', () => {
@@ -168,14 +177,8 @@ describe('saving over a cupping changed meanwhile', () => {
       flavor: opened.flavor,
     };
     const work = { ...cuppingWork(opened.cupping), notes: 'Hier' };
-    const merged = mergedCupping(
-      opened,
-      current,
-      work,
-      new Set(),
-      opened.flavor,
-    );
-    expect(merged.conflict).toBe(true);
+    const merged = mergedCupping(opened, current, work, opened.flavor);
+    expect(merged.conflicts).toEqual(['notes:Dort']);
     expect(merged.cupping.notes).toBe('Hier');
   });
 });

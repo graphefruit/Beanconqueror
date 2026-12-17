@@ -487,7 +487,7 @@ describe('BrewDetailComponent', () => {
       present: () => Promise.resolve(),
       onWillDismiss: () => Promise.resolve({}),
     } as never);
-    button('CUPPING.SCORE_PART').click();
+    button('.link.edge').click();
     await fixture.whenStable();
     expect(modal.create.calls.mostRecent().args[0].component).toBe(
       CuppingViewSheetComponent,
@@ -503,7 +503,7 @@ describe('BrewDetailComponent', () => {
       present: () => Promise.resolve(),
       onWillDismiss: () => Promise.resolve({ role: 'edit' }),
     } as never);
-    button('CUPPING.SCORE_PART').click();
+    button('.link.edge').click();
     await fixture.whenStable();
     expect(uiBrewHelper.cupBrew.calls.count()).toBe(1);
   });

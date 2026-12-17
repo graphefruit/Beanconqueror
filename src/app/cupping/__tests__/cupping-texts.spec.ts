@@ -3,8 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
+  cuppingBig,
+  cuppingCell,
   cuppingScoreText,
   groupedFlavors,
+  lastWordApart,
   shownFlavors,
 } from '../cupping-texts';
 
@@ -37,6 +40,21 @@ describe('cupping texts', () => {
     expect(cuppingScoreText({ body: 7, flavor: 8.5 }, translate, 'de')).toBe(
       '15,5 von 110 · 2 von 10 Merkmalen',
     );
+  });
+
+  it('sets the number of the detail cell apart from the rest', () => {
+    const cell = cuppingCell(
+      'Verkostung',
+      { body: 7, flavor: 8.5 },
+      undefined,
+      translate,
+      'de',
+    );
+    expect(cell.figure).toEqual({
+      number: '15,5',
+      unit: 'von 110 · 2 von 10 Merkmalen',
+    });
+    expect(cell.shown).toBe('15,5 von 110 · 2 von 10 Merkmalen');
   });
 
   it('gives the score alone for a full sheet', () => {
@@ -84,5 +102,23 @@ describe('cupping texts', () => {
       'Fruchtnoten (allgemein)',
       'Limette',
     ]);
+  });
+});
+
+describe('cuppingBig', () => {
+  it('is big from 200 %, and on 320 from 130 %', () => {
+    expect(cuppingBig(2, 1180)).toBeTrue();
+    expect(cuppingBig(1.3, 320)).toBeTrue();
+    expect(cuppingBig(1.3, 390)).toBeFalse();
+    expect(cuppingBig(1, 320)).toBeFalse();
+    // 130 % measures a hair below 1.3 in layout units.
+    expect(cuppingBig(1.2998, 320)).toBeTrue();
+  });
+});
+
+describe('lastWordApart', () => {
+  it('sets the last word apart, so the (i) after it never stands alone', () => {
+    expect(lastWordApart('Dry Fragrance')).toEqual(['Dry ', 'Fragrance']);
+    expect(lastWordApart('Body')).toEqual(['', 'Body']);
   });
 });

@@ -35,13 +35,10 @@
         <div class="sum">
           <p class="score">
             <span class="visually-hidden">{{ scoreSaid() }}</span>
-            <span aria-hidden="true">
-              <b class="number" [class.none]="!rated()">{{ rated() ? score() : '–' }}</b>
-              <span class="of">{{ 'CUPPING.OF_MAX' | translate }}</span>
-            </span>
-            <ion-icon class="info" name="information-circle-outline"
+            <b class="number" aria-hidden="true" [class.none]="!rated()">{{ rated() ? score() : '–' }}</b>
+            <span class="keep"><span class="of" aria-hidden="true">{{ 'CUPPING.OF_MAX' | translate }}</span><ion-icon class="info" name="information-circle-outline"
                       [tooltip]="'CUPPING_SCORE_TOOLTIP' | translate"
-                      [tooltipTopic]="'CUPPING_SCORE' | translate" />
+                      [tooltipTopic]="'CUPPING_SCORE' | translate" /></span>
             <!-- Kept in place when full, so the head does not move while typing. -->
             <span class="part" aria-hidden="true" [class.hidden]="setCount() === 10 && !big()">{{ 'CUPPING.FEATURES_SET' | translate: { count: setCount() } }}</span>
           </p>
@@ -56,10 +53,13 @@
         @for (row of rows; track row.key; let index = $index; let last = $last) {
           <div class="feature" [class.correction]="row.key === 'cuppers_correction'">
             <span class="name">
-              <label [attr.for]="'cupping-' + row.key">{{ row.label | translate }}</label>
-              <ion-icon class="info" name="information-circle-outline"
+              <!-- The last word is a label of its own, so it keeps the (i) on its line. -->
+              @if (names[index][0]) {
+                <label [attr.for]="'cupping-' + row.key">{{ names[index][0] }}</label>
+              }
+              <span class="keep"><label [attr.for]="'cupping-' + row.key">{{ names[index][1] }}</label><ion-icon class="info" name="information-circle-outline"
                         [tooltip]="row.tooltip | translate"
-                        [tooltipTopic]="row.label | translate" />
+                        [tooltipTopic]="row.label | translate" /></span>
             </span>
             <app-stepper class="outline"
                          [label]="row.label | translate"

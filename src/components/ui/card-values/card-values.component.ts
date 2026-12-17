@@ -74,7 +74,7 @@ export interface CardValue {
    */
   readonly flavors?: readonly ListedFlavor[];
   readonly flavorsAll?: boolean;
-  /** A link over the whole cell, its arrow at the end; the value bold. */
+  /** A link over the whole cell, its arrow at the end. */
   readonly edge?: boolean;
   /** An (i) after the label that explains the value. */
   readonly info?: { readonly text: string; readonly topic: string };
@@ -141,7 +141,6 @@ const NONE: ReadonlySet<string> = new Set();
                 type="button"
                 class="link"
                 [class.edge]="!!cell.edge"
-                [class.strong]="!!cell.edge"
                 (click)="opened.emit(cell.key)"
               >
                 <ng-container

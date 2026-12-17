@@ -398,6 +398,68 @@ describe('CuppingPageComponent', () => {
     expect(modal.dismiss.calls.count()).toBe(0);
   });
 
+  it('saves onto what a sync wrote while it asked', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(2)[1].click();
+    await settle();
+    brewRows.set([
+      { uuid: 'brew', raw: { cupping: { ...STORED, brightness: 9 } } },
+    ]);
+    showConfirm.and.callFake(() => {
+      if (showConfirm.calls.count() === 1) {
+        brewRows.set([
+          {
+            uuid: 'brew',
+            raw: { cupping: { ...STORED, brightness: 9, finish: 6 } },
+          },
+        ]);
+      }
+      return Promise.resolve('YES');
+    });
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
+    expect(cupping.finish).toBe(6);
+    expect(cupping.brightness).toBe(7.8);
+  });
+
+  it('asks again when a sync changed a value of its own while it asked', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(2)[1].click();
+    await settle();
+    brewRows.set([
+      { uuid: 'brew', raw: { cupping: { ...STORED, brightness: 9 } } },
+    ]);
+    showConfirm.and.callFake(() => {
+      if (showConfirm.calls.count() === 1) {
+        brewRows.set([
+          { uuid: 'brew', raw: { cupping: { ...STORED, brightness: 3 } } },
+        ]);
+      }
+      return Promise.resolve('YES');
+    });
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    expect(showConfirm).toHaveBeenCalledTimes(2);
+    expect(setBrewCupping).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask for a value stepped up and back down', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(2)[1].click();
+    await settle();
+    buttonsOf(2)[0].click();
+    await settle();
+    brewRows.set([
+      { uuid: 'brew', raw: { cupping: { ...STORED, brightness: 9 } } },
+    ]);
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    expect(showConfirm).not.toHaveBeenCalled();
+    const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
+    expect(cupping.brightness).toBe(9);
+  });
+
   it('writes nothing and stays open when the brew was deleted meanwhile', async () => {
     await open({ kind: 'brew', uuid: 'brew', context: '' });
     buttonsOf(1)[1].click();

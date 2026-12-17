@@ -206,22 +206,43 @@ function ownAromas(flavor: StoredFlavor | undefined): string[] {
   );
 }
 
-/** `now` with what was added to `after` since `before`, less what was taken. */
+/**
+ * `now` with what changed from `before` to `after` applied to it, counting
+ * equal entries (an own aroma may be there twice): one taken here is taken
+ * there; one added in both places is there once.
+ */
 function mergedSet(
   before: readonly string[],
   after: readonly string[],
   now: readonly string[],
 ): string[] {
-  const taken = new Set(before.filter((key) => !after.includes(key)));
-  const added = after.filter((key) => !before.includes(key));
-  const merged = now.filter((key) => !taken.has(key));
-  return [...merged, ...added.filter((key) => !merged.includes(key))];
+  const count = (list: readonly string[], key: string): number =>
+    list.filter((entry) => entry === key).length;
+  const merged: string[] = [];
+  for (const key of new Set([...now, ...after])) {
+    const was = count(before, key);
+    merged.push(
+      ...Array<string>(
+        mergedCount(was, count(after, key) - was, count(now, key) - was),
+      ).fill(key),
+    );
+  }
+  return merged;
+}
+
+/** How often an entry is there after changes in two places, never below 0. */
+function mergedCount(was: number, here: number, there: number): number {
+  const both = Math.sign(here) === Math.sign(there);
+  const change = both
+    ? Math.sign(here) * Math.max(Math.abs(here), Math.abs(there))
+    : here + there;
+  return Math.max(0, was + change);
 }
 
 /**
  * The cupping to save onto what is stored now, which a sync or another
  * screen may have changed since the page opened: what was changed here
- * wins, all else is taken from now; the aromas merge as sets (added and
+ * (differs from the page as it opened) wins, all else is taken from now; the aromas merge as sets (added and
  * taken here applied to now). A conflict is a value or the note changed
  * both here and elsewhere.
  */
@@ -229,14 +250,14 @@ export function mergedCupping(
   opened: StoredCupping,
   current: StoredCupping,
   work: CuppingWork,
-  touched: ReadonlySet<CuppingValue>,
   flavor: StoredFlavor,
 ): {
   readonly cupping: ICupping;
   readonly flavor: IFlavor;
-  readonly conflict: boolean;
+  /** What changed both here and elsewhere, with the value it has there now. */
+  readonly conflicts: readonly string[];
 } {
-  const values = mergedValues(opened.cupping, current.cupping, work, touched);
+  const values = mergedValues(opened.cupping, current.cupping, work);
   const ticked = mergedSet(
     tickedKeys(opened.flavor),
     tickedKeys(flavor),
@@ -252,7 +273,7 @@ export function mergedCupping(
         ownAromas(current.flavor),
       ),
     },
-    conflict: values.conflict,
+    conflicts: values.conflicts,
   };
 }
 
@@ -262,9 +283,9 @@ function mergedValue(
   before: Partial<ICupping> | undefined,
   now: Partial<ICupping> | undefined,
   work: CuppingWork,
-  touched: boolean,
+  changed: boolean,
 ): { readonly value: number; readonly conflict: boolean } {
-  if (touched) {
+  if (changed) {
     return { value: work[key] ?? 0, conflict: now?.[key] !== before?.[key] };
   }
   return {
@@ -278,19 +299,30 @@ function mergedValues(
   before: Partial<ICupping> | undefined,
   now: Partial<ICupping> | undefined,
   work: CuppingWork,
-  touched: ReadonlySet<CuppingValue>,
-): { readonly cupping: ICupping; readonly conflict: boolean } {
+): { readonly cupping: ICupping; readonly conflicts: readonly string[] } {
+  // Changed here is what differs from the page as it opened: a value
+  // stepped up and back down is not.
+  const opened = cuppingWork(before);
   const notesBefore = before?.notes ?? '';
   const notesNow = now?.notes ?? '';
   const notesChanged = work.notes !== notesBefore;
-  let conflict = notesChanged && notesNow !== notesBefore;
+  const conflicts =
+    notesChanged && notesNow !== notesBefore ? [`notes:${notesNow}`] : [];
   const cupping = { notes: notesChanged ? work.notes : notesNow } as ICupping;
   for (const key of CUPPING_VALUES) {
-    const merged = mergedValue(key, before, now, work, touched.has(key));
+    const merged = mergedValue(
+      key,
+      before,
+      now,
+      work,
+      work[key] !== opened[key],
+    );
     cupping[key] = merged.value;
-    conflict ||= merged.conflict;
+    if (merged.conflict) {
+      conflicts.push(`${key}:${String(now?.[key])}`);
+    }
   }
-  return { cupping, conflict };
+  return { cupping, conflicts };
 }
 
 /** Whether two states of the page differ. */

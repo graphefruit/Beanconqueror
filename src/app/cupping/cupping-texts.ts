@@ -1,5 +1,6 @@
 import { TranslateService } from '@ngx-translate/core';
 
+import { valuesAsList } from '../../components/ui/card-values/card-values-rules';
 import { CardValue } from '../../components/ui/card-values/card-values.component';
 import WHEEL from '../../data/cupping-flavors/cupping-flavors.json';
 import { ICupping } from '../../interfaces/cupping/iCupping';
@@ -32,6 +33,28 @@ export function shownFlavors(
   );
 }
 
+/** The score apart from the rest of its text ("of 110", the features set). */
+function cuppingScoreFigure(
+  cupping: Partial<ICupping> | undefined,
+  translate: TranslateService,
+  language: string,
+): { readonly number: string; readonly unit: string } | undefined {
+  const work = cuppingWork(cupping);
+  if (!cuppingRated(work)) {
+    return undefined;
+  }
+  const score = numberText(cuppingWorkScore(work), language, {
+    min: 1,
+    max: 1,
+  });
+  const count = cuppingSetCount(work);
+  const text = translate.instant(
+    count < 10 ? 'CUPPING.SCORE_PART' : 'CUPPING.SCORE_SHOWN',
+    { score, count },
+  ) as string;
+  return { number: score, unit: text.replace(score, '').trim() };
+}
+
 /**
  * The score of a cupping as a detail shows it, "80,5 of 110", with the
  * features set while not all are ("· 3 of 10 features"); undefined when
@@ -42,19 +65,8 @@ export function cuppingScoreText(
   translate: TranslateService,
   language: string,
 ): string | undefined {
-  const work = cuppingWork(cupping);
-  if (!cuppingRated(work)) {
-    return undefined;
-  }
-  const score = numberText(cuppingWorkScore(work), language, {
-    min: 1,
-    max: 1,
-  });
-  const count = cuppingSetCount(work);
-  return translate.instant(
-    count < 10 ? 'CUPPING.SCORE_PART' : 'CUPPING.SCORE_SHOWN',
-    { score, count },
-  ) as string;
+  const figure = cuppingScoreFigure(cupping, translate, language);
+  return figure && `${figure.number} ${figure.unit}`;
 }
 
 /** The aromas as a value of a detail or card, those of the wheel with their colour. */
@@ -153,18 +165,41 @@ export function cuppingCell(
   const begun =
     shownFlavors(flavor, translate).length > 0 ||
     (typeof cupping?.notes === 'string' && cupping.notes.trim() !== '');
-  const shown =
-    cuppingScoreText(cupping, translate, language) ??
-    (translate.instant(
-      begun ? 'CUPPING.NO_FEATURES_YET' : 'POPOVER_BREWS_OPTION_CUPPING',
-    ) as string);
+  const figure = cuppingScoreFigure(cupping, translate, language);
+  const shown = figure
+    ? `${figure.number} ${figure.unit}`
+    : (translate.instant(
+        begun ? 'CUPPING.NO_FEATURES_YET' : 'POPOVER_BREWS_OPTION_CUPPING',
+      ) as string);
   return {
     key: 'cupping',
     label,
     shown,
+    ...(figure ? { figure } : {}),
     link: true,
     edge: true,
     wide: true,
     ...(info ? { info } : {}),
   };
+}
+
+/**
+ * Large text for the tasting page: from 200 %, and on a phone of 320 from
+ * 130 %. Then the net is left out and the score's parts take a line each.
+ */
+export function cuppingBig(textScale: number, width: number): boolean {
+  // 130 % measures a hair below 1.3 in layout units.
+  return (
+    valuesAsList(textScale) ||
+    (width <= 320 && Math.round(textScale * 100) >= 130)
+  );
+}
+
+/**
+ * The text up to its last word, and that word: kept on one line with what
+ * follows it (the (i)), so that never wraps alone.
+ */
+export function lastWordApart(text: string): [string, string] {
+  const at = text.lastIndexOf(' ') + 1;
+  return [text.slice(0, at), text.slice(at)];
 }
