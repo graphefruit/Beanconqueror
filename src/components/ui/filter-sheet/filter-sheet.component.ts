@@ -376,7 +376,7 @@ export class FilterSheetComponent {
     this.focusNext.set(at);
   }
 
-  /** "None": no value of the shown group picked. */
+  /** "Clear selection": no value of the shown group picked. */
   protected clearPage(): void {
     const values = new Set(
       this.model().groups[this.page() ?? -1]?.options.map(

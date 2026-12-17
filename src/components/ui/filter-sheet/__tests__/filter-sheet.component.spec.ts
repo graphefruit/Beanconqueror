@@ -112,7 +112,7 @@ describe('FilterSheetComponent', () => {
       LIST_FILTER_STATES: 'Filter',
       LIST_FILTER_ALL_VALUES: 'alle {{count}}',
       LIST_FILTER_BACK: 'Zurück zu Sortieren und filtern',
-      LIST_FILTER_NONE: 'Keine',
+      LIST_FILTER_CLEAR_SELECTION: 'Auswahl aufheben',
       LIST_FILTER_SEARCH_VALUES: 'Werte durchsuchen',
       LIST_FILTER_SEARCH_NONE: 'Kein Wert passt zu „{{query}}“.',
     });
@@ -512,7 +512,11 @@ describe('FilterSheetComponent', () => {
         [...element().querySelectorAll('.facet-title')].map((title) =>
           title.textContent.trim(),
         );
+      // The heading names the section for screen readers only.
       expect(element().querySelectorAll('section h2').length).toBe(1);
+      expect(element().querySelector('section h2').className).toBe(
+        'visually-hidden',
+      );
       expect(titles()).toEqual(['Röster', 'Bohnensorte']);
 
       row().click();
@@ -535,7 +539,7 @@ describe('FilterSheetComponent', () => {
       );
     });
 
-    it('goes back with the picks named in the row, the picked first on the page, and clears them with "None"', async () => {
+    it('goes back with the picks named in the row, the picked first on the page, and clears them with "Clear selection"', async () => {
       row().click();
       await settle();
       tick('Roaster 150', true);
@@ -561,7 +565,7 @@ describe('FilterSheetComponent', () => {
       const none = element().querySelector<HTMLElement & { disabled: boolean }>(
         'ion-button.reset',
       );
-      expect(none.textContent.trim()).toBe('Keine');
+      expect(none.textContent.trim()).toBe('Auswahl aufheben');
       expect(none.disabled).toBeFalse();
       none.click();
       await settle();

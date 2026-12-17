@@ -9,7 +9,7 @@
       <div class="head">
         <h1 class="title">{{ facet.title }}</h1>
         <ion-button class="reset bq-text" fill="clear" [disabled]="!facet.any" (click)="clearPage()">{{
-          'LIST_FILTER_NONE' | translate
+          'LIST_FILTER_CLEAR_SELECTION' | translate
         }}</ion-button>
       </div>
     } @else {
@@ -102,8 +102,9 @@
       </fieldset>
     }
     @if (groups().length > 0 || facetRows().length > 0) {
-      <section class="apart" aria-labelledby="filter-sheet-properties">
-        <h2 id="filter-sheet-properties" class="legend">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
+      <section class="apart properties" aria-labelledby="filter-sheet-properties">
+        <!-- Named for screen readers only; the groups name themselves. -->
+        <h2 id="filter-sheet-properties" class="visually-hidden">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
         @for (group of groups(); track group.title; let index = $index) {
           @if (group.row) {
             @let summary = group.chosen || ('LIST_FILTER_ALL_VALUES' | translate: { count: group.options.length });

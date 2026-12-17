@@ -2547,7 +2547,7 @@
     "LIST_FILTER_SHOW_BUTTON": "Anzeigen",
     "LIST_FILTER_ALL_VALUES": "alle {{count}}",
     "LIST_FILTER_BACK": "Zurück zu Sortieren und filtern",
-    "LIST_FILTER_NONE": "Keine",
+    "LIST_FILTER_CLEAR_SELECTION": "Auswahl aufheben",
     "LIST_FILTER_SEARCH_VALUES": "Werte durchsuchen",
     "LIST_FILTER_SEARCH_NONE": "Kein Wert passt zu „{{query}}“.",
     "LIST_SORT_OWN": "Eigene Sortierung",
