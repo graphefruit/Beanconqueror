@@ -76,8 +76,8 @@ describe('detail building blocks', () => {
     );
 
     const button = head.querySelector<HTMLButtonElement>('h2 button');
-    // The arrow is joined to the last word by a word joiner (U+2060).
-    expect(button.textContent.trim()).toBe('Kiambu AA\u2060');
+    // Exactly the name: the arrow adds nothing to read or to find it by.
+    expect(button.textContent).toBe('Kiambu AA');
     button.click();
     expect(fixture.componentInstance.opened).toBe(1);
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
@@ -125,11 +125,15 @@ describe('detail building blocks', () => {
     fixture.componentInstance.width.set(Math.ceil(lastWord + around + 2));
     await settle();
 
-    const chevron = head.querySelector('.chevron').getBoundingClientRect();
-    text.selectNodeContents(words().at(-1).firstChild);
+    // The arrow is drawn at the end of the last word, in its one line.
+    const last = words().at(-1);
+    text.selectNodeContents(last.firstChild);
     const word = text.getBoundingClientRect();
-    expect(chevron.top).toBeLessThan(word.bottom);
-    expect(chevron.left).toBeGreaterThanOrEqual(word.right - 0.5);
+    for (const box of last.getClientRects()) {
+      expect(box.top).toBeCloseTo(word.top, 0);
+    }
+    expect(last.getBoundingClientRect().right).toBeGreaterThan(word.right + 5);
+    expect(last.textContent).toBe('Collection');
     expect(head.classList).toContain('bare');
   });
 

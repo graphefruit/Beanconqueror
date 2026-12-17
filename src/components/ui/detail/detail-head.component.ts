@@ -13,10 +13,6 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
-
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
@@ -35,7 +31,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
 @Component({
   selector: 'app-detail-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, NgTemplateOutlet],
+  imports: [NgTemplateOutlet],
   host: { '[class.bare]': 'bare()' },
   styles: `
     /* A card: 16 round, 14 by 16 inside. */
@@ -106,13 +102,26 @@ import { valuesAsList } from '../card-values/card-values-rules';
       outline-offset: var(--bq-focus-ring-offset);
     }
 
-    .chevron {
-      display: inline-block;
-      width: 0.7em;
-      height: 0.7em;
+    /* "›" after the last word of a link: an empty inline box, so no line
+       breaks before it, and it adds nothing to the text of the name. */
+    .arrow::after {
+      content: '';
       margin-inline-start: var(--bq-space-1);
-      vertical-align: middle;
-      color: var(--bq-text-secondary);
+      padding-inline-start: 0.7em;
+      background-color: var(--bq-text-secondary);
+      mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M184 112l144 144-144 144"/></svg>')
+        no-repeat center / 0.7em 0.7em;
+    }
+
+    :host-context([dir='rtl']) .arrow::after {
+      transform: scaleX(-1);
+    }
+
+    @media (forced-colors: active) {
+      .arrow::after {
+        forced-color-adjust: none;
+        background-color: CanvasText;
+      }
     }
 
     .word {
@@ -197,10 +206,8 @@ import { valuesAsList } from '../card-values/card-values-rules';
     </div>
     <ng-content select="[bqBelow]" />
     <ng-template #wordsOfName>
-      <!-- The arrow of a link is joined to the last word (word joiner), so
-           it never stands alone in a line. -->
       <!-- prettier-ignore -->
-      @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}@if (last && link()) {&#8288;<ion-icon class="chevron" name="chevron-forward-outline" aria-hidden="true" />}</span>{{ last ? '' : ' ' }}}
+      @for (word of words(); track $index; let last = $last) {<span class="word" [class.arrow]="last && link()">{{ word }}</span>{{ last ? '' : ' ' }}}
     </ng-template>
   `,
 })
@@ -228,7 +235,6 @@ export class DetailHeadComponent {
   );
 
   public constructor() {
-    addIcons({ chevronForwardOutline });
     afterRenderEffect(() => {
       this.words();
       this.textScale();

@@ -415,12 +415,8 @@ describe('BrewDetailComponent', () => {
     await show(fullBrew());
 
     const head = root().querySelector('app-detail-head');
-    // The arrow of the link is joined to the last word (U+2060).
     expect(
-      head
-        .querySelector('h2')
-        .textContent.replace(/[\s\u2060]+/g, ' ')
-        .trim(),
+      head.querySelector('h2').textContent.replace(/\s+/g, ' ').trim(),
     ).toBe('Kiambu AA');
     const lines = [...head.querySelectorAll('p.lines')].map((line) =>
       line.textContent.replace(/\s+/g, ' ').trim(),
