@@ -530,15 +530,16 @@ $bq-page: ':where(.bq-page):is(html *)';
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    // A row may come from a component of its own that wraps its ion-item
-    // (the log link and the reset of a device): it counts as the outer row,
-    // and the row next to it does not. Folded rows (.bq-fold) lie below their
-    // head, so they never start the card.
+    // Rows may come from a component of their own that wraps their
+    // ion-items (the log link and the reset of a device, a rating scale, a
+    // group of radios): its first and last row count as the outer rows, and a
+    // row next to it does not. Folded rows (.bq-fold) lie below their head, so
+    // they never start the card.
     &:not([slot='content'])
       > ion-item:first-of-type:not(:not(ion-item):has(> ion-item) ~ *),
     &:not([slot='content'])
       > :not(ion-item):has(> ion-item):first-child
-      > ion-item {
+      > ion-item:first-of-type {
       &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
         border-start-start-radius: var(--bq-radius-card);
@@ -547,7 +548,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     > ion-item:last-of-type:not(:has(~ :not(ion-item) > ion-item)),
-    > :not(ion-item):has(> ion-item):last-child > ion-item {
+    > :not(ion-item):has(> ion-item):last-child > ion-item:last-of-type {
       &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
         border-end-start-radius: var(--bq-radius-card);
@@ -641,11 +642,22 @@ $bq-page: ':where(.bq-page):is(html *)';
       --inner-padding-end: var(--bq-card-pad);
     }
 
-    // A closed last head is the bottom of the card: no line under it.
+    // The first head starts the card, a closed last head ends it: their
+    // corners and focus rings follow the card's, and no line ends it.
+    ion-accordion:first-of-type > ion-item[slot='header']::part(native) {
+      border-start-start-radius: var(--bq-radius-card);
+      border-start-end-radius: var(--bq-radius-card);
+    }
+
     ion-accordion:last-of-type:not(.accordion-expanded)
       > ion-item[slot='header'] {
       --border-width: 0;
       --inner-border-width: 0;
+
+      &::part(native) {
+        border-end-start-radius: var(--bq-radius-card);
+        border-end-end-radius: var(--bq-radius-card);
+      }
     }
 
     .ion-accordion-toggle-icon {

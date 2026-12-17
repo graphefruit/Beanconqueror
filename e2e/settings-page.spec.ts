@@ -3,11 +3,13 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { headingOutline } from './support/headings';
 import {
+  cardWith,
   choose,
   moveSlider,
   openSettings,
   openWebhookPage,
   SETTINGS_GROUPS,
+  settingsPage,
   settingSwitch,
   startOnSettings,
   storedSettings,
@@ -16,6 +18,7 @@ import {
   type SettingsGroup,
   type StoredSettings,
 } from './support/settings';
+import { expectRowsRoundedLikeCard } from './support/small-screen';
 import { mainTabName } from './support/texts';
 import { toast } from './support/toast';
 
@@ -428,4 +431,21 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
       cloud_ai_model: '',
       cloud_ai_base_url: '',
     });
+});
+
+test('a rating scale of its own rounds only the outer rows of its card', async ({
+  page,
+}) => {
+  // 7 points in steps of 1 is no scale to choose, so maximum and step show as rows of their own.
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.bean_rating = 7;
+      settings.bean_rating_steps = 1;
+    },
+    'Beans',
+  );
+  const card = cardWith(settingsPage(page), 'Highest rating');
+  await expect(card).toHaveCount(1);
+  await expectRowsRoundedLikeCard(card);
 });

@@ -9,6 +9,7 @@ import { measureLayout } from './support/layout';
 import { profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
+  cardWith,
   devicePage,
   devicePageLayout,
   holdSlidersLocked,
@@ -22,6 +23,7 @@ import {
   switchOn,
   type StoredSettings,
 } from './support/settings';
+import { expectRowsRoundedLikeCard } from './support/small-screen';
 import { mainTabName } from './support/texts';
 
 /**
@@ -274,6 +276,9 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   await devicePage(page)
     .getByRole('button', { name: /^Troubleshooting & expert/ })
     .click();
+  await expectRowsRoundedLikeCard(
+    cardWith(devicePage(page), /Troubleshooting & expert/),
+  );
   const scale = await devicePageLayout(page);
   expect(Math.abs(scale.titleOffset)).toBeLessThanOrEqual(1);
   expect(scale.foldIsOneCard).toBe(true);

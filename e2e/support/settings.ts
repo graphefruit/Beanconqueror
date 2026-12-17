@@ -411,3 +411,12 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
     };
   });
 }
+
+/** The card of rows (or of folded rows) in `scope` that holds `text`. */
+export function cardWith(scope: Locator, text: string | RegExp): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const cards = scope.locator(
+    'ion-list.bq-rows:not([slot="content"]), .bq-fold',
+  );
+  return cards.filter({ hasText: text });
+}
