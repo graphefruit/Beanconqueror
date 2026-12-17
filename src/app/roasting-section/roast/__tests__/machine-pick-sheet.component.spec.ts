@@ -140,7 +140,7 @@ describe('MachinePickSheetComponent', () => {
     expect(heads()).toEqual([]);
     expect(names()).toEqual(['Behmor 1600+']);
     expect(plain(radios()[0].querySelector('.sub')?.textContent)).toBe(
-      'archived · 0 roasts',
+      'Archived · 0 roasts',
     );
   });
 

@@ -73,7 +73,7 @@ import { RoastingMachineWording } from '../roasting-machine-wording';
       <h1 class="title">{{ name() }}</h1>
     }
     @if (archived()) {
-      <p class="meta">{{ words.t('MILL_CARD_SAY_ARCHIVED') }}</p>
+      <p class="meta">{{ words.t('ARCHIVED') }}</p>
     }
     <app-value-row class="values" [values]="values()" />
     @if (withoutGreen()) {

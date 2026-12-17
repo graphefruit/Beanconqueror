@@ -293,18 +293,18 @@ export class MachinePickSheetComponent {
   private row(machine: DeepReadonly<IRoastingMachine>): PickRow {
     const name = this.words.name(machine);
     const subline = this.words.subline(this.words.stats(machine.config.uuid));
-    const archived = isArchived(machine)
-      ? this.words.t('MILL_CARD_SAY_ARCHIVED')
-      : '';
-    const shown = [archived, ...subline.shown].filter((part) => part !== '');
-    const said = [name, archived, ...subline.said].filter(
-      (part) => part !== '',
-    );
+    const archived = isArchived(machine);
+    const shown = [archived ? this.words.t('ARCHIVED') : '', ...subline.shown];
+    const said = [
+      name,
+      archived ? this.words.t('MILL_CARD_SAY_ARCHIVED') : '',
+      ...subline.said,
+    ];
     return {
       value: machine.config.uuid,
       name,
-      sub: shown.join('\u00a0· '),
-      said: said.join(', '),
+      sub: shown.filter((part) => part !== '').join('\u00a0· '),
+      said: said.filter((part) => part !== '').join(', '),
       photo: machine.attachments?.[0],
     };
   }

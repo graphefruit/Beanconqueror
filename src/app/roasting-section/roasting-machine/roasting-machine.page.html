@@ -47,6 +47,7 @@
               @if (split()) {
                 <app-roasting-machine-card
                   [machine]="machine"
+                  [archivedFirst]="segment() === 'open'"
                   [current]="machine.config.uuid === current()"
                   [menuOpen]="menuFor() === machine.config.uuid"
                   (toggled)="choose(machine)"
@@ -55,6 +56,7 @@
               } @else {
                 <app-roasting-machine-card
                   [machine]="machine"
+                  [archivedFirst]="segment() === 'open'"
                   [expanded]="open().has(machine.config.uuid)"
                   [menuOpen]="menuFor() === machine.config.uuid"
                   (toggled)="toggle(machine)"

@@ -90,6 +90,8 @@ export class RoastingMachineCardComponent {
   /** Beside the detail on a wide tablet: whether this machine is shown. */
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
+  /** Among current machines, as a hit of the search: "Archived" leads its line. */
+  public readonly archivedFirst = input(false);
   public readonly toggled = output<void>();
   /** A button of the bar: ROASTING_MACHINE_ACTION.EDIT, DETAIL or UNARCHIVE. */
   public readonly action = output<string>();
@@ -101,7 +103,15 @@ export class RoastingMachineCardComponent {
   private readonly stats = computed(() =>
     this.words.stats(this.machine().config.uuid),
   );
-  protected readonly subline = computed(() => this.words.subline(this.stats()));
+  private readonly line = computed(() => this.words.subline(this.stats()));
+  protected readonly subline = computed(() =>
+    this.archivedFirst() && isArchived(this.machine())
+      ? {
+          shown: [this.words.t('ARCHIVED'), ...this.line().shown],
+          said: this.line().said,
+        }
+      : this.line(),
+  );
   protected readonly amount = computed(() => this.words.amount(this.stats()));
   protected readonly panelId = computed(
     () => `roasting-machine-${this.machine().config.uuid}-actions`,

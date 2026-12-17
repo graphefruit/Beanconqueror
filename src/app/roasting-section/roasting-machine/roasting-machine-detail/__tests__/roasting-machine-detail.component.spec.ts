@@ -122,7 +122,7 @@ describe('RoastingMachineDetailComponent', () => {
     let asked = 0;
     fixture.componentInstance.unarchive.subscribe(() => asked++);
 
-    expect(text('.meta')).toBe('archived');
+    expect(text('.meta')).toBe('Archived');
     element().querySelector<HTMLElement>('ion-button.unarchive')?.click();
 
     expect(asked).toBe(1);

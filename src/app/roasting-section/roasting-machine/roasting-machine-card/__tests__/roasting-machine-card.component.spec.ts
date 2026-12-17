@@ -92,6 +92,15 @@ describe('RoastingMachineCardComponent', () => {
     ).toBe('–');
   });
 
+  it('leads its line with "Archived" among current machines, as a hit of the search', async () => {
+    await show(BEHMOR);
+    expect(sub()).toBe('0 roasts');
+
+    fixture.componentRef.setInput('archivedFirst', true);
+    fixture.detectChanges();
+    expect(sub()).toBe('Archived · 0 roasts');
+  });
+
   it('never shows an empty name for a machine stored without one', async () => {
     await show(UNNAMED);
 
