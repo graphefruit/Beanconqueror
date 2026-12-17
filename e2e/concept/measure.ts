@@ -29,13 +29,15 @@ export function conceptFile(name: string): string {
 
 /**
  * Measures `targets` inside `scope` (the whole page or a frame) relative to its top left corner,
- * and writes the measure as `<file>.json` and a picture of the scope as `<file>.png`.
+ * and writes the measure as `<file>.json` and a picture of the scope as `<file>.png`. Of the
+ * names in `every` all visible matches are measured, the first under the name itself.
  */
 export async function measure(
   scope: Page | Locator,
   targets: Targets,
   file: string,
   textBoxes: readonly string[] = [],
+  every: readonly string[] = [],
 ): Promise<ScreenMeasure> {
   const isPage = 'goto' in scope;
   const origin = isPage ? { x: 0, y: 0 } : await scope.boundingBox();
@@ -52,6 +54,16 @@ export async function measure(
             origin,
             text: textBoxes.includes(name),
           });
+  }
+  // Every further match of these as `name#2`, `name#3`…: their start edges count one by one.
+  for (const name of every) {
+    const all = scope.locator(targets[name]).locator('visible=true');
+    const count = Math.min(await all.count(), 12);
+    for (let at = 1; at < count; at++) {
+      result[`${name}#${at + 1}`] = await all
+        .nth(at)
+        .evaluate(readElement, { origin, text: false });
+    }
   }
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(`${file}.json`, `${JSON.stringify(result, null, 2)}\n`);

@@ -129,6 +129,8 @@ async function toTop(page: Page): Promise<void> {
 test('new bean: empty, typed in, a degree chosen, its rarer fields opened', async ({
   page,
 }, testInfo) => {
+  // Four measures with pictures in one run; WebKit on a tablet needs longer.
+  test.setTimeout(90_000);
   await startWithFrameData(page, 'de');
   await openBeansDe(page);
   await page

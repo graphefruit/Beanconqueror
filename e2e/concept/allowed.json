@@ -703,7 +703,12 @@
     },
     "card.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
-      "projects": ["320-webkit-dark", "320-webkit-light"]
+      "projects": [
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
+        "320-webkit-dark",
+        "320-webkit-light"
+      ]
     },
     "cell.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -1670,7 +1675,6 @@
         "320-chromium-light",
         "320-webkit-light",
         "390-chromium-light",
-        "390-webkit-dark",
         "390-webkit-light",
         "tablet-landscape-chromium-light",
         "tablet-landscape-webkit-light"
@@ -3934,6 +3938,8 @@
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
+        "320-chromium-text200-dark",
+        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light"
       ]
@@ -4403,6 +4409,10 @@
     }
   },
   "bean/selbst": {
+    "card.height": {
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
     "cellLabel.color": {
       "reason": "Labels in the secondary text colour; a tertiary colour is an open token question.",
       "projects": [
@@ -4583,10 +4593,8 @@
       ]
     },
     "readonlyCell.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "On a tablet the form is a column of the dialog (decided); widths and wraps differ.",
       "projects": [
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "tablet-landscape-chromium-dark",
         "tablet-landscape-chromium-light",
         "tablet-landscape-webkit-dark",
@@ -4974,6 +4982,10 @@
       ]
     },
     "blendOfferButton.height": {
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
+    },
+    "card.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
@@ -6304,31 +6316,14 @@
   },
   "roast/edit": {
     "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "cell.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -6360,17 +6355,11 @@
         "tablet-landscape-webkit-light"
       ]
     },
-    "cellLabel.fontSize": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    },
     "cellLabel.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -6441,23 +6430,8 @@
       ]
     },
     "greenWeight.height": {
-      "reason": "Without a connected scale (decided) the row has no scale button: 48 pt; the frame draws the scale (56).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "head.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
@@ -6519,12 +6493,10 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "numberValue.x": {
-      "reason": "Without a connected scale (decided) the green bean weight ends at the edge where the frame draws the scale button.",
+      "reason": "The frame keeps 12 pt at the end of the green bean row after its value, where its scale button stood (hidden here, as the browser has no scale); the app ends the value at the text edge.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -6711,7 +6683,7 @@
       ]
     },
     "weightOutNote.color": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "Note under a value in the secondary text colour; a tertiary colour is an open token question.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -6743,31 +6715,14 @@
   },
   "roast/edit-lager": {
     "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "cell.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -6799,17 +6754,11 @@
         "tablet-landscape-webkit-light"
       ]
     },
-    "cellLabel.fontSize": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    },
     "cellLabel.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -6880,23 +6829,8 @@
       ]
     },
     "greenWeight.height": {
-      "reason": "Without a connected scale (decided) the row has no scale button: 48 pt; the frame draws the scale (56).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "head.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
@@ -6958,12 +6892,10 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "numberValue.x": {
-      "reason": "Without a connected scale (decided) the green bean weight ends at the edge where the frame draws the scale button.",
+      "reason": "The frame keeps 12 pt at the end of the green bean row after its value, where its scale button stood (hidden here, as the browser has no scale); the app ends the value at the text edge.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -7150,7 +7082,7 @@
       ]
     },
     "weightOutNote.color": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "Note under a value in the secondary text colour; a tertiary colour is an open token question.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -7182,31 +7114,14 @@
   },
   "roast/frozen": {
     "card.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "cell.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -7238,17 +7153,11 @@
         "tablet-landscape-webkit-light"
       ]
     },
-    "cellLabel.fontSize": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    },
     "cellLabel.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -7319,23 +7228,8 @@
       ]
     },
     "greenWeight.height": {
-      "reason": "Without a connected scale (decided) the row has no scale button: 48 pt; the frame draws the scale (56).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "head.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
@@ -7408,12 +7302,10 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "numberValue.x": {
-      "reason": "Without a connected scale (decided) the green bean weight ends at the edge where the frame draws the scale button.",
+      "reason": "The frame keeps 12 pt at the end of the green bean row after its value, where its scale button stood (hidden here, as the browser has no scale); the app ends the value at the text edge.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -7600,7 +7492,7 @@
       ]
     },
     "weightOutNote.color": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "Note under a value in the secondary text colour; a tertiary colour is an open token question.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -7643,11 +7535,7 @@
         "390-chromium-dark",
         "390-chromium-light",
         "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
+        "390-webkit-light"
       ]
     },
     "cell.height": {
@@ -7688,17 +7576,11 @@
         "tablet-landscape-webkit-light"
       ]
     },
-    "cellLabel.fontSize": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    },
     "cellLabel.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -7815,23 +7697,8 @@
       ]
     },
     "greenWeight.height": {
-      "reason": "Without a connected scale (decided) the row has no scale button: 48 pt; the frame draws the scale (56).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "head.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
@@ -7888,7 +7755,7 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "notes.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "Notes are a cell of the grid (6 pt below the field); the frame draws a block of its own with 10.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -7907,7 +7774,7 @@
       ]
     },
     "notes.paddingBottom": {
-      "reason": "Space split between padding and the control inside; the row height matches.",
+      "reason": "Notes are a cell of the grid (6 pt below the field); the frame draws a block of its own with 10.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -7926,12 +7793,10 @@
       ]
     },
     "numberValue.x": {
-      "reason": "Without a connected scale (decided) the green bean weight ends at the edge where the frame draws the scale button.",
+      "reason": "The frame keeps 12 pt at the end of the green bean row after its value, where its scale button stood (hidden here, as the browser has no scale); the app ends the value at the text edge.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -8119,7 +7984,6 @@
         "320-chromium-light",
         "320-webkit-light",
         "390-chromium-light",
-        "390-webkit-dark",
         "390-webkit-light",
         "tablet-landscape-chromium-light",
         "tablet-landscape-webkit-light"
@@ -8220,11 +8084,7 @@
         "390-chromium-dark",
         "390-chromium-light",
         "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
+        "390-webkit-light"
       ]
     },
     "cell.height": {
@@ -8232,8 +8092,6 @@
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -8265,17 +8123,11 @@
         "tablet-landscape-webkit-light"
       ]
     },
-    "cellLabel.fontSize": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    },
     "cellLabel.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -8392,23 +8244,8 @@
       ]
     },
     "greenWeight.height": {
-      "reason": "Without a connected scale (decided) the row has no scale button: 48 pt; the frame draws the scale (56).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "head.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
@@ -8465,7 +8302,7 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "notes.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "Notes are a cell of the grid (6 pt below the field); the frame draws a block of its own with 10.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -8484,7 +8321,7 @@
       ]
     },
     "notes.paddingBottom": {
-      "reason": "Space split between padding and the control inside; the row height matches.",
+      "reason": "Notes are a cell of the grid (6 pt below the field); the frame draws a block of its own with 10.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -8503,12 +8340,10 @@
       ]
     },
     "numberValue.x": {
-      "reason": "Without a connected scale (decided) the green bean weight ends at the edge where the frame draws the scale button.",
+      "reason": "The frame keeps 12 pt at the end of the green bean row after its value, where its scale button stood (hidden here, as the browser has no scale); the app ends the value at the text edge.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -8696,7 +8531,6 @@
         "320-chromium-light",
         "320-webkit-light",
         "390-chromium-light",
-        "390-webkit-dark",
         "390-webkit-light",
         "tablet-landscape-chromium-light",
         "tablet-landscape-webkit-light"
@@ -8766,11 +8600,7 @@
         "390-chromium-dark",
         "390-chromium-light",
         "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
+        "390-webkit-light"
       ]
     },
     "cell.height": {
@@ -8811,17 +8641,11 @@
         "tablet-landscape-webkit-light"
       ]
     },
-    "cellLabel.fontSize": {
-      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
-      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
-    },
     "cellLabel.height": {
       "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -8938,23 +8762,8 @@
       ]
     },
     "greenWeight.height": {
-      "reason": "Without a connected scale (decided) the row has no scale button: 48 pt; the frame draws the scale (56).",
-      "projects": [
-        "320-chromium-dark",
-        "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
-        "320-webkit-dark",
-        "320-webkit-light",
-        "390-chromium-dark",
-        "390-chromium-light",
-        "390-webkit-dark",
-        "390-webkit-light",
-        "tablet-landscape-chromium-dark",
-        "tablet-landscape-chromium-light",
-        "tablet-landscape-webkit-dark",
-        "tablet-landscape-webkit-light"
-      ]
+      "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
+      "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "head.height": {
       "reason": "At 200 % the app keeps its rows and wraps by its own rules (all text grows, nothing is cut).",
@@ -9011,7 +8820,7 @@
       "projects": ["320-chromium-text200-dark", "320-chromium-text200-light"]
     },
     "notes.height": {
-      "reason": "German texts wrap at other places than in the frame (fields and labels of the app, data of the state).",
+      "reason": "Notes are a cell of the grid (6 pt below the field); the frame draws a block of its own with 10.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -9030,7 +8839,7 @@
       ]
     },
     "notes.paddingBottom": {
-      "reason": "Space split between padding and the control inside; the row height matches.",
+      "reason": "Notes are a cell of the grid (6 pt below the field); the frame draws a block of its own with 10.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
@@ -9049,12 +8858,10 @@
       ]
     },
     "numberValue.x": {
-      "reason": "Without a connected scale (decided) the green bean weight ends at the edge where the frame draws the scale button.",
+      "reason": "The frame keeps 12 pt at the end of the green bean row after its value, where its scale button stood (hidden here, as the browser has no scale); the app ends the value at the text edge.",
       "projects": [
         "320-chromium-dark",
         "320-chromium-light",
-        "320-chromium-text200-dark",
-        "320-chromium-text200-light",
         "320-webkit-dark",
         "320-webkit-light",
         "390-chromium-dark",
@@ -9242,7 +9049,6 @@
         "320-chromium-light",
         "320-webkit-light",
         "390-chromium-light",
-        "390-webkit-dark",
         "390-webkit-light",
         "tablet-landscape-chromium-light",
         "tablet-landscape-webkit-light"

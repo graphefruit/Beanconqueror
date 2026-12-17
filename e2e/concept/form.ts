@@ -50,7 +50,11 @@ const STARTS = new Set([
   'readonlyValue',
   'originShare',
   'stars',
+  'timeCell',
 ]);
+
+/** Of these all matches are measured: the share column and the time cells, row by row. */
+const EVERY = ['originShare', 'timeCell'];
 
 /** Titles spaced by padding on one side and by margin on the other: their text is measured. */
 const TEXT_BOXES = ['groupTitle'];
@@ -105,6 +109,7 @@ export async function checkForm(
     check.appTargets,
     conceptFile(`${file}-app`),
     TEXT_BOXES,
+    EVERY.filter((name) => name in check.appTargets),
   );
   expect(app['title'], 'the app is measured').not.toBeNull();
   if (!check.overlay) {
@@ -112,10 +117,22 @@ export async function checkForm(
   }
 
   const { textSize } = testInfo.project.use as { textSize?: string };
+  if (!check.overlay) {
+    await expectNoDotAtLineStart(check.app);
+  }
   const textScale = textSize === '200%' ? 2 : 1;
   const { framePage, frame } = await openFrame(page, check.screen, {
     state: check.state,
     textScale,
+  });
+  // The app shows a scale button only with a connected scale (decided); the browser has
+  // none, so the frame is measured without its scale buttons too.
+  await frame.evaluate((main) => {
+    for (const button of main.querySelectorAll<HTMLElement>(
+      'button.side[data-a="scale"]',
+    )) {
+      button.style.display = 'none';
+    }
   });
   if (check.onFrame) {
     await check.onFrame(frame);
@@ -132,6 +149,7 @@ export async function checkForm(
     check.frameTargets,
     conceptFile(`${file}-frame`),
     TEXT_BOXES,
+    EVERY.filter((name) => name in check.frameTargets),
   );
   // The whole frame, also what its page scrolls to.
   await frame.evaluate((main) => {
@@ -162,7 +180,7 @@ export async function checkForm(
   const counted = deviations.filter(
     (one) =>
       COUNTED.has(one.property) ||
-      (one.property === 'x' && STARTS.has(one.element)),
+      (one.property === 'x' && STARTS.has(one.element.split('#')[0])),
   );
   const project = testInfo.project.name;
   const allowed = ALLOWED[check.name] ?? {};
@@ -216,6 +234,29 @@ function fromCardEdge(measured: ScreenMeasure): ScreenMeasure {
       one && { ...one, x: Math.round((one.x - edge) * 10) / 10 },
     ]),
   );
+}
+
+/**
+ * No line of pieces ("Kenia · Kiambu · SL28") starts with a dot: the dot of the first piece of
+ * every line lies outside its box, every other dot inside it, on the line of its piece.
+ */
+async function expectNoDotAtLineStart(app: Locator): Promise<void> {
+  const wrong = await app.locator('app-pieces').evaluateAll((boxes) =>
+    boxes.flatMap((box, at) => {
+      const left = box.getBoundingClientRect().left;
+      const items = [...box.querySelectorAll('.item')].map((item) => ({
+        dot: item.querySelector('.dot')!.getBoundingClientRect(),
+        piece: item.querySelector('.piece')!.getBoundingClientRect(),
+      }));
+      return items.flatMap(({ dot, piece }, index) => {
+        const first =
+          index === 0 || Math.abs(items[index - 1].piece.top - piece.top) > 1;
+        const hidden = dot.right <= left + 0.5;
+        return first === hidden ? [] : [`pieces ${at + 1}, piece ${index + 1}`];
+      });
+    }),
+  );
+  expect(wrong, 'a dot starts or ends a line of pieces').toEqual([]);
 }
 
 /** Clicks in the frame by the page: at 200 % its switches may lie over the parts. */

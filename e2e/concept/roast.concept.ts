@@ -124,6 +124,8 @@ async function editRoast(page: Page, name: string, frozen = false) {
 test('recording a roast: empty, its hints, its sheets and the message after saving', async ({
   page,
 }, testInfo) => {
+  // Seven measures and pictures in one run; WebKit on a tablet needs longer.
+  test.setTimeout(90_000);
   await startWithFrameData(page, 'de');
   await openGreenBeansDe(page);
   await greenBeanActionDe(page, FRAME.kenia, 'Rösten');
