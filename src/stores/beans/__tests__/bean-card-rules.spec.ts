@@ -233,6 +233,13 @@ describe('bean-card-rules', () => {
       ]);
     });
 
+    it('keeps the frozen id of a thawed bean after "thawed"', () => {
+      expect(
+        beanSubline(bean({ ...THAWED, frozenId: 'KO1' }), new Set(), true)
+          .facts,
+      ).toEqual([{ key: THAWED_KEY }, { text: 'KO1' }]);
+    });
+
     it('says a frozen bean is frozen, with its frozen id and its roast type only', () => {
       const frozen = { frozenDate: '2026-12-01T10:00:00.000Z' };
       expect(
