@@ -412,6 +412,36 @@ describe('UIAlert confirmation of several texts', () => {
     expect(alerts[0].subHeader).toBe('FIRST(1) SECOND(2)');
     expect(alerts[0].header).toBe('t:TITLE');
   });
+
+  it('asks yes or no with its own translated words and says which was chosen', async () => {
+    const alert = TestBed.inject(UIAlert);
+
+    expect(
+      await alert.showConfirmWithYesNoTranslation(
+        'QUESTION',
+        'TITLE',
+        'KEEP',
+        'DROP',
+        true,
+      ),
+    ).toBe('NO');
+    expect(alerts[0].subHeader).toBe('t:QUESTION');
+    expect(alerts[0].header).toBe('t:TITLE');
+    expect(
+      alerts[0].buttons.map((button: { text: string }) => button.text),
+    ).toEqual(['t:DROP', 't:KEEP']);
+  });
+
+  it('shows a message with its own translated button', async () => {
+    await TestBed.inject(UIAlert).presentCustomPopover(
+      'TITLE',
+      'TEXT',
+      'GOT_IT',
+    );
+
+    expect(alerts[0].message).toBe('t:TEXT');
+    expect(alerts[0].buttons).toEqual([{ text: 't:GOT_IT' }]);
+  });
 });
 
 describe('UIAlert message with technical details', () => {

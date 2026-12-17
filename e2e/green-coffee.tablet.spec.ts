@@ -42,9 +42,11 @@ test('a card chooses the green bean of the right column, which edits and offers 
   await expect(
     page.getByRole('menuitem', { name: 'Edit', exact: true }),
   ).toHaveCount(0);
+  // Ionic puts the content of the dialog into it through a slot.
   await page
-    .getByRole('dialog', { name: GREEN_BEANS.brazil })
-    .getByRole('button', { name: 'Close' })
+    .getByRole('button', { name: 'Close', exact: true })
+    .filter({ visible: true })
+    .last()
     .click();
   await dialogsClosed(page);
 });
