@@ -21,7 +21,7 @@ import {
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
 import {
-  CardHeartComponent,
+  CardFavouriteMarkComponent,
   CardRatingComponent,
 } from '../../../components/ui/card-marks/card-marks.component';
 import { CardValuesComponent } from '../../../components/ui/card-values/card-values.component';
@@ -60,10 +60,10 @@ const GRAPH_HEIGHT = 120;
  * The card of a brew: the picture of its method, the beans as its name,
  * when and with what below, and the values of the view chosen for the list
  * (`level`): compact in one line below the title, standard with the recipe
- * in pairs, detailed with all of them. The rating and the heart, a button
- * of its own, stand at the end of the head, the arrow below them. Opened,
- * up to four more values and the graph follow, then Edit · Repeat · "…" as
- * the last line. A long press opens the sheet of "…". The button of the card
+ * in pairs, detailed with all of them. The rating and, for a favourite,
+ * a heart only to look at stand at the end of the head, the arrow below
+ * them. Opened, up to four more values and the graph follow, then the heart
+ * as a toggle · Edit · Repeat · "…" as the last line. A long press opens the sheet of "…". The button of the card
  * has a short name; the values follow it as a term–value list. Under a head
  * of its day the card shows only the time. The page carries out the actions.
  */
@@ -78,7 +78,7 @@ const GRAPH_HEIGHT = 120;
   imports: [
     TranslatePipe,
     BrewLineComponent,
-    CardHeartComponent,
+    CardFavouriteMarkComponent,
     CardRatingComponent,
     IonIcon,
     ListRowComponent,
@@ -114,12 +114,9 @@ const GRAPH_HEIGHT = 120;
       @if (view().rating; as rating) {
         <app-card-rating bqMarks [rating]="rating" />
       }
-      <app-card-heart
-        bqMarks
-        [on]="!!brew().favourite"
-        [label]="'CARD_FAVOURITE' | translate: { name: actionsName() }"
-        (toggled)="favourite.emit()"
-      />
+      @if (brew().favourite) {
+        <app-card-favourite-mark bqMarks />
+      }
       @if (view().line; as line) {
         <app-brew-line bqLine [line]="line" />
       }
@@ -143,6 +140,8 @@ const GRAPH_HEIGHT = 120;
           [actions]="bar"
           [name]="actionsName()"
           [menuOpen]="menuOpen()"
+          [favourite]="!!brew().favourite"
+          (favouriteToggled)="favourite.emit()"
           (action)="action.emit($event)"
           (more)="more.emit()"
         />
@@ -168,7 +167,7 @@ export class BrewCardComponent {
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
-  /** The heart was tapped. */
+  /** The heart of the opened card was tapped. */
   public readonly favourite = output<void>();
 
   protected readonly graphHeight = GRAPH_HEIGHT;
@@ -313,6 +312,7 @@ export class BrewCardComponent {
       this.when(),
       this.preparation().name,
       this.best() ? this.t('POPOVER_BEST_BREW') : undefined,
+      this.brew().favourite ? this.t('CARD_IS_FAVOURITE') : undefined,
       this.brew().isArchived()
         ? this.t('PREPARATION_LIST_IN_ARCHIVE')
         : undefined,

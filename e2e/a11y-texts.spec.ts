@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { beanCards } from './support/beans';
+import { brewCards, openBrewCard } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { settingsPage } from './support/settings';
 import { statisticScreen } from './support/statistics';
@@ -176,7 +177,8 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openTab(page, language, 'NAV_BREWS');
-      // The heart of the first card (V5 T1).
+      // The heart of the first card, opened by its head.
+      await openBrewCard(brewCards(page).first());
       await visible(
         page.getByRole('button', {
           name: startsWith(t('CARD_FAVOURITE', { name: '' })),

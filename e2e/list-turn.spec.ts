@@ -115,7 +115,9 @@ async function expectLastCardReachable(
   const last = list(page).locator(card).last();
   await expect(last).toBeInViewport({ ratio: 1 });
   await expect
-    .poll(() => isUncovered(last.getByRole('button', { name: options })))
+    .poll(() =>
+      isUncovered(last.getByRole('button', { name: options }).first()),
+    )
     .toBe(true);
 }
 
@@ -128,7 +130,8 @@ test('the brew at the top stays there when the device is turned', async ({
 
   await expectSameTopEntryWhenTurned(page);
 
-  await expectLastCardReachable(page, 'app-brew-card', /^Favourite, /);
+  // The head of the last brew: its first button, whatever its beans.
+  await expectLastCardReachable(page, 'app-brew-card', /\S/);
 });
 
 test('the bean at the top stays there when the device is turned', async ({

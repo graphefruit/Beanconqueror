@@ -44,7 +44,39 @@ export class CardRatingComponent {
 }
 
 /**
- * The heart at the end of the head of a brew or bean card: a toggle named
+ * The heart of a favourite among the marks of a card, closed or open: only
+ * to look at, so a tap meant for the arrow below never hits it. The card says
+ * "Favourite" with its name; the toggle is the first button of the opened
+ * card (`app-card-actions`).
+ */
+@Component({
+  selector: 'app-card-favourite-mark',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonIcon],
+  styles: `
+    /* 4 more beside the rating, so the heart never reads as part of it. */
+    :host {
+      display: inline-grid;
+      place-items: center;
+      margin-inline-start: var(--bq-space-1);
+    }
+
+    /* 18 as the trophy, coral as the toggle. */
+    ion-icon {
+      font-size: 1.125rem;
+      color: var(--bq-text-accent);
+    }
+  `,
+  template: `<ion-icon name="heart" aria-hidden="true" />`,
+})
+export class CardFavouriteMarkComponent {
+  public constructor() {
+    addIcons({ heart });
+  }
+}
+
+/**
+ * The heart at the end of the head of a brew or bean detail: a toggle named
  * `label`, filled while `on`. 28 seen in the line of the marks, a tap of 44
  * from the edge of the card down, into its padding at the end; the arrow
  * keeps 8 below it.
