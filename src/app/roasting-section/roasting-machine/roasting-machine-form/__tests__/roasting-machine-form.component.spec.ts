@@ -53,7 +53,9 @@ describe('RoastingMachineFormComponent', () => {
       .find((machine) => machine.config.uuid === uuid);
   const element = () => fixture.nativeElement as HTMLElement;
   const field = (cell: string) =>
-    element().querySelector<HTMLTextAreaElement>(`app-cell.${cell} textarea`);
+    element().querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `app-cell.${cell} .value`,
+    );
 
   async function show(props: Record<string, unknown> = {}): Promise<void> {
     fixture = TestBed.createComponent(RoastingMachineFormComponent);

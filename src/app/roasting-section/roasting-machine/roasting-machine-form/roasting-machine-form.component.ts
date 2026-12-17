@@ -140,6 +140,7 @@ type Machine = DeepReadonly<IRoastingMachine>;
           class="notes"
           label="NOTES"
           kind="text"
+          [multiline]="true"
           [value]="note()"
           (valueChange)="note.set($event)"
         />
@@ -272,7 +273,7 @@ export class RoastingMachineFormComponent implements OnInit {
       this.nameMissing.set(true);
       this.announcer.announce(this.t('NAME_REQUIRED'));
       this.host.nativeElement
-        .querySelector<HTMLElement>('app-cell.name textarea')
+        .querySelector<HTMLElement>('app-cell.name .value')
         ?.focus();
       return;
     }
