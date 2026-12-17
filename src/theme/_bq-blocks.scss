@@ -226,6 +226,22 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // Ionic's md mode lays the title out after the buttons, so beside Back
+  // alone it sat right of the middle. Beside Back alone it is centred over the
+  // whole bar, as far from both edges as Back reaches (48 and the 4 + 4 of bar
+  // and buttons), so a long title ends before Back. Taps go through to Back.
+  ion-toolbar.bq-head:has(
+      ion-buttons[slot='start'] > ion-back-button:only-child
+    ):not(.bq-head--main):not(
+      :has(ion-buttons[slot='end'] > *, .bq-backlink)
+    )
+    ion-title {
+    position: absolute;
+    inset: 0;
+    padding-inline: calc(var(--bq-space-12) + var(--bq-space-2));
+    pointer-events: none;
+  }
+
   // The title of a form grows with the text and wraps instead of ending in
   // an ellipsis (V5 3.2): in place of ion-title, which keeps one line.
   ion-toolbar.bq-head .bq-form-title {
