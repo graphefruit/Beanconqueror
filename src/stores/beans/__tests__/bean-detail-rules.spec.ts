@@ -1,20 +1,9 @@
-import { BeanManageParameter } from '../../../classes/parameter/beanManageParameter';
-import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
   BeanDetailFacts,
   beanDetailGroups,
   beanDetailHead,
   BeanDetailKey,
 } from '../bean-detail-rules';
-
-/** Every parameter switched on. */
-function allOn(): IBeanParameter {
-  const parameters = new BeanManageParameter();
-  for (const key of Object.keys(parameters)) {
-    (parameters as unknown as Record<string, boolean>)[key] = true;
-  }
-  return parameters;
-}
 
 function facts(values: Partial<BeanDetailFacts> = {}): BeanDetailFacts {
   return {
@@ -26,23 +15,14 @@ function facts(values: Partial<BeanDetailFacts> = {}): BeanDetailFacts {
   };
 }
 
-function keysOf(
-  id: string,
-  parameters = allOn(),
-  bean = facts(),
-): readonly BeanDetailKey[] {
-  return (
-    beanDetailGroups(parameters, bean).find((group) => group.id === id)?.keys ??
-    []
-  );
+function keysOf(id: string, bean = facts()): readonly BeanDetailKey[] {
+  return beanDetailGroups(bean).find((group) => group.id === id)?.keys ?? [];
 }
 
 describe('beanDetailGroups', () => {
   it('shows the values in topical groups, in a fixed order', () => {
     expect(
-      beanDetailGroups(allOn(), facts({ selfRoasted: true })).map(
-        (group) => group.id,
-      ),
+      beanDetailGroups(facts({ selfRoasted: true })).map((group) => group.id),
     ).toEqual([
       'freshness',
       'roast',
@@ -70,7 +50,7 @@ describe('beanDetailGroups', () => {
   });
 
   it('shows nothing of freezing while freezing is switched off', () => {
-    expect(keysOf('freshness', allOn(), facts({ freezing: false }))).toEqual([
+    expect(keysOf('freshness', facts({ freezing: false }))).toEqual([
       'roastingDate',
       'age',
       'bestDate',
@@ -90,7 +70,7 @@ describe('beanDetailGroups', () => {
 
   it('shows the roast log only for a bean roasted by the user', () => {
     expect(keysOf('roastLog')).toEqual([]);
-    expect(keysOf('roastLog', allOn(), facts({ selfRoasted: true }))).toEqual([
+    expect(keysOf('roastLog', facts({ selfRoasted: true }))).toEqual([
       'roaster_machine',
       'green_bean_weight',
       'weight_after',
@@ -122,16 +102,13 @@ describe('beanDetailGroups', () => {
   });
 
   it('shows each variety of a blend as a line with its share', () => {
-    expect(keysOf('origin', allOn(), facts({ varieties: 'several' }))).toEqual([
+    expect(keysOf('origin', facts({ varieties: 'several' }))).toEqual([
       'varieties',
     ]);
   });
 
-  it('shows no origin without varieties or with them switched off', () => {
-    expect(keysOf('origin', allOn(), facts({ varieties: 'none' }))).toEqual([]);
-    const off = { ...allOn(), bean_information: false };
-    expect(keysOf('origin', off)).toEqual([]);
-    expect(keysOf('origin', off, facts({ varieties: 'several' }))).toEqual([]);
+  it('shows no origin without varieties', () => {
+    expect(keysOf('origin', facts({ varieties: 'none' }))).toEqual([]);
   });
 
   it('puts cost, buy date, weight, website, EAN and CO₂ under the purchase', () => {
@@ -149,33 +126,15 @@ describe('beanDetailGroups', () => {
     expect(keysOf('tasting')).toEqual(['aromatics', 'cupping_points']);
   });
 
-  it('never shows a value whose parameter is switched off', () => {
-    const parameters = new BeanManageParameter();
-    for (const key of Object.keys(parameters)) {
-      (parameters as unknown as Record<string, boolean>)[key] = false;
-    }
-    expect(beanDetailGroups(parameters, facts({ freezing: false }))).toEqual(
-      [],
-    );
-  });
-
-  it('follows each parameter of the origin', () => {
-    const parameters = { ...allOn(), farm: false, fob_price: false };
-    expect(keysOf('origin', parameters)).not.toContain('farm');
-    expect(keysOf('origin', parameters)).not.toContain('fob_price');
-    expect(keysOf('origin', parameters)).toContain('region');
-  });
-
-  it('dates the age with the roast date only', () => {
-    const parameters = { ...allOn(), roastingDate: false };
-    expect(keysOf('freshness', parameters)).not.toContain('age');
+  it('shows a stored value also with its field switched off in the form', () => {
+    expect(keysOf('purchase')).toContain('co2e_kg');
+    expect(keysOf('origin')).toContain('farm');
+    expect(keysOf('freshness')).toContain('age');
   });
 
   it('leaves out values the bean lacks and groups left empty', () => {
     const filled = new Set<BeanDetailKey>(['roastingDate', 'age', 'note']);
-    expect(
-      beanDetailGroups(allOn(), facts({ has: (key) => filled.has(key) })),
-    ).toEqual([
+    expect(beanDetailGroups(facts({ has: (key) => filled.has(key) }))).toEqual([
       { id: 'freshness', keys: ['roastingDate', 'age'] },
       { id: 'note', keys: ['note'] },
     ]);

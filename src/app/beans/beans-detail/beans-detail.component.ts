@@ -308,7 +308,7 @@ export class BeansDetailComponent {
   protected readonly groups = computed((): ShownGroup[] => {
     const bean = this.shown();
     const varieties = bean.bean_information ?? [];
-    const groups = beanDetailGroups(this.parameters(), {
+    const groups = beanDetailGroups({
       freezing: this.freezing(),
       selfRoasted: isSelfRoasted(bean),
       varieties:

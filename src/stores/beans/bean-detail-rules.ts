@@ -148,22 +148,17 @@ function oneOf<K extends string>(list: readonly K[], key: string): key is K {
 /**
  * The groups of the bean details: freshness, roast, the roast log of a bean
  * the user roasted, origin, purchase, tasting, note and photos, each value
- * at a fixed place. A value shows when its parameter of the bean form is
- * switched on and the bean has it; the age goes with the roast date, the
- * frozen values with freezing switched on. One variety shows value by
- * value, a blend one line per variety.
+ * at a fixed place. A value shows whenever the bean has it, also with its
+ * field switched off in the form, so nothing stored stays out of sight; the
+ * frozen values need freezing switched on. One variety shows value by value,
+ * a blend one line per variety.
  */
 export function beanDetailGroups(
-  parameters: Readonly<IBeanParameter>,
   bean: BeanDetailFacts,
 ): DetailGroup<BeanDetailGroupId, BeanDetailKey>[] {
-  const switchedOn = (key: BeanDetailKey): boolean => {
+  const fits = (key: BeanDetailKey): boolean => {
     if (oneOf(VARIETY, key)) {
-      return (
-        bean.varieties === 'one' &&
-        parameters.bean_information === true &&
-        parameters[key] === true
-      );
+      return bean.varieties === 'one';
     }
     if (oneOf(ROAST_LOG, key)) {
       return bean.selfRoasted;
@@ -171,18 +166,9 @@ export function beanDetailGroups(
     if (oneOf(FROZEN, key)) {
       return bean.freezing;
     }
-    switch (key) {
-      case 'age':
-        return parameters.roastingDate === true;
-      case 'varieties':
-        return (
-          bean.varieties === 'several' && parameters.bean_information === true
-        );
-      default:
-        return parameters[key] === true;
-    }
+    return key !== 'varieties' || bean.varieties === 'several';
   };
-  return detailGroups(GROUPS, (key) => switchedOn(key) && bean.has(key));
+  return detailGroups(GROUPS, (key) => fits(key) && bean.has(key));
 }
 
 /** What the head of the bean details reads of a bean. */

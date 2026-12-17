@@ -287,7 +287,7 @@ describe('BeansDetailComponent', () => {
     ).toEqual(['Back', 'Edit bean', 'More actions for Kiambu AA']);
   });
 
-  it('never shows a value whose field is switched off, nor a group left empty', async () => {
+  it('shows stored values also with their field switched off, but not rest and rating', async () => {
     Object.assign(settings.bean_manage_parameters, {
       roastingDate: false,
       bestDate: false,
@@ -300,8 +300,8 @@ describe('BeansDetailComponent', () => {
     const fixture = await open(kiambu());
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(headings(element)).not.toContain('Freshness');
-    expect(headings(element)).not.toContain('Note');
+    expect(headings(element)).toContain('Freshness');
+    expect(headings(element)).toContain('Note');
     expect(element.querySelector('app-bean-rest')).toBeNull();
     expect(element.querySelector('app-card-rating')).toBeNull();
   });
