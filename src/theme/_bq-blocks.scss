@@ -429,9 +429,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     min-width: 0;
   }
 
+  // In the size of the labels of the cells, as every label of a form.
   .bq-pick-name {
     flex: 1 0 auto;
     max-width: 100%;
+    font-size: var(--bq-type-caption);
     color: var(--bq-text-secondary);
     hyphens: manual;
     overflow-wrap: break-word;
@@ -454,13 +456,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-weight: 600;
   }
 
-  // A row cell at large text: the value below its label at the text edge,
-  // the label in the size of the cells' labels (the page knows the size).
+  // A row cell at large text: the value below its label at the text edge
+  // (the page knows the size).
   .bq-large app-cell.beside {
     .label {
       flex-basis: 100%;
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-subhead);
     }
 
     .line {
@@ -475,7 +475,6 @@ $bq-page: ':where(.bq-page):is(html *)';
   // At large text the value stands below its name, as in the field rows.
   .bq-large .bq-pick-name {
     flex-basis: 100%;
-    font-size: var(--bq-type-caption);
   }
 
   .bq-large .bq-pick-shown {
@@ -505,8 +504,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     box-shadow: none;
   }
 
-  // Words break between each other only.
+  // A label as every label of a form; words break between each other only.
   ion-toggle.bq-form-toggle::part(label) {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-secondary);
     hyphens: manual;
     overflow-wrap: normal;
   }
@@ -531,7 +533,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     max-width: 100%;
     margin-bottom: var(--bq-space-1);
     transform: none;
-    font-size: var(--bq-type-caption);
     text-align: start;
   }
 

@@ -108,6 +108,19 @@ describe('BeanDateRowComponent', () => {
     expect(chosen).toEqual(['']);
   });
 
+  it('puts the quick buttons below the label at its edge, also where both fit in a line', async () => {
+    const { element, buttons } = await show('');
+    document.body.append(element);
+    element.style.width = '600px';
+    const label = element.querySelector('.label').getBoundingClientRect();
+    const today = buttons()[0].getBoundingClientRect();
+    element.remove();
+
+    // The 44 of the button reaches above its line, into the label's.
+    expect(today.top + today.height / 2).toBeGreaterThan(label.bottom);
+    expect(Math.abs(today.left - label.left)).toBeLessThanOrEqual(2);
+  });
+
   it('marks a recognised date', async () => {
     const { element } = await show('2026-02-10T10:00:00.000Z', true);
 

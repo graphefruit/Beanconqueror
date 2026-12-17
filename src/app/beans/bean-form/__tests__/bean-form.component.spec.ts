@@ -861,6 +861,32 @@ describe('BeanFormComponent', () => {
     expect(field('note').value).toBe('Sweet\nlong');
   });
 
+  it('gives every label of its fields one size, cells, dates, rows and swatches alike', async () => {
+    // The tokens of the app are not loaded here.
+    const root = document.documentElement.style;
+    root.setProperty('--bq-type-caption', '13px');
+    root.setProperty('--bq-type-body', '17px');
+    withSwitches(true, true);
+    const { element } = await openStored({
+      bean: ingestBean(JSON.stringify({ ...fullBean(), roastingDate: '' })),
+    });
+    const size = (selector: string) => {
+      const label = element.querySelector(selector);
+      return label ? getComputedStyle(label).fontSize : `${selector} missing`;
+    };
+
+    expect([
+      size('#bean-form-name .label'),
+      size('#bean-form-roastingDate .label'),
+      size('#bean-form-openDate .label'),
+      size('#bean-form-bean_roasting_type .amount-label'),
+      size('#bean-form-rating .amount-label'),
+      size('#bean-form-roast_range .head'),
+    ]).toEqual(['13px', '13px', '13px', '13px', '13px', '13px']);
+    root.removeProperty('--bq-type-caption');
+    root.removeProperty('--bq-type-body');
+  });
+
   it('names the stored roast degree in the head of the swatches, also a half one', async () => {
     const { element } = await harness.open({
       bean: ingestBean(JSON.stringify({ ...fullBean(), roast_range: 2.5 })),

@@ -1,7 +1,8 @@
 @use '../../../theme/amount-row';
 
 // A row of 60 to the eye (a control of 44 and 8 above and below it), the
-// label at the text edge of the cells above it.
+// label at the text edge of the cells above it, in the size of their labels:
+// every label of a form has one size.
 :host {
   display: block;
   padding: var(--bq-space-1) var(--bq-space-4);
@@ -16,6 +17,8 @@
 .amount-label {
   flex: 1 0 auto;
   max-width: 100%;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-subhead);
   color: var(--bq-text-secondary);
 }
 
@@ -26,12 +29,9 @@
   display: contents;
 }
 
-// At large text the value stands below its label, at its edge; the label
-// takes the size of the cells' labels, so long words keep their line.
+// At large text the value stands below its label, at its edge.
 .stacked .amount-label {
   flex-basis: 100%;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-subhead);
 }
 
 // A word about the value, e.g. "not given", quiet after the label.

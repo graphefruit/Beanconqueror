@@ -141,3 +141,60 @@ test('Tab moves through the bean form in screen order', async ({ page }) => {
     'fields in the order Tab reaches them',
   ).toEqual([0, 1, 2, 3, 4]);
 });
+
+test('the labels of the bean form share one size and colour, the date choices stand below theirs', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await openAddBean(page);
+  await page.getByRole('button', { name: /^More fields/ }).click();
+  await expect(
+    page.getByRole('switch', { name: 'Decaffeinated' }),
+  ).toBeVisible();
+
+  // Label styles and boxes are no roles: read in the page. The switch's
+  // label lies in its shadow root and is styled by the app's blocks.
+  const form = await page.evaluate(() => {
+    const page = [...document.querySelectorAll('app-bean-form')].at(-1)!;
+    const look = (selector: string) => {
+      const element = page.querySelector(selector);
+      const label =
+        element?.shadowRoot?.querySelector('[part="label"]') ?? element;
+      if (!label) {
+        return `${selector} missing`;
+      }
+      const style = getComputedStyle(label);
+      return `${style.fontSize} ${style.color}`;
+    };
+    const below = (key: string) => {
+      const label = page
+        .querySelector(`#bean-form-${key} .label`)
+        ?.getBoundingClientRect();
+      const today = page
+        .querySelector(`#bean-form-${key} .quick button`)
+        ?.getBoundingClientRect();
+      return !!label && !!today
+        ? today.top + today.height / 2 > label.bottom &&
+            Math.abs(today.left - label.left) <= 2
+        : `${key} missing`;
+    };
+    return {
+      looks: [
+        '#bean-form-decaffeinated',
+        '#bean-form-roastingDate .label',
+        '#bean-form-rating .amount-label',
+      ].map(look),
+      name: look('#bean-form-name .label'),
+      below: ['roastingDate', 'openDate'].map(below),
+    };
+  });
+  expect(form.looks).toEqual([form.name, form.name, form.name]);
+  expect(form.below).toEqual([true, true]);
+
+  // A name is one line: Enter adds no line break.
+  const field = beanField(page, /^Name/);
+  await field.fill('Kiambu');
+  await field.press('Enter');
+  await field.pressSequentially(' AA');
+  await expect(field).toHaveValue('Kiambu AA');
+});

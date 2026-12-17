@@ -234,8 +234,8 @@ button {
   }
 }
 
-// A single value as a row of 48: the label at the start in body text, the
-// value with its unit and scale at the end; a note takes the line below.
+// A single value as a row of 48: the label at the start, the value with its
+// unit and scale at the end; a note takes the line below.
 :host(.beside) {
   display: flex;
   flex-wrap: wrap;
@@ -248,8 +248,6 @@ button {
     flex: 1 0 auto;
     align-self: center;
     max-width: 100%;
-    font-size: var(--bq-type-body);
-    line-height: var(--bq-leading-body);
   }
 
   .line {

@@ -1,31 +1,32 @@
-// Label at the start, the date or the quick buttons at the end; they move
-// below the label where both do not fit.
+// The label over the quick buttons or the date, both at the text edge as in
+// the cells: every date row looks the same, whatever the length of its label
+// and the width of the screen.
 :host {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--bq-space-1) var(--bq-space-3);
-  min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  display: block;
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
 }
 
 .label {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--bq-space-1);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-subhead);
   color: var(--bq-text-secondary);
 }
 
+// A line as high as the value of a cell: the buttons keep their 44 by
+// reaching into the room above and below it, and wrapped lines stay apart.
 .quick {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--bq-space-3);
+  gap: var(--bq-space-4) var(--bq-space-3);
 }
 
 // A quick button wraps as a whole, never inside its word.
 button {
   min-height: var(--bq-touch-target);
+  margin-block: calc(var(--bq-space-2) * -1);
   white-space: nowrap;
   padding: 0 calc(var(--bq-space-1) / 2);
   border: 0;
@@ -60,10 +61,4 @@ button {
 .date {
   color: var(--bq-text-primary);
   font-variant-numeric: tabular-nums;
-}
-
-// At large text the label in the size of the cells' labels, the date below it.
-:host-context(.bq-large) .label {
-  flex-basis: 100%;
-  font-size: var(--bq-type-caption);
 }
