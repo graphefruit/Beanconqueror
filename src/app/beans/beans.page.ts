@@ -25,6 +25,7 @@ import { scanOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import { countBy, omit } from 'lodash';
+import moment from 'moment';
 
 import { errorSummary } from '../../classes/log/logSummary';
 import { storedOrReported } from '../../classes/storedOrReported';
@@ -36,11 +37,14 @@ import {
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
+  ActiveChip,
+  ActiveChipsComponent,
+} from '../../components/ui/active-chips/active-chips.component';
+import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
-import { FilterLineComponent } from '../../components/ui/filter-line/filter-line.component';
 import {
   FilterSheetComponent,
   FilterSheetModel,
@@ -81,11 +85,14 @@ import { BeanRole } from '../../stores/beans/bean-action-rules';
 import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
 import {
   beanFilterCount,
+  BeanFilterKind,
+  beanFilterValues,
   beanListRows,
   BeanRow,
   beansByName,
   BeanState,
   segmentOf,
+  withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
 import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
 import {
@@ -97,6 +104,8 @@ import {
 import { BeanStore, readOnlyLegacyBean } from '../../stores/beans/bean.store';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
+import { ratingRangeText } from '../../stores/core/filter-value';
+import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
 import {
@@ -140,7 +149,7 @@ const ROASTER = 'roaster:';
 
 /**
  * The beans (V5 T1–T3): a head with title, search and "Sort and filter",
- * one line while filters are set, the cards of the beans in stock. Frozen,
+ * a chip for each filter value, the cards of the beans in stock. Frozen,
  * archived and favourite beans show by the boxes under "Filter" in the
  * sheet (V5-11 b); a search finds over all states, each card naming its
  * state. One card is open at a time; "…" and a long press open the sheet
@@ -162,7 +171,7 @@ const ROASTER = 'roaster:';
     HeaderComponent,
     HeaderButtonComponent,
     ListHeadComponent,
-    FilterLineComponent,
+    ActiveChipsComponent,
     EmptyStateComponent,
     AddButtonComponent,
     IonHeader,
@@ -286,14 +295,47 @@ export class BeansPage {
       total: this.entries().length,
     });
   });
-  /** "3 filters", nothing while only a search narrows the list. */
-  public readonly filterWords = computed(() => {
-    const filters = this.filters();
-    if (filters === 0) {
-      return '';
-    }
-    const text = countKey('BEAN_LIST_FILTERS', filters, this.language());
-    return this.t(text.key, text.params);
+  /** A chip for each filter value, in the words of the sheet. */
+  public readonly chips = computed((): ActiveChip[] => {
+    const filter = this.filter();
+    const settings = this.settings();
+    const number = (value: number) =>
+      numberText(value, this.language(), { max: 2 });
+    const range = ({ lower, upper }: { lower: number; upper: number }) => ({
+      lower: number(lower),
+      upper: number(upper),
+    });
+    const date = (value: string) => moment(value).format(settings.date_format);
+    const words = (kind: BeanFilterKind, value: string): string => {
+      switch (kind) {
+        case 'favourite':
+          return this.t('LIST_CHIP_FAVOURITES');
+        case 'state':
+          return this.t(value === 'frozen' ? 'FROZEN_BEANS' : 'TAB_ARCHIVE');
+        case 'type':
+          return this.t(`BEAN_ROASTING_TYPE_${value}`);
+        case 'roaster':
+          return value;
+        case 'rating': {
+          const text = ratingRangeText(
+            filter.rating,
+            settings.bean_rating,
+            number,
+          );
+          return this.t(text.key, text.params);
+        }
+        case 'roast':
+          return this.t('LIST_CHIP_ROAST_RANGE', range(filter.roast_range));
+        case 'from':
+          return this.t('LIST_CHIP_ROASTED_FROM', { date: date(value) });
+        case 'to':
+          return this.t('LIST_CHIP_ROASTED_TO', { date: date(value) });
+      }
+    };
+    return beanFilterValues(filter, this.none(), this.states()).map((chip) => ({
+      key: chip.key,
+      label: words(chip.kind, chip.value),
+    }));
   });
   /** "Sort and filter, sorted by bean name, ascending, 2 filters set". */
   public readonly filterSay = computed(() => {
@@ -454,6 +496,24 @@ export class BeansPage {
           this.toast.announceUndone();
         }
       });
+  }
+
+  /** The × of a chip: only its value goes; with none left the focus goes to the head. */
+  public async removeChip(key: string): Promise<void> {
+    const next = withoutBeanFilterValue(
+      this.filter(),
+      this.none(),
+      this.states(),
+      key,
+    );
+    if (!(await this.store(next.filter, this.sort()))) {
+      return;
+    }
+    this.states.set(next.states);
+    this.open.set(null);
+    if (this.chips().length === 0) {
+      this.focusAfterRender('app-list-head .filter');
+    }
   }
 
   /** The button of the empty list: add a bean, or show all again. */

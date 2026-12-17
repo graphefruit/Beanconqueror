@@ -257,9 +257,10 @@ export function showsListStatus(state: PreparationListState): boolean {
 
 /** A chip under the search that names what narrows the list; removing it undoes that. */
 export interface ListChip {
-  readonly key: 'show' | 'styles';
-  /** Translation keys of the words of the chip. */
-  readonly labels: readonly string[];
+  /** "show", or "style:" and the style. */
+  readonly key: string;
+  /** The translation key of the words of the chip. */
+  readonly label: string;
 }
 
 const SHOW_KEYS: Record<ListShow, string> = {
@@ -277,26 +278,32 @@ export function styleKey(style: PREPARATION_STYLE_TYPE): string {
   return `PREPARATION_STYLE_${style.replace(' ', '_')}`;
 }
 
-/** The chips of `state`: the archive, the chosen styles. */
+const STYLE = 'style:';
+
+/** The chips of `state`: the archive, then one for each chosen style. */
 export function activeChips(state: PreparationListState): ListChip[] {
-  const chips: ListChip[] = [];
-  if (state.show !== DEFAULT_LIST_STATE.show) {
-    chips.push({ key: 'show', labels: [showKey(state.show)] });
-  }
-  if (state.styles.length > 0) {
-    chips.push({ key: 'styles', labels: state.styles.map(styleKey) });
-  }
-  return chips;
+  return [
+    ...(state.show !== DEFAULT_LIST_STATE.show
+      ? [{ key: 'show', label: showKey(state.show) }]
+      : []),
+    ...state.styles.map((style) => ({
+      key: STYLE + style,
+      label: styleKey(style),
+    })),
+  ];
 }
 
 /** `state` without what the chip `key` names. */
 export function withoutChip(
   state: PreparationListState,
-  key: ListChip['key'],
+  key: string,
 ): PreparationListState {
   return key === 'show'
     ? { ...state, show: DEFAULT_LIST_STATE.show }
-    : { ...state, styles: [] };
+    : {
+        ...state,
+        styles: state.styles.filter((style) => STYLE + style !== key),
+      };
 }
 
 const ORDER_KEYS: Record<ListSort, readonly [string, string]> = {

@@ -4,6 +4,7 @@ import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
 import { BrewListRow, filterAndSort, toListRows } from '../brew-list-rules';
 import {
   brewFilterCount,
+  brewFilterValues,
   brewListRows,
   brewListView,
   BrewRow,
@@ -11,6 +12,7 @@ import {
   fromBrewFilterState,
   toBrewFilterState,
   withDayHeads,
+  withoutBrewFilterValue,
   withSuggestion,
 } from '../brew-list-view-rules';
 
@@ -236,7 +238,7 @@ describe('brew-list-view-rules', () => {
   });
 
   describe('brewFilterCount', () => {
-    it('counts every criterion once, the archive among them', () => {
+    it('counts every value once, as the chips show them', () => {
       expect(brewFilterCount(filter(), 'active', 5)).toBe(0);
       expect(
         brewFilterCount(
@@ -244,7 +246,7 @@ describe('brew-list-view-rules', () => {
           'archive',
           5,
         ),
-      ).toBe(4);
+      ).toBe(5);
     });
 
     it('counts a rating range only when it narrows', () => {
@@ -262,6 +264,92 @@ describe('brew-list-view-rules', () => {
           5,
         ),
       ).toBe(1);
+    });
+  });
+
+  describe('brewFilterValues', () => {
+    it('gives a chip to each state, each value and the rating range', () => {
+      const values = brewFilterValues(
+        filter({
+          favourite: true,
+          bean: ['b1', 'b2', 'b1'],
+          mill: ['m1'],
+          rating: { lower: 3, upper: 5 },
+        }),
+        'archive',
+        5,
+      );
+      expect(values.map((one) => one.key)).toEqual([
+        'state:favourite',
+        'state:archive',
+        'bean:b1',
+        'bean:b2',
+        'mill:m1',
+        'rating',
+      ]);
+      expect(values[2]).toEqual({ key: 'bean:b1', kind: 'bean', value: 'b1' });
+    });
+
+    it('shows tools only with a method, as only then they narrow', () => {
+      const keys = (values: Partial<IBrewPageFilter>) =>
+        brewFilterValues(filter(values), 'active', 5).map((one) => one.key);
+      expect(keys({ method_of_preparation_tools: ['t1'] })).toEqual([]);
+      expect(
+        keys({
+          method_of_preparation: ['p1'],
+          method_of_preparation_tools: ['t1'],
+        }),
+      ).toEqual(['method_of_preparation:p1', 'method_of_preparation_tools:t1']);
+    });
+
+    it('reads a stored filter of before without pressure profiles', () => {
+      const old = { ...filter(), profiles: undefined };
+      expect(brewFilterValues(old, 'active', 5)).toEqual([]);
+    });
+  });
+
+  describe('withoutBrewFilterValue', () => {
+    const set = filter({
+      favourite: true,
+      best_brew: true,
+      bean: ['b1', 'b2'],
+      method_of_preparation: ['p1'],
+      method_of_preparation_tools: ['t1'],
+      rating: { lower: 3, upper: 5 },
+    });
+
+    it('removes only the value of the chip', () => {
+      const next = withoutBrewFilterValue(set, 'archive', 5, 'bean:b1');
+      expect(next.filter).toEqual({ ...set, bean: ['b2'] });
+      expect(next.show).toBe('archive');
+      expect(
+        withoutBrewFilterValue(set, 'active', 5, 'state:best_brew').filter,
+      ).toEqual({ ...set, best_brew: false });
+      expect(
+        withoutBrewFilterValue(set, 'active', 5, 'rating').filter.rating,
+      ).toEqual({ lower: -1, upper: 5 });
+    });
+
+    it('leaves the archive by its chip', () => {
+      const next = withoutBrewFilterValue(set, 'archive', 5, 'state:archive');
+      expect(next).toEqual({ filter: set, show: 'active' });
+    });
+
+    it('drops the tools with the last method', () => {
+      const next = withoutBrewFilterValue(
+        set,
+        'active',
+        5,
+        'method_of_preparation:p1',
+      ).filter;
+      expect(next.method_of_preparation).toEqual([]);
+      expect(next.method_of_preparation_tools).toEqual([]);
+    });
+
+    it('keeps the filter for a chip it does not know, and does not change it', () => {
+      const next = withoutBrewFilterValue(set, 'active', 5, 'mill:gone');
+      expect(next.filter).toEqual(set);
+      expect(next.filter).not.toBe(set);
     });
   });
 

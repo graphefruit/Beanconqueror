@@ -30,7 +30,7 @@
   @let shown = rows();
   <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
     @if (narrowed()) {
-      <app-filter-line [filters]="filterWords()" [status]="status()" (opened)="openFilter()" (cleared)="resetFilters()" />
+      <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
     }
     @if (empty(); as empty) {
       <app-empty-state
