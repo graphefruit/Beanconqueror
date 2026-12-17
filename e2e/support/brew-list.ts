@@ -7,6 +7,7 @@ import {
   type BeanTestSettings,
 } from './bean-data';
 import { BEAN_TEST_NOW } from './beans';
+import { localDateTime } from './local-time';
 import { openTab } from './navigation';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
@@ -509,4 +510,26 @@ export function brewCardLine(card: Locator): Promise<string> {
       .replace(/\s+/g, ' ')
       .trim(),
   );
+}
+
+/**
+ * The rows of the brew cards in the dialog that lists the brews of one entry
+ * ("Show brews"); the page behind the dialog is hidden.
+ */
+export function associatedBrewCards(page: Page): Locator {
+  return page.getByRole('listitem').filter({ has: page.locator(BREW_CARD) });
+}
+
+/**
+ * The heads of the days in that dialog, newest first: each named by its
+ * date, after "Today" or "Yesterday" for those days.
+ */
+export function associatedBrewDays(page: Page): Locator {
+  return page.getByRole('listitem').getByRole('heading', { level: 3 });
+}
+
+/** The name of the head of the day of `at`, as `associatedBrewDays` shows it. */
+export function dayHeadName(at: string): RegExp {
+  const date = localDateTime(at).slice(0, 10).replaceAll('.', '\\.');
+  return new RegExp(`(^|, )${date}$`);
 }

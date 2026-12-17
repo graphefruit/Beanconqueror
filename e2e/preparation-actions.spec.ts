@@ -6,7 +6,7 @@ import {
   dialogsClosed,
   NO_BEAN_FILTER,
 } from './support/beans';
-import { localDateTime } from './support/local-time';
+import { associatedBrewDays, dayHeadName } from './support/brew-list';
 import {
   createPreparationDataSet,
   formName,
@@ -318,17 +318,17 @@ test('"Show brews" lists the brews of the method, newest first', async ({
   await preparationAction(page, PREPARATIONS.v60, /^Show brews ?, 5$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
-  // The page behind the dialog is hidden, so these are the brews of the dialog.
-  const dates = page.getByRole('listitem').getByRole('heading', { level: 2 });
+  // Each brew was made on a day of its own: one head of the day per card.
+  const dates = associatedBrewDays(page);
   await expect(dates).toHaveCount(5);
   for (const [i, date] of [
-    localDateTime('2026-02-26T09:00:00+01:00'),
-    localDateTime('2026-02-25T09:00:00+01:00'),
-    localDateTime('2026-02-24T09:00:00+01:00'),
-    localDateTime('2026-02-23T09:00:00+01:00'),
-    localDateTime('2026-01-15T09:00:00+01:00'),
+    '2026-02-26T09:00:00+01:00',
+    '2026-02-25T09:00:00+01:00',
+    '2026-02-24T09:00:00+01:00',
+    '2026-02-23T09:00:00+01:00',
+    '2026-01-15T09:00:00+01:00',
   ].entries()) {
-    await expect(dates.nth(i)).toHaveAccessibleName(date);
+    await expect(dates.nth(i)).toHaveAccessibleName(dayHeadName(date));
   }
 });
 

@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
+import { BREW_ACTION } from '../../../../enums/brews/brewAction';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -16,6 +17,7 @@ import { FakeStoreSource } from '../../../../stores/core/__tests__/fake-store-so
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { WaterStore } from '../../../../stores/waters/water.store';
+import { BrewMenu } from '../../brew-menu';
 import { AssociatedBrewsComponent } from '../associated-brews.component';
 
 function brew(uuid: string, at: number, refs: Record<string, string>) {
@@ -49,6 +51,7 @@ describe('AssociatedBrewsComponent', () => {
         { provide: VesselStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: BrewMenu, useValue: {} },
       ],
     });
     // The cards are tested with the brew list; here, which brews it shows.
@@ -92,10 +95,10 @@ describe('AssociatedBrewsComponent', () => {
     fixture.componentRef.setInput('type', type);
     const rows = (
       fixture.componentInstance as unknown as {
-        rows: Signal<readonly BrewListRow[]>;
+        rows: Signal<readonly { item: BrewListRow }[]>;
       }
     ).rows();
-    return rows.map((row) => row.uuid);
+    return rows.map((row) => row.item.uuid);
   }
 
   it('shows the brews of a bean, grinder, method or water, newest first', () => {
@@ -132,18 +135,6 @@ describe('AssociatedBrewsComponent', () => {
     expect(announce).toHaveBeenCalledOnceWith('BREWS_FILTER_REMOVED');
   });
 
-  it('hands the bean to the cards only for the brews of a bean', () => {
-    const forBean = () =>
-      (
-        fixture.componentInstance as unknown as { forBean: Signal<string> }
-      ).forBean();
-
-    shown('b', 'bean');
-    expect(forBean()).toBe('b');
-    shown('m', 'mill');
-    expect(forBean()).toBe('');
-  });
-
   it('counts the opening and closes', () => {
     fixture.componentInstance.ionViewWillEnter();
     fixture.componentInstance.dismiss();
@@ -153,6 +144,98 @@ describe('AssociatedBrewsComponent', () => {
       { dismissed: true },
       undefined,
       AssociatedBrewsComponent.COMPONENT_ID,
+    );
+  });
+});
+
+describe('AssociatedBrewsComponent cards', () => {
+  let run: jasmine.Spy;
+
+  beforeEach(async () => {
+    const brews = new FakeStoreSource();
+    run = jasmine.createSpy('run').and.resolveTo();
+    localStorage.setItem('CARD_LEVEL_BREWS', 'compact');
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        { provide: Announcer, useValue: { announce: jasmine.createSpy() } },
+        { provide: UIBrewStorage, useValue: brews },
+        { provide: UIBeanStorage, useValue: new FakeStoreSource() },
+        { provide: UIMillStorage, useValue: new FakeStoreSource() },
+        { provide: UIPreparationStorage, useValue: new FakeStoreSource() },
+        { provide: SettingsStore, useValue: { settings: signal({}) } },
+        { provide: WaterStore, useValue: { entries: signal([]) } },
+        { provide: VesselStore, useValue: { entries: signal([]) } },
+        { provide: ModalController, useValue: {} },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        { provide: BrewMenu, useValue: { run } },
+      ],
+    });
+    // The rows are tested with `app-brew-card-row`; here, what it is given.
+    TestBed.overrideComponent(AssociatedBrewsComponent, {
+      set: { template: '', imports: [] },
+    });
+    // 14 December 2026 twice and the day before, at noon UTC.
+    const dec14 = Date.UTC(2026, 11, 14, 12) / 1000;
+    await brews.load([
+      brew('old', dec14 - 86_400, { bean: 'b' }),
+      brew('new', dec14, { bean: 'b' }),
+      brew('mid', dec14 - 3600, { bean: 'b' }),
+      brew('other', dec14, { bean: 'x' }),
+    ]);
+  });
+
+  afterEach(() => localStorage.removeItem('CARD_LEVEL_BREWS'));
+
+  interface Shown {
+    rows: Signal<
+      readonly {
+        key: string;
+        timeOnly?: boolean;
+        heads?: { count: number };
+      }[]
+    >;
+    cards?: {
+      level: Signal<string>;
+      open: Signal<string | null>;
+      toggle(key: string): void;
+      act(brew: unknown, role: string): Promise<void>;
+    };
+  }
+
+  function shown(): Shown {
+    const fixture = TestBed.createComponent(AssociatedBrewsComponent);
+    fixture.componentRef.setInput('uuid', 'b');
+    fixture.componentRef.setInput('type', 'bean');
+    return fixture.componentInstance as unknown as Shown;
+  }
+
+  it('lists the brews as the brew list does: under the heads of their days, in its view', () => {
+    const list = shown();
+
+    expect(
+      list.rows().map((row) => [row.key, row.timeOnly, row.heads?.count ?? 0]),
+    ).toEqual([
+      ['new', true, 2],
+      ['mid', true, 0],
+      ['old', true, 1],
+    ]);
+    expect(list.cards?.level()).toBe('compact');
+  });
+
+  it('opens one card at a time and runs the actions of its buttons', async () => {
+    const cards = shown().cards;
+    const brewOfCard = {};
+
+    cards?.toggle('new');
+    expect(cards?.open()).toBe('new');
+    cards?.toggle('mid');
+    expect(cards?.open()).toBe('mid');
+    await cards?.act(brewOfCard, BREW_ACTION.TOGGLE_FAVOURITE);
+
+    expect(run).toHaveBeenCalledOnceWith(
+      brewOfCard,
+      BREW_ACTION.TOGGLE_FAVOURITE,
     );
   });
 });

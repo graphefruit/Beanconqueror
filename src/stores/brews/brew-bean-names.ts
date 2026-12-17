@@ -164,13 +164,3 @@ export function brewBeansView(
       .join(', '),
   };
 }
-
-/** The share of one bean in a brew of several; undefined otherwise. */
-export function shareOfBean(
-  view: BrewBeansView,
-  beanUuid: string,
-): BrewBeanShare | undefined {
-  return beanUuid === ''
-    ? undefined
-    : view.shares.find((_share) => _share.bean === beanUuid);
-}

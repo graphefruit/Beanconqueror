@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { expectNoAxeViolations } from './support/axe';
 import { BEANS } from './support/bean-data';
+import { associatedBrewCards } from './support/brew-list';
 import {
   createMillDataSet,
   millBarAction,
@@ -63,9 +64,7 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
   await expect(
     page.getByRole('dialog', { name: `Brews: ${MILLS.hand}` }),
   ).toBeVisible();
-  const cards = page.getByRole('listitem').filter({
-    has: page.getByRole('button', { name: /^More actions for the brew of / }),
-  });
+  const cards = associatedBrewCards(page);
   const chip = page.getByRole('button', {
     name: `Remove filter: ${MILLS.hand} · ${BEANS.overused} · V60`,
   });

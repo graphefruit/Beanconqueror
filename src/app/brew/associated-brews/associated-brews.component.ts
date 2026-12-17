@@ -8,6 +8,7 @@ import {
   Injector,
   input,
   linkedSignal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -22,7 +23,6 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { BrewInformationComponent } from '../../../components/brew-information/brew-information.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import {
@@ -30,24 +30,26 @@ import {
   VirtualRowDirective,
 } from '../../../components/virtual-list/virtual-list.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
-import {
-  brewCardsShownWith,
-  BrewOfRowPipe,
-} from '../../../pipes/brew/brewOfRow';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import {
-  BrewListRow,
   BrewNarrowing,
   BrewRowRef,
   narrowRows,
   rowsOf,
 } from '../../../stores/brews/brew-list-rules';
+import {
+  BrewCardRow,
+  withDayHeads,
+} from '../../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../../stores/brews/brew-list.store';
+import { CardLevelChoice } from '../../../stores/core/card-level-choice';
 import { field } from '../../../stores/core/stored-entry-fields';
 import { burrIdOfBrew } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { focusControl } from '../../settings/group/focus-setting';
+import { BrewCardRowComponent } from '../brew-card-row/brew-card-row.component';
+import { BrewCards } from '../brew-card-row/brew-cards';
 
 /** The field of a brew that names an entry of each `type`; bean otherwise. */
 const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
@@ -65,8 +67,7 @@ const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
   imports: [
     VirtualListComponent,
     VirtualRowDirective,
-    BrewInformationComponent,
-    BrewOfRowPipe,
+    BrewCardRowComponent,
     TranslatePipe,
     IonHeader,
     IonContent,
@@ -103,7 +104,7 @@ export class AssociatedBrewsComponent {
   protected readonly narrowed = linkedSignal(() => !!this.narrowing());
 
   /** Follows the brews, so a card action shows its change at once. */
-  protected readonly rows = computed(() => {
+  private readonly brews = computed(() => {
     const rows = rowsOf(
       this.brewList.rows(),
       REF_OF_TYPE[this.type()] ?? 'bean',
@@ -122,12 +123,18 @@ export class AssociatedBrewsComponent {
         : '',
     );
   });
-  protected readonly shownWith = brewCardsShownWith();
-  /** Brews of a bean show its share of a dose of several beans. */
-  protected readonly forBean = computed(() =>
-    (REF_OF_TYPE[this.type()] ?? 'bean') === 'bean' ? this.uuid() : '',
+  /** The newest first, under the heads of their days, as the brew list shows them. */
+  protected readonly rows = computed(() => withDayHeads(this.brews()));
+  protected readonly rowKey = (row: BrewCardRow): string => row.key;
+  private readonly content = viewChild(IonContent);
+  private readonly list =
+    viewChild<VirtualListComponent<BrewCardRow>>(VirtualListComponent);
+  /** In the view chosen for the brew list. */
+  protected readonly cards = new BrewCards(
+    new CardLevelChoice('BREWS').level,
+    this.content,
+    this.list,
   );
-  protected readonly rowKey = (row: BrewListRow): string => row.key;
 
   public constructor() {
     addIcons({ closeOutline });

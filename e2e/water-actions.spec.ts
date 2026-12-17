@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { answerDeleteQuestion, dialogsClosed } from './support/beans';
+import { associatedBrewDays, dayHeadName } from './support/brew-list';
 import { sheetEntryNames } from './support/list-cards';
-import { localDateTime } from './support/local-time';
 import { readStoredValue } from './support/stored-values';
 import type { SyntheticBrew } from './support/synthetic-data';
 import { toast } from './support/toast';
@@ -317,14 +317,14 @@ test('"Show brews" lists the brews of the water, newest first', async ({
   await waterAction(page, WATERS.bottled, /^Show brews ?, 3$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
-  // The water page behind the dialog is hidden, so these are the brews of the dialog.
-  const dates = page.getByRole('listitem').getByRole('heading', { level: 2 });
+  // Each brew was made on a day of its own: one head of the day per card.
+  const dates = associatedBrewDays(page);
   await expect(dates).toHaveCount(3);
   for (const [i, date] of [
-    localDateTime('2026-02-25T09:00:00+01:00'),
-    localDateTime('2026-02-24T09:00:00+01:00'),
-    localDateTime('2026-02-23T09:00:00+01:00'),
+    '2026-02-25T09:00:00+01:00',
+    '2026-02-24T09:00:00+01:00',
+    '2026-02-23T09:00:00+01:00',
   ].entries()) {
-    await expect(dates.nth(i)).toHaveAccessibleName(date);
+    await expect(dates.nth(i)).toHaveAccessibleName(dayHeadName(date));
   }
 });
