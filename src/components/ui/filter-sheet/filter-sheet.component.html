@@ -110,19 +110,9 @@
         }
       </fieldset>
     }
-    @if (states().length > 0 || model().segments) {
+    @if (states().length > 0) {
       <fieldset class="apart states">
         <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>
-        @if (model().segments; as segments) {
-          <!-- One part of the list at a time; the boxes below narrow within it. -->
-          <app-chip-group
-            class="segments"
-            [label]="'LIST_FILTER_SEGMENT' | translate"
-            [options]="segments"
-            [value]="segment()"
-            (valueChange)="segment.set($event)"
-          />
-        }
         <ion-list class="bq-rows">
           @for (state of states(); track state.value) {
             <ion-item lines="full">

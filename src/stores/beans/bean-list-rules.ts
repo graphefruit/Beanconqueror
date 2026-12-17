@@ -1,6 +1,13 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { FilterValue, filterValue } from '../core/filter-value';
+import {
+  isStartStates,
+  shownStates,
+  StateHead,
+  underStateHeads,
+  withoutState,
+} from '../core/list-states';
 import { DeepReadonly } from '../core/read-only';
 import { isFrozen } from './bean-rules';
 
@@ -75,14 +82,11 @@ export function offeredStates(
   chosen: readonly BeanSegment[],
   offered: readonly BeanSegment[],
 ): BeanSegment[] {
-  const kept = BEAN_STATES.filter(
-    (state) => chosen.includes(state) && offered.includes(state),
-  );
-  return kept.length > 0 ? kept : [...START_STATES];
+  return shownStates(chosen, offered, BEAN_STATES, START_STATES);
 }
 
 function isStart(states: readonly BeanSegment[]): boolean {
-  return states.length === 0 || (states.length === 1 && states[0] === 'open');
+  return isStartStates(states, START_STATES);
 }
 
 type ListBean = Pick<
@@ -98,7 +102,7 @@ export interface BeanRow<T> {
   /** The portions of a bag, the bean among them; empty for one bean. */
   readonly portions: readonly T[];
   /** The first card of a state, while the list shows several: its head. */
-  readonly head?: { readonly state: BeanSegment; readonly count: number };
+  readonly head?: StateHead<BeanSegment>;
 }
 
 export interface BeanListResult<T> {
@@ -149,14 +153,7 @@ function byState<T extends ListBean>(
   for (const row of rows) {
     groups[segmentOf(row.bean)].push(row);
   }
-  const filled = BEAN_STATES.filter((state) => groups[state].length > 0);
-  if (filled.length < 2) {
-    return rows;
-  }
-  return filled.flatMap((state) => {
-    const [first, ...rest] = groups[state];
-    return [{ ...first, head: { state, count: counts[state] } }, ...rest];
-  });
+  return underStateHeads(groups, BEAN_STATES, counts);
 }
 
 /**
@@ -271,12 +268,10 @@ export function withoutBeanFilterValue(
     (one) => one.key === key,
   );
   const next = { ...filter };
-  const rest = states.filter(
-    (state) => chip?.kind !== 'state' || state !== chip.value,
-  );
-  if (rest.length === 0) {
-    rest.push(...START_STATES);
-  }
+  const rest =
+    chip?.kind === 'state'
+      ? withoutState(states, chip.value, START_STATES)
+      : [...states];
   switch (chip?.kind) {
     case 'favourite':
       next.favourite = false;

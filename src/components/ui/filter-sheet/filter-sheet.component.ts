@@ -41,7 +41,6 @@ import { focusControl } from '../../../app/settings/group/focus-setting';
 import { SEARCH_FROM } from '../../../data/search';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
-import { ChipGroupComponent } from '../chip-group/chip-group.component';
 import {
   ChoiceMultiSheetComponent,
   MultiChoiceResult,
@@ -63,8 +62,6 @@ export interface FilterState {
   readonly only: readonly string[];
   /** The states ticked of `FilterSheetModel.show`. */
   readonly show?: readonly string[];
-  /** The part of the list shown, of `FilterSheetModel.segments`. */
-  readonly segment?: string;
   /** The range chosen of `FilterSheetModel.range`. */
   readonly range?: FilterRange;
   readonly picked: readonly string[];
@@ -83,16 +80,6 @@ export interface FilterRange {
 export type FilterStateOption = FilterOption & { readonly count: number };
 
 /**
- * A part of the list shown on its own, e.g. the archive, with the states
- * it offers and their counts in it.
- */
-export interface FilterSegment {
-  readonly value: string;
-  readonly label: string;
-  readonly only: readonly FilterStateOption[];
-}
-
-/**
  * A property with many values, e.g. the beans: a row that names what is
  * chosen and opens a sheet of its own with boxes.
  */
@@ -107,13 +94,8 @@ export interface FilterSheetModel {
   readonly sorts: readonly FilterOption[];
   /** The two orders of a sort: "Used last first", "Unused longest first". */
   readonly orders: (sort: string) => readonly [string, string];
-  /** The states to keep to, e.g. the archive, with their counts. */
+  /** The states to keep to, e.g. the favourites, with their counts. */
   readonly only: readonly FilterStateOption[];
-  /**
-   * The parts of the list, one shown at a time, the first by default; each
-   * brings its states in place of `only`. Ticked states narrow within it.
-   */
-  readonly segments?: readonly FilterSegment[];
   /** A range of numbers, e.g. the rating, as a slider with two knobs. */
   readonly range?: {
     readonly title: string;
@@ -152,7 +134,7 @@ export interface FilterSheetModel {
   readonly arrange?: { readonly sort: string; readonly label: string };
   /** The words of the button for `state`: "7 methods". */
   readonly result: (state: FilterState) => string;
-  /** The counts of the values of the groups for `state`, in place of their own. */
+  /** The counts of the states to keep to and of the values of the groups for `state`, in place of their own. */
   readonly counts?: (state: FilterState) => ReadonlyMap<string, number>;
   /** A sentence below the result for `state`, e.g. that matches are archived. */
   readonly note?: (state: FilterState) => string;
@@ -219,7 +201,6 @@ export function facetOptions(
     IonSearchbar,
     RangeNameDirective,
     SearchbarNameDirective,
-    ChipGroupComponent,
   ],
   styleUrl: './filter-sheet.component.scss',
   templateUrl: './filter-sheet.component.html',
@@ -246,13 +227,6 @@ export class FilterSheetComponent {
   protected readonly facetValues = linkedSignal(
     () => this.state().facets ?? {},
   );
-  /** The first part of the list, shown without a choice. */
-  private readonly firstSegment = computed(
-    () => this.model().segments?.[0]?.value,
-  );
-  protected readonly segment = linkedSignal(
-    () => this.state().segment ?? this.firstSegment(),
-  );
   /** The whole range of the model, which leaves nothing out. */
   private readonly fullRange = computed((): FilterRange | undefined => {
     const range = this.model().range;
@@ -273,7 +247,6 @@ export class FilterSheetComponent {
     ...(this.model().show ? { show: this.shown() } : {}),
     picked: this.picked(),
     facets: this.facetValues(),
-    ...(this.segment() === undefined ? {} : { segment: this.segment() }),
     ...(this.range() === undefined ? {} : { range: this.range() }),
   }));
   protected readonly orders = computed(() => this.model().orders(this.sort()));
@@ -291,9 +264,13 @@ export class FilterSheetComponent {
   protected readonly status = computed(() =>
     [this.result(), this.note()].filter((part) => !!part).join('. '),
   );
+  /** The counts for the state chosen, if the model gives them. */
+  private readonly counts = computed(() =>
+    this.model().counts?.(this.current()),
+  );
   /** The groups of the model with the counts for the state chosen. */
   private readonly counted = computed(() => {
-    const counts = this.model().counts?.(this.current());
+    const counts = this.counts();
     return this.model().groups.map((group) => ({
       title: group.title,
       options: counts
@@ -312,7 +289,6 @@ export class FilterSheetComponent {
       this.only().length > 0 ||
       this.showMoved() ||
       this.picked().length > 0 ||
-      this.segment() !== this.firstSegment() ||
       range?.lower !== full?.lower ||
       range?.upper !== full?.upper ||
       Object.values(this.facetValues()).some((values) => values.length > 0)
@@ -348,15 +324,13 @@ export class FilterSheetComponent {
       return { facet, summary: names.join(', '), chosen: values.length > 0 };
     });
   });
-  /** The states of the part shown, each with whether it is ticked. */
+  /** The states to keep to, each with whether it is ticked. */
   protected readonly states = computed(() => {
     const only = this.only();
-    const model = this.model();
-    const offered =
-      model.segments?.find((one) => one.value === this.segment())?.only ??
-      model.only;
-    return offered.map((state) => ({
+    const counts = this.counts();
+    return this.model().only.map((state) => ({
       ...state,
+      count: counts?.get(state.value) ?? state.count,
       checked: only.includes(state.value),
     }));
   });
@@ -525,7 +499,6 @@ export class FilterSheetComponent {
     this.shown.set(this.model().show?.start ?? []);
     this.picked.set([]);
     this.facetValues.set({});
-    this.segment.set(this.firstSegment());
     this.range.set(this.fullRange());
   }
 

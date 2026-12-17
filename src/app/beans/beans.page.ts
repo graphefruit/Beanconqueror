@@ -66,6 +66,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { Announcer } from '../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
@@ -525,7 +526,7 @@ export class BeansPage {
     }
     this.chosenStates.set(START_STATES);
     this.query.set('');
-    this.focusAfterRender('app-list-head .filter');
+    this.focusOn('app-list-head .filter');
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -553,7 +554,7 @@ export class BeansPage {
     this.chosenStates.set(next.states);
     this.open.set(null);
     if (this.chips().length === 0) {
-      this.focusAfterRender('app-list-head .filter');
+      this.focusOn('app-list-head .filter');
     }
   }
 
@@ -854,11 +855,9 @@ export class BeansPage {
     );
   }
 
-  private focusAfterRender(selector: string): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
+  private focusOn(selector: string): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
     );
   }
 

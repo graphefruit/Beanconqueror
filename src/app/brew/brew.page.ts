@@ -41,6 +41,7 @@ import {
   FilterFacet,
   FilterSheetComponent,
   FilterSheetModel,
+  FilterState,
   FilterStateOption,
   pickFacetValues,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
@@ -60,6 +61,7 @@ import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { brewCardsShownWith, BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
 import { Announcer } from '../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
@@ -81,6 +83,8 @@ import {
   search,
 } from '../../stores/brews/brew-list-rules';
 import {
+  BREW_SHOW,
+  BREW_START,
   BREW_STATES,
   BrewFacet,
   brewFilterCount,
@@ -88,7 +92,7 @@ import {
   brewListRows,
   brewListView,
   BrewRow,
-  BrewShow,
+  brewStatesShown,
   defaultBrewFilter,
   fromBrewFilterState,
   toBrewFilterState,
@@ -105,6 +109,7 @@ import { AppClock } from '../../stores/core/app-clock';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { ratingRangeText } from '../../stores/core/filter-value';
+import { shownStates } from '../../stores/core/list-states';
 import { numberText, rangePin } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -127,7 +132,8 @@ const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
   detailed: 300,
 };
 
-/** The heights of the heads of a day and a month, and of the other rows. */
+/** The heights of the heads of a state, a day and a month, and of the other rows. */
+const STATE_HEAD_ESTIMATE = 52;
 const DAY_HEAD_ESTIMATE = 43;
 const MONTH_HEAD_ESTIMATE = 46;
 const ROW_ESTIMATE = 56;
@@ -180,10 +186,10 @@ const STATE_KEYS: Readonly<Record<BrewState, string>> = {
   chart_data: 'BREW_LIST_ONLY_GRAPH',
 };
 
-/** The parts of the list in the sheet, one at a time. */
+/** The name of each state, in the sheet, on its chip and over its cards. */
 const SEGMENT_KEYS: Readonly<Record<BrewSegment, string>> = {
   open: 'LIST_SEGMENT_OPEN',
-  archive: 'LIST_SEGMENT_ARCHIVE',
+  archive: 'ARCHIVED',
 };
 
 /** The title of each property of the sheet. */
@@ -220,11 +226,13 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
 }
 
 /**
- * The brews (V5 T1–T3): a head with title, search with suggestions and
- * "Sort and filter", a chip for each filter value, the cards, archived hits
- * of a search under their own head and the archive row at the end. The
- * archive is a filter of the sheet; filter and sort stay in the settings.
- * One card is open at a time; "…" and a long press open the same sheet.
+ * The brews: a head with title, search with suggestions and "Sort and
+ * filter", a chip for each filter value, the cards, and the archive row at
+ * the end. The boxes under "Show" in the sheet add the archived brews or
+ * take the open ones away; with both, the cards go by state under a head
+ * each, and a search finds in both. Filter and sort stay in the settings,
+ * the states for this visit. One card is open at a time; "…" and a long
+ * press open the same sheet.
  */
 @Component({
   selector: 'brew',
@@ -291,20 +299,21 @@ export class BrewPage {
       if (row.kind !== 'card') {
         return ROW_ESTIMATE;
       }
+      const state = row.head ? STATE_HEAD_ESTIMATE : 0;
       const heads = row.heads;
       if (!heads) {
-        return card;
+        return card + state;
       }
       const month = heads.month && !heads.month.first ? MONTH_HEAD_ESTIMATE : 0;
-      return card + DAY_HEAD_ESTIMATE + month;
+      return card + state + DAY_HEAD_ESTIMATE + month;
     };
   });
 
   public readonly query = signal('');
   /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
   public readonly searchDebounce = 300;
-  /** The archive is a filter of the sheet, for this visit of the list. */
-  private readonly show = signal<BrewShow>('active');
+  /** The states ticked under "Show", for this visit of the list. */
+  private readonly chosenStates = signal<readonly BrewSegment[]>(BREW_START);
   /** The key of the open card. */
   public readonly open = signal<string | null>(null);
   /** The key of the card whose sheet is open. */
@@ -329,8 +338,17 @@ export class BrewPage {
   private readonly maxRating = computed(() => this.settings().brew_rating);
   private readonly filter = computed(() => this.settings().brew_filter.OPEN);
   private readonly sort = computed(() => this.settings().brew_sort.OPEN);
-  private readonly shownState = computed((): BrewShow =>
-    this.archive() ? this.show() : 'active',
+  /** The open brews, and the archived ones where the settings show them. */
+  private readonly offeredStates = computed(() =>
+    this.archive() ? BREW_SHOW : BREW_START,
+  );
+  private readonly states = computed(() =>
+    shownStates(
+      this.chosenStates(),
+      this.offeredStates(),
+      BREW_SHOW,
+      BREW_START,
+    ),
   );
 
   /** The brews of each segment after filter, sort and search. */
@@ -341,7 +359,7 @@ export class BrewPage {
       { open: this.found.open(), archive: this.found.archive() },
       this.brewList.segments().count,
       this.query(),
-      this.shownState(),
+      this.states(),
       this.archive(),
     ),
   );
@@ -350,14 +368,7 @@ export class BrewPage {
     () => sortEntry(this.sort().sort_after)[0] === BREW_SORT_AFTER.BREW_DATE,
   );
   public readonly rows = computed(() =>
-    brewListRows(
-      this.view(),
-      this.query(),
-      this.shownState(),
-      this.archive(),
-      this.filters() > 0,
-      this.byDate(),
-    ),
+    brewListRows(this.view(), this.filters() > 0, this.byDate()),
   );
   /** The current day, for "Today" and "Yesterday" in the heads, as the cards read it. */
   public readonly today = inject(AppClock).today;
@@ -365,7 +376,7 @@ export class BrewPage {
   /** No search and no sort without a brew. */
   public readonly searchable = computed(() => this.brewList.rows().length > 0);
   public readonly filters = computed(() =>
-    brewFilterCount(this.filter(), this.shownState(), this.maxRating()),
+    brewFilterCount(this.filter(), this.states(), this.maxRating()),
   );
   public readonly narrowed = computed(
     () => this.filters() > 0 || this.query().trim() !== '',
@@ -399,13 +410,13 @@ export class BrewPage {
   public readonly chips = computed((): ActiveChip[] => {
     const names = this.facetNames();
     const filter = this.filter();
-    return brewFilterValues(filter, this.shownState(), this.maxRating()).map(
+    return brewFilterValues(filter, this.states(), this.maxRating()).map(
       ({ key, kind, value }) => {
         let label: string;
         if (kind === 'state') {
           label = this.t(
-            value === 'archive'
-              ? 'PREPARATION_LIST_SHOW_ARCHIVE'
+            value in SEGMENT_KEYS
+              ? SEGMENT_KEYS[value as BrewSegment]
               : STATE_KEYS[value as BrewState],
           );
         } else if (kind === 'rating') {
@@ -436,7 +447,7 @@ export class BrewPage {
     const state = toBrewFilterState(
       this.filter(),
       this.sort(),
-      this.shownState(),
+      this.states(),
       this.maxRating(),
     );
     const order = this.t('LIST_FILTER_SAY', {
@@ -497,7 +508,7 @@ export class BrewPage {
       };
     }
     const query = this.query().trim();
-    const archived = this.shownState() === 'active' ? this.view().archived : 0;
+    const archived = this.view().archived;
     const note = countKey(
       'BREW_LIST_ARCHIVE_MATCHES',
       archived,
@@ -515,19 +526,35 @@ export class BrewPage {
     };
   });
 
-  /** "Archive · 12 brews" and "In the archive · 1", shown and said. */
+  /** "Archive · 12 brews", shown and said. */
   public readonly archiveTexts = computed(() => {
-    const view = this.view();
-    const say = (prefix: string, count: number) => {
-      const text = countKey(prefix, count, this.language());
-      return this.t(text.key, { count: this.number(count) });
+    const archived = this.view().archived;
+    const say = (prefix: string) => {
+      const text = countKey(prefix, archived, this.language());
+      return this.t(text.key, { count: this.number(archived) });
     };
     return {
-      row: say('BREW_LIST_ARCHIVE_ROW', view.archived),
-      rowSay: say('BREW_LIST_ARCHIVE_ROW_SAY', view.archived),
-      head: this.t('LIST_IN_ARCHIVE_HEAD'),
-      headSay: say('BREW_LIST_IN_ARCHIVE_SAY', view.archiveHits.length),
+      row: say('BREW_LIST_ARCHIVE_ROW'),
+      rowSay: say('BREW_LIST_ARCHIVE_ROW_SAY'),
     };
+  });
+
+  /** The head over the cards of each state: "Archived · 3", said "Archived, 3 brews". */
+  public readonly stateHeads = computed(() => {
+    const { items } = this.view();
+    const head = (state: BrewSegment) => {
+      const label = this.t(SEGMENT_KEYS[state]);
+      const count = countKey(
+        'BREW_LIST_COUNT',
+        items[state].length,
+        this.language(),
+      );
+      const said = this.t(count.key, {
+        count: this.number(items[state].length),
+      });
+      return { label, say: `${label}, ${said}` };
+    };
+    return { open: head('open'), archive: head('archive') };
   });
 
   public constructor() {
@@ -624,53 +651,52 @@ export class BrewPage {
       toBrewFilterState(
         this.filter(),
         this.sort(),
-        this.shownState(),
+        this.states(),
         this.maxRating(),
       ),
     );
     if (!chosen) {
       return;
     }
-    const next = fromBrewFilterState(chosen, this.maxRating(), (tool) =>
-      this.methodOfTool(tool),
-    );
+    const next = this.chosenIn(chosen);
     if (await this.storeFilter(next.filter, next.sort)) {
-      this.show.set(next.show);
+      this.chosenStates.set(next.states);
       this.open.set(null);
       this.list()?.scrollToTop();
     }
   }
 
+  /** The archive row adds the archived brews below the open ones. */
   public showArchive(): void {
-    this.show.set('archive');
+    this.chosenStates.set([...this.states(), 'archive']);
     this.open.set(null);
     this.list()?.scrollToTop();
-    this.focusAfterRender('app-active-chips [data-key="state:archive"]');
+    this.focusOn('app-active-chips [data-key="state:archive"]');
   }
 
   /**
-   * Back to all current brews: search, filters and the archive cleared, the
-   * sort kept; the message after it offers to undo that.
+   * Back to all open brews: search, filters and states cleared, the sort
+   * kept; the message after it offers to undo that.
    */
   public async resetFilters(): Promise<void> {
     const before = {
       filter: structuredClone(this.filter()) as IBrewPageFilter,
-      show: this.show(),
+      states: this.states(),
       query: this.query(),
     };
     if (!(await this.storeFilter(defaultBrewFilter(this.maxRating())))) {
       return;
     }
-    this.show.set('active');
+    this.chosenStates.set(BREW_START);
     this.search('');
-    this.focusAfterRender('app-list-head .filter');
+    this.focusOn('app-list-head .filter');
     const undone = await this.toast.showUndoToast(
       'LIST_FILTER_RESET_UNDO',
       undefined,
       { until: this.destroyRef },
     );
     if (undone && (await this.storeFilter(before.filter))) {
-      this.show.set(before.show);
+      this.chosenStates.set(before.states);
       this.search(before.query);
       this.toast.announceUndone();
     }
@@ -680,17 +706,17 @@ export class BrewPage {
   public async removeChip(key: string): Promise<void> {
     const next = withoutBrewFilterValue(
       this.filter(),
-      this.shownState(),
+      this.states(),
       this.maxRating(),
       key,
     );
     if (!(await this.storeFilter(next.filter))) {
       return;
     }
-    this.show.set(next.show);
+    this.chosenStates.set(next.states);
     this.open.set(null);
     if (this.chips().length === 0) {
-      this.focusAfterRender('app-list-head .filter');
+      this.focusOn('app-list-head .filter');
     }
   }
 
@@ -776,6 +802,7 @@ export class BrewPage {
   private filterModel(): FilterSheetModel {
     const settings = this.settings();
     const max = this.maxRating();
+    const tally = this.narrowTally();
     const words = {
       done: this.t('LIST_FILTER_DONE'),
       search: this.t('SEARCH'),
@@ -790,16 +817,8 @@ export class BrewPage {
         const entry = sortEntry(sort);
         return [this.t(entry[2]), this.t(entry[3])];
       },
-      only: this.states('open'),
-      ...(this.archive()
-        ? {
-            segments: (['open', 'archive'] as const).map((segment) => ({
-              value: segment,
-              label: this.t(SEGMENT_KEYS[segment]),
-              only: this.states(segment),
-            })),
-          }
-        : {}),
+      only: this.narrowing(this.offeredStates(), tally),
+      ...this.showModel(),
       groups: [],
       facets: this.facets(),
       range: {
@@ -819,10 +838,16 @@ export class BrewPage {
           chosen,
           words,
         ),
+      // The boxes under "Filter" count within the states ticked.
+      counts: (chosen) =>
+        new Map(
+          this.narrowing(this.chosenIn(chosen).states, tally).map((state) => [
+            state.value,
+            state.count,
+          ]),
+        ),
       result: (chosen) => {
-        const shown = this.countFor(
-          fromBrewFilterState(chosen, max, (tool) => this.methodOfTool(tool)),
-        );
+        const shown = this.countFor(this.chosenIn(chosen));
         const text = countKey('BREW_LIST_COUNT', shown, this.language());
         return this.t(text.key, { count: this.number(shown) });
       },
@@ -885,48 +910,89 @@ export class BrewPage {
     ];
   }
 
+  /** The boxes under "Show"; with the open brews alone there is nothing to choose. */
+  private showModel(): Pick<FilterSheetModel, 'show'> {
+    if (!this.archive()) {
+      return {};
+    }
+    const counts = this.brewList.segments().count;
+    return {
+      show: {
+        options: BREW_SHOW.map((state) => ({
+          value: state,
+          label: this.t(SEGMENT_KEYS[state]),
+          count: counts[state],
+        })),
+        start: BREW_START,
+      },
+    };
+  }
+
+  /** What the sheet chose, as filter, sort and the states offered. */
+  private chosenIn(
+    chosen: FilterState,
+  ): ReturnType<typeof fromBrewFilterState> {
+    return fromBrewFilterState(
+      chosen,
+      this.maxRating(),
+      (tool) => this.methodOfTool(tool),
+      this.offeredStates(),
+    );
+  }
+
   /** The brews the sheet would show with what is chosen in it. */
   private countFor(next: ReturnType<typeof fromBrewFilterState>): number {
     const references = this.brewList.references();
-    const segment: BrewSegment =
-      next.show === 'archive' && this.archive() ? 'archive' : 'open';
-    return search(
-      filterAndSort(
-        this.brewList.segments()[segment],
-        next.filter,
-        next.sort,
-        references,
-      ),
-      this.query().trim().toLowerCase(),
-      references,
-    ).length;
+    const query = this.query().trim().toLowerCase();
+    return brewStatesShown(query, next.states, this.archive()).reduce(
+      (sum, state) =>
+        sum +
+        search(
+          filterAndSort(
+            this.brewList.segments()[state],
+            next.filter,
+            next.sort,
+            references,
+          ),
+          query,
+          references,
+        ).length,
+      0,
+    );
   }
 
-  /** The states of the sheet in `segment`, with their counts there. */
-  private states(segment: BrewSegment): FilterStateOption[] {
+  /** The brews of each state that each box under "Filter" holds. */
+  private narrowTally(): Record<BrewSegment, Record<BrewState, number>> {
+    const segments = this.brewList.segments();
+    const tally = (segment: BrewSegment) => {
+      const counts = { favourite: 0, best_brew: 0, chart_data: 0 };
+      for (const row of segments[segment]) {
+        counts.favourite += Number(row.favourite === true);
+        counts.best_brew += Number(row.best_brew === true);
+        counts.chart_data += Number(!!row.hasFlow);
+      }
+      return counts;
+    };
+    return { open: tally('open'), archive: tally('archive') };
+  }
+
+  /** The boxes under "Filter", counted within `states`. */
+  private narrowing(
+    states: readonly BrewSegment[],
+    tally: Record<BrewSegment, Record<BrewState, number>>,
+  ): FilterStateOption[] {
     return BREW_STATES.filter(
       (state) => state !== 'best_brew' || this.settings().best_brew,
     ).map((state) => ({
       value: state,
       label: this.t(STATE_KEYS[state]),
-      count: this.stateCount(state, segment),
+      count: states.reduce((sum, segment) => sum + tally[segment][state], 0),
     }));
   }
 
-  /** How many brews of `segment` a state of the sheet holds. */
-  private stateCount(state: BrewState, segment: BrewSegment): number {
-    return this.brewList
-      .segments()
-      [segment].filter((row) =>
-        state === 'chart_data' ? row.hasFlow : row[state] === true,
-      ).length;
-  }
-
-  private focusAfterRender(selector: string): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
+  private focusOn(selector: string): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
     );
   }
 

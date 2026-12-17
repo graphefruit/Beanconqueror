@@ -288,7 +288,7 @@ test('the sheet of a property offers the current grinders by name', async ({
   ).toHaveText([BREW_MILLS.electric, BREW_MILLS.hand]);
 });
 
-test('the search finds notes, preparation methods, roasters and origins, archived hits apart', async ({
+test('the search finds notes, preparation methods, roasters and origins, archived hits under their head', async ({
   page,
 }) => {
   await startWithBrews(page);
@@ -311,6 +311,6 @@ test('the search finds notes, preparation methods, roasters and origins, archive
   }
   await brewSearch(page).fill('nord');
   await expect(
-    page.getByRole('heading', { name: 'In the archive, 1 brew' }),
+    page.getByRole('heading', { name: 'Archived, 1 brew' }),
   ).toBeVisible();
 });

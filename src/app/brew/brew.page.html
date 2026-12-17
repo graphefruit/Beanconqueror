@@ -46,6 +46,10 @@
     <ng-template [appVirtualRow]="shown" let-row>
       @switch (row.kind) {
         @case ('card') {
+          @if (row.head; as head) {
+            @let words = stateHeads()[head.state];
+            <app-group-head [label]="words.label" [count]="head.count" [say]="words.say" />
+          }
           @if (row.heads; as heads) {
             @if (heads.month; as month) {
               <app-brew-day-head kind="month" [at]="heads.at" [first]="month.first" [today]="today()" />
@@ -65,9 +69,6 @@
             (favourite)="act(brew, 'TOGGLE_FAVOURITE')"
             (more)="more(brew, row.key)"
           />
-        }
-        @case ('archiveHead') {
-          <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />
         }
         @case ('archiveRow') {
           <app-archive-row [label]="archiveTexts().row" [say]="archiveTexts().rowSay" (opened)="showArchive()" />

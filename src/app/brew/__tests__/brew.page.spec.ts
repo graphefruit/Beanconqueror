@@ -273,19 +273,29 @@ describe('BrewPage', () => {
     ).toBeTrue();
   });
 
-  it('shows the archive, which counts as a filter', () => {
+  it('adds the archive below the open brews, each under its head, each a chip', () => {
     useLanguage('en');
     const shown = page();
     brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
 
     shown.showArchive();
 
-    expect(keys(shown)).toEqual(['b']);
-    expect(shown.chips()).toEqual([{ key: 'state:archive', label: 'Archive' }]);
-    expect(shown.status()).toBe('1 of 2 brews');
+    expect(keys(shown)).toEqual(['a', 'b']);
+    expect(
+      shown.rows().map((row) => row.kind === 'card' && row.head?.state),
+    ).toEqual(['open', 'archive']);
+    expect(shown.stateHeads().archive).toEqual({
+      label: 'Archived',
+      say: 'Archived, 1 brew',
+    });
+    expect(shown.chips()).toEqual([
+      { key: 'state:open', label: 'Open' },
+      { key: 'state:archive', label: 'Archived' },
+    ]);
+    expect(shown.status()).toBe('2 of 2 brews');
   });
 
-  it('searches all brews and lists the archived hits under their head', () => {
+  it('searches all brews and lists the archived hits under the head of the archive', () => {
     useLanguage('en');
     const shown = page();
     brews.change([
@@ -296,7 +306,10 @@ describe('BrewPage', () => {
 
     shown.search('JUICY');
 
-    expect(keys(shown)).toEqual(['a', 'archive-head', 'c']);
+    expect(keys(shown)).toEqual(['a', 'c']);
+    expect(
+      shown.rows().map((row) => row.kind === 'card' && row.head?.state),
+    ).toEqual(['open', 'archive']);
     expect(shown.narrowed()).toBeTrue();
     expect(shown.chips()).toEqual([]);
     expect(shown.status()).toBe('2 of 3 brews');
@@ -381,7 +394,7 @@ describe('BrewPage', () => {
       only: ['favourite'],
       picked: [],
       facets: { mill: ['mill'] },
-      segment: 'archive',
+      show: ['archive', 'open'],
       range: { lower: 2, upper: 5 },
     });
 
@@ -395,14 +408,15 @@ describe('BrewPage', () => {
       'favourite',
       'chart_data',
     ]);
-    // Current or archived, one at a time; the states narrow within each.
-    expect(
-      model.segments?.map(
-        (one) =>
-          `${one.value} ${one.only.map((state) => state.value).join(',')}`,
-      ),
-    ).toEqual(['open favourite,chart_data', 'archive favourite,chart_data']);
-    expect(state.segment).toBe('open');
+    // Open and archived, together as ticked, at least one.
+    expect(model.show).toEqual({
+      options: [
+        jasmine.objectContaining({ value: 'open', count: 1 }),
+        jasmine.objectContaining({ value: 'archive', count: 1 }),
+      ],
+      start: ['open'],
+    });
+    expect(state.show).toEqual(['open']);
     expect(model.facets?.map((facet) => facet.key)).toEqual([
       'bean',
       'method_of_preparation',
@@ -419,8 +433,9 @@ describe('BrewPage', () => {
     expect(settings().brew_filter.OPEN.favourite).toBeTrue();
     expect(settings().brew_filter.OPEN.mill).toEqual(['mill']);
     expect(settings().brew_filter.OPEN.rating).toEqual({ lower: 2, upper: 5 });
-    // Favourites, mill, rating and the archive.
-    expect(shown.filters()).toBe(4);
+    // Favourites, mill, rating and both states.
+    expect(shown.filters()).toBe(5);
+    expect(shown.chips().map((chip) => chip.key)).toContain('state:archive');
 
     open.and.resolveTo(undefined);
     await shown.openFilter();
@@ -433,14 +448,19 @@ describe('BrewPage', () => {
     brews.change([
       { ...storedBrew('a', 1), favourite: true },
       storedBrew('b', 2),
+      { ...storedBrew('c', 3, 'done'), favourite: true },
     ]);
     const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
     await shown.openFilter();
     const [, , model, state] = open.calls.mostRecent().args;
+    const both = { ...state, show: ['open', 'archive'] };
 
     expect(model.result(state)).toBe('2 brews');
     expect(model.result({ ...state, only: ['favourite'] })).toBe('1 brew');
-    expect(model.only[0].count).toBe(1);
+    expect(model.result(both)).toBe('3 brews');
+    // The favourites counted within the states ticked.
+    expect(model.counts?.(state).get('favourite')).toBe(1);
+    expect(model.counts?.(both).get('favourite')).toBe(2);
   });
 
   it('resets the filters with undo', async () => {

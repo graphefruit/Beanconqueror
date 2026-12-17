@@ -347,59 +347,6 @@ describe('FilterSheetComponent', () => {
     ).toBeUndefined();
   });
 
-  it('shows one part of the list at a time, its states narrowing within it', async () => {
-    fixture.componentRef.setInput('model', {
-      ...MODEL,
-      only: [],
-      segments: [
-        {
-          value: 'open',
-          label: 'Offen',
-          only: [{ value: 'chart_data', label: 'Mit Graph', count: 619 }],
-        },
-        {
-          value: 'archive',
-          label: 'Archiviert',
-          only: [{ value: 'chart_data', label: 'Mit Graph', count: 12 }],
-        },
-      ],
-    });
-    await settle();
-    const segments = () =>
-      [...element().querySelectorAll('app-chip-group [role="radio"]')].map(
-        (one) =>
-          `${one.textContent.trim()} ${one.getAttribute('aria-checked')}`,
-      );
-    expect(segments()).toEqual(['Offen true', 'Archiviert false']);
-    expect(box('Mit Graph').querySelector('.count').textContent).toBe('619');
-    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
-      'ion-button.reset',
-    );
-    expect(reset.disabled).toBeTrue();
-
-    element()
-      .querySelectorAll<HTMLElement>('app-chip-group [role="radio"]')[1]
-      .click();
-    tick('Mit Graph', true);
-    await settle();
-    // Archive and graph together: the archived brews with a graph.
-    expect(segments()).toEqual(['Offen false', 'Archiviert true']);
-    expect(box('Mit Graph').querySelector('.count').textContent).toBe('12');
-    expect(box('Mit Graph').checked).toBeTrue();
-    expect(reset.disabled).toBeFalse();
-
-    element().querySelector<HTMLElement>('.foot ion-button').click();
-    await settle();
-    expect(dismissed[0].data).toEqual(
-      jasmine.objectContaining({ segment: 'archive', only: ['chart_data'] }),
-    );
-
-    reset.click();
-    await settle();
-    expect(segments()).toEqual(['Offen true', 'Archiviert false']);
-    expect(box('Mit Graph').checked).toBeFalse();
-  });
-
   it('chooses a range with a slider of two knobs, the whole range by default', async () => {
     fixture.componentRef.setInput('model', {
       ...MODEL,
@@ -790,6 +737,24 @@ describe('FilterSheetComponent', () => {
       tick('Gefroren', false);
       await settle();
       expect(box('Gefroren').checked).toBeTrue();
+    });
+
+    it('counts the states to keep to within the states shown', async () => {
+      fixture.componentRef.setInput('model', {
+        ...SHOWN,
+        counts: (state: FilterState) =>
+          new Map([['favourite', state.show?.includes('frozen') ? 7 : 2]]),
+      });
+      await settle();
+      expect(box('Nur Favoriten').querySelector('.count').textContent).toBe(
+        '2',
+      );
+
+      tick('Gefroren', true);
+      await settle();
+      expect(
+        box('Nur Favoriten').querySelector('.visually-hidden').textContent,
+      ).toBe('Nur Favoriten, 7');
     });
 
     it('resets to the start, and closes with the states shown', async () => {
