@@ -9,12 +9,15 @@ import {
   machineProviders,
   MachineStores,
   NANO,
+  restoreLocale,
   roasted,
   useEnglish,
-} from '../../roasting-machine/__tests__/machine-fixture';
+} from '../../../../test-utils/roasting-machine-fixture';
 import { RoastRowsComponent } from '../roast-rows.component';
 
 describe('RoastRowsComponent', () => {
+  afterEach(restoreLocale);
+
   let fixture: ComponentFixture<RoastRowsComponent>;
   let stores: MachineStores;
 

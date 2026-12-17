@@ -3,21 +3,24 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { NavController } from '@ionic/angular';
 
+import { UIAnalytics } from '../../../../../services/uiAnalytics';
+import { UIImage } from '../../../../../services/uiImage';
 import {
   BEHMOR,
   GENE,
   machineProviders,
   MachineStores,
   NANO,
+  restoreLocale,
   useEnglish,
-} from '../../__tests__/machine-fixture';
-import { UIAnalytics } from '../../../../../services/uiAnalytics';
-import { UIImage } from '../../../../../services/uiImage';
+} from '../../../../../test-utils/roasting-machine-fixture';
 import { RoastingMachineFormComponent } from '../../roasting-machine-form/roasting-machine-form.component';
 import { RoastingMachineMenu } from '../../roasting-machine-menu';
 import { RoastingMachineDetailPage } from '../roasting-machine-detail.page';
 
 describe('RoastingMachineDetailPage', () => {
+  afterEach(restoreLocale);
+
   let stores: MachineStores;
   let navigateBack: jasmine.Spy;
   let menu: jasmine.SpyObj<RoastingMachineMenu>;

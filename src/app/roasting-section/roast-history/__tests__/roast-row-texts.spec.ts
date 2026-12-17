@@ -39,7 +39,12 @@ const row = (fields: Partial<RoastRow> = {}): RoastRow => ({
 });
 
 describe('roastRowText', () => {
-  beforeEach(() => moment.locale('en'));
+  let before = '';
+  beforeEach(() => {
+    before = moment.locale();
+    moment.locale('en');
+  });
+  afterEach(() => moment.locale(before));
 
   it('names the machine at the end of the line at a green bean', () => {
     const text = roastRowText(row(), 'green', words);

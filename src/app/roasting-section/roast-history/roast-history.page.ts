@@ -17,8 +17,6 @@ import {
   ModalController,
 } from '@ionic/angular';
 
-import moment from 'moment';
-
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -32,6 +30,7 @@ import { machineName } from '../../../stores/roasting-machines/roasting-machine-
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import {
   roastHistory,
+  roastMonths,
   RoastRow,
 } from '../../../stores/roasts/roast-history-rules';
 import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
@@ -172,25 +171,13 @@ export class RoastHistoryPage {
     );
   });
 
-  protected readonly months = computed((): Month[] => {
-    const rows = roastHistory(this.roasts(), Infinity).rows;
-    const months: Month[] = [];
-    for (const row of rows) {
-      const day = moment(row.date);
-      const key = day.isValid() ? day.format('YYYY-MM') : '';
-      const last = months[months.length - 1];
-      if (last?.key === key) {
-        (last.rows as RoastRow[]).push(row);
-      } else {
-        months.push({
-          key,
-          title: key ? monthText(day.unix()) : '–',
-          rows: [row],
-        });
-      }
-    }
-    return months;
-  });
+  protected readonly months = computed((): Month[] =>
+    roastMonths(roastHistory(this.roasts(), Infinity).rows).map((month) => ({
+      key: String(month.at),
+      title: month.at === null ? '–' : monthText(month.at),
+      rows: month.rows,
+    })),
+  );
 
   /** "Kaffelogic Nano 7 · 30 roasts". */
   protected readonly meta = computed(() => {

@@ -7,12 +7,15 @@ import {
   Machine,
   machineProviders,
   NANO,
+  restoreLocale,
   UNNAMED,
   useEnglish,
-} from '../../__tests__/machine-fixture';
+} from '../../../../../test-utils/roasting-machine-fixture';
 import { RoastingMachineCardComponent } from '../roasting-machine-card.component';
 
 describe('RoastingMachineCardComponent', () => {
+  afterEach(restoreLocale);
+
   let fixture: ComponentFixture<RoastingMachineCardComponent>;
 
   const element = () => fixture.nativeElement as HTMLElement;
@@ -70,7 +73,7 @@ describe('RoastingMachineCardComponent', () => {
   it('opened, shows the green coffee roasted and edit with details', async () => {
     await show(NANO, true);
 
-    expect(element().querySelector('.bq-facts dt')?.textContent).toBe(
+    expect(element().querySelector('.bq-facts dt')?.textContent?.trim()).toBe(
       'Roast quantity',
     );
     expect(

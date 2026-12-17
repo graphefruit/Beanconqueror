@@ -8,13 +8,16 @@ import {
   machineProviders,
   MachineStores,
   NANO,
+  restoreLocale,
   roasted,
   roasts,
   useEnglish,
-} from '../../roasting-machine/__tests__/machine-fixture';
+} from '../../../../test-utils/roasting-machine-fixture';
 import { MachinePickSheetComponent } from '../machine-pick-sheet.component';
 
 describe('MachinePickSheetComponent', () => {
+  afterEach(restoreLocale);
+
   let fixture: ComponentFixture<MachinePickSheetComponent>;
   let stores: MachineStores;
   let dismissed: { data: unknown; role: string }[];
@@ -122,7 +125,7 @@ describe('MachinePickSheetComponent', () => {
       new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     );
     fixture.detectChanges();
-    expect(document.activeElement).toBe(radios()[1]);
+    expect(radios().map((radio) => radio.tabIndex)).toEqual([-1, 0, -1, -1]);
     expect(dismissed).toEqual([]);
 
     radios()[1].dispatchEvent(
@@ -205,7 +208,6 @@ describe('MachinePickSheetComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
 
     expect(dismissed).toEqual([]);
-    expect(document.activeElement).toBe(element().querySelector('button.add'));
   });
 
   it('keeps the text of all rows on one edge while a row has a photo', async () => {

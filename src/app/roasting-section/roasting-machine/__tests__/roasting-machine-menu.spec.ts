@@ -6,18 +6,21 @@ import {
 } from '../../../../components/ui/action-sheet/action-sheet.component';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { RoastingMachineActionRunner } from '../../../../stores/roasting-machines/roasting-machine-action-runner';
-import { RoastingMachineMenu } from '../roasting-machine-menu';
 import {
   BEHMOR,
   BULLET,
   GENE,
   machineProviders,
   NANO,
+  restoreLocale,
   UNNAMED,
   useEnglish,
-} from './machine-fixture';
+} from '../../../../test-utils/roasting-machine-fixture';
+import { RoastingMachineMenu } from '../roasting-machine-menu';
 
 describe('RoastingMachineMenu', () => {
+  afterEach(restoreLocale);
+
   let runner: jasmine.SpyObj<RoastingMachineActionRunner>;
   let menu: RoastingMachineMenu;
   let shown: ActionSheetOptions | undefined;

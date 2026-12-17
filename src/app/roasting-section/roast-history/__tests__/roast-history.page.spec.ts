@@ -6,12 +6,15 @@ import {
   machineProviders,
   MachineStores,
   NANO,
+  restoreLocale,
   roasted,
   useEnglish,
-} from '../../roasting-machine/__tests__/machine-fixture';
+} from '../../../../test-utils/roasting-machine-fixture';
 import { RoastHistoryPage } from '../roast-history.page';
 
 describe('RoastHistoryPage', () => {
+  afterEach(restoreLocale);
+
   let stores: MachineStores;
   let dismiss: jasmine.Spy;
 

@@ -6,21 +6,21 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-import en from '../../../../assets/i18n/en.json';
-import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-machine';
-import { IBean } from '../../../../interfaces/bean/iBean';
-import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
-import { IRoastingMachine } from '../../../../interfaces/roasting-machine/iRoastingMachine';
-import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { BeanStore } from '../../../../stores/beans/bean.store';
-import { AppClock } from '../../../../stores/core/app-clock';
-import { DeepReadonly } from '../../../../stores/core/read-only';
-import { GreenBeanStore } from '../../../../stores/green-beans/green-bean.store';
-import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
-import { roastIndex } from '../../../../stores/roasts/roast-history-rules';
-import { RoastIndexStore } from '../../../../stores/roasts/roast-index.store';
+import en from '../assets/i18n/en.json';
+import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
+import { IBean } from '../interfaces/bean/iBean';
+import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
+import { IRoastingMachine } from '../interfaces/roasting-machine/iRoastingMachine';
+import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { UIBeanHelper } from '../services/uiBeanHelper';
+import { UIFileHelper } from '../services/uiFileHelper';
+import { BeanStore } from '../stores/beans/bean.store';
+import { AppClock } from '../stores/core/app-clock';
+import { DeepReadonly } from '../stores/core/read-only';
+import { GreenBeanStore } from '../stores/green-beans/green-bean.store';
+import { RoastingMachineStore } from '../stores/roasting-machines/roasting-machine.store';
+import { roastIndex } from '../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../stores/roasts/roast-index.store';
 
 /**
  * Roasting machines, green beans and roasted beans for the specs of the
@@ -181,10 +181,22 @@ function storeProviders(
   ];
 }
 
-/** English texts, as the app shows them. */
+let localeBefore = '';
+
+/**
+ * English texts, as the app shows them, and English dates; `restoreLocale`
+ * gives the specs after these the locale of moment back.
+ */
 export function useEnglish(): void {
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation('en', en);
   translate.use('en');
+  localeBefore = moment.locale();
   moment.locale('en');
+}
+
+export function restoreLocale(): void {
+  if (localeBefore) {
+    moment.locale(localeBefore);
+  }
 }

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { UIImage } from '../../../../../services/uiImage';
 import {
   BEHMOR,
   BULLET,
@@ -8,15 +9,17 @@ import {
   machineProviders,
   MachineStores,
   NANO,
+  restoreLocale,
   roasted,
   roasts,
   UNNAMED,
   useEnglish,
-} from '../../__tests__/machine-fixture';
-import { UIImage } from '../../../../../services/uiImage';
+} from '../../../../../test-utils/roasting-machine-fixture';
 import { RoastingMachineDetailComponent } from '../roasting-machine-detail.component';
 
 describe('RoastingMachineDetailComponent', () => {
+  afterEach(restoreLocale);
+
   let fixture: ComponentFixture<RoastingMachineDetailComponent>;
   let stores: MachineStores;
   let viewPhotos: jasmine.Spy;

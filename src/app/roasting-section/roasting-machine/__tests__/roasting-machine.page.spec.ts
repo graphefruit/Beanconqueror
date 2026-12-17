@@ -12,8 +12,6 @@ import { UIImage } from '../../../../services/uiImage';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { RoastingMachineActionRunner } from '../../../../stores/roasting-machines/roasting-machine-action-runner';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { RoastingMachineFormComponent } from '../roasting-machine-form/roasting-machine-form.component';
-import { RoastingMachinePage } from '../roasting-machine.page';
 import {
   BEHMOR,
   BULLET,
@@ -22,10 +20,15 @@ import {
   machineProviders,
   MachineStores,
   NANO,
+  restoreLocale,
   useEnglish,
-} from './machine-fixture';
+} from '../../../../test-utils/roasting-machine-fixture';
+import { RoastingMachineFormComponent } from '../roasting-machine-form/roasting-machine-form.component';
+import { RoastingMachinePage } from '../roasting-machine.page';
 
 describe('RoastingMachinePage', () => {
+  afterEach(restoreLocale);
+
   const settings = signal<DeepReadonly<ISettings>>(new Settings());
   const hidden = signal<ReadonlySet<string>>(new Set());
   let stores: MachineStores;
