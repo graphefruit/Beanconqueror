@@ -85,10 +85,10 @@ app-bean-origins {
 .stock {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--bq-space-1) var(--bq-space-3);
   min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
 }
 
 .stock-label {
