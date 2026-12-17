@@ -1,21 +1,16 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
-import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
+import { BeanManageParameter } from '../../../classes/parameter/beanManageParameter';
 import { Settings } from '../../../classes/settings/settings';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import {
-  BEAN_CARD_KEYS,
-  BeanCardKey,
-  BeanFieldSetting,
-} from '../../../stores/beans/bean-field-rows-rules';
+import { BeanFieldKey } from '../../../stores/beans/bean-field-rows-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FieldsBeansPage } from '../fields-beans.page';
@@ -24,22 +19,20 @@ describe('FieldsBeansPage', () => {
   let change: jasmine.Spy;
   let announce: jasmine.Spy;
   let settings: ReturnType<typeof signal<Settings>>;
-  const route = { snapshot: { data: {} as Record<string, unknown> } };
-
-  function onCard(keys: readonly BeanCardKey[]): void {
-    const card = new BeanListViewParameter();
-    for (const key of BEAN_CARD_KEYS) {
-      card[key] = keys.includes(key);
+  /** In the form `keys` and what a bean always needs. */
+  function inForm(keys: readonly BeanFieldKey[]): void {
+    const form = new BeanManageParameter();
+    for (const key of Object.keys(form) as BeanFieldKey[]) {
+      form[key] = keys.includes(key);
     }
     const next = new Settings();
-    next.bean_visible_list_view_parameters = card;
+    next.bean_manage_parameters = form;
     settings.set(next);
   }
+  /** The fields off: the 22 fields of the form but the 4 it always has and `on`. */
+  const offCount = (on: number) => 22 - 4 - on;
 
-  async function render(
-    setting: BeanFieldSetting,
-  ): Promise<ComponentFixture<FieldsBeansPage>> {
-    route.snapshot.data = { setting };
+  async function render(): Promise<ComponentFixture<FieldsBeansPage>> {
     const fixture = TestBed.createComponent(FieldsBeansPage);
     await fixture.whenStable();
     return fixture;
@@ -53,6 +46,11 @@ describe('FieldsBeansPage', () => {
   const toggles = (fixture: ComponentFixture<unknown>) => [
     ...element(fixture).querySelectorAll('ion-toggle'),
   ];
+  /** The name of each switch, without its hint. */
+  const names = (fixture: ComponentFixture<unknown>) =>
+    toggles(fixture).map((toggle) =>
+      words(toggle.querySelector('.field-label')),
+    );
   const collapse = (fixture: ComponentFixture<unknown>) =>
     element(fixture).querySelector<HTMLElement>('#bean-fields-off-head');
 
@@ -65,7 +63,6 @@ describe('FieldsBeansPage', () => {
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
-        { provide: ActivatedRoute, useValue: route },
         { provide: SettingsStore, useValue: { settings } },
         { provide: SettingsCommands, useValue: { change } },
         {
@@ -81,57 +78,48 @@ describe('FieldsBeansPage', () => {
     translate.use('de');
   });
 
-  it('shows the values on the card, those never on it collapsed', async () => {
-    onCard(['roaster', 'country', 'weight']);
-    const fixture = await render('bean_visible_list_view_parameters');
+  it('shows the fields in the form, those not in it collapsed', async () => {
+    inForm(['buyDate', 'cost']);
+    const fixture = await render();
 
-    expect(
-      words(element(fixture).querySelector('[role="heading"][aria-level="1"]')),
-    ).toBe(de.FIELDS_BEANS_CARD);
     expect(words(element(fixture).querySelector('h2'))).toBe(
-      `${de.FIELDS_BEANS_CARD} · 3`,
+      `${de.FIELDS_BEANS_FORM} · 6`,
     );
-    expect(toggles(fixture).map(words)).toEqual([
-      de.BEAN_DATA_ROASTER,
-      de.BEAN_DATA_COUNTRY,
-      de.BEAN_SORT_WEIGHT_REMAINING,
-    ]);
+    expect(names(fixture)).toEqual([de.BEAN_DATA_BUY_DATE, de.BEAN_DATA_COST]);
     expect(collapse(fixture).getAttribute('role')).toBe('button');
     expect(collapse(fixture).getAttribute('aria-expanded')).toBe('false');
     expect(words(collapse(fixture))).toBe(
-      `${de.FIELDS_NEVER_ON_CARD} · ${BEAN_CARD_KEYS.length - 3}`,
+      `${de.FIELDS_NOT_IN_FORM} · ${offCount(2)}`,
     );
     expect(element(fixture).querySelector('ion-searchbar')).toBeNull();
   });
 
-  it('opens the values off with a search for their names', async () => {
-    onCard(['roaster']);
-    const fixture = await render('bean_visible_list_view_parameters');
+  it('opens the fields off with a search for their names', async () => {
+    inForm(['buyDate']);
+    const fixture = await render();
 
     collapse(fixture).click();
     await fixture.whenStable();
     expect(collapse(fixture).getAttribute('aria-expanded')).toBe('true');
-    expect(toggles(fixture).length).toBe(BEAN_CARD_KEYS.length);
+    expect(toggles(fixture).length).toBe(1 + offCount(1));
 
     const search = element(fixture).querySelector('ion-searchbar');
     search.dispatchEvent(
-      new CustomEvent('ionInput', { detail: { value: 'bohnenALTER' } }),
+      new CustomEvent('ionInput', { detail: { value: 'KOSTEN' } }),
     );
     await fixture.whenStable();
-    expect(toggles(fixture).slice(1).map(words)).toEqual([
-      de.BEAN_SORT_BEAN_AGE,
-    ]);
+    expect(names(fixture).slice(1)).toEqual([de.BEAN_DATA_COST]);
   });
 
   it('searches the names in the language of the app after a change', async () => {
-    onCard(['roaster']);
-    const fixture = await render('bean_visible_list_view_parameters');
+    inForm(['buyDate']);
+    const fixture = await render();
     collapse(fixture).click();
     await fixture.whenStable();
     element(fixture)
       .querySelector('ion-searchbar')
       .dispatchEvent(
-        new CustomEvent('ionInput', { detail: { value: 'bean age' } }),
+        new CustomEvent('ionInput', { detail: { value: 'cost' } }),
       );
     await fixture.whenStable();
     expect(toggles(fixture).length).toBe(1);
@@ -141,14 +129,12 @@ describe('FieldsBeansPage', () => {
     translate.use('en');
     await fixture.whenStable();
 
-    expect(toggles(fixture).slice(1).map(words)).toEqual([
-      en.BEAN_SORT_BEAN_AGE,
-    ]);
+    expect(names(fixture).slice(1)).toEqual([en.BEAN_DATA_COST]);
   });
 
   it('says when the search finds no field', async () => {
-    onCard(['roaster']);
-    const fixture = await render('bean_visible_list_view_parameters');
+    inForm(['buyDate']);
+    const fixture = await render();
     collapse(fixture).click();
     await fixture.whenStable();
 
@@ -167,14 +153,14 @@ describe('FieldsBeansPage', () => {
   it('moves the focus with a switched value and says its new place', async () => {
     // Still being stored: the value shows at its new place meanwhile.
     change.and.returnValue(new Promise(() => undefined));
-    onCard(['roaster', 'country']);
-    const fixture = await render('bean_visible_list_view_parameters');
+    inForm(['buyDate', 'cost']);
+    const fixture = await render();
     collapse(fixture).click();
     await fixture.whenStable();
 
-    const country = () =>
-      element(fixture).querySelector<HTMLElement>('#bean-field-country');
-    country().dispatchEvent(
+    const cost = () =>
+      element(fixture).querySelector<HTMLElement>('#bean-field-cost');
+    cost().dispatchEvent(
       new CustomEvent('ionChange', { detail: { checked: false } }),
     );
     await fixture.whenStable();
@@ -182,25 +168,25 @@ describe('FieldsBeansPage', () => {
     await expectAsync(
       new Promise<void>((resolve) => {
         const check = () =>
-          document.activeElement === country()
+          document.activeElement === cost()
             ? resolve()
             : requestAnimationFrame(check);
         check();
       }),
     ).toBeResolved();
-    expect(country().closest('#bean-fields-off')).not.toBeNull();
+    expect(cost().closest('#bean-fields-off')).not.toBeNull();
     expect(announce).toHaveBeenCalledOnceWith(
-      `${de.BEAN_DATA_COUNTRY} jetzt: ${de.FIELDS_NEVER_ON_CARD} · ${BEAN_CARD_KEYS.length - 1}`,
+      `${de.BEAN_DATA_COST} jetzt: ${de.FIELDS_NOT_IN_FORM} · ${offCount(1)}`,
     );
   });
 
-  it('moves the focus to the collapsed values off when a value goes there', async () => {
+  it('moves the focus to the collapsed fields off when a field goes there', async () => {
     change.and.returnValue(new Promise(() => undefined));
-    onCard(['roaster', 'country']);
-    const fixture = await render('bean_visible_list_view_parameters');
+    inForm(['buyDate', 'cost']);
+    const fixture = await render();
 
     element(fixture)
-      .querySelector('#bean-field-country')
+      .querySelector('#bean-field-cost')
       .dispatchEvent(
         new CustomEvent('ionChange', { detail: { checked: false } }),
       );
@@ -209,51 +195,28 @@ describe('FieldsBeansPage', () => {
 
     expect(document.activeElement).toBe(collapse(fixture));
     expect(announce).toHaveBeenCalledOnceWith(
-      `${de.BEAN_DATA_COUNTRY} jetzt: ${de.FIELDS_NEVER_ON_CARD} · ${BEAN_CARD_KEYS.length - 1}`,
+      `${de.BEAN_DATA_COST} jetzt: ${de.FIELDS_NOT_IN_FORM} · ${offCount(1)}`,
     );
   });
 
-  it('stores a switched value at once', async () => {
-    onCard(['roaster']);
-    const fixture = await render('bean_visible_list_view_parameters');
+  it('stores a switched field at once', async () => {
+    inForm(['buyDate']);
+    const fixture = await render();
     collapse(fixture).click();
     await fixture.whenStable();
 
-    const rating = toggles(fixture).find(
-      (toggle) => words(toggle) === de.BREW_DATA_RATING,
-    );
-    rating.dispatchEvent(
-      new CustomEvent('ionChange', { detail: { checked: true } }),
-    );
+    element(fixture)
+      .querySelector('#bean-field-cost')
+      .dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: true } }),
+      );
     expect(change).toHaveBeenCalledOnceWith({
-      bean_visible_list_view_parameters: { rating: true },
+      bean_manage_parameters: { cost: true },
     });
   });
 
-  it('locks the values off on a full card and says why', async () => {
-    onCard(BEAN_CARD_KEYS.slice(0, 6));
-    const fixture = await render('bean_visible_list_view_parameters');
-    collapse(fixture).click();
-    await fixture.whenStable();
-
-    const all = toggles(fixture);
-    expect(all.slice(0, 6).every((toggle) => !toggle.disabled)).toBeTrue();
-    expect(all.slice(6).every((toggle) => toggle.disabled)).toBeTrue();
-    expect(words(element(fixture).querySelector('.note'))).toBe(
-      'Die Karte ist voll (6 von 6). Erst ein anderes Feld von der Karte nehmen.',
-    );
-  });
-
-  it('says how many a stored card of more than six holds', async () => {
-    const fixture = await render('bean_visible_list_view_parameters');
-
-    expect(words(element(fixture).querySelector('.note'))).toBe(
-      '9 auf der Karte, sie zeigt die ersten 6 mit Wert.',
-    );
-  });
-
   it('says the fields a bean always has in its form, without a switch', async () => {
-    const fixture = await render('bean_manage_parameters');
+    const fixture = await render();
 
     expect(
       words(element(fixture).querySelector('[role="heading"][aria-level="1"]')),

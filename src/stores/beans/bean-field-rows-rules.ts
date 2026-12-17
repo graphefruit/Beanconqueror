@@ -1,7 +1,7 @@
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { ICardView } from '../../interfaces/parameter/iCardView';
-import { cardFieldCount, cardSwitch } from '../core/card-field-rules';
+import { cardFieldCount } from '../core/card-field-rules';
 import {
   CardLevelChange,
   CardLevelSource,
@@ -17,13 +17,10 @@ export type BeanFieldKey = keyof IBeanParameter;
 export type BeanFieldSetting =
   'bean_manage_parameters' | 'bean_visible_list_view_parameters';
 
-/** A page of Fields › Beans: its path, its words, what it counts. */
+/** A page of Fields › Beans: its path, its title, what it counts. */
 export interface BeanFieldPage {
   readonly path: string;
-  /** The title and the head of the fields on. */
   readonly title: string;
-  /** The head of the fields off. */
-  readonly off: string;
   /** The plural key of "9 fields", "6 values". */
   readonly count: string;
   /** The card, of at most six values, not the form. */
@@ -36,40 +33,34 @@ export const BEAN_FIELD_PAGES: Readonly<
   bean_manage_parameters: {
     path: 'beans/form',
     title: 'FIELDS_BEANS_FORM',
-    off: 'FIELDS_NOT_IN_FORM',
     count: 'FIELDS_BEANS_FORM_COUNT',
     card: false,
   },
   bean_visible_list_view_parameters: {
     path: 'beans/card',
     title: 'FIELDS_BEANS_CARD',
-    off: 'FIELDS_NEVER_ON_CARD',
     count: 'FIELDS_BEANS_CARD_COUNT',
     card: true,
   },
 };
 
-/** A field on Fields › Beans, with its switch. */
+/** A field on Fields › Beans › In the form, with its switch. */
 export interface BeanFieldRow {
   readonly key: BeanFieldKey;
   readonly label: string;
-  /** What the field records, below its name; empty on the card. */
+  /** What the field records, below its name. */
   readonly hint: string;
   readonly on: boolean;
   /** Always in the form: said as "always", no switch. */
   readonly always: boolean;
-  /** Off on a full card: shown, not changed. */
-  readonly locked: boolean;
 }
 
 export interface BeanFieldRows {
-  /** The fields on, in the order of the form or the card. */
+  /** The fields on, in the order of the form. */
   readonly on: readonly BeanFieldRow[];
   /** The fields off, collapsed below them. */
   readonly off: readonly BeanFieldRow[];
   readonly count: number;
-  /** The card holds six or more: the fields off are locked. */
-  readonly full: boolean;
 }
 
 /** Each field of the form with its label; its hint is the label's key plus `_TOOLTIP`. */
@@ -212,48 +203,20 @@ export function beanCardLabel(key: BeanCardKey): string {
   return CARD_LABELS.get(key) ?? LABELS.get(key) ?? key;
 }
 
-function formRows(set: IBeanParameter): BeanFieldRow[] {
+/** The fields of the form: those on, those off, how many are on. */
+export function beanFieldRows(set: IBeanParameter): BeanFieldRows {
   const fields = set.bean_information
     ? [...FORM, ...BEAN_VARIETY_FIELDS]
     : FORM;
-  return fields.map(([key, label]) => {
-    const always = ALWAYS.includes(key);
-    return {
-      key,
-      label,
-      hint: `${label}_TOOLTIP`,
-      on: beanFieldInForm(set, key),
-      always,
-      locked: false,
-    };
-  });
-}
-
-function cardRows(set: IBeanParameter, count: number): BeanFieldRow[] {
-  return BEAN_CARD_KEYS.map((key) => ({
+  const rows = fields.map(([key, label]) => ({
     key,
-    label: beanCardLabel(key),
-    hint: '',
-    ...cardSwitch(set[key] === true, count),
-    always: false,
+    label,
+    hint: `${label}_TOOLTIP`,
+    on: beanFieldInForm(set, key),
+    always: ALWAYS.includes(key),
   }));
-}
-
-/** The fields of `setting`: those on, those off, how many are on. */
-export function beanFieldRows(
-  setting: BeanFieldSetting,
-  set: IBeanParameter,
-): BeanFieldRows {
-  const card = BEAN_FIELD_PAGES[setting].card;
-  const count = card ? cardFieldCount(set, BEAN_CARD_KEYS) : 0;
-  const rows = card ? cardRows(set, count) : formRows(set);
   const on = rows.filter((row) => row.on);
-  return {
-    on,
-    off: rows.filter((row) => !row.on),
-    count: card ? count : on.length,
-    full: card && cardSwitch(false, count).locked,
-  };
+  return { on, off: rows.filter((row) => !row.on), count: on.length };
 }
 
 /** "9 fields in the form", "6 values on the card". */
@@ -261,7 +224,9 @@ export function beanFieldsCount(
   setting: BeanFieldSetting,
   set: IBeanParameter,
 ): number {
-  return beanFieldRows(setting, set).count;
+  return BEAN_FIELD_PAGES[setting].card
+    ? cardFieldCount(set, BEAN_CARD_KEYS)
+    : beanFieldRows(set).count;
 }
 
 /** The rows whose name, as `nameOf` gives it, has a word starting with `query`. */

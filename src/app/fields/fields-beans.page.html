@@ -6,9 +6,6 @@
 <ion-content>
   <section aria-labelledby="bean-fields-on">
     <h2 class="bq-section-title" id="bean-fields-on">{{ page.title | translate }} · <span class="count">{{ rows().count }}</span></h2>
-    @if (page.card && rows().count > cardMax) {
-      <p class="note">{{ 'PREPARATION_FIELD_ON_CARD_OVER' | translate: { count: rows().count, max: cardMax } }}</p>
-    }
     <ion-list class="bq-rows" inset>
       @for (row of rows().on; track row.key; let last = $last) {
         <ion-item [lines]="last ? 'none' : 'full'">
@@ -33,7 +30,7 @@
 
   <ion-list class="bq-rows collapse" inset>
     <ion-item id="bean-fields-off-head" lines="none" itemButton tappable [itemExpanded]="open()" aria-controls="bean-fields-off" (click)="open.set(!open())">
-      <ion-label>{{ page.off | translate }} · <span class="count">{{ rows().off.length }}</span></ion-label>
+      <ion-label>{{ 'FIELDS_NOT_IN_FORM' | translate }} · <span class="count">{{ rows().off.length }}</span></ion-label>
       <ion-icon slot="end" aria-hidden="true" [name]="open() ? 'chevron-up-outline' : 'chevron-down-outline'" />
     </ion-item>
   </ion-list>
@@ -46,15 +43,11 @@
         [value]="query()"
         (ionInput)="query.set($event.detail.value ?? '')"
       />
-      @if (rows().full) {
-        <!-- A full card locks the values off; this says why, once. -->
-        <p class="note">{{ 'PREPARATION_FIELD_ON_CARD_FULL' | translate: { count: rows().count, max: cardMax } }}</p>
-      }
       @if (off().length > 0) {
         <ion-list class="bq-rows" inset>
           @for (row of off(); track row.key; let last = $last) {
             <ion-item [lines]="last ? 'none' : 'full'">
-              <ion-toggle justify="space-between" [id]="'bean-field-' + row.key" [checked]="false" [disabled]="row.locked" (ionChange)="toggle(row.key, $event.detail.checked)">
+              <ion-toggle justify="space-between" [id]="'bean-field-' + row.key" [checked]="false" (ionChange)="toggle(row.key, $event.detail.checked)">
                 <span class="field-label">{{ row.label | translate }}</span>
                 @if (row.hint) {
                   <p class="bq-state">{{ row.hint | translate }}</p>

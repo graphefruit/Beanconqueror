@@ -486,9 +486,7 @@ describe('BeansPage', () => {
         .click();
       await fixture.whenStable();
 
-      expect(navigate).toHaveBeenCalledOnceWith(
-        '/home/profile/fields/beans/card',
-      );
+      expect(navigate).toHaveBeenCalledOnceWith('/home/beans/card');
     });
   });
 

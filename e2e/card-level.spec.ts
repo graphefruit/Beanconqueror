@@ -139,9 +139,17 @@ test('the bean list shows the name and the age in compact, and leads to the bean
   await viewSheet(page)
     .getByRole('button', { name: /^Edit views/ })
     .click();
+  // In the stack of the beans: Back returns to their list.
+  await expect(page).toHaveURL(/\/home\/beans\/card$/);
   await expect(
     page
-      .getByRole('heading', { level: 1, name: 'On the card' })
+      .getByRole('heading', { level: 1, name: 'Bean card' })
       .filter({ visible: true }),
   ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Back' })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/\/home\/beans$/);
+  await expect(viewButton(page)).toHaveAccessibleName('View: Compact');
 });
