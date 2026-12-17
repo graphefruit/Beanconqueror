@@ -26,6 +26,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
+import { RoastHistoryPage } from '../../components/roast-history/roast-history.page';
 import {
   ActiveChip,
   ActiveChipsComponent,
@@ -62,7 +63,6 @@ import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
-import { BeanStore } from '../../stores/beans/bean.store';
 import { countKey } from '../../stores/core/count-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { greenBeanMain } from '../../stores/green-beans/green-bean-action-rules';
@@ -79,6 +79,7 @@ import {
   RoastStats,
   roastStats,
 } from '../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../stores/roasts/roast-index.store';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { focusControl } from '../settings/group/focus-setting';
@@ -86,7 +87,6 @@ import { GreenBeanCardComponent } from './green-bean-card.component';
 import { GreenBeanDetailComponent } from './green-bean-detail.component';
 import { GREEN_BEANS_ROUTE } from './green-bean-detail.page';
 import { GreenBeanMenu } from './green-bean-menu';
-import { GreenBeanRoastsPage } from './green-bean-roasts.page';
 
 type GreenBeanEntry = DeepReadonly<IGreenBean>;
 
@@ -139,7 +139,6 @@ const ARCHIVE = 'archive';
 })
 export class GreenBeansPage {
   private readonly greenBeanStore = inject(GreenBeanStore);
-  private readonly beanStore = inject(BeanStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly settingsCommands = inject(SettingsCommands);
   private readonly menu = inject(GreenBeanMenu);
@@ -199,7 +198,7 @@ export class GreenBeansPage {
       },
   );
   /** The roasts of every green bean from one index of the roasted beans. */
-  private readonly index = computed(() => roastIndex(this.beanStore.entries()));
+  private readonly index = inject(RoastIndexStore).index;
   private readonly view = computed(() =>
     this.listOf(this.archive() && this.archiveShown(), this.query()),
   );
@@ -423,14 +422,13 @@ export class GreenBeansPage {
 
   /** "All roasts" beside the list: a modal over list and detail. */
   public async allRoasts(greenBean: GreenBeanEntry): Promise<void> {
-    const modal = await this.modalController.create({
-      component: GreenBeanRoastsPage,
-      id: GreenBeanRoastsPage.COMPONENT_ID,
-      cssClass: 'bq-detail-modal',
-      componentProps: { uuid: greenBean.config.uuid },
+    const opener = this.host.nativeElement.ownerDocument
+      .activeElement as HTMLElement | null;
+    await RoastHistoryPage.open(this.modalController, {
+      at: 'green',
+      uuid: greenBean.config.uuid,
     });
-    await modal.present();
-    await modal.onWillDismiss();
+    opener?.focus();
   }
 
   /** Details: beside the list on a tablet, else their page. */

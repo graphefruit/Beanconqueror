@@ -558,23 +558,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Verde archiviato correttamente",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Tostatrice aggiunta correttamente",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Tostatrice modificata correttamente",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Tostatrice archiviata correttamente",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Eliminare tostatrice? Tutte le tostature verranno aggiornate ma non eliminate",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Tostatrice eliminata correttamente",
-    "EDIT_ROASTING_MACHINE": "Modifica",
-    "DETAIL_ROASTING_MACHINE": "Dettaglio tostatrice",
     "DELETE_WATER_QUESTION": "Eliminare acqua? Tutte le preparazioni verranno aggiornate ma non eliminate",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Inserisci nome della tostatrice",
-            "NOTES": "Inserisci note per questa tostatrice"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Tostatrici",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Nessuna tostatrice",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Nessuna tostatrice archiviata",
-    "CHOOSE_ROASTING_MACHINES": "Scegli tostatrici",
-    "CHOOSE_ROASTING_MACHINE": "Scegli tostatrice",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Preferito",
     "TOAST_BREW_FAVOURITE_ADDED": "Preferenza aggiunta",
     "TOAST_BREW_FAVOURITE_REMOVED": "Preferenza rimossa",

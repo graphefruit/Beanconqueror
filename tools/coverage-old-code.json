@@ -67,10 +67,8 @@
   "src/services/aiBeanImport/cloud-ai-bean-import.service.ts",
   "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts",
   "src/services/serverCommunication/server-communication.service.ts",
-  "src/services/uiAlert.ts",
   "src/services/uiBaristamodeBrewStorage.ts",
   "src/services/uiGraphHelper.ts",
   "src/services/uiHelper.ts",
-  "src/services/uiImage.ts",
-  "src/services/uiRoastingMachineHelper.ts"
+  "src/services/uiImage.ts"
 ]

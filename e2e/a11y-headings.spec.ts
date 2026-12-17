@@ -115,7 +115,7 @@ const SCREENS: {
       await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
       await addNamed(page, t, 'Kenya AA');
       await show(page, '/home/profile/roasting-machines');
-      await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
+      await addBy(page, t('ROASTING_MACHINE_ADD'));
       await addNamed(page, t, 'Kaffeeröster 1');
     },
   },
@@ -129,7 +129,6 @@ const SCREENS: {
 const LIST_CARDS: Record<string, string> = {
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
-  '/home/profile/roasting-machines': 'roasting-machine-information-card',
 };
 
 async function start(page: Page, language: Language): Promise<void> {

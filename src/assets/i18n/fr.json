@@ -558,23 +558,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Grains de café vert archivés",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Machine à torréfier ajoutée",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Machine de torréfaction modifiée",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Torréfacteur archivé",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Supprimer le torréfacteur ? Tous les grains de café torréfiés référencés seront mis à jour et ne seront pas supprimés",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Torréfacteur supprimé",
-    "EDIT_ROASTING_MACHINE": "Modifier",
-    "DETAIL_ROASTING_MACHINE": "Détails du torréfacteur",
     "DELETE_WATER_QUESTION": "Supprimer de l’eau? Toutes les infusions référencées seront mises à jour et ne seront pas supprimées",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Ajouter un nom",
-            "NOTES": "Ajouter des notes pour ce torréfacteur"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Machines de torréfaction",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Tu n'as pas ajouté de torréfacteur",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Tu n'as pas archivé un torréfacteur",
-    "CHOOSE_ROASTING_MACHINES": "Choisir le torréfacteur",
-    "CHOOSE_ROASTING_MACHINE": "Choisir le torréfacteur",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favori",
     "TOAST_BREW_FAVOURITE_ADDED": "Favori ajouté",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favori supprimé",

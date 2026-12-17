@@ -3,11 +3,19 @@ import { greenBeanStock } from '../../../stores/green-beans/green-bean-rules';
 import { greenBeanRestLine, translated } from '../green-bean-texts';
 
 /** The English texts with their parameters filled in. */
-const t = (key: string, params: Record<string, unknown> = {}) =>
-  String((en as Record<string, unknown>)[key] ?? key).replace(
+const texts = en as Record<string, unknown>;
+const t = (key: string, params: Record<string, unknown> = {}) => {
+  const text = texts[key];
+  return (typeof text === 'string' ? text : key).replace(
     /{{(\w+)}}/g,
-    (_match, name: string) => String(params[name] ?? ''),
+    (_match, name: string) => {
+      const value = params[name];
+      return typeof value === 'string' || typeof value === 'number'
+        ? String(value)
+        : '';
+    },
   );
+};
 
 const line = (weight: number, used: number, detail: boolean) =>
   greenBeanRestLine({

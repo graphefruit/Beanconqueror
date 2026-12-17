@@ -65,6 +65,7 @@ const INVENTORY = [
   'show_archived_preparations',
   'show_archived_mills',
   'show_archived_waters',
+  'show_archived_roasting_machines',
   'show_archived_brews_on_dashboard',
   'statistics.bean_date_field',
   'statistics.show_archived_preparations',

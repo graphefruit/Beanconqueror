@@ -558,23 +558,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "生豆をアーカイブしました",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "焙煎機を追加しました",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "焙煎機を更新しました",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "焙煎機をアーカイブしました",
-    "DELETE_ROASTING_MACHINE_QUESTION": "焙煎機を削除しますか？関連する焙煎済み豆は更新されますが、削除されません。",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "焙煎機を削除しました",
-    "EDIT_ROASTING_MACHINE": "焙煎機を編集",
-    "DETAIL_ROASTING_MACHINE": "焙煎機の詳細",
     "DELETE_WATER_QUESTION": "水を削除しますか？関連する抽出は更新されますが、削除されません。",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "名前を追加",
-            "NOTES": "この焙煎機のメモを追加"
-        }
-    },
     "NAV_ROASTING_MACHINE": "焙煎機",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "焙煎機が登録されていません",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "アーカイブされた焙煎機はありません",
-    "CHOOSE_ROASTING_MACHINES": "焙煎機を選択",
-    "CHOOSE_ROASTING_MACHINE": "焙煎機を選択",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "お気に入り",
     "TOAST_BREW_FAVOURITE_ADDED": "お気に入りに追加しました",
     "TOAST_BREW_FAVOURITE_REMOVED": "お気に入りから削除しました",

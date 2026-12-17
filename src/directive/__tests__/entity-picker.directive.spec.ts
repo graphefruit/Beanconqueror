@@ -16,13 +16,11 @@ import { BeanModalSelectComponent } from '../../app/beans/bean-modal-select/bean
 import { MillModalSelectComponent } from '../../app/mill/mill-modal-select/mill-modal-select.component';
 import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { PreparationToolModalSelectComponent } from '../../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
-import { RoastingMachineModalSelectComponent } from '../../app/roasting-section/roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
 import { WaterModalSelectComponent } from '../../app/water-section/water/water-modal-select/water-modal-select.component';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
-import { RoastingMachineStore } from '../../stores/roasting-machines/roasting-machine.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { EntityKind, EntityPickerDirective } from '../entity-picker.directive';
 
@@ -132,7 +130,7 @@ class BurrHostComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<input
     [formControl]="control"
-    appEntityPicker="roasting-machine"
+    appEntityPicker="water"
     [showFinished]="false"
   />`,
 })
@@ -171,7 +169,6 @@ describe('EntityPickerDirective', () => {
         { provide: MillStore, useValue: { entries: mills } },
         { provide: BeanStore, useValue: named },
         { provide: WaterStore, useValue: named },
-        { provide: RoastingMachineStore, useValue: named },
         {
           provide: PreparationStore,
           useValue: { entries: signal([...PREPARATIONS, ...NAMED]) },
@@ -356,7 +353,7 @@ describe('EntityPickerDirective', () => {
 
     await pick(fixture, { selected_values: ['b'] });
 
-    expect(shown[0].component).toBe(RoastingMachineModalSelectComponent);
+    expect(shown[0].component).toBe(WaterModalSelectComponent);
     expect(shown[0].componentProps).toEqual(
       jasmine.objectContaining({ selectedValues: ['a'], showFinished: false }),
     );

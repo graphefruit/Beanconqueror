@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  computed,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
@@ -8,6 +12,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
+import { RoastHistoryPage } from '../../../components/roast-history/roast-history.page';
 import { GREEN_BEAN_ACTION } from '../../../enums/green-beans/greenBeanAction';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
@@ -19,10 +24,11 @@ import { AppClock } from '../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
+import { roastIndex } from '../../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { GreenBeanDetailPage } from '../green-bean-detail.page';
 import { GreenBeanMenu } from '../green-bean-menu';
-import { GreenBeanRoastsPage } from '../green-bean-roasts.page';
 
 const A = GREEN_BEAN_ACTION;
 const NOW = new Date(2026, 11, 17, 12).getTime();
@@ -49,7 +55,7 @@ const roasted = (uuid: string, month: number): DeepReadonly<IBean> =>
     },
   }) as unknown as DeepReadonly<IBean>;
 
-describe('the pages of a green bean', () => {
+describe('the details page of a green bean', () => {
   const greenBeans = signal<DeepReadonly<IGreenBean>[]>([KENIA]);
   const beans = signal<DeepReadonly<IBean>[]>([]);
   const hidden = signal<ReadonlySet<string>>(new Set());
@@ -84,6 +90,10 @@ describe('the pages of a green bean', () => {
         { provide: GreenBeanMenu, useValue: menu },
         { provide: GreenBeanStore, useValue: { entries: greenBeans } },
         { provide: BeanStore, useValue: { entries: beans } },
+        {
+          provide: RoastIndexStore,
+          useValue: { index: computed(() => roastIndex(beans())) },
+        },
         { provide: NavController, useValue: nav },
         { provide: ModalController, useValue: modals },
         { provide: UIBeanHelper, useValue: uiBeanHelper },
@@ -134,15 +144,15 @@ describe('the pages of a green bean', () => {
         'Roast',
       );
       await page['runMain']();
-      expect(menu.run).toHaveBeenCalledWith(KENIA, A.TRANSFER_ROAST);
+      expect(menu.run.calls.allArgs()).toContain([KENIA, A.TRANSFER_ROAST]);
       await page['edit']();
-      expect(menu.run).toHaveBeenCalledWith(KENIA, A.EDIT);
+      expect(menu.run.calls.allArgs()).toContain([KENIA, A.EDIT]);
+      const open = spyOn(RoastHistoryPage, 'open').and.resolveTo();
       await page['allRoasts']();
-      expect(nav.navigateForward).toHaveBeenCalledOnceWith([
-        '/home/profile/green-beans',
-        'kenia',
-        'roasts',
-      ]);
+      expect(open).toHaveBeenCalledOnceWith(modals, {
+        at: 'green',
+        uuid: 'kenia',
+      });
     });
 
     it('opens its sheet without details and editing; deleting leaves the page', async () => {
@@ -152,66 +162,31 @@ describe('the pages of a green bean', () => {
         place?.gone?.();
       });
       await page['more']();
-      expect(menu.pick).toHaveBeenCalledOnceWith(KENIA, true);
+      expect(menu.pick.calls.allArgs()).toEqual([[KENIA, true]]);
       await Promise.resolve();
-      expect(nav.navigateBack).toHaveBeenCalledWith(
+      expect(nav.navigateBack.calls.allArgs()).toContain([
         '/home/profile/green-beans',
-      );
+      ]);
 
       nav.navigateBack.calls.reset();
       menu.pick.and.resolveTo(A.UNARCHIVE);
       await page['more']();
-      expect(menu.run).toHaveBeenCalledWith(KENIA, A.UNARCHIVE, {
-        gone: undefined,
-      });
+      expect(menu.run.calls.allArgs()).toContain([
+        KENIA,
+        A.UNARCHIVE,
+        {
+          gone: undefined,
+        },
+      ]);
     });
 
     it('goes back once the green bean is hidden for its deletion', async () => {
       const { fixture } = await render();
       hidden.set(new Set(['kenia']));
       await fixture.whenStable();
-      expect(nav.navigateBack).toHaveBeenCalledWith(
+      expect(nav.navigateBack.calls.allArgs()).toContain([
         '/home/profile/green-beans',
-      );
-    });
-  });
-
-  describe('GreenBeanRoastsPage', () => {
-    it('lists all roasts by month and opens their beans', async () => {
-      configure();
-      const fixture = TestBed.createComponent(GreenBeanRoastsPage);
-      await fixture.whenStable();
-      const element = fixture.nativeElement as HTMLElement;
-      expect(element.querySelector('.lead')?.textContent).toBe(
-        'Kenia · 3 roasts',
-      );
-      const months = [...element.querySelectorAll('section h2')].map(
-        (heading) => heading.textContent,
-      );
-      expect(months).toEqual(['December 2026', 'November 2026']);
-      element.querySelector<HTMLButtonElement>('li button')!.click();
-      expect(uiBeanHelper.detailBean).toHaveBeenCalled();
-
-      greenBeans.set([]);
-      await fixture.whenStable();
-      expect(nav.navigateBack).toHaveBeenCalledWith(
-        '/home/profile/green-beans',
-      );
-    });
-
-    it('closes as a modal over list and detail', async () => {
-      configure(true);
-      const fixture = TestBed.createComponent(GreenBeanRoastsPage);
-      fixture.componentRef.setInput('uuid', 'kenia');
-      await fixture.whenStable();
-      await (
-        fixture.componentInstance as unknown as { leave(): Promise<void> }
-      ).leave();
-      expect(modals.dismiss).toHaveBeenCalledOnceWith(
-        undefined,
-        'closed',
-        GreenBeanRoastsPage.COMPONENT_ID,
-      );
+      ]);
     });
   });
 });

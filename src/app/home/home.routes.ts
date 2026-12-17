@@ -162,13 +162,17 @@ export const routes: Routes = [
     loadComponent: () => import('../green-beans/green-bean-detail.page'),
   },
   {
-    path: 'profile/green-beans/:uuid/roasts',
-    loadComponent: () => import('../green-beans/green-bean-roasts.page'),
-  },
-  {
     path: 'profile/roasting-machines',
     loadComponent: () =>
       import('../roasting-section/roasting-machine/roasting-machine.page'),
+    // As the grinders: a form beside the list asks first, Back leaves the
+    // archive first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/roasting-machines/:uuid',
+    loadComponent: () =>
+      import('../roasting-section/roasting-machine/roasting-machine-detail/roasting-machine-detail.page'),
   },
   // The profiles of a Sanremo YOU; the machine page of the method leads here.
   {

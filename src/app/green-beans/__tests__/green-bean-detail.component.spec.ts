@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  computed,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -13,7 +17,10 @@ import { UIHelper } from '../../../services/uiHelper';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
+import { roastIndex } from '../../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { GreenBeanDetailComponent } from '../green-bean-detail.component';
 
@@ -72,6 +79,9 @@ const roasted = (uuid: string, day: number, green: number): Bean =>
 
 describe('GreenBeanDetailComponent', () => {
   const beans = signal<Bean[]>([]);
+  const byUuid = computed(
+    () => new Map(beans().map((bean) => [bean.config.uuid, bean])),
+  );
   let uiBeanHelper: jasmine.SpyObj<UIBeanHelper>;
   let uiHelper: jasmine.SpyObj<UIHelper>;
 
@@ -89,7 +99,12 @@ describe('GreenBeanDetailComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTranslateService(),
-        { provide: BeanStore, useValue: { entries: beans } },
+        { provide: BeanStore, useValue: { entries: beans, byUuid } },
+        {
+          provide: RoastIndexStore,
+          useValue: { index: computed(() => roastIndex(beans())) },
+        },
+        { provide: GreenBeanStore, useValue: { entries: signal([]) } },
         { provide: SettingsStore, useValue: { settings: signal(settings) } },
         { provide: UIBeanHelper, useValue: uiBeanHelper },
         { provide: UIHelper, useValue: uiHelper },
@@ -134,18 +149,28 @@ describe('GreenBeanDetailComponent', () => {
     beans.set([1, 2, 3, 4, 5, 6, 7].map((day) => roasted(`r${day}`, day, 100)));
     const { fixture, element } = await render(greenBean());
     const group = element.querySelector('[data-group="roasts"]');
-    expect(group.querySelectorAll('li button')).toHaveSize(5);
+    expect(group.querySelectorAll('ion-item.roast')).toHaveSize(5);
     const all = jasmine.createSpy('all');
     fixture.componentInstance.allRoasts.subscribe(all);
-    group.querySelector<HTMLButtonElement>('.all').click();
+    group.querySelector<HTMLElement>('ion-item.all')?.click();
     expect(all).toHaveBeenCalled();
 
-    group.querySelector<HTMLButtonElement>('li button').click();
+    group.querySelector<HTMLElement>('ion-item.roast')?.click();
     await fixture.whenStable();
-    expect(uiBeanHelper.detailBean).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({
-        config: jasmine.objectContaining({ uuid: 'r7' }),
-      }),
+    expect(uiBeanHelper.detailBean.calls.allArgs()).toEqual([
+      [
+        jasmine.objectContaining({
+          config: jasmine.objectContaining({ uuid: 'r7' }),
+        }),
+      ],
+    ]);
+  });
+
+  it('counts the roasts without a green bean weight below the rows', async () => {
+    beans.set([roasted('r1', 12, 250), roasted('r2', 5, 0)]);
+    const { element } = await render(greenBean());
+    expect(text(element.querySelector('[data-group="roasts"]'))).toContain(
+      '1 roast without green bean weight',
     );
   });
 
@@ -174,9 +199,9 @@ describe('GreenBeanDetailComponent', () => {
     (fixture.componentInstance as unknown as { open(key: string): void }).open(
       'url',
     );
-    expect(uiHelper.openExternalWebpage).toHaveBeenCalledOnceWith(
-      'https://example.com/kenia',
-    );
+    expect(uiHelper.openExternalWebpage.calls.allArgs()).toEqual([
+      ['https://example.com/kenia'],
+    ]);
   });
 
   it('names an archived decaf of several origins, each origin in a line with its prices named', async () => {

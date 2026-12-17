@@ -105,10 +105,10 @@ describe('GreenBeanMenu', () => {
     await menu.run(shown, A.DETAIL, { details });
     await menu.run(shown, undefined);
 
-    expect(helper.editGreenBean).toHaveBeenCalledOnceWith(shown);
-    expect(opener.record).toHaveBeenCalledOnceWith(shown);
-    expect(helper.repeatGreenBean).toHaveBeenCalledOnceWith(shown);
-    expect(image.viewPhotos).toHaveBeenCalled();
+    expect(helper.editGreenBean.calls.allArgs()).toEqual([[shown]]);
+    expect(opener.record.calls.allArgs()).toEqual([[shown]]);
+    expect(helper.repeatGreenBean.calls.allArgs()).toEqual([[shown]]);
+    expect(image.viewPhotos.calls.any()).toBeTrue();
     expect(details).toHaveBeenCalled();
   });
 
@@ -117,11 +117,15 @@ describe('GreenBeanMenu', () => {
     await menu.run(greenBean(), A.BEANS_CONSUMED, { gone });
     await menu.run(greenBean({ finished: true }), A.UNARCHIVE, { gone });
 
-    expect(runner.archive).toHaveBeenCalledOnceWith({
-      uuid: 'kenia',
-      name: 'Kenia',
-    });
-    expect(runner.unarchive).toHaveBeenCalled();
+    expect(runner.archive.calls.allArgs()).toEqual([
+      [
+        {
+          uuid: 'kenia',
+          name: 'Kenia',
+        },
+      ],
+    ]);
+    expect(runner.unarchive.calls.any()).toBeTrue();
     expect(gone).toHaveBeenCalledTimes(2);
 
     runner.archive.and.resolveTo(false);

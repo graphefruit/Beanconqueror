@@ -558,23 +558,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Grão verde arquivado",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Máquina de torrar adicionada",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Máquina de torrar editada",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Torrador arquivado",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Excluir o torrador? Todos os grãos torrados referenciados por esse torrador serão atualizados e eles não serão excluídos",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Torrador excluído",
-    "EDIT_ROASTING_MACHINE": "Editar",
-    "DETAIL_ROASTING_MACHINE": "Detalhes do Torrador",
     "DELETE_WATER_QUESTION": "Excluir água? Todas as extrações referenciadas serão atualizadas e não serão excluídas",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Adicionar um nome",
-            "NOTES": "Adicione notas para este torrador"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Máquinas de torrefação",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Você não adicionou um torrador",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Você não arquivou um torrador",
-    "CHOOSE_ROASTING_MACHINES": "Escolha o torrador",
-    "CHOOSE_ROASTING_MACHINE": "Escolha o torrador",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favorito",
     "TOAST_BREW_FAVOURITE_ADDED": "Favorito adicionado",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favorito removido",

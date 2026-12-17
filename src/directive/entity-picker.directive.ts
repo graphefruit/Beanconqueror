@@ -26,7 +26,6 @@ import { BeanModalSelectComponent } from '../app/beans/bean-modal-select/bean-mo
 import { MillModalSelectComponent } from '../app/mill/mill-modal-select/mill-modal-select.component';
 import { PreparationModalSelectComponent } from '../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { PreparationToolModalSelectComponent } from '../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
-import { RoastingMachineModalSelectComponent } from '../app/roasting-section/roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
 import { WaterModalSelectComponent } from '../app/water-section/water/water-modal-select/water-modal-select.component';
 import { appText } from '../services/i18n/app-language';
 import { BeanStore } from '../stores/beans/bean.store';
@@ -38,16 +37,10 @@ import {
 } from '../stores/mills/burr-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
-import { RoastingMachineStore } from '../stores/roasting-machines/roasting-machine.store';
 import { WaterStore } from '../stores/waters/water.store';
 
 export type EntityKind =
-  | 'bean'
-  | 'mill'
-  | 'water'
-  | 'preparation'
-  | 'preparation-tool'
-  | 'roasting-machine';
+  'bean' | 'mill' | 'water' | 'preparation' | 'preparation-tool';
 
 interface NamedEntry {
   name?: string;
@@ -84,10 +77,6 @@ function pickerOf(_kind: EntityKind): Picker {
     'preparation-tool': {
       chooser: PreparationToolModalSelectComponent,
       store: PreparationStore,
-    },
-    'roasting-machine': {
-      chooser: RoastingMachineModalSelectComponent,
-      store: RoastingMachineStore,
     },
   };
   return pickers[_kind];

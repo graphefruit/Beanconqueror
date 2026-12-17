@@ -10,7 +10,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PhotoViewComponent } from '../../components/photo-view/photo-view.component';
-import { RoastRowsComponent } from '../../components/roast-rows/roast-rows.component';
+import { RoastRowsComponent } from '../../components/roast-history/roast-rows.component';
 import {
   CardRating,
   CardRatingComponent,
@@ -22,11 +22,9 @@ import {
 import { DetailGroupComponent } from '../../components/ui/detail/detail-group.component';
 import { DetailHeadComponent } from '../../components/ui/detail/detail-head.component';
 import { ThumbComponent } from '../../components/ui/thumb/thumb.component';
-import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { appLanguage, appText } from '../../services/i18n/app-language';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { Part } from '../../stores/beans/bean-card-rules';
 import {
@@ -39,8 +37,8 @@ import {
   beanFieldLabel,
 } from '../../stores/beans/bean-field-rows-rules';
 import { hasPhotos } from '../../stores/beans/bean-rules';
-import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { numberText } from '../../stores/core/number-text';
+import { pluralKey } from '../../stores/core/plural-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import {
   amountValue,
@@ -52,20 +50,18 @@ import {
 import {
   greenBeanHead,
   greenBeanStock,
-  roastedFrom,
 } from '../../stores/green-beans/green-bean-rules';
 import { toLegacyGreenBean } from '../../stores/green-beans/green-bean.store';
 import {
   roastHistory,
-  roastIndex,
   roastStats,
 } from '../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../stores/roasts/roast-index.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BeanRestComponent } from '../beans/bean-card/bean-rest.component';
 import { greenBeanRestLine } from './green-bean-texts';
 
 type GreenBeanEntry = DeepReadonly<IGreenBean>;
-type BeanEntry = DeepReadonly<IBean>;
 
 /** The groups of the green bean after its roasts. */
 type GroupId = Extract<
@@ -156,12 +152,15 @@ interface ShownGroup {
       >
         @if (history().total > 0) {
           <app-roast-rows
+            at="green"
+            inCard
             [rows]="history().rows"
             [total]="history().total"
-            [withoutGreen]="stats().withoutGreen"
-            (opened)="openBean($event)"
             (all)="allRoasts.emit()"
           />
+          @if (withoutGreen(); as text) {
+            <p class="none">{{ text }}</p>
+          }
         } @else {
           <p class="none">
             {{ 'ROASTING_SECTION.GREEN_BEAN.NO_ROASTS_YET' | translate }}
@@ -193,9 +192,8 @@ interface ShownGroup {
   `,
 })
 export class GreenBeanDetailComponent {
-  private readonly beanStore = inject(BeanStore);
+  private readonly roastIndex = inject(RoastIndexStore).index;
   private readonly settings = inject(SettingsStore).settings;
-  private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly uiHelper = inject(UIHelper);
   private readonly t = appText();
   private readonly language = appLanguage();
@@ -213,16 +211,21 @@ export class GreenBeanDetailComponent {
     steps: this.settings().bean_rating_steps,
   }));
 
-  private readonly roasts = computed(() => {
-    const uuid = this.greenBean().config.uuid;
-    return (
-      roastIndex(roastedFrom(this.beanStore.entries(), uuid)).byGreenBean.get(
-        uuid,
-      ) ?? []
-    );
-  });
+  private readonly roasts = computed(
+    () => this.roastIndex().byGreenBean.get(this.greenBean().config.uuid) ?? [],
+  );
   protected readonly stats = computed(() => roastStats(this.roasts()));
   protected readonly history = computed(() => roastHistory(this.roasts()));
+  /** "1 roast without green bean weight", which adds nothing to the use. */
+  protected readonly withoutGreen = computed(() => {
+    const count = this.stats().withoutGreen;
+    return count > 0
+      ? this.t(
+          pluralKey('GREEN_BEAN_ROASTS_WITHOUT_GREEN', count, this.language()),
+          { count },
+        )
+      : '';
+  });
 
   protected readonly photo = computed(() =>
     hasPhotos(this.greenBean()) ? this.greenBean().attachments[0] : undefined,
@@ -417,10 +420,5 @@ export class GreenBeanDetailComponent {
     if (key === 'url' && url) {
       this.uiHelper.openExternalWebpage(url);
     }
-  }
-
-  /** The roasted bean of a row, the first portion of a frozen bag. */
-  protected async openBean(bean: BeanEntry): Promise<void> {
-    await this.uiBeanHelper.detailBean(toLegacyBean(bean));
   }
 }

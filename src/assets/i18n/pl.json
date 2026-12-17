@@ -558,23 +558,8 @@
     "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Zielone ziarna zarchiwizowane",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Dodano piec",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Zedytowano piec",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Piec zarchiwizowany",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Usunąć piec? Wszystkie odniesienia do palonych ziaren zostaną zaktualizowane i nie zostaną usunięte",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Piec usunięty",
-    "EDIT_ROASTING_MACHINE": "Edytuj",
-    "DETAIL_ROASTING_MACHINE": "Szczegóły pieca",
     "DELETE_WATER_QUESTION": "Usunąć wodę? Wszystkie powiązane napary zostaną zaktualizowane i nie zostaną usunięte",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Dodaj nazwę",
-            "NOTES": "Dodaj uwagi dotyczące tej palarni"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Piece",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Nie dodałeś pieca",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Nie zarchiwizowałeś pieca",
-    "CHOOSE_ROASTING_MACHINES": "Wybierz piece",
-    "CHOOSE_ROASTING_MACHINE": "Wybierz piec",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Ulubione",
     "TOAST_BREW_FAVOURITE_ADDED": "Dodano do ulubionych",
     "TOAST_BREW_FAVOURITE_REMOVED": "Usunięto z ulubionych",
