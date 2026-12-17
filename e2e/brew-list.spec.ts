@@ -191,8 +191,13 @@ for (const { width, textSize } of [
       const edit = (await card
         .getByRole('button', { name: 'Edit', exact: true })
         .boundingBox())!;
-      expect(target.width).toBeGreaterThanOrEqual(40);
-      expect(target.height).toBeGreaterThanOrEqual(40);
+      // Drawn 28 wide without a ring; its touch target reaches 44 both ways.
+      const tap = await heart.evaluate((button) => {
+        const after = getComputedStyle(button, '::after');
+        return [parseFloat(after.width), parseFloat(after.height)];
+      });
+      expect(tap[0]).toBeGreaterThanOrEqual(44);
+      expect(tap[1]).toBeGreaterThanOrEqual(44);
       expect(target.x + target.width).toBeLessThanOrEqual(edit.x);
       expect(target.y).toBeGreaterThan(arrow.y + arrow.height);
       await expect(heart).toHaveAttribute('aria-pressed', 'true');
