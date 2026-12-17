@@ -43,14 +43,17 @@ describe('RoastSwatchesComponent', () => {
 
   afterEach(() => element().remove());
 
-  it('is a radio group of five fields named by the label and the value', () => {
+  it('is a radio group of five fields named by the label alone, the value shown beside it', () => {
     const group = element().querySelector('[role="radiogroup"]');
-    const head = document.getElementById(group.getAttribute('aria-labelledby'));
+    const name = document.getElementById(group.getAttribute('aria-labelledby'));
 
-    expect(head?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Roast degree · –empty',
-    );
-    expect(accessibleName(head)).toBe('Roast degree empty');
+    expect(
+      element()
+        .querySelector('.head')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('Roast degree · –empty');
+    expect(accessibleName(name)).toBe('Roast degree');
     expect(fields().map((field) => field.getAttribute('aria-label'))).toEqual([
       '1 of 5',
       '2 of 5',
