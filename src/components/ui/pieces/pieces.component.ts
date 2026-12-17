@@ -39,6 +39,12 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       color: var(--bq-pieces-colour, inherit);
     }
 
+    /* From quietFrom on, the pieces and their dots are quieter. */
+    .quiet,
+    .quiet .piece:not(.lead) {
+      color: var(--bq-text-secondary);
+    }
+
     .piece {
       display: inline-block;
       max-width: calc(100% - 0.6em);
@@ -49,11 +55,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   `,
   template: `
     <!-- prettier-ignore -->
-    <span class="lines">@if (lead()) {<span class="item"><span class="dot" aria-hidden="true">·</span><span class="piece lead">{{ lead() }}</span></span>&ngsp;}@for (piece of pieces(); track $index) {<span class="item"><span class="dot" aria-hidden="true">·</span>@if ($index > 0 || lead()) {<span class="visually-hidden">, </span>}<span class="piece">{{ piece }}</span></span>&ngsp;}</span>
+    <span class="lines">@if (lead()) {<span class="item"><span class="dot" aria-hidden="true">·</span><span class="piece lead">{{ lead() }}</span></span>&ngsp;}@for (piece of pieces(); track $index) {<span class="item" [class.quiet]="$index >= quietFrom()"><span class="dot" aria-hidden="true">·</span>@if ($index > 0 || lead()) {<span class="visually-hidden">, </span>}<span class="piece">{{ piece }}</span></span>&ngsp;}</span>
   `,
 })
 export class PiecesComponent {
   /** A first piece in the weight and colour of the text around it, e.g. a label. */
   public readonly lead = input('');
   public readonly pieces = input.required<readonly string[]>();
+  /** The pieces from this one on are quieter, e.g. the machine after the weights. */
+  public readonly quietFrom = input(Infinity);
 }

@@ -21,6 +21,7 @@ import { GreenBeanStore } from '../../stores/green-beans/green-bean.store';
 import { machineName } from '../../stores/roasting-machines/roasting-machine-rules';
 import { RoastingMachineStore } from '../../stores/roasting-machines/roasting-machine.store';
 import { RoastRow } from '../../stores/roasts/roast-history-rules';
+import { PiecesComponent } from '../ui/pieces/pieces.component';
 import { RoastHistoryAt, roastRowText } from './roast-row-texts';
 
 /**
@@ -32,7 +33,7 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
 @Component({
   selector: 'app-roast-rows',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonList, IonItem, IonLabel],
+  imports: [IonList, IonItem, IonLabel, PiecesComponent],
   host: { '[class.in-card]': 'inCard()' },
   styles: `
     /* In a group of a detail the rows sit on its card, at its text edge. */
@@ -63,23 +64,18 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
     }
 
     .parts {
-      display: block;
       color: var(--bq-text-primary);
     }
 
-    /* Under the green bean, and after the weights, the line is quieter. */
-    .title + .parts,
-    .quiet {
-      color: var(--bq-text-secondary);
-    }
-
-    .day {
+    /* The date in bold, the pieces after it in the weight of the text. */
+    .parts.dated {
       font-weight: 600;
+      --bq-pieces-weight: 400;
     }
 
-    /* A part wraps as a whole, never inside "250 g → 212 g". */
-    .part {
-      white-space: nowrap;
+    /* Under the green bean the line is quieter. */
+    .title + .parts {
+      color: var(--bq-text-secondary);
     }
 
     .title + .parts {
@@ -114,8 +110,13 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
               @if (row.title) {
                 <span class="title">{{ row.title }}</span>
               }
-              <!-- prettier-ignore -->
-              <span class="parts">@for (part of row.parts; track $index; let first = $first, last = $last) {<span class="part" [class.day]="first && !row.title" [class.quiet]="$index >= row.quietFrom">{{ part }}</span>@if (!last) {<span>&nbsp;· </span>}}</span>
+              <app-pieces
+                class="parts"
+                [class.dated]="!!row.lead"
+                [lead]="row.lead"
+                [pieces]="row.rest"
+                [quietFrom]="row.quietFrom"
+              />
             </span>
           </ion-label>
         </ion-item>
@@ -179,7 +180,19 @@ export class RoastRowsComponent {
       greenBeanName: (uuid: string) => greenBeans.get(uuid) ?? '',
       machineName: (uuid: string) => machines.get(uuid) ?? '',
     };
-    return this.rows().map((row) => roastRowText(row, this.at(), words));
+    // At a green bean the date leads in bold; under a green bean nothing does.
+    return this.rows().map((row) => {
+      const text = roastRowText(row, this.at(), words);
+      const [first, ...after] = text.parts;
+      return text.title
+        ? { ...text, lead: '', rest: text.parts }
+        : {
+            ...text,
+            lead: first,
+            rest: after,
+            quietFrom: text.quietFrom - 1,
+          };
+    });
   });
 
   protected readonly totalShown = computed(() =>

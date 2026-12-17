@@ -149,7 +149,13 @@ test('the archive row counts the archived waters, shows them and Back leaves the
 }) => {
   await startWithWaters(page);
 
-  await expect(waterArchiveRow(page)).toHaveText('Archive · 1 water');
+  // Its pieces, the dot between them.
+  await expect(
+    waterArchiveRow(page).getByText('Archive', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    waterArchiveRow(page).getByText('1 water', { exact: true }),
+  ).toBeVisible();
   await waterArchiveRow(page).click();
 
   await expect.poll(() => waterNames(page)).toEqual([WATERS.archived]);

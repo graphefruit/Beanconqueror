@@ -55,7 +55,11 @@ describe('RoastRowsComponent', () => {
 
     const rows = [...element().querySelectorAll('ion-item.roast')];
     expect(
-      rows.map((row) => plain(row.querySelector('.parts')?.textContent)),
+      rows.map((row) =>
+        [...row.querySelectorAll('.parts .piece')]
+          .map((piece) => plain(piece.textContent))
+          .join(' · '),
+      ),
     ).toEqual([
       'Dec 12 · 250 g → 212 g · 15.2 % · Kaffelogic Nano 7',
       'Dec 8 · 184 g → 156 g · 15.2 % · 2 portions · Gene Café CBR-101',
@@ -74,8 +78,11 @@ describe('RoastRowsComponent', () => {
       [...second.querySelectorAll(selector)].map((part) =>
         plain(part.textContent),
       );
-    expect(parts('.part.day')).toEqual(['Dec 8']);
-    expect(parts('.part.quiet')).toEqual(['2 portions', 'Gene Café CBR-101']);
+    expect(parts('.parts.dated .piece.lead')).toEqual(['Dec 8']);
+    expect(parts('.parts .quiet .piece')).toEqual([
+      '2 portions',
+      'Gene Café CBR-101',
+    ]);
   });
 
   it('keeps the rows of a group of a detail off a card of their own', () => {
@@ -93,7 +100,7 @@ describe('RoastRowsComponent', () => {
       plain(element().querySelector('ion-item.roast .title')?.textContent),
     ).toBe('Kenya Kiambu');
     // Under the green bean no date stands out.
-    expect(element().querySelector('.part.day')).toBeNull();
+    expect(element().querySelector('.parts.dated')).toBeNull();
   });
 
   it('ends a shortened history with "All roasts" and its count', () => {
