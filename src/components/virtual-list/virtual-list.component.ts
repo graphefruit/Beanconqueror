@@ -78,6 +78,18 @@ export class VirtualRowDirective<T> {
   }
 }
 
+type ListTop = Pick<VirtualListComponent<unknown>, 'scrollToTop'>;
+
+const lists = new WeakMap<Element, ListTop>();
+
+/**
+ * The list an `app-virtual-list` element draws, for a part of the page that
+ * cannot reach it in its template, such as the title in the bar.
+ */
+export function virtualListOf(element: Element): ListTop | undefined {
+  return lists.get(element);
+}
+
 /**
  * A list inside an `ion-content` that renders only the rows near the screen.
  * The content scrolls; each row is measured as it is rendered and again
@@ -397,6 +409,7 @@ export class VirtualListComponent<T> {
   );
 
   public constructor() {
+    lists.set(this.host.nativeElement, this);
     inject(IonContent)
       .getScrollElement()
       .then((element) => this.scroller.set(element))

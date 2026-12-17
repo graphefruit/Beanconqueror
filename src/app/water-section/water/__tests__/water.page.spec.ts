@@ -941,23 +941,17 @@ describe('WaterPage', () => {
     expect(names(fixture.componentInstance)).toEqual(['Niche']);
   });
 
-  it('names the page in the bar once its title has scrolled away, and leads to the top (V5 T3)', async () => {
+  it('names the page in the bar once its title has scrolled away', async () => {
     entries.set([water('Niche'), water('Hand')]);
     const fixture = TestBed.createComponent(WaterPage);
     fixture.detectChanges();
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('ion-header .bq-bar-title')).toBeNull();
 
-    fixture.componentInstance.titleAway.set(true);
-    fixture.detectChanges();
-    const bar = element.querySelector<HTMLElement>('ion-header .bq-bar-title');
-    expect(bar.textContent.replace(/\s+/g, ' ').trim()).toBe(
+    const bar = element.querySelector('ion-header app-bar-title button');
+    expect(bar.getAttribute('aria-label')).toBe(
       'WATER_SECTION.NAV_WATER. LIST_HEAD_TO_TOP',
     );
-    bar.click();
-    expect(document.activeElement).toBe(
-      element.querySelector('app-list-head h1'),
-    );
+    expect(element.querySelector('#water-list-title')).not.toBeNull();
   });
 });

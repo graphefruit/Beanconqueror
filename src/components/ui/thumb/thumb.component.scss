@@ -22,6 +22,7 @@
 ion-icon {
   width: 34px;
   height: 34px;
+  @include mode.illustration-edge;
 }
 
 ion-icon.covered {

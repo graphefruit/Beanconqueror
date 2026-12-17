@@ -26,6 +26,7 @@ import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../../components/reorder-buttons/reorder-buttons.component';
+import { BarTitleComponent } from '../../../components/ui/bar-title/bar-title.component';
 import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
 import { UIAlert } from '../../../services/uiAlert';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -54,6 +55,7 @@ import { VesselWording } from '../vessel-wording';
   imports: [
     TranslatePipe,
     HeaderComponent,
+    BarTitleComponent,
     ListHeadComponent,
     ReorderButtonsComponent,
     IonBackButton,
@@ -105,6 +107,11 @@ import { VesselWording } from '../vessel-wording';
             'LIST_HEAD_BACK_TO' | translate: { name: 'VESSEL.NAV' | translate }
           "
           [defaultHref]="back"
+        />
+        <app-bar-title
+          header-slot="start"
+          [title]="'VESSEL.ORDER_TITLE' | translate"
+          titleId="vessel-order-title"
         />
       </app-header>
     </ion-header>
