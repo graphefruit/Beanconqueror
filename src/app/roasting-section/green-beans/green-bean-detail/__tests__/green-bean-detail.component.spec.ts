@@ -167,6 +167,42 @@ describe('GreenBeanDetailComponent', () => {
     );
   });
 
+  it('shows each frozen portion and the empty rest of the bag as a bean of its own, in stored order', () => {
+    const portion = (uuid: string, date: string, fields = {}) => ({
+      ...roast(uuid, 'brazil'),
+      roastingDate: date,
+      ...fields,
+    });
+    beans.set([
+      portion('newer', '2026-12-12'),
+      portion('portion-1', '2026-11-28', { frozenGroupId: 'bag', weight: 78 }),
+      portion('rest', '2026-11-28', { weight: 0 }),
+      portion('older', '2026-10-31'),
+      portion('portion-2', '2026-11-28', { frozenGroupId: 'bag', weight: 39 }),
+    ]);
+    const fixture = render(greenBean());
+    fixture.componentInstance.segment.set('linked');
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement
+        .queryAll(
+          (node) =>
+            node.componentInstance instanceof BeanInformationStubComponent,
+        )
+        .map(
+          (node) =>
+            (
+              (
+                node.componentInstance as BeanInformationStubComponent
+              ).bean() as {
+                config: { uuid: string };
+              }
+            ).config.uuid,
+        ),
+    ).toEqual(['newer', 'portion-1', 'rest', 'older', 'portion-2']);
+  });
+
   it('tracks the view and closes as its own dialog', () => {
     const detail = render(greenBean()).componentInstance;
 

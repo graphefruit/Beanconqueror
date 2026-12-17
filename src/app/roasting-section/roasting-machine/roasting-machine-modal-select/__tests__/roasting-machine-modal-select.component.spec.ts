@@ -107,6 +107,24 @@ describe('RoastingMachineModalSelectComponent', () => {
     );
   });
 
+  it('opens on the current machines for a chosen archived or deleted machine, keeping it chosen', async () => {
+    for (const chosen of ['behmor', 'deleted', '']) {
+      const fixture = await render({
+        selectedValues: [chosen],
+        showFinished: true,
+      });
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.segment())
+        .withContext(chosen)
+        .toBe('open');
+      expect(labels(element)).withContext(chosen).toEqual(['Gene', 'Aillio']);
+      expect(fixture.componentInstance.radioSelection())
+        .withContext(chosen)
+        .toBe(chosen);
+    }
+  });
+
   it('chooses one machine by its uuid and name', async () => {
     const fixture = await render({ selectedValues: ['gene'] });
     fixture.componentInstance.radioSelection.set('behmor');

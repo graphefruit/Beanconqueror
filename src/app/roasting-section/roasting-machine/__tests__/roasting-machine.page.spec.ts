@@ -19,8 +19,12 @@ import { BeanStore } from '../../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { DeleteCommands } from '../../../../stores/delete-commands';
 import { RoastingMachineCommands } from '../../../../stores/roasting-machines/roasting-machine-commands';
-import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
+import {
+  ingestRoastingMachine,
+  RoastingMachineStore,
+} from '../../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { createLegacyBackup } from '../../../../test-utils/legacy-data-fixture';
 import { RoastingMachinePage } from '../roasting-machine.page';
 
 function machine(
@@ -101,6 +105,22 @@ describe('RoastingMachinePage', () => {
     shown.segment.set('open');
     expect(shown.roastingMachines().map((entry) => entry.name)).toEqual([
       'Behmor',
+    ]);
+  });
+
+  it('lists a machine an older version stored without a name first, with an empty name', () => {
+    const [legacy] = createLegacyBackup().ROASTING_MACHINES as unknown[];
+    const shown = page();
+    entries.set([
+      machine('Gene'),
+      ingestRoastingMachine(JSON.stringify(legacy)),
+      machine('Aillio'),
+    ]);
+
+    expect(shown.roastingMachines().map((entry) => entry.name)).toEqual([
+      '',
+      'Aillio',
+      'Gene',
     ]);
   });
 
