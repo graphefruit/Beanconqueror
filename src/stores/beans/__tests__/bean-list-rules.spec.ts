@@ -550,6 +550,19 @@ describe('bean pick rows', () => {
     ]);
   });
 
+  it('puts the pinned first in their state, the rest by name', () => {
+    const pinned = beanPickRows(beans, '', ['b0', 'b3', 'b1']).map(
+      (row) => `${row.head ? `[${row.head.state}] ` : ''}${row.key}`,
+    );
+    expect(pinned).toEqual([
+      '[open] b0',
+      'b4',
+      '[frozen] b3',
+      'b2',
+      '[archive] b1',
+    ]);
+  });
+
   it('finds by name or roaster, the heads counting the hits', () => {
     expect(shown('aegy')).toEqual(['Ägypten']);
     expect(shown('nord')).toEqual(['Ägypten', 'Zeta']);

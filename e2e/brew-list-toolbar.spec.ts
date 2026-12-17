@@ -315,12 +315,17 @@ test('the search finds notes, preparation methods, roasters and origins, archive
   ).toBeVisible();
 });
 
-test('the bean filter lists every bean with its facts, the archived ones under their head', async ({
+test('the bean filter is a page of the sheet that lists every bean with its facts, the archived ones under their head', async ({
   page,
 }) => {
   await startWithBrews(page);
   await openBrewProperty(page, 'Bean Type');
   const chooser = brewPropertySheet(page, 'Bean Type');
+  // A page of the sheet, which leads back to it.
+  const back = chooser.getByRole('button', {
+    name: 'Back to Sort and filter',
+  });
+  await expect(back).toBeFocused();
   await expect(
     chooser.getByRole('heading', { name: /^Archived, \d+ beans?$/ }),
   ).toBeVisible();
@@ -331,11 +336,15 @@ test('the bean filter lists every bean with its facts, the archived ones under t
     ),
   });
   await expect(alpha).toHaveAttribute('aria-checked', 'false');
-  // Nothing ticked, nothing counted.
-  await expect(chooser.getByRole('status')).toHaveText('');
+  const clear = chooser.getByRole('button', { name: 'Clear selection' });
+  await expect(clear).toBeDisabled();
   await alpha.click();
   await expect(alpha).toHaveAttribute('aria-checked', 'true');
-  await expect(chooser.getByRole('status')).toHaveText('1 chosen');
+  await expect(clear).toBeEnabled();
+  // The foot counts what the page ticks.
+  await expect(
+    chooser.getByRole('button', { name: /^Show 2 brews$/ }),
+  ).toBeVisible();
 
   await chooser
     .getByRole('textbox')
@@ -345,9 +354,9 @@ test('the bean filter lists every bean with its facts, the archived ones under t
     name: new RegExp(`^${BEANS.archived}`),
   });
   await archived.click();
-  await chooser.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(chooser).toHaveCount(0);
+  await back.click();
   await expect(brewPropertyRow(page, 'Bean Type')).toHaveAccessibleName(
     `Bean Type, ${BEANS.alpha}, ${BEANS.archived}`,
   );
+  await expect(brewPropertyRow(page, 'Bean Type')).toBeFocused();
 });

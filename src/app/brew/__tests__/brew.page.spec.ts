@@ -38,7 +38,7 @@ import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { toPlainData } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { BeanPickSheetComponent } from '../../beans/bean-pick-sheet/bean-pick-sheet.component';
+import { BeanPickRowsComponent } from '../../beans/bean-pick-rows/bean-pick-rows.component';
 import { BrewCardRowComponent } from '../brew-card-row/brew-card-row.component';
 import { BrewCardComponent } from '../brew-card/brew-card.component';
 import { BrewMenu } from '../brew-menu';
@@ -456,7 +456,7 @@ describe('BrewPage', () => {
     expect(settings().brew_filter.OPEN.favourite).toBeTrue();
   });
 
-  it('offers every bean in its chooser of cards, and archived entries under their head', async () => {
+  it('offers every bean as cards on a page of the sheet, and archived entries under their head', async () => {
     const shown = page();
     await mills.load([
       { name: 'Mill', config: { uuid: 'mill' } },
@@ -472,16 +472,23 @@ describe('BrewPage', () => {
         ?.options.map((option) => `${option.value} ${!!option.archived}`);
     expect(options('bean')).toEqual(['done true', 'bean false']);
     expect(options('mill')).toEqual(['mill false', 'old true']);
+    const rows = (key: string) =>
+      model.facets?.find((facet) => facet.key === key)?.rows;
+    expect(rows('bean')).toBe(BeanPickRowsComponent);
+    expect(rows('mill')).toBeUndefined();
 
-    const pick = spyOn(BeanPickSheetComponent, 'pick').and.resolveTo(['done']);
-    const bean = model.facets?.find((facet) => facet.key === 'bean');
-    expect(await model.openFacet?.(bean, ['bean'])).toEqual(['done']);
-    expect(pick).toHaveBeenCalledWith(
-      jasmine.anything(),
-      false,
-      ['bean'],
-      jasmine.objectContaining({ title: bean?.title }),
-    );
+    // The other properties choose in a sheet of their own.
+    const dismissed = { data: { chosen: ['old'] }, role: 'choose' };
+    Object.assign(TestBed.inject(ModalController), {
+      create: () =>
+        Promise.resolve({
+          present: () => Promise.resolve(),
+          onWillDismiss: () => Promise.resolve(dismissed),
+          onDidDismiss: () => Promise.resolve(dismissed),
+        }),
+    });
+    const mill = model.facets?.find((facet) => facet.key === 'mill');
+    expect(await model.openFacet?.(mill, [])).toEqual(['old']);
   });
 
   it('counts in the sheet what its choice would show', async () => {

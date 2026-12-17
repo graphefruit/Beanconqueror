@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { IonContent } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -17,7 +17,7 @@ import {
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { toPlainData } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { BeanPickSheetComponent } from '../bean-pick-sheet.component';
+import { BeanPickRowsComponent } from '../bean-pick-rows.component';
 
 function stored(uuid: string, name: string, fields: Partial<IBean> = {}) {
   const bean = Object.assign(new Bean(), { name, ...fields });
@@ -25,16 +25,12 @@ function stored(uuid: string, name: string, fields: Partial<IBean> = {}) {
   return JSON.parse(JSON.stringify(bean)) as IBean;
 }
 
-const WORDS = {
-  title: 'Bohnensorte',
-  done: 'Fertig',
-  search: 'Suchen',
-  none: (query: string) => `Nichts zu „${query}“`,
-};
-
-describe('BeanPickSheetComponent', () => {
+describe('BeanPickRowsComponent', () => {
   const entries = signal<IBean[]>([]);
-  let fixture: ComponentFixture<BeanPickSheetComponent>;
+  let fixture: ComponentFixture<BeanPickRowsComponent>;
+  let toggled: string[];
+  /** The content the rows scroll in, as the page of the filter gives it. */
+  let scroller: HTMLElement;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -57,9 +53,7 @@ describe('BeanPickSheetComponent', () => {
   }
 
   function search(query: string): void {
-    element()
-      .querySelector('ion-searchbar')
-      .dispatchEvent(new CustomEvent('ionInput', { detail: { value: query } }));
+    fixture.componentRef.setInput('query', query);
   }
 
   beforeEach(async () => {
@@ -77,8 +71,15 @@ describe('BeanPickSheetComponent', () => {
       }),
       stored('done', 'Alto', { finished: true }),
     ]);
+    scroller = document.createElement('div');
+    scroller.style.cssText = 'height: 2000px; overflow: auto';
+    document.body.append(scroller);
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: IonContent,
+          useValue: { getScrollElement: () => Promise.resolve(scroller) },
+        },
         provideTranslateService(),
         { provide: BeanStore, useValue: { entries } },
         {
@@ -97,23 +98,24 @@ describe('BeanPickSheetComponent', () => {
             settings: signal(toPlainData<ISettings>(new Settings())),
           },
         },
-        { provide: ModalController, useValue: {} },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
     translate.use('de');
-    fixture = TestBed.createComponent(BeanPickSheetComponent);
-    fixture.componentRef.setInput('words', WORDS);
-    fixture.componentRef.setInput('chosen', ['done']);
+    fixture = TestBed.createComponent(BeanPickRowsComponent);
+    scroller.append(fixture.nativeElement as HTMLElement);
+    toggled = [];
+    fixture.componentRef.setInput('toggle', (uuid: string) =>
+      toggled.push(uuid),
+    );
+    fixture.componentRef.setInput('picked', ['done']);
     await settle();
   });
 
+  afterEach(() => scroller.remove());
+
   it('offers every bean as a card to tick, under the head of its state', () => {
-    expect(element().querySelector('ion-searchbar')).toBeNull();
-    expect(element().querySelector('[role="heading"]').textContent).toBe(
-      'Bohnensorte',
-    );
     expect(shown()).toEqual([
       '# Vorrätig, 1 Bohne',
       'Kiambu false',
@@ -122,9 +124,7 @@ describe('BeanPickSheetComponent', () => {
       '# Archiviert, 1 Bohne',
       'Alto true',
     ]);
-    expect(element().querySelector('.status').textContent.trim()).toBe(
-      '1 ausgewählt',
-    );
+    expect(element().querySelector('.none').textContent).toBe('');
   });
 
   it('shows the roaster, the freezing and three columns under their labels, said in that order', () => {
@@ -156,42 +156,25 @@ describe('BeanPickSheetComponent', () => {
     );
   });
 
-  it('ticks by a tap on the card and closes with the beans ticked', async () => {
-    fixture.componentInstance['toggle']('open');
+  it('ticks as the page says and keeps the beans ticked when it opened on top', async () => {
+    element().querySelector<HTMLElement>('[role="checkbox"]').click();
+    expect(toggled).toEqual(['open']);
+
+    fixture.componentRef.setInput('picked', ['done', 'open']);
     await settle();
     expect(shown()).toContain('Kiambu true');
-    expect(element().querySelector('.status').textContent.trim()).toBe(
-      '2 ausgewählt',
-    );
 
-    fixture.componentInstance['toggle']('open');
-    fixture.componentInstance['toggle']('done');
+    entries.set([...entries(), stored('zulu', 'Zulu')]);
+    fixture.componentRef.setInput('pinned', ['zulu']);
     await settle();
-    // Nothing ticked, nothing to count.
-    expect(element().querySelector('.status').textContent.trim()).toBe('');
-    fixture.componentInstance['toggle']('done');
-    fixture.componentInstance['toggle']('open');
-    await settle();
-
-    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
-    const modal = document.createElement('ion-modal');
-    Object.assign(modal, { dismiss });
-    modal.append(element());
-    element().querySelector<HTMLElement>('ion-button.done').click();
-    await settle();
-    expect(dismiss).toHaveBeenCalledWith(
-      { chosen: ['done', 'open'] },
-      'choose',
-    );
+    expect(shown().slice(0, 3)).toEqual([
+      '# Vorrätig, 2 Bohnen',
+      'Zulu false',
+      'Kiambu true',
+    ]);
   });
 
-  it('finds by name, roaster and what else the bean list searches from nine beans, and says when none matches', async () => {
-    entries.set([
-      ...entries(),
-      ...Array.from({ length: 6 }, (_, at) => stored(`b${at}`, `Bohne ${at}`)),
-    ]);
-    await settle();
-    expect(element().querySelector('ion-searchbar')).not.toBeNull();
+  it('finds by name, roaster and what else the bean list searches, and says when none matches', async () => {
     search('barn');
     await settle();
     expect(shown()).toEqual(['Kiambu false']);
@@ -204,23 +187,7 @@ describe('BeanPickSheetComponent', () => {
     await settle();
     expect(shown()).toEqual([]);
     expect(element().querySelector('.none').textContent).toBe(
-      'Nichts zu „xyz“',
+      'Kein Wert passt zu „xyz“.',
     );
-  });
-
-  it('opens through the chooser of the sheets and gives the beans ticked', async () => {
-    const present = jasmine.createSpy('present').and.resolveTo();
-    const modals = {
-      create: jasmine.createSpy('create').and.resolveTo({
-        present,
-        onWillDismiss: () =>
-          Promise.resolve({ data: { chosen: ['open'] }, role: 'choose' }),
-        onDidDismiss: () =>
-          Promise.resolve({ data: { chosen: ['open'] }, role: 'choose' }),
-      }),
-    } as unknown as ModalController;
-    expect(
-      await BeanPickSheetComponent.pick(modals, false, ['done'], WORDS),
-    ).toEqual(['open']);
   });
 });

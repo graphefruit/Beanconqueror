@@ -40,18 +40,22 @@
         (ionInput)="query.set($event.detail.value ?? '')"
       />
     }
-    <!-- Always there, so a screen reader hears when the search finds nothing. -->
-    <p class="none" role="status">@if (facet.options.length === 0) {<span>{{ 'LIST_FILTER_SEARCH_NONE' | translate: { query: facet.query } }}</span>}</p>
-    <ion-list class="bq-rows">
-      @for (option of facet.options; track option.value) {
-        <ion-item lines="full">
-          <ion-checkbox justify="start" labelPlacement="end" [checked]="option.checked" (ionChange)="pick(option.value, $event.detail.checked)"
-            ><span class="visually-hidden">{{ option.say }}</span><span class="label" aria-hidden="true">{{ option.label }}</span
-            >@if (option.count !== undefined) {<span class="count" aria-hidden="true">{{ option.count }}</span>}</ion-checkbox
-          >
-        </ion-item>
-      }
-    </ion-list>
+    @if (facet.rows; as rows) {
+      <ng-container *ngComponentOutlet="rows.component; inputs: rows.inputs" />
+    } @else {
+      <!-- Always there, so a screen reader hears when the search finds nothing. -->
+      <p class="none" role="status">@if (facet.options.length === 0) {<span>{{ 'LIST_FILTER_SEARCH_NONE' | translate: { query: facet.query } }}</span>}</p>
+      <ion-list class="bq-rows">
+        @for (option of facet.options; track option.value) {
+          <ion-item lines="full">
+            <ion-checkbox justify="start" labelPlacement="end" [checked]="option.checked" (ionChange)="pick(option.value, $event.detail.checked)"
+              ><span class="visually-hidden">{{ option.say }}</span><span class="label" aria-hidden="true">{{ option.label }}</span
+              >@if (option.count !== undefined) {<span class="count" aria-hidden="true">{{ option.count }}</span>}</ion-checkbox
+            >
+          </ion-item>
+        }
+      </ion-list>
+    }
   } @else {
     <!-- What it shows and narrows to come first, so they are on the first screen
          above the long sort. -->
@@ -160,7 +164,16 @@
         @if (facetRows().length > 0) {
           <ion-list class="bq-rows">
             @for (row of facetRows(); track row.facet.key) {
-              <ion-item lines="full" button detail="false" class="facet" aria-haspopup="dialog" (click)="openFacet(row.facet)">
+              <ion-item
+                #pageRow
+                lines="full"
+                button
+                detail="false"
+                class="facet"
+                [id]="'filter-sheet-facet-' + row.facet.key"
+                [attr.aria-haspopup]="row.page ? null : 'dialog'"
+                (click)="row.page ? openPage(row.facet.key) : openFacet(row.facet)"
+              >
                 <!-- Said in one piece; spans in a row would be said with a pause before the comma. -->
                 <span class="visually-hidden">{{ row.facet.title }}, {{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
                 <span class="facet-words" aria-hidden="true">

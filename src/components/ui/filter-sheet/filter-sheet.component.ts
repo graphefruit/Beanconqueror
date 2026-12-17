@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -7,6 +8,7 @@ import {
   input,
   linkedSignal,
   signal,
+  Type,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -83,12 +85,27 @@ export type FilterStateOption = FilterOption & { readonly count: number };
 
 /**
  * A property with many values, e.g. the beans: a row that names what is
- * chosen and opens a sheet of its own with boxes.
+ * chosen and opens a sheet of its own with boxes, or with `rows` a page of
+ * the sheet with rows the property draws.
  */
 export interface FilterFacet {
   readonly key: string;
   readonly title: string;
   readonly options: readonly FilterOption[];
+  /** A component with the inputs of `FacetRowsInputs`. */
+  readonly rows?: Type<unknown>;
+}
+
+/**
+ * What the page of a property gives the rows it draws: the values ticked,
+ * those ticked when it opened, which stay on top, the search and how a tap
+ * ticks a value. The rows say themselves when the search finds none.
+ */
+export interface FacetRowsInputs {
+  readonly picked: readonly string[];
+  readonly pinned: readonly string[];
+  readonly query: string;
+  readonly toggle: (value: string) => void;
 }
 
 /** The sections of the sheet of one list, in the words of the list. */
@@ -144,6 +161,12 @@ export interface FilterSheetModel {
 
 /** The role the sheet closes with when its button was chosen. */
 const APPLIED = 'apply';
+
+/** The id of the back button of a page, to take the focus. */
+const BACK = 'back';
+
+/** The start of the id of a row that opens a page; the group's index or the property's key follows. */
+const ROW_ID = 'filter-sheet-facet-';
 
 /** From this many values a group is one row with a page of its own, not chips. */
 const ROW_FROM = 7;
@@ -201,6 +224,7 @@ export function facetOptions(
     IonCheckbox,
     IonRange,
     IonSearchbar,
+    NgComponentOutlet,
     RangeNameDirective,
     SearchbarNameDirective,
   ],
@@ -315,7 +339,10 @@ export class FilterSheetComponent {
   protected readonly keeping = computed(() =>
     this.showStates().some((state) => state.kept),
   );
-  /** Each property with the names of its chosen values, or "All". */
+  /**
+   * Each property with the names of its chosen values, or "All", and
+   * whether it opens a page of the sheet rather than a sheet of its own.
+   */
   protected readonly facetRows = computed(() => {
     const chosen = this.facetValues();
     return (this.model().facets ?? []).map((facet) => {
@@ -323,7 +350,12 @@ export class FilterSheetComponent {
       const names = facet.options
         .filter((option) => values.includes(option.value))
         .map((option) => option.label);
-      return { facet, summary: names.join(', '), chosen: values.length > 0 };
+      return {
+        facet,
+        summary: names.join(', '),
+        chosen: values.length > 0,
+        page: facet.rows !== undefined,
+      };
     });
   });
   /** The states to keep to, each with whether it is ticked. */
@@ -356,51 +388,47 @@ export class FilterSheetComponent {
     }));
   });
 
-  /** The group whose page is shown instead of the sheet, if any. */
-  protected readonly page = signal<number | null>(null);
+  /**
+   * The page shown instead of the sheet, if any: a group by its index, a
+   * property with rows of its own by its key.
+   */
+  protected readonly page = signal<number | string | null>(null);
   /** The values picked when the page opened; they stay on top. */
   private readonly pinned = signal<readonly string[]>([]);
   protected readonly query = signal('');
   protected readonly facet = computed(() => {
     const at = this.page();
-    const group = at === null ? undefined : this.counted()[at];
-    if (!group) {
-      return undefined;
-    }
-    const picked = this.picked();
-    return {
-      title: group.title,
-      query: this.query().trim(),
-      searchable: group.options.length >= SEARCH_FROM,
-      any: group.options.some((option) => picked.includes(option.value)),
-      options: facetOptions(group.options, this.pinned(), this.query()).map(
-        (option) => ({
-          ...option,
-          checked: picked.includes(option.value),
-          say:
-            option.count === undefined
-              ? option.label
-              : `${option.label}, ${option.count}`,
-        }),
-      ),
-    };
+    return typeof at === 'string' ? this.propertyPage(at) : this.groupPage(at);
   });
+  /** Ticks or unticks a value of the property whose page is shown. */
+  private readonly toggleFacetValue = (value: string): void => {
+    const key = this.page();
+    if (typeof key === 'string') {
+      this.facetValues.update((all) => {
+        const values = all[key] ?? [];
+        return {
+          ...all,
+          [key]: values.includes(value)
+            ? values.filter((one) => one !== value)
+            : [...values, value],
+        };
+      });
+    }
+  };
   /**
-   * What takes the focus once rendered: the back button of a page, or the
-   * row of the group whose page was left.
+   * The id of what takes the focus once rendered: the back button of a
+   * page, or the row whose page was left.
    */
-  private readonly focusNext = signal<'back' | number | null>(null);
+  private readonly focusNext = signal<string | null>(null);
 
   public constructor() {
     addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
     afterRenderEffect(() => {
       const next = this.focusNext();
       const target =
-        next === 'back'
+        next === BACK
           ? this.backButton()
-          : this.pageRows().find(
-              (row) => row.nativeElement.id === `filter-sheet-facet-${next}`,
-            );
+          : this.pageRows().find((row) => row.nativeElement.id === next);
       if (target) {
         this.focusNext.set(null);
         void focusControl(target.nativeElement);
@@ -471,29 +499,83 @@ export class FilterSheetComponent {
     );
   }
 
-  protected openPage(at: number): void {
-    this.pinned.set(this.picked());
+  protected openPage(at: number | string): void {
+    this.pinned.set(
+      typeof at === 'string' ? (this.facetValues()[at] ?? []) : this.picked(),
+    );
     this.query.set('');
     this.page.set(at);
     void this.content()?.nativeElement.scrollToTop?.();
-    this.focusNext.set('back');
+    this.focusNext.set(BACK);
   }
 
-  /** Back to the sheet, the focus on the row of the group. */
+  /** Back to the sheet, the focus on the row of the page. */
   protected back(): void {
     const at = this.page();
     this.page.set(null);
-    this.focusNext.set(at);
+    this.focusNext.set(`${ROW_ID}${at}`);
   }
 
-  /** "Clear selection": no value of the shown group picked. */
+  /** "Clear selection": no value of the shown group or property picked. */
   protected clearPage(): void {
+    const at = this.page();
+    if (typeof at === 'string') {
+      this.facetValues.update((all) => ({ ...all, [at]: [] }));
+      return;
+    }
     const values = new Set(
-      this.model().groups[this.page() ?? -1]?.options.map(
-        (option) => option.value,
-      ),
+      this.model().groups[at ?? -1]?.options.map((option) => option.value),
     );
     this.picked.update((picked) => picked.filter((one) => !values.has(one)));
+  }
+
+  /** The page of a group: its values as boxes, the picked when it opened first. */
+  private groupPage(at: number | null) {
+    const group = at === null ? undefined : this.counted()[at];
+    if (!group) {
+      return undefined;
+    }
+    const picked = this.picked();
+    return {
+      title: group.title,
+      query: this.query().trim(),
+      searchable: group.options.length >= SEARCH_FROM,
+      any: group.options.some((option) => picked.includes(option.value)),
+      options: facetOptions(group.options, this.pinned(), this.query()).map(
+        (option) => ({
+          ...option,
+          checked: picked.includes(option.value),
+          say:
+            option.count === undefined
+              ? option.label
+              : `${option.label}, ${option.count}`,
+        }),
+      ),
+      rows: undefined,
+    };
+  }
+
+  /** The page of a property with the rows it draws itself. */
+  private propertyPage(key: string) {
+    const facet = this.model().facets?.find((one) => one.key === key);
+    if (!facet?.rows) {
+      return undefined;
+    }
+    const picked = this.facetValues()[key] ?? [];
+    const inputs: FacetRowsInputs = {
+      picked,
+      pinned: this.pinned(),
+      query: this.query(),
+      toggle: this.toggleFacetValue,
+    };
+    return {
+      title: facet.title,
+      query: this.query().trim(),
+      searchable: facet.options.length >= SEARCH_FROM,
+      any: picked.length > 0,
+      options: [],
+      rows: { component: facet.rows, inputs },
+    };
   }
 
   protected reset(): void {

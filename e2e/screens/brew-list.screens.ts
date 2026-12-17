@@ -61,7 +61,7 @@ test('brew list and its sheets', async ({ page }) => {
   await openBrewProperty(page, 'Bean Type');
   await expect(brewPropertySheet(page, 'Bean Type')).toBeVisible();
   await shot(page, 'filter-property');
-  await closeDialog(page);
+  // The beans are a page of the sheet: one Escape closes both.
   await closeDialog(page);
 
   await brewCardHead(brewCard(page, 'favourite')).click();

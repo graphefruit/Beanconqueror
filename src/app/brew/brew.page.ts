@@ -36,7 +36,6 @@ import {
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
-  FacetWords,
   FilterFacet,
   FilterOption,
   FilterSheetComponent,
@@ -111,7 +110,7 @@ import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
-import { BeanPickSheetComponent } from '../beans/bean-pick-sheet/bean-pick-sheet.component';
+import { BeanPickRowsComponent } from '../beans/bean-pick-rows/bean-pick-rows.component';
 import { CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { BrewCardRowComponent } from './brew-card-row/brew-card-row.component';
 import { BrewCards } from './brew-card-row/brew-cards';
@@ -740,7 +739,14 @@ export class BrewPage {
           `${this.number(lower)}–${this.number(upper)}`,
         pin: rangePin,
       },
-      openFacet: (facet, chosen) => this.openFacet(facet, chosen, words),
+      openFacet: (facet, chosen) =>
+        pickFacetValues(
+          this.modalController,
+          this.tabletLayout.tablet(),
+          facet,
+          chosen,
+          words,
+        ),
       // The boxes under "Filter" count within the states ticked.
       counts: (chosen) =>
         new Map(
@@ -803,6 +809,7 @@ export class BrewPage {
           key,
           title: this.t(FACET_TITLES[key]),
           options,
+          ...(key === 'bean' ? { rows: BeanPickRowsComponent } : {}),
         })),
     ];
   }
@@ -823,21 +830,6 @@ export class BrewPage {
         start: BREW_START,
       },
     };
-  }
-
-  /** The beans as cards to tick, the other properties as boxes. */
-  private openFacet(
-    facet: FilterFacet,
-    chosen: readonly string[],
-    words: FacetWords,
-  ): Promise<readonly string[] | undefined> {
-    const tablet = this.tabletLayout.tablet();
-    return facet.key === 'bean'
-      ? BeanPickSheetComponent.pick(this.modalController, tablet, chosen, {
-          ...words,
-          title: facet.title,
-        })
-      : pickFacetValues(this.modalController, tablet, facet, chosen, words);
   }
 
   /** What the sheet chose, as filter, sort and the states offered. */

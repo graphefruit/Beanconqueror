@@ -1,3 +1,4 @@
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -15,6 +16,24 @@ import {
   FilterState,
   pickFacetValues,
 } from '../filter-sheet.component';
+
+/** Rows a property draws on its page: a button per value, named with its tick. */
+@Component({
+  selector: 'app-test-rows',
+  template: `<p class="said">{{ query() }} | {{ pinned().join() }}</p>
+    @for (value of values; track value) {
+      <button type="button" class="value" (click)="toggle()(value)">
+        {{ value }} {{ picked().includes(value) }}
+      </button>
+    }`,
+})
+class TestRowsComponent {
+  public readonly picked = input<readonly string[]>([]);
+  public readonly pinned = input<readonly string[]>([]);
+  public readonly query = input('');
+  public readonly toggle = input.required<(value: string) => void>();
+  protected readonly values = ['b1', 'b2'];
+}
 
 const START: FilterState = {
   sort: 'lastUsed',
@@ -306,6 +325,86 @@ describe('FilterSheetComponent', () => {
       'Bohnensorte LIST_FILTER_ALL',
       'Mühle LIST_FILTER_ALL',
     ]);
+  });
+
+  it('opens a property with rows of its own as a page of the sheet, and back', async () => {
+    const opened: string[] = [];
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      openFacet: (facet: FilterFacet) => {
+        opened.push(facet.key);
+        return Promise.resolve(undefined);
+      },
+      facets: [
+        {
+          key: 'bean',
+          title: 'Bohnensorte',
+          options: Array.from({ length: 9 }, (_, at) => ({
+            value: `b${at}`,
+            label: `Bohne ${at}`,
+          })),
+          rows: TestRowsComponent,
+        },
+      ],
+    });
+    fixture.componentRef.setInput('state', {
+      ...START,
+      facets: { bean: ['b2'] },
+    });
+    await settle();
+    const row = () => element().querySelector<HTMLElement>('ion-item.facet');
+    expect(row().id).toBe('filter-sheet-facet-bean');
+    expect(row().getAttribute('aria-haspopup')).toBeNull();
+    const values = () =>
+      [...element().querySelectorAll('.value')].map((value) =>
+        value.textContent.trim(),
+      );
+
+    row().click();
+    await settle();
+    expect(opened).toEqual([]);
+    expect(element().querySelector('h1').textContent.trim()).toBe(
+      'Bohnensorte',
+    );
+    expect(element().querySelector('ion-button.back')).not.toBeNull();
+    // Its rows say themselves when nothing is found.
+    expect(element().querySelector('p.none')).toBeNull();
+    expect(element().querySelector('.said').textContent).toBe(' | b2');
+    expect(values()).toEqual(['b1 false', 'b2 true']);
+
+    element()
+      .querySelector('ion-searchbar')
+      .dispatchEvent(new CustomEvent('ionInput', { detail: { value: 'gu' } }));
+    element().querySelector<HTMLElement>('.value').click();
+    await settle();
+    expect(element().querySelector('.said').textContent).toBe('gu | b2');
+    expect(values()).toEqual(['b1 true', 'b2 true']);
+    // The result counts what the page ticks.
+    expect(element().querySelector('.foot .result').textContent.trim()).toBe(
+      '7 Zubereitungen',
+    );
+
+    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
+      'ion-button.reset',
+    );
+    expect(reset.textContent.trim()).toBe('Auswahl aufheben');
+    reset.click();
+    await settle();
+    expect(values()).toEqual(['b1 false', 'b2 false']);
+    expect(reset.disabled).toBeTrue();
+    element().querySelector<HTMLElement>('.value').click();
+    await settle();
+
+    element().querySelector<HTMLElement>('ion-button.back').click();
+    await settle();
+    expect(row().querySelector('.visually-hidden').textContent).toBe(
+      'Bohnensorte, Bohne 1',
+    );
+    element().querySelector<HTMLElement>('.foot ion-button').click();
+    await settle();
+    expect(dismissed[0].data).toEqual(
+      jasmine.objectContaining({ facets: { bean: ['b1'] } }),
+    );
   });
 
   it('opens the sheet of a property with boxes, searchable from nine values', async () => {

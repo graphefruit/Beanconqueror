@@ -214,15 +214,23 @@ export function beanSearchTexts(bean: SearchedBean): string[] {
  * The cards of the bean chooser of a filter: every bean, also each frozen
  * portion on its own, as each is a bean of its brews; found by a word of
  * the texts the bean list searches, by name under the head of its state,
- * counted by the hits.
+ * counted by the hits. The `pinned` lead their state, so a tick does not
+ * move a card while the chooser is open.
  */
 export function beanPickRows<T extends ListBean & SearchedBean>(
   beans: readonly T[],
   query: string,
+  pinned: readonly string[] = [],
 ): BeanRow<T>[] {
   const groups = perSegment((): BeanRow<T>[] => []);
   const all = query.trim() === '';
-  for (const bean of beansByName(beans)) {
+  const first = new Set(pinned);
+  const named = beansByName(beans);
+  const ordered = [
+    ...named.filter((bean) => first.has(bean.config.uuid)),
+    ...named.filter((bean) => !first.has(bean.config.uuid)),
+  ];
+  for (const bean of ordered) {
     if (all || beanSearchTexts(bean).some((text) => nameMatches(text, query))) {
       groups[segmentOf(bean)].push({
         key: bean.config.uuid,
