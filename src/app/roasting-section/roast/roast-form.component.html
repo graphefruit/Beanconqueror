@@ -54,8 +54,8 @@
     @if (stockWarning()) {
       <p class="note warning" id="roast-form-stock-warning">{{ stockWarning() }}</p>
     }
-    @if (portionLine()) {
-      <p class="note">{{ portionLine() }}</p>
+    @if (portionPieces().length > 0) {
+      <p class="note"><app-pieces [pieces]="portionPieces()" /></p>
     }
     @if (!editing()) {
       <app-field-row #dateRow label="BEAN_DATA_ROASTING_DATE">
@@ -159,7 +159,7 @@
         />
       }
     </app-cell-grid>
-    @if (lastLine()) {
+    @if (lastPieces().length > 0) {
       <button type="button" class="add-row" (click)="takeLast()">
         <!-- A clock with an arrow back: the last roast. -->
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -167,7 +167,7 @@
         </svg>
         <span class="bq-pick-text">
           <span>{{ 'ROAST_LAST' | translate }}</span>
-          <span class="bq-pick-note">{{ lastLine() }}</span>
+          <app-pieces class="bq-pick-note" [pieces]="lastPieces()" />
         </span>
       </button>
     }
@@ -233,7 +233,7 @@
       <button type="button" class="bq-pick" id="roast-form-copy" aria-haspopup="dialog" (click)="showCopyList()">
         <span class="bq-pick-text">
           <span class="bq-pick-value">{{ 'ROAST_BECOMES' | translate }}</span>
-          <span class="bq-pick-note">{{ copyLine() }}</span>
+          <app-pieces class="bq-pick-note" [pieces]="copyPieces()" />
         </span>
         <ion-icon name="chevron-forward-outline" aria-hidden="true" />
       </button>

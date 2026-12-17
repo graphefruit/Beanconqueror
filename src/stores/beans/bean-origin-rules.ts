@@ -104,12 +104,12 @@ export function sharesOff(
  * 100 % · 2 without share"; undefined before the first share, and for any
  * other mix. Origins without a share keep it empty: nothing is shared out.
  */
-export function originSharesText(
+export function originShares(
   mix: string | undefined,
   origins: readonly Origin[],
   language: string,
   t: Translate,
-): string | undefined {
+): string[] | undefined {
   const given = origins.filter((origin) => share(origin) > 0).length;
   if (!isBlendMix(mix) || given === 0) {
     return undefined;
@@ -129,7 +129,7 @@ export function originSharesText(
       t(pluralKey('BEAN_ORIGIN_WITHOUT_SHARE', count, language), { count }),
     );
   }
-  return parts.join(' · ');
+  return parts;
 }
 
 /** The values of an origin no field has been typed into. */

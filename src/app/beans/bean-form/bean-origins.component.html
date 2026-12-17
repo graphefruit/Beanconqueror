@@ -111,7 +111,7 @@
     }
   }
   @if (shares(); as shares) {
-    <p class="shares" role="status" [class.off]="sharesOff()">{{ shares }}</p>
+    <p class="shares" role="status" [class.off]="sharesOff()"><app-pieces [pieces]="shares" /></p>
   }
   @if (blend()) {
     <button type="button" class="add" [id]="uid + '-add'" (click)="add()">

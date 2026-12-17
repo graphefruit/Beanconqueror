@@ -40,7 +40,7 @@ import {
   offerBlendText,
   originPieces,
   originRemoveQuestion,
-  originSharesText,
+  originShares,
   originSummary,
   sharesOff,
 } from '../../../stores/beans/bean-origin-rules';
@@ -176,7 +176,7 @@ export class BeanOriginsComponent {
     offerBlendText(this.mix(), this.origins(), this.language(), this.text),
   );
   protected readonly shares = computed(() =>
-    originSharesText(this.mix(), this.origins(), this.language(), this.text),
+    originShares(this.mix(), this.origins(), this.language(), this.text),
   );
   protected readonly sharesOff = computed(() =>
     sharesOff(this.mix(), this.origins()),

@@ -306,14 +306,18 @@ export class RoastFormComponent {
       ? this.text('ROAST_STOCK_OVER', { grams: this.grams(free) })
       : '';
   });
-  protected readonly portionLine = computed(() => {
+  /** "40 g of 120 g", "this portion only" of a frozen portion. */
+  protected readonly portionPieces = computed(() => {
     const part = this.part();
     return part
-      ? this.text('ROAST_PORTION_GREEN', {
-          grams: this.grams(this.green()),
-          total: this.grams(part.green),
-        })
-      : '';
+      ? [
+          this.text('ROAST_PORTION_OF', {
+            grams: this.grams(this.green()),
+            total: this.grams(part.green),
+          }),
+          this.text('ROAST_PORTION_ONLY'),
+        ]
+      : [];
   });
   protected readonly greenSource = computed(() =>
     this.fromScale().green_bean_weight ? this.text('ROAST_FROM_SCALE') : '',
@@ -398,22 +402,24 @@ export class RoastFormComponent {
     this.text('ROAST_OVER_GREEN', { grams: this.grams(this.green()) }),
   );
 
-  protected readonly lastLine = computed(() => {
+  /** "9:40", "212 °C", "First Crack 7:55", "196 °C" of the last roast. */
+  protected readonly lastPieces = computed(() => {
     const last = this.lastTexts();
     if (!last) {
-      return '';
+      return [];
     }
-    const pair = (time: string, temperature: string) =>
-      [time, temperature && `${temperature}${NBSP}°C`]
-        .filter((text) => text)
-        .join(' · ');
-    const first = pair(last.first_crack_minute, last.first_crack_temperature);
+    const degrees = (temperature: string) =>
+      temperature && `${temperature}${NBSP}°C`;
+    const [crack, ...rest] = [
+      last.first_crack_minute,
+      degrees(last.first_crack_temperature),
+    ].filter((text) => text);
     return [
-      pair(last.roast_length, last.drop_temperature),
-      first && this.text('ROAST_LAST_FIRST_CRACK', { values: first }),
-    ]
-      .filter((text) => text)
-      .join(' · ');
+      last.roast_length,
+      degrees(last.drop_temperature),
+      crack && this.text('ROAST_LAST_FIRST_CRACK', { values: crack }),
+      ...rest,
+    ].filter((text) => text);
   });
 
   protected readonly dateText = computed(() =>
@@ -444,12 +450,15 @@ export class RoastFormComponent {
         })
       : [];
   });
-  protected readonly copyLine = computed(() => {
+  /** The name of the green bean and how many values the roasted bean takes. */
+  protected readonly copyPieces = computed(() => {
     const count = copiedCount(this.copyRows());
-    return this.text(pluralKey('ROAST_BECOMES_LINE', count, this.language()), {
-      name: this.greenBean()?.name ?? '',
-      count,
-    });
+    return [
+      this.greenBean()?.name ?? '',
+      this.text(pluralKey('ROAST_BECOMES_COUNT', count, this.language()), {
+        count,
+      }),
+    ].filter((text) => text);
   });
   protected readonly measureTitle = computed(() =>
     this.parts()

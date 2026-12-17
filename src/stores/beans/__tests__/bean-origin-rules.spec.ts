@@ -6,7 +6,7 @@ import {
   mixChange,
   offerBlendText,
   originRemoveQuestion,
-  originSharesText,
+  originShares,
   originSummary,
   sharesOff,
 } from '../bean-origin-rules';
@@ -109,23 +109,25 @@ describe('bean origin rules', () => {
     });
   });
 
-  describe('originSharesText', () => {
+  describe('originShares', () => {
     it('says what is missing to 100 %', () => {
       expect(
-        originSharesText(BEAN_MIX_ENUM.BLEND, [brazil, india], 'de', t),
-      ).toBe(
-        'BEAN_ORIGIN_SHARES {"sum":"90"} · BEAN_ORIGIN_SHARES_MISSING {"share":"10"}',
-      );
+        originShares(BEAN_MIX_ENUM.BLEND, [brazil, india], 'de', t),
+      ).toEqual([
+        'BEAN_ORIGIN_SHARES {"sum":"90"}',
+        'BEAN_ORIGIN_SHARES_MISSING {"share":"10"}',
+      ]);
     });
 
     it('says what is too much', () => {
       const over = origin({ country: 'Kolumbien', percentage: 20.5 });
 
       expect(
-        originSharesText(BEAN_MIX_ENUM.BLEND, [brazil, india, over], 'de', t),
-      ).toBe(
-        'BEAN_ORIGIN_SHARES {"sum":"110,5"} · BEAN_ORIGIN_SHARES_OVER {"share":"10,5"}',
-      );
+        originShares(BEAN_MIX_ENUM.BLEND, [brazil, india, over], 'de', t),
+      ).toEqual([
+        'BEAN_ORIGIN_SHARES {"sum":"110,5"}',
+        'BEAN_ORIGIN_SHARES_OVER {"share":"10,5"}',
+      ]);
     });
 
     it('counts the origins without share once the shares are whole', () => {
@@ -135,9 +137,10 @@ describe('bean origin rules', () => {
         origin({ country: 'Indien' }),
       ];
 
-      expect(originSharesText(BEAN_MIX_ENUM.BLEND, stored, 'de', t)).toBe(
-        'BEAN_ORIGIN_SHARES {"sum":"100"} · BEAN_ORIGIN_WITHOUT_SHARE_OTHER {"count":2}',
-      );
+      expect(originShares(BEAN_MIX_ENUM.BLEND, stored, 'de', t)).toEqual([
+        'BEAN_ORIGIN_SHARES {"sum":"100"}',
+        'BEAN_ORIGIN_WITHOUT_SHARE_OTHER {"count":2}',
+      ]);
     });
 
     it('takes thirds as whole', () => {
@@ -145,22 +148,17 @@ describe('bean origin rules', () => {
         origin({ percentage }),
       );
 
-      expect(originSharesText(BEAN_MIX_ENUM.BLEND, thirds, 'en', t)).toBe(
+      expect(originShares(BEAN_MIX_ENUM.BLEND, thirds, 'en', t)).toEqual([
         'BEAN_ORIGIN_SHARES {"sum":"100"}',
-      );
+      ]);
     });
 
     it('says nothing before the first share, or for no blend', () => {
       expect(
-        originSharesText(
-          BEAN_MIX_ENUM.BLEND,
-          [origin({}), origin({})],
-          'de',
-          t,
-        ),
+        originShares(BEAN_MIX_ENUM.BLEND, [origin({}), origin({})], 'de', t),
       ).toBeUndefined();
       expect(
-        originSharesText(BEAN_MIX_ENUM.SINGLE_ORIGIN, [brazil, india], 'de', t),
+        originShares(BEAN_MIX_ENUM.SINGLE_ORIGIN, [brazil, india], 'de', t),
       ).toBeUndefined();
     });
 
@@ -172,9 +170,10 @@ describe('bean origin rules', () => {
         { percentage: null },
       ] as unknown as IBeanInformation[];
 
-      expect(originSharesText('BLEND', legacy, 'de', t)).toBe(
-        'BEAN_ORIGIN_SHARES {"sum":"62,5"} · BEAN_ORIGIN_SHARES_MISSING {"share":"37,5"}',
-      );
+      expect(originShares('BLEND', legacy, 'de', t)).toEqual([
+        'BEAN_ORIGIN_SHARES {"sum":"62,5"}',
+        'BEAN_ORIGIN_SHARES_MISSING {"share":"37,5"}',
+      ]);
     });
   });
 

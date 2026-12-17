@@ -392,6 +392,8 @@ export interface CopyRow {
   readonly label: string;
   /** '' for none. */
   readonly text?: string;
+  /** Pieces of a line ("Kenya", "Kiambu", …), shown with a dot between them. */
+  readonly pieces?: readonly string[];
   readonly key?: string;
   readonly params?: Readonly<Record<string, string>>;
   /** Key of a short line on where the value comes from. */
@@ -414,13 +416,11 @@ const ORIGIN_SHOWN = [
 ] as const;
 
 /** The first origin in short: country, region, variety, processing and harvest. */
-function originText(bean: Partial<IBean>): string {
+function originPieces(bean: Partial<IBean>): string[] {
   const origin = bean.bean_information?.[0];
-  return ORIGIN_SHOWN.map((field) => origin?.[field])
-    .filter(
-      (value): value is string => typeof value === 'string' && value !== '',
-    )
-    .join(' · ');
+  return ORIGIN_SHOWN.map((field) => origin?.[field]).filter(
+    (value): value is string => typeof value === 'string' && value !== '',
+  );
 }
 
 const keyRow = (label: string, key: string | undefined): CopyRow =>
@@ -475,7 +475,7 @@ export function copyList(
     textRow('BEAN_DATA_NAME', bean.name),
     ...roastRows(bean, formats),
     keyRow('BEAN_DATA_MIX', 'BEAN_MIX_SINGLE_ORIGIN'),
-    textRow('BEAN_SORT_INFORMATION', originText(bean)),
+    { label: 'BEAN_SORT_INFORMATION', pieces: originPieces(bean) },
     textRow('BEAN_DATA_AROMATICS', bean.aromatics),
     { ...textRow('NOTES', bean.note), note: 'ROAST_COPY_NOTE_STAYS' },
     textRow('BEAN_DATA_CUPPING_POINTS', bean.cupping_points),
@@ -487,7 +487,7 @@ export function copyList(
 
 /** How many values of the copy list the roasted bean gets. */
 export function copiedCount(rows: readonly CopyRow[]): number {
-  return rows.filter((row) => row.key || row.text).length;
+  return rows.filter((row) => row.key || row.text || row.pieces?.length).length;
 }
 
 /** The day of a roast as its mask names it, "10.12." in German, "12/10" in English; '' for none. */

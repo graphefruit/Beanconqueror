@@ -332,7 +332,7 @@ describe('the roasted bean of a recorded roast', () => {
       { label: 'BEAN_DATA_MIX', key: 'BEAN_MIX_SINGLE_ORIGIN' },
       {
         label: 'BEAN_SORT_INFORMATION',
-        text: 'Kenya · Kiambu · SL28 · washed · 2025/26',
+        pieces: ['Kenya', 'Kiambu', 'SL28', 'washed', '2025/26'],
       },
       { label: 'BEAN_DATA_AROMATICS', text: 'Blackcurrant' },
       { label: 'NOTES', text: 'this roast', note: 'ROAST_COPY_NOTE_STAYS' },

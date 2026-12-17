@@ -184,7 +184,9 @@ describe('BeanOriginsComponent', () => {
 
     const shares = element.querySelector('.shares');
     expect(shares?.getAttribute('role')).toBe('status');
-    expect(shares?.textContent).toBe('Shares 90 % · 10 % missing');
+    expect(
+      [...shares.querySelectorAll('.piece')].map((piece) => piece.textContent),
+    ).toEqual(['Shares 90 %', '10 % missing']);
     await click('Add another origin');
 
     expect(emitted.origins.at(-1)?.at(-1)?.percentage).toBe(10);

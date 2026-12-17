@@ -7,6 +7,8 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { PiecesComponent } from '../pieces/pieces.component';
+
 /**
  * The row that opens what a form keeps folded, "More fields · 4 ⌄": it
  * opens in place, so it carries ⌄ and ⌃ instead of ›, and says whether it
@@ -16,7 +18,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-more-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [PiecesComponent, TranslatePipe],
   template: `
     <button
       type="button"
@@ -24,9 +26,17 @@ import { TranslatePipe } from '@ngx-translate/core';
       [attr.aria-controls]="controls() || null"
       (click)="expanded.set(!expanded())"
     >
-      <!-- No space to break at between the label and "· 4". -->
-      <!-- prettier-ignore -->
-      <span class="text">{{ label() | translate }}@if (summary() || count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ summary() || count() }}</span>}</span>
+      @if (summary().length > 0) {
+        <app-pieces
+          class="text"
+          [lead]="label() | translate"
+          [pieces]="summary()"
+        />
+      } @else {
+        <!-- No space to break at between the label and "· 4". -->
+        <!-- prettier-ignore -->
+        <span class="text">{{ label() | translate }}@if (count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ count() }}</span>}</span>
+      }
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         @if (expanded()) {
           <path d="M6 15l6-6 6 6" />
@@ -71,6 +81,12 @@ import { TranslatePipe } from '@ngx-translate/core';
       overflow-wrap: break-word;
     }
 
+    /* The summary after the label: quiet like the count. */
+    app-pieces {
+      --bq-pieces-weight: 400;
+      --bq-pieces-colour: var(--bq-text-secondary);
+    }
+
     .count {
       color: var(--bq-text-secondary);
       font-weight: 400;
@@ -94,7 +110,8 @@ export class MoreRowComponent {
   /** How many fields it folds; none shown for 0. */
   public readonly count = input(0);
   /** What the folded fields hold, in place of the count, so nothing stored is hidden unsaid. */
-  public readonly summary = input('');
+  /** What the folded fields hold, in place of the count, as pieces of a line. */
+  public readonly summary = input<readonly string[]>([]);
   public readonly expanded = model(false);
   /** Id of what it folds, while that is in the page. */
   public readonly controls = input('');

@@ -4,6 +4,7 @@ import { IonContent } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { CopyRow } from '../../../stores/roasts/roast-rules';
@@ -12,7 +13,7 @@ import { CopyRow } from '../../../stores/roasts/roast-rules';
 @Component({
   selector: 'app-roast-copy-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonContent, SheetHeadComponent],
+  imports: [TranslatePipe, IonContent, PiecesComponent, SheetHeadComponent],
   template: `
     <app-sheet-head
       [title]="'ROAST_BECOMES' | translate"
@@ -27,6 +28,8 @@ import { CopyRow } from '../../../stores/roasts/roast-rules';
             <dd>
               @if (row.key) {
                 {{ row.key | translate: row.params }}
+              } @else if (row.pieces?.length) {
+                <app-pieces [pieces]="row.pieces" />
               } @else {
                 {{ row.text || '–' }}
               }

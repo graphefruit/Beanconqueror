@@ -632,7 +632,7 @@ export class BeanFormComponent {
       this.storage().value !== 'UNKNOWN' && this.storage().label,
       textOf(draft.frozenNote).trim(),
     ];
-    return parts.filter((part) => !!part).join(' · ');
+    return parts.filter((part): part is string => !!part);
   });
 
   public constructor() {

@@ -462,7 +462,17 @@ describe('RoastFormComponent', () => {
       const button = [
         ...element().querySelectorAll<HTMLElement>('button.add-row'),
       ][0];
-      expect(button.textContent).toContain('9:40 · 212.5');
+      // Pieces without a dot at a line end.
+      expect(
+        [...button.querySelectorAll('app-pieces .piece')].map(
+          (piece) => piece.textContent,
+        ),
+      ).toEqual([
+        '9:40',
+        '212.5\u00a0°C',
+        'ROAST_LAST_FIRST_CRACK',
+        '196\u00a0°C',
+      ]);
 
       button.click();
       await render();
@@ -602,7 +612,11 @@ describe('RoastFormComponent', () => {
         }
       ).componentProps;
       expect(props.rows[0].label).toBe('BEAN_DATA_NAME');
-      expect(text()).toContain('ROAST_BECOMES_LINE_OTHER');
+      expect(
+        [
+          ...element().querySelectorAll('#roast-form-copy app-pieces .piece'),
+        ].map((piece) => piece.textContent),
+      ).toEqual(['Kenya Kiambu', 'ROAST_BECOMES_COUNT_OTHER']);
     });
 
     it('asks before it closes with changes', async () => {
@@ -775,9 +789,11 @@ describe('RoastFormComponent', () => {
       expect(text()).toContain('ROAST_HEAD_PART');
       expect(text()).toContain('ROAST_FOR_ALL_PARTS_OTHER');
       // A row of its own below the green bean weight.
-      expect(element().querySelector('p.note')?.textContent).toBe(
-        'ROAST_PORTION_GREEN',
-      );
+      expect(
+        [...element().querySelectorAll('p.note app-pieces .piece')].map(
+          (piece) => piece.textContent,
+        ),
+      ).toEqual(['ROAST_PORTION_OF', 'ROAST_PORTION_ONLY']);
     });
 
     it('changes nothing of the other portions when saved without changes', async () => {

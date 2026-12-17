@@ -237,26 +237,86 @@ function fromCardEdge(measured: ScreenMeasure): ScreenMeasure {
 }
 
 /**
- * No line of pieces ("Kenia · Kiambu · SL28") starts with a dot: the dot of the first piece of
- * every line lies outside its box, every other dot inside it, on the line of its piece.
+ * No rendered line of the page starts or ends with a dot ("·"): every visible dot has a visible
+ * character before and after it on its own line, within the same block. Characters clipped by
+ * a box (the leading dot of a line of pieces) or hidden from view do not count.
  */
 async function expectNoDotAtLineStart(app: Locator): Promise<void> {
-  const wrong = await app.locator('app-pieces').evaluateAll((boxes) =>
-    boxes.flatMap((box, at) => {
-      const left = box.getBoundingClientRect().left;
-      const items = [...box.querySelectorAll('.item')].map((item) => ({
-        dot: item.querySelector('.dot')!.getBoundingClientRect(),
-        piece: item.querySelector('.piece')!.getBoundingClientRect(),
-      }));
-      return items.flatMap(({ dot, piece }, index) => {
-        const first =
-          index === 0 || Math.abs(items[index - 1].piece.top - piece.top) > 1;
-        const hidden = dot.right <= left + 0.5;
-        return first === hidden ? [] : [`pieces ${at + 1}, piece ${index + 1}`];
-      });
-    }),
-  );
-  expect(wrong, 'a dot starts or ends a line of pieces').toEqual([]);
+  const wrong = await app.evaluate((root) => {
+    const shown = (rect: DOMRect, from: Element): boolean => {
+      if (rect.width <= 1 || rect.height <= 1) {
+        return false;
+      }
+      for (
+        let box: Element | null = from;
+        box && box !== root.parentElement;
+        box = box.parentElement
+      ) {
+        const style = getComputedStyle(box);
+        if (
+          style.visibility === 'hidden' ||
+          style.clipPath.startsWith('inset(50%')
+        ) {
+          return false;
+        }
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+          const edge = box.getBoundingClientRect();
+          if (rect.right <= edge.left + 0.5 || rect.left >= edge.right - 0.5) {
+            return false;
+          }
+        }
+      }
+      return true;
+    };
+    const blockOf = (element: Element): Element => {
+      let at: Element = element;
+      while (at !== root && getComputedStyle(at).display.startsWith('inline')) {
+        at = at.parentElement!;
+      }
+      return at;
+    };
+    const chars: { ch: string; rect: DOMRect; block: Element }[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement!;
+      const text = node.nodeValue ?? '';
+      for (let at = 0; at < text.length; at++) {
+        if (/\s/.test(text[at])) {
+          continue;
+        }
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const rect = range.getClientRects()[0];
+        if (rect && shown(rect, parent)) {
+          chars.push({ ch: text[at], rect, block: blockOf(parent) });
+        }
+      }
+    }
+    const sameLine = (a: DOMRect, b: DOMRect) =>
+      Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) <
+      Math.min(a.height, b.height) / 2;
+    return chars.flatMap(({ ch, rect, block }, at) => {
+      if (ch !== '·') {
+        return [];
+      }
+      const before = chars[at - 1];
+      const after = chars[at + 1];
+      const starts =
+        !before || before.block !== block || !sameLine(before.rect, rect);
+      const ends =
+        !after || after.block !== block || !sameLine(after.rect, rect);
+      if (!starts && !ends) {
+        return [];
+      }
+      const near = chars
+        .slice(Math.max(0, at - 12), at + 12)
+        .map((one) => one.ch)
+        .join('');
+      return [`${starts ? 'starts' : 'ends'} a line: …${near}…`];
+    });
+  });
+  expect(wrong, 'a dot starts or ends a rendered line').toEqual([]);
 }
 
 /** Clicks in the frame by the page: at 200 % its switches may lie over the parts. */

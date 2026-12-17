@@ -32,6 +32,12 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       text-align: start;
     }
 
+    /* After a lead the pieces take the look the consumer gives them. */
+    .piece:not(.lead) {
+      font-weight: var(--bq-pieces-weight, inherit);
+      color: var(--bq-pieces-colour, inherit);
+    }
+
     .piece {
       display: inline-block;
       max-width: calc(100% - 0.6em);
@@ -41,19 +47,12 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     }
   `,
   template: `
-    <span class="lines">
-      @for (piece of pieces(); track $index) {
-        <span class="item"
-          ><span class="dot" aria-hidden="true">·</span>
-          @if ($index > 0) {
-            <span class="visually-hidden">, </span>
-          }
-          <span class="piece">{{ piece }}</span></span
-        >&ngsp;
-      }
-    </span>
+    <!-- prettier-ignore -->
+    <span class="lines">@if (lead()) {<span class="item"><span class="dot" aria-hidden="true">·</span><span class="piece lead">{{ lead() }}</span></span>&ngsp;}@for (piece of pieces(); track $index) {<span class="item"><span class="dot" aria-hidden="true">·</span>@if ($index > 0 || lead()) {<span class="visually-hidden">, </span>}<span class="piece">{{ piece }}</span></span>&ngsp;}</span>
   `,
 })
 export class PiecesComponent {
+  /** A first piece in the weight and colour of the text around it, e.g. a label. */
+  public readonly lead = input('');
   public readonly pieces = input.required<readonly string[]>();
 }
