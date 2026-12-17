@@ -91,12 +91,13 @@ test('an edited vessel is the vessel of its brews at once; their quantities stay
   page,
 }) => {
   const base = createVesselDataSet();
-  // The brew cards show the vessel.
+  // The brew form records the vessel and the brew cards show it.
   const data = {
     ...base,
     SETTINGS: [
       {
         ...base.SETTINGS[0],
+        manage_parameters: { vessel: true },
         visible_list_view_parameters: { vessel: true, bean_type: true },
       },
     ],
