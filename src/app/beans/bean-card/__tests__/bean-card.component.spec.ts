@@ -143,7 +143,7 @@ describe('BeanCardComponent', () => {
     await show(stored());
 
     expect(said()).toBe(
-      'Kiambu AA, The Barn, City roast, Rest 178 von 250 Gramm',
+      'Kiambu AA, The Barn, City roast, Favorit, Rest 178 von 250 Gramm',
     );
     expect(
       element()
@@ -169,28 +169,47 @@ describe('BeanCardComponent', () => {
     await fixture.whenStable();
 
     expect(said()).toBe(
-      'Kiambu AA, The Barn, City roast, Remaining 178 of 250 grams',
+      'Kiambu AA, The Barn, City roast, Favourite, Remaining 178 of 250 grams',
     );
   });
 
-  it('makes the heart a toggle named with the bean, only where the card acts', async () => {
+  it('closed, shows a favourite only as a mark; opened, the heart is the first button of the bar', async () => {
     let tapped = 0;
     fixture.componentInstance.favourite.subscribe(() => tapped++);
-    await show(stored({ favourite: false }));
-
-    const heart = element().querySelector<HTMLButtonElement>(
-      '.marks button.heart',
-    );
-    expect(heart?.getAttribute('aria-pressed')).toBe('false');
-    expect(heart?.getAttribute('aria-label')).toBe('Favorit, Kiambu AA');
-    heart?.click();
-    expect(tapped).toBe(1);
-
-    await show(stored(), { withActions: false });
+    await show(stored());
     expect(element().querySelector('button.heart')).toBeNull();
     expect(
-      element().querySelector('ion-icon.heart')?.getAttribute('aria-hidden'),
-    ).toBe('true');
+      element().querySelector('.marks app-card-favourite-mark'),
+    ).not.toBeNull();
+
+    await show(stored({ favourite: false }), { expanded: true });
+    expect(element().querySelector('.marks button')).toBeNull();
+    const bar = [
+      ...element().querySelectorAll<HTMLButtonElement>(
+        'app-card-actions button',
+      ),
+    ];
+    expect(bar[0].classList).toContain('heart');
+    expect(bar[1].textContent.trim()).toBe(de.EDIT);
+    expect(bar[0].getAttribute('aria-pressed')).toBe('false');
+    expect(bar[0].getAttribute('aria-label')).toBe('Favorit, Kiambu AA');
+    bar[0].click();
+    expect(tapped).toBe(1);
+    expect(element().querySelector('app-card-favourite-mark')).toBeNull();
+  });
+
+  it('keeps the mark of a favourite where the card does not act, with no heart to tap', async () => {
+    await show(stored(), { withActions: false, expanded: true });
+    expect(element().querySelector('button.heart')).toBeNull();
+    expect(
+      element().querySelector('.marks app-card-favourite-mark'),
+    ).not.toBeNull();
+  });
+
+  it('says no favourite for a bean that is none', async () => {
+    await show(stored({ favourite: false }));
+    expect(element().querySelector('app-card-favourite-mark')).toBeNull();
+    expect(said()).not.toContain('Favorit');
   });
 
   it('marks a nearly empty bag red, calls an empty one empty and one without a weight not recorded', async () => {
@@ -309,7 +328,7 @@ describe('BeanCardComponent', () => {
       expect(element().querySelector('app-card-rating')).toBeNull();
       expect(cells()).toEqual([]);
       expect(said()).toBe(
-        'Kiambu AA, Entkoffeiniert, 19 Tage alt, Rest 178 von 250 Gramm',
+        'Kiambu AA, Entkoffeiniert, 19 Tage alt, Favorit, Rest 178 von 250 Gramm',
       );
     });
 
@@ -348,12 +367,13 @@ describe('BeanCardComponent', () => {
         ),
       ];
       expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+        '',
         de.EDIT,
         de.BEAN_ACTION_BREW,
         '',
       ]);
-      buttons[1].click();
       buttons[2].click();
+      buttons[3].click();
       expect(actions).toEqual(['BREW']);
       expect(more).toBe(1);
     });
@@ -488,6 +508,6 @@ describe('BeanCardComponent', () => {
       de.BEAN_DATA_BUY_DATE,
       de.BEAN_DATA_AROMATICS,
     ]);
-    expect(said()).toBe('Kiambu AA');
+    expect(said()).toBe('Kiambu AA, Favorit');
   });
 });

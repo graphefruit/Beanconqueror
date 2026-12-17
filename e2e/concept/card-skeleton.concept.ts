@@ -35,7 +35,7 @@ function appTargets(list: List): Targets {
     title: `${card} .title`,
     sub: `${card} .sub`,
     marks: `${card} .marks`,
-    heart: `${card} .marks .heart`,
+    heart: `${card} .marks app-card-favourite-mark`,
     chevron: `${card} .marks .chevron`,
     line: `${card} .rule`,
     grid: `${card} app-card-values dl`,
@@ -127,9 +127,6 @@ async function check(
         getComputedStyle(grid).display === 'grid'
           ? getComputedStyle(grid).gridTemplateColumns.split(' ').length
           : 1)(card.querySelector('app-card-values dl') ?? card),
-      heartTapBottom: card
-        .querySelector('.marks button')
-        ?.getBoundingClientRect().bottom,
       arrowTop: card.querySelector('.marks .chevron')?.getBoundingClientRect()
         .top,
     }));

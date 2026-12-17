@@ -2607,6 +2607,7 @@
     "LIST_FILTER_SAY_SET_MANY": "{{count}} Filter aktiv",
     "BREW_CARD_NO_BEAN": "Brühung",
     "CARD_FAVOURITE": "Favorit, {{name}}",
+    "CARD_IS_FAVOURITE": "Favorit",
     "BREW_CARD_GRIND_WEIGHT": "Dosis",
     "BREW_CARD_EXTRACTION_YIELD": "Extraktionsausbeute",
     "BREW_CARD_TDS": "Gelöste Stoffe (TDS)",

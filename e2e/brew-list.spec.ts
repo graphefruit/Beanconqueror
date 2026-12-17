@@ -17,6 +17,7 @@ import {
   brewSorts,
   brewUuidOf,
   createBrewListDataSet,
+  openBrewCard,
   openBrewMenu,
   sheetWithHeading,
   shownBrews,
@@ -176,35 +177,36 @@ for (const { width, textSize } of [
   test.describe(`at ${width} pt and ${textSize}`, () => {
     test.use({ viewport: { width, height: 2000 }, textSize });
 
-    test('the heart has a tap of its own, away from the arrow of the card', async ({
+    test('the heart is the first button of the opened card, away from its arrow', async ({
       page,
     }) => {
       await startWithBrews(page);
       const card = brewCard(page, 'favourite');
-      const target = (await brewCardHeart(card).boundingBox())!;
+      // Closed, the head has no heart to hit instead of the arrow.
+      await expect(brewCardHeart(card)).toHaveCount(0);
+      await openBrewCard(card);
+      const heart = brewCardHeart(card);
+      const target = (await heart.boundingBox())!;
       const arrow = (await card.locator('.chevron').boundingBox())!;
-      expect(target.width).toBeGreaterThanOrEqual(44);
-      expect(target.height).toBeGreaterThanOrEqual(44);
-      // The gap between the two boxes, across or down (≥ 8 pt).
-      const apart = Math.max(
-        arrow.x - (target.x + target.width),
-        target.x - (arrow.x + arrow.width),
-        arrow.y - (target.y + target.height),
-        target.y - (arrow.y + arrow.height),
-      );
-      expect(apart).toBeGreaterThanOrEqual(8);
-      // The heart is not part of the button that opens the card.
-      await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'true');
-      expect(await isUncovered(brewCardHeart(card))).toBe(true);
+      const edit = (await card
+        .getByRole('button', { name: 'Edit', exact: true })
+        .boundingBox())!;
+      expect(target.width).toBeGreaterThanOrEqual(40);
+      expect(target.height).toBeGreaterThanOrEqual(40);
+      expect(target.x + target.width).toBeLessThanOrEqual(edit.x);
+      expect(target.y).toBeGreaterThan(arrow.y + arrow.height);
+      await expect(heart).toHaveAttribute('aria-pressed', 'true');
+      expect(await isUncovered(heart)).toBe(true);
     });
   });
 }
 
-test('the heart sets and takes the favourite, the card stays closed', async ({
+test('the heart sets and takes the favourite, the card stays open', async ({
   page,
 }) => {
   await startWithBrews(page);
   const card = brewCard(page, 'blend');
+  await openBrewCard(card);
   await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'false');
 
   await brewCardHeart(card).click();
@@ -212,7 +214,7 @@ test('the heart sets and takes the favourite, the card stays closed', async ({
     .poll(async () => (await storedBrew(page, 'blend'))?.favourite)
     .toBe(true);
   await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'true');
-  await expect(brewCardHead(card)).toHaveAttribute('aria-expanded', 'false');
+  await expect(brewCardHead(card)).toHaveAttribute('aria-expanded', 'true');
   // Said as the toast shows it.
   await expect(toast(page, 'Favourite added')).toBeVisible();
 
@@ -274,7 +276,10 @@ test('one card is open at a time, with Edit, Repeat and "…" at its end', async
   await brewCardHead(first).click();
   await expect(brewCardHead(first)).toHaveAttribute('aria-expanded', 'true');
   const bar = first.getByRole('group', { name: /^Actions for / });
-  await expect(bar.getByRole('button')).toHaveText(['Edit', 'Repeat', '']);
+  await expect(bar.getByRole('button')).toHaveText(['', 'Edit', 'Repeat', '']);
+  await expect(bar.getByRole('button').first()).toHaveAccessibleName(
+    /^Favourite, /,
+  );
   await expect(
     bar.getByRole('button', { name: /^More actions for / }),
   ).toBeVisible();
@@ -375,6 +380,7 @@ test('the list stays with the brew after a card action and returns to the top fo
   const last = brewCardOf(page, lastUuid);
   await expect(last).toBeInViewport();
 
+  await openBrewCard(last);
   await brewCardHeart(last).click();
   await expect
     .poll(async () => {

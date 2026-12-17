@@ -2607,6 +2607,7 @@
     "LIST_FILTER_SAY_SET_MANY": "{{count}} filters set",
     "BREW_CARD_NO_BEAN": "Brew",
     "CARD_FAVOURITE": "Favourite, {{name}}",
+    "CARD_IS_FAVOURITE": "Favourite",
     "BREW_CARD_GRIND_WEIGHT": "Dose",
     "BREW_CARD_EXTRACTION_YIELD": "Extraction yield",
     "BREW_CARD_TDS": "Total dissolved solids (TDS)",

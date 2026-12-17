@@ -328,7 +328,16 @@ export function brewCardHead(card: Locator): Locator {
   return card.getByRole('button').first();
 }
 
-/** The heart of a card. */
+/** Opens a closed card by its head: only then show the heart and the buttons. */
+export async function openBrewCard(card: Locator): Promise<void> {
+  const head = brewCardHead(card);
+  if ((await head.getAttribute('aria-expanded')) !== 'true') {
+    await head.click();
+  }
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** The heart of an opened card, the first button of its bar. */
 export function brewCardHeart(card: Locator): Locator {
   return card.getByRole('button', { name: /^Favourite, / });
 }

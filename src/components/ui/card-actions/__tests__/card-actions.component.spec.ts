@@ -179,3 +179,114 @@ describe('CardActionsComponent', () => {
     }
   });
 });
+
+@Component({
+  imports: [CardActionsComponent],
+  template: `<app-card-actions
+    [actions]="actions"
+    name="Kiambu AA"
+    [favourite]="favourite()"
+    (favouriteToggled)="toggles = toggles + 1"
+    (action)="chosen.push($event)"
+  />`,
+})
+class HeartHostComponent {
+  public readonly actions: readonly CardAction[] = [
+    { id: 'edit', label: 'EDIT' },
+    { id: 'repeat', label: 'REPEAT' },
+  ];
+  public readonly favourite = signal(false);
+  public readonly chosen: string[] = [];
+  public toggles = 0;
+}
+
+describe('CardActionsComponent with the heart', () => {
+  let fixture: ComponentFixture<HeartHostComponent>;
+
+  function buttons(): HTMLButtonElement[] {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ];
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService()],
+      imports: [HeartHostComponent],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      EDIT: 'Bearbeiten',
+      REPEAT: 'Wiederholen',
+      CARD_FAVOURITE: 'Favorit, {{name}}',
+      ACTION_BAR_LABEL: 'Aktionen für {{name}}',
+      A11Y: { OPTIONS_FOR: 'Weitere Aktionen für {{name}}' },
+    });
+    translate.use('de');
+    // The tokens of the app, which tests do not load.
+    document.documentElement.style.setProperty('--bq-space-2', '8px');
+    document.documentElement.style.setProperty('--bq-touch-target', '44px');
+    fixture = TestBed.createComponent(HeartHostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--bq-space-2');
+    document.documentElement.style.removeProperty('--bq-touch-target');
+  });
+
+  function icon(button: HTMLButtonElement): string {
+    return button.querySelector<HTMLIonIconElement>('ion-icon').name;
+  }
+
+  it('puts the heart first, left of "Edit", as a toggle named for the entry', () => {
+    const [heart, edit] = buttons();
+    expect(heart.className).toBe('heart');
+    expect(heart.getAttribute('aria-label')).toBe('Favorit, Kiambu AA');
+    expect(heart.getAttribute('aria-pressed')).toBe('false');
+    expect(icon(heart)).toBe('heart-outline');
+    expect(edit.textContent.trim()).toBe('Bearbeiten');
+    expect(heart.getBoundingClientRect().right).toBeLessThanOrEqual(
+      edit.getBoundingClientRect().left,
+    );
+  });
+
+  it('reports a tap on the heart and shows it filled while on', async () => {
+    buttons()[0].click();
+    expect(fixture.componentInstance.toggles).toBe(1);
+    expect(fixture.componentInstance.chosen).toEqual([]);
+
+    fixture.componentInstance.favourite.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const heart = buttons()[0];
+    expect(heart.getAttribute('aria-pressed')).toBe('true');
+    expect(icon(heart)).toBe('heart');
+  });
+
+  it('keeps the heart beside "Edit" at large text, "Edit" filling the line', async () => {
+    const bar = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('.actions');
+    bar.style.width = '320px';
+    bar.style.fontSize = '32px';
+    await fixture.whenStable();
+    const [heart, edit, repeat] = buttons().map((button) =>
+      button.getBoundingClientRect(),
+    );
+    const line = bar.getBoundingClientRect();
+    expect(heart.top).toBe(edit.top);
+    expect(edit.right).toBeCloseTo(line.right, 0);
+    expect(repeat.top).toBeGreaterThanOrEqual(edit.bottom);
+  });
+
+  it('keeps the heart round at 40 with a touch target of 44', () => {
+    const heart = buttons()[0];
+    const box = heart.getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([40, 40]);
+    expect(
+      parseFloat(getComputedStyle(heart, '::after').height),
+    ).toBeGreaterThanOrEqual(44);
+  });
+});

@@ -4,8 +4,10 @@ import {
   BREW_PREPARATIONS,
   brewCard,
   brewCardAction,
+  brewCardHeart,
   BREWS,
   createBrewListDataSet,
+  openBrewCard,
   shownBrews,
   startWithBrews,
   storedBrew,
@@ -26,9 +28,9 @@ test('the heart makes a brew a favourite and takes it back', async ({
   page,
 }) => {
   await startWithBrews(page);
-  const heart = brewCard(page, 'blend').getByRole('button', {
-    name: /^Favourite, /,
-  });
+  const card = brewCard(page, 'blend');
+  await openBrewCard(card);
+  const heart = brewCardHeart(card);
 
   await heart.click();
   await expect(toast(page, 'Favourite added')).toBeVisible();

@@ -276,81 +276,57 @@ describe('BrewCardComponent', () => {
     );
   });
 
-  it('has a heart of its own at the end of the head, pressed for a favourite', () => {
+  it('closed, shows a favourite only as a mark in the head and says it with the card', () => {
     render(makeBrew({ favourite: true }));
 
-    expect(heart().closest('.marks')).not.toBeNull();
-    expect(heart().closest('button.head')).toBeNull();
+    expect(heart()).toBeNull();
+    const mark = element().querySelector('.marks app-card-favourite-mark');
+    expect(mark).not.toBeNull();
+    expect(mark.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    const said = element().querySelector(
+      'button.head .title .visually-hidden',
+    ).textContent;
+    expect(said).toContain('Favorit');
+  });
+
+  it('closed, shows no heart at all for a brew that is no favourite', () => {
+    render(makeBrew({ favourite: false }));
+    expect(heart()).toBeNull();
+    expect(element().querySelector('app-card-favourite-mark')).toBeNull();
+    expect(
+      element().querySelector('button.head .title .visually-hidden')
+        .textContent,
+    ).not.toContain('Favorit');
+  });
+
+  it('opened, puts the heart first in the bar, left of "Edit", and keeps the card open on a tap', () => {
+    render(makeBrew({ favourite: true }), true);
+
+    const bar = [
+      ...element().querySelectorAll<HTMLButtonElement>(
+        'app-card-actions button',
+      ),
+    ];
+    expect(bar[0]).toBe(heart());
+    expect(bar[1].textContent.trim()).toBe('Bearbeiten');
     expect(heart().getAttribute('aria-pressed')).toBe('true');
     expect(heart().getAttribute('aria-label')).toBe(
       'Favorit, Kiambu AA, Heute · 08:14',
     );
+    expect(
+      element().querySelector('.marks app-card-favourite-mark'),
+    ).toBeNull();
     heart().click();
     expect(emitted).toEqual(['favourite']);
   });
 
-  describe('in the head', () => {
-    // The tokens of the app, which tests do not load.
-    const TOKENS = {
-      '--bq-space-1': '4px',
-      '--bq-space-2': '8px',
-      '--bq-space-3': '12px',
-      '--bq-space-4': '16px',
-      '--bq-space-6': '24px',
-      '--bq-space-8': '32px',
-      '--bq-card-pad': '12px',
-      '--bq-touch-target': '44px',
-    };
-
-    beforeEach(() => {
-      for (const [name, value] of Object.entries(TOKENS)) {
-        document.documentElement.style.setProperty(name, value);
-      }
-    });
-
-    afterEach(() => {
-      for (const name of Object.keys(TOKENS)) {
-        document.documentElement.style.removeProperty(name);
-      }
-    });
-
-    it('keeps the tap of the heart 8 above the arrow and inside the card', () => {
-      render(makeBrew({ favourite: true }));
-      const tap = heart().getBoundingClientRect();
-      const arrow = element()
-        .querySelector('.marks .chevron')
-        .getBoundingClientRect();
-      const card = element()
-        .querySelector('app-list-row')
-        .getBoundingClientRect();
-      expect(tap.width).toBe(44);
-      expect(tap.height).toBe(44);
-      expect(arrow.top - tap.bottom).toBeGreaterThanOrEqual(8);
-      expect(tap.top).toBeGreaterThanOrEqual(card.top);
-      expect(tap.right).toBeLessThanOrEqual(card.right);
-    });
-
-    it('takes a tap on the heart itself, and leaves one on the trophy to the card', () => {
-      settings.set(Object.assign(new Settings(), { best_brew: true }));
-      render(makeBrew({ favourite: true, best_brew: true }));
-      expect(getComputedStyle(heart()).pointerEvents).toBe('auto');
-      const trophy = element()
-        .querySelector('.marks .best')
-        .getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        trophy.left + trophy.width / 2,
-        trophy.top + trophy.height / 2,
-      );
-      expect(trophy.width).toBeGreaterThan(0);
-      expect(hit.closest('button')?.classList).toContain('head');
-    });
-  });
-
-  it('keeps the heart without a rating, and no rating in the head', () => {
-    render(makeBrew({ rating: 0 }));
+  it('leaves the end of the head to the rating and the arrow', () => {
+    render(makeBrew({ rating: 0, favourite: false }), true);
     expect(rating()).toBeNull();
     expect(values()[0]).toBe('Dosis → Menge: 15 g → 250 g');
-    expect(heart().closest('.marks')).not.toBeNull();
+    expect(element().querySelector('.marks button')).toBeNull();
     expect(heart().getAttribute('aria-pressed')).toBe('false');
   });
 

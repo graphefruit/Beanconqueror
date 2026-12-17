@@ -7,10 +7,6 @@ import {
   output,
 } from '@angular/core';
 
-import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { heart } from 'ionicons/icons';
-
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
@@ -19,7 +15,7 @@ import {
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
 import {
-  CardHeartComponent,
+  CardFavouriteMarkComponent,
   CardRatingComponent,
 } from '../../../components/ui/card-marks/card-marks.component';
 import { CardValuesComponent } from '../../../components/ui/card-values/card-values.component';
@@ -111,10 +107,9 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
     '[class.lifted]': 'menuOpen()',
   },
   imports: [
-    IonIcon,
     TranslatePipe,
     BeanRestComponent,
-    CardHeartComponent,
+    CardFavouriteMarkComponent,
     CardRatingComponent,
     ListRowComponent,
     CardActionsComponent,
@@ -144,16 +139,8 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
       @if (view().rating; as rating) {
         <app-card-rating bqMarks [rating]="rating" />
       }
-      @if (withActions()) {
-        <app-card-heart
-          bqMarks
-          [on]="!!bean().favourite"
-          [label]="'CARD_FAVOURITE' | translate: { name: bean().name }"
-          (toggled)="favourite.emit()"
-        />
-      } @else if (bean().favourite) {
-        <!-- Only to look at: a favourite shows its heart, which takes no tap. -->
-        <ion-icon bqMarks class="heart" name="heart" aria-hidden="true" />
+      @if (bean().favourite && !actionsShown()) {
+        <app-card-favourite-mark bqMarks />
       }
       @if (rest(); as rest) {
         <app-bean-rest bqBelow [rest]="rest" />
@@ -184,11 +171,13 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
           </ul>
         </div>
       }
-      @if (expanded() && withActions() && portions().length <= 1) {
+      @if (actionsShown()) {
         <app-card-actions
           [actions]="bar()"
           [name]="bean().name"
           [menuOpen]="menuOpen()"
+          [favourite]="!!bean().favourite"
+          (favouriteToggled)="favourite.emit()"
           (action)="action.emit($event)"
           (more)="more.emit()"
         />
@@ -220,7 +209,7 @@ export class BeanCardComponent {
   public readonly more = output<void>();
   /** A portion of the bag chosen: its sheet opens. */
   public readonly portion = output<BeanEntry>();
-  /** The heart was tapped. */
+  /** The heart of the opened card was tapped. */
   public readonly favourite = output<void>();
 
   private readonly language = appLanguage();
@@ -274,6 +263,10 @@ export class BeanCardComponent {
   );
   protected readonly photo = computed(() =>
     hasPhotos(this.bean()) ? this.bean().attachments[0] : undefined,
+  );
+  /** Opened, the bar with the heart; a bag of portions acts through each portion. */
+  protected readonly actionsShown = computed(
+    () => this.expanded() && this.withActions() && this.portions().length <= 1,
   );
   protected readonly bar = computed((): CardAction[] =>
     beanBar(this.bean(), this.settings().freeze_coffee_beans === true).map(
@@ -457,6 +450,7 @@ export class BeanCardComponent {
   protected readonly said = computed(() => {
     const name = spokenName([
       ...this.lineParts().map((part) => part.text),
+      this.bean().favourite ? this.t('CARD_IS_FAVOURITE') : undefined,
       this.rest()?.spoken,
       this.side(),
     ]);
@@ -563,9 +557,5 @@ export class BeanCardComponent {
         moment(this.today()),
       ) ?? ''
     );
-  }
-
-  public constructor() {
-    addIcons({ heart });
   }
 }

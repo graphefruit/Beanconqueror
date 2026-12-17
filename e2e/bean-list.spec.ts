@@ -59,7 +59,7 @@ test('the list shows the beans in stock by name, compact with the age and the re
   await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
     // Chrome puts a space after the last word of the name.
     new RegExp(
-      `^${BEANS.alpha} ?, 10 days old, Remaining 213\\.5 of 250 grams$`,
+      `^${BEANS.alpha} ?, 10 days old, Favourite, Remaining 213\\.5 of 250 grams$`,
     ),
   );
   await expect(alpha).toContainText('213.5 g of 250 g');
@@ -71,7 +71,11 @@ test('the list shows the beans in stock by name, compact with the age and the re
   await expect(beanCardHead(page, BEANS.ethiopia)).toHaveAccessibleName(
     /, Weight not recorded$/,
   );
-  // The heart is a toggle of its own, named with the bean.
+  // Closed, a favourite is only said and marked; the heart to tap is in the opened card.
+  await expect(
+    alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
+  ).toHaveCount(0);
+  await beanCardHead(page, BEANS.alpha).click();
   await expect(
     alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
   ).toHaveAttribute('aria-pressed', 'true');
@@ -92,6 +96,7 @@ test('a heart tapped under "Only favourites" takes the focus along when its card
   await dialogsClosed(page);
   await expect.poll(() => beanNames(page)).toEqual([BEANS.alpha]);
 
+  await beanCardHead(page, BEANS.alpha).click();
   const heart = beanCard(page, BEANS.alpha).getByRole('button', {
     name: `Favourite, ${BEANS.alpha}`,
   });
@@ -238,7 +243,12 @@ test('an opened card ends with Edit, Brew and "…"; a long press opens the same
   const bar = alpha
     .getByRole('group', { name: `Actions for ${BEANS.alpha}` })
     .getByRole('button');
-  const names = ['Edit', 'Brew', `More actions for ${BEANS.alpha}`];
+  const names = [
+    `Favourite, ${BEANS.alpha}`,
+    'Edit',
+    'Brew',
+    `More actions for ${BEANS.alpha}`,
+  ];
   await expect(bar).toHaveCount(names.length);
   for (const [index, name] of names.entries()) {
     await expect(bar.nth(index)).toHaveAccessibleName(name);

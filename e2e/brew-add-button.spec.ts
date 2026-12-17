@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { brewCardHeart, openBrewCard } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
@@ -93,15 +94,15 @@ test('the last brew of a long list scrolls clear of the add button', async ({
   }).toPass();
 });
 
-test('the heart of the last brew can be tapped past the add button', async ({
+test('the heart of the last brew, opened, can be tapped past the add button', async ({
   page,
 }) => {
   await showLongBrewList(page);
 
-  const options = page
-    .locator('brew app-brew-card')
-    .last()
-    .getByRole('button', { name: /^Favourite, / });
+  await scrollToEnd(brewList(page));
+  const last = page.locator('brew app-brew-card').last();
+  await openBrewCard(last);
+  const options = brewCardHeart(last);
   await scrollToEnd(brewList(page));
   await expect(options).toBeInViewport();
   await expect.poll(() => isUncovered(options)).toBe(true);

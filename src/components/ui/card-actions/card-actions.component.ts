@@ -8,7 +8,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { ellipsisHorizontal } from 'ionicons/icons';
+import { ellipsisHorizontal, heart, heartOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -19,7 +19,9 @@ export interface CardAction {
 }
 
 /**
- * The buttons of an opened card (V5 T1): "Edit" and the main action of the
+ * The buttons of an opened card (V5 T1): with `favourite` set, first the
+ * round heart, a toggle, so it is never one tap from the arrow that opens
+ * and closes the card; then "Edit" and the main action of the
  * entry as outlined words, then the round "…", which opens the sheet "More
  * actions" of the entry named `name`. No lines, no filled button; with large
  * text "Edit" takes a line of its own. The last action and "…" wrap only
@@ -37,6 +39,20 @@ export interface CardAction {
       role="group"
       [attr.aria-label]="'ACTION_BAR_LABEL' | translate: { name: name() }"
     >
+      @if (favourite() !== undefined) {
+        <button
+          type="button"
+          class="heart"
+          [attr.aria-pressed]="favourite()"
+          [attr.aria-label]="'CARD_FAVOURITE' | translate: { name: name() }"
+          (click)="favouriteToggled.emit()"
+        >
+          <ion-icon
+            [name]="favourite() ? 'heart' : 'heart-outline'"
+            aria-hidden="true"
+          />
+        </button>
+      }
       @for (place of before(); track place.id) {
         <button type="button" class="pill" (click)="action.emit(place.id)">
           {{ place.label | translate }}
@@ -67,6 +83,9 @@ export class CardActionsComponent {
   /** The name of the entry, for the names of the group and of "…". */
   public readonly name = input.required<string>();
   public readonly menuOpen = input(false);
+  /** Whether the entry is a favourite; without it the bar has no heart. */
+  public readonly favourite = input<boolean>();
+  public readonly favouriteToggled = output<void>();
   /** The id of the action chosen. */
   public readonly action = output<string>();
   /** "…" was chosen. */
@@ -76,6 +95,6 @@ export class CardActionsComponent {
   protected readonly last = computed(() => this.actions().at(-1));
 
   public constructor() {
-    addIcons({ ellipsisHorizontal });
+    addIcons({ ellipsisHorizontal, heart, heartOutline });
   }
 }
