@@ -48,7 +48,9 @@ test('the page shows the stored values, their score and the aromas', async ({
   }
   // The score adds all eleven, the cupper's correction included.
   await expect(cuppingScore(page)).toHaveText('75.5');
-  await expect(cuppingPage(page).getByText('of 110')).toBeVisible();
+  await expect(
+    cuppingPage(page).getByText('of 110', { exact: true }),
+  ).toBeVisible();
   for (const aroma of ['Lime', 'Green apple', 'Hibiscus']) {
     await expect(cuppingAromas(page)).toContainText(aroma);
   }
@@ -73,7 +75,9 @@ test('a brew never cupped shows no values; − and + start at 5, a typed value c
   await cuppingField(page, 'Finish').press('Enter');
   await expect(cuppingField(page, 'Sweetness')).toBeFocused();
   await expect(cuppingScore(page)).toHaveText('13.0');
-  await expect(cuppingPage(page).getByText('2 of 10 features')).toBeVisible();
+  await expect(
+    cuppingPage(page).getByText('2 of 10 features', { exact: true }),
+  ).toBeVisible();
 
   await cuppingPage(page).getByRole('button', { name: 'Save' }).click();
   await expect(toast(page, 'Cupping saved')).toBeVisible();
@@ -95,6 +99,7 @@ test('leaving with changes asks first and drops them on yes', async ({
   await cuppingPage(page).getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'No' }).click();
   await expect(cuppingField(page, 'Finish')).toHaveValue('7.5');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   await cuppingPage(page).getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Yes' }).click();
@@ -139,7 +144,9 @@ test('the brew details show the cupping to read and open it for editing', async 
   await detailDefinition(page, 'Tasting', result)
     .getByRole('button', { name: '75.5 of 110' })
     .click();
-  await expect(cuppingSheet(page).getByText('Body')).toBeVisible();
+  await expect(
+    cuppingSheet(page).getByText('75.5', { exact: true }),
+  ).toBeVisible();
   await cuppingSheet(page).getByRole('button', { name: 'Edit' }).click();
   await expect(cuppingScore(page)).toHaveText('75.5');
 });

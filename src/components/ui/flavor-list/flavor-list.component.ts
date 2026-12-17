@@ -38,6 +38,11 @@ export interface ListedFlavor {
         no-repeat 0 0 / 0.5em 100%;
     }
 
+    /* The dot stands in for "·": as far from the name before as "· " is. */
+    .dotted.after {
+      margin-inline-start: 0.35em;
+    }
+
     .visually-hidden {
       position: absolute;
       width: 1px;
@@ -49,7 +54,7 @@ export interface ListedFlavor {
   `,
   template: `
     <!-- prettier-ignore -->
-    @for (item of items(); track item.key; let first = $first) {@if (!first) {@if (item.color) {<span class="visually-hidden"> · </span>&#32;} @else {&#32;·&#32;}}<span [class.dotted]="!!item.color" [style.--fc]="item.color ?? null">{{ item.label }}</span>}
+    @for (item of items(); track item.key; let first = $first) {@if (!first) {@if (item.color) {<span class="visually-hidden"> · </span>} @else {&#32;·&#32;}}<span [class.dotted]="!!item.color" [class.after]="!first" [style.--fc]="item.color ?? null">{{ item.label }}</span>}
   `,
 })
 export class FlavorListComponent {

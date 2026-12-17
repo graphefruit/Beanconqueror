@@ -6,6 +6,8 @@
   &.tablet {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    // The sheet spans both rows of the left; the note follows the aromas.
+    grid-template-rows: auto auto 1fr;
     grid-template-areas:
       'context context'
       'aromas sheet'

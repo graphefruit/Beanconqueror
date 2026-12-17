@@ -259,8 +259,11 @@ export class CuppingPageComponent {
     }
   }
 
+  /** Tapping a value marks it, so typing replaces it. */
   protected selectAll(event: Event): void {
-    (event.target as HTMLInputElement).select();
+    if (event.target instanceof HTMLInputElement) {
+      event.target.select();
+    }
   }
 
   protected async openFlavors(): Promise<void> {
