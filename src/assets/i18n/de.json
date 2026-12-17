@@ -2598,6 +2598,7 @@
     "LIST_FILTER_STATES": "Filter",
     "LIST_FILTER_SHOW": "Zeigen",
     "LIST_FILTER_SHOW_KEEP": "Mindestens einer bleibt angehakt.",
+    "BEAN_PICK_USED": "{{used}} von {{weight}}\u00a0g",
     "BEAN_PICK_CHOSEN_ONE": "1 ausgewählt",
     "BEAN_PICK_CHOSEN_TWO": "{{count}} ausgewählt",
     "BEAN_PICK_CHOSEN_FEW": "{{count}} ausgewählt",

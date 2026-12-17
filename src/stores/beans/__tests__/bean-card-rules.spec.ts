@@ -10,7 +10,7 @@ import {
   beanLevelLabels,
   beanLine,
   beanOrigin,
-  beanPickValues,
+  beanPickRow,
   beanRemaining,
   beanSubline,
   DECAF_SHORT_KEY,
@@ -704,7 +704,7 @@ describe('bagFrozenDate', () => {
   });
 });
 
-describe('beanPickValues', () => {
+describe('beanPickRow', () => {
   const bean = (fields: Partial<Bean>) =>
     Object.assign(new Bean(), {
       name: 'Kiambu',
@@ -715,18 +715,18 @@ describe('beanPickValues', () => {
       ...fields,
     });
 
-  it('names roaster, roast date, what is consumed of the bag and the roast type, in this order', () => {
-    expect(beanPickValues(bean({}), 72.04)).toEqual([
-      { kind: 'roaster', part: { text: 'The Barn' } },
-      { kind: 'roasted', date: '2026-11-20T10:00:00.000Z' },
-      { kind: 'used', grams: 72, weight: 250 },
-      { kind: 'type', key: 'BEAN_ROASTING_TYPE_FILTER' },
-    ]);
+  it('gives roaster, roast date, what is consumed of the bag and the roast type', () => {
+    expect(beanPickRow(bean({}), 72.04)).toEqual({
+      roaster: { text: 'The Barn' },
+      roasted: '2026-11-20T10:00:00.000Z',
+      used: { grams: 72, weight: 250 },
+      type: 'BEAN_ROASTING_TYPE_FILTER',
+    });
   });
 
   it('leaves out what is not recorded, and says self-roasted', () => {
     expect(
-      beanPickValues(
+      beanPickRow(
         bean({
           roaster: '',
           roastingDate: '',
@@ -735,9 +735,9 @@ describe('beanPickValues', () => {
         }),
         10,
       ),
-    ).toEqual([]);
+    ).toEqual({});
     expect(
-      beanPickValues(
+      beanPickRow(
         bean({
           roaster: '',
           bean_roast_information: {
@@ -745,29 +745,31 @@ describe('beanPickValues', () => {
           } as Bean['bean_roast_information'],
         }),
         0,
-      )[0],
-    ).toEqual({ kind: 'roaster', part: { key: 'A11Y.SELF_ROASTED' } });
+      ).roaster,
+    ).toEqual({ key: 'A11Y.SELF_ROASTED' });
   });
 
-  it('ends with the freezing: frozen or thawed, its id and the day it was frozen', () => {
-    const frozen = bean({
-      frozenDate: '2026-12-01T10:00:00.000Z',
-      frozenId: 'K01',
-    });
-    expect(beanPickValues(frozen, 0).at(-1)).toEqual({
-      kind: 'frozen',
+  it('names the freezing: frozen with its id and since when, thawed with its id', () => {
+    expect(
+      beanPickRow(
+        bean({ frozenDate: '2026-12-01T10:00:00.000Z', frozenId: 'K01' }),
+        0,
+      ).frozen,
+    ).toEqual({
       key: 'FROZEN_BEANS',
       id: 'K01',
-      date: '2026-12-01T10:00:00.000Z',
+      since: '2026-12-01T10:00:00.000Z',
     });
-    const thawed = bean({
-      frozenDate: '2026-12-01T10:00:00.000Z',
-      unfrozenDate: '2026-12-10T10:00:00.000Z',
-    });
-    expect(beanPickValues(thawed, 0).at(-1)).toEqual({
-      kind: 'frozen',
-      key: 'BEAN_CARD_THAWED',
-      date: '2026-12-01T10:00:00.000Z',
-    });
+    expect(
+      beanPickRow(
+        bean({
+          frozenDate: '2026-12-01T10:00:00.000Z',
+          unfrozenDate: '2026-12-10T10:00:00.000Z',
+          frozenId: 'K01',
+        }),
+        0,
+      ).frozen,
+    ).toEqual({ key: 'BEAN_CARD_THAWED', id: 'K01' });
+    expect(beanPickRow(bean({}), 0).frozen).toBeUndefined();
   });
 });

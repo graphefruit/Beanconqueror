@@ -2598,6 +2598,7 @@
     "LIST_FILTER_STATES": "Filter",
     "LIST_FILTER_SHOW": "Show",
     "LIST_FILTER_SHOW_KEEP": "At least one stays ticked.",
+    "BEAN_PICK_USED": "{{used}} of {{weight}}\u00a0g",
     "BEAN_PICK_CHOSEN_ONE": "1 chosen",
     "BEAN_PICK_CHOSEN_TWO": "{{count}} chosen",
     "BEAN_PICK_CHOSEN_FEW": "{{count}} chosen",

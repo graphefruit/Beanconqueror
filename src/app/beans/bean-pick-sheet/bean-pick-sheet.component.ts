@@ -20,7 +20,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { closeOutline, snowOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
@@ -39,8 +39,8 @@ import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
-  BeanPickValue,
-  beanPickValues,
+  beanPickRow,
+  BeanPickRow,
 } from '../../../stores/beans/bean-card-rules';
 import {
   BEAN_STATE_NAMES,
@@ -56,7 +56,7 @@ import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { stateHeadWords } from '../../../stores/core/list-states';
 import { numberText } from '../../../stores/core/number-text';
-import { dayText, ValueText } from '../../../stores/core/value-text';
+import { dayText, heldEmpty, ValueText } from '../../../stores/core/value-text';
 
 /** The words of the chooser that come from where it opens. */
 export interface BeanPickWords {
@@ -67,17 +67,27 @@ export interface BeanPickWords {
   readonly none: (query: string) => string;
 }
 
-/** The height of a row before it is measured: name and two lines below. */
-const ROW_ESTIMATE = 96;
+/** The height of a row before it is measured: name, roaster and the values. */
+const ROW_ESTIMATE = 120;
+
+/** A value of a row under its label; "–" said "not recorded" without one. */
+interface PickCell {
+  readonly key: string;
+  readonly label: string;
+  readonly shown: string;
+  readonly spoken: string;
+}
 
 /**
- * Beans to choose several of, e.g. for a filter of the brews, as the bean
- * selection of before listed them: every bean a row with its name, below
- * it roaster, roast date, what is consumed of the bag, roast type and its
- * freezing; in stock, frozen and archived each under a head with its count,
- * by name, searchable by name and roaster from nine beans on. Each row is a
- * box to tick, named in the order shown; how many are ticked shows below
- * the search. "Done" closes with the beans ticked, × without.
+ * Beans to choose several of, e.g. for a filter of the brews: every bean a
+ * row with its name, below it the roaster, a frozen or thawed bean's
+ * freezing, and three columns of roast date, what is consumed of the bag
+ * and roast type, each under its label, "–" where none is recorded, so the
+ * columns line up from row to row; narrow or at large text they stack. In
+ * stock, frozen and archived each under a head with its count, by name,
+ * searchable by name and roaster from nine beans on. Each row is a box to
+ * tick, named in the order shown; how many are ticked shows below the
+ * search. "Done" closes with the beans ticked, × without.
  */
 @Component({
   selector: 'app-bean-pick-sheet',
@@ -161,12 +171,29 @@ const ROW_ESTIMATE = 96;
             objectCard
             [line]="false"
             [title]="row.title"
-            [subtitle]="row.parts"
+            [subtitle]="row.roaster"
             [said]="row.said"
             [checked]="row.chosen"
             [panelId]="'bean-pick-' + row.key"
             (toggled)="toggle(row.key)"
-          />
+          >
+            @if (row.frozen) {
+              <p bqBelow class="frozen">
+                @if (row.snow) {
+                  <ion-icon name="snow-outline" aria-hidden="true" />
+                }
+                {{ row.frozen }}
+              </p>
+            }
+            <dl bqValues class="cells">
+              @for (cell of row.cells; track cell.key) {
+                <div class="cell">
+                  <dt>{{ cell.label }}</dt>
+                  <dd>{{ cell.shown }}</dd>
+                </div>
+              }
+            </dl>
+          </app-list-row>
         </ng-template>
       </app-virtual-list>
     </ion-content>
@@ -203,16 +230,32 @@ export class BeanPickSheetComponent {
     const usage = this.usage();
     const day = this.dayOf();
     return this.found().map((row) => {
-      const values = beanPickValues(
+      const pick = beanPickRow(
         row.bean,
         (usage.get(row.key) ?? NO_USAGE).grams,
       );
-      const texts = values.map((value) => this.valueText(value, day));
+      const roaster = pick.roaster
+        ? 'text' in pick.roaster
+          ? pick.roaster.text
+          : this.t(pick.roaster.key)
+        : '';
+      const frozen = this.frozenText(pick, day);
+      const cells = this.cells(pick, day);
       return {
         ...row,
         title: String(row.bean.name),
-        parts: texts.map((text) => text.shown),
-        said: texts.map((text) => `, ${text.spoken}`).join(''),
+        roaster: roaster ? [roaster] : [],
+        frozen: frozen?.shown ?? '',
+        snow: pick.frozen?.key === 'FROZEN_BEANS',
+        cells,
+        said: [
+          roaster,
+          frozen?.spoken ?? '',
+          ...cells.map((cell) => `${cell.label}: ${cell.spoken}`),
+        ]
+          .filter((part) => part !== '')
+          .map((part) => `, ${part}`)
+          .join(''),
       };
     });
   });
@@ -261,7 +304,7 @@ export class BeanPickSheetComponent {
   });
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ closeOutline, snowOutline });
   }
 
   /**
@@ -283,53 +326,63 @@ export class BeanPickSheetComponent {
     return result?.chosen;
   }
 
-  /** A value of a row in words: "Roast date: 20 Nov", "Consumed: 72g of 250g (178g)". */
-  private valueText(
-    value: BeanPickValue,
+  /** "Frozen · K01 · since 12 Aug", "Thawed · K01". */
+  private frozenText(
+    pick: BeanPickRow,
     day: (stored: string) => ValueText,
-  ): ValueText {
-    const labelled = (label: string, text: ValueText): ValueText => ({
-      shown: `${this.t(label)}: ${text.shown}`,
-      spoken: `${this.t(label)}: ${text.spoken}`,
-    });
-    const plain = (text: string): ValueText => ({ shown: text, spoken: text });
-    switch (value.kind) {
-      case 'roaster':
-        return plain(
-          'text' in value.part ? value.part.text : this.t(value.part.key),
-        );
-      case 'roasted':
-        return labelled('BEAN_DATA_ROASTING_DATE', day(value.date));
-      case 'used': {
-        const grams = (amount: number) =>
-          numberText(amount, this.language(), { max: 1 });
-        return labelled(
-          'BEANS_AMOUNT_USED',
-          plain(
-            this.t('BEAN_WEIGHT_ALREADY_USED', {
-              gramUsed: grams(value.grams),
-              gramTotal: grams(value.weight),
-              leftOver: grams(Math.max(0, value.weight - value.grams)),
-            }),
-          ),
-        );
-      }
-      case 'type':
-        return plain(this.t(value.key));
-      case 'frozen': {
-        const head = [this.t(value.key), value.id ?? '']
-          .filter((part) => part !== '')
-          .join(' ');
-        if (!value.date) {
-          return plain(head);
-        }
-        const on = labelled('BEAN_DATA_FROZEN_DATE', day(value.date));
-        return {
-          shown: `${head}, ${on.shown}`,
-          spoken: `${head}, ${on.spoken}`,
-        };
-      }
+  ): ValueText | undefined {
+    const frozen = pick.frozen;
+    if (!frozen) {
+      return undefined;
     }
+    const since = frozen.since ? day(frozen.since) : undefined;
+    const words = (date?: string) =>
+      [
+        this.t(frozen.key),
+        frozen.id ?? '',
+        date ? this.t('BEAN_CARD_FROZEN_SINCE', { date }) : '',
+      ]
+        .filter((part) => part !== '')
+        .join(' · ');
+    return { shown: words(since?.shown), spoken: words(since?.spoken) };
+  }
+
+  /** Roast date, consumed and roast type, each "–" without a value. */
+  private cells(
+    pick: BeanPickRow,
+    day: (stored: string) => ValueText,
+  ): PickCell[] {
+    const grams = (amount: number) =>
+      numberText(amount, this.language(), { max: 1 });
+    const roasted = pick.roasted ? day(pick.roasted) : undefined;
+    const used = pick.used
+      ? this.t('BEAN_PICK_USED', {
+          used: grams(pick.used.grams),
+          weight: grams(pick.used.weight),
+        })
+      : '';
+    const type = pick.type ? this.t(pick.type) : '';
+    const notRecorded = this.t('VALUE_NOT_RECORDED');
+    const cell = (
+      key: string,
+      label: string,
+      shown: string,
+      spoken = shown,
+    ): PickCell => ({
+      key,
+      label: this.t(label),
+      ...heldEmpty({ shown, spoken }, notRecorded),
+    });
+    return [
+      cell(
+        'roasted',
+        'BEAN_DATA_ROASTING_DATE',
+        roasted?.shown ?? '',
+        roasted?.spoken,
+      ),
+      cell('used', 'BEANS_AMOUNT_USED', used),
+      cell('type', 'BEAN_DATA_ROASTING_TYPE', type),
+    ];
   }
 
   protected toggle(key: string): void {

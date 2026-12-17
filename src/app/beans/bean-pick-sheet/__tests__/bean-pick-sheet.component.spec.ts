@@ -127,22 +127,33 @@ describe('BeanPickSheetComponent', () => {
     );
   });
 
-  it('names roaster, roast date, what is consumed, roast type and freezing below the name, said in that order', () => {
+  it('shows the roaster, the freezing and three columns under their labels, said in that order', () => {
     const [kiambu, sidamo] = fixture.componentInstance['rows']();
+    const cells = (row: typeof kiambu) =>
+      row.cells.map((cell) => `${cell.label} ${cell.shown}`);
     expect(kiambu.title).toBe('Kiambu');
-    expect(kiambu.parts).toEqual([
-      'The Barn',
-      jasmine.stringMatching(/^Röstdatum: 20\.\s.+\s2025$/),
-      'Verbraucht: 72g von 250g (178g)',
-      'Filter',
+    expect(kiambu.roaster).toEqual(['The Barn']);
+    expect(kiambu.frozen).toBe('');
+    expect(cells(kiambu)).toEqual([
+      jasmine.stringMatching(/^Röstdatum 20\.\s.+\s2025$/),
+      'Verbraucht 72 von 250\u00a0g',
+      'Röstkategorie Filter',
     ]);
-    expect(kiambu.said).toBe(
-      `, The Barn, Röstdatum: ${kiambu.said.split('Röstdatum: ')[1].split(',')[0]}, Verbraucht: 72g von 250g (178g), Filter`,
+    expect(kiambu.said).toMatch(
+      /^, The Barn, Röstdatum: .+, Verbraucht: 72 von 250\u00a0g, Röstkategorie: Filter$/,
     );
-    expect(sidamo.parts).toEqual([
-      'Nord',
-      jasmine.stringMatching(/^Gefroren K01, Gefrierdatum: 10\.\s/),
+
+    // Frozen: its line with the snowflake; a value not recorded keeps its column.
+    expect(sidamo.snow).toBeTrue();
+    expect(sidamo.frozen).toMatch(/^Gefroren · K01 · seit 10\.\s/);
+    expect(cells(sidamo)).toEqual([
+      'Röstdatum –',
+      'Verbraucht –',
+      'Röstkategorie –',
     ]);
+    expect(sidamo.said).toMatch(
+      /^, Nord, Gefroren · K01 · seit .+, Röstdatum: nicht erfasst, Verbraucht: nicht erfasst, Röstkategorie: nicht erfasst$/,
+    );
   });
 
   it('ticks by a tap on the card and closes with the beans ticked', async () => {
