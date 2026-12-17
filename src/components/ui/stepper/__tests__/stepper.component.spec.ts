@@ -310,7 +310,7 @@ describe('StepperComponent', () => {
       stepper.style.setProperty('--bq-type-subhead', '40px');
       stepper.style.setProperty('--bq-type-micro', '24px');
       stepper.style.setProperty('--bq-space-1', '4px');
-      const row = stepper.parentElement as HTMLElement;
+      const row = stepper.parentElement;
       row.style.display = 'block';
       row.style.width = '262px';
       const [decrease, switchOff, increase] = buttons();
