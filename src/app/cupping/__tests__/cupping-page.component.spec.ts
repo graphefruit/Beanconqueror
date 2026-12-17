@@ -11,10 +11,7 @@ import {
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import {
-  FlavorListComponent,
-  ListedFlavor,
-} from '../../../components/ui/flavor-list/flavor-list.component';
+import { FlavorListComponent } from '../../../components/ui/flavor-list/flavor-list.component';
 import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -77,10 +74,10 @@ describe('CuppingPageComponent', () => {
 
   /** The aromas the page hands its list, which cuts them to its height. */
   function aromaNames(): string[] {
-    return fixture.debugElement
-      .query(By.directive(FlavorListComponent))
-      .componentInstance.items()
-      .map((item: ListedFlavor) => item.label);
+    const list: FlavorListComponent = fixture.debugElement.query(
+      By.directive(FlavorListComponent),
+    ).componentInstance;
+    return list.items().map((item) => item.label);
   }
 
   async function settle(): Promise<void> {
