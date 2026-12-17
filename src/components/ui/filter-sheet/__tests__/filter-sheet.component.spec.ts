@@ -738,9 +738,18 @@ describe('FilterSheetComponent', () => {
       ).toEqual(['Zeigen', 'Filter', 'Sortieren', 'Reihenfolge']);
     });
 
-    it('keeps the last state ticked, disabled and said why', async () => {
+    it('keeps the last state ticked, disabled, drawn ticked and said why', async () => {
       expect(box('Vorrätig').checked).toBeTrue();
       expect(box('Vorrätig').disabled).toBeTrue();
+      // Drawn over the box Ionic fades, so it does not read as unavailable.
+      const modal = element().parentNode;
+      document.body.append(element());
+      await settle();
+      const drawn = (label: string) =>
+        getComputedStyle(box(label), '::before').content;
+      expect(drawn('Vorrätig')).toBe('""');
+      expect(drawn('Gefroren')).toBe('none');
+      modal.append(element());
       expect(
         box('Vorrätig').querySelector('.visually-hidden').textContent,
       ).toBe('Vorrätig, 5. Mindestens einer bleibt angehakt.');

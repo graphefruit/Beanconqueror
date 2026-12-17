@@ -172,9 +172,41 @@ ion-checkbox {
   color: var(--bq-text-secondary);
 }
 
-// A kept state shows ticked as any other, not faded as Ionic dims it.
-ion-checkbox.checkbox-disabled.checkbox-checked {
+// A kept state shows ticked as any other, not faded as Ionic dims it. The
+// box fades inside the checkbox, out of reach: it is drawn again over it,
+// size, corner and tick as Ionic draws them.
+ion-checkbox.kept {
   opacity: 1;
+
+  &::part(label) {
+    opacity: 1;
+  }
+
+  &::part(container) {
+    visibility: hidden;
+  }
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 18px;
+    block-size: 18px;
+    margin-block: auto;
+  }
+
+  &::before {
+    border-radius: 2.25px;
+    background: var(--checkbox-background-checked);
+  }
+
+  &::after {
+    background: var(--checkmark-color);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3.43 -3.43 30.86 30.86'%3E%3Cpath d='M1.73,12.91 8.1,19.28 22.79,4.59' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E")
+      center / 100% no-repeat;
+  }
 }
 
 // The groups 12 apart, the first at the top of the section; the rows of a
