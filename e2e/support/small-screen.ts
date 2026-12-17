@@ -461,3 +461,13 @@ export async function expectLinkSymbolsAfterText(page: Page): Promise<void> {
   );
   expect(apart, 'link symbols away from their text').toEqual([]);
 }
+
+/** The widths of the pictures at the start of the rows on the front page. */
+export async function rowPictureSizes(page: Page): Promise<number[]> {
+  const front = await frontPage(page);
+  return front.evaluate((root) =>
+    [...root.querySelectorAll("app-thumb[slot='start']")]
+      .filter((thumb) => thumb.checkVisibility())
+      .map((thumb) => Math.round(thumb.getBoundingClientRect().width)),
+  );
+}

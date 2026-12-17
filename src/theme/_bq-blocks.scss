@@ -477,10 +477,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
-    // The picture of an entry at the start of a row has the size and the gap
-    // of the symbols, so names start at one edge.
+    // The picture of an entry at the start of a row keeps the gap of the
+    // symbols to its name.
     app-thumb[slot='start'] {
-      --bq-thumb-size: var(--bq-row-symbol);
       margin-inline-end: var(--bq-space-3);
     }
 

@@ -8,7 +8,7 @@ import { addSanremo } from './support/brew-methods';
 import { startWithFirstBrew } from './support/first-brew';
 import { logPage } from './support/info';
 import { measureLayout } from './support/layout';
-import { profileHub, showProfileHub } from './support/profile';
+import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
   cardWith,
@@ -26,7 +26,10 @@ import {
   switchOn,
   type StoredSettings,
 } from './support/settings';
-import { expectRowsRoundedLikeCard } from './support/small-screen';
+import {
+  expectRowsRoundedLikeCard,
+  rowPictureSizes,
+} from './support/small-screen';
 import { mainTabName } from './support/texts';
 
 /**
@@ -309,7 +312,7 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   }
 });
 
-test('the devices group starts the names of devices and machines at one edge', async ({
+test('the devices group starts the names of devices and machines at one edge, the method tiles of Fields stay 40', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -326,6 +329,17 @@ test('the devices group starts the names of devices and machines at one edge', a
   for (const [row, start] of Object.entries(starts)) {
     expect(start, row).toBeCloseTo(starts['Scale'], 0);
   }
+  // The column of the device symbols is the devices group's own: list tiles keep 40.
+  expect(await rowPictureSizes(page)).toContain(34);
+
+  await openFromProfile(page, 'Fields');
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  const tiles = await rowPictureSizes(page);
+  expect(tiles.length).toBeGreaterThan(0);
+  expect(
+    tiles.every((size) => size === 40),
+    tiles.join(', '),
+  ).toBe(true);
 });
 
 test('a graph colour is stored and reset after the question', async ({
