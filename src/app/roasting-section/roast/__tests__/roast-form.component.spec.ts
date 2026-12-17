@@ -378,7 +378,7 @@ describe('RoastFormComponent', () => {
       expect(field('ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE').value).toBe(
         '8:00',
       );
-      expect(text()).toContain('2:30 · 24');
+      expect(text()).toContain('2:30\u00a0·\u00a024');
 
       await type(length, '7:75');
       await leave(length);
@@ -483,7 +483,7 @@ describe('RoastFormComponent', () => {
       );
       expect(field('BEAN_DATA_WEIGHT_AFTER_ROASTING').value).toBe('');
       expect(showInfoToast).toHaveBeenCalledWith(
-        'ROAST_LAST_TAKEN_OTHER · ROAST_LAST_KEPT_ONE',
+        'ROAST_LAST_TAKEN_OTHER\u00a0·\u00a0ROAST_LAST_KEPT_ONE',
         false,
       );
     });
@@ -506,7 +506,7 @@ describe('RoastFormComponent', () => {
       expect(closed).toHaveBeenCalledOnceWith(true);
       expect(showUndoToast).toHaveBeenCalledWith(
         // 3,000 g less the 120 g of the last roast and the 120 g of this one.
-        'ROAST_RECORDED · left 2,760\u00a0g',
+        'ROAST_RECORDED\u00a0·\u00a0left 2,760\u00a0g',
       );
       // Taken back: only the bean of before is left.
       expect(db.uuids('BEANS')).toEqual(['last']);
@@ -728,7 +728,7 @@ describe('RoastFormComponent', () => {
 
       expect(db.writes('BEANS')).toBe(writes + 1);
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_SAVED · ROAST_HEAD_LEFT',
+        'ROAST_SAVED\u00a0·\u00a0ROAST_HEAD_LEFT',
       );
       expect(withoutConfig(stored('roasted'))).toEqual(
         withoutConfig({
@@ -853,7 +853,7 @@ describe('RoastFormComponent', () => {
       );
       expect(withoutConfig(stored('other'))).toEqual(withoutConfig(other));
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_SAVED_PARTS_OTHER · ROAST_HEAD_LEFT',
+        'ROAST_SAVED_PARTS_OTHER\u00a0·\u00a0ROAST_HEAD_LEFT',
       );
     });
   });

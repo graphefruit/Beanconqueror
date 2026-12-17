@@ -142,8 +142,8 @@ export function gramsText(grams: number, language: string): string {
 export interface GreenBeanStock {
   /** "2 400 g", or '' without a weight. */
   readonly value: string;
-  /** "600 g consumed · 5 roasts"; without a weight the roasts and why nothing is counted. */
-  readonly note: string;
+  /** "600 g consumed", "5 roasts"; without a weight the roasts and why nothing is counted. */
+  readonly note: readonly string[];
 }
 
 /**
@@ -162,14 +162,14 @@ export function greenBeanStock(
     count: use.count,
   });
   if (total === 0) {
-    return { value: '', note: `${roasts} · ${t('BEAN_PAGE_STOCK_NO_WEIGHT')}` };
+    return { value: '', note: [roasts, t('BEAN_PAGE_STOCK_NO_WEIGHT')] };
   }
   const used = t('BEAN_PAGE_CONSUMED', {
     weight: gramsText(use.used, language),
   });
   return {
     value: gramsText(total - use.used, language),
-    note: `${used} · ${roasts}`,
+    note: [used, roasts],
   };
 }
 

@@ -32,7 +32,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       text-align: start;
     }
 
-    /* After a lead the pieces take the look the consumer gives them. */
+    /* After a lead the pieces and their dots take the look the consumer gives them. */
+    .dot,
     .piece:not(.lead) {
       font-weight: var(--bq-pieces-weight, inherit);
       color: var(--bq-pieces-colour, inherit);

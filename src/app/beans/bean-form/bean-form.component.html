@@ -34,7 +34,7 @@
       <div class="stock">
         <span class="stock-label">{{ 'BEAN_PAGE_STOCK' | translate }}</span>
         <span class="stock-value" [class.empty]="!stock.value">{{ stock.value || '–' }}</span>
-        <span class="stock-note">{{ stock.note }}</span>
+        <app-pieces class="stock-note" [pieces]="stock.note" />
       </div>
     }
   </div>

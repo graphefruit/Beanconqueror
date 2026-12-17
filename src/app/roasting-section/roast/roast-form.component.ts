@@ -125,6 +125,8 @@ const ROAST_TYPES: readonly ChoiceOption<string>[] = Object.keys(
 ).map((key) => ({ value: key, label: `ROAST_TYPE_${key}` }));
 
 const NBSP = '\u00a0';
+/** A dot between two plain texts, kept on the line of both: it never starts or ends a line. */
+const DOT = `${NBSP}·${NBSP}`;
 
 const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
   roast_length: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',
@@ -384,7 +386,7 @@ export class RoastFormComponent {
       parseRoastTime(draft.first_crack_minute),
     );
     return shown
-      ? `${roastTimeText(shown.seconds)} · ${shown.percent}${NBSP}%`
+      ? `${roastTimeText(shown.seconds)}${DOT}${shown.percent}${NBSP}%`
       : '';
   });
   protected readonly lossText = computed(() => {
@@ -603,7 +605,7 @@ export class RoastFormComponent {
         }),
     ].filter((text) => text);
     void this.uiToast.showInfoToast(
-      said.length ? said.join(' · ') : this.text('ROAST_LAST_ALREADY'),
+      said.length ? said.join(DOT) : this.text('ROAST_LAST_ALREADY'),
       false,
     );
   }
@@ -741,7 +743,7 @@ export class RoastFormComponent {
       ...(rest === null
         ? []
         : [this.text('ROAST_HEAD_LEFT', { grams: this.grams(rest) })]),
-    ].join(' · ');
+    ].join(DOT);
   }
 
   private grams(grams: number): string {

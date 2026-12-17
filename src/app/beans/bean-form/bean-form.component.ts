@@ -47,6 +47,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
+import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
@@ -209,6 +210,7 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
   imports: [
     TranslatePipe,
     NgTemplateOutlet,
+    PiecesComponent,
     BeanDateRowComponent,
     BeanOriginsComponent,
     CellComponent,

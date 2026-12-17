@@ -102,21 +102,30 @@ describe('bean page rules', () => {
     it('says what is left and what the roasts used', () => {
       expect(greenBeanStock(3000, { count: 5, used: 600 }, 'de', t)).toEqual({
         value: '2.400 g',
-        note: 'BEAN_PAGE_CONSUMED {"weight":"600 g"} · BEAN_PAGE_ROASTS_OTHER {"count":5}',
+        note: [
+          'BEAN_PAGE_CONSUMED {"weight":"600 g"}',
+          'BEAN_PAGE_ROASTS_OTHER {"count":5}',
+        ],
       });
     });
 
     it('reads a weight stored as text', () => {
       expect(greenBeanStock('1000', { count: 1, used: 120 }, 'en', t)).toEqual({
         value: '880 g',
-        note: 'BEAN_PAGE_CONSUMED {"weight":"120 g"} · BEAN_PAGE_ROASTS_ONE {"count":1}',
+        note: [
+          'BEAN_PAGE_CONSUMED {"weight":"120 g"}',
+          'BEAN_PAGE_ROASTS_ONE {"count":1}',
+        ],
       });
     });
 
     it('names the roasts without a weight, and why nothing is consumed or warned', () => {
       expect(greenBeanStock(null, { count: 2, used: 240 }, 'en', t)).toEqual({
         value: '',
-        note: 'BEAN_PAGE_ROASTS_OTHER {"count":2} · BEAN_PAGE_STOCK_NO_WEIGHT',
+        note: [
+          'BEAN_PAGE_ROASTS_OTHER {"count":2}',
+          'BEAN_PAGE_STOCK_NO_WEIGHT',
+        ],
       });
     });
   });

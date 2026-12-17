@@ -456,7 +456,11 @@ describe('BeanFormComponent', () => {
       expect(stock).toContain('Stock');
       // Two frozen portions of one roast count once; both weights were used.
       expect(stock).toContain('2,400\u00a0g');
-      expect(stock).toContain('600\u00a0g consumed · 1 roast');
+      expect(
+        [...element.querySelectorAll('.stock .piece')].map(
+          (piece) => piece.textContent,
+        ),
+      ).toEqual(['600\u00a0g consumed', '1 roast']);
     });
 
     it('shows a self-roasted bean with its green bean and its roast to read', async () => {
