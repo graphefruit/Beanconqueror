@@ -941,7 +941,7 @@ describe('WaterPage', () => {
     expect(names(fixture.componentInstance)).toEqual(['Niche']);
   });
 
-  it('names the page in the bar once its title has scrolled away (V5 T3)', async () => {
+  it('names the page in the bar once its title has scrolled away', async () => {
     entries.set([water('Niche'), water('Hand')]);
     const fixture = TestBed.createComponent(WaterPage);
     fixture.detectChanges();

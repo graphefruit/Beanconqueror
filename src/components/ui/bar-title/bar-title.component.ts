@@ -10,6 +10,8 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { virtualListOf } from '../../virtual-list/virtual-list.component';
+
 /**
  * The title of a list in its bar once the large title (`app-list-head`,
  * found by `titleId` on the same page) has scrolled out of its content;
@@ -79,7 +81,8 @@ export class BarTitleComponent {
         return;
       }
       const observer = new IntersectionObserver(
-        ([entry]) => this.away.set(!entry.isIntersecting),
+        // A fast fling reports several changes at once; the last one holds.
+        (entries) => this.away.set(!entries.at(-1)?.isIntersecting),
         { root: heading.closest('ion-content') },
       );
       observer.observe(heading);
@@ -87,17 +90,29 @@ export class BarTitleComponent {
     });
   }
 
-  /** Without motion: the jump also suits reduced motion. */
+  /**
+   * Without motion, which also suits reduced motion. A virtual list jumps
+   * itself, so it renders only the rows at the top again.
+   */
   protected toTop(): void {
     const heading = this.heading();
-    void heading?.closest('ion-content')?.scrollToTop(0);
+    const content = heading?.closest('ion-content');
+    const rows = content?.querySelector('app-virtual-list');
+    const list = rows ? virtualListOf(rows) : undefined;
+    if (list) {
+      list.scrollToTop();
+    } else {
+      void content?.scrollToTop(0);
+    }
     heading?.focus({ preventScroll: true });
   }
 
-  /** Ionic keeps earlier pages in the DOM: the title is looked up in this one. */
+  /**
+   * Ionic keeps earlier pages in the DOM, possibly the same page twice: the
+   * title is looked up in the page whose header holds this bar.
+   */
   private heading(): HTMLElement | null {
-    const bar = this.bar().nativeElement;
-    const page = bar.closest('.ion-page') ?? bar.ownerDocument;
-    return page.querySelector<HTMLElement>(`[id="${this.titleId()}"]`);
+    const page = this.bar().nativeElement.closest('ion-header')?.parentElement;
+    return page?.querySelector<HTMLElement>(`[id="${this.titleId()}"]`) ?? null;
   }
 }
