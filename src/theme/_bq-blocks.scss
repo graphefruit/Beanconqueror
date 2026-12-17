@@ -93,6 +93,28 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // A text action or link in coral without a frame, as ion-button.bq-text
+    // where a plain button or link reads better: "Take the calculated value",
+    // the compatible devices on the website. Its words are not hyphenated.
+    .bq-textlink {
+      min-height: var(--bq-touch-target);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--bq-text-link);
+      font: inherit;
+      font-weight: 600;
+      text-align: start;
+      text-decoration: none;
+      hyphens: manual;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+        outline-offset: var(--bq-focus-ring-offset);
+      }
+    }
+
     // Buttons side by side; they wrap at large text sizes.
     .bq-btnline {
       display: flex;
@@ -453,6 +475,12 @@ $bq-page: ':where(.bq-page):is(html *)';
         font-size: var(--bq-space-4);
         color: inherit;
       }
+    }
+
+    // The picture of an entry at the start of a row keeps the gap of the
+    // symbols to its name.
+    app-thumb[slot='start'] {
+      margin-inline-end: var(--bq-space-3);
     }
 
     // The row of what is shown beside the list (tablet): area and an ink

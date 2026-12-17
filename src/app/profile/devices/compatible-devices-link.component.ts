@@ -20,6 +20,8 @@ export const COMPATIBLE_DEVICES_URL =
   selector: 'app-compatible-devices-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, IonIcon],
+  // The link is the text action of the blocks (.bq-textlink); its symbol
+  // after the words.
   styles: `
     :host {
       display: block;
@@ -30,25 +32,10 @@ export const COMPATIBLE_DEVICES_URL =
       display: inline-flex;
       align-items: center;
       gap: var(--bq-space-1);
-      min-height: var(--bq-touch-target);
-      color: var(--bq-text-link);
-      font-size: var(--bq-type-body);
-      font-weight: 600;
-      line-height: var(--bq-leading-body);
-      text-decoration: none;
-    }
-
-    a:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: var(--bq-focus-ring-width);
-    }
-
-    ion-icon {
-      flex: none;
     }
   `,
   template: `
-    <a [href]="url" (click)="open($event)">
+    <a class="bq-textlink" [href]="url" (click)="open($event)">
       {{ 'DEVICES.COMPATIBLE_DEVICES' | translate }}
       <ion-icon name="open-outline" aria-hidden="true" />
     </a>
