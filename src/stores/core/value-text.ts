@@ -455,14 +455,16 @@ export function monthText(at: number): string {
 const timeFormats = new Map<string, Intl.DateTimeFormat>();
 
 /**
- * The time of day of `at` (seconds) as the app language writes it: "08:14",
- * "8:14 AM". The app has no setting of its own for the time.
+ * The time of day of `at` (seconds) with 24 hours in every language, "08:14",
+ * as the app has always written it; only the digits follow the language.
  */
 export function timeText(at: number, language: string): string {
   let format = timeFormats.get(language);
   if (!format) {
     format = new Intl.DateTimeFormat(languageTag(language), {
-      timeStyle: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
     });
     timeFormats.set(language, format);
   }
