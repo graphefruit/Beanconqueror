@@ -137,7 +137,7 @@ function documentLanguage(): string {
         "
         (click)="switchOff()"
       >
-        <span aria-hidden="true">✕</span>
+        <span aria-hidden="true">×</span>
       </button>
     }
     <button

@@ -303,6 +303,16 @@ describe('StepperComponent', () => {
       );
     });
 
+    it('draws the ✕ as a sign of the same font as − and +, not a heavier symbol', () => {
+      const [decrease, switchOff, increase] = buttons();
+      const glyph = (button: HTMLButtonElement) =>
+        button.querySelector('span').getBoundingClientRect();
+      expect(glyph(switchOff).width).toBeLessThanOrEqual(
+        Math.max(glyph(decrease).width, glyph(increase).width) + 0.5,
+      );
+      expect(glyph(switchOff).height).toBe(glyph(increase).height);
+    });
+
     it('fits −, value, ✕ and + into the row of a 320 screen at 200 % text', () => {
       // The tokens at 200 % text and the width a card leaves at 320.
       const stepper = element().querySelector<HTMLElement>('app-stepper');
