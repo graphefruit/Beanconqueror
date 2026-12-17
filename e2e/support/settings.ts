@@ -118,6 +118,9 @@ export async function backToDevices(page: Page): Promise<void> {
     .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
+  // The leaving page stays in the DOM during its animation; its rows would
+  // double the rows of the group.
+  await expect(devicePage(page)).toHaveCount(0);
 }
 
 /** The settings group page, device page or webhook page on show. */
