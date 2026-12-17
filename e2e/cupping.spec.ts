@@ -115,9 +115,16 @@ test('aromas ticked in the sheet count on the page and are saved once', async ({
   await cuppingPage(page)
     .getByRole('button', { name: 'Add aromas/flavors' })
     .click();
-  await flavorSheet(page)
-    .getByRole('searchbox', { name: 'Search flavors' })
-    .fill('lime');
+  const search = flavorSheet(page).getByRole('searchbox', {
+    name: 'Search flavors',
+  });
+  const before = await search.boundingBox();
+  await search.fill('lime');
+  await expect(
+    flavorSheet(page).getByRole('checkbox', { name: /^Lime\b/ }),
+  ).toBeVisible();
+  // The sheet keeps its height: the search field stays where it was.
+  expect((await search.boundingBox())?.y).toBe(before?.y);
   await flavorSheet(page)
     .getByRole('checkbox', { name: /^Lime\b/ })
     .click();

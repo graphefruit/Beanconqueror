@@ -203,10 +203,10 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: var(--bq-touch-target);
 }
 
-.strong {
+.strong,
+.strong * {
   font-weight: 700;
 }
 

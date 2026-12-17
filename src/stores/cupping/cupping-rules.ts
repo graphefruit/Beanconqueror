@@ -188,24 +188,109 @@ export function cuppingWorkScore(work: CuppingWork): number {
   return +score.toFixed(2);
 }
 
+/** A cupping with its aromas, as stored on a brew or bean. */
+export interface StoredCupping {
+  readonly cupping: Partial<ICupping> | undefined;
+  readonly flavor: StoredFlavor | undefined;
+}
+
+function tickedKeys(flavor: StoredFlavor | undefined): string[] {
+  return Object.entries(flavor?.predefined_flavors ?? {})
+    .filter(([, on]) => on !== false)
+    .map(([key]) => key);
+}
+
+function ownAromas(flavor: StoredFlavor | undefined): string[] {
+  return (flavor?.custom_flavors ?? []).filter(
+    (text): text is string => typeof text === 'string',
+  );
+}
+
+/** `now` with what was added to `after` since `before`, less what was taken. */
+function mergedSet(
+  before: readonly string[],
+  after: readonly string[],
+  now: readonly string[],
+): string[] {
+  const taken = new Set(before.filter((key) => !after.includes(key)));
+  const added = after.filter((key) => !before.includes(key));
+  const merged = now.filter((key) => !taken.has(key));
+  return [...merged, ...added.filter((key) => !merged.includes(key))];
+}
+
 /**
- * The cupping to store: values the page did not touch keep what was stored,
- * also a text or a 0, so opening and saving changes nothing; a cleared
- * feature is stored as 0, as a new entry holds it.
+ * The cupping to save onto what is stored now, which a sync or another
+ * screen may have changed since the page opened: what was changed here
+ * wins, all else is taken from now; the aromas merge as sets (added and
+ * taken here applied to now). A conflict is a value or the note changed
+ * both here and elsewhere.
  */
-export function cuppingToSave(
-  stored: Partial<ICupping> | undefined,
+export function mergedCupping(
+  opened: StoredCupping,
+  current: StoredCupping,
   work: CuppingWork,
   touched: ReadonlySet<CuppingValue>,
-): ICupping {
-  const saved = { notes: work.notes } as ICupping;
-  for (const key of CUPPING_VALUES) {
-    saved[key] =
-      !touched.has(key) && stored?.[key] !== undefined
-        ? stored[key]
-        : (work[key] ?? 0);
+  flavor: StoredFlavor,
+): {
+  readonly cupping: ICupping;
+  readonly flavor: IFlavor;
+  readonly conflict: boolean;
+} {
+  const values = mergedValues(opened.cupping, current.cupping, work, touched);
+  const ticked = mergedSet(
+    tickedKeys(opened.flavor),
+    tickedKeys(flavor),
+    tickedKeys(current.flavor),
+  );
+  return {
+    cupping: values.cupping,
+    flavor: {
+      predefined_flavors: Object.fromEntries(ticked.map((key) => [key, true])),
+      custom_flavors: mergedSet(
+        ownAromas(opened.flavor),
+        ownAromas(flavor),
+        ownAromas(current.flavor),
+      ),
+    },
+    conflict: values.conflict,
+  };
+}
+
+/** The value `key` to save: changed here, else as stored now (or then). */
+function mergedValue(
+  key: CuppingValue,
+  before: Partial<ICupping> | undefined,
+  now: Partial<ICupping> | undefined,
+  work: CuppingWork,
+  touched: boolean,
+): { readonly value: number; readonly conflict: boolean } {
+  if (touched) {
+    return { value: work[key] ?? 0, conflict: now?.[key] !== before?.[key] };
   }
-  return saved;
+  return {
+    value: now?.[key] ?? before?.[key] ?? work[key] ?? 0,
+    conflict: false,
+  };
+}
+
+/** The values and note of `mergedCupping`, and whether both sides changed one. */
+function mergedValues(
+  before: Partial<ICupping> | undefined,
+  now: Partial<ICupping> | undefined,
+  work: CuppingWork,
+  touched: ReadonlySet<CuppingValue>,
+): { readonly cupping: ICupping; readonly conflict: boolean } {
+  const notesBefore = before?.notes ?? '';
+  const notesNow = now?.notes ?? '';
+  const notesChanged = work.notes !== notesBefore;
+  let conflict = notesChanged && notesNow !== notesBefore;
+  const cupping = { notes: notesChanged ? work.notes : notesNow } as ICupping;
+  for (const key of CUPPING_VALUES) {
+    const merged = mergedValue(key, before, now, work, touched.has(key));
+    cupping[key] = merged.value;
+    conflict ||= merged.conflict;
+  }
+  return { cupping, conflict };
 }
 
 /** Whether two states of the page differ. */

@@ -84,11 +84,24 @@ export class CuppingFlavorSheetComponent {
   protected readonly search = signal('');
   /** Groups opened by hand. */
   protected readonly open = signal<ReadonlySet<number>>(new Set());
-  /** The aroma removed last, to bring back. */
-  protected readonly removed = signal<{
-    readonly name: string;
-    readonly undo: () => void;
-  } | null>(null);
+  /** The aromas removed since the sheet opened, to bring back at once. */
+  private readonly removals = signal<
+    readonly { readonly name: string; readonly undo: () => void }[]
+  >([]);
+  /** "Malz entfernt", or "3 aromas removed" for several. */
+  protected readonly removed = computed(() => {
+    const removals = this.removals();
+    if (removals.length === 0) {
+      return null;
+    }
+    return removals.length === 1
+      ? (this.translate.instant('CUPPING.REMOVED', {
+          name: removals[0].name,
+        }) as string)
+      : (this.translate.instant('CUPPING.REMOVED_SEVERAL', {
+          count: removals.length,
+        }) as string);
+  });
 
   private readonly wheel = translatedFlavors(
     FLAVOR_WHEEL,
@@ -136,6 +149,12 @@ export class CuppingFlavorSheetComponent {
     // However the sheet goes (×, swipe, Escape, back), an own aroma still
     // typed in its field is taken, as a typed value is on the page.
     inject(DestroyRef).onDestroy(() => this.addOwn());
+    // The sheet keeps the height it opened with while a search or opened
+    // groups change its content, so the search field never moves.
+    afterNextRender(() => {
+      const host = this.host.nativeElement;
+      host.style.minHeight = `${host.getBoundingClientRect().height}px`;
+    });
   }
 
   protected toggleOpen(flavor: ShownFlavor): void {
@@ -191,8 +210,8 @@ export class CuppingFlavorSheetComponent {
   }
 
   protected undoRemove(): void {
-    this.removed()?.undo();
-    this.removed.set(null);
+    [...this.removals()].reverse().forEach((removal) => removal.undo());
+    this.removals.set([]);
     this.changed();
   }
 
@@ -203,9 +222,8 @@ export class CuppingFlavorSheetComponent {
   /** Says what went, offers it back and keeps the focus among the chips. */
   private afterRemove(name: string, index: number, undo: () => void): void {
     this.changed();
-    const said = this.translate.instant('CUPPING.REMOVED', { name }) as string;
-    this.removed.set({ name: said, undo });
-    this.announcer.announce(said, 'polite');
+    this.removals.update((removals) => [...removals, { name, undo }]);
+    this.announcer.announce(this.removed(), 'polite');
     afterNextRender(
       () => {
         const chips = [

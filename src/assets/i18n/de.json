@@ -645,12 +645,14 @@
         "MORE_AROMAS": "und {{count}} weitere",
         "ALL_AROMAS": "Alle {{count}} Aromen",
         "GENERAL": "{{name}} (allgemein)",
+        "GONE": "Diese Verkostung gibt es nicht mehr; sie wurde inzwischen gelöscht. Nichts wurde gespeichert.",
+        "CHANGED_MEANWHILE": "Diese Verkostung wurde inzwischen geändert. Deine Änderungen übernehmen?",
         "UNKNOWN_AROMA": "Unbekanntes Aroma {{number}}",
         "NO_FEATURES_YET": "Noch keine Merkmale",
         "GROUP_SAID": "{{name}}, Oberbegriff",
         "REMOVED": "{{name}} entfernt",
-        "ADD_TYPED": "„{{text}}“ als individuelles Aroma hinzufügen",
-        "SCORE_INFO": "Punktzahl erklären"
+        "REMOVED_SEVERAL": "{{count}} Aromen entfernt",
+        "ADD_TYPED": "„{{text}}“ als individuelles Aroma hinzufügen"
     },
     "CUPPING_BREW": "Verkostung",
     "TAB_ARCHIVE": "Archiv",

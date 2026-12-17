@@ -645,12 +645,14 @@
         "MORE_AROMAS": "and {{count}} more",
         "ALL_AROMAS": "All {{count}} aromas",
         "GENERAL": "{{name}} (general)",
+        "GONE": "This cupping no longer exists; it was deleted meanwhile. Nothing was saved.",
+        "CHANGED_MEANWHILE": "This cupping was changed meanwhile. Keep your changes?",
         "UNKNOWN_AROMA": "Unknown aroma {{number}}",
         "NO_FEATURES_YET": "No features yet",
         "GROUP_SAID": "{{name}}, group",
         "REMOVED": "{{name}} removed",
-        "ADD_TYPED": "Add “{{text}}” as an individual aroma",
-        "SCORE_INFO": "Explain the score"
+        "REMOVED_SEVERAL": "{{count}} aromas removed",
+        "ADD_TYPED": "Add “{{text}}” as an individual aroma"
     },
     "CUPPING_BREW": "Tasting",
     "TAB_ARCHIVE": "Archive",

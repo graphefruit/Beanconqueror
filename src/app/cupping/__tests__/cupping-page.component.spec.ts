@@ -49,6 +49,7 @@ describe('CuppingPageComponent', () => {
   let setBeanCupping: jasmine.Spy;
   let modal: jasmine.SpyObj<ModalController>;
   let showConfirm: jasmine.Spy;
+  let showMessage: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
   let announced: string[];
   let brewRows: WritableSignal<unknown[]>;
@@ -96,6 +97,7 @@ describe('CuppingPageComponent', () => {
     setBrewCupping = jasmine.createSpy('brew').and.resolveTo(true);
     setBeanCupping = jasmine.createSpy('bean').and.resolveTo(true);
     showConfirm = jasmine.createSpy('showConfirm').and.resolveTo('YES');
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     announced = [];
     sheetData = [];
@@ -121,7 +123,7 @@ describe('CuppingPageComponent', () => {
         { provide: ModalController, useValue: modal },
         {
           provide: UIAlert,
-          useValue: { showConfirm, showMessage: () => Promise.resolve() },
+          useValue: { showConfirm, showMessage },
         },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: AlertController, useValue: {} },
@@ -348,5 +350,58 @@ describe('CuppingPageComponent', () => {
     await open({ kind: 'brew', uuid: 'brew', context: '' });
     expect(fieldOf(0).getAttribute('enterkeyhint')).toBe('next');
     expect(fieldOf(10).getAttribute('enterkeyhint')).toBe('done');
+  });
+
+  it('keeps what a sync changed meanwhile in values not touched here', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(1)[1].click();
+    await settle();
+    brewRows.set([
+      {
+        uuid: 'brew',
+        raw: {
+          cupping: { ...STORED, finish: 6 },
+          cupped_flavor: {
+            predefined_flavors: { '4': true },
+            custom_flavors: ['Malz'],
+          },
+        },
+      },
+    ]);
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
+    expect(cupping.finish).toBe(6);
+    expect(cupping.wet_aroma).toBe(5);
+    expect(showConfirm).not.toHaveBeenCalled();
+  });
+
+  it('asks before saving over a value changed in both places, and stays on no', async () => {
+    showConfirm.and.resolveTo('NO');
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(2)[1].click();
+    await settle();
+    brewRows.set([
+      { uuid: 'brew', raw: { cupping: { ...STORED, brightness: 9 } } },
+    ]);
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    expect(showConfirm.calls.mostRecent().args[0]).toBe(
+      'CUPPING.CHANGED_MEANWHILE',
+    );
+    expect(setBrewCupping).not.toHaveBeenCalled();
+    expect(modal.dismiss.calls.count()).toBe(0);
+  });
+
+  it('writes nothing and stays open when the brew was deleted meanwhile', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(1)[1].click();
+    await settle();
+    brewRows.set([]);
+    element().querySelector<HTMLElement>('.head-save').click();
+    await fixture.whenStable();
+    expect(showMessage.calls.mostRecent().args[0]).toBe('CUPPING.GONE');
+    expect(setBrewCupping).not.toHaveBeenCalled();
+    expect(modal.dismiss.calls.count()).toBe(0);
   });
 });

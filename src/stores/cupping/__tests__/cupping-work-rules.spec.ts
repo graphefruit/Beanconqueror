@@ -3,12 +3,11 @@ import {
   cuppingChanged,
   cuppingRated,
   cuppingSetCount,
-  cuppingToSave,
   cuppingWork,
-  CuppingWork,
   cuppingWorkScore,
   flavorColors,
   flavorItems,
+  mergedCupping,
 } from '../cupping-rules';
 
 const EMPTY: ICupping = {
@@ -88,45 +87,96 @@ describe('cupping work rules', () => {
     ).toBe(15.3);
   });
 
-  it('saves untouched values as stored and changed or cleared ones as numbers', () => {
-    const stored = {
-      ...EMPTY,
-      body: 'x' as unknown as number,
-      flavor: 12,
-      finish: 7,
-    };
-    const work: CuppingWork = {
-      ...cuppingWork(stored),
-      finish: null,
-      brightness: 6,
-      notes: 'n',
-    };
-    const saved = cuppingToSave(
-      stored,
-      work,
-      new Set(['finish', 'brightness']),
-    );
-    expect(saved.body as unknown).toBe('x');
-    expect(saved.flavor).toBe(12);
-    expect(saved.finish).toBe(0);
-    expect(saved.brightness).toBe(6);
-    expect(saved.notes).toBe('n');
-  });
-
-  it('fills a value missing from stored data with 0 on save', () => {
-    const saved = cuppingToSave(
-      { notes: '' },
-      cuppingWork(undefined),
-      new Set(),
-    );
-    expect(saved.uniformity).toBe(0);
-  });
-
   it('sees a change of a value or of the note', () => {
     const a = cuppingWork(EMPTY);
     expect(cuppingChanged(a, { ...a })).toBe(false);
     expect(cuppingChanged(a, { ...a, body: 5 })).toBe(true);
     expect(cuppingChanged(a, { ...a, notes: 'x' })).toBe(true);
+  });
+});
+
+describe('saving over a cupping changed meanwhile', () => {
+  it('keeps a stored text and fills a missing value on save', () => {
+    const stored = {
+      cupping: { body: 'x' } as unknown as ICupping,
+      flavor: undefined,
+    };
+    const merged = mergedCupping(
+      stored,
+      stored,
+      cuppingWork(stored.cupping),
+      new Set(),
+      {},
+    );
+    expect(merged.cupping.body as unknown).toBe('x');
+    expect(merged.cupping.uniformity).toBe(0);
+  });
+
+  const opened = {
+    cupping: { ...EMPTY, body: 7, notes: 'Saftig' },
+    flavor: { predefined_flavors: { '4': true }, custom_flavors: ['Malz'] },
+  };
+
+  it('takes untouched values, the note and aromas from the current state', () => {
+    const current = {
+      cupping: { ...EMPTY, body: 8, finish: 6, notes: 'Neu' },
+      flavor: {
+        predefined_flavors: { '4': true, '5': true },
+        custom_flavors: ['Malz', 'Honig'],
+      },
+    };
+    const work = { ...cuppingWork(opened.cupping), brightness: 7.5 };
+    const merged = mergedCupping(
+      opened,
+      current,
+      work,
+      new Set(['brightness']),
+      { predefined_flavors: { '4': true, '11': true }, custom_flavors: [] },
+    );
+    expect(merged.conflict).toBe(false);
+    expect(merged.cupping.body).toBe(8);
+    expect(merged.cupping.finish).toBe(6);
+    expect(merged.cupping.brightness).toBe(7.5);
+    expect(merged.cupping.notes).toBe('Neu');
+    // Added here: 11; removed here: Malz; added elsewhere: 5 and Honig.
+    expect(merged.flavor).toEqual({
+      predefined_flavors: { '4': true, '5': true, '11': true },
+      custom_flavors: ['Honig'],
+    });
+  });
+
+  it('sees a conflict when a value changed here was also changed elsewhere', () => {
+    const current = {
+      cupping: { ...EMPTY, body: 8, notes: 'Saftig' },
+      flavor: opened.flavor,
+    };
+    const work = { ...cuppingWork(opened.cupping), body: 6 };
+    const merged = mergedCupping(
+      opened,
+      current,
+      work,
+      new Set(['body']),
+      opened.flavor,
+    );
+    expect(merged.conflict).toBe(true);
+    expect(merged.cupping.body).toBe(6);
+  });
+
+  it('sees a conflict when the note was changed in both places', () => {
+    const current = {
+      cupping: { ...opened.cupping, notes: 'Dort' },
+      flavor: opened.flavor,
+    };
+    const work = { ...cuppingWork(opened.cupping), notes: 'Hier' };
+    const merged = mergedCupping(
+      opened,
+      current,
+      work,
+      new Set(),
+      opened.flavor,
+    );
+    expect(merged.conflict).toBe(true);
+    expect(merged.cupping.notes).toBe('Hier');
   });
 });
 

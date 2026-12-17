@@ -6,8 +6,8 @@
 }
 
 // "Save" in the head in the accent colour, as the forms of the redesign.
-.head-save {
-  --color: var(--bq-text-accent);
+.head-save::part(native) {
+  color: var(--bq-text-accent);
   font-weight: 600;
 }
 
@@ -195,8 +195,11 @@
   min-height: 52px;
   border-top: 1px solid var(--bq-card-line);
 
+  // The name wraps before the stepper does: one line per value as long as
+  // the name keeps 5em; below that (320, large text) all go below.
   .name {
-    flex: 1 1 8em;
+    flex: 1 1 0;
+    min-width: 5em;
     font-size: var(--bq-type-body);
     line-height: var(--bq-leading-body);
   }

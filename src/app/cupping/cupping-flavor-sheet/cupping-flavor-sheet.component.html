@@ -84,7 +84,7 @@
   }
   @if (removed(); as gone) {
     <div class="undo">
-      <span>{{ gone.name }}</span>
+      <span>{{ gone }}</span>
       <button type="button" (click)="undoRemove()">{{ 'TOAST_UNDO_BUTTON' | translate }}</button>
     </div>
   }

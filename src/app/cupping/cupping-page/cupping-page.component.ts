@@ -56,10 +56,11 @@ import {
   cuppingChanged,
   cuppingRated,
   cuppingSetCount,
-  cuppingToSave,
   CuppingValue,
   cuppingWork,
   cuppingWorkScore,
+  mergedCupping,
+  StoredCupping,
 } from '../../../stores/cupping/cupping-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { CuppingFlavorSheetComponent } from '../cupping-flavor-sheet/cupping-flavor-sheet.component';
@@ -75,6 +76,10 @@ export interface CuppingTarget {
 }
 
 const EMPTY_FLAVOR: IFlavor = { predefined_flavors: {}, custom_flavors: [] };
+const EMPTY_STORED: StoredCupping = {
+  cupping: undefined,
+  flavor: EMPTY_FLAVOR,
+};
 
 function sameFlavor(a: IFlavor, b: IFlavor): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -137,21 +142,14 @@ export class CuppingPageComponent {
    * is being typed.
    */
   private readonly stored = computed(() => {
-    const { kind, uuid } = this.target();
-    return untracked(() => {
-      const entry =
-        kind === 'brew'
-          ? this.brewRows().find((row) => row.uuid === uuid)?.raw
-          : this.beans().get(uuid);
-      return {
-        cupping: entry?.cupping,
-        flavor: (entry?.cupped_flavor as IFlavor | undefined) ?? EMPTY_FLAVOR,
-      };
-    });
+    this.target();
+    return untracked(() => this.readStored() ?? EMPTY_STORED);
   });
   private readonly start = computed(() => cuppingWork(this.stored().cupping));
   protected readonly work = linkedSignal(() => this.start());
-  private readonly startFlavor = computed(() => this.stored().flavor);
+  private readonly startFlavor = computed(
+    () => this.stored().flavor as IFlavor,
+  );
   protected readonly flavor = linkedSignal(() => this.startFlavor());
   private readonly touched = signal<ReadonlySet<CuppingValue>>(new Set());
   private saving = false;
@@ -304,24 +302,55 @@ export class CuppingPageComponent {
   }
 
   /** Stays open when it could not be saved, so nothing of it is lost. */
+  /**
+   * Stays open when it could not be saved, so nothing of it is lost. What
+   * changed elsewhere since opening (a sync) is kept; a value changed in
+   * both places is saved only after asking.
+   */
   protected async save(): Promise<void> {
     if (this.saving) {
       return;
     }
     this.commitTyped();
     this.saving = true;
-    const { kind, uuid } = this.target();
-    const cupping = cuppingToSave(
-      this.stored().cupping,
-      this.work(),
-      this.touched(),
-    );
-    const commands = kind === 'brew' ? this.brewCommands : this.beanCommands;
-    const saved = await storedOrReported(this.uiAlert, () =>
-      commands.setCupping(uuid, cupping, this.flavor()),
-    ).finally(() => (this.saving = false));
-    if (!saved) {
-      return;
+    try {
+      const current = this.readStored();
+      if (!current) {
+        await this.uiAlert.showMessage(
+          'CUPPING.GONE',
+          'CUPPING_BREW',
+          undefined,
+          true,
+        );
+        return;
+      }
+      const merged = mergedCupping(
+        this.stored(),
+        current,
+        this.work(),
+        this.touched(),
+        this.flavor(),
+      );
+      if (
+        merged.conflict &&
+        (await this.uiAlert.showConfirm(
+          'CUPPING.CHANGED_MEANWHILE',
+          'SURE_QUESTION',
+          true,
+        )) !== 'YES'
+      ) {
+        return;
+      }
+      const { kind, uuid } = this.target();
+      const commands = kind === 'brew' ? this.brewCommands : this.beanCommands;
+      const saved = await storedOrReported(this.uiAlert, () =>
+        commands.setCupping(uuid, merged.cupping, merged.flavor),
+      );
+      if (!saved) {
+        return;
+      }
+    } finally {
+      this.saving = false;
     }
     void this.uiToast.showInfoToast('CUPPING.SAVED');
     await this.modalController.dismiss(
@@ -329,6 +358,21 @@ export class CuppingPageComponent {
       'saved',
       CuppingPageComponent.COMPONENT_ID,
     );
+  }
+
+  /** The cupping as stored now; undefined once the entry is deleted. */
+  private readStored(): StoredCupping | undefined {
+    const { kind, uuid } = this.target();
+    const entry =
+      kind === 'brew'
+        ? this.brewRows().find((row) => row.uuid === uuid)?.raw
+        : this.beans().get(uuid);
+    return entry
+      ? {
+          cupping: entry.cupping,
+          flavor: entry.cupped_flavor ?? EMPTY_FLAVOR,
+        }
+      : undefined;
   }
 
   private commitTyped(): void {

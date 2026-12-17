@@ -62,11 +62,6 @@ export interface ListedFlavor {
         no-repeat 0 0 / 0.5em 100%;
     }
 
-    /* The dot stands in for "·": as far from the name before as "· " is. */
-    .dotted.after {
-      margin-inline-start: 0.35em;
-    }
-
     .text {
       margin: 0;
     }
@@ -76,13 +71,14 @@ export interface ListedFlavor {
       color: var(--bq-text-secondary);
     }
 
+    /* Its hit area reaches into the gaps around it, so it adds no room. */
     .all {
       display: flex;
       align-items: center;
       justify-content: space-between;
       width: 100%;
-      min-height: var(--bq-touch-target);
-      padding: 0;
+      margin-block: calc(-1 * var(--bq-space-2)) calc(-1 * var(--bq-space-2));
+      padding: var(--bq-space-3) 0;
       border: 0;
       background: none;
       color: var(--bq-text-primary);
@@ -104,7 +100,7 @@ export interface ListedFlavor {
   template: `
     <p #text class="text">
       <!-- prettier-ignore -->
-      @for (item of shownItems(); track item.key; let first = $first) {@if (!first) {@if (item.color) {<wbr /><span class="visually-hidden"> · </span>} @else {&#32;·&#32;}}<span [class.dotted]="!!item.color" [class.after]="!first" [style.--fc]="item.color ?? null">{{ item.label }}</span>}
+      @for (item of shownItems(); track item.key; let first = $first) {@if (!first) {@if (item.color) {<span class="visually-hidden"> ·</span>&ngsp;} @else {&#160;·&ngsp;}}<span [class.dotted]="!!item.color" [style.--fc]="item.color ?? null">{{ item.label }}</span>}
       @if (hidden() > 0) {
         &#32;<span class="more">{{
           'CUPPING.MORE_AROMAS' | translate: { count: hidden() }
