@@ -156,6 +156,8 @@ export const routes: Routes = [
   {
     path: 'profile/green-beans',
     loadComponent: () => import('../green-beans/green-beans.page'),
+    // A form beside the list on a wide tablet asks before its input is lost.
+    canDeactivate: [backLeavesArchiveFirst],
   },
   {
     path: 'profile/green-beans/:uuid',

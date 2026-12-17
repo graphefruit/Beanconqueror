@@ -49,6 +49,22 @@ test('a card chooses the green bean of the right column, which edits and offers 
     .last()
     .click();
   await dialogsClosed(page);
+
+  // Edit opens in the right column, as with the machines, not as a dialog.
+  await brazil.getByRole('button', { name: 'Edit green bean' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Edit green bean' }),
+  ).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Close', exact: true })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page
+      .getByRole('region', { name: GREEN_BEANS.brazil })
+      .getByRole('button', { name: 'Edit green bean' }),
+  ).toBeFocused();
 });
 
 test('upright, a card opens as on a phone', async ({ page }) => {

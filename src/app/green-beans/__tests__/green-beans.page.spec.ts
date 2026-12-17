@@ -136,12 +136,12 @@ describe('GreenBeansPage', () => {
     const shown = page();
     shown.search('peru');
     expect(names(shown)).toEqual(['Peru']);
-    expect(shown.status()).toBe('1 of 3 green coffees · 1 archived');
+    expect(shown.status()).toBe('1 of 3 green beans · 1 archived');
     shown.search('kenia');
     expect(names(shown)).toEqual(['Huila', 'Kenia']);
-    expect(shown.status()).toBe('2 of 2 green coffees');
+    expect(shown.status()).toBe('2 of 2 green beans');
     shown.search('java');
-    expect(shown.empty()?.text).toBe('No green coffee for “java”.');
+    expect(shown.empty()?.text).toBe('No green beans for “java”.');
   });
 
   it('shows the archive by its filter, which its chip takes away', () => {
@@ -161,7 +161,7 @@ describe('GreenBeansPage', () => {
     expect(names(shown)).toEqual(['Peru']);
 
     entries.set([]);
-    expect(shown.empty()?.text).toBe('No green coffee added yet.');
+    expect(shown.empty()?.text).toBe('No green beans added yet.');
     await shown.emptyAction();
     expect(helper.addGreenBean.calls.any()).toBeTrue();
   });
@@ -189,7 +189,7 @@ describe('GreenBeansPage', () => {
             only: ['archive'],
             picked: [],
           }),
-        ).toBe('Show 3 green coffees');
+        ).toBe('Show 3 green beans');
         return {
           sort: BEAN_SORT_AFTER.NAME,
           reversed: true,
@@ -230,7 +230,7 @@ describe('GreenBeansPage', () => {
     split.set(true);
     const shown = page();
     expect(shown.selectedUuid()).toBe('Huila');
-    shown.choose(entries()[0]);
+    await shown.choose(entries()[0]);
     expect(shown.selectedUuid()).toBe('Kenia');
     expect(shown.paneMain()?.role).toBe(A.TRANSFER_ROAST);
     menu.run.and.callFake(async (_bean, _role, place) => {
@@ -248,10 +248,34 @@ describe('GreenBeansPage', () => {
     });
   });
 
+  it('edits beside the list on a tablet in the right column, not in a modal', async () => {
+    split.set(true);
+    const shown = page();
+
+    await shown.act(entries()[0], A.EDIT);
+    expect(shown.editing()?.config.uuid).toBe('Kenia');
+    expect(shown.selectedUuid()).toBe('Kenia');
+    expect(menu.run.calls.count()).toBe(0);
+
+    shown.formClosed();
+    expect(shown.editing()).toBeUndefined();
+    await shown.act(entries()[2], A.EDIT);
+    await shown.choose(entries()[0]);
+    expect(shown.editing()).toBeUndefined();
+
+    // On a phone Edit opens the form as before.
+    split.set(false);
+    await shown.act(entries()[0], A.EDIT);
+    expect(menu.run.calls.mostRecent().args.slice(0, 2)).toEqual([
+      entries()[0],
+      A.EDIT,
+    ]);
+  });
+
   it('moves on once a green bean has left, and chooses it again after Undo', async () => {
     split.set(true);
     const shown = page();
-    shown.choose(entries()[2]);
+    await shown.choose(entries()[2]);
     menu.pick.and.resolveTo(A.DELETE);
     menu.run.and.callFake(async (_bean, _role, place) => {
       hidden.set(new Set(['Huila']));

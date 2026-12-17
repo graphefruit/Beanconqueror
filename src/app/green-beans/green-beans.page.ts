@@ -82,6 +82,7 @@ import {
 import { RoastIndexStore } from '../../stores/roasts/roast-index.store';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { BeanFormComponent } from '../beans/bean-form/bean-form.component';
 import { focusControl } from '../settings/group/focus-setting';
 import { GreenBeanCardComponent } from './green-bean-card.component';
 import { GreenBeanDetailComponent } from './green-bean-detail.component';
@@ -131,6 +132,7 @@ const ARCHIVE = 'archive';
     VirtualRowDirective,
     GreenBeanCardComponent,
     GreenBeanDetailComponent,
+    BeanFormComponent,
     IonHeader,
     IonBackButton,
     IonContent,
@@ -170,6 +172,15 @@ export class GreenBeansPage {
   public readonly menuFor = signal<string | null>(null);
   /** The green bean chosen for the right column. */
   private readonly chosen = signal<string | null>(null);
+  /** The green bean edited in the right column on a wide tablet. */
+  private readonly editingUuid = signal<string | null>(null);
+  public readonly editing = computed(() => {
+    const uuid = this.editingUuid();
+    return this.split() && uuid
+      ? this.entries().find((entry) => entry.config.uuid === uuid)
+      : undefined;
+  });
+  private readonly paneForm = viewChild(BeanFormComponent);
   public readonly recent = new RecentSearches('green-bean');
   public readonly typing = signal(false);
   public readonly titleAway = signal(false);
@@ -369,9 +380,41 @@ export class GreenBeansPage {
     }
   }
 
-  /** On a wide tablet: shows `greenBean` in the right column. */
-  public choose(greenBean: GreenBeanEntry): void {
+  /**
+   * On a wide tablet: shows `greenBean` in the right column. Unsaved changes
+   * of a form there are asked about first.
+   */
+  public async choose(greenBean: GreenBeanEntry): Promise<void> {
+    if (!(await this.mayLeave())) {
+      return;
+    }
+    this.editingUuid.set(null);
     this.chosen.set(greenBean.config.uuid);
+  }
+
+  /**
+   * Whether the right column may show something else, or the page be left
+   * (the guard of its route): at once without a form or its changes.
+   */
+  public mayLeave(): Promise<boolean> {
+    const form = this.paneForm();
+    return form ? form.confirmLeave() : Promise.resolve(true);
+  }
+
+  /** The form in the right column closed: back to the details, on Edit. */
+  public formClosed(): void {
+    this.editingUuid.set(null);
+    afterNextRender(
+      () => {
+        const edit = this.host.nativeElement.querySelector<HTMLElement>(
+          '.column app-detail-bar .edit',
+        );
+        if (edit) {
+          void focusControl(edit);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /** "…" of a card or of the right column, or a long press on a card. */
@@ -396,6 +439,20 @@ export class GreenBeansPage {
   ): Promise<void> {
     const role = picked as GREEN_BEAN_ACTION | undefined;
     const uuid = greenBean.config.uuid;
+    // Beside the list Edit opens in the right column, as the machines do.
+    if (role === GREEN_BEAN_ACTION.EDIT && this.split()) {
+      if (await this.mayLeave()) {
+        this.chosen.set(uuid);
+        this.editingUuid.set(uuid);
+      }
+      return;
+    }
+    if (role !== undefined && this.editing() && !(await this.mayLeave())) {
+      return;
+    }
+    if (role !== undefined) {
+      this.editingUuid.set(null);
+    }
     const next = this.neighbour(uuid);
     await this.menu.run(greenBean, role, {
       details: () => this.details(greenBean),
@@ -434,7 +491,7 @@ export class GreenBeansPage {
   /** Details: beside the list on a tablet, else their page. */
   private async details(greenBean: GreenBeanEntry): Promise<void> {
     if (this.split()) {
-      this.choose(greenBean);
+      await this.choose(greenBean);
       return;
     }
     await this.navController.navigateForward([

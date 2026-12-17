@@ -63,7 +63,9 @@
   <!-- Projected content is built even where it is not shown: only with the column. -->
   <div bqDetail class="column">
     @if (split()) {
-      @if (selected(); as greenBean) {
+      @if (editing(); as greenBean) {
+        <app-bean-form class="ion-page" kind="green" [greenBean]="greenBean" (closed)="formClosed()" />
+      } @else if (selected(); as greenBean) {
         <div class="ion-page">
           <ion-header>
             <app-detail-bar

@@ -805,6 +805,11 @@ export class BeanFormComponent {
     return this.equipment.run(() => this.store());
   }
 
+  /** Beside a list: whether another entry may replace the form. */
+  public confirmLeave(): Promise<boolean> {
+    return this.equipment.guard.confirmLeave();
+  }
+
   private async store(): Promise<void> {
     const draft = this.draft();
     if (!hasBeanName({ name: textOf(draft.name) })) {
