@@ -3334,6 +3334,7 @@
     "FIELDS_FOLLOWS_TEMPLATE": "As the template. A change creates own fields for {{name}}.",
     "FIELDS_OWN_CREATED": "Own fields created for {{name}}",
     "FIELDS_BACK_TO_TEMPLATE": "As the template again",
+    "FIELDS_BACK_TO_TEMPLATE_HINT": "{{name}} then follows the template again (form and card). Its own fields stay saved.",
     "FIELDS_FOLLOWS_TEMPLATE_AGAIN": "{{name}} follows the template again",
     "FIELDS_BEANS_FORM": "In the form",
     "FIELDS_BEANS_CARD": "On the card",

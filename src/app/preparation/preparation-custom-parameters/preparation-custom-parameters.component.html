@@ -13,11 +13,24 @@
     (changed)="changed()"
   >
     @if (!following()) {
-      <ion-list class="bq-rows back-to-template" inset>
-        <ion-item lines="none" button (click)="backToTemplate()">
+      <div class="back-to-template">
+        <ion-button
+          #backButton
+          id="fields-back-to-template"
+          class="bq-secondary"
+          color="danger"
+          fill="outline"
+          expand="block"
+          (click)="backToTemplate()"
+        >
+          <ion-icon slot="start" name="refresh-outline" aria-hidden="true" />
           {{ 'FIELDS_BACK_TO_TEMPLATE' | translate }}
-        </ion-item>
-      </ion-list>
+        </ion-button>
+        <app-button-hint
+          button="fields-back-to-template"
+          [text]="'FIELDS_BACK_TO_TEMPLATE_HINT' | translate: { name: data.name }"
+        />
+      </div>
     }
   </app-brew-fields-editor>
 </ion-content>

@@ -3334,6 +3334,7 @@
     "FIELDS_FOLLOWS_TEMPLATE": "Wie Vorlage. Eine Änderung legt eigene Felder für {{name}} an.",
     "FIELDS_OWN_CREATED": "Eigene Felder für {{name}} angelegt",
     "FIELDS_BACK_TO_TEMPLATE": "Wieder wie Vorlage",
+    "FIELDS_BACK_TO_TEMPLATE_HINT": "{{name}} folgt dann wieder der Vorlage (Formular und Karte). Die eigenen Felder bleiben gespeichert.",
     "FIELDS_FOLLOWS_TEMPLATE_AGAIN": "{{name}} folgt wieder der Vorlage",
     "FIELDS_BEANS_FORM": "Im Formular",
     "FIELDS_BEANS_CARD": "Auf der Karte",

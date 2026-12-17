@@ -23,6 +23,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BluetoothTypes } from '../../../classes/devices/types';
+import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
   choiceLabel,
@@ -120,6 +121,7 @@ function knownScale(
     SectionTitleComponent,
     LiveWeightComponent,
     ChoiceRowComponent,
+    ButtonHintComponent,
     SaveOnReleaseDirective,
     RangeNameDirective,
     IonButton,
@@ -225,9 +227,6 @@ function knownScale(
             fill="outline"
             id="scale.setup.connect"
             [attr.aria-disabled]="s.searching ? 'true' : null"
-            [attr.aria-description]="
-              s.alone ? null : ('SCALE_ROLE.CONNECT_ONLY_ONE' | translate)
-            "
             (click)="connect()"
           >
             {{ 'CONNECT' | translate }}
@@ -242,13 +241,13 @@ function knownScale(
           {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
         </ion-button>
       </div>
-      <!-- Only one scale is connected at a time (V5-16 a). An id here would not reach
-           the button inside the shadow root of ion-button, so Connect carries the
-           sentence as its description. -->
+      <!-- Only one scale is connected at a time. -->
       @if (!s.alone && !s.connected) {
-        <p class="note connect-note">
-          {{ 'SCALE_ROLE.CONNECT_ONLY_ONE' | translate }}
-        </p>
+        <app-button-hint
+          class="note connect-note"
+          button="scale.setup.connect"
+          [text]="'SCALE_ROLE.CONNECT_ONLY_ONE' | translate"
+        />
       }
       @if (s.connected) {
         <!-- In a card, as on the page of one scale. -->

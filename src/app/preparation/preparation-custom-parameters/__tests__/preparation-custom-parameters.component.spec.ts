@@ -114,6 +114,9 @@ describe('PreparationCustomParametersComponent', () => {
       .componentInstance as BrewFieldListComponent;
   }
 
+  const backButton = (element: HTMLElement) =>
+    element.querySelector<HTMLElement>('.back-to-template ion-button');
+
   const sentence = (element: HTMLElement) =>
     element.querySelector('.follows')?.textContent?.trim();
 
@@ -193,14 +196,74 @@ describe('PreparationCustomParametersComponent', () => {
     expect(stored.manage_parameters.tds).toBeFalse();
     expect(readBrewFieldOrder(stored.brew_order)[0]).toBe('note');
     expect(announceUndone).toHaveBeenCalled();
-    // It shows the template again.
+    // It shows the template again, and its sentence takes the focus.
     expect(sentence(element)).toContain('V60');
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(element.querySelector('.follows'));
+  });
+
+  it('offers "As the template again" as a red button with its hint, only for own fields', async () => {
+    const following = await render(storedMethod(false));
+    expect(backButton(following.element)).toBeNull();
+    expect(following.element.querySelector('app-button-hint')).toBeNull();
+
+    const { element } = await render(storedMethod(true));
+    const button = backButton(element);
+
+    expect(button?.textContent?.trim()).toBe(en.FIELDS_BACK_TO_TEMPLATE);
+    expect(button?.getAttribute('color')).toBe('danger');
+    expect(button?.getAttribute('fill')).toBe('outline');
+    expect(button?.getAttribute('expand')).toBe('block');
+    expect(button?.querySelector('ion-icon')?.getAttribute('name')).toBe(
+      'refresh-outline',
+    );
+    // Said with the button, shown below it.
+    const said =
+      'V60 then follows the template again (form and card). Its own fields stay saved.';
+    const hint = element.querySelector('.back-to-template app-button-hint');
+    expect(hint?.textContent?.trim()).toBe(said);
+    expect(hint?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      button?.shadowRoot
+        ?.querySelector('button')
+        ?.getAttribute('aria-description'),
+    ).toBe(said);
+  });
+
+  it('puts the focus on the sentence "As the template" when the button is gone, and back on the button with "Undo"', async () => {
+    let undo: (undone: boolean) => void = () => undefined;
+    showUndoToast.and.returnValue(
+      new Promise<boolean>((resolve) => (undo = resolve)),
+    );
+    const { fixture, element } = await render(storedMethod(true));
+
+    backButton(element)?.click();
+    await fixture.whenStable();
+
+    expect(backButton(element)).toBeNull();
+    expect(document.activeElement).toBe(element.querySelector('.follows'));
+
+    undo(true);
+    await fixture.whenStable();
+    await fixture.whenStable();
+
+    // Ionic renders the new button a few frames later.
+    const button = backButton(element);
+    for (
+      let frame = 0;
+      frame < 30 && document.activeElement !== button;
+      frame++
+    ) {
+      await new Promise(requestAnimationFrame);
+    }
+    expect(button).not.toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 
   it('lets a method follow the template again and keeps its own fields stored', async () => {
     const { fixture, element, dialog } = await render(storedMethod(true));
 
-    element.querySelector<HTMLElement>('.back-to-template ion-item')?.click();
+    backButton(element)?.click();
     await fixture.whenStable();
 
     const stored = saveCustomParameters.calls.mostRecent()
@@ -221,7 +284,7 @@ describe('PreparationCustomParametersComponent', () => {
     showUndoToast.and.resolveTo(true);
     const { fixture, element, dialog } = await render(storedMethod(true));
 
-    element.querySelector<HTMLElement>('.back-to-template ion-item')?.click();
+    backButton(element)?.click();
     await fixture.whenStable();
     await fixture.whenStable();
 
