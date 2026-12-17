@@ -255,6 +255,11 @@ describe('BeanCardLevelsComponent', () => {
   });
 
   it('stores the view a value is given in the sheet and says it', async () => {
+    // Without the origin in the form, as stored settings from before have it:
+    // detailed then is a view of its own, not the one as delivered.
+    const next = onCard(SIX);
+    next.bean_manage_parameters.bean_information = false;
+    settings.set(next);
     const { levels, element, fixture } = await render();
 
     await levels.actions.choose('country', 'detailed');

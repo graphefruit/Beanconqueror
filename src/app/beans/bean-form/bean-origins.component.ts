@@ -374,7 +374,9 @@ export class BeanOriginsComponent {
   }
 
   private focus(selector: string): void {
-    focusAfterRender(this.host.nativeElement, selector, this.injector);
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
+    );
   }
 }
 

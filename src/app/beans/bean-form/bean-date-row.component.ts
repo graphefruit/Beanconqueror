@@ -123,6 +123,8 @@ export class BeanDateRowComponent {
   private set(value: string): void {
     this.valueChange.emit(value);
     // The buttons give way to the date, or back: the focus goes along.
-    focusAfterRender(this.host.nativeElement, 'button', this.injector);
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>('button'),
+    );
   }
 }
