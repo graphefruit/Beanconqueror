@@ -1,0 +1,167 @@
+import { ICupping } from '../../../interfaces/cupping/iCupping';
+import {
+  cuppingChanged,
+  cuppingRated,
+  cuppingSetCount,
+  cuppingToSave,
+  cuppingWork,
+  CuppingWork,
+  cuppingWorkScore,
+  flavorColors,
+  flavorItems,
+} from '../cupping-rules';
+
+const EMPTY: ICupping = {
+  dry_fragrance: 0,
+  wet_aroma: 0,
+  brightness: 0,
+  flavor: 0,
+  body: 0,
+  finish: 0,
+  sweetness: 0,
+  clean_cup: 0,
+  complexity: 0,
+  uniformity: 0,
+  cuppers_correction: 0,
+  notes: '',
+};
+
+function full(value: number, correction = 0): ICupping {
+  const cupping = { ...EMPTY, cuppers_correction: correction };
+  for (const key of Object.keys(EMPTY)) {
+    if (key !== 'notes' && key !== 'cuppers_correction') {
+      (cupping as unknown as Record<string, number>)[key] = value;
+    }
+  }
+  return cupping;
+}
+
+describe('cupping work rules', () => {
+  it('reads a stored 0 of a feature as not set and keeps the correction at 0', () => {
+    const work = cuppingWork(EMPTY);
+    expect(work.brightness).toBeNull();
+    expect(work.cuppers_correction).toBe(0);
+    expect(cuppingRated(work)).toBe(false);
+    expect(cuppingSetCount(work)).toBe(0);
+  });
+
+  it('reads text, missing values and values over 10 safely', () => {
+    const work = cuppingWork({
+      ...EMPTY,
+      brightness: 'abc' as unknown as number,
+      body: 12,
+      flavor: '7,5' as unknown as number,
+      cuppers_correction: undefined,
+    });
+    expect(work.brightness).toBeNull();
+    expect(work.body).toBe(10);
+    expect(work.flavor).toBe(7.5);
+    expect(work.cuppers_correction).toBe(0);
+    expect(cuppingWork(undefined).notes).toBe('');
+  });
+
+  it('keeps a stored value with one decimal unrounded', () => {
+    expect(cuppingWork({ ...EMPTY, finish: 7.3 }).finish).toBe(7.3);
+  });
+
+  it('counts only the ten features of the net, not the correction', () => {
+    const work = cuppingWork(full(8, 0));
+    expect(cuppingSetCount(work)).toBe(10);
+    expect(
+      cuppingSetCount(
+        cuppingWork({ ...EMPTY, body: 7, cuppers_correction: 2 }),
+      ),
+    ).toBe(1);
+  });
+
+  it('is rated with a feature or with a correction above 0', () => {
+    expect(cuppingRated(cuppingWork({ ...EMPTY, cuppers_correction: 1 }))).toBe(
+      true,
+    );
+    expect(cuppingRated(cuppingWork({ ...EMPTY, body: 6 }))).toBe(true);
+  });
+
+  it('scores the sum of the set values and the correction', () => {
+    expect(cuppingWorkScore(cuppingWork(full(8, 2.5)))).toBe(82.5);
+    expect(
+      cuppingWorkScore(cuppingWork({ ...EMPTY, body: 7.2, flavor: 8.1 })),
+    ).toBe(15.3);
+  });
+
+  it('saves untouched values as stored and changed or cleared ones as numbers', () => {
+    const stored = {
+      ...EMPTY,
+      body: 'x' as unknown as number,
+      flavor: 12,
+      finish: 7,
+    };
+    const work: CuppingWork = {
+      ...cuppingWork(stored),
+      finish: null,
+      brightness: 6,
+      notes: 'n',
+    };
+    const saved = cuppingToSave(
+      stored,
+      work,
+      new Set(['finish', 'brightness']),
+    );
+    expect(saved.body as unknown).toBe('x');
+    expect(saved.flavor).toBe(12);
+    expect(saved.finish).toBe(0);
+    expect(saved.brightness).toBe(6);
+    expect(saved.notes).toBe('n');
+  });
+
+  it('fills a value missing from stored data with 0 on save', () => {
+    const saved = cuppingToSave(
+      { notes: '' },
+      cuppingWork(undefined),
+      new Set(),
+    );
+    expect(saved.uniformity).toBe(0);
+  });
+
+  it('sees a change of a value or of the note', () => {
+    const a = cuppingWork(EMPTY);
+    expect(cuppingChanged(a, { ...a })).toBe(false);
+    expect(cuppingChanged(a, { ...a, body: 5 })).toBe(true);
+    expect(cuppingChanged(a, { ...a, notes: 'x' })).toBe(true);
+  });
+});
+
+describe('aroma items', () => {
+  const wheel = [
+    {
+      value: 1,
+      label: 'CUPPING_1',
+      color: '#EB85B5',
+      children: [{ value: 2, label: 'CUPPING_2', color: '#F6F267' }],
+    },
+  ];
+
+  it('gives every aroma of the wheel its colour', () => {
+    const colors = flavorColors(wheel);
+    expect(colors.get('2')).toBe('#F6F267');
+    expect(colors.get('1')).toBe('#EB85B5');
+  });
+
+  it('lists the ticked aromas of the wheel with colour, then the own ones without', () => {
+    const items = flavorItems(
+      {
+        predefined_flavors: { '2': true, '1': false },
+        custom_flavors: ['Malz', ' '],
+      },
+      flavorColors(wheel),
+      (key) => (key === 'CUPPING_2' ? 'Zitrusfrüchte' : key),
+    );
+    expect(items).toEqual([
+      { key: 'p2', label: 'Zitrusfrüchte', color: '#F6F267' },
+      { key: 'c0', label: 'Malz' },
+    ]);
+  });
+
+  it('lists nothing for a stored entry without aromas', () => {
+    expect(flavorItems(undefined, new Map(), (k) => k)).toEqual([]);
+  });
+});
