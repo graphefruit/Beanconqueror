@@ -97,6 +97,11 @@ fieldset {
 
 .apart {
   margin-block-start: var(--bq-section-gap);
+
+  // The sort leads where there is nothing to show or narrow to.
+  &:first-child {
+    margin-block-start: 0;
+  }
 }
 
 .legend {
@@ -303,6 +308,7 @@ ion-footer {
 
 .range-head {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--bq-space-3);
   margin: 0;

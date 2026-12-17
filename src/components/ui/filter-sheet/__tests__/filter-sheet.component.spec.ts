@@ -113,6 +113,8 @@ describe('FilterSheetComponent', () => {
       LIST_FILTER_TITLE: 'Sortieren und filtern',
       LIST_FILTER_APPLY: '{{result}} anzeigen',
       LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
+      LIST_FILTER_SORT: 'Sortieren',
+      LIST_FILTER_ORDER: 'Reihenfolge',
       LIST_FILTER_STATES: 'Filter',
       LIST_FILTER_SHOW: 'Zeigen',
       LIST_FILTER_SHOW_KEEP: 'Mindestens einer bleibt angehakt.',
@@ -726,6 +728,14 @@ describe('FilterSheetComponent', () => {
       expect(box('Vorrätig').closest('fieldset')).toBe(group());
       expect(box('Nur Favoriten').closest('fieldset')).not.toBe(group());
       expect(box('Gefroren').checked).toBeFalse();
+    });
+
+    it('puts what it shows and the filter above the sort, on the first screen', () => {
+      expect(
+        [...element().querySelectorAll('ion-content > * > legend')].map(
+          (legend) => legend.textContent.trim(),
+        ),
+      ).toEqual(['Zeigen', 'Filter', 'Sortieren', 'Reihenfolge']);
     });
 
     it('keeps the last state ticked, disabled and said why', async () => {
