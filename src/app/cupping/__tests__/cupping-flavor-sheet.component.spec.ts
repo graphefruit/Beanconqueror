@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import { CuppingFlavorSheetComponent } from '../cupping-flavor-sheet/cupping-flavor-sheet.component';
 
 describe('CuppingFlavorSheetComponent', () => {
@@ -29,7 +30,11 @@ describe('CuppingFlavorSheetComponent', () => {
     changes = [];
     TestBed.configureTestingModule({
       imports: [CuppingFlavorSheetComponent],
-      providers: [provideTranslateService()],
+      providers: [
+        provideTranslateService(),
+        // No live region of the page: its timers would outlive the test.
+        { provide: Announcer, useValue: { announce: () => undefined } },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
