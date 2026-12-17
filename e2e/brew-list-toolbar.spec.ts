@@ -244,9 +244,9 @@ test('the sheet filters by a state and a property, stores the filter, and the ×
 }) => {
   await startWithBrews(page);
   await brewFilterButton(page).click();
-  await page.getByRole('checkbox', { name: 'Favourites, 1' }).click();
+  await page.getByRole('checkbox', { name: 'Only favourites, 1' }).click();
   await expect(applyButton(page)).toHaveAccessibleName('Show 1 brew');
-  await page.getByRole('checkbox', { name: 'Favourites, 1' }).click();
+  await page.getByRole('checkbox', { name: 'Only favourites, 1' }).click();
 
   await brewPropertyRow(page, 'Grinder').click();
   await brewPropertySheet(page, 'Grinder')

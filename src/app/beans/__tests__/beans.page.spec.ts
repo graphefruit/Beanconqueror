@@ -266,7 +266,7 @@ describe('BeansPage', () => {
 
     const { model, state } = opened();
     expect(model.only).toEqual([
-      { value: 'favourite', label: 'BEAN_LIST_ONLY_FAVOURITES', count: 1 },
+      { value: 'favourite', label: 'LIST_ONLY_FAVOURITES', count: 1 },
     ]);
     expect(model.show).toEqual({
       options: [

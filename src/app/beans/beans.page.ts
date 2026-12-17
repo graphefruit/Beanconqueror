@@ -730,7 +730,7 @@ export class BeansPage {
       only: [
         {
           value: 'favourite',
-          label: this.t('BEAN_LIST_ONLY_FAVOURITES'),
+          label: this.t('LIST_ONLY_FAVOURITES'),
           count: favourites,
         },
       ],

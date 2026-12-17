@@ -526,7 +526,7 @@ describe('BrewPage', () => {
     });
 
     expect(shown.chips().map((chip) => chip.label)).toEqual([
-      'Favoriten',
+      'Nur Favoriten',
       'Open',
       'Bohnensorte',
       'Mill',

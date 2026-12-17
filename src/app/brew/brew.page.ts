@@ -162,7 +162,7 @@ function sortEntry(sort: string): (typeof SORTS)[number] {
 }
 
 const STATE_KEYS: Readonly<Record<BrewState, string>> = {
-  favourite: 'BREW_LIST_ONLY_FAVOURITES',
+  favourite: 'LIST_ONLY_FAVOURITES',
   best_brew: 'BREW_LIST_ONLY_BEST',
   chart_data: 'BREW_LIST_ONLY_GRAPH',
 };
