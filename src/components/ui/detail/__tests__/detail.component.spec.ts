@@ -37,6 +37,23 @@ class HostComponent {
   public opened = 0;
 }
 
+@Component({
+  imports: [DetailBarComponent],
+  template: `
+    <div [style.width.px]="width()">
+      <app-detail-bar
+        [title]="title()"
+        name="Nano"
+        editLabel="BREW_DETAIL_EDIT"
+      />
+    </div>
+  `,
+})
+class BarHostComponent {
+  public readonly width = signal(400);
+  public readonly title = signal('Bean');
+}
+
 describe('detail building blocks', () => {
   beforeEach(() => {
     document.documentElement.style.fontSize = '';
@@ -66,6 +83,46 @@ describe('detail building blocks', () => {
     // Its name with the object is checked in the details that use it.
     edit.click();
     expect(fixture.componentInstance.edits).toBe(1);
+  });
+
+  it('keeps only the pencil of Edit where the title would be cut, and the word again once it fits', async () => {
+    const fixture = TestBed.createComponent(BarHostComponent);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      BACK: 'Zurück',
+      EDIT: 'Bearbeiten',
+      BREW_DETAIL_EDIT: 'Bearbeiten',
+    });
+    translate.use('de');
+    const bar = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-detail-bar');
+    const settle = async () => {
+      for (let frame = 0; frame < 3; frame++) {
+        await fixture.whenStable();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      await fixture.whenStable();
+    };
+    // The unit tests do not lay out Ionic's toolbar: its title box is set
+    // here as it keeps one line between the buttons.
+    const box = bar().querySelector<HTMLElement>('ion-title');
+    box.style.cssText = 'display:block;width:120px;white-space:nowrap';
+    await settle();
+    expect(bar().classList).not.toContain('squeezed');
+
+    fixture.componentInstance.title.set('Röstmaschinenzubehör');
+    await settle();
+    expect(bar().classList).toContain('squeezed');
+    expect(getComputedStyle(bar().querySelector('.edit .word')).display).toBe(
+      'none',
+    );
+
+    // Without the word the title has its room: a short one fits with it.
+    box.style.width = '200px';
+    fixture.componentInstance.title.set('Bean');
+    await settle();
+    expect(bar().classList).not.toContain('squeezed');
+    translate.use('en');
   });
 
   it('makes the name a heading that opens what it names, its lines in parts', async () => {

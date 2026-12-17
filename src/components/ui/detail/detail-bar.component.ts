@@ -1,9 +1,13 @@
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   input,
   output,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -22,10 +26,12 @@ import { TranslatePipe } from '@ngx-translate/core';
  * The bar of a detail that opens over its list: "‹ Back", the kind of the
  * entry as the title, "Edit" and "…". Where the bar is narrow, Back and Edit
  * keep only their symbols and the title only its name for screen readers.
+ * Where the title would be cut ("Röstmasch…"), Edit keeps its pencil only.
  */
 @Component({
   selector: 'app-detail-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.squeezed]': 'squeezed()' },
   imports: [
     TranslatePipe,
     IonToolbar,
@@ -96,6 +102,20 @@ import { TranslatePipe } from '@ngx-translate/core';
       text-overflow: ellipsis;
     }
 
+    /* Measured: the title would be cut beside the word. */
+    :host(.squeezed) .edit {
+      --color: var(--bq-text-primary);
+      --ion-toolbar-color: var(--bq-text-primary);
+    }
+
+    :host(.squeezed) .edit .word {
+      display: none;
+    }
+
+    :host(.squeezed) .edit ion-icon {
+      display: inline-block;
+    }
+
     @container (width < 22em) {
       .back .word {
         display: none;
@@ -144,6 +164,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       }
       <ion-title>
         <span
+          #titleText
           class="title"
           [class.visually-hidden]="inPane()"
           role="heading"
@@ -153,6 +174,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       </ion-title>
       <ion-buttons slot="end">
         <ion-button
+          #editButton
           class="edit"
           [attr.aria-label]="editLabel() | translate"
           (click)="edit.emit()"
@@ -191,7 +213,49 @@ export class DetailBarComponent {
   public readonly edit = output<void>();
   public readonly more = output<void>();
 
+  private readonly titleText = viewChild<ElementRef<HTMLElement>>('titleText');
+  private readonly editButton = viewChild('editButton', { read: ElementRef });
+  protected readonly squeezed = signal(false);
+  /** The width of Edit with its word, to know when the title fits again. */
+  private withWord = 0;
+
   public constructor() {
     addIcons({ ellipsisHorizontal, pencilOutline });
+    // A new title of the same height changes no size: measured after render.
+    afterRenderEffect(() => {
+      this.title();
+      this.fit();
+    });
+    afterRenderEffect((onCleanup) => {
+      const title = this.titleText()?.nativeElement;
+      if (!title || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.fit());
+      observer.observe(title);
+      onCleanup(() => observer.disconnect());
+    });
+  }
+
+  private fit(): void {
+    const title = this.titleText()?.nativeElement;
+    const edit = (
+      this.editButton()?.nativeElement as HTMLElement | undefined
+    )?.getBoundingClientRect().width;
+    if (!title || edit === undefined || this.inPane()) {
+      return;
+    }
+    // The width of the text itself: scrollWidth is never below the box.
+    const range = title.ownerDocument.createRange();
+    range.selectNodeContents(title);
+    const text = range.getBoundingClientRect().width;
+    if (!this.squeezed()) {
+      if (text > title.clientWidth + 1) {
+        this.withWord = edit;
+        this.squeezed.set(true);
+      }
+    } else if (text + this.withWord - edit <= title.clientWidth) {
+      this.squeezed.set(false);
+    }
   }
 }
