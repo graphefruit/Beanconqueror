@@ -28,10 +28,13 @@ export const COMPATIBLE_DEVICES_URL =
       padding: var(--bq-space-3) var(--bq-gutter) 0;
     }
 
+    /* The domain is one long word: at 320 and 200 % text it breaks. */
     a {
       display: inline-flex;
       align-items: center;
       gap: var(--bq-space-1);
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
   `,
   template: `

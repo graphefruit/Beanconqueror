@@ -670,18 +670,21 @@ $bq-page: ':where(.bq-page):is(html *)';
       --inner-padding-end: var(--bq-card-pad);
     }
 
-    // The first head starts the card, a closed last head ends it: their
-    // corners and focus rings follow the card's, and no line ends it.
-    ion-accordion:first-of-type > ion-item[slot='header']::part(native) {
-      border-start-start-radius: var(--bq-radius-card);
-      border-start-end-radius: var(--bq-radius-card);
+    // The first head starts the card, a closed last head ends it: they round
+    // like the card, so does the focus ring on the row, and no line ends it.
+    ion-accordion:first-of-type > ion-item[slot='header'] {
+      &,
+      &::part(native) {
+        border-start-start-radius: var(--bq-radius-card);
+        border-start-end-radius: var(--bq-radius-card);
+      }
     }
 
-    ion-accordion:last-of-type:not(.accordion-expanded)
-      > ion-item[slot='header'] {
+    ion-accordion.accordion-collapsed:last-of-type > ion-item[slot='header'] {
       --border-width: 0;
       --inner-border-width: 0;
 
+      &,
       &::part(native) {
         border-end-start-radius: var(--bq-radius-card);
         border-end-end-radius: var(--bq-radius-card);
