@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
 
@@ -8,6 +9,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
+import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import { BEAN_ACTION } from '../../../../enums/beans/beanAction';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -35,7 +37,7 @@ function readable(element: Element | null): string {
 
 /**
  * The bean details: the head as the card of the bean with the rest of its
- * bag, the values in topical groups that follow the switched-on fields, a
+ * bag, the values in topical groups, each where the bean has it, a
  * blend by variety, the roast log of a bean roasted by the user, and the
  * actions of bar, sheet and footer.
  */
@@ -304,6 +306,31 @@ describe('BeansDetailComponent', () => {
     expect(headings(element)).toContain('Note');
     expect(element.querySelector('app-bean-rest')).toBeNull();
     expect(element.querySelector('app-card-rating')).toBeNull();
+  });
+
+  it('shows the roaster, photo and varieties of a blend also with their fields switched off', async () => {
+    Object.assign(settings.bean_manage_parameters, {
+      roaster: false,
+      attachments: false,
+      country: false,
+      percentage: false,
+    });
+    storedSettings.set(settings);
+    const fixture = await open({ ...blend(), attachments: ['photo.jpg'] });
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
+      'Rösterei Süd',
+    );
+    const thumb = fixture.debugElement.query(By.css('app-thumb'));
+    expect((thumb.componentInstance as ThumbComponent).photo()).toBe(
+      'photo.jpg',
+    );
+    expect(cells(element, 'origin')).toEqual([
+      ['Variety 1 · 50 %', 'Ethiopia'],
+      ['Variety 2 · 30 %', 'Brazil'],
+      ['Variety 3 · 20 %', 'Colombia'],
+    ]);
   });
 
   it('calls a bag empty whose doses add up to it in floating point', async () => {

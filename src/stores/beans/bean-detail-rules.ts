@@ -1,4 +1,3 @@
-import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { DetailGroup, detailGroups } from '../core/detail-groups';
 import { Part, SELF_ROASTED_KEY, THAWED_KEY } from './bean-card-rules';
 import { isFrozen, isSelfRoasted } from './bean-rules';
@@ -185,12 +184,12 @@ interface HeadBean {
  * The line below the name in the head of the bean details, and whether its
  * photo shows: archived, frozen or thawed (with freezing switched on), then
  * the roaster or "Self-roasted" – also of a frozen bean, which its card
- * names by its freezing. The frozen id and decaf have values of their own
- * in the groups, so the head does not repeat them.
+ * names by its freezing. Roaster and photo show whenever the bean has them,
+ * as the values in the groups do. The frozen id and decaf have values of
+ * their own in the groups, so the head does not repeat them.
  */
 export function beanDetailHead(
   bean: HeadBean,
-  parameters: Readonly<Pick<IBeanParameter, 'roaster' | 'attachments'>>,
   freezing: boolean,
 ): { readonly parts: readonly Part[]; readonly photo: boolean } {
   const frozen = isFrozen({
@@ -208,9 +207,8 @@ export function beanDetailHead(
       ...(bean.finished ? [{ key: 'ARCHIVED' }] : []),
       ...(freezing && frozen ? [{ key: 'FROZEN_BEANS' }] : []),
       ...(freezing && thawed ? [{ key: THAWED_KEY }] : []),
-      ...(parameters.roaster === true ? roaster : []),
+      ...roaster,
     ],
-    photo:
-      parameters.attachments === true && (bean.attachments?.length ?? 0) > 0,
+    photo: (bean.attachments?.length ?? 0) > 0,
   };
 }
