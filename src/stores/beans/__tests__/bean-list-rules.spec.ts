@@ -1,5 +1,6 @@
 import { Bean } from '../../../classes/bean/bean';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import {
   beanFilterCount,
@@ -7,7 +8,9 @@ import {
   beanListRows,
   beanPickRows,
   beansByName,
+  beanSearchTexts,
   countBySegment,
+  favouriteCount,
   isActiveBean,
   offeredStates,
   perSegment,
@@ -18,6 +21,10 @@ import {
 
 const FROZEN_AT = '2026-01-10T10:00:00.000Z';
 const THAWED_AT = '2026-02-10T10:00:00.000Z';
+
+function origin(fields: Partial<IBeanInformation>): IBeanInformation {
+  return fields as IBeanInformation;
+}
 
 function entry(name: string, fields: Partial<IBean> = {}): IBean {
   const bean = Object.assign(new Bean(), { name }, fields);
@@ -194,6 +201,11 @@ describe('bean list view', () => {
       ['group-bag', 'frozen', 2],
       ['f2', undefined, undefined],
     ]);
+    // The states are counted as the heads count them, also those not shown.
+    expect(result.counts).toEqual({ open: 1, frozen: 2, archive: 0 });
+    expect(
+      beanListRows(beans, { query: '', states: ['open'] }).counts.frozen,
+    ).toBe(2);
   });
 
   it('heads only the states that have beans', () => {
@@ -424,6 +436,27 @@ describe('roaster counts', () => {
   });
 });
 
+describe('favourite count', () => {
+  const beans = [
+    entry('a', { favourite: true }),
+    entry('b', { favourite: true, finished: true }),
+    entry('c', { favourite: true, frozenDate: FROZEN_AT }),
+    entry('d', { finished: true }),
+  ];
+
+  it('counts the favourites of the states ticked, as the result does', () => {
+    expect(favouriteCount(beans, { query: '', states: ['open'] })).toBe(1);
+    expect(favouriteCount(beans, { query: '', states: ['archive'] })).toBe(1);
+    expect(
+      favouriteCount(beans, { query: '', states: ['open', 'frozen'] }),
+    ).toBe(2);
+  });
+
+  it('counts all states while searching', () => {
+    expect(favouriteCount(beans, { query: 'x', states: ['open'] })).toBe(3);
+  });
+});
+
 describe('offered states', () => {
   it('keeps the states chosen that the list offers, in the order of the groups', () => {
     expect(
@@ -437,6 +470,49 @@ describe('offered states', () => {
   it('shows the beans in stock when none chosen is offered', () => {
     expect(offeredStates(['frozen'], ['open'])).toEqual(['open']);
     expect(offeredStates([], ['open', 'frozen'])).toEqual(['open']);
+  });
+});
+
+describe('bean search texts', () => {
+  it('lists name, roaster, notes, aromatics, each origin, frozen id and EAN; numbers as text', () => {
+    const bean = entry('Kenia', {
+      roaster: 'Nord',
+      note: 'note',
+      aromatics: 'aroma',
+      frozenId: 'K07',
+      ean_article_number: '400',
+      bean_information: [
+        origin({
+          country: 'Kenya',
+          region: 'Nyeri',
+          farm: 'Gatomboya',
+          farmer: 'Coop',
+          elevation: '1800',
+          harvest_time: '2025',
+          variety: 'SL28',
+          processing: 'Washed',
+        }),
+      ],
+    });
+    expect(beanSearchTexts(bean)).toEqual([
+      'note',
+      'Kenia',
+      'Nord',
+      'aroma',
+      'SL28',
+      'Kenya',
+      'Nyeri',
+      'Gatomboya',
+      'Coop',
+      '2025',
+      '1800',
+      'Washed',
+      'K07',
+      '400',
+    ]);
+    expect(
+      beanSearchTexts({ ...bean, name: 1910 as unknown as string }),
+    ).toContain('1910');
   });
 });
 
@@ -478,5 +554,33 @@ describe('bean pick rows', () => {
     expect(shown('aegy')).toEqual(['Ägypten']);
     expect(shown('nord')).toEqual(['Ägypten', 'Zeta']);
     expect(shown('a')).toEqual(['[open 1] Ägypten', '[archive 1] Alpha']);
+  });
+
+  it('finds by what the bean list searches: frozen id, EAN, origin, notes and aromatics', () => {
+    const more = [
+      entry('Kenia', {
+        frozenId: 'K07',
+        ean_article_number: '4006381333931',
+        note: 'Gift from Anna',
+        aromatics: 'Blackcurrant',
+        bean_information: [origin({ farm: 'Gatomboya', variety: 'SL28' })],
+      }),
+    ];
+    const found = (query: string) =>
+      beanPickRows(more, query).map((row) => row.bean.name);
+
+    for (const query of ['k07', '400638', 'anna', 'blackc', 'gatom', 'sl28']) {
+      expect(found(query)).withContext(query).toEqual(['Kenia']);
+    }
+    expect(found('xyz')).toEqual([]);
+  });
+
+  it('offers every bean without a search, also one without any text', () => {
+    const blank = {
+      ...entry(''),
+      name: null as unknown as string,
+      roaster: undefined as unknown as string,
+    };
+    expect(beanPickRows([blank], '').length).toBe(1);
   });
 });

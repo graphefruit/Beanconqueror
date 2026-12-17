@@ -164,6 +164,15 @@ describe('BeanPickSheetComponent', () => {
       '2 ausgewählt',
     );
 
+    fixture.componentInstance['toggle']('open');
+    fixture.componentInstance['toggle']('done');
+    await settle();
+    // Nothing ticked, nothing to count.
+    expect(element().querySelector('.status').textContent.trim()).toBe('');
+    fixture.componentInstance['toggle']('done');
+    fixture.componentInstance['toggle']('open');
+    await settle();
+
     const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     const modal = document.createElement('ion-modal');
     Object.assign(modal, { dismiss });
@@ -176,7 +185,7 @@ describe('BeanPickSheetComponent', () => {
     );
   });
 
-  it('finds by name or roaster from nine beans and says when none matches', async () => {
+  it('finds by name, roaster and what else the bean list searches from nine beans, and says when none matches', async () => {
     entries.set([
       ...entries(),
       ...Array.from({ length: 6 }, (_, at) => stored(`b${at}`, `Bohne ${at}`)),
@@ -186,6 +195,10 @@ describe('BeanPickSheetComponent', () => {
     search('barn');
     await settle();
     expect(shown()).toEqual(['Kiambu false']);
+    // The frozen id, as written on the bag in the freezer.
+    search('k01');
+    await settle();
+    expect(shown()).toEqual(['Sidamo false']);
 
     search('xyz');
     await settle();

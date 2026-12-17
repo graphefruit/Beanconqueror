@@ -85,9 +85,9 @@ interface PickCell {
  * and roast type, each under its label, "–" where none is recorded, so the
  * columns line up from row to row; narrow or at large text they stack. In
  * stock, frozen and archived each under a head with its count, by name,
- * searchable by name and roaster from nine beans on. Each row is a box to
- * tick, named in the order shown; how many are ticked shows below the
- * search. "Done" closes with the beans ticked, × without.
+ * searchable from nine beans on by what the bean list searches. Each row
+ * is a box to tick, named in the order shown; how many are ticked, if any,
+ * shows below the search. "Done" closes with the beans ticked, × without.
  */
 @Component({
   selector: 'app-bean-pick-sheet',
@@ -289,13 +289,13 @@ export class BeanPickSheetComponent {
       },
     ),
   );
-  /** "2 chosen". */
+  /** "2 chosen"; nothing while none is. */
   protected readonly chosenText = computed(() => {
-    const text = countKey(
-      'BEAN_PICK_CHOSEN',
-      this.picked().length,
-      this.language(),
-    );
+    const count = this.picked().length;
+    if (count === 0) {
+      return '';
+    }
+    const text = countKey('BEAN_PICK_CHOSEN', count, this.language());
     return this.t(text.key, text.params);
   });
   protected readonly noneText = computed(() => {

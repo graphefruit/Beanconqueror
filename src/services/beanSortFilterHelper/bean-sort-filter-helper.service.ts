@@ -11,6 +11,7 @@ import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
+import { beanSearchTexts } from '../../stores/beans/bean-list-rules';
 import { beanAgeInDays } from '../../stores/beans/bean-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
 import { asText } from '../../stores/core/stored-entry-fields';
@@ -123,28 +124,8 @@ export class BeanSortFilterHelperService {
       filterBeans = filterBeans.filter((e) => {
         return splittingSearch.find((sc) => {
           const searchStr = sc.trim();
-          const has = (value: string | undefined) =>
-            typeof value === 'string' &&
-            foldSearchText(value).includes(searchStr);
-          return (
-            has(e.note) ||
-            has(e.name) ||
-            has(e.roaster) ||
-            has(e.aromatics) ||
-            e.bean_information?.find((bi) => {
-              return (
-                has(bi?.variety) ||
-                has(bi?.country) ||
-                has(bi?.region) ||
-                has(bi?.farm) ||
-                has(bi?.farmer) ||
-                has(bi?.harvest_time) ||
-                has(bi?.elevation) ||
-                has(bi?.processing)
-              );
-            }) ||
-            has(e.frozenId) ||
-            has(e.ean_article_number)
+          return beanSearchTexts(e).some((text) =>
+            foldSearchText(text).includes(searchStr),
           );
         });
       });

@@ -271,7 +271,8 @@ describe('BeansPage', () => {
     expect(model.show).toEqual({
       options: [
         { value: 'open', label: 'PAGE_BEANS_LIST_OBTAINABLE', count: 2 },
-        { value: 'frozen', label: 'FROZEN_BEANS', count: 3 },
+        // As the head over the cards counts: the bag as one.
+        { value: 'frozen', label: 'FROZEN_BEANS', count: 2 },
         { value: 'archive', label: 'ARCHIVED', count: 1 },
       ],
       start: ['open'],
@@ -406,7 +407,10 @@ describe('BeansPage', () => {
         'roaster:The Barn': 1,
       }),
     );
-    expect(counts(['archive'])).toEqual({ 'roaster:The Barn': 1 });
+    expect(counts(['archive'])).toEqual({
+      'roaster:The Barn': 1,
+      favourite: 0,
+    });
   });
 
   it('says below the result that the beans picked are in the archive', async () => {
@@ -462,6 +466,27 @@ describe('BeansPage', () => {
         show: ['archive'],
       }),
     ).toBe('BEAN_LIST_COUNT_ONE');
+  });
+
+  it('counts the favourites within the states ticked, as the result', async () => {
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    const { model, state } = opened();
+    const favourites = (show: string[]) =>
+      model.counts?.({ ...state, show }).get('favourite');
+    expect(favourites(['open'])).toBe(1);
+    expect(favourites(['archive'])).toBe(0);
+    expect(favourites(['frozen', 'archive'])).toBe(0);
+  });
+
+  it('names the state of an archived card only while no head above it does', () => {
+    page().search('delta');
+    expect(page().grouped()).toBeFalse();
+
+    page().search('a');
+    expect(page().grouped()).toBeTrue();
   });
 
   it('resets search and filters with the line, and undoes it from the message', async () => {

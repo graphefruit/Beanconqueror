@@ -331,6 +331,8 @@ test('the bean filter lists every bean with its facts, the archived ones under t
     ),
   });
   await expect(alpha).toHaveAttribute('aria-checked', 'false');
+  // Nothing ticked, nothing counted.
+  await expect(chooser.getByRole('status')).toHaveText('');
   await alpha.click();
   await expect(alpha).toHaveAttribute('aria-checked', 'true');
   await expect(chooser.getByRole('status')).toHaveText('1 chosen');

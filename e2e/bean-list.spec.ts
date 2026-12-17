@@ -120,7 +120,8 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
   // The last state ticked cannot be unticked, and says so.
   const boxes = [
     `In stock, ${STOCK.length}. At least one stays ticked.`,
-    'Frozen, 4',
+    // Counted as the head over the cards counts: a bag as one.
+    'Frozen, 2',
     'Archived, 3',
   ];
   await expect(show.getByRole('checkbox')).toHaveCount(boxes.length);
@@ -175,6 +176,13 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
   await expect(stateHeads(page)).toHaveText(['Frozen · 2', 'Archived · 3']);
   await expect(stateHeads(page).first()).toHaveAccessibleName(
     'Frozen, 2 beans',
+  );
+  // The head names the state: no "Archived" beside the name, still said.
+  await expect(
+    beanCard(page, BEANS.archived).getByText('Archived', { exact: true }),
+  ).toHaveCount(0);
+  await expect(beanCardHead(page, BEANS.archived)).toHaveAccessibleName(
+    /, Archived$/,
   );
   await page.getByRole('button', { name: 'Reset all', exact: true }).click();
   await expect

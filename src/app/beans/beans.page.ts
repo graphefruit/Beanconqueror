@@ -96,6 +96,7 @@ import {
   BeanRow,
   beansByName,
   BeanSegment,
+  favouriteCount,
   offeredStates,
   roasterCounts,
   segmentOf,
@@ -298,6 +299,10 @@ export class BeansPage {
 
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
+  );
+  /** The cards go by state, each under a head that names it. */
+  public readonly grouped = computed(
+    () => this.rows().rows[0]?.head !== undefined,
   );
   public readonly searchable = computed(() => this.entries().length > 0);
   public readonly filters = computed(() =>
@@ -719,7 +724,6 @@ export class BeansPage {
 
   private filterModel(): FilterSheetModel {
     const all = this.listOf(this.none(), this.sort(), START_STATES).counts;
-    const favourites = this.entries().filter((bean) => bean.favourite).length;
     const offered = this.offeredStates();
     return {
       sorts: this.sortChoices().map((choice) => ({
@@ -731,7 +735,10 @@ export class BeansPage {
         {
           value: 'favourite',
           label: this.t('LIST_ONLY_FAVOURITES'),
-          count: favourites,
+          count: favouriteCount(this.entries(), {
+            query: this.query(),
+            states: this.states(),
+          }),
         },
       ],
       // With the stock alone there is nothing to choose.
@@ -754,7 +761,8 @@ export class BeansPage {
 
   /**
    * What the sheet counts for the state chosen: the beans it would show,
-   * those of each roaster, and the archived matches when none shows.
+   * the favourites and those of each roaster among them, and the archived
+   * matches when none shows.
    */
   private filterCounts(): Pick<FilterSheetModel, 'result' | 'counts' | 'note'> {
     // The result and the note below it ask for the same state in turn.
@@ -778,13 +786,14 @@ export class BeansPage {
       },
       counts: (chosen) => {
         const { states } = this.fromFilterState(chosen);
-        const counts = roasterCounts(this.entries(), {
-          query: this.query(),
-          states,
-        });
-        return new Map(
-          [...counts].map(([roaster, count]) => [ROASTER + roaster, count]),
-        );
+        const view = { query: this.query(), states };
+        const counts = roasterCounts(this.entries(), view);
+        return new Map([
+          ...[...counts].map(
+            ([roaster, count]) => [ROASTER + roaster, count] as const,
+          ),
+          ['favourite', favouriteCount(this.entries(), view)],
+        ]);
       },
       // Nothing to show, but the archive holds matches: said so, as the list
       // does once the sheet is closed.

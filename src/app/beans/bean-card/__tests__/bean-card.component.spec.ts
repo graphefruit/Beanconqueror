@@ -265,6 +265,13 @@ describe('BeanCardComponent', () => {
     );
   });
 
+  it('leaves "Archived" beside the name to the head above, and still says it', async () => {
+    await show(stored({ finished: true }), { stateInHead: true });
+
+    expect(element().querySelector('.side')).toBeNull();
+    expect(said()).toMatch(/, Archiviert$/);
+  });
+
   it('lets only a roaster yield where the line is tight, never the roast type of a bean without one', async () => {
     const yields = () =>
       [...element().querySelectorAll('.sub .part.yields')].map(

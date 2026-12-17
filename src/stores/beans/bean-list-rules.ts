@@ -117,7 +117,7 @@ export interface BeanListResult<T> {
   readonly rows: BeanRow<T>[];
   /** The beans on the cards. */
   readonly shown: number;
-  /** The beans passing the filters, per state. */
+  /** The cards of the beans passing the filters, per state, a frozen bag as one. */
   readonly counts: Record<BeanSegment, number>;
   /** Archived beans passing the filters that the list does not show. */
   readonly archived: number;
@@ -135,10 +135,12 @@ export function beanListRows<T extends ListBean>(
   view: BeanListView,
 ): BeanListResult<T> {
   const showing = shownSegments(view);
-  const counts = countBySegment(beans);
+  // Counted as the heads count, so the sheet and the list say one number.
+  const cards = frozenBags(beans);
+  const counts = countBySegment(cards.map((row) => row.bean));
   const shown = beans.filter((bean) => showing.has(segmentOf(bean)));
   return {
-    rows: byState(frozenBags(shown)),
+    rows: byState(cards.filter((row) => showing.has(segmentOf(row.bean)))),
     shown: shown.length,
     counts,
     archived: showing.has('archive') ? 0 : counts.archive,
@@ -164,19 +166,64 @@ function byState<T extends ListBean>(rows: BeanRow<T>[]): BeanRow<T>[] {
   return underStateHeads(groups, BEAN_STATES);
 }
 
+type SearchedBean = Pick<
+  DeepReadonly<IBean>,
+  | 'name'
+  | 'roaster'
+  | 'note'
+  | 'aromatics'
+  | 'frozenId'
+  | 'ean_article_number'
+  | 'bean_information'
+>;
+
+/**
+ * The texts a search finds a bean by: name, roaster, notes, aromatics, each
+ * origin's country, region, farm, farmer, harvest, elevation, processing
+ * and variety, the frozen id and the EAN.
+ */
+export function beanSearchTexts(bean: SearchedBean): string[] {
+  const origins = (bean.bean_information ?? []).flatMap((origin) => [
+    origin?.variety,
+    origin?.country,
+    origin?.region,
+    origin?.farm,
+    origin?.farmer,
+    origin?.harvest_time,
+    origin?.elevation,
+    origin?.processing,
+  ]);
+  return [
+    bean.note,
+    bean.name,
+    bean.roaster,
+    bean.aromatics,
+    ...origins,
+    bean.frozenId,
+    bean.ean_article_number,
+  ]
+    .filter(
+      (value: unknown): value is string | number =>
+        // Older versions stored names as numbers.
+        typeof value === 'string' || typeof value === 'number',
+    )
+    .map(String);
+}
+
 /**
  * The cards of the bean chooser of a filter: every bean, also each frozen
- * portion on its own, as each is a bean of its brews; found by name or
- * roaster, by name under the head of its state, counted by the hits.
+ * portion on its own, as each is a bean of its brews; found by a word of
+ * the texts the bean list searches, by name under the head of its state,
+ * counted by the hits.
  */
-export function beanPickRows<
-  T extends ListBean & { readonly name: string; readonly roaster?: string },
->(beans: readonly T[], query: string): BeanRow<T>[] {
+export function beanPickRows<T extends ListBean & SearchedBean>(
+  beans: readonly T[],
+  query: string,
+): BeanRow<T>[] {
   const groups = perSegment((): BeanRow<T>[] => []);
+  const all = query.trim() === '';
   for (const bean of beansByName(beans)) {
-    // Older versions stored names as numbers or null.
-    const roaster = String(bean.roaster ?? '');
-    if (nameMatches(String(bean.name), query) || nameMatches(roaster, query)) {
+    if (all || beanSearchTexts(bean).some((text) => nameMatches(text, query))) {
       groups[segmentOf(bean)].push({
         key: bean.config.uuid,
         bean,
@@ -185,6 +232,22 @@ export function beanPickRows<
     }
   }
   return underStateHeads(groups, BEAN_STATES);
+}
+
+/**
+ * The favourites in the states the list shows with `view`, so "Only
+ * favourites" counts what the result of the filter counts.
+ */
+export function favouriteCount(
+  beans: readonly Pick<
+    DeepReadonly<IBean>,
+    'favourite' | 'finished' | 'frozenDate' | 'unfrozenDate'
+  >[],
+  view: BeanListView,
+): number {
+  const showing = shownSegments(view);
+  return beans.filter((bean) => bean.favourite && showing.has(segmentOf(bean)))
+    .length;
 }
 
 /**
