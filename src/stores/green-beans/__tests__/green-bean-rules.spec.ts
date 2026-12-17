@@ -8,12 +8,17 @@ import {
   legacyRoastedBeanEntry,
 } from '../../../test-utils/legacy-bean-entries';
 import { ingestBean } from '../../beans/bean.store';
+import { roastIndex } from '../../roasts/roast-history-rules';
 import {
+  greenBeanDeleteCounts,
+  greenBeanMatches,
+  greenBeanStock,
   greenBeanView,
   isSortActive,
   repeatedGreenBean,
   roastedFrom,
   roastUse,
+  sortedGreenBeans,
 } from '../green-bean-rules';
 
 const greenBean = (
@@ -179,6 +184,20 @@ describe('green bean rules', () => {
       expect(roastUse(beans, 'none')).toEqual({ count: 0, used: 0 });
     });
 
+    it('counts the empty rest of a frozen bag not as a roast of its own', () => {
+      const day = { roastingDate: '2026-11-28', weight: 78 };
+      expect(
+        roastUse(
+          [
+            { ...roast('kenya', 92, 'bag'), ...day },
+            { ...roast('kenya', 92, 'bag'), ...day },
+            { ...roast('kenya', 0), ...day, weight: 0 },
+          ],
+          'kenya',
+        ),
+      ).toEqual({ count: 1, used: 184 });
+    });
+
     describe('of older data, as the bean store reads it', () => {
       let roasts = 0;
       /** A roast of `green` with its green bean weight in a stored form. */
@@ -216,6 +235,243 @@ describe('green bean rules', () => {
           );
         },
       );
+    });
+  });
+
+  describe('greenBeanStock', () => {
+    it('shows the rest in quarters, all four only before the first roast', () => {
+      const levels = [0, 1, 200, 500, 874, 999, 1000].map(
+        (used) => greenBeanStock(1000, used).level,
+      );
+      expect(levels).toEqual([4, 3, 3, 2, 1, 1, 0]);
+    });
+
+    it('turns red from a quarter left', () => {
+      expect(greenBeanStock(1000, 749).low).toBeFalse();
+      expect(greenBeanStock(1000, 750)).toEqual({
+        level: 1,
+        grams: 250,
+        over: 0,
+        low: true,
+      });
+    });
+
+    it('shows nothing left and how much more was roasted than recorded', () => {
+      expect(greenBeanStock(3000, 3200)).toEqual({
+        level: 0,
+        grams: 0,
+        over: 200,
+        low: true,
+      });
+    });
+
+    it('has no bar without a weight', () => {
+      expect(greenBeanStock(0, 300)).toEqual({
+        level: undefined,
+        grams: 0,
+        over: 0,
+        low: false,
+      });
+    });
+  });
+
+  describe('greenBeanMatches', () => {
+    const kenya = {
+      ...greenBean('Raw Kenya', {
+        note: 'Cooperative',
+        aromatics: 'Blackcurrant',
+      }),
+      bean_information: [
+        {
+          country: 'Kenya',
+          region: 'Kiambu',
+          variety: 'SL28',
+          processing: 'Washed',
+        },
+        {
+          country: 'Ethiopia',
+          region: null,
+          variety: 74110,
+          processing: undefined,
+        },
+        null,
+      ] as never,
+    };
+
+    it('finds the text in name, notes, flavours, article number and every origin', () => {
+      for (const text of [
+        'raw',
+        'COOPERATIVE',
+        'currant',
+        'kiambu',
+        'sl28',
+        'washed',
+        'ethiopia',
+        '7411',
+        '',
+        ' kenya ',
+      ]) {
+        expect(greenBeanMatches(kenya, text)).withContext(text).toBeTrue();
+      }
+      expect(greenBeanMatches(kenya, 'natural')).toBeFalse();
+      expect(greenBeanMatches(kenya, 'null')).toBeFalse();
+    });
+
+    it('reads a green bean of an older version without origins', () => {
+      const older = {
+        ...greenBean('Old'),
+        ean_article_number: 4006381333931 as never,
+        bean_information: undefined as never,
+      };
+      expect(greenBeanMatches(older, '4006')).toBeTrue();
+      expect(greenBeanMatches(older, 'kenya')).toBeFalse();
+    });
+  });
+
+  describe('sortedGreenBeans', () => {
+    const shelf = [
+      {
+        ...greenBean('Peru', { date: '2026-03-01', unix_timestamp: 1 }),
+        weight: 1000,
+      },
+      {
+        ...greenBean('Huila', { date: '2026-12-01', unix_timestamp: 5 }),
+        weight: 500,
+      },
+      {
+        ...greenBean('kenya', { date: '2026-02-19', unix_timestamp: 2 }),
+        weight: 1000,
+      },
+      { ...greenBean('Sidamo', { unix_timestamp: 3 }), weight: 0 },
+      {
+        ...greenBean('Sample', { date: '2026-12-10', unix_timestamp: 4 }),
+        weight: 100,
+      },
+    ];
+    const roasted = (green: string, date: string, weight: number) => ({
+      config: { uuid: `${green}-${date}`, unix_timestamp: 0 },
+      roastingDate: date,
+      weight: weight * 0.85,
+      bean_roast_information: {
+        bean_uuid: green,
+        roaster_machine: 'nano',
+        green_bean_weight: weight,
+      },
+    });
+    const index = roastIndex([
+      roasted('Peru', '2026-12-12', 900),
+      roasted('kenya', '2026-11-01', 100),
+      roasted('kenya', '2026-12-05', 100),
+      roasted('Sidamo', '2026-10-30', 200),
+    ]);
+    const order = (
+      sort_after: BEAN_SORT_AFTER,
+      sort_order = BEAN_SORT_ORDER.ASCENDING,
+    ) => names(sortedGreenBeans(shelf, sortBy(sort_after, sort_order), index));
+
+    it('puts the last roasted first by default, the never roasted before them by purchase date', () => {
+      const expected = ['Sample', 'Huila', 'Peru', 'kenya', 'Sidamo'];
+      expect(names(sortedGreenBeans(shelf, UNSORTED, index))).toEqual(expected);
+      expect(order(BEAN_SORT_AFTER.ROASTING_DATE)).toEqual(expected);
+      // A stored order the list does not offer.
+      expect(order(BEAN_SORT_AFTER.RATING)).toEqual(expected);
+      expect(
+        order(BEAN_SORT_AFTER.ROASTING_DATE, BEAN_SORT_ORDER.DESCENDING),
+      ).toEqual(['Sample', 'Huila', 'Sidamo', 'kenya', 'Peru']);
+    });
+
+    it('sorts by purchase or creation date, the newest first for "ascending"', () => {
+      expect(order(BEAN_SORT_AFTER.PURCHASE_DATE)).toEqual([
+        'Sample',
+        'Huila',
+        'Peru',
+        'kenya',
+        'Sidamo',
+      ]);
+      expect(
+        order(BEAN_SORT_AFTER.PURCHASE_DATE, BEAN_SORT_ORDER.DESCENDING),
+      ).toEqual(['kenya', 'Peru', 'Huila', 'Sample', 'Sidamo']);
+      expect(order(BEAN_SORT_AFTER.CREATION_DATE)).toEqual([
+        'Huila',
+        'Sample',
+        'Sidamo',
+        'kenya',
+        'Peru',
+      ]);
+    });
+
+    it('sorts by the weight left, the least first, those without weight last', () => {
+      expect(order(BEAN_SORT_AFTER.WEIGHT_REMAINING)).toEqual([
+        'Peru',
+        'Sample',
+        'Huila',
+        'kenya',
+        'Sidamo',
+      ]);
+      expect(
+        order(BEAN_SORT_AFTER.WEIGHT_REMAINING, BEAN_SORT_ORDER.DESCENDING),
+      ).toEqual(['kenya', 'Huila', 'Peru', 'Sample', 'Sidamo']);
+    });
+
+    it('sorts by name in the order of the language', () => {
+      expect(order(BEAN_SORT_AFTER.NAME)).toEqual([
+        'Huila',
+        'kenya',
+        'Peru',
+        'Sample',
+        'Sidamo',
+      ]);
+      expect(order(BEAN_SORT_AFTER.NAME, BEAN_SORT_ORDER.DESCENDING)).toEqual([
+        'Sidamo',
+        'Sample',
+        'Peru',
+        'kenya',
+        'Huila',
+      ]);
+    });
+
+    it('does not change the list given', () => {
+      const given = Object.freeze([...shelf]);
+      sortedGreenBeans(given, UNSORTED, index);
+      expect(names(given)).toEqual(names(shelf));
+    });
+  });
+
+  describe('greenBeanDeleteCounts', () => {
+    const portion = (uuid: string, weight: number, frozenGroupId = '') => ({
+      config: { uuid, unix_timestamp: 0 },
+      roastingDate: '2026-11-28',
+      weight,
+      frozenGroupId,
+      bean_roast_information: {
+        bean_uuid: 'kenya',
+        roaster_machine: '',
+        green_bean_weight: weight,
+      },
+    });
+
+    it('counts the beans the list shows and their roasts, not the empty rest of a bag', () => {
+      const roasts =
+        roastIndex([
+          portion('p1', 92, 'bag'),
+          portion('p2', 92, 'bag'),
+          portion('rest', 0),
+          portion('p3', 46, 'bag'),
+          { ...portion('single', 100), roastingDate: '2026-12-01' },
+        ]).byGreenBean.get('kenya') ?? [];
+
+      expect(greenBeanDeleteCounts(roasts, { deleted: 28, kept: 2 })).toEqual({
+        beans: 4,
+        roasts: 2,
+        brews: 28,
+        keptBrews: 2,
+      });
+      expect(greenBeanDeleteCounts([], { deleted: 0, kept: 0 })).toEqual({
+        beans: 0,
+        roasts: 0,
+        brews: 0,
+        keptBrews: 0,
+      });
     });
   });
 

@@ -333,20 +333,16 @@ describe('GreenBeanInformationComponent', () => {
     });
 
     // Freezing a bag used up without brews keeps it with 0 g and no group.
-    itKnownWrong(
-      'counts the empty rest of a frozen bag not as a roast of its own',
-      'counts it as a second roast',
-      () => {
-        const date = '2026-11-28T10:00:00.000Z';
-        beans.set([
-          stored(92, { frozenGroupId: 'bag', weight: 78, roastingDate: date }),
-          stored(92, { frozenGroupId: 'bag', weight: 78, roastingDate: date }),
-          stored(0, { weight: 0, roastingDate: date }),
-        ]);
-        const element = render(legacyGreenBean()).nativeElement as HTMLElement;
+    it('counts the empty rest of a frozen bag not as a roast of its own', () => {
+      const date = '2026-11-28T10:00:00.000Z';
+      beans.set([
+        stored(92, { frozenGroupId: 'bag', weight: 78, roastingDate: date }),
+        stored(92, { frozenGroupId: 'bag', weight: 78, roastingDate: date }),
+        stored(0, { weight: 0, roastingDate: date }),
+      ]);
+      const element = render(legacyGreenBean()).nativeElement as HTMLElement;
 
-        expect(texts(element).slice(2, 3)).toEqual(['1']);
-      },
-    );
+      expect(texts(element).slice(2, 3)).toEqual(['1']);
+    });
   });
 });
