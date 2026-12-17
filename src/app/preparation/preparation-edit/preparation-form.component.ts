@@ -84,6 +84,7 @@ import {
   archiveHint,
   CAPTURE_PRESETS,
   CapturePreset,
+  changedTools,
   draftFieldSummary,
   newPreparationDraft,
   ownFieldsOf,
@@ -99,7 +100,6 @@ import {
   toolSheet,
   toolSuggestions,
   toolSummaryText,
-  unstoredTools,
   withChosenTools,
   withOwnFields,
   withPreset,
@@ -660,9 +660,9 @@ export class PreparationFormComponent implements OnInit {
 
   /**
    * The page of accessories of a stored method, which stores its changes
-   * itself; the form takes them over and keeps its own. Accessories added in
-   * the form are stored first, as the page shows only stored ones; the other
-   * input of the form stays unsaved.
+   * itself; the form takes them over and keeps its own. The accessories
+   * added, taken off or chosen again in the form are stored first, as the
+   * page shows the stored state; the other input of the form stays unsaved.
    */
   protected async manageTools(): Promise<void> {
     const uuid = this.preparation()?.config.uuid;
@@ -672,7 +672,7 @@ export class PreparationFormComponent implements OnInit {
     }
     this.managing.set(true);
     try {
-      if (await this.storeAddedTools(uuid)) {
+      if (await this.storeChangedTools(uuid)) {
         await this.openToolsPage(uuid);
       }
     } finally {
@@ -681,23 +681,26 @@ export class PreparationFormComponent implements OnInit {
   }
 
   /**
-   * Stores the tools added in the form, with one save, and counts them as
-   * stored, so that closing does not ask about them. False when they could
-   * not be stored; the user has been told.
+   * Stores the tools the form changed, with one save, and counts them as
+   * stored, so that closing neither asks about them nor undoes them. False
+   * when they could not be stored; the user has been told.
    */
-  private async storeAddedTools(uuid: string): Promise<boolean> {
-    const added = unstoredTools(this.draft().tools, this.stored()?.tools ?? []);
-    if (added.length === 0) {
+  private async storeChangedTools(uuid: string): Promise<boolean> {
+    const changed = changedTools(
+      this.draft().tools,
+      this.stored()?.tools ?? [],
+    );
+    if (changed.length === 0) {
       return true;
     }
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.preparationCommands.saveTool(uuid, ...added),
+        this.preparationCommands.saveTool(uuid, ...changed),
       ))
     ) {
       return false;
     }
-    this.storedTools.update((tools) => [...tools, ...structuredClone(added)]);
+    this.storedTools.set(structuredClone(this.draft().tools));
     return true;
   }
 

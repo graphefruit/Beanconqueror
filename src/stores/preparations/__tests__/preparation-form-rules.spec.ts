@@ -6,6 +6,7 @@ import { brewFieldSummary } from '../../brews/brew-field-summary-rules';
 import {
   archivedTools,
   archiveHint,
+  changedTools,
   draftFieldSummary,
   newPreparationDraft,
   ownFieldsOf,
@@ -854,22 +855,26 @@ describe('the fields of a method as its dialog shows them', () => {
   });
 });
 
-describe('unstoredTools', () => {
-  it('finds the tools added in the form, by uuid, whatever their names', () => {
-    const stored = [tool('Paper', 'a'), tool('Cloth', 'b', true)];
+describe('changedTools', () => {
+  it('finds the tools added, taken off or chosen again in the form, as stored', () => {
+    const stored = [
+      tool('Paper', 'a'),
+      tool('Cloth', 'b', true),
+      tool('Kettle', 'c'),
+    ];
     const tools = [
-      tool('Hario paper', 'a'),
-      tool('Melodrip', 'new-1'),
+      tool('Paper', 'a', true),
       tool('Cloth', 'b'),
-      tool('Kettle', 'new-2'),
+      tool('Kettle', 'c'),
+      tool('Melodrip', 'new-1'),
     ];
 
-    expect(unstoredTools(tools, stored)).toEqual([
+    expect(changedTools(tools, stored)).toEqual([
+      tool('Paper', 'a', true),
+      tool('Cloth', 'b'),
       tool('Melodrip', 'new-1'),
-      tool('Kettle', 'new-2'),
     ]);
-    expect(unstoredTools(stored, stored)).toEqual([]);
-    expect(unstoredTools(tools, [])).toEqual(tools);
+    expect(changedTools(stored, stored)).toEqual([]);
   });
 });
 
