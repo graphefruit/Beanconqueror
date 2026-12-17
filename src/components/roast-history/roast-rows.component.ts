@@ -33,7 +33,29 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
   selector: 'app-roast-rows',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonList, IonItem, IonLabel],
+  host: { '[class.in-card]': 'inCard()' },
   styles: `
+    /* In a group of a detail the rows sit on its card, at its text edge. */
+    :host(.in-card) ion-list.bq-rows {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+
+    :host(.in-card) ion-item {
+      --background: transparent;
+      --padding-start: 0;
+      --inner-padding-end: 0;
+    }
+
+    /* Lines only between rows, none under the last. */
+    :host(.in-card) ion-item:last-of-type {
+      --inner-border-width: 0;
+      --border-width: 0;
+    }
+
     .title {
       display: block;
       font-weight: 600;
@@ -42,7 +64,17 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
 
     .parts {
       display: block;
+      color: var(--bq-text-primary);
+    }
+
+    /* Under the green bean, and after the weights, the line is quieter. */
+    .title + .parts,
+    .quiet {
       color: var(--bq-text-secondary);
+    }
+
+    .day {
+      font-weight: 600;
     }
 
     /* A part wraps as a whole, never inside "250 g → 212 g". */
@@ -52,6 +84,10 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
 
     .title + .parts {
       margin-top: var(--bq-text-gap);
+    }
+
+    .all-label {
+      font-weight: 600;
     }
 
     .count {
@@ -79,7 +115,7 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
                 <span class="title">{{ row.title }}</span>
               }
               <!-- prettier-ignore -->
-              <span class="parts">@for (part of row.parts; track $index; let last = $last) {<span class="part">{{ part }}</span>@if (!last) {<span>&nbsp;· </span>}}</span>
+              <span class="parts">@for (part of row.parts; track $index; let first = $first, last = $last) {<span class="part" [class.day]="first && !row.title" [class.quiet]="$index >= row.quietFrom">{{ part }}</span>@if (!last) {<span>&nbsp;· </span>}}</span>
             </span>
           </ion-label>
         </ion-item>
@@ -88,7 +124,9 @@ import { RoastHistoryAt, roastRowText } from './roast-row-texts';
         <ion-item button detail="true" class="all" (click)="all.emit()">
           <ion-label>
             <span class="visually-hidden">{{ allSaid() }}</span>
-            <span aria-hidden="true">{{ t('ROAST_HISTORY_ALL') }}</span>
+            <span class="all-label" aria-hidden="true">{{
+              t('ROAST_HISTORY_ALL')
+            }}</span>
           </ion-label>
           <span slot="end" class="count" aria-hidden="true">{{
             totalShown()

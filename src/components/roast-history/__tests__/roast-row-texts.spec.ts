@@ -56,6 +56,8 @@ describe('roastRowText', () => {
       '15.2\u00a0%',
       'Kaffelogic Nano 7',
     ]);
+    // The machine is quieter than date, weights and loss.
+    expect(text.quietFrom).toBe(3);
     expect(text.said).toBe(
       'December 12, 250 grams of green coffee, 212 grams roasted, weight loss 15.2 percent, Kaffelogic Nano 7',
     );
@@ -72,6 +74,7 @@ describe('roastRowText', () => {
       '15.2\u00a0%',
       '3 portions',
     ]);
+    expect(text.quietFrom).toBe(3);
     expect(text.said).toBe(
       'Kenya Kiambu, December 12, 250 grams of green coffee, 212 grams roasted, weight loss 15.2 percent, frozen in 3 portions',
     );
@@ -85,6 +88,7 @@ describe('roastRowText', () => {
     );
 
     expect(text.parts).toEqual(['Dec 12', '?\u00a0g → 212\u00a0g']);
+    expect(text.quietFrom).toBe(2);
     expect(text.said).toBe(
       'December 12, green bean weight not recorded, 212 grams roasted',
     );

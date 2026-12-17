@@ -66,12 +66,34 @@ describe('RoastRowsComponent', () => {
     expect(element().querySelector('ion-item.all')).toBeNull();
   });
 
+  it('sets the date in bold and the portions and machine quieter at a green bean', () => {
+    show('green');
+
+    const second = element().querySelectorAll('ion-item.roast')[1];
+    const parts = (selector: string) =>
+      [...second.querySelectorAll(selector)].map((part) =>
+        plain(part.textContent),
+      );
+    expect(parts('.part.day')).toEqual(['Dec 8']);
+    expect(parts('.part.quiet')).toEqual(['2 portions', 'Gene Café CBR-101']);
+  });
+
+  it('keeps the rows of a group of a detail off a card of their own', () => {
+    show('green');
+    fixture.componentRef.setInput('inCard', true);
+    fixture.detectChanges();
+
+    expect(element().classList).toContain('in-card');
+  });
+
   it('puts the green bean above each row at a machine', () => {
     show('machine');
 
     expect(
       plain(element().querySelector('ion-item.roast .title')?.textContent),
     ).toBe('Kenya Kiambu');
+    // Under the green bean no date stands out.
+    expect(element().querySelector('.part.day')).toBeNull();
   });
 
   it('ends a shortened history with "All roasts" and its count', () => {

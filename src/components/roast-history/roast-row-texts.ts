@@ -20,6 +20,8 @@ export interface RoastRowText {
   readonly title: string;
   /** The parts of the line, which wrap as a whole. */
   readonly parts: readonly string[];
+  /** The first part that is quieter: the portions and the machine after the weights. */
+  readonly quietFrom: number;
   readonly said: string;
 }
 
@@ -55,13 +57,17 @@ export function roastRowText(
   const machine = at === 'green' ? words.machineName(row.machine) : '';
   // A green bean no longer stored leaves no title, never an empty one.
   const title = at === 'machine' ? words.greenBeanName(row.greenBean) : '';
-  const parts = [
+  const lead = [
     day.shown,
     roastAmountText(row, language),
     loss ? `${loss}\u00a0%` : '',
-    portions ? portionsKey('ROAST_ROW_PORTIONS') : '',
-    machine,
   ].filter((part) => part !== '');
+  const parts = [
+    ...lead,
+    ...[portions ? portionsKey('ROAST_ROW_PORTIONS') : '', machine].filter(
+      (part) => part !== '',
+    ),
+  ];
   const said = [
     title,
     day.spoken,
@@ -79,6 +85,7 @@ export function roastRowText(
     key: row.bean.config?.uuid ?? `${row.date}-${row.greenBean}`,
     title,
     parts,
+    quietFrom: lead.length,
     said: said.join(', '),
   };
 }
