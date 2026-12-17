@@ -514,12 +514,10 @@ export function brewCardLine(card: Locator): Promise<string> {
 
 /**
  * The rows of the brew cards in the dialog that lists the brews of one entry
- * ("Show brews"); the page behind the dialog is hidden. Each card has a heart.
+ * ("Show brews"); the page behind the dialog is hidden.
  */
 export function associatedBrewCards(page: Page): Locator {
-  return page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('button', { name: /^Favourite, / }) });
+  return page.getByRole('listitem').filter({ has: page.locator(BREW_CARD) });
 }
 
 /**
