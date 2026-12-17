@@ -14,6 +14,7 @@ import {
   greenBeanNames,
   greenBeanSegment,
   menuEntries,
+  roastHeadPieces,
   roastMask,
   startWithGreenBeans,
   storedGreenBean,
@@ -179,7 +180,11 @@ test('"Roast" records a roast in the roast mask and adds the roasted bean', asyn
     page.getByRole('dialog', { name: 'Roast', exact: true }),
   ).toBeVisible();
   const mask = roastMask(page);
-  await expect(mask).toContainText(`${GREEN_BEANS.brazil} · green coffee`);
+  await expect(roastHeadPieces(page)).toHaveText([
+    GREEN_BEANS.brazil,
+    'green coffee',
+    /^[\d,.]+\s?g\sleft$/,
+  ]);
   await mask.getByRole('textbox', { name: /^Green bean weight/ }).fill('120');
   // The app sets the colon of a time while it is typed.
   const length = mask.getByRole('textbox', { name: 'Roast length' });

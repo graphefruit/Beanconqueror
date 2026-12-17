@@ -427,6 +427,15 @@ export function roastMask(page: Page): Locator {
   });
 }
 
+/**
+ * The pieces of the head of the roast mask ("Brazil Cerrado", "green coffee", "3,500 g left"),
+ * each as it is read: the dots between them are hidden from screen readers.
+ */
+export function roastHeadPieces(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return roastMask(page).locator('.head-line app-pieces .piece');
+}
+
 export async function greenBeanAction(
   page: Page,
   name: string,
