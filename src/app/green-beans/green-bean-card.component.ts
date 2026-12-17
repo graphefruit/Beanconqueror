@@ -87,6 +87,7 @@ type GreenBeanEntry = DeepReadonly<IGreenBean>;
       objectCard
       valuesRead
       fitSubline
+      fitAtLargeText
       [titleLines]="1"
       [tileAtLargeText]="false"
       [title]="greenBean().name"

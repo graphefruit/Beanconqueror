@@ -72,6 +72,8 @@ export interface SublineGroup {
     '[class.bare]': '!tileAtLargeText()',
     '[class.large-text]': 'largeText()',
     '[class.fit-sub]': 'fitSubline()',
+    '[class.no-sub]': 'subtitle().length === 0',
+    '[class.fit-large]': 'fitSubline() && fitAtLargeText()',
   },
   template: `
     <!-- The button is named by its title and by \`said\`, the values in
@@ -196,6 +198,10 @@ export class ListRowComponent {
    * out. At large text it takes as many lines as it needs.
    */
   public readonly fitSubline = input(false, { transform: booleanAttribute });
+  /** The line below the title keeps its two lines at large text too, parts yielding. */
+  public readonly fitAtLargeText = input(false, {
+    transform: booleanAttribute,
+  });
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();

@@ -461,6 +461,21 @@
   background: var(--bq-card-line);
 }
 
+// Without a line below the title the arrow stands at the end of the marks
+// in their line, so no empty line is left below the title.
+@container (min-width: 12.5em) {
+  :host(.object.no-sub:not(.large-text)) .marks {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--bq-space-1);
+
+    .chevron {
+      align-self: center;
+      margin-block-start: 0;
+    }
+  }
+}
+
 // Large text, as above: the marks and the arrow move below the text, the
 // arrow to the end.
 @mixin large-marks($card) {
@@ -544,4 +559,27 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+// A line that keeps its two lines at large text as well (a green bean): its
+// parts in a row with their dots, the parts that yield left out first.
+:host(.fit-sub.fit-large) {
+  .sub {
+    max-height: calc(2 * var(--bq-type-caption) * var(--bq-leading-caption));
+    overflow: hidden;
+  }
+
+  .parts {
+    margin-inline-start: -1em;
+  }
+
+  .part {
+    display: inline-block;
+    overflow: hidden;
+    white-space: nowrap;
+
+    &::before {
+      content: '·';
+    }
+  }
 }
