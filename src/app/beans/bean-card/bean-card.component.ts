@@ -206,6 +206,8 @@ export class BeanCardComponent {
   public readonly withActions = input(true);
   /** Example values in a preview, not a stored bean: the edge is dashed. */
   public readonly sample = input(false);
+  /** The list names the state in a head above the card: no "Archived" beside the name. */
+  public readonly stateInHead = input(false);
   public readonly toggled = output<void>();
   /** A button of an opened card: its role. */
   public readonly action = output<string>();
@@ -345,9 +347,13 @@ export class BeanCardComponent {
     })),
   );
 
-  /** "Archive" beside the name of an archived bean, found by the search. */
-  protected readonly side = computed(() =>
+  private readonly archived = computed(() =>
     this.bean().finished ? this.t('ARCHIVED') : '',
+  );
+
+  /** "Archived" beside the name of an archived bean, found by the search. */
+  protected readonly side = computed(() =>
+    this.stateInHead() ? '' : this.archived(),
   );
 
   /** "26 Tage alt", or "ohne Röstdatum". */
@@ -456,7 +462,8 @@ export class BeanCardComponent {
       ...this.lineParts().map((part) => part.text),
       this.bean().favourite ? this.t('CARD_IS_FAVOURITE') : undefined,
       this.rest()?.spoken,
-      this.side(),
+      // Also under its head: a card reached on its own still says it.
+      this.archived(),
     ]);
     return name ? `, ${name}` : '';
   });

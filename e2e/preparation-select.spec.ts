@@ -119,13 +119,17 @@ test('the brew filter chooses several methods and leaves them sorted by language
   await openBrewProperty(page, 'Preparation');
   const methods = brewPropertySheet(page, 'Preparation');
 
-  // The filter of the current brews leaves the archived methods out as well.
-  // By language: the filter has sorted the methods in memory.
+  // By language: the filter has sorted the methods in memory; the archived
+  // ones last, under their own head.
   await expect(methods.getByRole('checkbox')).toHaveText([
     PREPARATIONS.jebena,
     PREPARATIONS.espresso,
     PREPARATIONS.v60,
+    PREPARATIONS.archived,
   ]);
+  await expect(
+    methods.getByRole('heading', { name: 'Archived' }),
+  ).toBeVisible();
   await methods
     .getByRole('checkbox', { name: new RegExp(`^${PREPARATIONS.v60}`) })
     .click();

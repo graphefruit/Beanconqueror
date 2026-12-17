@@ -244,9 +244,9 @@ test('the sheet filters by a state and a property, stores the filter, and the ×
 }) => {
   await startWithBrews(page);
   await brewFilterButton(page).click();
-  await page.getByRole('checkbox', { name: 'Favourites, 1' }).click();
+  await page.getByRole('checkbox', { name: 'Only favourites, 1' }).click();
   await expect(applyButton(page)).toHaveAccessibleName('Show 1 brew');
-  await page.getByRole('checkbox', { name: 'Favourites, 1' }).click();
+  await page.getByRole('checkbox', { name: 'Only favourites, 1' }).click();
 
   await brewPropertyRow(page, 'Grinder').click();
   await brewPropertySheet(page, 'Grinder')
@@ -278,17 +278,17 @@ test('the sheet filters by a state and a property, stores the filter, and the ×
     .toEqual(brewFilter());
 });
 
-test('the sheet of a property offers the current grinders by name', async ({
+test('the sheet of a property offers the grinders by name, the archived under their head', async ({
   page,
 }) => {
   await startWithBrews(page);
   await openBrewProperty(page, 'Grinder');
   await expect(
     brewPropertySheet(page, 'Grinder').getByRole('checkbox'),
-  ).toHaveText([BREW_MILLS.electric, BREW_MILLS.hand]);
+  ).toHaveText([BREW_MILLS.electric, BREW_MILLS.hand, BREW_MILLS.archived]);
 });
 
-test('the search finds notes, preparation methods, roasters and origins, archived hits apart', async ({
+test('the search finds notes, preparation methods, roasters and origins, archived hits under their head', async ({
   page,
 }) => {
   await startWithBrews(page);
@@ -311,6 +311,52 @@ test('the search finds notes, preparation methods, roasters and origins, archive
   }
   await brewSearch(page).fill('nord');
   await expect(
-    page.getByRole('heading', { name: 'In the archive, 1 brew' }),
+    page.getByRole('heading', { name: 'Archived, 1 brew' }),
   ).toBeVisible();
+});
+
+test('the bean filter is a page of the sheet that lists every bean with its facts, the archived ones under their head', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await openBrewProperty(page, 'Bean Type');
+  const chooser = brewPropertySheet(page, 'Bean Type');
+  // A page of the sheet, which leads back to it.
+  const back = chooser.getByRole('button', {
+    name: 'Back to Sort and filter',
+  });
+  await expect(back).toBeFocused();
+  await expect(
+    chooser.getByRole('heading', { name: /^Archived, \d+ beans?$/ }),
+  ).toBeVisible();
+  // A box named in the order of its row: name, roaster, roast date, consumed, roast type.
+  const alpha = chooser.getByRole('checkbox', {
+    name: new RegExp(
+      `^${BEANS.alpha} ?, Rösterei Nord, Roast date: .+, Consumed: `,
+    ),
+  });
+  await expect(alpha).toHaveAttribute('aria-checked', 'false');
+  const clear = chooser.getByRole('button', { name: 'Clear selection' });
+  await expect(clear).toBeDisabled();
+  await alpha.click();
+  await expect(alpha).toHaveAttribute('aria-checked', 'true');
+  await expect(clear).toBeEnabled();
+  // The foot counts what the page ticks.
+  await expect(
+    chooser.getByRole('button', { name: /^Show 2 brews$/ }),
+  ).toBeVisible();
+
+  await chooser
+    .getByRole('textbox')
+    .or(chooser.getByRole('searchbox'))
+    .fill('iota');
+  const archived = chooser.getByRole('checkbox', {
+    name: new RegExp(`^${BEANS.archived}`),
+  });
+  await archived.click();
+  await back.click();
+  await expect(brewPropertyRow(page, 'Bean Type')).toHaveAccessibleName(
+    `Bean Type, ${BEANS.alpha}, ${BEANS.archived}`,
+  );
+  await expect(brewPropertyRow(page, 'Bean Type')).toBeFocused();
 });

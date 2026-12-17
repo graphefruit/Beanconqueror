@@ -67,6 +67,7 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { Announcer } from '../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
@@ -86,6 +87,8 @@ import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
 import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
 import {
+  BEAN_STATE_NAMES,
+  BEAN_STATES,
   beanFilterCount,
   BeanFilterKind,
   beanFilterValues,
@@ -94,6 +97,7 @@ import {
   BeanRow,
   beansByName,
   BeanSegment,
+  favouriteCount,
   offeredStates,
   roasterCounts,
   segmentOf,
@@ -111,6 +115,7 @@ import { BeanStore, readOnlyLegacyBean } from '../../stores/beans/bean.store';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { ratingRangeText } from '../../stores/core/filter-value';
+import { stateHeadWords } from '../../stores/core/list-states';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
@@ -151,13 +156,6 @@ const ROASTING_TYPES = [
   'ESPRESSO',
   'OMNI',
 ] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
-
-/** The name of each state, in the sheet, on its chip and over its cards. */
-const STATE_NAMES: Readonly<Record<BeanSegment, string>> = {
-  open: 'PAGE_BEANS_LIST_OBTAINABLE',
-  frozen: 'FROZEN_BEANS',
-  archive: 'ARCHIVED',
-};
 
 /** The values of the sheet: states, and the picks prefixed by their group. */
 const TYPE = 'type:';
@@ -307,6 +305,10 @@ export class BeansPage {
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
   );
+  /** The cards go by state, each under a head that names it. */
+  public readonly grouped = computed(
+    () => this.rows().rows[0]?.head !== undefined,
+  );
   public readonly searchable = computed(() => this.entries().length > 0);
   public readonly filters = computed(() =>
     beanFilterCount(this.filter(), this.none(), this.states()),
@@ -343,7 +345,7 @@ export class BeansPage {
         case 'favourite':
           return this.t('LIST_CHIP_FAVOURITES');
         case 'state':
-          return this.t(STATE_NAMES[value as BeanSegment]);
+          return this.t(BEAN_STATE_NAMES[value as BeanSegment]);
         case 'type':
           return this.t(`BEAN_ROASTING_TYPE_${value}`);
         case 'roaster':
@@ -371,27 +373,15 @@ export class BeansPage {
   });
   /** The head over the cards of each state: "Frozen · 3", said "Frozen, 3 beans". */
   public readonly stateHeads = computed(() => {
-    // Said with the count the head shows: its cards, a frozen bag as one.
-    const counts = new Map<BeanSegment, number>();
-    for (const row of this.rows().rows) {
-      if (row.head) {
-        counts.set(row.head.state, row.head.count);
-      }
-    }
-    const head = (state: BeanSegment) => {
-      const label = this.t(STATE_NAMES[state]);
-      const count = countKey(
-        'BEAN_LIST_COUNT',
-        counts.get(state) ?? 0,
-        this.language(),
-      );
-      return { label, say: `${label}, ${this.t(count.key, count.params)}` };
-    };
-    return {
-      open: head('open'),
-      frozen: head('frozen'),
-      archive: head('archive'),
-    };
+    return stateHeadWords(
+      this.rows().rows,
+      BEAN_STATES,
+      (state) => this.t(BEAN_STATE_NAMES[state]),
+      (count) => {
+        const text = countKey('BEAN_LIST_COUNT', count, this.language());
+        return this.t(text.key, text.params);
+      },
+    );
   });
   /** "Sort and filter, sorted by bean name, ascending, 2 filters set". */
   public readonly filterSay = computed(() => {
@@ -540,7 +530,7 @@ export class BeansPage {
     }
     this.chosenStates.set(START_STATES);
     this.query.set('');
-    this.focusAfterRender('app-list-head .filter');
+    this.focusOn('app-list-head .filter');
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -568,7 +558,7 @@ export class BeansPage {
     this.chosenStates.set(next.states);
     this.open.set(null);
     if (this.chips().length === 0) {
-      this.focusAfterRender('app-list-head .filter');
+      this.focusOn('app-list-head .filter');
     }
   }
 
@@ -748,7 +738,6 @@ export class BeansPage {
 
   private filterModel(): FilterSheetModel {
     const all = this.listOf(this.none(), this.sort(), START_STATES).counts;
-    const favourites = this.entries().filter((bean) => bean.favourite).length;
     const offered = this.offeredStates();
     return {
       sorts: this.sortChoices().map((choice) => ({
@@ -759,8 +748,11 @@ export class BeansPage {
       only: [
         {
           value: 'favourite',
-          label: this.t('BEAN_LIST_ONLY_FAVOURITES'),
-          count: favourites,
+          label: this.t('LIST_ONLY_FAVOURITES'),
+          count: favouriteCount(this.entries(), {
+            query: this.query(),
+            states: this.states(),
+          }),
         },
       ],
       // With the stock alone there is nothing to choose.
@@ -769,7 +761,7 @@ export class BeansPage {
             show: {
               options: offered.map((state) => ({
                 value: state,
-                label: this.t(STATE_NAMES[state]),
+                label: this.t(BEAN_STATE_NAMES[state]),
                 count: all[state],
               })),
               start: START_STATES,
@@ -783,7 +775,8 @@ export class BeansPage {
 
   /**
    * What the sheet counts for the state chosen: the beans it would show,
-   * those of each roaster, and the archived matches when none shows.
+   * the favourites and those of each roaster among them, and the archived
+   * matches when none shows.
    */
   private filterCounts(): Pick<FilterSheetModel, 'result' | 'counts' | 'note'> {
     // The result and the note below it ask for the same state in turn.
@@ -807,13 +800,14 @@ export class BeansPage {
       },
       counts: (chosen) => {
         const { states } = this.fromFilterState(chosen);
-        const counts = roasterCounts(this.entries(), {
-          query: this.query(),
-          states,
-        });
-        return new Map(
-          [...counts].map(([roaster, count]) => [ROASTER + roaster, count]),
-        );
+        const view = { query: this.query(), states };
+        const counts = roasterCounts(this.entries(), view);
+        return new Map([
+          ...[...counts].map(
+            ([roaster, count]) => [ROASTER + roaster, count] as const,
+          ),
+          ['favourite', favouriteCount(this.entries(), view)],
+        ]);
       },
       // Nothing to show, but the archive holds matches: said so, as the list
       // does once the sheet is closed.
@@ -878,11 +872,9 @@ export class BeansPage {
     );
   }
 
-  private focusAfterRender(selector: string): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
+  private focusOn(selector: string): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
     );
   }
 

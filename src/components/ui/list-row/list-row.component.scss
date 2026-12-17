@@ -436,6 +436,31 @@
   }
 }
 
+// The box of a card to tick, at the place of the arrow; ticked, filled in
+// ink with its mark.
+.tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--chevron-size);
+  height: var(--chevron-size);
+  border: 2px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-control);
+
+  &.on {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+    color: var(--bq-surface-card);
+  }
+
+  // The global icon colour is a faint tone; the mark takes the box's.
+  ion-icon {
+    color: inherit;
+    font-size: calc(var(--chevron-size) - var(--bq-space-1));
+  }
+}
+
 .marks-line {
   display: flex;
   align-items: center;
@@ -544,4 +569,36 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+// A card to tick: its box at the end of the name line, over the card, so the
+// lines and values below take the full width and a card without a second
+// line keeps no room for one. The whole card still takes the tap.
+:host(.object.ticks) {
+  .head {
+    min-height: 0;
+  }
+
+  .line {
+    padding-inline-end: calc(var(--chevron-size) + var(--bq-space-2));
+  }
+
+  .marks {
+    position: absolute;
+    inset-block-start: calc(
+      var(--bq-card-pad) +
+        (var(--title-size) * var(--bq-leading-caption) - var(--chevron-size)) /
+        2
+    );
+    inset-inline-end: var(--bq-space-4);
+    margin: 0;
+  }
+
+  .marks-line {
+    display: none;
+  }
+
+  .marks .chevron {
+    margin: 0;
+  }
 }

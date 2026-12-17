@@ -446,3 +446,57 @@ export function bagFrozenDate(
   const [day] = days;
   return days.size === 1 && day ? day : undefined;
 }
+
+/** What a row of the bean chooser of a filter shows below the name of a bean. */
+export interface BeanPickRow {
+  /** The roaster, or "Self-roasted". */
+  readonly roaster?: Part;
+  /** Frozen with its id and the day since, or thawed with its id. */
+  readonly frozen?: {
+    readonly key: string;
+    readonly id?: string;
+    readonly since?: string;
+  };
+  /** The stored roast date. */
+  readonly roasted?: string;
+  /** The grams the brews consumed of a bag of `weight`. */
+  readonly used?: { readonly grams: number; readonly weight: number };
+  /** The key of the roast type. */
+  readonly type?: string;
+}
+
+/**
+ * The row of `bean` in the bean chooser of a filter, as the bean selection
+ * of before named it: roaster, freezing, roast date, what of the bag its
+ * brews consumed (`usedGrams`) and roast type; what is not recorded is left
+ * out. A frozen bean keeps its roaster here.
+ */
+export function beanPickRow(bean: CardBean, usedGrams: number): BeanPickRow {
+  const roaster = roasterPart(bean);
+  const type = known(bean.bean_roasting_type, 'BEAN_ROASTING_TYPE_');
+  const weight = bean.weight;
+  const thawed = !!bean.frozenDate && !!bean.unfrozenDate;
+  const id = bean.frozenId ? { id: bean.frozenId } : {};
+  return {
+    ...(roaster ? { roaster } : {}),
+    ...(isFrozen(bean)
+      ? {
+          frozen: {
+            key: 'FROZEN_BEANS',
+            ...id,
+            ...(bean.frozenDate ? { since: bean.frozenDate } : {}),
+          },
+        }
+      : thawed
+        ? { frozen: { key: THAWED_KEY, ...id } }
+        : {}),
+    ...(bean.roastingDate ? { roasted: bean.roastingDate } : {}),
+    ...(weight > 0 && Number.isFinite(weight)
+      ? {
+          // To a tenth of a gram, as the rest of the bag is shown.
+          used: { grams: Math.round(Math.max(0, usedGrams) * 10) / 10, weight },
+        }
+      : {}),
+    ...(type && 'key' in type ? { type: type.key } : {}),
+  };
+}

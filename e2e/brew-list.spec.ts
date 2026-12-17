@@ -75,7 +75,7 @@ function archiveRow(page: Page): Locator {
   return page.getByRole('button', { name: /^Archive, \d+ brews?$/ });
 }
 
-test('the current brews come newest first, the archive is the last row and a filter', async ({
+test('the current brews come newest first, the archive row adds the archived ones under their head', async ({
   page,
 }) => {
   await startWithBrews(page);
@@ -83,9 +83,16 @@ test('the current brews come newest first, the archive is the last row and a fil
   await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
 
   await archiveRow(page).click();
-  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
-  await expect(filterChip(page, 'Archive')).toBeVisible();
-  await expect(listStatus(page, '3 of 8 brews')).toBeVisible();
+  await expect.poll(() => shownBrews(page)).toEqual([...CURRENT, ...ARCHIVED]);
+  await expect(
+    page.getByRole('heading', { name: `Open, ${CURRENT.length} brews` }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Archived, 3 brews' }),
+  ).toBeVisible();
+  await expect(filterChip(page, 'Open')).toBeVisible();
+  await expect(filterChip(page, 'Archived')).toBeVisible();
+  await expect(listStatus(page, '8 of 8 brews')).toBeVisible();
   // An archived brew keeps its menu, without the fast repeat.
   await openBrewMenu(page, 'archivedBean');
   await expect(
@@ -99,7 +106,7 @@ test('the current brews come newest first, the archive is the last row and a fil
 
   // The × of the chip leaves the archive; with no chip left the focus goes
   // to "Sort and filter".
-  await filterChip(page, 'Archive').click();
+  await filterChip(page, 'Archived').click();
   await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
   await expect(
     page.getByRole('button', { name: /^Sort and filter, / }),
@@ -150,9 +157,9 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
   await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
   // The brew of the imported grinder is in neither list, but counts in the total.
   await archiveRow(page).click();
-  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
-  await expect(filterChip(page, 'Archive')).toBeVisible();
-  await expect(listStatus(page, '3 of 9 brews')).toBeVisible();
+  await expect.poll(() => shownBrews(page)).toEqual([...CURRENT, ...ARCHIVED]);
+  await expect(filterChip(page, 'Archived')).toBeVisible();
+  await expect(listStatus(page, '8 of 9 brews')).toBeVisible();
 });
 
 test('brews and beans in the forms older versions stored them', async ({

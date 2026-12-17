@@ -55,6 +55,7 @@
         [bean]="row.bean"
         [portions]="row.portions"
         [level]="cardLevel.level()"
+        [stateInHead]="grouped()"
         [expanded]="open() === row.key"
         [menuOpen]="menuFor() === row.bean.config.uuid"
         (toggled)="toggle(row)"

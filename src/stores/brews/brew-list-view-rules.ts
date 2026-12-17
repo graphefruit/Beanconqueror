@@ -3,25 +3,35 @@ import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { FilterValue, filterValue } from '../core/filter-value';
+import {
+  isStartStates,
+  shownStates,
+  StateHead,
+  underStateHeads,
+  withoutState,
+} from '../core/list-states';
 import { DeepReadonly } from '../core/read-only';
 import { ListRow } from '../preparations/preparation-list-rules';
 import { BrewListRow, BrewSegment } from './brew-list-rules';
 import { SearchFacet } from './brew-search-rules';
 
 /**
- * The brew list of V5 (T1–T3) as pure functions: one list of the current
- * brews with the archive as a filter, its archived hits of a search apart,
- * and the one sheet "Sort and filter" over the stored filter and sort.
+ * The brew list as pure functions: the open and the archived brews shown
+ * together as ticked, each under a head while both show, and the one sheet
+ * "Sort and filter" over the stored filter and sort.
  */
 
-export type BrewShow = 'active' | 'archive';
+/** The states of a brew in the order of their groups in the list. */
+export const BREW_SHOW: readonly BrewSegment[] = ['open', 'archive'];
+
+/** What the list shows while nothing else is chosen: the open brews. */
+export const BREW_START: readonly BrewSegment[] = ['open'];
 
 /** What the list shows of the brews found by the filter and the search. */
 export interface BrewListView {
-  readonly items: readonly BrewListRow[];
-  /** Archived hits of a search, under the heading "In the archive". */
-  readonly archiveHits: readonly BrewListRow[];
-  /** Archived brews that match the filter and the search. */
+  /** The brews shown of each state; none of a state not shown. */
+  readonly items: Readonly<Record<BrewSegment, readonly BrewListRow[]>>;
+  /** Archived brews that match the filter and the search but do not show. */
   readonly archived: number;
   /** For the status "4 of 312 brews". */
   readonly shown: number;
@@ -34,11 +44,11 @@ export interface BrewFilterState {
   readonly reversed: boolean;
   /** The states ticked under "Filter": favourite, best brew, graph. */
   readonly only: readonly string[];
+  /** The states ticked under "Show": open, archived. */
+  readonly show?: readonly string[];
   readonly picked: readonly string[];
   /** The values chosen of each property, by its key (`BREW_FACETS`). */
   readonly facets?: Readonly<Record<string, readonly string[]>>;
-  /** The part shown: the current brews ("open") or the archive. */
-  readonly segment?: string;
   /** The rating range; 0 below takes the unrated brews along. */
   readonly range?: { readonly lower: number; readonly upper: number };
 }
@@ -57,7 +67,7 @@ export type BrewFacet = (typeof BREW_FACETS)[number];
 
 /**
  * The states under "Filter", in their order, with the field they set; they
- * narrow the current brews and the archive alike.
+ * narrow the open and the archived brews alike.
  */
 export const BREW_STATES = ['favourite', 'best_brew', 'chart_data'] as const;
 
@@ -78,70 +88,72 @@ export function defaultBrewFilter(maxRating: number): IBrewPageFilter {
 }
 
 /**
- * The list for the brews `found` of each segment (filtered, sorted and
- * searched) and `counts` of all brews. Where the settings hide the archive
- * (`archive` false) it neither shows nor counts.
+ * The states the list shows: those ticked, both with a search; the archive
+ * only where the settings show it (`archive`).
+ */
+export function brewStatesShown(
+  query: string,
+  states: readonly BrewSegment[],
+  archive: boolean,
+): BrewSegment[] {
+  const showing = query.trim() !== '' ? BREW_SHOW : states;
+  return BREW_SHOW.filter(
+    (state) => showing.includes(state) && (state !== 'archive' || archive),
+  );
+}
+
+/**
+ * The list for the brews `found` of each state (filtered, sorted and
+ * searched) and `counts` of all brews: the states ticked show, a search
+ * finds in both. Where the settings hide the archive (`archive` false) it
+ * neither shows nor counts.
  */
 export function brewListView(
   found: Readonly<Record<BrewSegment, readonly BrewListRow[]>>,
   counts: Readonly<Record<BrewSegment, number>>,
   query: string,
-  show: BrewShow,
+  states: readonly BrewSegment[],
   archive: boolean,
 ): BrewListView {
-  const items = show === 'archive' && archive ? found.archive : found.open;
-  const archiveHits =
-    archive && show === 'active' && query.trim() !== '' ? found.archive : [];
+  const showing = brewStatesShown(query, states, archive);
+  const shows = (state: BrewSegment) => showing.includes(state);
+  const items = {
+    open: shows('open') ? found.open : [],
+    archive: shows('archive') ? found.archive : [],
+  };
   return {
     items,
-    archiveHits,
-    archived: archive ? found.archive.length : 0,
-    shown: items.length + archiveHits.length,
+    archived: archive && !shows('archive') ? found.archive.length : 0,
+    shown: items.open.length + items.archive.length,
     total: counts.open + (archive ? counts.archive : 0),
   };
 }
 
 /**
- * The rows of the list: the cards, then the archived hits of a search under
- * their head, else at the end the row "Archive · 12 brews", which counts with
- * the same filters and is left out without an archived match (V5 T3). Where
- * the filters (`filtered`) leave no current brew, the empty list says what
- * the archive holds instead of the row. Sorted by date (`byDate`), the
- * current brews come under heads of their days.
+ * The rows of the list: the cards of each state, under the head of their
+ * state while both show; with the archive not shown the row "Archive · 12
+ * brews" at the end, which counts with the same filters and is left out
+ * without an archived match. Where the filters (`filtered`) leave no open
+ * brew, the empty list says what the archive holds instead of the row.
+ * Sorted by date (`byDate`), the brews of each state come under heads of
+ * their days.
  */
 export function brewListRows(
   view: BrewListView,
-  query: string,
-  show: BrewShow,
-  archive: boolean,
   filtered: boolean,
   byDate = false,
 ): BrewRow[] {
-  const card = (item: BrewListRow): BrewRow => ({
-    kind: 'card',
-    key: item.key,
-    item,
-  });
-  const rows: BrewRow[] = byDate
-    ? withDayHeads(view.items)
-    : view.items.map(card);
-  // Added in place: a list of 30,000 brews is not copied again.
-  if (view.archiveHits.length > 0) {
-    rows.push(
-      {
-        kind: 'archiveHead',
-        key: 'archive-head',
-        count: view.archiveHits.length,
-      },
-      ...view.archiveHits.map(card),
-    );
-  } else if (
-    archive &&
-    show === 'active' &&
-    query.trim() === '' &&
-    view.archived > 0 &&
-    (rows.length > 0 || !filtered)
-  ) {
+  const cards = (items: readonly BrewListRow[]): BrewCardRow[] =>
+    byDate
+      ? withDayHeads(items)
+      : items.map((item) => ({ kind: 'card', key: item.key, item }));
+  const { open, archive } = view.items;
+  const rows: BrewRow[] = underStateHeads(
+    { open: cards(open), archive: cards(archive) },
+    BREW_SHOW,
+  );
+  if (view.archived > 0 && (rows.length > 0 || !filtered)) {
+    // Added in place: a list of 30,000 brews is not copied again.
     rows.push({ kind: 'archiveRow', key: 'archive-row', count: view.archived });
   }
   return rows;
@@ -158,13 +170,13 @@ export function ratingNarrows(
 export type BrewFilterKind = 'state' | BrewFacet | 'rating';
 
 /**
- * The values that narrow the list, one chip each: the states ticked, the
- * archive among them, each value of each property, the rating range. Tools
- * narrow only with a method.
+ * The values that narrow the list, one chip each: the states ticked under
+ * "Filter", each state shown unless only the open brews show, each value of
+ * each property, the rating range. Tools narrow only with a method.
  */
 export function brewFilterValues(
   filter: DeepReadonly<IBrewPageFilter>,
-  show: BrewShow,
+  states: readonly BrewSegment[],
   maxRating: number,
 ): FilterValue<BrewFilterKind>[] {
   const ticked: Record<(typeof BREW_STATES)[number], boolean> = {
@@ -177,9 +189,9 @@ export function brewFilterValues(
     ...BREW_STATES.filter((state) => ticked[state]).map((state) =>
       filterValue<BrewFilterKind>('state', state),
     ),
-    ...(show === 'archive'
-      ? [filterValue<BrewFilterKind>('state', 'archive')]
-      : []),
+    ...(isStartStates(states, BREW_START) ? [] : states).map((state) =>
+      filterValue<BrewFilterKind>('state', state),
+    ),
     ...BREW_FACETS.filter(
       (facet) => facet !== 'method_of_preparation_tools' || withMethod,
     ).flatMap((facet) =>
@@ -196,28 +208,31 @@ export function brewFilterValues(
 /** The filters set, as many as there are chips. */
 export function brewFilterCount(
   filter: DeepReadonly<IBrewPageFilter>,
-  show: BrewShow,
+  states: readonly BrewSegment[],
   maxRating: number,
 ): number {
-  return brewFilterValues(filter, show, maxRating).length;
+  return brewFilterValues(filter, states, maxRating).length;
 }
 
 /**
- * Filter and archive state without the value of the chip `key`. Without a
- * method left the tools go too, as they narrow only with one.
+ * Filter and states without the value of the chip `key`; the last state
+ * goes back to the open brews. Without a method left the tools go too, as
+ * they narrow only with one.
  */
 export function withoutBrewFilterValue(
   filter: DeepReadonly<IBrewPageFilter>,
-  show: BrewShow,
+  states: readonly BrewSegment[],
   maxRating: number,
   key: string,
-): { filter: IBrewPageFilter; show: BrewShow } {
-  const chip = brewFilterValues(filter, show, maxRating).find(
+): { filter: IBrewPageFilter; states: BrewSegment[] } {
+  const chip = brewFilterValues(filter, states, maxRating).find(
     (one) => one.key === key,
   );
   const next = structuredClone(filter) as IBrewPageFilter;
-  if (chip?.kind === 'state' && chip.value !== 'archive') {
-    next[chip.value as 'favourite' | 'best_brew' | 'chart_data'] = false;
+  const shownState =
+    chip?.kind === 'state' && BREW_SHOW.some((one) => one === chip.value);
+  if (chip?.kind === 'state' && !shownState) {
+    next[chip.value as (typeof BREW_STATES)[number]] = false;
   } else if (chip?.kind === 'rating') {
     next.rating = defaultBrewFilter(maxRating).rating;
   } else if (chip && chip.kind !== 'state') {
@@ -228,7 +243,9 @@ export function withoutBrewFilterValue(
   }
   return {
     filter: next,
-    show: chip?.key === 'state:archive' ? 'active' : show,
+    states: shownState
+      ? withoutState(states, chip.value, BREW_START)
+      : [...states],
   };
 }
 
@@ -255,11 +272,11 @@ function forward(after: string): BREW_SORT_ORDER {
     : BREW_SORT_ORDER.ASCENDING;
 }
 
-/** The stored filter, sort and archive state as the sheet shows them. */
+/** The stored filter and sort and the states shown as the sheet shows them. */
 export function toBrewFilterState(
   filter: DeepReadonly<IBrewPageFilter>,
   sort: DeepReadonly<IBrewPageSort>,
-  show: BrewShow,
+  states: readonly BrewSegment[],
   maxRating: number,
 ): BrewFilterState {
   const after =
@@ -271,7 +288,9 @@ export function toBrewFilterState(
     best_brew: filter.best_brew,
     chart_data: filter.chart_data,
   };
-  const { rating } = filter;
+  // A scale lowered since the filter was stored would leave the range beyond it.
+  const upper = Math.min(filter.rating?.upper ?? maxRating, maxRating);
+  const lower = Math.min(Math.max(filter.rating?.lower ?? 0, 0), upper);
   return {
     sort: after,
     reversed:
@@ -282,24 +301,23 @@ export function toBrewFilterState(
     facets: Object.fromEntries(
       BREW_FACETS.map((facet) => [facet, [...(filter[facet] ?? [])]]),
     ),
-    segment: show === 'archive' ? 'archive' : 'open',
-    range: {
-      lower: Math.max(rating?.lower ?? 0, 0),
-      upper: rating?.upper ?? maxRating,
-    },
+    show: [...states],
+    range: { lower, upper },
   };
 }
 
 /**
- * What the sheet chose, as filter, sort and archive state to store. Tools
- * narrow only with a method (`matchesFilter`): tools chosen without one bring
- * their methods (`methodOf`), so the choice is never dropped in silence.
+ * What the sheet chose, as filter and sort to store and the states to show
+ * of those `offered`. Tools narrow only with a method (`matchesFilter`):
+ * tools chosen without one bring their methods (`methodOf`), so the choice
+ * is never dropped in silence.
  */
 export function fromBrewFilterState(
   state: BrewFilterState,
   maxRating: number,
   methodOf: (tool: string) => string | undefined = () => undefined,
-): { filter: IBrewPageFilter; sort: IBrewPageSort; show: BrewShow } {
+  offered: readonly BrewSegment[] = BREW_SHOW,
+): { filter: IBrewPageFilter; sort: IBrewPageSort; states: BrewSegment[] } {
   const filter = defaultBrewFilter(maxRating);
   for (const facet of BREW_FACETS) {
     filter[facet] = [...(state.facets?.[facet] ?? [])];
@@ -336,7 +354,12 @@ export function fromBrewFilterState(
           : BREW_SORT_ORDER.ASCENDING
         : order,
     },
-    show: state.segment === 'archive' ? 'archive' : 'active',
+    states: shownStates(
+      (state.show ?? []) as BrewSegment[],
+      offered,
+      BREW_SHOW,
+      BREW_START,
+    ),
   };
 }
 
@@ -359,10 +382,12 @@ export interface BrewDayHeads {
 export type BrewCardRow = Extract<ListRow<BrewListRow>, { kind: 'card' }> & {
   readonly timeOnly?: boolean;
   readonly heads?: BrewDayHeads;
+  /** The first card of a state, while both show: the head of its state. */
+  readonly head?: StateHead<BrewSegment>;
 };
 
 export type BrewRow =
-  BrewCardRow | Exclude<ListRow<BrewListRow>, { kind: 'card' }>;
+  BrewCardRow | Extract<ListRow<BrewListRow>, { kind: 'archiveRow' }>;
 
 /**
  * The cards of `items` for a list sorted by date: each shows only its

@@ -38,6 +38,7 @@ import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { toPlainData } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BeanPickRowsComponent } from '../../beans/bean-pick-rows/bean-pick-rows.component';
 import { BrewCardRowComponent } from '../brew-card-row/brew-card-row.component';
 import { BrewCardComponent } from '../brew-card/brew-card.component';
 import { BrewMenu } from '../brew-menu';
@@ -108,11 +109,12 @@ describe('BrewPage', () => {
   let menu: jasmine.SpyObj<BrewMenu>;
   let waters: FakeStoreSource;
   let vessels: FakeStoreSource;
+  let mills: FakeStoreSource;
 
   beforeEach(async () => {
     brews = new FakeBrews();
     const beans = new FakeStoreSource();
-    const mills = new FakeStoreSource();
+    mills = new FakeStoreSource();
     const preparations = new FakeStoreSource();
     waters = new FakeStoreSource();
     vessels = new FakeStoreSource();
@@ -274,19 +276,29 @@ describe('BrewPage', () => {
     ).toBeTrue();
   });
 
-  it('shows the archive, which counts as a filter', () => {
+  it('adds the archive below the open brews, each under its head, each a chip', () => {
     useLanguage('en');
     const shown = page();
     brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
 
     shown.showArchive();
 
-    expect(keys(shown)).toEqual(['b']);
-    expect(shown.chips()).toEqual([{ key: 'state:archive', label: 'Archive' }]);
-    expect(shown.status()).toBe('1 of 2 brews');
+    expect(keys(shown)).toEqual(['a', 'b']);
+    expect(
+      shown.rows().map((row) => row.kind === 'card' && row.head?.state),
+    ).toEqual(['open', 'archive']);
+    expect(shown.stateHeads().archive).toEqual({
+      label: 'Archived',
+      say: 'Archived, 1 brew',
+    });
+    expect(shown.chips()).toEqual([
+      { key: 'state:open', label: 'Open' },
+      { key: 'state:archive', label: 'Archived' },
+    ]);
+    expect(shown.status()).toBe('2 of 2 brews');
   });
 
-  it('searches all brews and lists the archived hits under their head', () => {
+  it('searches all brews and lists the archived hits under the head of the archive', () => {
     useLanguage('en');
     const shown = page();
     brews.change([
@@ -297,7 +309,10 @@ describe('BrewPage', () => {
 
     shown.search('JUICY');
 
-    expect(keys(shown)).toEqual(['a', 'archive-head', 'c']);
+    expect(keys(shown)).toEqual(['a', 'c']);
+    expect(
+      shown.rows().map((row) => row.kind === 'card' && row.head?.state),
+    ).toEqual(['open', 'archive']);
     expect(shown.narrowed()).toBeTrue();
     expect(shown.chips()).toEqual([]);
     expect(shown.status()).toBe('2 of 3 brews');
@@ -374,6 +389,15 @@ describe('BrewPage', () => {
   });
 
   it('keeps what the sheet chose: filter and sort stored, the archive for this visit', async () => {
+    await (
+      TestBed.inject(UIPreparationStorage) as unknown as FakeStoreSource
+    ).load([
+      {
+        name: 'V60',
+        config: { uuid: 'prep' },
+        tools: [{ name: 'Paper', config: { uuid: 'tool' } }],
+      },
+    ]);
     const shown = page();
     brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
     const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
@@ -382,7 +406,7 @@ describe('BrewPage', () => {
       only: ['favourite'],
       picked: [],
       facets: { mill: ['mill'] },
-      segment: 'archive',
+      show: ['archive', 'open'],
       range: { lower: 2, upper: 5 },
     });
 
@@ -396,18 +420,21 @@ describe('BrewPage', () => {
       'favourite',
       'chart_data',
     ]);
-    // Current or archived, one at a time; the states narrow within each.
-    expect(
-      model.segments?.map(
-        (one) =>
-          `${one.value} ${one.only.map((state) => state.value).join(',')}`,
-      ),
-    ).toEqual(['open favourite,chart_data', 'archive favourite,chart_data']);
-    expect(state.segment).toBe('open');
+    // Open and archived, together as ticked, at least one.
+    expect(model.show).toEqual({
+      options: [
+        jasmine.objectContaining({ value: 'open', count: 1 }),
+        jasmine.objectContaining({ value: 'archive', count: 1 }),
+      ],
+      start: ['open'],
+    });
+    expect(state.show).toEqual(['open']);
+    // The grinder before the accessories, as on the brew.
     expect(model.facets?.map((facet) => facet.key)).toEqual([
       'bean',
       'method_of_preparation',
       'mill',
+      'method_of_preparation_tools',
     ]);
     expect(model.range).toEqual(
       jasmine.objectContaining({ min: 0, max: 5, step: 1 }),
@@ -420,12 +447,48 @@ describe('BrewPage', () => {
     expect(settings().brew_filter.OPEN.favourite).toBeTrue();
     expect(settings().brew_filter.OPEN.mill).toEqual(['mill']);
     expect(settings().brew_filter.OPEN.rating).toEqual({ lower: 2, upper: 5 });
-    // Favourites, mill, rating and the archive.
-    expect(shown.filters()).toBe(4);
+    // Favourites, mill, rating and both states.
+    expect(shown.filters()).toBe(5);
+    expect(shown.chips().map((chip) => chip.key)).toContain('state:archive');
 
     open.and.resolveTo(undefined);
     await shown.openFilter();
     expect(settings().brew_filter.OPEN.favourite).toBeTrue();
+  });
+
+  it('offers every bean as cards on a page of the sheet, and archived entries under their head', async () => {
+    const shown = page();
+    await mills.load([
+      { name: 'Mill', config: { uuid: 'mill' } },
+      { name: 'Old mill', config: { uuid: 'old' }, finished: true },
+    ]);
+    brews.change([storedBrew('a', 1)]);
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    await shown.openFilter();
+    const [, , model] = open.calls.mostRecent().args;
+    const options = (key: string) =>
+      model.facets
+        ?.find((facet) => facet.key === key)
+        ?.options.map((option) => `${option.value} ${!!option.archived}`);
+    expect(options('bean')).toEqual(['done true', 'bean false']);
+    expect(options('mill')).toEqual(['mill false', 'old true']);
+    const rows = (key: string) =>
+      model.facets?.find((facet) => facet.key === key)?.rows;
+    expect(rows('bean')).toBe(BeanPickRowsComponent);
+    expect(rows('mill')).toBeUndefined();
+
+    // The other properties choose in a sheet of their own.
+    const dismissed = { data: { chosen: ['old'] }, role: 'choose' };
+    Object.assign(TestBed.inject(ModalController), {
+      create: () =>
+        Promise.resolve({
+          present: () => Promise.resolve(),
+          onWillDismiss: () => Promise.resolve(dismissed),
+          onDidDismiss: () => Promise.resolve(dismissed),
+        }),
+    });
+    const mill = model.facets?.find((facet) => facet.key === 'mill');
+    expect(await model.openFacet?.(mill, [])).toEqual(['old']);
   });
 
   it('counts in the sheet what its choice would show', async () => {
@@ -434,14 +497,19 @@ describe('BrewPage', () => {
     brews.change([
       { ...storedBrew('a', 1), favourite: true },
       storedBrew('b', 2),
+      { ...storedBrew('c', 3, 'done'), favourite: true },
     ]);
     const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
     await shown.openFilter();
     const [, , model, state] = open.calls.mostRecent().args;
+    const both = { ...state, show: ['open', 'archive'] };
 
     expect(model.result(state)).toBe('2 brews');
     expect(model.result({ ...state, only: ['favourite'] })).toBe('1 brew');
-    expect(model.only[0].count).toBe(1);
+    expect(model.result(both)).toBe('3 brews');
+    // The favourites counted within the states ticked.
+    expect(model.counts?.(state).get('favourite')).toBe(1);
+    expect(model.counts?.(both).get('favourite')).toBe(2);
   });
 
   it('resets the filters with undo', async () => {
@@ -476,7 +544,7 @@ describe('BrewPage', () => {
     });
 
     expect(shown.chips().map((chip) => chip.label)).toEqual([
-      'Favoriten',
+      'Nur Favoriten',
       'Open',
       'Bohnensorte',
       'Mill',

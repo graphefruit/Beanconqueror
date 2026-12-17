@@ -30,7 +30,8 @@ const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
   detailed: 300,
 };
 
-/** The heights of the heads of a day and a month, and of the other rows. */
+/** The heights of the heads of a state, a day and a month, and of the other rows. */
+const STATE_HEAD_ESTIMATE = 52;
 const DAY_HEAD_ESTIMATE = 43;
 const MONTH_HEAD_ESTIMATE = 46;
 const ROW_ESTIMATE = 56;
@@ -62,12 +63,13 @@ export class BrewCards {
       if (row.kind !== 'card') {
         return ROW_ESTIMATE;
       }
+      const state = row.head ? STATE_HEAD_ESTIMATE : 0;
       const heads = row.heads;
       if (!heads) {
-        return card;
+        return card + state;
       }
       const month = heads.month && !heads.month.first ? MONTH_HEAD_ESTIMATE : 0;
-      return card + DAY_HEAD_ESTIMATE + month;
+      return card + state + DAY_HEAD_ESTIMATE + month;
     };
   });
 

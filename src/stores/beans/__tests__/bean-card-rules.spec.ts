@@ -11,6 +11,7 @@ import {
   beanLevelLabels,
   beanLine,
   beanOrigin,
+  beanPickRow,
   beanRemaining,
   beanSubline,
   DECAF_SHORT_KEY,
@@ -718,5 +719,75 @@ describe('bagFrozenDate', () => {
       bagFrozenDate([day('2026-11-24'), day('2026-11-25')]),
     ).toBeUndefined();
     expect(bagFrozenDate([day(''), day('')])).toBeUndefined();
+  });
+});
+
+describe('beanPickRow', () => {
+  const bean = (fields: Partial<Bean>) =>
+    Object.assign(new Bean(), {
+      name: 'Kiambu',
+      roaster: 'The Barn',
+      roastingDate: '2026-11-20T10:00:00.000Z',
+      weight: 250,
+      bean_roasting_type: 'FILTER',
+      ...fields,
+    });
+
+  it('gives roaster, roast date, what is consumed of the bag and the roast type', () => {
+    expect(beanPickRow(bean({}), 72.04)).toEqual({
+      roaster: { text: 'The Barn' },
+      roasted: '2026-11-20T10:00:00.000Z',
+      used: { grams: 72, weight: 250 },
+      type: 'BEAN_ROASTING_TYPE_FILTER',
+    });
+  });
+
+  it('leaves out what is not recorded, and says self-roasted', () => {
+    expect(
+      beanPickRow(
+        bean({
+          roaster: '',
+          roastingDate: '',
+          weight: 0,
+          bean_roasting_type: 'UNKNOWN' as Bean['bean_roasting_type'],
+        }),
+        10,
+      ),
+    ).toEqual({});
+    expect(
+      beanPickRow(
+        bean({
+          roaster: '',
+          bean_roast_information: {
+            bean_uuid: 'green',
+          } as Bean['bean_roast_information'],
+        }),
+        0,
+      ).roaster,
+    ).toEqual({ key: 'A11Y.SELF_ROASTED' });
+  });
+
+  it('names the freezing: frozen with its id and since when, thawed with its id', () => {
+    expect(
+      beanPickRow(
+        bean({ frozenDate: '2026-12-01T10:00:00.000Z', frozenId: 'K01' }),
+        0,
+      ).frozen,
+    ).toEqual({
+      key: 'FROZEN_BEANS',
+      id: 'K01',
+      since: '2026-12-01T10:00:00.000Z',
+    });
+    expect(
+      beanPickRow(
+        bean({
+          frozenDate: '2026-12-01T10:00:00.000Z',
+          unfrozenDate: '2026-12-10T10:00:00.000Z',
+          frozenId: 'K01',
+        }),
+        0,
+      ).frozen,
+    ).toEqual({ key: 'BEAN_CARD_THAWED', id: 'K01' });
+    expect(beanPickRow(bean({}), 0).frozen).toBeUndefined();
   });
 });

@@ -40,20 +40,66 @@
         (ionInput)="query.set($event.detail.value ?? '')"
       />
     }
-    <!-- Always there, so a screen reader hears when the search finds nothing. -->
-    <p class="none" role="status">@if (facet.options.length === 0) {<span>{{ 'LIST_FILTER_SEARCH_NONE' | translate: { query: facet.query } }}</span>}</p>
-    <ion-list class="bq-rows">
-      @for (option of facet.options; track option.value) {
-        <ion-item lines="full">
-          <ion-checkbox justify="start" labelPlacement="end" [checked]="option.checked" (ionChange)="pick(option.value, $event.detail.checked)"
-            ><span class="visually-hidden">{{ option.say }}</span><span class="label" aria-hidden="true">{{ option.label }}</span
-            >@if (option.count !== undefined) {<span class="count" aria-hidden="true">{{ option.count }}</span>}</ion-checkbox
-          >
-        </ion-item>
-      }
-    </ion-list>
+    @if (facet.rows; as rows) {
+      <ng-container *ngComponentOutlet="rows.component; inputs: rows.inputs" />
+    } @else {
+      <!-- Always there, so a screen reader hears when the search finds nothing. -->
+      <p class="none" role="status">@if (facet.options.length === 0) {<span>{{ 'LIST_FILTER_SEARCH_NONE' | translate: { query: facet.query } }}</span>}</p>
+      <ion-list class="bq-rows">
+        @for (option of facet.options; track option.value) {
+          <ion-item lines="full">
+            <ion-checkbox justify="start" labelPlacement="end" [checked]="option.checked" (ionChange)="pick(option.value, $event.detail.checked)"
+              ><span class="visually-hidden">{{ option.say }}</span><span class="label" aria-hidden="true">{{ option.label }}</span
+              >@if (option.count !== undefined) {<span class="count" aria-hidden="true">{{ option.count }}</span>}</ion-checkbox
+            >
+          </ion-item>
+        }
+      </ion-list>
+    }
   } @else {
-    <fieldset>
+    <!-- What it shows and narrows to come first, so they are on the first screen
+         above the long sort. -->
+    @if (showStates().length > 0) {
+      <fieldset class="apart show">
+        <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>
+        <ion-list class="bq-rows">
+          @for (state of showStates(); track state.value) {
+            <!-- The last state ticked cannot be unticked: disabled, drawn ticked, and its name says why. -->
+            <ion-item lines="full">
+              <ion-checkbox
+                justify="start"
+                labelPlacement="end"
+                [checked]="state.checked"
+                [disabled]="state.kept"
+                [class.kept]="state.kept"
+                (ionChange)="tickShown(state.value, $event.detail.checked)"
+                ><span class="visually-hidden">{{ state.label }}, {{ state.count }}{{ state.kept ? '. ' + ('LIST_FILTER_SHOW_KEEP' | translate) : '' }}</span
+                ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
+              >
+            </ion-item>
+          }
+        </ion-list>
+        @if (keeping()) {
+          <p class="keep" aria-hidden="true">{{ 'LIST_FILTER_SHOW_KEEP' | translate }}</p>
+        }
+      </fieldset>
+    }
+    @if (states().length > 0) {
+      <fieldset class="apart states">
+        <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>
+        <ion-list class="bq-rows">
+          @for (state of states(); track state.value) {
+            <ion-item lines="full">
+              <ion-checkbox justify="start" labelPlacement="end" [checked]="state.checked" (ionChange)="tick(state.value, $event.detail.checked)"
+                ><!-- Said in one piece; spans in a row would be said with a pause before the comma. --><span class="visually-hidden">{{ state.label }}, {{ state.count }}</span
+                ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
+              >
+            </ion-item>
+          }
+        </ion-list>
+      </fieldset>
+    }
+    <fieldset class="apart">
       <legend class="legend">{{ 'LIST_FILTER_SORT' | translate }}</legend>
       <ion-list class="bq-rows">
         <ion-radio-group [value]="sort()" (ionChange)="chooseSort($event.detail.value)">
@@ -83,55 +129,6 @@
               </ion-item>
             }
           </ion-radio-group>
-        </ion-list>
-      </fieldset>
-    }
-    @if (showStates().length > 0) {
-      <fieldset class="apart show">
-        <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>
-        <ion-list class="bq-rows">
-          @for (state of showStates(); track state.value) {
-            <!-- The last state ticked cannot be unticked: disabled, and its name says why. -->
-            <ion-item lines="full">
-              <ion-checkbox
-                justify="start"
-                labelPlacement="end"
-                [checked]="state.checked"
-                [disabled]="state.kept"
-                (ionChange)="tickShown(state.value, $event.detail.checked)"
-                ><span class="visually-hidden">{{ state.label }}, {{ state.count }}{{ state.kept ? '. ' + ('LIST_FILTER_SHOW_KEEP' | translate) : '' }}</span
-                ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
-              >
-            </ion-item>
-          }
-        </ion-list>
-        @if (keeping()) {
-          <p class="keep" aria-hidden="true">{{ 'LIST_FILTER_SHOW_KEEP' | translate }}</p>
-        }
-      </fieldset>
-    }
-    @if (states().length > 0 || model().segments) {
-      <fieldset class="apart states">
-        <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>
-        @if (model().segments; as segments) {
-          <!-- One part of the list at a time; the boxes below narrow within it. -->
-          <app-chip-group
-            class="segments"
-            [label]="'LIST_FILTER_SEGMENT' | translate"
-            [options]="segments"
-            [value]="segment()"
-            (valueChange)="segment.set($event)"
-          />
-        }
-        <ion-list class="bq-rows">
-          @for (state of states(); track state.value) {
-            <ion-item lines="full">
-              <ion-checkbox justify="start" labelPlacement="end" [checked]="state.checked" (ionChange)="tick(state.value, $event.detail.checked)"
-                ><!-- Said in one piece; spans in a row would be said with a pause before the comma. --><span class="visually-hidden">{{ state.label }}, {{ state.count }}</span
-                ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
-              >
-            </ion-item>
-          }
         </ion-list>
       </fieldset>
     }
@@ -167,7 +164,16 @@
         @if (facetRows().length > 0) {
           <ion-list class="bq-rows">
             @for (row of facetRows(); track row.facet.key) {
-              <ion-item lines="full" button detail="false" class="facet" aria-haspopup="dialog" (click)="openFacet(row.facet)">
+              <ion-item
+                #pageRow
+                lines="full"
+                button
+                detail="false"
+                class="facet"
+                [id]="'filter-sheet-facet-' + row.facet.key"
+                [attr.aria-haspopup]="row.page ? null : 'dialog'"
+                (click)="row.page ? openPage(row.facet.key) : openFacet(row.facet)"
+              >
                 <!-- Said in one piece; spans in a row would be said with a pause before the comma. -->
                 <span class="visually-hidden">{{ row.facet.title }}, {{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
                 <span class="facet-words" aria-hidden="true">
@@ -180,23 +186,28 @@
           </ion-list>
         }
         @if (model().range; as bounds) {
-          <div class="range">
-            <p class="range-head" aria-hidden="true">
-              <span class="facet-title">{{ bounds.title }}</span><span class="facet-chosen">{{ rangeText() }}</span>
-            </p>
-            <ion-range
-              [rangeLabel]="bounds.title"
-              [min]="bounds.min"
-              [max]="bounds.max"
-              [step]="bounds.step"
-              [dualKnobs]="true"
-              [pin]="true"
-              [pinFormatter]="bounds.pin"
-              [snaps]="true"
-              [value]="range()"
-              (ionChange)="chooseRange($event.detail.value)"
-            />
-          </div>
+          <!-- A row of its own in a card, so its words line up with the rows above. -->
+          <ion-list class="bq-rows">
+            <ion-item lines="none" class="range">
+              <div class="range-row">
+                <p class="range-head" aria-hidden="true">
+                  <span class="facet-title">{{ bounds.title }}</span><span class="facet-chosen">{{ rangeText() }}</span>
+                </p>
+                <ion-range
+                  [rangeLabel]="bounds.title"
+                  [min]="bounds.min"
+                  [max]="bounds.max"
+                  [step]="bounds.step"
+                  [dualKnobs]="true"
+                  [pin]="true"
+                  [pinFormatter]="bounds.pin"
+                  [snaps]="true"
+                  [value]="range()"
+                  (ionChange)="chooseRange($event.detail.value)"
+                />
+              </div>
+            </ion-item>
+          </ion-list>
         }
       </section>
     }

@@ -47,10 +47,7 @@
     <ng-template [appVirtualRow]="shown" let-row>
       @switch (row.kind) {
         @case ('card') {
-          <app-brew-card-row [row]="row" [cards]="cards" />
-        }
-        @case ('archiveHead') {
-          <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />
+          <app-brew-card-row [row]="row" [cards]="cards" [stateHeads]="stateHeads()" />
         }
         @case ('archiveRow') {
           <app-archive-row [label]="archiveTexts().row" [say]="archiveTexts().rowSay" (opened)="showArchive()" />

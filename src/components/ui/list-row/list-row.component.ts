@@ -15,7 +15,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronDownOutline } from 'ionicons/icons';
+import { checkmark, chevronDownOutline } from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
@@ -53,7 +53,8 @@ export interface SublineGroup {
  * (`[bqLine]`) belongs to the name of the button, as does one below the
  * whole head (`[bqBelow]`, the rest of a bag). Beside a detail on a wide
  * tablet (`current` set), the button chooses the entry instead and marks the
- * chosen one (aria-current).
+ * chosen one (aria-current). In a chooser of several (`checked` set), the
+ * button is a box to tick, with a box in place of the arrow.
  */
 @Component({
   selector: 'app-list-row',
@@ -66,7 +67,8 @@ export interface SublineGroup {
   host: {
     '[class.open]': 'expanded()',
     '[class.object]': 'objectCard()',
-    '[class.current]': 'current() === true',
+    '[class.current]': 'current() === true || checked() === true',
+    '[class.ticks]': 'checked() !== undefined',
     '[class.one-line]': 'titleLines() === 1',
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
@@ -80,7 +82,11 @@ export interface SublineGroup {
       <button
         type="button"
         class="head"
-        [attr.aria-expanded]="current() === undefined ? expanded() : null"
+        [attr.role]="checked() === undefined ? null : 'checkbox'"
+        [attr.aria-checked]="checked() ?? null"
+        [attr.aria-expanded]="
+          current() === undefined && checked() === undefined ? expanded() : null
+        "
         [attr.aria-current]="current() ? 'true' : null"
         [attr.aria-controls]="expanded() ? panelId() : null"
         (click)="toggled.emit()"
@@ -115,7 +121,9 @@ export interface SublineGroup {
           }
           <ng-content select="[bqLine]" />
         </span>
-        @if (current() === undefined && !objectCard()) {
+        @if (
+          current() === undefined && checked() === undefined && !objectCard()
+        ) {
           <ion-icon
             class="chevron"
             name="chevron-down-outline"
@@ -127,7 +135,17 @@ export interface SublineGroup {
         <!-- Above the button, which still takes a tap beside the marks. -->
         <span class="marks">
           <span class="marks-line"><ng-content select="[bqMarks]" /></span>
-          @if (current() === undefined) {
+          @if (checked() !== undefined) {
+            <span
+              class="chevron tick"
+              [class.on]="checked()"
+              aria-hidden="true"
+            >
+              @if (checked()) {
+                <ion-icon name="checkmark" />
+              }
+            </span>
+          } @else if (current() === undefined) {
             <ion-icon
               class="chevron"
               name="chevron-down-outline"
@@ -166,6 +184,8 @@ export class ListRowComponent {
   public readonly expanded = input(false);
   /** Choosing instead of opening: whether this entry is the one shown. */
   public readonly current = input<boolean | undefined>(undefined);
+  /** Ticking instead of opening, one of several: whether this entry is ticked. */
+  public readonly checked = input<boolean | undefined>(undefined);
   /**
    * The card of a brew or a bean: the title in bold, at its end what
    * `[bqMarks]` projects (rating, heart) with the arrow below, and a line
@@ -221,7 +241,7 @@ export class ListRowComponent {
   });
 
   public constructor() {
-    addIcons({ chevronDownOutline });
+    addIcons({ checkmark, chevronDownOutline });
     // Read in the read phase of all cards, written after; measured again when
     // the parts, the text size or the width of the line change, also when a
     // hidden page shows again.

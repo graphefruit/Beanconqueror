@@ -1,10 +1,14 @@
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { ChoiceMultiSheetComponent } from '../../choice-multi-sheet/choice-multi-sheet.component';
+import {
+  ChoiceMultiSheetComponent,
+  MultiChoiceSection,
+} from '../../choice-multi-sheet/choice-multi-sheet.component';
 import {
   FilterFacet,
   FilterSheetComponent,
@@ -12,6 +16,24 @@ import {
   FilterState,
   pickFacetValues,
 } from '../filter-sheet.component';
+
+/** Rows a property draws on its page: a button per value, named with its tick. */
+@Component({
+  selector: 'app-test-rows',
+  template: `<p class="said">{{ query() }} | {{ pinned().join() }}</p>
+    @for (value of values; track value) {
+      <button type="button" class="value" (click)="toggle()(value)">
+        {{ value }} {{ picked().includes(value) }}
+      </button>
+    }`,
+})
+class TestRowsComponent {
+  public readonly picked = input<readonly string[]>([]);
+  public readonly pinned = input<readonly string[]>([]);
+  public readonly query = input('');
+  public readonly toggle = input.required<(value: string) => void>();
+  protected readonly values = ['b1', 'b2'];
+}
 
 const START: FilterState = {
   sort: 'lastUsed',
@@ -110,6 +132,8 @@ describe('FilterSheetComponent', () => {
       LIST_FILTER_TITLE: 'Sortieren und filtern',
       LIST_FILTER_APPLY: '{{result}} anzeigen',
       LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
+      LIST_FILTER_SORT: 'Sortieren',
+      LIST_FILTER_ORDER: 'Reihenfolge',
       LIST_FILTER_STATES: 'Filter',
       LIST_FILTER_SHOW: 'Zeigen',
       LIST_FILTER_SHOW_KEEP: 'Mindestens einer bleibt angehakt.',
@@ -303,10 +327,91 @@ describe('FilterSheetComponent', () => {
     ]);
   });
 
+  it('opens a property with rows of its own as a page of the sheet, and back', async () => {
+    const opened: string[] = [];
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      openFacet: (facet: FilterFacet) => {
+        opened.push(facet.key);
+        return Promise.resolve(undefined);
+      },
+      facets: [
+        {
+          key: 'bean',
+          title: 'Bohnensorte',
+          options: Array.from({ length: 9 }, (_, at) => ({
+            value: `b${at}`,
+            label: `Bohne ${at}`,
+          })),
+          rows: TestRowsComponent,
+        },
+      ],
+    });
+    fixture.componentRef.setInput('state', {
+      ...START,
+      facets: { bean: ['b2'] },
+    });
+    await settle();
+    const row = () => element().querySelector<HTMLElement>('ion-item.facet');
+    expect(row().id).toBe('filter-sheet-facet-bean');
+    expect(row().getAttribute('aria-haspopup')).toBeNull();
+    const values = () =>
+      [...element().querySelectorAll('.value')].map((value) =>
+        value.textContent.trim(),
+      );
+
+    row().click();
+    await settle();
+    expect(opened).toEqual([]);
+    expect(element().querySelector('h1').textContent.trim()).toBe(
+      'Bohnensorte',
+    );
+    expect(element().querySelector('ion-button.back')).not.toBeNull();
+    // Its rows say themselves when nothing is found.
+    expect(element().querySelector('p.none')).toBeNull();
+    expect(element().querySelector('.said').textContent).toBe(' | b2');
+    expect(values()).toEqual(['b1 false', 'b2 true']);
+
+    element()
+      .querySelector('ion-searchbar')
+      .dispatchEvent(new CustomEvent('ionInput', { detail: { value: 'gu' } }));
+    element().querySelector<HTMLElement>('.value').click();
+    await settle();
+    expect(element().querySelector('.said').textContent).toBe('gu | b2');
+    expect(values()).toEqual(['b1 true', 'b2 true']);
+    // The result counts what the page ticks.
+    expect(element().querySelector('.foot .result').textContent.trim()).toBe(
+      '7 Zubereitungen',
+    );
+
+    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
+      'ion-button.reset',
+    );
+    expect(reset.textContent.trim()).toBe('Auswahl aufheben');
+    reset.click();
+    await settle();
+    expect(values()).toEqual(['b1 false', 'b2 false']);
+    expect(reset.disabled).toBeTrue();
+    element().querySelector<HTMLElement>('.value').click();
+    await settle();
+
+    element().querySelector<HTMLElement>('ion-button.back').click();
+    await settle();
+    expect(row().querySelector('.visually-hidden').textContent).toBe(
+      'Bohnensorte, Bohne 1',
+    );
+    element().querySelector<HTMLElement>('.foot ion-button').click();
+    await settle();
+    expect(dismissed[0].data).toEqual(
+      jasmine.objectContaining({ facets: { bean: ['b1'] } }),
+    );
+  });
+
   it('opens the sheet of a property with boxes, searchable from nine values', async () => {
     const words = {
       done: 'Fertig',
       search: 'Suchen',
+      archived: 'Archiviert',
       none: (query: string) => `Nichts zu „${query}“`,
     };
     const facet: FilterFacet = {
@@ -315,6 +420,7 @@ describe('FilterSheetComponent', () => {
       options: Array.from({ length: 9 }, (_, index) => ({
         value: `b${index}`,
         label: `Bohne ${index}`,
+        archived: index === 8,
       })),
     };
     picked = { data: { chosen: ['b1'] }, role: 'choose' };
@@ -339,65 +445,19 @@ describe('FilterSheetComponent', () => {
     expect(() => sheet.detectChanges()).not.toThrow();
     expect(sheet.nativeElement.querySelectorAll('ion-checkbox').length).toBe(9);
     expect(props.searchName).toBe('Suchen, Bohnensorte');
+    // The archived values under a head of their own.
+    const heads = (sheet.nativeElement as HTMLElement).querySelectorAll('h2');
+    expect([...heads].map((one) => one.textContent.trim())).toEqual([
+      'Archiviert',
+    ]);
+    const sections = props.sections as MultiChoiceSection[];
+    expect(sections[1].options.map((one) => one.value)).toEqual(['b8']);
     expect(props.none('x')).toBe('Nichts zu „x“');
 
     picked = { data: undefined, role: 'backdrop' };
     expect(
       await pickFacetValues(modals, true, facet, [], words),
     ).toBeUndefined();
-  });
-
-  it('shows one part of the list at a time, its states narrowing within it', async () => {
-    fixture.componentRef.setInput('model', {
-      ...MODEL,
-      only: [],
-      segments: [
-        {
-          value: 'open',
-          label: 'Offen',
-          only: [{ value: 'chart_data', label: 'Mit Graph', count: 619 }],
-        },
-        {
-          value: 'archive',
-          label: 'Archiviert',
-          only: [{ value: 'chart_data', label: 'Mit Graph', count: 12 }],
-        },
-      ],
-    });
-    await settle();
-    const segments = () =>
-      [...element().querySelectorAll('app-chip-group [role="radio"]')].map(
-        (one) =>
-          `${one.textContent.trim()} ${one.getAttribute('aria-checked')}`,
-      );
-    expect(segments()).toEqual(['Offen true', 'Archiviert false']);
-    expect(box('Mit Graph').querySelector('.count').textContent).toBe('619');
-    const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
-      'ion-button.reset',
-    );
-    expect(reset.disabled).toBeTrue();
-
-    element()
-      .querySelectorAll<HTMLElement>('app-chip-group [role="radio"]')[1]
-      .click();
-    tick('Mit Graph', true);
-    await settle();
-    // Archive and graph together: the archived brews with a graph.
-    expect(segments()).toEqual(['Offen false', 'Archiviert true']);
-    expect(box('Mit Graph').querySelector('.count').textContent).toBe('12');
-    expect(box('Mit Graph').checked).toBeTrue();
-    expect(reset.disabled).toBeFalse();
-
-    element().querySelector<HTMLElement>('.foot ion-button').click();
-    await settle();
-    expect(dismissed[0].data).toEqual(
-      jasmine.objectContaining({ segment: 'archive', only: ['chart_data'] }),
-    );
-
-    reset.click();
-    await settle();
-    expect(segments()).toEqual(['Offen true', 'Archiviert false']);
-    expect(box('Mit Graph').checked).toBeFalse();
   });
 
   it('chooses a range with a slider of two knobs, the whole range by default', async () => {
@@ -419,6 +479,8 @@ describe('FilterSheetComponent', () => {
     expect(slider.min).toBe(0);
     expect(slider.max).toBe(5);
     expect(slider.step).toBe(0.5);
+    // In a row of the cards as the properties above, so it lines up with them.
+    expect(slider.closest('ion-list.bq-rows ion-item')).not.toBeNull();
     expect(element().querySelector('.range-head').textContent).toContain(
       'Bewertung0–5',
     );
@@ -767,9 +829,26 @@ describe('FilterSheetComponent', () => {
       expect(box('Gefroren').checked).toBeFalse();
     });
 
-    it('keeps the last state ticked, disabled and said why', async () => {
+    it('puts what it shows and the filter above the sort, on the first screen', () => {
+      expect(
+        [...element().querySelectorAll('ion-content > * > legend')].map(
+          (legend) => legend.textContent.trim(),
+        ),
+      ).toEqual(['Zeigen', 'Filter', 'Sortieren', 'Reihenfolge']);
+    });
+
+    it('keeps the last state ticked, disabled, drawn ticked and said why', async () => {
       expect(box('Vorrätig').checked).toBeTrue();
       expect(box('Vorrätig').disabled).toBeTrue();
+      // Drawn over the box Ionic fades, so it does not read as unavailable.
+      const modal = element().parentNode;
+      document.body.append(element());
+      await settle();
+      const drawn = (label: string) =>
+        getComputedStyle(box(label), '::before').content;
+      expect(drawn('Vorrätig')).toBe('""');
+      expect(drawn('Gefroren')).toBe('none');
+      modal.append(element());
       expect(
         box('Vorrätig').querySelector('.visually-hidden').textContent,
       ).toBe('Vorrätig, 5. Mindestens einer bleibt angehakt.');
@@ -790,6 +869,24 @@ describe('FilterSheetComponent', () => {
       tick('Gefroren', false);
       await settle();
       expect(box('Gefroren').checked).toBeTrue();
+    });
+
+    it('counts the states to keep to within the states shown', async () => {
+      fixture.componentRef.setInput('model', {
+        ...SHOWN,
+        counts: (state: FilterState) =>
+          new Map([['favourite', state.show?.includes('frozen') ? 7 : 2]]),
+      });
+      await settle();
+      expect(box('Nur Favoriten').querySelector('.count').textContent).toBe(
+        '2',
+      );
+
+      tick('Gefroren', true);
+      await settle();
+      expect(
+        box('Nur Favoriten').querySelector('.visually-hidden').textContent,
+      ).toBe('Nur Favoriten, 7');
     });
 
     it('resets to the start, and closes with the states shown', async () => {

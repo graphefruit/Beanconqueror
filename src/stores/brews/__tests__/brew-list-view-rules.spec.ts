@@ -109,58 +109,72 @@ describe('brew-list-view-rules', () => {
       });
     }
 
-    it('heads only the current brews, not the archived hits of a search', () => {
+    it('heads the days within each state, under the head of the state', () => {
       const view = brewListView(
         {
           open: [brewAt('b1', '2026-12-14')],
-          archive: [brewAt('a1', '2026-12-14')],
+          archive: [brewAt('a1', '2026-12-14'), brewAt('a2', '2026-12-14')],
         },
         counts,
         'ki',
-        'active',
+        ['open'],
         true,
       );
-      const rows = brewListRows(view, 'ki', 'active', true, false, true);
+      const rows = brewListRows(view, false, true);
       expect(shown(rows)).toEqual([
         '[month first, day 1] b1 time',
-        'archive-head',
-        'a1',
+        '[month first, day 2] a1 time',
+        'a2 time',
+      ]);
+      expect(rows.map((one) => one.kind === 'card' && one.head)).toEqual([
+        { state: 'open', count: 1 },
+        { state: 'archive', count: 2 },
+        undefined,
       ]);
     });
   });
 
   describe('brewListView', () => {
-    it('shows the current brews and counts the archived ones that match', () => {
-      const view = brewListView({ open, archive }, counts, '', 'active', true);
-      expect(view.items).toEqual(open);
-      expect(view.archiveHits).toEqual([]);
+    it('shows the open brews and counts the archived ones that match', () => {
+      const view = brewListView({ open, archive }, counts, '', ['open'], true);
+      expect(view.items).toEqual({ open, archive: [] });
       expect(view.archived).toBe(1);
       expect(view.shown).toBe(2);
       expect(view.total).toBe(8);
     });
 
-    it('lists the archived hits of a search apart', () => {
+    it('finds over both states with a search', () => {
       const view = brewListView(
         { open, archive },
         counts,
         'ki',
-        'active',
+        ['open'],
         true,
       );
-      expect(view.archiveHits).toEqual(archive);
+      expect(view.items).toEqual({ open, archive });
+      expect(view.archived).toBe(0);
       expect(view.shown).toBe(3);
     });
 
-    it('shows only the archive while it is chosen', () => {
-      const view = brewListView(
+    it('shows the states ticked, the archive alone too', () => {
+      const only = brewListView(
         { open, archive },
         counts,
-        'ki',
-        'archive',
+        '',
+        ['archive'],
         true,
       );
-      expect(view.items).toEqual(archive);
-      expect(view.archiveHits).toEqual([]);
+      expect(only.items).toEqual({ open: [], archive });
+      expect(only.archived).toBe(0);
+      const both = brewListView(
+        { open, archive },
+        counts,
+        '',
+        ['open', 'archive'],
+        true,
+      );
+      expect(both.items).toEqual({ open, archive });
+      expect(both.shown).toBe(3);
     });
 
     it('leaves the archive out where the settings hide it', () => {
@@ -168,53 +182,70 @@ describe('brew-list-view-rules', () => {
         { open, archive },
         counts,
         'ki',
-        'active',
+        ['open', 'archive'],
         false,
       );
-      expect(view.archiveHits).toEqual([]);
+      expect(view.items).toEqual({ open, archive: [] });
       expect(view.archived).toBe(0);
       expect(view.total).toBe(5);
     });
   });
 
   describe('brewListRows', () => {
-    it('ends the current brews with the archive row, counted with the filters', () => {
-      const view = brewListView({ open, archive }, counts, '', 'active', true);
-      expect(
-        brewListRows(view, '', 'active', true, false).map((one) => one.kind),
-      ).toEqual(['card', 'card', 'archiveRow']);
-      expect(brewListRows(view, '', 'active', true, false)[2]).toEqual(
-        jasmine.objectContaining({ count: 1 }),
-      );
+    it('ends the open brews with the archive row, counted with the filters', () => {
+      const view = brewListView({ open, archive }, counts, '', ['open'], true);
+      const rows = brewListRows(view, false);
+      expect(rows.map((one) => one.kind)).toEqual([
+        'card',
+        'card',
+        'archiveRow',
+      ]);
+      expect(rows[2]).toEqual(jasmine.objectContaining({ count: 1 }));
     });
 
-    it('puts the archived hits of a search under their head', () => {
+    it('heads each state while both show, without the archive row', () => {
+      for (const query of ['', 'ki']) {
+        const view = brewListView(
+          { open, archive },
+          counts,
+          query,
+          query ? ['open'] : ['open', 'archive'],
+          true,
+        );
+        const rows = brewListRows(view, false);
+        expect(rows.map((one) => one.key)).toEqual(['o1', 'o2', 'a1']);
+        expect(rows.map((one) => one.kind === 'card' && one.head)).toEqual([
+          { state: 'open', count: 2 },
+          undefined,
+          { state: 'archive', count: 1 },
+        ]);
+      }
+    });
+
+    it('has no head with brews of one state only', () => {
       const view = brewListView(
-        { open, archive },
+        { open: [], archive },
         counts,
-        'ki',
-        'active',
+        '',
+        ['open', 'archive'],
         true,
       );
-      const rows = brewListRows(view, 'ki', 'active', true, false);
-      expect(rows.map((one) => one.key)).toEqual([
-        'o1',
-        'o2',
-        'archive-head',
-        'a1',
+      const rows = brewListRows(view, false);
+      expect(rows.map((one) => one.kind === 'card' && one.head)).toEqual([
+        undefined,
       ]);
     });
 
-    it('leaves the archive to the empty list where filters leave no current brew', () => {
+    it('leaves the archive to the empty list where filters leave no open brew', () => {
       const none = brewListView(
         { open: [], archive },
         counts,
         '',
-        'active',
+        ['open'],
         true,
       );
-      expect(brewListRows(none, '', 'active', true, true)).toEqual([]);
-      expect(brewListRows(none, '', 'active', true, false).length).toBe(1);
+      expect(brewListRows(none, true)).toEqual([]);
+      expect(brewListRows(none, false).length).toBe(1);
     });
 
     it('has no archive row without archived matches or with the archive hidden', () => {
@@ -222,45 +253,47 @@ describe('brew-list-view-rules', () => {
         { open, archive: [] },
         counts,
         '',
-        'active',
+        ['open'],
         true,
       );
-      expect(brewListRows(none, '', 'active', true, false).length).toBe(2);
+      expect(brewListRows(none, false).length).toBe(2);
       const hidden = brewListView(
         { open, archive },
         counts,
         '',
-        'active',
+        ['open'],
         false,
       );
-      expect(brewListRows(hidden, '', 'active', false, false).length).toBe(2);
+      expect(brewListRows(hidden, false).length).toBe(2);
     });
   });
 
   describe('brewFilterCount', () => {
     it('counts every value once, as the chips show them', () => {
-      expect(brewFilterCount(filter(), 'active', 5)).toBe(0);
+      expect(brewFilterCount(filter(), ['open'], 5)).toBe(0);
       expect(
         brewFilterCount(
           filter({ bean: ['b1', 'b2'], favourite: true, chart_data: true }),
-          'archive',
+          ['archive'],
           5,
         ),
       ).toBe(5);
+      // Both states: each a chip, as with the beans.
+      expect(brewFilterCount(filter(), ['open', 'archive'], 5)).toBe(2);
     });
 
     it('counts a rating range only when it narrows', () => {
       expect(
         brewFilterCount(
           filter({ rating: { lower: -1, upper: 5 } }),
-          'active',
+          ['open'],
           5,
         ),
       ).toBe(0);
       expect(
         brewFilterCount(
           filter({ rating: { lower: 3, upper: 5 } }),
-          'active',
+          ['open'],
           5,
         ),
       ).toBe(1);
@@ -276,7 +309,7 @@ describe('brew-list-view-rules', () => {
           mill: ['m1'],
           rating: { lower: 3, upper: 5 },
         }),
-        'archive',
+        ['archive'],
         5,
       );
       expect(values.map((one) => one.key)).toEqual([
@@ -292,7 +325,7 @@ describe('brew-list-view-rules', () => {
 
     it('shows tools only with a method, as only then they narrow', () => {
       const keys = (values: Partial<IBrewPageFilter>) =>
-        brewFilterValues(filter(values), 'active', 5).map((one) => one.key);
+        brewFilterValues(filter(values), ['open'], 5).map((one) => one.key);
       expect(keys({ method_of_preparation_tools: ['t1'] })).toEqual([]);
       expect(
         keys({
@@ -304,7 +337,7 @@ describe('brew-list-view-rules', () => {
 
     it('reads a stored filter of before without pressure profiles', () => {
       const old = { ...filter(), profiles: undefined };
-      expect(brewFilterValues(old, 'active', 5)).toEqual([]);
+      expect(brewFilterValues(old, [], 5)).toEqual([]);
     });
   });
 
@@ -319,26 +352,31 @@ describe('brew-list-view-rules', () => {
     });
 
     it('removes only the value of the chip', () => {
-      const next = withoutBrewFilterValue(set, 'archive', 5, 'bean:b1');
+      const next = withoutBrewFilterValue(set, ['archive'], 5, 'bean:b1');
       expect(next.filter).toEqual({ ...set, bean: ['b2'] });
-      expect(next.show).toBe('archive');
+      expect(next.states).toEqual(['archive']);
       expect(
-        withoutBrewFilterValue(set, 'active', 5, 'state:best_brew').filter,
+        withoutBrewFilterValue(set, ['open'], 5, 'state:best_brew').filter,
       ).toEqual({ ...set, best_brew: false });
       expect(
-        withoutBrewFilterValue(set, 'active', 5, 'rating').filter.rating,
+        withoutBrewFilterValue(set, ['open'], 5, 'rating').filter.rating,
       ).toEqual({ lower: -1, upper: 5 });
     });
 
-    it('leaves the archive by its chip', () => {
-      const next = withoutBrewFilterValue(set, 'archive', 5, 'state:archive');
-      expect(next).toEqual({ filter: set, show: 'active' });
+    it('takes a state away by its chip, back to the open brews after the last', () => {
+      expect(
+        withoutBrewFilterValue(set, ['archive'], 5, 'state:archive'),
+      ).toEqual({ filter: set, states: ['open'] });
+      expect(
+        withoutBrewFilterValue(set, ['open', 'archive'], 5, 'state:open')
+          .states,
+      ).toEqual(['archive']);
     });
 
     it('drops the tools with the last method', () => {
       const next = withoutBrewFilterValue(
         set,
-        'active',
+        ['open'],
         5,
         'method_of_preparation:p1',
       ).filter;
@@ -347,7 +385,7 @@ describe('brew-list-view-rules', () => {
     });
 
     it('keeps the filter for a chip it does not know, and does not change it', () => {
-      const next = withoutBrewFilterValue(set, 'active', 5, 'mill:gone');
+      const next = withoutBrewFilterValue(set, ['open'], 5, 'mill:gone');
       expect(next.filter).toEqual(set);
       expect(next.filter).not.toBe(set);
     });
@@ -383,18 +421,18 @@ describe('brew-list-view-rules', () => {
         chart_data: true,
         rating: { lower: 3, upper: 5 },
       });
-      const state = toBrewFilterState(stored, sort, 'archive', 5);
+      const state = toBrewFilterState(stored, sort, ['open', 'archive'], 5);
       expect(state.sort).toBe(BREW_SORT_AFTER.BEAN_NAME);
       // Names run from A to Z unless reversed.
       expect(state.reversed).toBeTrue();
-      // The archive is a part of its own; the states narrow within it.
+      // The states shown together; the others narrow within them.
       expect(state.only).toEqual(['favourite', 'best_brew', 'chart_data']);
-      expect(state.segment).toBe('archive');
+      expect(state.show).toEqual(['open', 'archive']);
       expect(state.range).toEqual({ lower: 3, upper: 5 });
       expect(fromBrewFilterState(state, 5)).toEqual({
         filter: stored,
         sort,
-        show: 'archive',
+        states: ['open', 'archive'],
       });
     });
 
@@ -405,7 +443,7 @@ describe('brew-list-view-rules', () => {
           sort_after: BREW_SORT_AFTER.BREW_DATE,
           sort_order: BREW_SORT_ORDER.DESCENDING,
         },
-        'active',
+        ['open'],
         5,
       );
       expect(newest.reversed).toBeFalse();
@@ -422,7 +460,7 @@ describe('brew-list-view-rules', () => {
       const state = toBrewFilterState(
         filter({ method_of_preparation_tools: ['t1', 't2', 'gone'] }),
         sort,
-        'active',
+        ['open'],
         5,
       );
       const methods = new Map([
@@ -438,9 +476,31 @@ describe('brew-list-view-rules', () => {
       ).toEqual([]);
     });
 
+    it('keeps a stored rating range within a scale lowered since', () => {
+      const state = toBrewFilterState(
+        filter({ rating: { lower: 7, upper: 10 } }),
+        sort,
+        ['open'],
+        5,
+      );
+      expect(state.range).toEqual({ lower: 5, upper: 5 });
+      const whole = toBrewFilterState(
+        filter({ rating: { lower: -1, upper: 10 } }),
+        sort,
+        ['open'],
+        5,
+      );
+      // The whole scale stays the whole scale: nothing to reset.
+      expect(whole.range).toEqual({ lower: 0, upper: 5 });
+      expect(fromBrewFilterState(whole, 5).filter.rating).toEqual({
+        lower: -1,
+        upper: 5,
+      });
+    });
+
     it('shows the rating as a range from 0, which stores the whole scale', () => {
-      const state = toBrewFilterState(filter(), sort, 'active', 5);
-      expect(state.segment).toBe('open');
+      const state = toBrewFilterState(filter(), sort, ['open'], 5);
+      expect(state.show).toEqual(['open']);
       expect(state.range).toEqual({ lower: 0, upper: 5 });
       // 0 below takes the unrated brews along, as -1 stored did.
       expect(fromBrewFilterState(state, 5).filter.rating).toEqual({
@@ -451,7 +511,13 @@ describe('brew-list-view-rules', () => {
         fromBrewFilterState({ ...state, range: { lower: 2.5, upper: 4 } }, 5)
           .filter.rating,
       ).toEqual({ lower: 2.5, upper: 4 });
-      expect(fromBrewFilterState(state, 5).show).toBe('active');
+      expect(fromBrewFilterState(state, 5).states).toEqual(['open']);
+      // The archive where the settings hide it falls back to the open brews.
+      expect(
+        fromBrewFilterState({ ...state, show: ['archive'] }, 5, undefined, [
+          'open',
+        ]).states,
+      ).toEqual(['open']);
       // Without a range the sheet keeps the whole scale of the settings.
       expect(
         fromBrewFilterState({ ...state, range: undefined }, 10).filter.rating,
