@@ -44,8 +44,8 @@ export class CardRatingComponent {
 }
 
 /**
- * The heart of a favourite among the marks of a closed card: only to look
- * at, so a tap meant for the arrow below never hits it. The card says
+ * The heart of a favourite among the marks of a card, closed or open: only
+ * to look at, so a tap meant for the arrow below never hits it. The card says
  * "Favourite" with its name; the toggle is the first button of the opened
  * card (`app-card-actions`).
  */
