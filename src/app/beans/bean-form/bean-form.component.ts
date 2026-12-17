@@ -72,6 +72,7 @@ import {
   cellNumberText,
   costCell,
   greenBeanFormLayout,
+  hasFrozenData,
   moreFilled,
 } from '../../../stores/beans/bean-form-layout-rules';
 import { hasBeanName } from '../../../stores/beans/bean-form-rules';
@@ -338,7 +339,9 @@ export class BeanFormComponent {
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly nameMissing = signal(false);
 
-  protected readonly frozenOpen = signal(false);
+  protected readonly frozenOpen = linkedSignal(() =>
+    hasFrozenData(this.opened()),
+  );
   protected readonly moreOpen = signal(false);
 
   /** The photo field puts its photos on this entry. */

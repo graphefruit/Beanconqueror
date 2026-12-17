@@ -282,8 +282,11 @@ function frozenKeys(freezing: boolean, bean: FormBean): readonly BeanFormKey[] {
   return freezing || hasFrozenData(bean) ? FROZEN_KEYS : [];
 }
 
-/** A bean that was frozen keeps showing it, also once freezing is off. */
-function hasFrozenData(bean: FormBean): boolean {
+/**
+ * A bean that was frozen keeps showing it, also once freezing is off, and
+ * its freezing starts open: only an empty section starts folded.
+ */
+export function hasFrozenData(bean: FormBean): boolean {
   return (
     filled(bean.frozenDate) ||
     filled(bean.unfrozenDate) ||

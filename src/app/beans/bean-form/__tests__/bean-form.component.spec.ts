@@ -356,20 +356,36 @@ describe('BeanFormComponent', () => {
       expect(harness.db.entry<IBean>('BEANS', 'portion-2')).toEqual(sibling);
     });
 
-    it('folds freezing into one row that names what it holds', async () => {
+    it('opens freezing that holds values, and folds it into one row that names what it holds', async () => {
       withSwitches(true, false);
-      const { element } = await harness.open({
+      const { element, render } = await harness.open({
         bean: ingestBean(JSON.stringify(fullBean())),
       });
+      const row = () =>
+        [...element.querySelectorAll('app-more-row button')].find((button) =>
+          button.textContent?.includes('Frozen information'),
+        );
 
+      expect(row()?.getAttribute('aria-expanded')).toBe('true');
+      expect(element.querySelector('#bean-form-frozenNote')).not.toBeNull();
+
+      (row() as HTMLButtonElement).click();
+      await render();
+      expect(row()?.getAttribute('aria-expanded')).toBe('false');
+      expect(row()?.textContent).toContain('frozen');
+      expect(row()?.textContent).toContain('Zip lock');
+      expect(row()?.textContent).toContain('top shelf');
+      expect(element.querySelector('#bean-form-frozenNote')).toBeNull();
+    });
+
+    it('folds empty freezing of a bean', async () => {
+      withSwitches(true, true);
+      const { element } = await harness.open({});
       const row = [...element.querySelectorAll('app-more-row button')].find(
         (button) => button.textContent?.includes('Frozen information'),
       );
+
       expect(row?.getAttribute('aria-expanded')).toBe('false');
-      expect(row?.textContent).toContain('frozen');
-      expect(row?.textContent).toContain('Zip lock');
-      expect(row?.textContent).toContain('top shelf');
-      expect(element.querySelector('#bean-form-frozenNote')).toBeNull();
     });
   });
 
