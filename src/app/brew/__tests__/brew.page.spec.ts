@@ -38,6 +38,7 @@ import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { toPlainData } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BrewCardRowComponent } from '../brew-card-row/brew-card-row.component';
 import { BrewCardComponent } from '../brew-card/brew-card.component';
 import { BrewMenu } from '../brew-menu';
 import { BrewPage } from '../brew.page';
@@ -126,7 +127,7 @@ describe('BrewPage', () => {
     menu = jasmine.createSpyObj<BrewMenu>('BrewMenu', ['pick', 'run']);
     menu.pick.and.resolveTo(BREW_ACTION.CUPPING);
     menu.run.and.resolveTo();
-    TestBed.overrideComponent(BrewPage, {
+    TestBed.overrideComponent(BrewCardRowComponent, {
       remove: { imports: [BrewCardComponent] },
       add: { imports: [BrewCardStubComponent] },
     });
@@ -532,23 +533,23 @@ describe('BrewPage', () => {
     const shown = page();
     const brew = new Brew();
 
-    shown.toggle('a');
-    expect(shown.open()).toBe('a');
-    shown.toggle('b');
-    expect(shown.open()).toBe('b');
-    shown.toggle('b');
-    expect(shown.open()).toBeNull();
+    shown.cards.toggle('a');
+    expect(shown.cards.open()).toBe('a');
+    shown.cards.toggle('b');
+    expect(shown.cards.open()).toBe('b');
+    shown.cards.toggle('b');
+    expect(shown.cards.open()).toBeNull();
 
-    await shown.act(brew, BREW_ACTION.TOGGLE_FAVOURITE);
+    await shown.cards.act(brew, BREW_ACTION.TOGGLE_FAVOURITE);
     expect(menu.run.calls.mostRecent().args).toEqual([
       brew,
       BREW_ACTION.TOGGLE_FAVOURITE,
     ]);
 
-    const picked = shown.more(brew, 'a');
-    expect(shown.menuFor()).toBe('a');
+    const picked = shown.cards.more(brew, 'a');
+    expect(shown.cards.menuFor()).toBe('a');
     await picked;
-    expect(shown.menuFor()).toBeNull();
+    expect(shown.cards.menuFor()).toBeNull();
     expect(menu.run.calls.mostRecent().args).toEqual([
       brew,
       BREW_ACTION.CUPPING,
@@ -556,7 +557,7 @@ describe('BrewPage', () => {
 
     menu.run.calls.reset();
     menu.pick.and.resolveTo(undefined);
-    await shown.more(brew, 'a');
+    await shown.cards.more(brew, 'a');
     expect(menu.run.calls.count()).toBe(0);
   });
 
@@ -576,24 +577,24 @@ describe('BrewPage', () => {
   // A new value builds the brews of the cards shown again (BrewOfRowPipe).
   it('tells the cards when settings or names they show change', () => {
     const shown = page();
-    const first = shown.shownWith();
-    expect(shown.shownWith()).toBe(first);
+    const first = shown.cards.shownWith();
+    expect(shown.cards.shownWith()).toBe(first);
 
     const visible = settings().visible_list_view_parameters;
     settings.set({
       ...settings(),
       visible_list_view_parameters: { ...visible, mill: !visible.mill },
     });
-    const second = shown.shownWith();
+    const second = shown.cards.shownWith();
     expect(second).not.toBe(first);
 
     waters.change([{ name: 'Spring', config: { uuid: 'water' } }]);
-    expect(shown.shownWith()).not.toBe(second);
-    const third = shown.shownWith();
+    expect(shown.cards.shownWith()).not.toBe(second);
+    const third = shown.cards.shownWith();
 
     // A vessel edited elsewhere shows at once on every card.
     vessels.change([{ name: 'Jug', config: { uuid: 'vessel' } }]);
-    expect(shown.shownWith()).not.toBe(third);
+    expect(shown.cards.shownWith()).not.toBe(third);
   });
 
   it('stops listening when the page is destroyed', () => {
@@ -658,9 +659,13 @@ describe('BrewPage', () => {
       expect(measure).toHaveBeenCalled();
       const [first] = shown.rows();
       // A card of compact with the heads of its day and month above it.
-      expect(shown.estimate()(first)).toBe(100 + 43);
+      expect(shown.cards.estimate()(first)).toBe(100 + 43);
       expect(
-        shown.estimate()({ kind: 'archiveRow', key: 'archive-row', count: 1 }),
+        shown.cards.estimate()({
+          kind: 'archiveRow',
+          key: 'archive-row',
+          count: 1,
+        }),
       ).toBe(56);
       expect(shown.cardLevel.label()).toBe('Ansicht: Kompakt');
     });

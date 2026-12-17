@@ -280,7 +280,6 @@
     "BREW_BEAN_PART_NUMBER": "Bohne {{number}}",
     "BREW_BEANS_AND_MORE": "{{bean}} + {{count}} weitere",
     "BREW_BEAN_PART_AMOUNTS": "Anteile je Bohne",
-    "BREW_DOSE_OF_TOTAL": "{{part}} von {{total}}",
     "BREW_BEAN_PART_CHOOSE": "Bohne wählen",
     "BREW_BEAN_PART_REMOVE": "Diese Bohne entfernen",
     "BREW_BEAN_PART_SCALE_MINUS": "Waage zeigt {{reading}}, abzüglich {{minus}}, die schon darauf lagen",

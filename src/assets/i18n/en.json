@@ -280,7 +280,6 @@
     "BREW_BEAN_PART_NUMBER": "Bean {{number}}",
     "BREW_BEANS_AND_MORE": "{{bean}} + {{count}} more",
     "BREW_BEAN_PART_AMOUNTS": "Amount per bean",
-    "BREW_DOSE_OF_TOTAL": "{{part}} of {{total}}",
     "BREW_BEAN_PART_CHOOSE": "Choose bean",
     "BREW_BEAN_PART_REMOVE": "Remove this bean",
     "BREW_BEAN_PART_SCALE_MINUS": "Scale shows {{reading}}, minus {{minus}} already on it",
