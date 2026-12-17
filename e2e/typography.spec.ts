@@ -111,10 +111,15 @@ test.describe('brew cards at 200 % text size', () => {
   test('the brew list card keeps labels, date and time readable', async ({
     page,
   }) => {
-    // The time as the app language writes it, in the time zone of the
-    // browser: "10:30 AM", "8:30 AM" in UTC.
+    // The time with 24 hours in the time zone of the browser: "10:30",
+    // "08:30" in UTC.
     const clock = await page.evaluate(
-      (at) => new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(at),
+      (at) =>
+        new Intl.DateTimeFormat('en', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(at),
       now.getTime(),
     );
     await page.getByRole('tab', { name: 'Brews' }).click();

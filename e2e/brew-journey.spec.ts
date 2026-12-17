@@ -127,16 +127,11 @@ test('a new brew shows its entered values in the list and in the details', async
   await expect(detailValue(page, 'Brew Temperature')).toHaveText(/94\s°C/);
   await expect(detailHead(page)).toContainText('★ 3');
   await expect(detailGroup(page, 'Note')).toContainText('Juicy, bright');
-  // The day in the format of the settings, the time in the app language.
+  // The day in the format of the settings, the time with 24 hours.
+  const [day, time] = localDateTime(BREW_TEST_START).split(' ');
   const head = detailHead(page);
-  await expect(head).toContainText(
-    localDateTime(BREW_TEST_START).split(' ')[0],
-  );
-  await expect(head).toContainText(
-    new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(
-      BREW_TEST_START,
-    ),
-  );
+  await expect(head).toContainText(day);
+  await expect(head).toContainText(time);
 });
 
 test('editing a brew opens it with its values and saves the change', async ({

@@ -869,14 +869,13 @@ describe('brew-card-rules', () => {
       ).toEqual({ date: '04.12.2026', time: '17:05' });
     });
 
-    it('writes the time as the language of the app writes it', () => {
+    it('writes the time with 24 hours in every language', () => {
       const evening = at('2026-12-04T17:05:00');
-      expect(brewWhen(evening, 'MM/DD/YYYY', t, 'en', now).time).toMatch(
-        /^5:05\sPM$/,
-      );
-      expect(brewWhen(evening, 'DD.MM.YYYY', t, 'pt_BR', now).time).toBe(
-        '17:05',
-      );
+      expect(brewWhen(evening, 'MM/DD/YYYY', t, 'en', now).time).toBe('17:05');
+      expect(brewWhen(evening, 'DD.MM.YYYY', t, 'ko', now).time).toBe('17:05');
+      expect(
+        brewWhen(at('2026-12-04T08:14:00'), 'MM/DD/YYYY', t, 'en', now).time,
+      ).toBe('08:14');
     });
   });
 });
