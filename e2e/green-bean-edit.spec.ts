@@ -2,8 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
-import { BEANS } from './support/bean-data';
-import { closeBeanPage, dialogsClosed, showTab } from './support/beans';
+import { closeBeanPage, dialogsClosed } from './support/beans';
 import {
   createRoastingDataSet,
   GREEN_BEANS,
@@ -20,7 +19,7 @@ import { toast } from './support/toast';
 
 /**
  * Adding, editing and showing a green bean: the bean page with the fields of a green bean for
- * adding and editing, and a detail dialog that also lists the beans roasted from the green bean.
+ * adding and editing, and its details with the stock and the roasts of the green bean.
  */
 
 const DISCARD_QUESTION = /Bean information has been changed/;
@@ -59,11 +58,10 @@ test('a green bean is added with the values of its page', async ({ page }) => {
 
   await expect(toast(page, 'Green bean added')).toBeVisible();
   await dialogsClosed(page);
-  expect(await greenBeanNames(page)).toEqual([
-    GREEN_BEANS.brazil,
+  // Never roasted, it is among the first, by name with the other one without a buy date.
+  expect((await greenBeanNames(page)).slice(0, 2)).toEqual([
     'Colombia Huila',
     GREEN_BEANS.ethiopia,
-    GREEN_BEANS.kenya,
   ]);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
@@ -224,87 +222,67 @@ test('closing, the back key and Escape ask before the changes are dropped', asyn
   expect(await storedGreenBeans(page)).toEqual(data.GREEN_BEANS);
 });
 
-test('a long press on a card opens the green bean for editing', async ({
+test('a long press on a card opens its sheet "More actions"', async ({
   page,
 }) => {
   await startWithGreenBeans(page);
 
-  // The edit dialog opens while the finger is still down and hides the card
-  // from locators, so the touch ends on the element found before.
-  const card = await greenBeanCard(page, GREEN_BEANS.kenya)
-    .locator('ion-card')
+  // The sheet opens while the finger is still down and makes the card inert,
+  // so the touch ends on the element found before.
+  const head = await greenBeanCard(page, GREEN_BEANS.kenya)
+    .getByRole('button', { name: new RegExp(`^${GREEN_BEANS.kenya}`) })
+    .first()
     .elementHandle();
-  await card!.dispatchEvent('touchstart');
+  await head!.dispatchEvent('touchstart');
   await page.clock.runFor(600);
-  await card!.dispatchEvent('touchend');
+  await head!.dispatchEvent('touchend');
 
   await expect(
-    page.getByRole('dialog', { name: 'Edit green coffee' }),
+    page.getByRole('dialog', { name: GREEN_BEANS.kenya }),
   ).toBeVisible();
-  await expect(textField(page, 'Name')).toHaveValue(GREEN_BEANS.kenya);
+  await expect(
+    page.getByRole('menuitem', { name: 'Edit', exact: true }),
+  ).toBeVisible();
 });
 
-test('a tap on a card and "Details" show the green bean and its roasts', async ({
+test('"Details" shows the green bean with its stock first, its roasts and its values', async ({
   page,
 }) => {
   await startWithGreenBeans(page);
-  const details = page.getByRole('dialog', { name: 'Green bean details' });
-  // Ionic puts the content of a dialog into it through a slot, so it is found by element.
-  const content = page.locator('app-green-bean-detail');
-
-  for (const open of [
-    () => greenBeanCard(page, GREEN_BEANS.brazil).locator('ion-card').click(),
-    () => greenBeanAction(page, GREEN_BEANS.brazil, 'Details'),
-  ]) {
-    await open();
-    await expect(details).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Green bean details' }),
-    ).toBeVisible();
-    const tabs = content.getByRole('tab');
-    await expect(tabs).toHaveCount(3);
-    for (const [i, name] of [
-      'General',
-      'Variety information',
-      'Roasts',
-    ].entries()) {
-      await expect(tabs.nth(i)).toHaveAccessibleName(name);
-    }
-    await expect(content.getByRole('tabpanel')).toHaveAccessibleName('General');
-    await expect(content.getByRole('tabpanel')).toMatchAriaSnapshot(`
-      - text: "Name: Brazil Cerrado Buy date: 30.01.2026"
-      - heading "More information" [level=2]
-      - text: "Weight: 5000 Cost: 45 Flavour profile: Nutty Cupping points: 86"
-      - checkbox "Decaffeinated:" [disabled]
-      - text: "Website: https://example.com/brazil EAN / Articlenumber: 4006381333931"
-      - checkbox "Archive?:" [disabled]
-      - text: "Notes?: Natural from the cooperative"
-    `);
-    await expect(content.locator('pre')).toHaveText(
-      'Natural\nfrom the cooperative',
-      { useInnerText: true },
-    );
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await dialogsClosed(page);
-  }
 
   await greenBeanAction(page, GREEN_BEANS.brazil, 'Details');
-  await showTab(content.getByRole('tab', { name: 'Roasts' }));
-  // The roasted beans as cards of the bean list, without their menu.
-  const roasts = content.locator('bean-information');
-  await expect(roasts).toHaveCount(2);
-  await expect(roasts.nth(0)).toContainText(BEANS.alpha);
-  await expect(roasts.nth(1)).toContainText(BEANS.blend);
+  await expect(page).toHaveURL(/\/home\/profile\/green-beans\/[^/]+$/);
+  const detail = page.locator('app-green-bean-detail');
   await expect(
-    content.getByRole('button', { name: /^More actions for / }),
-  ).toHaveCount(0);
-  await page
-    .locator('ion-modal')
-    .getByRole('button', { name: 'Back', exact: true })
-    .click();
+    detail.getByRole('heading', { level: 2, name: GREEN_BEANS.brazil }),
+  ).toBeVisible();
+  // 300 g and 1200 g were roasted of the 5000 g.
+  await expect(detail).toContainText('3,500 g of 5,000 g');
+  await expect(detail).toContainText('1,500 g consumed');
+  const roasts = detail.getByRole('region', { name: 'Roasts' });
+  await expect(roasts.getByRole('button')).toHaveCount(2);
+  const notes = detail.getByRole('region', { name: 'Note' });
+  await expect(notes).toContainText('Natural\nfrom the cooperative', {
+    useInnerText: true,
+  });
+  await expect(detail.getByRole('region', { name: 'Purchase' })).toContainText(
+    '4006381333931',
+  );
+
+  // A roast opens its roasted bean.
+  await roasts.getByRole('button').first().click();
+  await expect(page.getByRole('dialog', { name: 'Bean' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: /Alpha Filter|Gamma Blend/ }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
   await dialogsClosed(page);
 
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/profile\/green-beans$/);
+
   await greenBeanAction(page, GREEN_BEANS.ethiopia, 'Details');
-  await showTab(content.getByRole('tab', { name: 'Roasts' }));
-  await expect(content.getByText('No roasts yet')).toBeVisible();
+  await expect(
+    page.locator('app-green-bean-detail').getByText('No roasts yet'),
+  ).toBeVisible();
 });

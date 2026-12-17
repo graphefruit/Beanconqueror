@@ -4,15 +4,22 @@ import { expect, test } from './fixtures';
 import { createBeanDataSet, type BeanDataSet } from './support/bean-data';
 import { BEAN_TEST_NOW, dialogsClosed } from './support/beans';
 import { openFromProfile } from './support/profile';
+import {
+  deleteSheet,
+  greenBeanAction,
+  greenBeanCard,
+  greenBeanCards,
+} from './support/roasting';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
-import { toast } from './support/toast';
+import { toast, toastButton } from './support/toast';
 
 /**
- * Deleting a green bean: after a question it is removed together with the
- * entries that depend on it, and each removed entry leaves a local note. A
- * grinder and a preparation method are deleted with Undo
- * (mill-actions.spec.ts, preparation-actions.spec.ts).
+ * Deleting a green bean: the sheet names what goes along and offers archiving
+ * instead; once Undo is gone it is removed together with the entries that
+ * depend on it, and each removed entry leaves a local note. A grinder and a
+ * preparation method are deleted with Undo as well (mill-actions.spec.ts,
+ * preparation-actions.spec.ts).
  */
 
 interface Stored {
@@ -36,17 +43,14 @@ async function storedUuids(page: Page, key: string): Promise<string[]> {
 }
 
 /**
- * Deletes the entry named `DOOMED` on the open list, first answering the
- * question with no, and checks what is stored afterwards and after a restart.
+ * Deletes the entry named `DOOMED` on the open list, first closing the sheet,
+ * then taking Undo, and checks what is stored afterwards and after a restart.
  */
 async function deleteAndCheck(
   page: Page,
   flow: {
-    card: string;
-    options: RegExp;
-    question: string;
-    /** How many brews the question says go along. */
-    removedBrews: number;
+    /** The text of the sheet: what goes along. */
+    text: string;
     toast: string;
     /** What is stored afterwards, per collection. */
     left: Record<string, string[]>;
@@ -56,17 +60,14 @@ async function deleteAndCheck(
     open: () => Promise<void>;
   },
 ): Promise<void> {
-  const card = page.locator(flow.card).filter({ hasText: DOOMED });
-  const choose = async (answer: 'Yes' | 'No') => {
-    await card.getByRole('button', { name: flow.options }).click();
-    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-    const question = page.getByRole('alertdialog');
-    await expect(question).toContainText(flow.question);
-    // The number is part of the name a screen reader announces.
-    await expect(question).toHaveAccessibleName(
-      new RegExp(`${flow.removedBrews} brews`),
-    );
-    await question.getByRole('button', { name: answer }).click();
+  const card = greenBeanCard(page, DOOMED);
+  const sheet = deleteSheet(page);
+  const choose = async () => {
+    await greenBeanAction(page, DOOMED, 'Delete');
+    await expect(
+      page.getByRole('dialog', { name: `Delete “${DOOMED}”?` }),
+    ).toBeVisible();
+    await expect(sheet).toContainText(flow.text);
   };
   const stored = async () =>
     Object.fromEntries(
@@ -78,13 +79,25 @@ async function deleteAndCheck(
     );
   const before = await stored();
 
-  await choose('No');
+  await choose();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
   await expect(card).toBeVisible();
   expect(await stored()).toEqual(before);
 
-  await choose('Yes');
+  await choose();
+  await sheet.getByRole('button', { name: 'Delete anyway' }).click();
   await expect(toast(page, flow.toast)).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await toastButton(page, flow.toast, 'Undo').click();
+  await expect(card).toBeVisible();
+  expect(await stored()).toEqual(before);
+
+  await choose();
+  await sheet.getByRole('button', { name: 'Delete anyway' }).click();
+  // Nothing is deleted while Undo is offered.
+  expect(await stored()).toEqual(before);
+  await toastButton(page, flow.toast, 'Close').click();
   await dialogsClosed(page);
   await expect(card).toHaveCount(0);
   await expect.poll(stored).toEqual(flow.left);
@@ -104,13 +117,13 @@ async function deleteAndCheck(
   // The same after a restart.
   await page.goto('/');
   await flow.open();
-  await expect(page.locator(flow.card).first()).toBeVisible();
+  await expect(greenBeanCards(page).first()).toBeVisible();
   await expect(card).toHaveCount(0);
   expect(await stored()).toEqual(flow.left);
   expect(await readStoredValue(page, 'DELETION_JOURNAL')).toEqual(notes);
 }
 
-test('deleting a green bean removes it, the beans roasted from it and their brews after a question', async ({
+test('deleting a green bean removes it, the beans roasted from it and their brews once Undo is gone', async ({
   page,
 }) => {
   const base: BeanDataSet = createBeanDataSet({ now: BEAN_TEST_NOW });
@@ -167,11 +180,8 @@ test('deleting a green bean removes it, the beans roasted from it and their brew
   await open();
 
   await deleteAndCheck(page, {
-    card: 'green-bean-information',
-    options: /^More actions for /,
-    question: `Delete green bean? All beans roasted from it and their ${own.length} brews will be deleted as well!`,
-    removedBrews: own.length,
-    toast: 'Green bean has been deleted',
+    text: `2 roasted beans and ${own.length} brews are deleted with it.`,
+    toast: `“${DOOMED}” deleted · with 2 roasted beans and ${own.length} brews`,
     left: {
       GREEN_BEANS: ['kept-uuid'],
       BEANS: uuids(beans.filter((bean) => !roasted.has(bean.config.uuid))),

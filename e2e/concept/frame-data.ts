@@ -338,11 +338,17 @@ export async function greenBeanActionDe(
   const search = page.getByRole('searchbox', { name: 'Rohkaffee durchsuchen' });
   await search.fill(name);
   await search.blur();
-  await page
-    .locator('green-bean-information')
+  const head = page
+    .getByRole('button', { name: new RegExp(`^${name} ?(,|$)`) })
     .filter({ visible: true })
-    .filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) })
+    .first();
+  if ((await head.getAttribute('aria-expanded')) !== 'true') {
+    await head.click();
+  }
+  await page
     .getByRole('button', { name: `Weitere Aktionen für ${name}` })
+    .filter({ visible: true })
+    .first()
     .click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }

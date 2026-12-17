@@ -8,7 +8,6 @@ import {
   machineNames,
   MACHINES,
   machineSegment,
-  sectionTab,
   startWithRoastingMachines,
 } from './support/roasting';
 
@@ -31,10 +30,8 @@ test('the machine page lists the current machines by name with their roasts', as
 }) => {
   await startWithRoastingMachines(page);
 
-  await expect(sectionTab(page, 'Roasting Machines')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  // In the stack of the profile tab since the own tab bar of roasting went.
+  await expect(page).toHaveURL(/\/home\/profile\/roasting-machines$/);
   await expect(machineSegment(page, 'Current')).toHaveAttribute(
     'aria-selected',
     'true',

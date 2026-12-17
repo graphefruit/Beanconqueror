@@ -100,8 +100,8 @@ const SCREENS: {
   {
     part: 'roasting, the helpers and the barista mode',
     routes: [
-      '/roasting-section/dashboard',
-      '/roasting-section/roasting-machine',
+      '/home/profile/green-beans',
+      '/home/profile/roasting-machines',
       '/helper',
       '/helper/brew-ratio',
       '/helper/water-hardness',
@@ -111,10 +111,10 @@ const SCREENS: {
     ],
     // Lists without entries in the data set get one through their form.
     prepare: async (page, t) => {
-      await show(page, '/roasting-section/dashboard');
+      await show(page, '/home/profile/green-beans');
       await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
       await addNamed(page, t, 'Kenya AA');
-      await show(page, '/roasting-section/roasting-machine');
+      await show(page, '/home/profile/roasting-machines');
       await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
       await addNamed(page, t, 'Kaffeeröster 1');
     },
@@ -123,13 +123,13 @@ const SCREENS: {
 
 /**
  * The card components of the lists. The redesigned cards (beans, brews,
- * grinders, methods, waters) are one button each, without heading.
+ * grinders, methods, waters, green coffee) are one button each, without
+ * heading.
  */
 const LIST_CARDS: Record<string, string> = {
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
-  '/roasting-section/dashboard': 'green-bean-information',
-  '/roasting-section/roasting-machine': 'roasting-machine-information-card',
+  '/home/profile/roasting-machines': 'roasting-machine-information-card',
 };
 
 async function start(page: Page, language: Language): Promise<void> {

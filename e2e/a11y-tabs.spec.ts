@@ -179,7 +179,7 @@ for (const language of ['en', 'de'] as const) {
 
       // The bean and brew lists have no segments any more: their archive is
       // a filter (V5 T3, V5-11 b).
-      await show(page, '/roasting-section/roasting-machine');
+      await show(page, '/home/profile/roasting-machines');
       await expect(
         page
           .locator('app-roasting-machine')
@@ -212,8 +212,8 @@ for (const language of ['en', 'de'] as const) {
       for (const [route, screen] of [
         // The bean, brew, grinder, method and water pages show their archive
         // without segments.
+        // The green coffee shows its archive by a filter, too.
         ['/home/profile/graph', 'app-graph'],
-        ['/roasting-section/dashboard', 'app-green-beans'],
       ] as const) {
         await show(page, route);
         await expectPanelOfSelectedTab(page.locator(screen));

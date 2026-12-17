@@ -7,7 +7,6 @@
   "src/app/beans/bean-popover-list/bean-popover-list.component.ts",
   "src/app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component.ts",
   "src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts",
-  "src/app/roasting-section/roasting-section.routes.ts",
   "src/classes/brew/baristamodeBrew.ts",
   "src/classes/devices/acaia/acaia.ts",
   "src/classes/devices/acaia/decoder.ts",

@@ -199,19 +199,9 @@
       "count": 4
     }
   },
-  "e2e/green-bean-actions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/green-bean-edit.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
-    }
-  },
-  "e2e/green-bean-list.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
+      "count": 2
     }
   },
   "e2e/import-backup.spec.ts": {
@@ -338,11 +328,6 @@
   "e2e/screens/graph.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 7
-    }
-  },
-  "e2e/screens/green-bean.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
     }
   },
   "e2e/screens/info.screens.ts": {
@@ -478,7 +463,7 @@
   },
   "e2e/support/roasting.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     }
   },
   "e2e/support/settings.ts": {
@@ -2299,11 +2284,6 @@
     },
     "no-empty": {
       "count": 2
-    }
-  },
-  "src/components/green-bean-information/green-bean-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {

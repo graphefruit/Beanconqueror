@@ -84,8 +84,8 @@ async function switchOnSections(page: Page, toggles: string[]): Promise<void> {
  * Every page of the former side menu: the hub entry that opens it (the second
  * tap after the Profile tab; the fields of a brew and a bean are rows of their
  * settings group, the third tap), the page and its screen title. Optional sections
- * first have to be switched on. Calculations and roasting still switch between
- * their two pages with a tab bar of their own, so they open without the app's.
+ * first have to be switched on. Calculations still switch between their pages
+ * with a tab bar of their own, so they open without the app's.
  */
 const FORMER_MENU_PAGES = [
   {
@@ -134,10 +134,10 @@ const FORMER_MENU_PAGES = [
   },
   {
     entry: 'Green beans',
-    url: /\/roasting-section\/dashboard$/,
-    title: 'Green Beans',
+    url: /\/home\/profile\/green-beans$/,
+    title: 'Green beans',
     switchOn: 'Bean Roasting',
-    ownTabBar: true,
+    listHead: true,
   },
 ] as const;
 
@@ -184,6 +184,16 @@ for (const target of FORMER_MENU_PAGES) {
   });
 }
 
+test('the former link of the roasting machines opens their page in the profile', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+
+  await followInAppLink(page, '/roasting-section/roasting-machine');
+  await expect(page).toHaveURL(/\/home\/profile\/roasting-machines$/);
+  await expectProfileTabSelected(page);
+});
+
 test('water is listed in the profile once the section is switched on', async ({
   page,
 }) => {
@@ -225,6 +235,11 @@ for (const { from, to, add } of [
     add: 'Add preparation',
   },
   { from: '/home/mills', to: '/home/profile/mills', add: 'Add grinder' },
+  {
+    from: '/roasting-section/dashboard',
+    to: '/home/profile/green-beans',
+    add: 'Add green bean',
+  },
 ] as const) {
   test(`the former tab link ${from} still opens its section`, async ({
     page,
@@ -233,7 +248,8 @@ for (const { from, to, add } of [
 
     await followInAppLink(page, from);
     await expect(page).toHaveURL(new RegExp(`${to}$`));
-    await expect(page.getByRole('button', { name: add })).toBeVisible();
+    // An empty list offers adding in its middle, too.
+    await expect(page.getByRole('button', { name: add }).first()).toBeVisible();
     await expectProfileTabSelected(page);
 
     // Opened from elsewhere, back still leads to the profile.
