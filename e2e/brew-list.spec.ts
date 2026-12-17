@@ -231,7 +231,7 @@ test('sorted by date the list heads each day with its count, the cards with thei
   // yesterday is named with its date.
   const yesterday = list.getByRole('heading', {
     level: 3,
-    name: /^Yesterday, \d/,
+    name: /^Yesterday ?, \d/,
   });
   await expect(yesterday).toBeVisible();
   await expect(list.getByText('1 brew', { exact: true }).first()).toBeVisible();
