@@ -50,14 +50,39 @@ export function countBySegment(
   return count;
 }
 
-/** The states of a bean the list shows besides those in stock (V5-11 b). */
-export type BeanState = 'frozen' | 'archive';
+/** The states of a bean in the order of their groups in the list. */
+export const BEAN_STATES: readonly BeanSegment[] = [
+  'open',
+  'frozen',
+  'archive',
+];
+
+/** What the list shows while nothing else is chosen: the beans in stock. */
+export const START_STATES: readonly BeanSegment[] = ['open'];
 
 /** What the list shows of the beans that pass the filters. */
 export interface BeanListView {
   readonly query: string;
-  /** The states ticked under "Filter": only these show; none shows the stock. */
-  readonly states: readonly BeanState[];
+  /** The states ticked under "Show"; none, as before there was a choice, is the stock. */
+  readonly states: readonly BeanSegment[];
+}
+
+/**
+ * The states of `chosen` that the list offers, in the order of the groups;
+ * the beans in stock when none is left, as the list never shows nothing.
+ */
+export function offeredStates(
+  chosen: readonly BeanSegment[],
+  offered: readonly BeanSegment[],
+): BeanSegment[] {
+  const kept = BEAN_STATES.filter(
+    (state) => chosen.includes(state) && offered.includes(state),
+  );
+  return kept.length > 0 ? kept : [...START_STATES];
+}
+
+function isStart(states: readonly BeanSegment[]): boolean {
+  return states.length === 0 || (states.length === 1 && states[0] === 'open');
 }
 
 type ListBean = Pick<
@@ -72,6 +97,8 @@ export interface BeanRow<T> {
   readonly bean: T;
   /** The portions of a bag, the bean among them; empty for one bean. */
   readonly portions: readonly T[];
+  /** The first card of a state, while the list shows several: its head. */
+  readonly head?: { readonly state: BeanSegment; readonly count: number };
 }
 
 export interface BeanListResult<T> {
@@ -85,10 +112,11 @@ export interface BeanListResult<T> {
 }
 
 /**
- * The cards of the bean list (V5 T3) from `beans`, which passed search and
- * filters in their order: a search finds over all states, otherwise only
- * the states ticked show, the beans in stock without one. The portions of
- * a frozen bag share the card of the first of them.
+ * The cards of the bean list from `beans`, which passed search and
+ * filters in their order: a search finds over all states, otherwise the
+ * states ticked show. With beans of several states the cards go by state,
+ * each state headed by its count. The portions of a frozen bag share the
+ * card of the first of them.
  */
 export function beanListRows<T extends ListBean>(
   beans: readonly T[],
@@ -98,7 +126,7 @@ export function beanListRows<T extends ListBean>(
   const counts = countBySegment(beans);
   const shown = beans.filter((bean) => showing.has(segmentOf(bean)));
   return {
-    rows: frozenBags(shown),
+    rows: byState(frozenBags(shown)),
     shown: shown.length,
     counts,
     archived: showing.has('archive') ? 0 : counts.archive,
@@ -109,7 +137,27 @@ function shownSegments(view: BeanListView): ReadonlySet<BeanSegment> {
   if (view.query.trim() !== '') {
     return new Set(['open', 'frozen', 'archive']);
   }
-  return new Set(view.states.length > 0 ? view.states : ['open']);
+  return new Set(isStart(view.states) ? START_STATES : view.states);
+}
+
+/**
+ * The rows in the order of the states, a head on the first of each, if
+ * several; a head counts the cards below it, a frozen bag as one.
+ */
+function byState<T extends ListBean>(rows: BeanRow<T>[]): BeanRow<T>[] {
+  const groups = perSegment((): BeanRow<T>[] => []);
+  for (const row of rows) {
+    groups[segmentOf(row.bean)].push(row);
+  }
+  const filled = BEAN_STATES.filter((state) => groups[state].length > 0);
+  if (filled.length < 2) {
+    return rows;
+  }
+  return filled.flatMap((state) => {
+    const [first, ...rest] = groups[state];
+    const count = groups[state].length;
+    return [{ ...first, head: { state, count } }, ...rest];
+  });
 }
 
 /**
@@ -172,13 +220,14 @@ export type BeanFilterKind =
 
 /**
  * The values that narrow the list, one chip each: favourites, each state
- * ticked, each roasting type and roaster, then each range and date that
- * differs from the start `none`. The sort is no filter.
+ * ticked unless only the beans in stock show, each roasting type and
+ * roaster, then each range and date that differs from the start `none`.
+ * The sort is no filter.
  */
 export function beanFilterValues(
   filter: IBeanPageFilter,
   none: IBeanPageFilter,
-  states: readonly BeanState[],
+  states: readonly BeanSegment[],
 ): FilterValue<BeanFilterKind>[] {
   const differs = (a: unknown, b: unknown) =>
     JSON.stringify(a) !== JSON.stringify(b);
@@ -188,7 +237,7 @@ export function beanFilterValues(
     set ? [filterValue(kind, value)] : [];
   return [
     ...when(filter.favourite, 'favourite'),
-    ...each('state', states),
+    ...each('state', isStart(states) ? [] : states),
     ...each('type', filter.bean_roasting_type),
     ...each('roaster', filter.bean_roaster),
     ...when(differs(filter.rating, none.rating), 'rating'),
@@ -202,22 +251,23 @@ export function beanFilterValues(
 export function beanFilterCount(
   filter: IBeanPageFilter,
   none: IBeanPageFilter,
-  states: readonly BeanState[],
+  states: readonly BeanSegment[],
 ): number {
   return beanFilterValues(filter, none, states).length;
 }
 
 /**
  * Filter and states without the value of the chip `key`; a range or date
- * goes back to the start `none`. Without a roaster left the field goes, as
- * an empty list would let no bean pass.
+ * goes back to the start `none`, the last state to the beans in stock.
+ * Without a roaster left the field goes, as an empty list would let no
+ * bean pass.
  */
 export function withoutBeanFilterValue(
   filter: IBeanPageFilter,
   none: IBeanPageFilter,
-  states: readonly BeanState[],
+  states: readonly BeanSegment[],
   key: string,
-): { filter: IBeanPageFilter; states: BeanState[] } {
+): { filter: IBeanPageFilter; states: BeanSegment[] } {
   const chip = beanFilterValues(filter, none, states).find(
     (one) => one.key === key,
   );
@@ -225,6 +275,9 @@ export function withoutBeanFilterValue(
   const rest = states.filter(
     (state) => chip?.kind !== 'state' || state !== chip.value,
   );
+  if (rest.length === 0) {
+    rest.push(...START_STATES);
+  }
   switch (chip?.kind) {
     case 'favourite':
       next.favourite = false;

@@ -111,6 +111,8 @@ describe('FilterSheetComponent', () => {
       LIST_FILTER_APPLY: '{{result}} anzeigen',
       LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
       LIST_FILTER_STATES: 'Filter',
+      LIST_FILTER_SHOW: 'Zeigen',
+      LIST_FILTER_SHOW_KEEP: 'Mindestens einer bleibt angehakt.',
       LIST_FILTER_ALL_VALUES: 'alle {{count}}',
       LIST_FILTER_BACK: 'Zurück zu Sortieren und filtern',
       LIST_FILTER_CLEAR_SELECTION: 'Auswahl aufheben',
@@ -729,5 +731,88 @@ describe('FilterSheetComponent', () => {
     expect(element().querySelector('.foot [role=status]').textContent).toBe(
       '8 Zubereitungen. 2 passende Bohnen liegen im Archiv.',
     );
+  });
+
+  describe('with states to show', () => {
+    const SHOWN: FilterSheetModel = {
+      ...MODEL,
+      only: [{ value: 'favourite', label: 'Nur Favoriten', count: 2 }],
+      show: {
+        options: [
+          { value: 'open', label: 'Vorrätig', count: 5 },
+          { value: 'frozen', label: 'Gefroren', count: 3 },
+        ],
+        start: ['open'],
+      },
+    };
+
+    function group(): HTMLFieldSetElement {
+      return element().querySelector('fieldset.show');
+    }
+
+    function keep(): HTMLElement | null {
+      return group().querySelector<HTMLElement>('.keep');
+    }
+
+    beforeEach(async () => {
+      fixture.componentRef.setInput('model', SHOWN);
+      fixture.componentRef.setInput('state', { ...START, show: ['open'] });
+      await settle();
+    });
+
+    it('offers them under "Show", apart from the filter of favourites', () => {
+      expect(group().querySelector('legend').textContent.trim()).toBe('Zeigen');
+      expect(box('Vorrätig').closest('fieldset')).toBe(group());
+      expect(box('Nur Favoriten').closest('fieldset')).not.toBe(group());
+      expect(box('Gefroren').checked).toBeFalse();
+    });
+
+    it('keeps the last state ticked, disabled and said why', async () => {
+      expect(box('Vorrätig').checked).toBeTrue();
+      expect(box('Vorrätig').disabled).toBeTrue();
+      expect(
+        box('Vorrätig').querySelector('.visually-hidden').textContent,
+      ).toBe('Vorrätig, 5. Mindestens einer bleibt angehakt.');
+      expect(keep().textContent.trim()).toBe(
+        'Mindestens einer bleibt angehakt.',
+      );
+      expect(keep().ariaHidden).toBe('true');
+
+      tick('Gefroren', true);
+      await settle();
+      expect(box('Vorrätig').disabled).toBeFalse();
+      expect(keep()).toBeNull();
+
+      tick('Vorrätig', false);
+      await settle();
+      expect(box('Gefroren').disabled).toBeTrue();
+      // A tap that still got through leaves one state.
+      tick('Gefroren', false);
+      await settle();
+      expect(box('Gefroren').checked).toBeTrue();
+    });
+
+    it('resets to the start, and closes with the states shown', async () => {
+      const reset = element().querySelector<
+        HTMLElement & { disabled: boolean }
+      >('ion-button.reset');
+      expect(reset.disabled).toBeTrue();
+      tick('Gefroren', true);
+      tick('Vorrätig', false);
+      await settle();
+      expect(reset.disabled).toBeFalse();
+
+      element().querySelector<HTMLElement>('.foot ion-button').click();
+      await settle();
+      expect(dismissed[0].data).toEqual(
+        jasmine.objectContaining({ show: ['frozen'], only: [] }),
+      );
+
+      reset.click();
+      await settle();
+      expect(box('Vorrätig').checked).toBeTrue();
+      expect(box('Gefroren').checked).toBeFalse();
+      expect(reset.disabled).toBeTrue();
+    });
   });
 });

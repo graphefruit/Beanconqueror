@@ -2675,6 +2675,8 @@
     "LIST_FILTER_SORT": "Sortieren",
     "LIST_FILTER_ORDER": "Reihenfolge",
     "LIST_FILTER_STATES": "Filter",
+    "LIST_FILTER_SHOW": "Zeigen",
+    "LIST_FILTER_SHOW_KEEP": "Mindestens einer bleibt angehakt.",
     "LIST_FILTER_SEGMENT": "Anzeigen",
     "LIST_SEGMENT_OPEN": "Offen",
     "LIST_SEGMENT_ARCHIVE": "Archiviert",

@@ -2675,6 +2675,8 @@
     "LIST_FILTER_SORT": "Sort",
     "LIST_FILTER_ORDER": "Order",
     "LIST_FILTER_STATES": "Filter",
+    "LIST_FILTER_SHOW": "Show",
+    "LIST_FILTER_SHOW_KEEP": "At least one stays ticked.",
     "LIST_FILTER_SEGMENT": "Show",
     "LIST_SEGMENT_OPEN": "Open",
     "LIST_SEGMENT_ARCHIVE": "Archived",

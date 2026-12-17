@@ -8,6 +8,7 @@ import {
   beansByName,
   countBySegment,
   isActiveBean,
+  offeredStates,
   perSegment,
   roasterCounts,
   segmentOf,
@@ -117,36 +118,102 @@ describe('bean list view', () => {
   const keys = (result: { rows: { key: string }[] }) =>
     result.rows.map((row) => row.key);
 
-  it('shows the beans in stock unless a state is ticked', () => {
-    const result = beanListRows(all, { query: '', states: [] });
+  const heads = (result: {
+    rows: { key: string; head?: { state: string; count: number } }[];
+  }) => result.rows.map((row) => [row.key, row.head?.state, row.head?.count]);
 
-    expect(keys(result)).toEqual(['stock']);
-    expect(result.shown).toBe(1);
-    expect(result.counts).toEqual({ open: 1, frozen: 1, archive: 1 });
-    expect(result.archived).toBe(1);
+  it('shows the beans in stock by default, also for an old empty choice', () => {
+    for (const states of [['open'], []] as const) {
+      const result = beanListRows(all, { query: '', states });
+
+      expect(keys(result)).toEqual(['stock']);
+      expect(result.shown).toBe(1);
+      expect(result.counts).toEqual({ open: 1, frozen: 1, archive: 1 });
+      expect(result.archived).toBe(1);
+      expect(result.rows[0].head).toBeUndefined();
+    }
   });
 
-  it('shows only the states ticked, in the order given', () => {
+  it('shows the states ticked together, without a head for one state', () => {
     expect(keys(beanListRows(all, { query: '', states: ['frozen'] }))).toEqual([
       'frozen',
     ]);
     expect(
-      keys(beanListRows(all, { query: '', states: ['archive', 'frozen'] })),
-    ).toEqual(['frozen', 'archived']);
+      beanListRows(all, { query: '', states: ['frozen'] }).rows[0].head,
+    ).toBeUndefined();
+    expect(
+      heads(beanListRows(all, { query: '', states: ['open', 'frozen'] })),
+    ).toEqual([
+      ['stock', 'open', 1],
+      ['frozen', 'frozen', 1],
+    ]);
     expect(beanListRows(all, { query: '', states: ['archive'] }).archived).toBe(
       0,
     );
   });
 
-  it('finds over all states while searching', () => {
-    const result = beanListRows(all, { query: 'x', states: [] });
+  it('groups by state in the order in stock, frozen, archived, each sorted as passed', () => {
+    const beans = [
+      bean('a1', { finished: true }),
+      bean('f1', { frozenDate: FROZEN }),
+      bean('s1'),
+      bean('a2', { finished: true }),
+      bean('s2'),
+    ];
+    const result = beanListRows(beans, {
+      query: '',
+      states: ['archive', 'frozen', 'open'],
+    });
 
-    expect(keys(result)).toEqual(['stock', 'frozen', 'archived']);
+    expect(heads(result)).toEqual([
+      ['s1', 'open', 2],
+      ['s2', undefined, undefined],
+      ['f1', 'frozen', 1],
+      ['a1', 'archive', 2],
+      ['a2', undefined, undefined],
+    ]);
+  });
+
+  it('counts the cards of a state in its head, a frozen bag as one', () => {
+    const bag = { frozenDate: FROZEN, frozenGroupId: 'bag' };
+    const beans = [
+      stock,
+      bean('p1', bag),
+      bean('p2', bag),
+      bean('p3', bag),
+      bean('f2', { frozenDate: FROZEN }),
+    ];
+    const result = beanListRows(beans, {
+      query: '',
+      states: ['open', 'frozen'],
+    });
+
+    expect(heads(result)).toEqual([
+      ['stock', 'open', 1],
+      ['group-bag', 'frozen', 2],
+      ['f2', undefined, undefined],
+    ]);
+  });
+
+  it('heads only the states that have beans', () => {
+    expect(
+      heads(beanListRows([stock], { query: '', states: ['open', 'frozen'] })),
+    ).toEqual([['stock', undefined, undefined]]);
+  });
+
+  it('finds over all states while searching, grouped by state', () => {
+    const result = beanListRows(all, { query: 'x', states: ['open'] });
+
+    expect(heads(result)).toEqual([
+      ['stock', 'open', 1],
+      ['frozen', 'frozen', 1],
+      ['archived', 'archive', 1],
+    ]);
     expect(result.archived).toBe(0);
   });
 
   it('ignores a search of only spaces', () => {
-    expect(keys(beanListRows(all, { query: '  ', states: [] }))).toEqual([
+    expect(keys(beanListRows(all, { query: '  ', states: ['open'] }))).toEqual([
       'stock',
     ]);
   });
@@ -180,14 +247,15 @@ describe('bean list view', () => {
       bean('p1', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
       bean('p2', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
     ];
-    const result = beanListRows(beans, { query: 'x', states: [] });
+    const result = beanListRows(beans, { query: 'x', states: ['open'] });
 
     expect(result.rows.map((row) => [row.key, row.portions.length])).toEqual([
       ['original', 0],
-      ['used', 0],
       ['group-bag', 2],
+      ['used', 0],
     ]);
-    expect(result.rows[2].bean.config.uuid).toBe('p1');
+    expect(result.rows[1].bean.config.uuid).toBe('p1');
+    expect(result.rows[1].head).toEqual({ state: 'frozen', count: 1 });
   });
 
   it('counts the filters set: favourites, states and each property', () => {
@@ -200,10 +268,10 @@ describe('bean list view', () => {
       roastingDateEnd: '',
       bean_roaster: [],
     };
-    expect(beanFilterCount(none, none, [])).toBe(0);
+    expect(beanFilterCount(none, none, ['open'])).toBe(0);
     // A stored filter of an older version lacks the roasters.
     expect(
-      beanFilterCount({ ...none, bean_roaster: undefined }, none, []),
+      beanFilterCount({ ...none, bean_roaster: undefined }, none, ['open']),
     ).toBe(0);
     expect(
       beanFilterCount(
@@ -244,8 +312,14 @@ describe('bean list view', () => {
       bean_roaster: ['The Barn', 'Bonanza', 'The Barn'],
     } as unknown as IBeanPageFilter;
 
+    it('names the states only when they differ from the beans in stock', () => {
+      expect(beanFilterValues(none, none, ['open'])).toEqual([]);
+      expect(
+        beanFilterValues(none, none, ['open', 'frozen']).map((one) => one.key),
+      ).toEqual(['state:open', 'state:frozen']);
+    });
+
     it('names states, each type and roaster, ranges and dates', () => {
-      expect(beanFilterValues(none, none, [])).toEqual([]);
       expect(
         beanFilterValues(set, none, ['frozen']).map((one) => one.key),
       ).toEqual([
@@ -288,9 +362,24 @@ describe('bean list view', () => {
 
     it('drops the roasters with the last one, which would let no bean pass', () => {
       const one = { ...none, bean_roaster: ['Bonanza'] };
-      const next = withoutBeanFilterValue(one, none, [], 'roaster:Bonanza');
+      const next = withoutBeanFilterValue(
+        one,
+        none,
+        ['open'],
+        'roaster:Bonanza',
+      );
       expect('bean_roaster' in next.filter).toBeFalse();
       expect(one.bean_roaster).toEqual(['Bonanza']);
+    });
+
+    it('falls back to the beans in stock when the last state goes', () => {
+      expect(
+        withoutBeanFilterValue(none, none, ['frozen'], 'state:frozen').states,
+      ).toEqual(['open']);
+      expect(
+        withoutBeanFilterValue(none, none, ['open', 'frozen'], 'state:open')
+          .states,
+      ).toEqual(['frozen']);
     });
   });
 });
@@ -303,10 +392,16 @@ describe('roaster counts', () => {
     entry('d', { roaster: 'Barn', frozenDate: FROZEN_AT }),
   ];
 
-  it('counts only the beans in stock while no state is ticked, as the result does', () => {
-    expect([...roasterCounts(beans, { query: '', states: [] })]).toEqual([
+  it('counts only the beans in stock by default, as the result does', () => {
+    expect([...roasterCounts(beans, { query: '', states: ['open'] })]).toEqual([
       ['Barn', 1],
     ]);
+  });
+
+  it('counts the states ticked together', () => {
+    expect([
+      ...roasterCounts(beans, { query: '', states: ['open', 'frozen'] }),
+    ]).toEqual([['Barn', 2]]);
   });
 
   it('counts the states ticked', () => {
@@ -319,9 +414,27 @@ describe('roaster counts', () => {
   });
 
   it('counts all states while searching', () => {
-    expect([...roasterCounts(beans, { query: 'x', states: [] })]).toEqual([
-      ['Barn', 3],
-      ['Coffee Collective', 1],
+    expect([...roasterCounts(beans, { query: 'x', states: ['open'] })]).toEqual(
+      [
+        ['Barn', 3],
+        ['Coffee Collective', 1],
+      ],
+    );
+  });
+});
+
+describe('offered states', () => {
+  it('keeps the states chosen that the list offers, in the order of the groups', () => {
+    expect(
+      offeredStates(['archive', 'open'], ['open', 'frozen', 'archive']),
+    ).toEqual(['open', 'archive']);
+    expect(offeredStates(['frozen', 'open'], ['open', 'archive'])).toEqual([
+      'open',
     ]);
+  });
+
+  it('shows the beans in stock when none chosen is offered', () => {
+    expect(offeredStates(['frozen'], ['open'])).toEqual(['open']);
+    expect(offeredStates([], ['open', 'frozen'])).toEqual(['open']);
   });
 });

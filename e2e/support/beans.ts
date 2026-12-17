@@ -126,23 +126,36 @@ export async function openBeanFilter(page: Page): Promise<Page> {
   return page;
 }
 
+/** The box of each state under "Show" in the sheet "Sort and filter". */
+const SHOW_BOXES: Record<BeanState, string> = {
+  Available: 'In stock',
+  Frozen: 'Frozen',
+  Archive: 'Archived',
+};
+
 /**
- * Shows the beans of one state: in stock with no box ticked, else only the box of `name` under
- * "Filter" in the sheet "Sort and filter" (V5-11 b).
+ * Shows the beans of one state: only the box of `name` ticked under "Show" in the sheet "Sort and
+ * filter", "Only favourites" not. The box of `name` is ticked first, as the last one ticked cannot
+ * be unticked.
  */
 export async function showBeanSegment(
   page: Page,
   name: BeanState,
 ): Promise<void> {
   const sheet = await openBeanFilter(page);
-  for (const box of ['Only favourites', 'Frozen', 'Archive'] as const) {
-    const checkbox = sheet.getByRole('checkbox', {
-      name: new RegExp(`^${box},`),
-    });
-    if ((await checkbox.count()) === 0) {
-      continue;
-    }
-    if ((await checkbox.isChecked()) !== (box === name)) {
+  const box = (label: string) =>
+    sheet.getByRole('checkbox', { name: new RegExp(`^${label},`) });
+  const wanted = box(SHOW_BOXES[name]);
+  if ((await wanted.count()) > 0 && !(await wanted.isChecked())) {
+    await wanted.click();
+  }
+  for (const label of ['Only favourites', ...Object.values(SHOW_BOXES)]) {
+    const checkbox = box(label);
+    if (
+      label !== SHOW_BOXES[name] &&
+      (await checkbox.count()) > 0 &&
+      (await checkbox.isChecked())
+    ) {
       await checkbox.click();
     }
   }

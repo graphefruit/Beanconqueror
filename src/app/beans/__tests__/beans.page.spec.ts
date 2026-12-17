@@ -216,11 +216,25 @@ describe('BeansPage', () => {
 
       expect(keys()).toEqual([
         'Alpha',
-        'group-bag',
         'Beta',
-        'Delta Archive',
+        'group-bag',
         'Gamma Frozen',
+        'Delta Archive',
       ]);
+      expect(
+        page()
+          .rows()
+          .rows.filter((row) => row.head)
+          .map((row) => [row.key, row.head]),
+      ).toEqual([
+        ['Alpha', { state: 'open', count: 2 }],
+        ['group-bag', { state: 'frozen', count: 2 }],
+        ['Delta Archive', { state: 'archive', count: 1 }],
+      ]);
+      expect(page().stateHeads().frozen).toEqual({
+        label: 'FROZEN_BEANS',
+        say: 'FROZEN_BEANS, BEAN_LIST_COUNT_OTHER',
+      });
       expect(page().narrowed()).toBeTrue();
       expect(page().chips()).toEqual([]);
       expect(page().status()).toBe('BEAN_LIST_STATUS_OTHER');
@@ -247,7 +261,7 @@ describe('BeansPage', () => {
     expect(keys()).toEqual(['Alpha', 'Beta']);
   });
 
-  it('offers favourites, frozen and archive under "Filter", with their counts, and the properties', async () => {
+  it('offers the states under "Show" and favourites under "Filter", with their counts, and the properties', async () => {
     const opened = sheet(() => undefined);
 
     await page().openFilter();
@@ -255,9 +269,15 @@ describe('BeansPage', () => {
     const { model, state } = opened();
     expect(model.only).toEqual([
       { value: 'favourite', label: 'BEAN_LIST_ONLY_FAVOURITES', count: 1 },
-      { value: 'frozen', label: 'FROZEN_BEANS', count: 3 },
-      { value: 'archive', label: 'TAB_ARCHIVE', count: 1 },
     ]);
+    expect(model.show).toEqual({
+      options: [
+        { value: 'open', label: 'PAGE_BEANS_LIST_OBTAINABLE', count: 2 },
+        { value: 'frozen', label: 'FROZEN_BEANS', count: 3 },
+        { value: 'archive', label: 'ARCHIVED', count: 1 },
+      ],
+      start: ['open'],
+    });
     expect(model.groups.map((group) => group.title)).toEqual([
       'BEAN_DATA_ROASTING_TYPE',
       'BEAN_DATA_ROASTER',
@@ -274,9 +294,54 @@ describe('BeansPage', () => {
       sort: BEAN_SORT_AFTER.NAME,
       reversed: false,
       only: [],
+      show: ['open'],
       picked: [],
     });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('offers no choice of states while the settings show only the stock', async () => {
+    settings.update((value) => ({
+      ...value,
+      freeze_coffee_beans: false,
+      show_archived_beans: false,
+    }));
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    expect(opened().model.show).toBeUndefined();
+  });
+
+  it('shows the stock again once the settings hide the only state chosen', async () => {
+    sheet((state) => ({ ...state, show: ['frozen'] }));
+    await page().openFilter();
+    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+
+    settings.update((value) => ({ ...value, freeze_coffee_beans: false }));
+
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    expect(page().chips()).toEqual([]);
+  });
+
+  it('shows the stock and the frozen beans together, each under its head', async () => {
+    sheet((state) => ({ ...state, show: ['open', 'frozen'] }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual(['Alpha', 'Beta', 'group-bag', 'Gamma Frozen']);
+    expect(page().rows().rows[0].head).toEqual({ state: 'open', count: 2 });
+    expect(page().rows().rows[2].head).toEqual({ state: 'frozen', count: 2 });
+    expect(page().chips()).toEqual([
+      { key: 'state:open', label: 'PAGE_BEANS_LIST_OBTAINABLE' },
+      { key: 'state:frozen', label: 'FROZEN_BEANS' },
+    ]);
+
+    await page().removeChip('state:open');
+    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+    await page().removeChip('state:frozen');
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    expect(page().filters()).toBe(0);
   });
 
   it('shows the states ticked, stores the filter and the sort, and counts the filters', async () => {
@@ -284,7 +349,7 @@ describe('BeansPage', () => {
       ...state,
       sort: BEAN_SORT_AFTER.NAME,
       reversed: true,
-      only: ['frozen', 'archive'],
+      show: ['frozen', 'archive'],
       picked: ['roaster:The Barn'],
     }));
 
@@ -294,7 +359,7 @@ describe('BeansPage', () => {
     expect(page().filters()).toBe(3);
     expect(page().chips()).toEqual([
       { key: 'state:frozen', label: 'FROZEN_BEANS' },
-      { key: 'state:archive', label: 'TAB_ARCHIVE' },
+      { key: 'state:archive', label: 'ARCHIVED' },
       { key: 'roaster:The Barn', label: 'The Barn' },
     ]);
     expect(settings().bean_filter.OPEN.bean_roaster).toEqual(['The Barn']);
@@ -335,9 +400,9 @@ describe('BeansPage', () => {
       { value: 'roaster:Coffee Collective', label: 'Coffee Collective' },
       { value: 'roaster:The Barn', label: 'The Barn' },
     ]);
-    const counts = (only: string[]) =>
-      Object.fromEntries(model.counts?.({ ...state, only }) ?? []);
-    expect(counts([])).toEqual(
+    const counts = (show: string[]) =>
+      Object.fromEntries(model.counts?.({ ...state, show }) ?? []);
+    expect(counts(['open'])).toEqual(
       jasmine.objectContaining({
         'roaster:Coffee Collective': 1,
         'roaster:The Barn': 1,
@@ -359,12 +424,12 @@ describe('BeansPage', () => {
     const picked = { ...state, picked: ['roaster:Bonanza'] };
     expect(model.result(picked)).toBe('BEAN_LIST_COUNT_OTHER');
     expect(model.note?.(picked)).toBe('BEAN_LIST_ARCHIVE_MATCHES_ONE');
-    expect(model.note?.({ ...picked, only: ['archive'] })).toBe('');
+    expect(model.note?.({ ...picked, show: ['open', 'archive'] })).toBe('');
     expect(model.note?.({ ...state, picked: ['roaster:The Barn'] })).toBe('');
   });
 
   it('keeps the sort by the language when only a box was ticked', async () => {
-    sheet((state) => ({ ...state, only: ['frozen'] }));
+    sheet((state) => ({ ...state, show: ['frozen'] }));
 
     await page().openFilter();
 
@@ -377,7 +442,7 @@ describe('BeansPage', () => {
   });
 
   it('puts the portions of a frozen bag on one card', async () => {
-    sheet((state) => ({ ...state, only: ['frozen'] }));
+    sheet((state) => ({ ...state, show: ['frozen'] }));
 
     await page().openFilter();
 
@@ -393,14 +458,18 @@ describe('BeansPage', () => {
     expect(keys()).toEqual(['Alpha']);
     expect(settings().bean_filter.OPEN.favourite).toBeTrue();
     expect(
-      opened().model.result({ ...opened().state, only: ['archive'] }),
+      opened().model.result({
+        ...opened().state,
+        only: [],
+        show: ['archive'],
+      }),
     ).toBe('BEAN_LIST_COUNT_ONE');
   });
 
   it('resets search and filters with the line, and undoes it from the message', async () => {
     sheet((state) => ({
       ...state,
-      only: ['archive'],
+      show: ['archive'],
       picked: ['roaster:The Barn'],
     }));
     await page().openFilter();
@@ -428,7 +497,7 @@ describe('BeansPage', () => {
   it('removes only the value of a chip, and the last one moves the focus to the head', async () => {
     sheet((state) => ({
       ...state,
-      only: ['archive'],
+      show: ['archive'],
       picked: ['roaster:The Barn', 'roaster:Coffee Collective'],
     }));
     await page().openFilter();

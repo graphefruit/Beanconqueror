@@ -22,12 +22,21 @@ import { sheetEntryNames } from './support/list-cards';
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
 
 /**
- * The bean list of V5 (T1–T3): the beans in stock by name, frozen, archived
- * and favourite beans by the boxes under "Filter" in the sheet "Sort and
- * filter", one line while filters are set, a search over all states, and
+ * The bean list of V5 (T1–T3): the beans in stock by name, frozen and
+ * archived beans by the boxes under "Show" and favourites under "Filter" in
+ * the sheet "Sort and filter", each state under its head while several
+ * show, one line while filters are set, a search over all states, and
  * the card with its bar, its actions at the end and the sheet "More
  * actions". The list only renders the cards near the screen.
  */
+
+/** The heads over the cards of each state, while several show. */
+function stateHeads(page: Page) {
+  return page.getByRole('heading', {
+    level: 2,
+    name: /^(In stock|Frozen|Archived), \d+ beans?$/,
+  });
+}
 
 const STOCK = [
   BEANS.alpha,
@@ -107,25 +116,39 @@ test('a heart tapped under "Only favourites" takes the focus along when its card
   await expect(beanFilterButton(page)).toBeFocused();
 });
 
-test('frozen and archived beans show by the boxes under "Filter"; a chip for each, and "Reset all"', async ({
+test('the boxes under "Show" add frozen and archived beans, each state under its head; a chip for each, and "Reset all"', async ({
   page,
 }) => {
   await startWithBeans(page);
   await openBeanFilter(page);
-  const filter = sheet(page).getByRole('group', { name: 'Filter' });
-  const boxes = ['Only favourites, 1', 'Frozen, 4', 'Archive, 3'];
-  await expect(filter.getByRole('checkbox')).toHaveCount(boxes.length);
+  const show = sheet(page).getByRole('group', { name: 'Show' });
+  // The last state ticked cannot be unticked, and says so.
+  const boxes = [
+    `In stock, ${STOCK.length}. At least one stays ticked.`,
+    'Frozen, 4',
+    'Archived, 3',
+  ];
+  await expect(show.getByRole('checkbox')).toHaveCount(boxes.length);
   for (const [index, name] of boxes.entries()) {
-    await expect(filter.getByRole('checkbox').nth(index)).toHaveAccessibleName(
+    await expect(show.getByRole('checkbox').nth(index)).toHaveAccessibleName(
       name,
     );
   }
+  await expect(show.getByRole('checkbox').first()).toBeChecked();
+  await expect(show.getByRole('checkbox').first()).toBeDisabled();
+  // Favourites narrow what shows, in a group of their own.
+  await expect(
+    sheet(page)
+      .getByRole('group', { name: 'Filter' })
+      .getByRole('checkbox', { name: 'Only favourites, 1' }),
+  ).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
   await showBeanSegment(page, 'Frozen');
-  // The three portions of one bag share a card.
+  // The three portions of one bag share a card; one state has no head.
   await expect(beanCards(page)).toHaveCount(2);
+  await expect(stateHeads(page)).toHaveCount(0);
   const chips = page.getByRole('group', { name: 'Limits' }).getByRole('button');
   await expect(chips).toHaveText(['Frozen']);
   await expect(chips).toHaveAccessibleName('Frozen, remove filter');
@@ -142,7 +165,8 @@ test('frozen and archived beans show by the boxes under "Filter"; a chip for eac
     /, Archived$/,
   );
 
-  // From two chips on "Reset all" ends the line; the message brings them back.
+  // Frozen and archived together, each under its head; from two chips on
+  // "Reset all" ends the line, and the message brings them back.
   await (
     await openBeanFilter(page)
   )
@@ -152,14 +176,18 @@ test('frozen and archived beans show by the boxes under "Filter"; a chip for eac
     .getByRole('button', { name: /^Show / })
     .click();
   await dialogsClosed(page);
-  await expect(chips).toHaveText(['Frozen', 'Archive', 'Reset all']);
+  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
+  await expect(stateHeads(page)).toHaveText(['Frozen · 2', 'Archived · 3']);
+  await expect(stateHeads(page).first()).toHaveAccessibleName(
+    'Frozen, 2 beans',
+  );
   await page.getByRole('button', { name: 'Reset all', exact: true }).click();
   await expect
     .poll(async () => (await beanNames(page)).slice(0, 2))
     .toEqual(STOCK.slice(0, 2));
   await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(chips).toHaveText(['Frozen', 'Archive', 'Reset all']);
+  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
 });
 
 test('a search finds over all states and names the state of each card', async ({
@@ -176,6 +204,8 @@ test('a search finds over all states and names the state of each card', async ({
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
     new RegExp(`^${BEANS.frozen} ?, Frozen, since `),
   );
+  // The states found go apart, each under its head.
+  await expect(stateHeads(page)).toHaveText(['Frozen · 1', 'Archived · 1']);
   await expect(
     page.getByRole('paragraph').filter({ hasText: /^2 of \d+ beans$/ }),
   ).toBeVisible();
