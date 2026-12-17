@@ -261,7 +261,7 @@ describe('BeansDetailComponent', () => {
       ['Variety information', false],
     ]);
     expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: Roast type: Filter Rating 5 Blend: Blend More information Weight: 1000 Remaining, enough for 36 brews Cost: 30 Flavour profile: Decaffeinated: Website: Archive?: Notes:',
+      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: Roast type: Filter Degree of roast: Hausröstung Rating 5 Blend: Blend More information Weight: 1000 Remaining, enough for 36 brews Cost: 30 Flavour profile: Decaffeinated: Website: Archive?: Notes:',
     );
     const heading = panel.querySelector('[role="heading"]');
     expect([readable(heading), heading.getAttribute('aria-level')]).toEqual([
@@ -301,6 +301,24 @@ describe('BeansDetailComponent', () => {
         'input:not([type="hidden"], [type="checkbox"]), textarea, ion-input, ion-textarea',
       ).length,
     ).toBe(0);
+  });
+
+  it('shows a stored value of a field the bean fields switch off', async () => {
+    Object.assign(settings.bean_manage_parameters, {
+      co2e_kg: false,
+      cost: false,
+      url: false,
+    });
+    const bean = { ...blend(), co2e_kg: 4.2 };
+    const fixture = await open(bean, 'general');
+    const panel = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('[appTabPanel]');
+    const text = panel.innerText.replace(/\s+/g, ' ');
+
+    expect(text).toContain('CO2e (kg) per kg roasted coffee: 4.2');
+    expect(text).toContain('Cost: 30');
+    expect(text).not.toContain('Website:');
   });
 
   it('says the rest of the bag anew when the language of the app changes', async () => {

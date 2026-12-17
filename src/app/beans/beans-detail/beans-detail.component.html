@@ -125,7 +125,7 @@
                 <div class="field-value">{{shown().roaster}}</div>
               </ion-label>
             </ion-item>
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.buyDate])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.buyDate, shown().buyDate])) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_BUY_DATE" | translate}}:</div>
@@ -138,7 +138,7 @@
                 </ion-label>
               </ion-item>
             }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bestDate])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bestDate, shown().bestDate])) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_BEST_DATE" | translate}}:</div>
@@ -151,7 +151,7 @@
                 </ion-label>
               </ion-item>
             }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.openDate])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.openDate, shown().openDate])) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_OPEN_DATE" | translate}}:</div>
@@ -170,7 +170,7 @@
                 <div class="field-value">{{shown().roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
               </ion-label>
             </ion-item>
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bean_roasting_type])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bean_roasting_type, shown().bean_roasting_type])) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_ROASTING_TYPE" | translate}}:</div>
@@ -178,12 +178,12 @@
                 </ion-label>
               </ion-item>
             }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range, shown().roast_range])) {
               <ion-item>
                 <ion-label  position="stacked" style="min-height:30px;">{{"BEAN_DATA_ROAST_NAME" | translate}}</ion-label>
               </ion-item>
             }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range, shown().roast_range])) {
               <ion-item style='margin-top:-10px;'>
                 <ion-range [rangeLabel]="'BEAN_DATA_ROAST_NAME' | translate" rangeOfMax  style="padding-left:10px;padding-top:0;padding-bottom:0px;padding-right:0px;" disabled="true" [value]="shown().roast_range" snaps="true" max="5" min="0" step="0.5">
                   <div slot="end">
@@ -192,7 +192,7 @@
                 </ion-range>
               </ion-item>
             }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast, roast() !== 'unknown'])) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_ROAST_NAME" | translate}}:</div>
@@ -213,14 +213,14 @@
                 </ion-label>
               </ion-item>
             }
-            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
+            @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating, shown().rating])) {
               <ion-item >
                 <ion-label position="stacked" style="min-height:30px;">{{"BREW_DATA_RATING" | translate }}&nbsp;<ion-badge
                 style="vertical-align: top;">{{shown().rating}}</ion-badge>
               </ion-label>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating, shown().rating])) {
             <ion-item style='margin-top:-10px;'>
               <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax  style="padding-left:10px;padding-top:0;padding-bottom:0px;padding-right:0px;" [value]="shown().rating" [max]="settings.bean_rating" [step]="$safeNavigationMigration(settings?.bean_rating_steps)"  disabled="true" min="0" snaps="true">
                 <div slot="end">
@@ -262,7 +262,7 @@
               </ion-label>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cost])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cost, shown().cost])) {
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_COST" | translate}}:</div>
@@ -270,7 +270,7 @@
               </ion-label>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.aromatics])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.aromatics, shown().aromatics])) {
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_AROMATICS" | translate}}:</div>
@@ -278,7 +278,7 @@
               </ion-label>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cupping_points])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cupping_points, shown().cupping_points])) {
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_CUPPING_POINTS" | translate}}:</div>
@@ -286,12 +286,12 @@
               </ion-label>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.decaffeinated])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.decaffeinated, shown().decaffeinated])) {
             <ion-item>
               <ion-checkbox justify="start" label-placement="start" [checked]="shown().decaffeinated" disabled="true">{{"BEAN_DATA_DECAFFEINATED" | translate}}:</ion-checkbox>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.url])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.url, shown().url])) {
             <ion-item (click)="openURL()" tappable button lines="inset">
               <ion-label >
                 <div class="field-label">{{"BEAN_DATA_URL" | translate}}:</div>
@@ -302,7 +302,7 @@
               }
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.ean_article_number])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.ean_article_number, shown().ean_article_number])) {
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_EAN" | translate}}:</div>
@@ -310,7 +310,7 @@
               </ion-label>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.co2e_kg])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.co2e_kg, shown().co2e_kg])) {
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_CO2E_KG" | translate}}:</div>
@@ -321,7 +321,7 @@
           <ion-item>
             <ion-checkbox justify="start" label-placement="start" [checked]="shown().finished" disabled="true">{{"FINISHED" | translate}}?:</ion-checkbox>
           </ion-item>
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.note])) {
+          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.note, shown().note])) {
             <ion-item  class="ion-margin-bottom">
               <ion-label>
                 <div class="field-label">{{"NOTES" | translate}}:</div>
@@ -329,7 +329,7 @@
               </ion-label>
             </ion-item>
           }
-          @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.attachments]) && shown().attachments?.length > 0) {
+          @if (shown().attachments?.length > 0) {
             <div>
               <photo-view [data]="photoBean()" />
             </div>
