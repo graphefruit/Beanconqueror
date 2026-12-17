@@ -61,7 +61,7 @@ export interface CardLevelActions<K extends string> {
   move(key: K, by: number): Promise<void>;
   drag(move: CardLevelMove<K>): void;
   /**
-   * "All one level down" (and "Move all to detailed" off the card): the
+   * "All one level down" (and "Add all" off the card): the
    * shown values of `from` go to `cardLevelAllTo`, and a toast says how many
    * and offers "Undo", which takes back only those values. Detailed asks
    * first, as its values leave the card.

@@ -47,6 +47,8 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
     shown: 'CARD_LEVEL_REMOVE_ALL',
     say: 'CARD_LEVEL_REMOVE_ALL_SAY',
   },
+  // Shown without its target ("Add all"), said with it: a longer label no
+  // longer fits beside the long heading on a phone and drops below it.
   none: { shown: 'CARD_LEVEL_ADD_ALL', say: 'CARD_LEVEL_ADD_ALL_SAY' },
 };
 
@@ -54,7 +56,7 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
  * The values of a list card in its views, compact within standard within
  * detailed, and those not on the card: per group a heading with its count
  * ("Standard 6 of 6 · full"), the button "All one level down" ("Remove
- * all" in detailed, "Move all to detailed" off the card) while the group
+ * all" in detailed, "Add all" off the card) while the group
  * has a value in the form, and the values in the order of the card. A value
  * out of the form stays grey at its place and counts nothing. A tap on a
  * value asks the page for its sheet, which changes its group and moves it

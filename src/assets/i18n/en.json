@@ -3475,7 +3475,7 @@
     "CARD_LEVEL_REMOVE_ALL_TITLE": "Remove all?",
     "CARD_LEVEL_REMOVE_ALL_QUESTION": "All values of “{{from}}” go to “{{to}}”. They stay in the form.",
     "CARD_LEVEL_REMOVE_ALL_YES": "Remove",
-    "CARD_LEVEL_ADD_ALL": "Move all to {{to}}",
+    "CARD_LEVEL_ADD_ALL": "Add all",
     "CARD_LEVEL_ADD_ALL_SAY": "Move all values not on the card to {{to}}",
     "CARD_LEVEL_EMPTY": "No value yet.",
     "CARD_LEVEL_OVER": "From before the limit: {{count}} values. Closed, the card shows the first {{max}}; open, the others and then values of detailed, up to 4 together. New values only after taking one out.",

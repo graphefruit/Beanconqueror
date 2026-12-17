@@ -117,12 +117,12 @@ describe('CardLevelListComponent', () => {
     expect(moved).toEqual(['standard']);
   });
 
-  it('offers "All to detailed" off the card only while a value there is in the form', async () => {
+  it('offers "Add all" off the card only while a value there is in the form', async () => {
     const button = () =>
       element.querySelector<HTMLElement>(
         'section[aria-labelledby="level-none"] button.down',
       );
-    expect(button()?.textContent?.trim()).toBe('Alle nach Ausführlich');
+    expect(button()?.textContent?.trim()).toBe('Alle aufnehmen');
     const moved: string[] = [];
     fixture.componentInstance.movedAll.subscribe((group) => moved.push(group));
     button()?.click();

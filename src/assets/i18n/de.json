@@ -3475,7 +3475,7 @@
     "CARD_LEVEL_REMOVE_ALL_TITLE": "Alle herausnehmen?",
     "CARD_LEVEL_REMOVE_ALL_QUESTION": "Alle Werte aus „{{from}}“ kommen nach „{{to}}“. Im Formular bleiben sie.",
     "CARD_LEVEL_REMOVE_ALL_YES": "Herausnehmen",
-    "CARD_LEVEL_ADD_ALL": "Alle nach {{to}}",
+    "CARD_LEVEL_ADD_ALL": "Alle aufnehmen",
     "CARD_LEVEL_ADD_ALL_SAY": "Alle Werte, die nicht auf der Karte sind, nach {{to}}",
     "CARD_LEVEL_EMPTY": "Noch kein Wert.",
     "CARD_LEVEL_OVER": "Aus der Zeit vor der Grenze: {{count}} Werte. Geschlossen zeigt die Karte die ersten {{max}}, aufgeklappt die übrigen und danach Werte aus Ausführlich bis insgesamt 4. Neue Werte erst nach Herausnehmen.",
