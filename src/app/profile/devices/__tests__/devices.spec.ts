@@ -264,6 +264,10 @@ describe('devices group', () => {
 
       expect(nameOf(item('Move 2'))).toContain('Bluetooth · on “Espresso”');
       expect(nameOf(item('Sanremo YOU'))).toContain('Wi-Fi · on “Sanremo”');
+      // The picture of the method, not a cup for every machine.
+      expect(
+        item('Move 2').querySelector('app-thumb ion-icon').getAttribute('name'),
+      ).toBe('beanconqueror-preparation-custom');
 
       item('Move 2').click();
       await harness.settle();

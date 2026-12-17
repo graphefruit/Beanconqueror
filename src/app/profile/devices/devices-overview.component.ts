@@ -11,6 +11,7 @@ import { thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { AroundPipe, SLOT } from '../../../pipes/around';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
@@ -54,6 +55,7 @@ import {
     IonLabel,
     IonToggle,
     IonIcon,
+    ThumbComponent,
   ],
 })
 export class DevicesOverviewComponent {

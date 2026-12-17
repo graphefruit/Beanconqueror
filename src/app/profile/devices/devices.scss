@@ -45,6 +45,11 @@ ion-item ion-label {
   white-space: normal;
 }
 
+// The picture of a machine keeps the gap of the device symbols to its name.
+app-thumb[slot='start'] {
+  margin-inline-end: var(--bq-space-3);
+}
+
 // The expert values: one row that opens the rest (K5-07), a card of its own
 // in the gutter of the cards, its text off the edge like their rows.
 ion-accordion-group {
