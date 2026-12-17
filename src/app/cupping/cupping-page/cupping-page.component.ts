@@ -290,6 +290,7 @@ export class CuppingPageComponent {
         flavorChange: (flavor: IFlavor) => this.flavor.set(flavor),
       },
       tablet: this.tablet(),
+      tall: true,
     });
   }
 

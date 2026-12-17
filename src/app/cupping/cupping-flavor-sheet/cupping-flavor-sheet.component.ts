@@ -149,12 +149,10 @@ export class CuppingFlavorSheetComponent {
     // However the sheet goes (×, swipe, Escape, back), an own aroma still
     // typed in its field is taken, as a typed value is on the page.
     inject(DestroyRef).onDestroy(() => this.addOwn());
-    // The sheet keeps the height it opened with while a search or opened
-    // groups change its content, so the search field never moves.
-    afterNextRender(() => {
-      const host = this.host.nativeElement;
-      host.style.minHeight = `${host.getBoundingClientRect().height}px`;
-    });
+  }
+
+  protected searchFor(text: string | null | undefined): void {
+    this.search.set(text ?? '');
   }
 
   protected toggleOpen(flavor: ShownFlavor): void {

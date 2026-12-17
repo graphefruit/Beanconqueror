@@ -118,6 +118,8 @@ test('aromas ticked in the sheet count on the page and are saved once', async ({
   const search = flavorSheet(page).getByRole('searchbox', {
     name: 'Search flavors',
   });
+  // A trial click waits until the sheet has stopped sliding in.
+  await search.click({ trial: true });
   const before = await search.boundingBox();
   await search.fill('lime');
   await expect(

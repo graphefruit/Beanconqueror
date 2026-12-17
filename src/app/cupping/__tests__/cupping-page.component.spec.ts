@@ -292,6 +292,11 @@ describe('CuppingPageComponent', () => {
     await fixture.whenStable();
     const opened = sheetData.at(-1);
     expect(opened.component).toBe(CuppingFlavorSheetComponent);
+    // As high as it may be from the start, so searching moves nothing.
+    expect(modal.create.calls.mostRecent().args[0].cssClass).toEqual([
+      'bq-sheet',
+      'bq-sheet--tall',
+    ]);
     const change = opened.componentProps.flavorChange as (
       flavor: unknown,
     ) => void;

@@ -1,7 +1,7 @@
 <app-sheet-head [title]="'ADD_FLAVORS_AROMAS_TITLE' | translate" (closed)="close($event)" />
 <ion-content>
   <ion-searchbar [searchName]="'A11Y.SEARCH_FLAVORS' | translate" [ngModel]="search()"
-                 (ngModelChange)="search.set($event ?? '')" debounce="300" (ionClear)="search.set('')" />
+                 (ngModelChange)="searchFor($event)" debounce="300" (ionClear)="search.set('')" />
   <ng-template #box let-flavor let-path="path">
     <button type="button" class="tick" role="checkbox" [attr.aria-checked]="!!ticked()[flavor.value]"
             [attr.aria-label]="flavor.children.length ? ('CUPPING.GROUP_SAID' | translate: { name: flavor.translatedLabel }) : null"
