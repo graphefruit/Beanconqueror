@@ -72,7 +72,7 @@ export async function openBeansTab(page: Page): Promise<void> {
   ).toHaveCount(1);
 }
 
-/** The states of a bean the list shows: in stock, or ticked under "Filter" in the sheet. */
+/** The states of a bean the list shows: in stock, frozen or archived, one at a time. */
 export type BeanState = 'Available' | 'Frozen' | 'Archive';
 
 /** How many stored beans are in `state`; frozen counts only while not archived. */
@@ -125,25 +125,31 @@ export async function openBeanFilter(page: Page): Promise<Page> {
   return page;
 }
 
+/** The parts of the bean list in the sheet, one at a time, by the state they show. */
+const SEGMENTS: Readonly<Record<BeanState, string>> = {
+  Available: 'Open',
+  Frozen: 'Frozen',
+  Archive: 'Archived',
+};
+
 /**
- * Shows the beans of one state: in stock with no box ticked, else only the box of `name` under
- * "Filter" in the sheet "Sort and filter" (V5-11 b).
+ * Shows the beans of one state: its choice under "Filter" in the sheet
+ * "Sort and filter", the favourites box unticked.
  */
 export async function showBeanSegment(
   page: Page,
   name: BeanState,
 ): Promise<void> {
   const sheet = await openBeanFilter(page);
-  for (const box of ['Only favourites', 'Frozen', 'Archive'] as const) {
-    const checkbox = sheet.getByRole('checkbox', {
-      name: new RegExp(`^${box},`),
-    });
-    if ((await checkbox.count()) === 0) {
-      continue;
-    }
-    if ((await checkbox.isChecked()) !== (box === name)) {
-      await checkbox.click();
-    }
+  await sheet
+    .getByRole('radiogroup', { name: 'Show' })
+    .getByRole('radio', { name: SEGMENTS[name], exact: true })
+    .click();
+  const favourites = sheet.getByRole('checkbox', {
+    name: /^Only favourites,/,
+  });
+  if (await favourites.isChecked()) {
+    await favourites.click();
   }
   await sheet.getByRole('button', { name: /^Show / }).click();
   await dialogsClosed(page);

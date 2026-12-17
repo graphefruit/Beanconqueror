@@ -197,13 +197,10 @@ describe('brew-list-view-rules', () => {
       expect(state.sort).toBe(BREW_SORT_AFTER.BEAN_NAME);
       // Names run from A to Z unless reversed.
       expect(state.reversed).toBeTrue();
-      expect(state.only).toEqual([
-        'favourite',
-        'best_brew',
-        'chart_data',
-        'archive',
-      ]);
-      expect(state.facets?.rating).toEqual(['3:5']);
+      // The archive is a part of its own; the states narrow within it.
+      expect(state.only).toEqual(['favourite', 'best_brew', 'chart_data']);
+      expect(state.segment).toBe('archive');
+      expect(state.range).toEqual({ lower: 3, upper: 5 });
       expect(fromBrewFilterState(state, 5)).toEqual({
         filter: stored,
         sort,
@@ -251,22 +248,24 @@ describe('brew-list-view-rules', () => {
       ).toEqual([]);
     });
 
-    it('takes the whole scale for no rating chosen', () => {
+    it('shows the rating as a range from 0, which stores the whole scale', () => {
       const state = toBrewFilterState(filter(), sort, 'active', 5);
-      expect(state.facets?.rating).toEqual([]);
-      // A range stored without its lower end is kept.
-      expect(
-        toBrewFilterState(
-          filter({ rating: { lower: -1, upper: 3 } }),
-          sort,
-          'active',
-          5,
-        ).facets?.rating,
-      ).toEqual(['-1:3']);
-      expect(fromBrewFilterState(state, 10).filter.rating).toEqual({
+      expect(state.segment).toBe('open');
+      expect(state.range).toEqual({ lower: 0, upper: 5 });
+      // 0 below takes the unrated brews along, as -1 stored did.
+      expect(fromBrewFilterState(state, 5).filter.rating).toEqual({
         lower: -1,
-        upper: 10,
+        upper: 5,
       });
+      expect(
+        fromBrewFilterState({ ...state, range: { lower: 2.5, upper: 4 } }, 5)
+          .filter.rating,
+      ).toEqual({ lower: 2.5, upper: 4 });
+      expect(fromBrewFilterState(state, 5).show).toBe('active');
+      // Without a range the sheet keeps the whole scale of the settings.
+      expect(
+        fromBrewFilterState({ ...state, range: undefined }, 10).filter.rating,
+      ).toEqual({ lower: -1, upper: 10 });
     });
   });
 });
