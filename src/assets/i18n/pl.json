@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Jesteś pewny?",
     "DELETE_BREW_QUESTION": "Usunąć napar?",
     "DELETE_BEAN_QUESTION": "Usunąć ziarna? Wszystkie powiązane napary zostaną również usunięte!",
-    "DELETE_GREEN_BEAN_QUESTION": "Usunąć zielone ziarna? Wszystkie powiązane wypały zostaną również usunięte!",
     "DELETE_MILL_QUESTION": "Usunąć młynek? Wszystkie powiązane napary zostaną również usunięte!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Usunąć metodę parzenia? Wszystkie powiązane napary zostaną również usunięte!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikacja nie może się uruchomić, ponieważ brakuje pliku systemu",
@@ -298,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Pomyślnie dodano wodę",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Napar został usunięty",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Ziarno zostało usunięte",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Ziarno zielone zostało usunięte",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Młynek został usunięty",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Woda została usunięta",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Metoda parzenia została usunięta",
@@ -457,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Dodaj inny rodzaj ziaren",
     "BEAN_SORT": "Typ ziaren",
     "BEAN_SORT_INFORMATION": "Informacje o odmianach",
-    "BEAN_SORT_MORE_INFORMATION": "Więcej informacji",
     "NAVIGATE_TO_PREPARATION_METHODS": "Przejdź do metod parzenia",
     "PREPARATION_TOOLS": "Narzędzia parzenia",
     "PREPARATION_TOOLS_INFORMATION": "Dodaj różne kosze, narzędzia WDT do ekspresu do kawy; filtry tkaninowe, papierowe lub siatkowe do przelewów itp",
@@ -471,9 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nazwa ziaren",
     "BEAN_SORT_ROASTER": "Palarnia",
     "BEAN_SORT_ROASTING_DATE": "Data palenia",
-    "BEAN_TAB_ROAST_INFORMATION": "Informacje o wypale",
-    "BEAN_TAB_GENERAL_INFORMATION": "Ogólne",
-    "BEAN_TAB_SORT_INFORMATION": "Informacje o odmianach",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Zarządzaj archiwum",
     "LAST_USE": "Ostatnio używane",
     "SEARCH": "Szukaj",
@@ -505,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Po aktywacji przybliżona ilość kofeiny z każdego naparu zostanie automatycznie zapisana w Apple Health",
     "NAV_ROASTING_SECTION": "Wypał ziaren",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Zielone ziarna",
-        "NAV_ROASTING_MACHINE": "Maszyny do wypalania",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Całkowita masa wypału",
             "TOTAL_ROAST_COUNT": "Liczba wypałów"
@@ -514,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Dodaj",
             "EDIT": "Edytuj",
-            "DETAIL": "Szczegóły zielonych ziaren",
-            "ROASTABLE": "Możliwość wypału",
             "NO_ROASTS_YET": "Nie ma jeszcze palarni"
         },
         "BEAN": {
@@ -557,26 +547,10 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Waga po wypaleniu",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Zielone ziarna zostały dodane",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Zielone ziarna zostały zmienione",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Zielone ziarna zarchiwizowane",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Dodano piec",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Zedytowano piec",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Piec zarchiwizowany",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Usunąć piec? Wszystkie odniesienia do palonych ziaren zostaną zaktualizowane i nie zostaną usunięte",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Piec usunięty",
-    "EDIT_ROASTING_MACHINE": "Edytuj",
-    "DETAIL_ROASTING_MACHINE": "Szczegóły pieca",
     "DELETE_WATER_QUESTION": "Usunąć wodę? Wszystkie powiązane napary zostaną zaktualizowane i nie zostaną usunięte",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Dodaj nazwę",
-            "NOTES": "Dodaj uwagi dotyczące tej palarni"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Piece",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Nie dodałeś pieca",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Nie zarchiwizowałeś pieca",
-    "CHOOSE_ROASTING_MACHINES": "Wybierz piece",
-    "CHOOSE_ROASTING_MACHINE": "Wybierz piec",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Ulubione",
     "TOAST_BREW_FAVOURITE_ADDED": "Dodano do ulubionych",
     "TOAST_BREW_FAVOURITE_REMOVED": "Usunięto z ulubionych",

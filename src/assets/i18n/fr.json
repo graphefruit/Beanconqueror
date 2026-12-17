@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Tu es sûr?",
     "DELETE_BREW_QUESTION": "Supprimer l'infusion?",
     "DELETE_BEAN_QUESTION": "Supprimer les grains de café ? Toutes les infusions associées seront également supprimées!",
-    "DELETE_GREEN_BEAN_QUESTION": "Supprimer ces grains de café verts ? Tous les grains torréfiés associés, ainsi que les infusions, seront supprimés !",
     "DELETE_MILL_QUESTION": "Supprimer le moulin ? Tous les infusions associés seront également supprimés!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Supprimer la méthode de préparation ? Toutes les infusions associées seront également supprimés !",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "L'application n'a pas pu démarrer correctement en raison d'un système de fichiers manquant",
@@ -298,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Eau ajoutée avec succès",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "L'infusion a été supprimée",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Les grains de café ont été supprimés",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Les grains de café vert ont été supprimés",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Le moulin a été supprimé",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "L'eau a été supprimée",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "La méthode de préparation a été supprimée",
@@ -457,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Ajouter un autre type de grains de café",
     "BEAN_SORT": "Type de grains de café",
     "BEAN_SORT_INFORMATION": "Informations sur la variété",
-    "BEAN_SORT_MORE_INFORMATION": "Plus d'informations",
     "NAVIGATE_TO_PREPARATION_METHODS": "Vers les méthodes de préparation",
     "PREPARATION_TOOLS": "Outils de préparation",
     "PREPARATION_TOOLS_INFORMATION": "Ajoutez différents paniers, outils WDT pour votre machine à expresso ; filtres en tissu, en papier ou en maille pour ton café filtre, etc",
@@ -471,9 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nom des grains de café",
     "BEAN_SORT_ROASTER": "Torréfacteur",
     "BEAN_SORT_ROASTING_DATE": "Date de torréfaction",
-    "BEAN_TAB_ROAST_INFORMATION": "Informations sur la torréfaction",
-    "BEAN_TAB_GENERAL_INFORMATION": "Général",
-    "BEAN_TAB_SORT_INFORMATION": "Informations sur la variété",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Gérer les archives",
     "LAST_USE": "Dernière utilisation",
     "SEARCH": "Rechercher",
@@ -505,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Lorsqu'il est activé, la caféine approximative de chaque infusion sera automatiquement enregistrée dans Apple Health",
     "NAV_ROASTING_SECTION": "Torréfaction des grains de café",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Grains de café verts",
-        "NAV_ROASTING_MACHINE": "Machines de torréfaction",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Poids total torréfié",
             "TOTAL_ROAST_COUNT": "Nombre de torréfactions"
@@ -514,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Ajouter",
             "EDIT": "Éditer",
-            "DETAIL": "Détails des grains de café verts",
-            "ROASTABLE": "Torréfiable",
             "NO_ROASTS_YET": "Pas encore de torréfaction"
         },
         "BEAN": {
@@ -557,26 +547,10 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Poids après torréfaction",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Grains de café vert ajoutés",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Grains de café vert modifiés",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Grains de café vert archivés",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Machine à torréfier ajoutée",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Machine de torréfaction modifiée",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Torréfacteur archivé",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Supprimer le torréfacteur ? Tous les grains de café torréfiés référencés seront mis à jour et ne seront pas supprimés",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Torréfacteur supprimé",
-    "EDIT_ROASTING_MACHINE": "Modifier",
-    "DETAIL_ROASTING_MACHINE": "Détails du torréfacteur",
     "DELETE_WATER_QUESTION": "Supprimer de l’eau? Toutes les infusions référencées seront mises à jour et ne seront pas supprimées",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Ajouter un nom",
-            "NOTES": "Ajouter des notes pour ce torréfacteur"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Machines de torréfaction",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Tu n'as pas ajouté de torréfacteur",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Tu n'as pas archivé un torréfacteur",
-    "CHOOSE_ROASTING_MACHINES": "Choisir le torréfacteur",
-    "CHOOSE_ROASTING_MACHINE": "Choisir le torréfacteur",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favori",
     "TOAST_BREW_FAVOURITE_ADDED": "Favori ajouté",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favori supprimé",

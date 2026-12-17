@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Tem certeza?",
     "DELETE_BREW_QUESTION": "Excluir extração?",
     "DELETE_BEAN_QUESTION": "Excluir café? Todas as extrações associadas também serão excluídas!",
-    "DELETE_GREEN_BEAN_QUESTION": "Excluir grãos verdes? Todos os grãos torrados associados, assim como as cervejas, serão excluídos!",
     "DELETE_MILL_QUESTION": "Excluir grinder? Todas as extrações associadas também serão excluídas!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Excluir método de preparação? Todas as extrações associadas também serão excluídas!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "O aplicativo não pôde ser iniciado corretamente devido à ausência do sistema de arquivos",
@@ -298,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Água adicionada com sucesso",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Extração foi deletada",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "O café foi deletado",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "O grão verde foi deletado",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "O Grinder foi deletado",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "A água foi deletada",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "O método de preparação foi excluído",
@@ -457,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Adicionar outro tipo de grão",
     "BEAN_SORT": "Tipo de grão",
     "BEAN_SORT_INFORMATION": "Informações sobre variedades",
-    "BEAN_SORT_MORE_INFORMATION": "Mais informações",
     "NAVIGATE_TO_PREPARATION_METHODS": "Navegue até os métodos de preparação",
     "PREPARATION_TOOLS": "Ferramentas de preparação",
     "PREPARATION_TOOLS_INFORMATION": "Adicione diferentes cestos, ferramentas WDT para sua máquina de café expresso; filtros de pano, papel ou malha para seus coadores, etc.",
@@ -471,9 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nome do café",
     "BEAN_SORT_ROASTER": "Torradeira",
     "BEAN_SORT_ROASTING_DATE": "Data da torra",
-    "BEAN_TAB_ROAST_INFORMATION": "Informações sobre torra",
-    "BEAN_TAB_GENERAL_INFORMATION": "Geral",
-    "BEAN_TAB_SORT_INFORMATION": "Informações sobre variedades",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Gerenciar arquivo",
     "LAST_USE": "Último uso",
     "SEARCH": "Buscar",
@@ -505,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Quando ativado, a cafeína aproximada de cada extração será salva automaticamente no Apple Health",
     "NAV_ROASTING_SECTION": "Grãos torrar",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Grãos verdes",
-        "NAV_ROASTING_MACHINE": "Torradeira",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Peso total torrado",
             "TOTAL_ROAST_COUNT": "Numero de torras"
@@ -514,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Adicionar",
             "EDIT": "Editar",
-            "DETAIL": "Detalhes do café verde",
-            "ROASTABLE": "Para torrar",
             "NO_ROASTS_YET": "Nenhuma torra ainda"
         },
         "BEAN": {
@@ -557,26 +547,10 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Peso do café torrado",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Grão verde adicionado",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Grão verde editado",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Grão verde arquivado",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Máquina de torrar adicionada",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Máquina de torrar editada",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Torrador arquivado",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Excluir o torrador? Todos os grãos torrados referenciados por esse torrador serão atualizados e eles não serão excluídos",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Torrador excluído",
-    "EDIT_ROASTING_MACHINE": "Editar",
-    "DETAIL_ROASTING_MACHINE": "Detalhes do Torrador",
     "DELETE_WATER_QUESTION": "Excluir água? Todas as extrações referenciadas serão atualizadas e não serão excluídas",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Adicionar um nome",
-            "NOTES": "Adicione notas para este torrador"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Máquinas de torrefação",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Você não adicionou um torrador",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Você não arquivou um torrador",
-    "CHOOSE_ROASTING_MACHINES": "Escolha o torrador",
-    "CHOOSE_ROASTING_MACHINE": "Escolha o torrador",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favorito",
     "TOAST_BREW_FAVOURITE_ADDED": "Favorito adicionado",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favorito removido",

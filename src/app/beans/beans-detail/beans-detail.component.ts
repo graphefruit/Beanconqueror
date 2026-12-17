@@ -58,6 +58,7 @@ import {
   beanDetailGroups,
   beanDetailHead,
   BeanDetailKey,
+  HeadPart,
 } from '../../../stores/beans/bean-detail-rules';
 import {
   BeanFieldKey,
@@ -92,6 +93,11 @@ import {
   weightLossText,
 } from '../../../stores/core/value-text';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
+import {
+  portionRoastOf,
+  roastAmountText,
+} from '../../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
 import {
@@ -134,6 +140,7 @@ const LABELS: Partial<Record<BeanDetailKey, string>> = {
   green_bean_weight: 'ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT',
   weight_after: 'BEAN_DATA_WEIGHT_AFTER_ROASTING',
   weight_loss: 'ROASTING_SECTION.BEAN.WEIGHT_LOSS',
+  whole_roast: 'BEAN_DETAIL_WHOLE_ROAST',
   roast_length: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',
   first_crack: 'BEAN_DETAIL_FIRST_CRACK',
   second_crack: 'BEAN_DETAIL_SECOND_CRACK',
@@ -221,6 +228,7 @@ export class BeansDetailComponent {
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly beanStore = inject(BeanStore);
   private readonly roastingMachines = inject(RoastingMachineStore).entries;
+  private readonly roastIndex = inject(RoastIndexStore).index;
   private readonly menu = inject(BeanMenu);
   private readonly today = inject(AppClock).today;
 
@@ -269,9 +277,21 @@ export class BeansDetailComponent {
   protected readonly photo = computed(() =>
     this.head().photo ? this.shown().attachments[0] : undefined,
   );
-  private readonly head = computed(() =>
-    beanDetailHead(this.shown(), this.freezing()),
+  /** The roast a frozen portion comes from, with all its portions. */
+  private readonly portionRoast = computed(() =>
+    portionRoastOf(this.roastIndex(), this.shown()),
   );
+  private readonly head = computed(() => {
+    const bean = this.shown();
+    const portion = this.portionRoast()?.beans.findIndex(
+      (one) => one.config.uuid === bean.config.uuid,
+    );
+    return beanDetailHead(
+      bean,
+      this.freezing(),
+      portion === undefined ? undefined : portion + 1,
+    );
+  });
   /** "Archived", frozen or thawed, and the roaster. */
   protected readonly lines = computed((): string[][] => {
     const parts = this.head().parts.map((part) => this.part(part));
@@ -504,6 +524,24 @@ export class BeansDetailComponent {
       'g',
     ),
     weight_after: this.amountOf('weight_after', () => this.shown().weight, 'g'),
+    whole_roast: () => {
+      const roast = this.portionRoast();
+      if (!roast) {
+        return [];
+      }
+      const language = this.language();
+      const portions = countKey(
+        'ROAST_ROW_PORTIONS',
+        roast.beans.length,
+        language,
+      );
+      return this.cell('whole_roast', {
+        shown: `${roastAmountText(
+          { green: roast.green || null, roasted: roast.roasted || null },
+          language,
+        )}\u00a0· ${this.t(portions.key, portions.params)}`,
+      });
+    },
     weight_loss: () => {
       const loss = roastWeightLoss(
         this.roastLog()?.green_bean_weight,
@@ -669,8 +707,12 @@ export class BeansDetailComponent {
     return countFigure(this.t(text.key, text.params), String(days));
   }
 
-  private part(part: Part): string {
-    return 'key' in part ? this.t(part.key) : part.text;
+  private part(part: HeadPart): string {
+    return 'portion' in part
+      ? this.t('BEAN_DETAIL_PORTION', { part: part.portion })
+      : 'key' in part
+        ? this.t(part.key)
+        : part.text;
   }
 
   protected open(key: string): void {

@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  computed,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -23,6 +27,8 @@ import { BeanStore } from '../../../../stores/beans/bean.store';
 import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
+import { roastIndex } from '../../../../stores/roasts/roast-history-rules';
+import { RoastIndexStore } from '../../../../stores/roasts/roast-index.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BeanMenu } from '../../bean-menu';
 import { BeansDetailComponent } from '../beans-detail.component';
@@ -46,6 +52,7 @@ describe('BeansDetailComponent', () => {
   const storedSettings = signal(new Settings());
   const stored = signal(new Map<string, DeepReadonly<IBean>>());
   const usage = signal(new Map<string, BeanUsage>());
+  const roastsIndex = computed(() => roastIndex([...stored().values()]));
   let menu: jasmine.SpyObj<BeanMenu>;
 
   beforeEach(() => {
@@ -105,6 +112,7 @@ describe('BeansDetailComponent', () => {
           },
         },
         { provide: BeanMenu, useValue: menu },
+        { provide: RoastIndexStore, useValue: { index: roastsIndex } },
         { provide: AppClock, useValue: { today: signal(NOW) } },
         { provide: BeanStore, useValue: { byUuid: stored } },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
@@ -399,6 +407,44 @@ describe('BeansDetailComponent', () => {
       BEAN_ACTION.UNFREEZE,
       jasmine.any(Function),
     ]);
+  });
+
+  it('heads a portion still frozen with its place and id, and shows the whole roast in the roast log', async () => {
+    const portion = (uuid: string, green: number, weight: number) => {
+      const bean = kiambu();
+      Object.assign(bean, {
+        roaster: '',
+        weight,
+        frozenGroupId: 'bag',
+        frozenDate: new Date(NOW - 3 * DAY).toISOString(),
+        frozenId: `K1-${uuid}`,
+      });
+      bean.config.uuid = uuid;
+      Object.assign(bean.bean_roast_information, {
+        bean_uuid: 'green',
+        green_bean_weight: green,
+      });
+      return bean;
+    };
+    const portions = [
+      portion('1', 92, 78),
+      portion('2', 92, 78),
+      portion('3', 46, 39),
+    ];
+    stored.set(new Map(portions.map((bean) => [bean.config.uuid, bean])));
+    const fixture = await open(portions[2]);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
+      'Portion 3 ·, K1-3 ·, Self-roasted',
+    );
+    expect(cells(element, 'roastLog')).toContain([
+      'Whole roast',
+      '230 g → 195 g · 3 portions',
+    ]);
+    expect(readable(element.querySelector('ion-footer'))).toBe(
+      en.POPOVER_UNFREEZE_COFFEE_BEAN,
+    );
   });
 
   it('shows the roast log of a bean roasted by the user', async () => {

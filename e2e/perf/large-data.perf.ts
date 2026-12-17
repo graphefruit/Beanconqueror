@@ -138,6 +138,65 @@ const EXPORT_TIMEOUT_RESERVE = 10_000;
 
 const delays: Partial<Record<keyof Budget, number>> = FIXED_DELAYS;
 
+/** Green beans of a home roaster with a large stock, a fifth of them archived. */
+const GREEN_BEAN_COUNT = 500;
+const ROASTING_MACHINE_COUNT = 5;
+
+/**
+ * `data` with the roasting section switched on, `GREEN_BEAN_COUNT` green beans on five roasting
+ * machines, and every bean roasted from one of them: two roasts per green bean. The green beans
+ * and machines are only in `stored`, as the synthetic data set has no type for them.
+ */
+function greenCoffeeStock(data: SyntheticDataSet) {
+  const config = (kind: string, index: number) => ({
+    ...data.SETTINGS[0].config,
+    uuid: `${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`,
+  });
+  const machines = Array.from({ length: ROASTING_MACHINE_COUNT }, (_, i) => ({
+    name: `Roaster ${i + 1}`,
+    note: '',
+    finished: false,
+    attachments: [],
+    config: config('roaster', i),
+  }));
+  const greenBeans = Array.from({ length: GREEN_BEAN_COUNT }, (_, i) => ({
+    name: `Green ${i + 1}`,
+    note: '',
+    date: data.BEANS[i % data.BEANS.length].buyDate,
+    config: config('green', i),
+    aromatics: '',
+    weight: 5_000,
+    finished: i % 5 === 4,
+    cost: 60,
+    attachments: [],
+    cupping_points: '',
+    decaffeinated: false,
+    url: '',
+    ean_article_number: '',
+    rating: i % 6,
+    bean_information: data.BEANS[i % data.BEANS.length].bean_information,
+  }));
+  const beans = data.BEANS.map((bean, i) => ({
+    ...bean,
+    bean_roast_information: {
+      ...bean.bean_roast_information,
+      bean_uuid: greenBeans[i % GREEN_BEAN_COUNT].config.uuid,
+      roaster_machine: machines[i % ROASTING_MACHINE_COUNT].config.uuid,
+      green_bean_weight: 280,
+    },
+  }));
+  const roasted: SyntheticDataSet = { ...data, BEANS: beans };
+  return {
+    data: roasted,
+    stored: {
+      ...roasted,
+      SETTINGS: [{ ...data.SETTINGS[0], show_roasting_section: true }],
+      GREEN_BEANS: greenBeans,
+      ROASTING_MACHINES: machines,
+    },
+  };
+}
+
 /** `sleep(50)` in `BrewAddComponent` after the spinner shows, before the brew is stored. */
 const BREW_SAVE_DELAY = 50;
 
@@ -430,6 +489,37 @@ for (const tier of TIERS) {
       report(testInfo, tier, 'bean list by last use', { ...beans });
       if (checkBudgets) {
         checkBudget('beanListOpenByLastUse', beans.settled, budget, testInfo);
+      }
+    });
+
+    test('green coffee list opens with a large stock', async ({
+      page,
+    }, testInfo) => {
+      const base = dataSet(tier).data;
+      const stock = greenCoffeeStock(base);
+      const { data } = await startWithData(page, tier, testInfo, {
+        data: stock.data,
+        json: JSON.stringify(stock.stored),
+      });
+      expect(data.BEANS.every((b) => b.bean_roast_information.bean_uuid)).toBe(
+        true,
+      );
+
+      await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
+      await page.getByRole('button', { name: /^Green beans/ }).click();
+      const greenBeans = await waitUntilSettled(
+        page,
+        { selector: `${VIRTUAL_LIST} app-green-bean-card` },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'green coffee list', {
+        greenBeans: stock.stored.GREEN_BEANS.length,
+        roasts: data.BEANS.length,
+        ...greenBeans,
+      });
+      if (checkBudgets) {
+        checkBudget('greenBeanListOpen', greenBeans.settled, budget, testInfo);
       }
     });
 

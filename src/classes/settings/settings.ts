@@ -117,6 +117,7 @@ export class Settings implements ISettings {
   public show_archived_mills: boolean;
   public show_archived_preparations: boolean;
   public show_archived_green_beans: boolean;
+  public show_archived_roasting_machines: boolean;
   public show_archived_waters: boolean;
   public vessel_list_order: ISettings['vessel_list_order'];
   public show_archived_brews_on_dashboard: boolean;
@@ -402,6 +403,7 @@ export class Settings implements ISettings {
     this.show_archived_mills = true;
     this.show_archived_preparations = true;
     this.show_archived_green_beans = true;
+    this.show_archived_roasting_machines = true;
     this.show_archived_waters = true;
     this.vessel_list_order = { sort: 'name', reversed: false };
     this.show_archived_brews_on_dashboard = true;
@@ -756,6 +758,11 @@ export class Settings implements ISettings {
     }
     if (this.statistics.show_archived_mills === undefined) {
       this.statistics.show_archived_mills = true;
+    }
+    // Roasting machines followed the setting of the grinders before they had
+    // their own: nobody sees their archive change.
+    if (typeof settingsObj.show_archived_roasting_machines !== 'boolean') {
+      this.show_archived_roasting_machines = this.show_archived_mills !== false;
     }
 
     this.user = Settings.normalizeUserProfile(settingsObj.user);

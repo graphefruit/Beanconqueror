@@ -153,6 +153,41 @@ export const routes: Routes = [
     path: 'profile/mills/:uuid',
     loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
   },
+  {
+    path: 'profile/green-beans',
+    loadComponent: () => import('../green-beans/green-beans.page'),
+    // A form beside the list on a wide tablet asks before its input is lost.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/green-beans/:uuid',
+    loadComponent: () => import('../green-beans/green-bean-detail.page'),
+  },
+  {
+    path: 'profile/green-beans/:uuid/roasts',
+    loadComponent: () =>
+      import('../../components/roast-history/roast-history.page'),
+    data: { at: 'green', list: '/home/profile/green-beans' },
+  },
+  {
+    path: 'profile/roasting-machines',
+    loadComponent: () =>
+      import('../roasting-section/roasting-machine/roasting-machine.page'),
+    // As the grinders: a form beside the list asks first, Back leaves the
+    // archive first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/roasting-machines/:uuid',
+    loadComponent: () =>
+      import('../roasting-section/roasting-machine/roasting-machine-detail/roasting-machine-detail.page'),
+  },
+  {
+    path: 'profile/roasting-machines/:uuid/roasts',
+    loadComponent: () =>
+      import('../../components/roast-history/roast-history.page'),
+    data: { at: 'machine', list: '/home/profile/roasting-machines' },
+  },
   // The profiles of a Sanremo YOU; the machine page of the method leads here.
   {
     path: 'profile/preparations/:uuid/sanremo/profiles',

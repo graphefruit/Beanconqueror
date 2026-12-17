@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Είστε σίγουροι;",
     "DELETE_BREW_QUESTION": "Διαγραφή παρασκευής;",
     "DELETE_BEAN_QUESTION": "Διαγραφή κόκκου; Όλες οι σχετικές παρασκευές θα διαγραφούν επίσης!",
-    "DELETE_GREEN_BEAN_QUESTION": "Διαγραφή πράσινου κόκκου; Όλοι οι σχετικοί καβουρδισμένοι κόκκοι, καθώς και οι παρασκευές θα διαγραφούν!",
     "DELETE_MILL_QUESTION": "Διαγραφή μύλου; Όλες οι σχετικές παρασκευές θα διαγραφούν επίσης!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Διαγραφή μεθόδου προετοιμασίας; Όλες οι σχετικές παρασκευές θα διαγραφούν επίσης!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Η εφαρμογή δεν μπόρεσε να ξεκινήσει σωστά επειδή λείπει το σύστημα αρχείων",
@@ -298,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Το νερό προστέθηκε με επιτυχία",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Η παρασκευή έχει διαγραφεί ",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Ο κόκκος έχει διαγραφεί ",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Ο πράσινος κόκκος έχει διαγραφεί ",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Ο μύλος έχει διαγραφεί ",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Το νερό έχει διαγραφεί ",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Η μέθοδος παρασκευής έχει διαγραφεί ",
@@ -457,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Προσθέστε έναν άλλο τύπο κόκκου",
     "BEAN_SORT": "Τύπος κόκκου",
     "BEAN_SORT_INFORMATION": "Πληροφορίες ποικιλίας",
-    "BEAN_SORT_MORE_INFORMATION": "Περισσότερες πληροφορίες",
     "NAVIGATE_TO_PREPARATION_METHODS": "Πλοήγηση στις μεθόδους παρασκευής",
     "PREPARATION_TOOLS": "Εργαλεία παρασκευής",
     "PREPARATION_TOOLS_INFORMATION": "Προσθέστε διαφορετικά καλάθια, εργαλεία WDT για την μηχανή εσπρέσο σας; υφασμάτινα, χάρτινα ή φίλτρα πλέγματος για τα pourover σας κ.λπ",
@@ -471,9 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Όνομα κόκκου",
     "BEAN_SORT_ROASTER": "καβουρδιστής",
     "BEAN_SORT_ROASTING_DATE": "Ημερομηνία καβουρδίσματος",
-    "BEAN_TAB_ROAST_INFORMATION": "Πληροφορίες καβουρδίσματος",
-    "BEAN_TAB_GENERAL_INFORMATION": "Γενικά",
-    "BEAN_TAB_SORT_INFORMATION": "Πληροφορίες ποικιλίας",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Διαχείριση αρχειοθέτησης",
     "LAST_USE": "Τελευταία χρήση",
     "SEARCH": "Αναζήτηση",
@@ -505,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Όταν ενεργοποιηθεί, η κατά προσέγγιση καφεΐνη από κάθε παρασκευή θα αποθηκευτεί αυτόματα στο Apple Health",
     "NAV_ROASTING_SECTION": "Καβούρδισμα",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Πράσινοι κόκκοι",
-        "NAV_ROASTING_MACHINE": "καβουρδιστήρια",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Συνολικό βάρος καβουρδισμάτων",
             "TOTAL_ROAST_COUNT": "Αριθμός καβουρδισμάτων"
@@ -514,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Προσθήκη",
             "EDIT": "Επεξεργασία",
-            "DETAIL": "Λεπτομέρειες για πράσινους κόκκους",
-            "ROASTABLE": "Διαθέσιμα",
             "NO_ROASTS_YET": "Δεν υπάρχουν καβουρδίσματα ακόμα"
         },
         "BEAN": {
@@ -557,26 +547,10 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Βάρος μετά το καβούρδισμα",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Πράσινοι κόκκοι προστέθηκαν",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Πράσινοι κόκκοι επεξεργάστηκαν",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Πράσινοι κόκκοι αρχειοθετήθηκαν",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Προστέθηκε καβουρδιστήρι",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Το καβουρδιστήρι επεξεργάστηκε",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Το καβουρδιστήρι αρχειοθετήθηκε",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Διαγραφή καβουρδιστηρίου; Όλοι οι αναφερόμενοι καβουρδισμένοι κόκκοι θα ενημερωθούν και δεν θα διαγραφούν",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Το καβουρδιστήρι διαγράφηκε",
-    "EDIT_ROASTING_MACHINE": "Επεξεργασία",
-    "DETAIL_ROASTING_MACHINE": "Λεπτομέρειες καβουρδιστηρίου",
     "DELETE_WATER_QUESTION": "Διαγραφή νερού; Όλες οι αναφερόμενες παρασκευές θα ενημερωθούν και δεν θα διαγραφούν",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Προσθέστε ένα όνομα",
-            "NOTES": "Προσθέστε σημειώσεις για αυτό το καβουρδιστήρι"
-        }
-    },
     "NAV_ROASTING_MACHINE": "καβουρδιστήρια",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Δεν έχετε προσθέσει ένα καβουρδιστήρι",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Δεν έχετε αρχειοθετήσει ένα καβουρδιστήρι",
-    "CHOOSE_ROASTING_MACHINES": "Επιλέξτε καβουρδιστήρι",
-    "CHOOSE_ROASTING_MACHINE": "Επιλέξτε καβουρδιστήρι",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Αγαπημένο",
     "TOAST_BREW_FAVOURITE_ADDED": "Προστέθηκε στα αγαπημένα",
     "TOAST_BREW_FAVOURITE_REMOVED": "Το αγαπημένο αφαιρέθηκε",

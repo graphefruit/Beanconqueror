@@ -75,6 +75,7 @@ describe('beanDetailGroups', () => {
       'green_bean_weight',
       'weight_after',
       'weight_loss',
+      'whole_roast',
       'roast_length',
       'first_crack',
       'second_crack',
@@ -178,6 +179,28 @@ describe('beanDetailHead', () => {
       { key: 'BEAN_CARD_THAWED' },
       { text: 'The Barn' },
     ]);
+  });
+
+  it('names a portion of a roast still frozen by its place and id, a thawed one as thawed', () => {
+    const portion = {
+      ...bean,
+      roaster: '',
+      frozenDate: '2026-12-01',
+      frozenId: 'K1-3',
+      bean_roast_information: { bean_uuid: 'green' },
+    };
+    expect(beanDetailHead(portion, true, 3).parts).toEqual([
+      { portion: 3 },
+      { text: 'K1-3' },
+      { key: 'A11Y.SELF_ROASTED' },
+    ]);
+    expect(
+      beanDetailHead({ ...portion, unfrozenDate: '2026-12-10' }, true, 3).parts,
+    ).toEqual([{ key: 'BEAN_CARD_THAWED' }, { key: 'A11Y.SELF_ROASTED' }]);
+    // A bag frozen whole stays "Frozen".
+    expect(beanDetailHead(portion, true).parts[0]).toEqual({
+      key: 'FROZEN_BEANS',
+    });
   });
 
   it('names a bean the user roasted as such', () => {

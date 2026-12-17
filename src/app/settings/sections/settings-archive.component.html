@@ -47,4 +47,12 @@
       {{ "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS" | translate }}
     </ion-toggle>
   </ion-item>
+  @if (settings().show_roasting_section) {
+  <ion-item>
+    <ion-toggle id="archive.roastingMachines" justify="space-between" [checked]="settings().show_archived_roasting_machines"
+      (ionChange)="editor.change({ show_archived_roasting_machines: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_ROASTING_MACHINES" | translate }}
+    </ion-toggle>
+  </ion-item>
+  }
 </ion-list>

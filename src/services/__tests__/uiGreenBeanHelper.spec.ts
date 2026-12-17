@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { BeanFormComponent } from '../../app/beans/bean-form/bean-form.component';
-import { GreenBeanDetailComponent } from '../../app/roasting-section/green-beans/green-bean-detail/green-bean-detail.component';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIGreenBeanHelper } from '../uiGreenBeanHelper';
@@ -49,17 +48,6 @@ describe('UIGreenBeanHelper', () => {
       jasmine.objectContaining({
         component: BeanFormComponent,
         componentProps: { kind: 'green', greenBean },
-      }),
-    ]);
-  });
-
-  it('shows the details of a green bean', async () => {
-    await helper.detailGreenBean(greenBean);
-
-    expect(opened()).toEqual([
-      jasmine.objectContaining({
-        component: GreenBeanDetailComponent,
-        componentProps: { greenBean },
       }),
     ]);
   });

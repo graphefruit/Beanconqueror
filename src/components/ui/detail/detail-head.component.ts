@@ -66,6 +66,27 @@ import { valuesAsList } from '../card-values/card-values-rules';
       grid-column: 2 / -1;
     }
 
+    /* Without a picture the name starts at the edge of the card. */
+    .head:has(> .lead:empty) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .head:has(> .lead:empty) .lead {
+      display: none;
+    }
+
+    .head:has(> .lead:empty) .name {
+      grid-column: 1;
+    }
+
+    .head:has(> .lead:empty) .lines {
+      grid-column: 1 / -1;
+    }
+
+    .head:has(> .lead:empty) .marks {
+      grid-column: 2;
+    }
+
     .marks {
       display: flex;
       grid-column: 3;
@@ -184,7 +205,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
       <span class="lead" aria-hidden="true"
         ><ng-content select="[bqLead]"
       /></span>
-      <h2 class="name">
+      <h2 class="name" [attr.id]="titleId()">
         @if (link()) {
           <button type="button" class="link" (click)="opened.emit()">
             <ng-container *ngTemplateOutlet="wordsOfName" />
@@ -217,6 +238,8 @@ export class DetailHeadComponent {
   public readonly lines = input<readonly (readonly string[])[]>([]);
   /** The name opens what it names. */
   public readonly link = input(false);
+  /** Id of the name, for a region it names. */
+  public readonly titleId = input<string | null>(null);
   public readonly opened = output<void>();
 
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');

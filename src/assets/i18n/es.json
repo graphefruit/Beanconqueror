@@ -171,7 +171,6 @@
     "SURE_QUESTION": "¿Seguro?",
     "DELETE_BREW_QUESTION": "¿Eliminar preparación?",
     "DELETE_BEAN_QUESTION": "¿Eliminar cafés? Todas las preparaciones asociadas también se eliminarán.",
-    "DELETE_GREEN_BEAN_QUESTION": "¿Eliminar café en verde? ¡Se eliminarán todos los cafés tostados asociados, así como las preparaciones!",
     "DELETE_MILL_QUESTION": "¿Eliminar molino? Todas las preparaciones asociadas se modificarán.",
     "DELETE_PREPARATION_METHOD_QUESTION": "¿Eliminar métodos? Todas las preparaciones asociadas también se eliminarán.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "La aplicación no se pudo iniciar correctamente debido a la falta de un sistema de archivos",
@@ -298,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Agua agregada con éxito",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Preparación eliminada",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Café eliminado",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Se ha eliminado el café en verde",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Molino eliminado",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "El agua ha sido eliminada",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Método eliminado",
@@ -457,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Añadir más orígenes",
     "BEAN_SORT": "Origen",
     "BEAN_SORT_INFORMATION": "Información del café",
-    "BEAN_SORT_MORE_INFORMATION": "Más información",
     "NAVIGATE_TO_PREPARATION_METHODS": "Ir a los métodos de preparación",
     "PREPARATION_TOOLS": "Herramientas para las preparaciones",
     "PREPARATION_TOOLS_INFORMATION": "Para los portafiltros, agregue su propio filtro. Con un V60 o Aeropress hay diferentes filtros de papel \/ tela \/ metal, etc.",
@@ -471,9 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nombre del café",
     "BEAN_SORT_ROASTER": "Tostador",
     "BEAN_SORT_ROASTING_DATE": "Fecha de tueste",
-    "BEAN_TAB_ROAST_INFORMATION": "Información de tueste",
-    "BEAN_TAB_GENERAL_INFORMATION": "General",
-    "BEAN_TAB_SORT_INFORMATION": "Información adicional",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Administrar archivos",
     "LAST_USE": "Último uso",
     "SEARCH": "Buscar",
@@ -505,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Activar este parámetro permite a la aplicación registrar automáticamente la cantidad de cafeína consumida de cada preparación en Apple Health",
     "NAV_ROASTING_SECTION": "Tostar",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Café verde",
-        "NAV_ROASTING_MACHINE": "Tostadora",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Total tostado",
             "TOTAL_ROAST_COUNT": "Tuestes"
@@ -514,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Agregar",
             "EDIT": "Editar",
-            "DETAIL": "Detalles del café verde",
-            "ROASTABLE": "Para tostar",
             "NO_ROASTS_YET": "No se realizó ningún tostado"
         },
         "BEAN": {
@@ -557,26 +547,10 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Peso después del tueste",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Café en verde añadido",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Café en verde editado",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Café en verde archivado",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Agregar tostadora",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Editar tostadora",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Archivar tueste",
-    "DELETE_ROASTING_MACHINE_QUESTION": "¿Eliminar la tostadora con todos los cafés?",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Tostadora eliminada",
-    "EDIT_ROASTING_MACHINE": "Editar",
-    "DETAIL_ROASTING_MACHINE": "Detalles de la tostadora",
     "DELETE_WATER_QUESTION": "¿Eliminar el agua? Todas las preparaciones a las que se hace referencia se actualizarán y no se eliminarán",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Agregar un nombre",
-            "NOTES": "Añade notas a tu tostadora"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Tostadora",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Todavía no has agregado ninguna tostadora.",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Aún no has archivado ninguna tostadora.",
-    "CHOOSE_ROASTING_MACHINES": "Seleccionar tostadoras",
-    "CHOOSE_ROASTING_MACHINE": "Seleccionar tostadora",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favorito",
     "TOAST_BREW_FAVOURITE_ADDED": "Agregar favorito",
     "TOAST_BREW_FAVOURITE_REMOVED": "Eliminar favorito",

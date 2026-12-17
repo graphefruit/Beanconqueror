@@ -21,7 +21,9 @@ import { IonButton, IonIcon } from '@ionic/angular';
   imports: [IonIcon, IonButton],
   styleUrl: './empty-state.component.scss',
   template: `
-    <span class="tile" aria-hidden="true"><ion-icon [name]="icon()" /></span>
+    @if (icon()) {
+      <span class="tile" aria-hidden="true"><ion-icon [name]="icon()" /></span>
+    }
     @if (title()) {
       <h2 [id]="titleId()">{{ title() }}</h2>
     }
@@ -47,8 +49,8 @@ import { IonButton, IonIcon } from '@ionic/angular';
   `,
 })
 export class EmptyStateComponent {
-  /** The picture of the list, an icon name. */
-  public readonly icon = input.required<string>();
+  /** The picture of the list, an icon name; none for a list without pictures. */
+  public readonly icon = input('');
   /** A heading above the sentence, e.g. in the right column of a tablet. */
   public readonly title = input('');
   public readonly titleId = input<string | null>(null);

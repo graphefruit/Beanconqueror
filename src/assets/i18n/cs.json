@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Jste si jistý?",
     "DELETE_BREW_QUESTION": "Odstranit přípravu vaření?",
     "DELETE_BEAN_QUESTION": "Smazat zrna? Všechny související přípravy vaření budou také smazány!",
-    "DELETE_GREEN_BEAN_QUESTION": "Smazat zelenou kávu? Všechny související pražené kávy i přípravy vaření budou smazány!",
     "DELETE_MILL_QUESTION": "Smazat mlýnek? Všechny související přípravy vaření kávy budou také smazány!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Smazat způsob přípravy? Všechny související přípravy vaření budou také smazány!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikaci se nepodařilo správně spustit kvůli chybějícímu souborovému systému",
@@ -298,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Voda byla úspěšně přidána",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Příprava vaření byla smazána",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Zrno bylo smazáno",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Zelené zrno bylo odstraněno",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Mlýnek byl odstraněn",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Voda byla smazána",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Způsob přípravy byl odstraněn",
@@ -457,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Přidat další typ zrna",
     "BEAN_SORT": "Typ zrna",
     "BEAN_SORT_INFORMATION": "Informace o odrůdě",
-    "BEAN_SORT_MORE_INFORMATION": "Další informace",
     "NAVIGATE_TO_PREPARATION_METHODS": "Přejít na způsoby přípravy",
     "PREPARATION_TOOLS": "Nástroje na přípravu",
     "PREPARATION_TOOLS_INFORMATION": "Přidejte různé košíčky a WDT nástroje pro svůj pákový kávovar, hadříkové, papírové či síťované filtry pro pour‑over metody atd.",
@@ -471,9 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Název zrna",
     "BEAN_SORT_ROASTER": "Pražírna",
     "BEAN_SORT_ROASTING_DATE": "Datum pražení",
-    "BEAN_TAB_ROAST_INFORMATION": "Informace o pražení",
-    "BEAN_TAB_GENERAL_INFORMATION": "Obecné",
-    "BEAN_TAB_SORT_INFORMATION": "Informace o odrůdách",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Spravovat archiv",
     "LAST_USE": "Naposledy použito",
     "SEARCH": "Hledat",
@@ -505,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Po aktivaci se přibližné množství kofeinu z každého nápoje bude automaticky ukládat do Apple Health.",
     "NAV_ROASTING_SECTION": "Pražení zrn",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Zelené fazole",
-        "NAV_ROASTING_MACHINE": "Pražicí stroje",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Celková hmotnost praženého",
             "TOTAL_ROAST_COUNT": "Počet pražení"
@@ -514,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Přidat",
             "EDIT": "Upravit",
-            "DETAIL": "Podrobnosti o zelených fazolkách",
-            "ROASTABLE": "upražitelný",
             "NO_ROASTS_YET": "Zatím žádné pražení"
         },
         "BEAN": {
@@ -557,26 +547,10 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Hmotnost po pražení",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Zelený zrno bylo přidáno",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Upravený zelený zrno",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Archivovaný zelený zrno",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Přidán pražicí stroj",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Upravený pražicí stroj",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Archivováno pražírnou",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Smazat pražiče? Všechny související upražené zrna budou aktualizovány a nebudou smazány",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Pražič smazán",
-    "EDIT_ROASTING_MACHINE": "Upravit",
-    "DETAIL_ROASTING_MACHINE": "Podrobnosti o pražičce",
     "DELETE_WATER_QUESTION": "Smazat vodu? Všechny odkázané přípravy vaření budou aktualizovány, nebudou smazány.",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "Přidat název",
-            "NOTES": "Přidat poznámky pro tuto pražírnu"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Přístroje na pražení",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Ještě jste nepřidali pražičku",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Nemáte archivovanou žádnou pražičku",
-    "CHOOSE_ROASTING_MACHINES": "Vyberte pražičku",
-    "CHOOSE_ROASTING_MACHINE": "Vyberte pražičku",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Oblíbené",
     "TOAST_BREW_FAVOURITE_ADDED": "Oblíbené přidáno",
     "TOAST_BREW_FAVOURITE_REMOVED": "Oblíbené odstraněno",

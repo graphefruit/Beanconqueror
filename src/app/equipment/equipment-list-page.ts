@@ -82,6 +82,12 @@ export interface EquipmentKind<E> {
    * sheet opens the page of `arrange`.
    */
   readonly ownOrder?: OwnOrder<E>;
+  /** The search and its sort only from this many entries on; else from one. */
+  readonly searchFrom?: number;
+  /** Translation keys of sorts the kind names in its own words. */
+  readonly sortLabels?: Partial<Record<UsageSort, string>>;
+  /** The archive counts only its own entries: "1 roasting machine in the archive". */
+  readonly statusInArchive?: boolean;
 }
 
 /** The sorts of the sheet "Sort and filter" (V4 C6, K3), and the custom one. */
@@ -264,9 +270,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       ? []
       : [{ key: 'show', label: this.translate.instant(SHOW_KEYS[segment]) }];
   });
-  /** The search is there as soon as there is a entry (V4 2.1). */
+  /** The search is there as soon as there is an entry (V4 2.1), or from `searchFrom` on. */
   public readonly showSearch = computed(
-    () => this.lists().open.length + this.lists().archive.length > 0,
+    () =>
+      this.lists().open.length + this.lists().archive.length >=
+      (this.kind.searchFrom ?? 1),
   );
   public readonly searching = computed(
     () => this.showSearch() && this.query().trim() !== '',
@@ -301,6 +309,15 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   );
   /** "2 of 6 grinders", beside the chip. */
   public readonly status = computed(() => {
+    if (this.kind.statusInArchive && this.segment() === 'archive') {
+      const shown = this.shownEntries().length;
+      const text = countKey(
+        `${this.kind.texts}_IN_ARCHIVE`,
+        shown,
+        this.translate.getCurrentLang() ?? 'en',
+      );
+      return this.translate.instant(text.key, text.params) as string;
+    }
     const total = this.lists().open.length + this.archiveCount();
     const text = countKey(
       `${this.kind.texts}_STATUS`,
@@ -491,7 +508,10 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       sorts: [
         ...SORTS.map((value) => ({
           value,
-          label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
+          label: t(
+            this.kind.sortLabels?.[value] ??
+              `PREPARATION_LIST_SORT_${value.toUpperCase()}`,
+          ),
         })),
         ...own,
       ],
@@ -690,7 +710,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       () => {
         const root = this.host.nativeElement;
         const target =
-          root.querySelector<HTMLElement>('.pane-edit') ??
+          root.querySelector<HTMLElement>('.pane-edit, .pane-bar .edit') ??
           root.querySelector<HTMLElement>('.pane-add, .pane-empty button');
         if (target) {
           void focusControl(target);

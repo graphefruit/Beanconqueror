@@ -118,11 +118,12 @@ test('graphs and roasting join the hub once switched on', async ({ page }) => {
   await expect(page).toHaveURL(/\/home\/profile$/);
 
   await expect(entries(page)).toHaveCount(ENTRY_NAMES.length + 3);
+  // Counted like grinders; without one they say so.
   await expect(entries(page).nth(3)).toHaveAccessibleName(
-    'Green beans Green beans and roasts',
+    'Green beans None added yet',
   );
   await expect(entries(page).nth(4)).toHaveAccessibleName(
-    'Roasting Machines Your roasting machines',
+    'Roasting Machines None added yet',
   );
   await expect(entries(page).nth(7)).toHaveAccessibleName(
     'Graphs Reference curves for brewing',

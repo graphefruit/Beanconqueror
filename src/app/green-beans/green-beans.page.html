@@ -1,0 +1,126 @@
+<ion-header>
+  <app-header class="bq-list-bar" singleLine title="">
+    <ng-container ngProjectAs="[header-slot=start]">
+      <ion-back-button
+        class="bq-backlink"
+        icon="chevron-back-outline"
+        [text]="'NAV_PROFILE' | translate"
+        [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
+        defaultHref="/home/profile"
+      />
+      <!-- The title once it has scrolled away; to the top. -->
+      @if (titleAway()) {
+        <button type="button" class="bq-bar-title" (click)="toTop()">
+          {{ 'PROFILE_HUB.GREEN_BEANS' | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
+        </button>
+      }
+    </ng-container>
+  </app-header>
+</ion-header>
+
+<app-split-view [show]="split() ? 'both' : 'list'" labelledBy="green-bean-pane-title">
+  <div bqList class="column">
+    <ion-content>
+      <ng-container [ngTemplateOutlet]="listHead" />
+      @let shown = rows();
+      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="176">
+        @if (narrowed()) {
+          <app-active-chips [chips]="chips()" [status]="status()" (removed)="setArchive(false)" />
+        }
+        @if (empty(); as empty) {
+          <app-empty-state
+            [text]="empty.text"
+            [action]="empty.action"
+            [live]="empty.live"
+            (acted)="emptyAction()"
+          />
+        }
+        <ng-template [appVirtualRow]="shown" let-row>
+          @if (split()) {
+            <app-green-bean-card
+              [greenBean]="row.greenBean"
+              [roasts]="row.roasts"
+              [current]="row.greenBean.config.uuid === selectedUuid()"
+              [menuOpen]="menuFor() === row.greenBean.config.uuid"
+              (toggled)="choose(row.greenBean)"
+              (more)="more(row.greenBean)"
+            />
+          } @else {
+            <app-green-bean-card
+              [greenBean]="row.greenBean"
+              [roasts]="row.roasts"
+              [expanded]="open().has(row.greenBean.config.uuid)"
+              [menuOpen]="menuFor() === row.greenBean.config.uuid"
+              (toggled)="toggle(row.greenBean)"
+              (action)="act(row.greenBean, $event)"
+              (more)="more(row.greenBean)"
+            />
+          }
+        </ng-template>
+      </app-virtual-list>
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column">
+    @if (split()) {
+      @if (editing(); as greenBean) {
+        <app-bean-form class="ion-page" kind="green" [greenBean]="greenBean" (closed)="formClosed()" />
+      } @else if (selected(); as greenBean) {
+        <div class="ion-page">
+          <ion-header>
+            <app-detail-bar
+              inPane
+              [title]="'PROFILE_HUB.GREEN_BEANS' | translate"
+              [name]="greenBean.name"
+              [menuOpen]="menuFor() === greenBean.config.uuid"
+              editLabel="BEAN_PAGE_EDIT_GREEN"
+              (edit)="act(greenBean, 'EDIT')"
+              (more)="more(greenBean)"
+            />
+          </ion-header>
+          <ion-content class="pane-content">
+            <app-green-bean-detail
+              titleId="green-bean-pane-title"
+              [greenBean]="greenBean"
+              (allRoasts)="allRoasts(greenBean)"
+            />
+          </ion-content>
+          @if (paneMain(); as main) {
+            <ion-footer class="ion-no-border pane-footer">
+              <app-save-line detail [label]="main.translationKey" (save)="act(greenBean, main.role)" />
+            </ion-footer>
+          }
+        </div>
+      } @else {
+        <app-empty-state
+          class="pane-empty"
+          titleId="green-bean-pane-title"
+          [title]="(noneAtAll() ? 'GREEN_BEAN_PANE_NONE' : 'GREEN_BEAN_PANE_EMPTY') | translate"
+          text=""
+        />
+      }
+    }
+  </div>
+</app-split-view>
+
+<ng-template #listHead>
+  <app-list-head
+    [title]="'PROFILE_HUB.GREEN_BEANS' | translate"
+    titleId="green-bean-list-title"
+    [searchName]="'A11Y.SEARCH_GREEN_BEANS' | translate"
+    [recent]="recent.terms()"
+    [searchable]="searchable()"
+    [query]="query()"
+    [filterSay]="filterSay()"
+    [filterCount]="archive() ? 1 : 0"
+    (searched)="search($event)"
+    (typing)="typing.set($event)"
+    (committed)="recent.remember($event)"
+    (recentCleared)="recent.clear()"
+    (filter)="openFilter()"
+    (titleAway)="titleAway.set($event)"
+  >
+    <!-- After the search when tabbing; it floats over the bottom end of the list. -->
+    <app-add-button [label]="'A11Y.ADD_GREEN_BEAN' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+  </app-list-head>
+</ng-template>

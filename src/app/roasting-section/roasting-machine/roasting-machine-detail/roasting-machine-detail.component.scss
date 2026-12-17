@@ -1,6 +1,16 @@
-:host {
-  ion-item {
-    margin-left: 16px;
-    margin-right: 16px;
-  }
+:host(.large-text) .bq-detail-photo {
+  height: 96px;
+}
+
+.without {
+  margin-top: 0;
+}
+
+.none {
+  margin: 0 var(--bq-gutter);
+  color: var(--bq-text-secondary);
+}
+
+.unarchive {
+  margin: var(--bq-space-4) var(--bq-gutter) 0;
 }

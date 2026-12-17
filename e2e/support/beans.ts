@@ -405,7 +405,7 @@ export async function closeBeanPage(page: Page): Promise<void> {
     .filter({
       has: page.getByRole('heading', {
         level: 1,
-        name: /^(Add|Edit) (bean|green coffee)$/,
+        name: /^(Add|Edit) (green )?bean$/,
       }),
     })
     .getByRole('button', { name: 'Close' })

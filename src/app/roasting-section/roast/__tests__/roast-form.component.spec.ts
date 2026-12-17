@@ -23,6 +23,7 @@ import { DeleteCommands } from '../../../../stores/delete-commands';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
+import { MachinePickSheetComponent } from '../machine-pick-sheet.component';
 import { RoastFormComponent } from '../roast-form.component';
 
 const NOW = Date.parse('2026-12-16T09:00:00.000Z');
@@ -362,6 +363,30 @@ describe('RoastFormComponent', () => {
       ).toBe('9:40');
     });
 
+    it('starts with the machine of the last roast of all for a green bean never roasted, passing over roasts without one', async () => {
+      const later = fullBean('later', {
+        config: { uuid: 'later', unix_timestamp: 1_800_000_000 },
+        roastingDate: '2026-12-15T10:00:00.000Z',
+        bean_roast_information: {
+          ...last.bean_roast_information,
+          bean_uuid: 'peru',
+          roaster_machine: '',
+        },
+      });
+      await open(
+        { greenBeanUuid: 'peru' },
+        [last, later],
+        [
+          GREEN,
+          { ...GREEN, name: 'Peru', config: { ...GREEN.config, uuid: 'peru' } },
+        ],
+      );
+
+      expect(
+        element().querySelector('#roast-form-machine')?.textContent,
+      ).toContain('Kaffelogic Nano 7');
+    });
+
     it('starts from the green bean, today and the machine of the last roast, with empty measures', async () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
 
@@ -593,8 +618,14 @@ describe('RoastFormComponent', () => {
         await render();
       };
 
-      sheet = { data: { selected_values: [''] } };
+      sheet = { data: '', role: 'choose' };
       await click('#roast-form-machine');
+      expect(created).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          component: MachinePickSheetComponent,
+          componentProps: { chosen: 'nano', greenBeanUuid: 'kenya' },
+        }),
+      );
       expect(
         element().querySelector('#roast-form-machine')?.textContent,
       ).toContain('–');

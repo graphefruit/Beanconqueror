@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Emin misin?",
     "DELETE_BREW_QUESTION": "Demleme silinsin mi?",
     "DELETE_BEAN_QUESTION": "Çekirdeği sil? Bu çekirdeği içeren tüm demlemeler de silinecek!",
-    "DELETE_GREEN_BEAN_QUESTION": "Yeşil çekirdeği sil? İlgili tüm kavrulmuş çekirdekler ve demlemeler silinecek!",
     "DELETE_MILL_QUESTION": "Öğütücüyü sil? İlgili tüm demlemeler silinecek!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Hazırlama yöntemini sil? İlgili tüm demlemeler silinecek!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Eksik dosya sistemi nedeniyle uygulama düzgün başlatılamadı",
@@ -298,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Su başarıyla eklendi",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Demleme silindi",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Çekirdek silindi",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Yeşil çekirdek silindi",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Öğütücü silindi",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Su silindi",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Hazırlama yöntemi silindi",
@@ -457,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Başka bir sıralama ekle",
     "BEAN_SORT": "Sırala",
     "BEAN_SORT_INFORMATION": "Varyete bilgisi",
-    "BEAN_SORT_MORE_INFORMATION": "Daha fazla bilgi",
     "NAVIGATE_TO_PREPARATION_METHODS": "Hazırlıklara gidin",
     "PREPARATION_TOOLS": "Hazırlama araçları",
     "PREPARATION_TOOLS_INFORMATION": "Portafiltreniz için farklı sepetler ekleyin. V60 veya Aeropress için örneğin bez, kağıt veya ağ filtreleri ekleyin",
@@ -471,9 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Çekirdek ismi",
     "BEAN_SORT_ROASTER": "Kavurucu",
     "BEAN_SORT_ROASTING_DATE": "Kavurma tarihi",
-    "BEAN_TAB_ROAST_INFORMATION": "Kavurma bilgisi",
-    "BEAN_TAB_GENERAL_INFORMATION": "Genel",
-    "BEAN_TAB_SORT_INFORMATION": "Varyete bilgisi",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Arşivi yönet",
     "LAST_USE": "Son kullanılan",
     "SEARCH": "Ara",
@@ -505,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Aktivasyon yoluyla, her bir demlemeden alınan kafein otomatik olarak Apple sağlığa kaydedilecektir.",
     "NAV_ROASTING_SECTION": "Kavurma",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Yeşil Çekirdek",
-        "NAV_ROASTING_MACHINE": "Kavurma makinesi",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Kavurma miktarı",
             "TOTAL_ROAST_COUNT": "Kavurma sayısı"
@@ -514,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Ekle",
             "EDIT": "Düzenle",
-            "DETAIL": "Yeşil Çekirdek Ayrıntıları",
-            "ROASTABLE": "Kavrulabilir",
             "NO_ROASTS_YET": "Henüz kavurma yok"
         },
         "BEAN": {
@@ -557,26 +547,10 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Kavurma sonrası ağırlık",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Yeşil çekirdek eklendi",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Yeşil çekirdek düzenlendi",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Yeşil çekirdek arşivlendi",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Kavurma makinesi eklendi",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Kavurma makinesi düzenlendi",
-    "TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY": "Kavurma arşivlendi",
-    "DELETE_ROASTING_MACHINE_QUESTION": "Kavurma makinesi silinsin mi? Referans verilen tüm kavrulmuş çekirdekler güncellenecek ve silinmeyecek",
-    "TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY": "Kavurma silindi",
-    "EDIT_ROASTING_MACHINE": "Düzenle",
-    "DETAIL_ROASTING_MACHINE": "Kavurma detayları",
     "DELETE_WATER_QUESTION": "Suyu sil? Referans alınan tüm demlemeler güncellenecek ve silinmeyecek",
-    "ROASTING_MACHINE": {
-        "PLACE_HOLDER": {
-            "NAME": "İsim ekle",
-            "NOTES": "Bu kavurma makinesi için not ekle"
-        }
-    },
     "NAV_ROASTING_MACHINE": "Kavurma makinesi",
-    "PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING": "Hiç kavurma makinesi eklemediniz",
-    "PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING": "Herhangi bir kavurma makinesini arşivlemediniz",
-    "CHOOSE_ROASTING_MACHINES": "Kavurma makinelerini seçin",
-    "CHOOSE_ROASTING_MACHINE": "Kavurma makinesini seçin",
     "POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE": "Favori",
     "TOAST_BREW_FAVOURITE_ADDED": "Favori eklendi",
     "TOAST_BREW_FAVOURITE_REMOVED": "Favori silindi",

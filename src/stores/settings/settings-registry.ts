@@ -788,6 +788,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'show_archived_mills',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_MILLS',
     },
+    {
+      id: 'archive.roastingMachines',
+      kind: 'toggle',
+      field: 'show_archived_roasting_machines',
+      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_ROASTING_MACHINES',
+      visible: (s) => s.show_roasting_section,
+      parent: 'sections.roasting',
+    },
   ]),
   ...rows('allgemein', 'statistics', [
     {

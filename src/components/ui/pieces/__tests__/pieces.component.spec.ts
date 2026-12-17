@@ -75,4 +75,20 @@ describe('PiecesComponent', () => {
       );
     }
   });
+
+  it('sets the pieces from quietFrom on quieter, the dot before them too', () => {
+    const quiet = TestBed.createComponent(PiecesComponent);
+    quiet.componentRef.setInput('pieces', ['250 g', '15.2 %', 'Nano 7']);
+    quiet.componentRef.setInput('quietFrom', 2);
+    quiet.detectChanges();
+
+    const items = [
+      ...(quiet.nativeElement as HTMLElement).querySelectorAll('.item'),
+    ];
+    expect(items.map((item) => item.classList.contains('quiet'))).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
 });

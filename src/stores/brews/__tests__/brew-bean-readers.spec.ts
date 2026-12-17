@@ -226,12 +226,12 @@ describe('readers of brews with more than one bean', () => {
       ]);
       expect(
         deleteBeanQuestion(
-          'DELETE_GREEN_BEAN_QUESTION',
+          'DELETE_BEAN_QUESTION',
           { deleted: 0, kept: 2 },
           'en',
         ),
       ).toEqual([
-        { key: 'DELETE_GREEN_BEAN_QUESTION_NONE', params: { count: 0 } },
+        { key: 'DELETE_BEAN_QUESTION_NONE', params: { count: 0 } },
         { key: 'DELETE_BEAN_KEEPS_BREWS_OTHER', params: { count: 2 } },
       ]);
     });

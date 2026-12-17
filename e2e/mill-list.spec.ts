@@ -116,7 +116,13 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
 }) => {
   await startWithMills(page);
 
-  await expect(archiveRow(page)).toHaveText('Archive · 1 grinder');
+  // Its pieces, the dot between them.
+  await expect(
+    archiveRow(page).getByText('Archive', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    archiveRow(page).getByText('1 grinder', { exact: true }),
+  ).toBeVisible();
   await archiveRow(page).click();
 
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);

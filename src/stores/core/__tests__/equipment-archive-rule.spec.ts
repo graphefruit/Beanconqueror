@@ -2,13 +2,13 @@ import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { VESSEL_ACTION } from '../../../enums/vessel/vesselActions';
 import { millMenu } from '../../mills/mill-action-rules';
 import { millChoices, millLists } from '../../mills/mill-rules';
-import { byArchive } from '../../roasting-machines/roasting-machine-rules';
 import { vesselMenu } from '../../vessels/vessel-action-rules';
 import {
   vesselChoices,
   vesselOfMethod,
 } from '../../vessels/vessel-choice-rules';
 import { vesselLists, vesselNamed } from '../../vessels/vessel-rules';
+import { archiveLists, isArchived } from '../archive-rules';
 
 /**
  * Stored data from an old backup may hold a damaged `finished`. Grinders,
@@ -75,8 +75,9 @@ describe('equipment with a damaged archive flag', () => {
       });
 
       it('keeps a roasting machine current in the list and the chooser', () => {
-        const lists = byArchive(stored);
-        expect(names(lists.open)).toEqual(['Damaged', 'Current']);
+        // The list of the machines keeps them as the grinders do.
+        const lists = archiveLists(stored, isArchived);
+        expect(names(lists.open)).toEqual(['Current', 'Damaged']);
         expect(names(lists.archive)).toEqual(['Archived']);
       });
     });

@@ -19,7 +19,7 @@
   },
   "e2e/a11y-tabs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 14
+      "count": 13
     }
   },
   "e2e/a11y-texts.spec.ts": {
@@ -189,19 +189,9 @@
       "count": 4
     }
   },
-  "e2e/green-bean-actions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/green-bean-edit.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
-    }
-  },
-  "e2e/green-bean-list.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
+      "count": 2
     }
   },
   "e2e/import-backup.spec.ts": {
@@ -300,16 +290,6 @@
       "count": 3
     }
   },
-  "e2e/roasting-machine-edit.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 9
-    }
-  },
-  "e2e/roasting-machine-select.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 5
-    }
-  },
   "e2e/screens/baristamode.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 2
@@ -323,11 +303,6 @@
   "e2e/screens/graph.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 7
-    }
-  },
-  "e2e/screens/green-bean.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
     }
   },
   "e2e/screens/info.screens.ts": {
@@ -351,11 +326,6 @@
     },
     "playwright/no-raw-locators": {
       "count": 4
-    }
-  },
-  "e2e/screens/roasting-machine.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
     }
   },
   "e2e/screens/shared-overlays.screens.ts": {
@@ -458,7 +428,7 @@
   },
   "e2e/support/roasting.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 1
     }
   },
   "e2e/support/settings.ts": {
@@ -844,16 +814,6 @@
     }
   },
   "src/app/info/log/log-text/log-text.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/roasting-section/roasting-machine/roasting-machine-add/roasting-machine-add.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
@@ -2259,16 +2219,6 @@
     },
     "no-empty": {
       "count": 2
-    }
-  },
-  "src/components/green-bean-information/green-bean-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
     }
   },
   "src/components/timer/timer.component.ts": {

@@ -55,10 +55,11 @@ describe('RoastingMachineCommands', () => {
     machine.name = 'New';
     const writes = db.writes('ROASTING_MACHINES');
 
-    expect(await commands.add(machine)).toBeTrue();
+    const uuid = await commands.add(machine);
 
     expect(db.writes('ROASTING_MACHINES')).toBe(writes + 1);
     const added = stored()[2];
+    expect(uuid).toBe(added.config.uuid);
     expect(added.name).toBe('New');
     expect(added.finished).toBeFalse();
     expect(added.config.uuid).toMatch(/.+/);
@@ -95,6 +96,13 @@ describe('RoastingMachineCommands', () => {
     expect(storedOne('a').note).toBe('old');
   });
 
+  it('takes a machine out of the archive', async () => {
+    expect(await commands.unarchive('b')).toBeTrue();
+
+    expect(storedOne('b').finished).toBeFalse();
+    expect(storedOne('b').name).toBe('Behmor');
+  });
+
   it('stores nothing for a machine that is not stored', async () => {
     const writes = db.writes('ROASTING_MACHINES');
     const form = new RoastingMachine();
@@ -113,7 +121,7 @@ describe('RoastingMachineCommands', () => {
 
     expect(await commands.archive('a')).toBeFalse();
     expect(await commands.edit(form)).toBeFalse();
-    expect(await commands.add(new RoastingMachine())).toBeFalse();
+    expect(await commands.add(new RoastingMachine())).toBeUndefined();
 
     expect(storage.getByUUID('a').finished).toBeFalse();
     expect(storage.getByUUID('a').name).toBe('Gene');

@@ -5,7 +5,7 @@ import { IRoastingMachine } from '../../../interfaces/roasting-machine/iRoasting
 import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
 import { createLegacyBackup } from '../../../test-utils/legacy-data-fixture';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
-import { byName } from '../roasting-machine-rules';
+import { byName } from '../../core/archive-rules';
 import {
   ingestRoastingMachine,
   RoastingMachineStore,

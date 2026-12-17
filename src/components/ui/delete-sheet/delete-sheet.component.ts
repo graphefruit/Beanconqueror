@@ -31,6 +31,8 @@ interface DeleteSheetTexts {
   titlePlural?: string;
   textPlural?: string;
   params?: Readonly<Record<string, unknown>>;
+  /** The text already translated, instead of `textPlural`: what goes along when it names several counts. */
+  text?: string;
   /** A button "Cancel" below deleting, besides × in the head. */
   cancel?: boolean;
   /** The entry is in the archive already: no "Archive instead". */
@@ -92,8 +94,8 @@ const CHOSEN = 'chosen';
       (closed)="close($event, undefined)"
     />
     <ion-content class="ion-padding">
-      @let text = textPlural() | pluralKey: brews() | translate: counted();
-      <p class="bq-measure text">{{ text }}</p>
+      @let plural = textPlural() | pluralKey: brews() | translate: counted();
+      <p class="bq-measure text">{{ text() || plural }}</p>
       <div class="answers">
         @if (!archived()) {
           <ion-button
@@ -136,6 +138,7 @@ export class DeleteSheetComponent {
   public readonly textPlural = input('DELETE_SHEET_TEXT');
   /** Further parameters of the texts, such as the name. */
   public readonly params = input<Readonly<Record<string, unknown>>>({});
+  public readonly text = input('');
   public readonly cancel = input(false);
   public readonly archived = input(false);
 

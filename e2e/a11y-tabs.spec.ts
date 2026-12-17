@@ -177,15 +177,8 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
 
-      // The bean and brew lists have no segments any more: their archive is
-      // a filter (V5 T3, V5-11 b).
-      await show(page, '/roasting-section/roasting-machine');
-      await expect(
-        page
-          .locator('app-roasting-machine')
-          .getByRole('tabpanel', { name: t('CURRENT') }),
-      ).toBeVisible();
-
+      // The bean and brew lists and the roasting machines have no segments
+      // any more: their archive is a filter or a row (V5 T3, V5-11 b).
       await show(page, '/home/brews');
       await addBrew(page, t);
       // The grinder chooser has no tabs any more (X29): archived grinders show
@@ -212,8 +205,8 @@ for (const language of ['en', 'de'] as const) {
       for (const [route, screen] of [
         // The bean, brew, grinder, method and water pages show their archive
         // without segments.
+        // The green coffee shows its archive by a filter, too.
         ['/home/profile/graph', 'app-graph'],
-        ['/roasting-section/dashboard', 'app-green-beans'],
       ] as const) {
         await show(page, route);
         await expectPanelOfSelectedTab(page.locator(screen));

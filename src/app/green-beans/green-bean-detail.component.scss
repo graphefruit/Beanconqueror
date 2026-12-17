@@ -1,0 +1,18 @@
+@use '../../components/ui/detail/detail-page';
+
+@include detail-page.page;
+
+:host {
+  display: block;
+}
+
+// The stock below the head over the width of the card, as at a bean.
+.rest {
+  margin-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
+.none {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  color: var(--bq-text-secondary);
+}

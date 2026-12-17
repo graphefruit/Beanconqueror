@@ -57,6 +57,12 @@ export interface Budget {
   /** The same with the current beans sorted by "recently used", newest first. */
   beanListOpenByLastUse: number;
   /**
+   * Profile > Green beans with 500 green beans and every bean roasted from one, until the cards
+   * show and the main thread is quiet. Provisional (the bean list's) until the first runs on an
+   * idle machine.
+   */
+  greenBeanListOpen: number;
+  /**
    * Deleting a bean with 200 brews, from the answer to the question until the list has lost the
    * bean and the main thread is quiet.
    */
@@ -120,6 +126,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     search: 170, // 90 / 112
     beanListOpen: 640, // 414 / 488
     beanListOpenByLastUse: 540, // 399 / 414
+    greenBeanListOpen: 640, // provisional
     beanDeleteWithBrews: 600, // 438 / 458
     millDeleteWithBrews: 540, // 408 / 410
     waterDeleteWithBrews: 700, // 508 / 533
@@ -139,6 +146,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     search: 200, // 118 / 146
     beanListOpen: 640, // 414 / 432
     beanListOpenByLastUse: 540, // 403 / 411
+    greenBeanListOpen: 640, // provisional
     beanDeleteWithBrews: 740, // 562 / 565
     millDeleteWithBrews: 660, // 500 / 503
     waterDeleteWithBrews: 1_100, // 766 / 789
@@ -158,6 +166,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     search: 200, // 111 / 116
     beanListOpen: 680, // 459 / 519
     beanListOpenByLastUse: 550, // 406 / 418
+    greenBeanListOpen: 680, // provisional
     beanDeleteWithBrews: 1_300, // 853 / 954
     millDeleteWithBrews: 970, // 726 / 741
     waterDeleteWithBrews: 1_700, // 1,254 / 1,265

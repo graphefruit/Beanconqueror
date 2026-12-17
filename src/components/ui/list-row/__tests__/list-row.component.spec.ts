@@ -331,6 +331,36 @@ describe('ListRowComponent', () => {
     );
   });
 
+  it('keeps a fitted line to two lines at large text when asked, a part that yields left out', async () => {
+    const row = TestBed.createComponent(ListRowComponent);
+    row.componentRef.setInput('fitSubline', true);
+    row.componentRef.setInput('fitAtLargeText', true);
+    row.componentRef.setInput('title', 'Kenia Kiambu');
+    row.componentRef.setInput('panelId', 'green-1-actions');
+    row.componentRef.setInput('subtitle', [
+      { pieces: ['Kenia'], unit: '' },
+      { pieces: ['Kiambu County'], unit: '', yields: true },
+      { pieces: ['gewaschen'], unit: '', yields: true },
+    ]);
+    const host = row.nativeElement as HTMLElement;
+    // The tokens of the line, as the theme sets them.
+    host.style.cssText =
+      'display:block;width:150px;--bq-type-caption:28px;--bq-leading-caption:1.4';
+    row.detectChanges();
+    for (let frame = 0; frame < 3; frame++) {
+      await row.whenStable();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    row.detectChanges();
+    const sub = host.querySelector<HTMLElement>('.sub');
+    const lineHeight = parseFloat(getComputedStyle(sub).lineHeight);
+
+    expect(getComputedStyle(sub).maxHeight).not.toBe('none');
+    expect(sub.getBoundingClientRect().height).toBeLessThanOrEqual(
+      2 * lineHeight + 1,
+    );
+  });
+
   it('keeps values of a shared unit on one line, and a line each with the unit at large text sizes (V5 3.2)', async () => {
     const shared = {
       pieces: ['GH\u00a0150', 'KH\u00a0125\u00a0ppm'],
@@ -449,6 +479,26 @@ describe('ListRowComponent', () => {
           .elementFromPoint(heart.left + 4, heart.top + heart.height / 2)
           .closest('button').classList,
       ).toContain('heart');
+    });
+
+    it('sets the arrow beside the marks when there is no line below the title', async () => {
+      const bare = TestBed.createComponent(ListRowComponent);
+      bare.componentRef.setInput('objectCard', true);
+      bare.componentRef.setInput('title', 'Ethiopia Guji');
+      bare.componentRef.setInput('panelId', 'green-1-actions');
+      bare.detectChanges();
+      await bare.whenStable();
+      const host = bare.nativeElement as HTMLElement;
+      host.style.width = '358px';
+      bare.detectChanges();
+      const title = host.querySelector('.title').getBoundingClientRect();
+      const arrow = host
+        .querySelector('.marks .chevron')
+        .getBoundingClientRect();
+
+      expect(host.classList).toContain('no-sub');
+      // In the line of the title, not on a line of its own below it.
+      expect(arrow.top).toBeLessThan(title.bottom);
     });
 
     it('keeps the arrow 8 below the 44 of a heart tap that starts at the edge of the card', () => {
