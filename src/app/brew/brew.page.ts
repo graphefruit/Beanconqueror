@@ -627,7 +627,7 @@ export class BrewPage {
       return;
     }
     this.show.set(next.show);
-    this.open.set(null);
+    this.cards.open.set(null);
     if (this.chips().length === 0) {
       this.focusAfterRender('app-list-head .filter');
     }
