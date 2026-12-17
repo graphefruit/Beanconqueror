@@ -86,6 +86,8 @@ export interface EquipmentKind<E> {
   readonly searchFrom?: number;
   /** Translation keys of sorts the kind names in its own words. */
   readonly sortLabels?: Partial<Record<UsageSort, string>>;
+  /** The archive counts only its own entries: "1 roasting machine in the archive". */
+  readonly statusInArchive?: boolean;
 }
 
 /** The sorts of the sheet "Sort and filter" (V4 C6, K3), and the custom one. */
@@ -309,6 +311,15 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   );
   /** "2 of 6 grinders", beside the chip. */
   public readonly status = computed(() => {
+    if (this.kind.statusInArchive && this.segment() === 'archive') {
+      const shown = this.shownEntries().length;
+      const text = countKey(
+        `${this.kind.texts}_IN_ARCHIVE`,
+        shown,
+        this.translate.getCurrentLang() ?? 'en',
+      );
+      return this.translate.instant(text.key, text.params) as string;
+    }
     const total = this.lists().open.length + this.archiveCount();
     const text = countKey(
       `${this.kind.texts}_STATUS`,

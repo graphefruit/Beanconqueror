@@ -110,6 +110,7 @@ export class RoastingMachinePage extends EquipmentListPage<Machine, never> {
     texts: 'ROASTING_MACHINE_LIST',
     usage: computed(() => machineUsage(this.roasts())),
     searchFrom: 9,
+    statusInArchive: true,
     sortLabels: {
       brews: 'ROASTING_SECTION.ROASTING_MACHINE.TOTAL_ROAST_COUNT',
     },

@@ -118,6 +118,8 @@ describe('RoastingMachinePage', () => {
     });
     shown.showArchive();
     expect(names(shown)).toEqual(['Behmor 1600+']);
+    // The archive counts its own machines, not those of the whole list.
+    expect(shown.status()).toBe('1 roasting machine in the archive');
   });
 
   it('offers the search only from nine machines on', () => {
