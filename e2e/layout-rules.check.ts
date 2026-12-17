@@ -4,9 +4,11 @@ import { describe, test } from 'node:test';
 import {
   atCardEdge,
   clippedTexts,
+  misrounded,
   onSeveralLines,
   outsideViewport,
   overflowing,
+  overlapping,
   smallTargets,
 } from './support/layout-rules.ts';
 
@@ -131,6 +133,51 @@ describe('onSeveralLines', () => {
         { name: 'broken', tops: [10, 42] },
       ]),
       ['broken (2 boxes)'],
+    );
+  });
+});
+
+describe('misrounded', () => {
+  test('names rows of a card whose corners do not follow it, and passes a card of one row', () => {
+    assert.deepEqual(
+      misrounded([
+        { name: 'first', top: true, bottom: false },
+        { name: 'middle', top: true, bottom: true },
+        { name: 'last', top: false, bottom: true },
+      ]),
+      ['middle (top/bottom)'],
+    );
+    assert.deepEqual(
+      misrounded([{ name: 'only', top: true, bottom: true }]),
+      [],
+    );
+    assert.deepEqual(
+      misrounded([
+        { name: 'first', top: false, bottom: false },
+        { name: 'last', top: false, bottom: false },
+      ]),
+      ['first (-/-)', 'last (-/-)'],
+    );
+  });
+});
+
+describe('overlapping', () => {
+  test('names boxes lying on each other, allowing half a pixel, not boxes side by side', () => {
+    const box = (name: string, left: number, right: number) => ({
+      name,
+      left,
+      right,
+      top: 0,
+      bottom: 44,
+    });
+    assert.deepEqual(
+      overlapping([
+        box('−', 0, 44),
+        box('value', 44.4, 120),
+        box('✕', 100, 144),
+        box('+', 144, 188),
+      ]),
+      ['value on ✕'],
     );
   });
 });

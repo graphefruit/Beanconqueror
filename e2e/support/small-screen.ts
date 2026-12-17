@@ -4,13 +4,17 @@ import { waitForAnimations } from './layout';
 import {
   atCardEdge,
   clippedTexts,
+  misrounded,
   onSeveralLines,
   outsideViewport,
   overflowing,
+  overlapping,
   smallTargets,
+  type Box,
   type Edge,
   type Extent,
   type RowContent,
+  type RowCorners,
   type Target,
   type TargetException,
   type TextBox,
@@ -367,4 +371,59 @@ export async function expectNoHyphenation(scope: Locator): Promise<void> {
       .map((element) => element.textContent?.trim().slice(0, 40)),
   );
   expect(hyphenated, 'hyphenated').toEqual([]);
+}
+
+/** The buttons and the value of each stepper on the front page lie side by side, not on each other. */
+export async function expectSteppersApart(page: Page): Promise<void> {
+  const front = await frontPage(page);
+  const steppers: Box[][] = await front.evaluate((root) =>
+    [...root.querySelectorAll('app-stepper')]
+      .filter((stepper) => stepper.checkVisibility())
+      .map((stepper) =>
+        [...stepper.querySelectorAll('button, input')].map((control) => {
+          const rect = control.getBoundingClientRect();
+          return {
+            name:
+              control.getAttribute('aria-label') ??
+              control.tagName.toLowerCase(),
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+          };
+        }),
+      ),
+  );
+  expect(steppers.length, 'steppers on screen').toBeGreaterThan(0);
+  expect(
+    steppers.flatMap(overlapping),
+    'controls of a stepper on each other',
+  ).toEqual([]);
+}
+
+/**
+ * The rows of `card`, in order, round their corners like it: only the first at the top, only the
+ * last at the bottom, also where a component of its own holds several rows.
+ */
+export async function expectRowsRoundedLikeCard(card: Locator): Promise<void> {
+  const rows: RowCorners[] = await card.evaluate((root) =>
+    [...root.querySelectorAll('ion-item')]
+      .filter((item) => !item.parentElement?.closest('ion-item'))
+      .filter(
+        (item) =>
+          item.checkVisibility() && item.getBoundingClientRect().height > 0,
+      )
+      .map((item) => {
+        const native = getComputedStyle(
+          item.shadowRoot!.querySelector('.item-native')!,
+        );
+        return {
+          name: item.textContent!.trim().replace(/\s+/g, ' ').slice(0, 40),
+          top: parseFloat(native.borderStartStartRadius) > 0,
+          bottom: parseFloat(native.borderEndStartRadius) > 0,
+        };
+      }),
+  );
+  expect(rows.length, 'rows in the card').toBeGreaterThan(1);
+  expect(misrounded(rows), 'rows rounded unlike their card').toEqual([]);
 }

@@ -303,6 +303,33 @@ describe('StepperComponent', () => {
       );
     });
 
+    it('fits −, value, ✕ and + into the row of a 320 screen at 200 % text', () => {
+      // The tokens at 200 % text and the width a card leaves at 320.
+      const stepper = element().querySelector<HTMLElement>('app-stepper');
+      stepper.style.setProperty('--bq-touch-target', '44px');
+      stepper.style.setProperty('--bq-type-subhead', '40px');
+      stepper.style.setProperty('--bq-type-micro', '24px');
+      stepper.style.setProperty('--bq-space-1', '4px');
+      const row = stepper.parentElement as HTMLElement;
+      row.style.display = 'block';
+      row.style.width = '262px';
+      const [decrease, switchOff, increase] = buttons();
+      const value = field().getBoundingClientRect();
+
+      expect(stepper.getBoundingClientRect().width).toBeLessThanOrEqual(262);
+      expect(value.left).toBeGreaterThanOrEqual(
+        decrease.getBoundingClientRect().right,
+      );
+      expect(value.right).toBeLessThanOrEqual(
+        switchOff.getBoundingClientRect().left,
+      );
+      expect(increase.getBoundingClientRect().right).toBeLessThanOrEqual(
+        stepper.getBoundingClientRect().right,
+      );
+      // The number stays whole.
+      expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth);
+    });
+
     it('shows no ✕ when it cannot be switched off', async () => {
       host().off.set(null);
       await settle();

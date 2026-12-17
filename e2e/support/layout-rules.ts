@@ -115,3 +115,50 @@ export function onSeveralLines(texts: readonly TextLines[]): string[] {
     .filter((text) => Math.max(...text.tops) - Math.min(...text.tops) > 1)
     .map((text) => `${text.name} (${text.tops.length} boxes)`);
 }
+
+export interface RowCorners {
+  name: string;
+  /** Whether the row rounds its top and its bottom corners. */
+  top: boolean;
+  bottom: boolean;
+}
+
+/**
+ * Rows of one card, in order, whose corners do not follow the card: only the first row rounds
+ * its top and only the last its bottom.
+ */
+export function misrounded(rows: readonly RowCorners[]): string[] {
+  return rows
+    .filter(
+      (row, index) =>
+        row.top !== (index === 0) || row.bottom !== (index === rows.length - 1),
+    )
+    .map(
+      (row) =>
+        `${row.name} (${row.top ? 'top' : '-'}/${row.bottom ? 'bottom' : '-'})`,
+    );
+}
+
+export interface Box {
+  name: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Pairs of boxes lying on each other by more than half a pixel. */
+export function overlapping(boxes: readonly Box[]): string[] {
+  return boxes.flatMap((box, index) =>
+    boxes
+      .slice(index + 1)
+      .filter(
+        (other) =>
+          Math.min(box.right, other.right) - Math.max(box.left, other.left) >
+            0.5 &&
+          Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) >
+            0.5,
+      )
+      .map((other) => `${box.name} on ${other.name}`),
+  );
+}
