@@ -54,30 +54,38 @@ export function translatedFlavors(
   }));
 }
 
+/** An aroma found by a search, with the groups above it ("Fruit › Citrus"). */
+export interface FlavorHit {
+  readonly flavor: ShownFlavor;
+  readonly path: string;
+}
+
+function folded(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 /**
- * The aromas found by a search: an aroma shows when its label contains the
- * text (ignoring case) or when one of its sub-aromas shows. Without text all
- * aromas show.
+ * The aromas of every level whose name holds the text, ignoring case and
+ * accents, in the order of the wheel; none without text.
  */
-export function searchedFlavors(
+export function flavorHits(
   flavors: readonly ShownFlavor[],
   search: string,
-): readonly ShownFlavor[] {
-  const text = search.trim().toLowerCase();
+  above: readonly string[] = [],
+): FlavorHit[] {
+  const text = folded(search.trim());
   if (text === '') {
-    return flavors;
+    return [];
   }
-  const searched = (flavor: ShownFlavor): ShownFlavor => {
-    const children = flavor.children.map(searched);
-    return {
-      ...flavor,
-      children,
-      display:
-        children.some((child) => child.display) ||
-        flavor.translatedLabel.toLowerCase().includes(text),
-    };
-  };
-  return flavors.map(searched);
+  return flavors.flatMap((flavor) => [
+    ...(folded(flavor.translatedLabel).includes(text)
+      ? [{ flavor, path: above.join(' › ') }]
+      : []),
+    ...flavorHits(flavor.children, search, [...above, flavor.translatedLabel]),
+  ]);
 }
 
 /**
@@ -239,15 +247,24 @@ export function flavorItems(
   colors: ReadonlyMap<string, string>,
   translate: (key: string) => string,
 ): FlavorItem[] {
-  const ticked = Object.entries(flavor?.predefined_flavors ?? {})
+  const keys = Object.entries(flavor?.predefined_flavors ?? {})
     .filter(([, on]) => on !== false)
-    .map(([key]): FlavorItem => {
-      const color = colors.get(key);
-      const label = translate(`CUPPING_${key}`);
-      return color
-        ? { key: `p${key}`, label, color }
-        : { key: `p${key}`, label };
-    });
+    .map(([key]) => key);
+  const ticked = keys
+    .filter((key) => colors.has(key))
+    .map((key): FlavorItem => ({
+      key: `p${key}`,
+      label: translate(`CUPPING_${key}`),
+      color: colors.get(key),
+    }));
+  // A key the wheel does not know (older or other data) stands with the own
+  // aromas under a name of its own, so it can be seen and removed.
+  const unknown = keys
+    .filter((key) => !colors.has(key))
+    .map((key): FlavorItem => ({
+      key: `u${key}`,
+      label: translate('CUPPING.UNKNOWN_AROMA').replace('{{number}}', key),
+    }));
   const custom = Array.isArray(flavor?.custom_flavors)
     ? flavor.custom_flavors
         .map((text, index) => ({
@@ -256,5 +273,5 @@ export function flavorItems(
         }))
         .filter((item) => item.label !== '')
     : [];
-  return [...ticked, ...custom];
+  return [...ticked, ...custom, ...unknown];
 }

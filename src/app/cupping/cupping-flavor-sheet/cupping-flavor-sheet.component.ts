@@ -1,10 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -27,29 +30,14 @@ import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import {
+  flavorHits,
   pickedFlavors,
-  searchedFlavors,
   ShownFlavor,
   translatedFlavors,
 } from '../../../stores/cupping/cupping-rules';
 import { FLAVOR_WHEEL } from '../cupping-texts';
-
-/** How many aromas below an aroma of the wheel are ticked. */
-function tickedBelow(
-  flavor: ShownFlavor,
-  ticked: Readonly<Record<string, boolean>>,
-): number {
-  return flavor.children.reduce(
-    (sum, child) =>
-      sum + (ticked[child.value] ? 1 : 0) + tickedBelow(child, ticked),
-    0,
-  );
-}
-
-function allBelow(flavor: ShownFlavor): number {
-  return flavor.children.reduce((sum, child) => sum + 1 + allBelow(child), 0);
-}
 
 /**
  * Chooses the aromas of a cupping from the aroma wheel and own ones. A tick
@@ -78,6 +66,9 @@ function allBelow(flavor: ShownFlavor): number {
 })
 export class CuppingFlavorSheetComponent {
   private readonly translate = inject(TranslateService);
+  private readonly announcer = inject(Announcer);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   public readonly flavor = input.required<IFlavor>();
   /** Gets the aromas after every change. */
@@ -91,34 +82,60 @@ export class CuppingFlavorSheetComponent {
   ]);
   protected readonly typed = signal('');
   protected readonly search = signal('');
-  /** Groups opened by hand; a search opens all that hold a hit. */
+  /** Groups opened by hand. */
   protected readonly open = signal<ReadonlySet<number>>(new Set());
+  /** The aroma removed last, to bring back. */
+  protected readonly removed = signal<{
+    readonly name: string;
+    readonly undo: () => void;
+  } | null>(null);
 
   private readonly wheel = translatedFlavors(
     FLAVOR_WHEEL,
     (key) => this.translate.instant(key) as string,
   );
-  protected readonly shown = computed(() =>
-    searchedFlavors(this.wheel, this.search()),
-  );
+  protected readonly tree = this.wheel;
   protected readonly searching = computed(() => this.search().trim() !== '');
+  /** Found aromas of every level, each with the groups above it. */
+  protected readonly hits = computed(() =>
+    flavorHits(this.wheel, this.search()),
+  );
+  /** Ticked and all aromas below each group. */
+  protected readonly counts = computed(() => {
+    const ticked = this.ticked();
+    const counts = new Map<number, { ticked: number; all: number }>();
+    const count = (flavor: ShownFlavor): { ticked: number; all: number } => {
+      let result = { ticked: 0, all: 0 };
+      for (const child of flavor.children) {
+        const below = count(child);
+        result = {
+          ticked: result.ticked + below.ticked + (ticked[child.value] ? 1 : 0),
+          all: result.all + below.all + 1,
+        };
+      }
+      counts.set(flavor.value, result);
+      return result;
+    };
+    this.wheel.forEach(count);
+    return counts;
+  });
+  /** Ticked keys the wheel does not know, removable as own aromas. */
+  protected readonly unknown = computed(() =>
+    Object.entries(this.ticked())
+      .filter(([key, on]) => on && !this.counts().has(Number(key)))
+      .map(([key]) => ({
+        key,
+        name: (
+          this.translate.instant('CUPPING.UNKNOWN_AROMA') as string
+        ).replace('{{number}}', key),
+      })),
+  );
 
   constructor() {
     addIcons({ addOutline, checkmarkOutline, chevronDownOutline, close });
     // However the sheet goes (×, swipe, Escape, back), an own aroma still
     // typed in its field is taken, as a typed value is on the page.
     inject(DestroyRef).onDestroy(() => this.addOwn());
-  }
-
-  protected isOpen(flavor: ShownFlavor): boolean {
-    return this.searching() || this.open().has(flavor.value);
-  }
-
-  protected countOf(flavor: ShownFlavor): { ticked: number; all: number } {
-    return {
-      ticked: tickedBelow(flavor, this.ticked()),
-      all: allBelow(flavor),
-    };
   }
 
   protected toggleOpen(flavor: ShownFlavor): void {
@@ -139,22 +156,67 @@ export class CuppingFlavorSheetComponent {
     this.changed();
   }
 
-  protected addOwn(): void {
-    const text = this.typed().trim();
-    if (text) {
-      this.custom.update((custom) => [...custom, text]);
+  protected addOwn(text = this.typed()): void {
+    const own = text.trim();
+    if (own) {
+      this.custom.update((custom) => [...custom, own]);
       this.typed.set('');
       this.changed();
     }
   }
 
+  /** A search without a hit can become an own aroma. */
+  protected addSearched(): void {
+    this.addOwn(this.search());
+    this.search.set('');
+  }
+
   protected removeOwn(index: number): void {
+    const name = this.custom()[index];
     this.custom.update((custom) => custom.filter((_, i) => i !== index));
+    this.afterRemove(name, index, () =>
+      this.custom.update((custom) => [
+        ...custom.slice(0, index),
+        name,
+        ...custom.slice(index),
+      ]),
+    );
+  }
+
+  protected removeUnknown(key: string, name: string, index: number): void {
+    this.ticked.update((ticked) => ({ ...ticked, [key]: false }));
+    this.afterRemove(name, this.custom().length + index, () =>
+      this.ticked.update((ticked) => ({ ...ticked, [key]: true })),
+    );
+  }
+
+  protected undoRemove(): void {
+    this.removed()?.undo();
+    this.removed.set(null);
     this.changed();
   }
 
   protected close(from: EventTarget | null): void {
     void closeSheet(from);
+  }
+
+  /** Says what went, offers it back and keeps the focus among the chips. */
+  private afterRemove(name: string, index: number, undo: () => void): void {
+    this.changed();
+    const said = this.translate.instant('CUPPING.REMOVED', { name }) as string;
+    this.removed.set({ name: said, undo });
+    this.announcer.announce(said, 'polite');
+    afterNextRender(
+      () => {
+        const chips = [
+          ...this.host.nativeElement.querySelectorAll<HTMLElement>(
+            '.chips ion-chip',
+          ),
+        ];
+        (chips[index] ?? chips.at(-1))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private changed(): void {

@@ -15,7 +15,8 @@ describe('CuppingFlavorSheetComponent', () => {
 
   function row(name: string): HTMLElement {
     return [...element().querySelectorAll<HTMLElement>('.row')].find(
-      (each) => each.querySelector('.label').textContent.trim() === name,
+      (each) =>
+        each.querySelector('.label').firstChild.textContent.trim() === name,
     );
   }
 
@@ -35,6 +36,10 @@ describe('CuppingFlavorSheetComponent', () => {
       CUPPING_1: 'Fruchtnoten',
       CUPPING_2: 'Zitrusfrüchte',
       CUPPING_4: 'Limette',
+      CUPPING: {
+        UNKNOWN_AROMA: 'Unbekanntes Aroma {{number}}',
+        REMOVED: '{{name}} entfernt',
+      },
     });
     translate.use('de');
     fixture = TestBed.createComponent(CuppingFlavorSheetComponent);
@@ -74,16 +79,54 @@ describe('CuppingFlavorSheetComponent', () => {
     });
   });
 
-  it('shows the aromas found by a search with the groups above them', async () => {
+  it('shows the aromas found by a search flat, each with the groups above it', async () => {
     (
       fixture.componentInstance as unknown as {
         search: { set(text: string): void };
       }
     ).search.set('lim');
     await settle();
-    expect(row('Limette')).toBeDefined();
-    expect(row('Fruchtnoten')).toBeDefined();
+    const lime = row('Limette');
+    expect(lime.querySelector('.path').textContent).toBe(
+      'Fruchtnoten › Zitrusfrüchte',
+    );
     expect(element().querySelectorAll('.expand').length).toBe(0);
+  });
+
+  it('offers a search without a hit as an own aroma', async () => {
+    (
+      fixture.componentInstance as unknown as {
+        search: { set(text: string): void };
+      }
+    ).search.set('Tonka');
+    await settle();
+    element().querySelector<HTMLElement>('.add-typed').click();
+    await settle();
+    expect(changes.at(-1).custom_flavors).toEqual(['Malz', 'Tonka']);
+  });
+
+  it('shows an aroma the wheel does not know with the own ones and removes it', async () => {
+    fixture.componentRef.setInput('flavor', {
+      predefined_flavors: { '9999': true },
+      custom_flavors: [],
+    });
+    await settle();
+    const chip = element().querySelector<HTMLElement>('ion-chip');
+    expect(chip.textContent).toContain('Unbekanntes Aroma 9999');
+    chip.click();
+    await settle();
+    expect(changes.at(-1).predefined_flavors).toEqual({});
+  });
+
+  it('says what it removed and brings it back', async () => {
+    element().querySelector<HTMLElement>('ion-chip').click();
+    await settle();
+    expect(element().querySelector('.undo').textContent).toContain(
+      'Malz entfernt',
+    );
+    element().querySelector<HTMLElement>('.undo button').click();
+    await settle();
+    expect(changes.at(-1).custom_flavors).toEqual(['Malz']);
   });
 
   it('adds and removes an own aroma', async () => {

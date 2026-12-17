@@ -136,3 +136,35 @@ export function groupedFlavors(
   }
   return [...groups.values(), own].filter((group) => group.items.length > 0);
 }
+
+/**
+ * The cupping of a brew or bean as a value of its details: the score, or
+ * "No features yet" when only aromas or a note are there, or "Cupping" for
+ * none at all. It opens the cupping; its arrow stands at the end of the cell.
+ */
+export function cuppingCell(
+  label: string,
+  cupping: Partial<ICupping> | undefined,
+  flavor: StoredFlavor | undefined,
+  translate: TranslateService,
+  language: string,
+  info?: CardValue['info'],
+): CardValue {
+  const begun =
+    shownFlavors(flavor, translate).length > 0 ||
+    (typeof cupping?.notes === 'string' && cupping.notes.trim() !== '');
+  const shown =
+    cuppingScoreText(cupping, translate, language) ??
+    (translate.instant(
+      begun ? 'CUPPING.NO_FEATURES_YET' : 'POPOVER_BREWS_OPTION_CUPPING',
+    ) as string);
+  return {
+    key: 'cupping',
+    label,
+    shown,
+    link: true,
+    edge: true,
+    wide: true,
+    ...(info ? { info } : {}),
+  };
+}

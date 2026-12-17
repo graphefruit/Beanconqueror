@@ -96,12 +96,12 @@ test('leaving with changes asks first and drops them on yes', async ({
   const before = await storedBrewCupping(page);
   await openBrewCupping(page);
   await cuppingStep(page, 'Finish', 'increase').click();
-  await cuppingPage(page).getByRole('button', { name: 'Back' }).click();
+  await cuppingPage(page).getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'No' }).click();
   await expect(cuppingField(page, 'Finish')).toHaveValue('7.5');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
-  await cuppingPage(page).getByRole('button', { name: 'Back' }).click();
+  await cuppingPage(page).getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Yes' }).click();
   await dialogsClosed(page);
   expect(await storedBrewCupping(page)).toEqual(before);
@@ -119,7 +119,7 @@ test('aromas ticked in the sheet count on the page and are saved once', async ({
     .getByRole('searchbox', { name: 'Search flavors' })
     .fill('lime');
   await flavorSheet(page)
-    .getByRole('checkbox', { name: 'Lime', exact: true })
+    .getByRole('checkbox', { name: /^Lime\b/ })
     .click();
   // An own aroma still typed counts as well, also when the sheet is left
   // with Escape (or swiped away) instead of its button.
@@ -188,4 +188,28 @@ test('a bean is cupped on the same page and saved on the bean', async ({
     sweetness: 9,
   });
   expect(await storedBrewCupping(page)).toEqual(brewBefore);
+});
+
+test('on a tablet the sheet of values keeps its steppers on one line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await startForCupping(page, { brew: { cupping: SEEDED_CUPPING } });
+  await openBrewCupping(page);
+  const sheet = cuppingPage(page).getByRole('region', {
+    name: 'Systematic cupping',
+  });
+  const box = await sheet.boundingBox();
+  const field = await cuppingField(page, 'Body').boundingBox();
+  const name = await cuppingPage(page)
+    .getByText('Body', { exact: true })
+    .boundingBox();
+  if (!box || !field || !name) {
+    throw new Error('the sheet of values is not laid out');
+  }
+  expect(box.width).toBeGreaterThanOrEqual(400);
+  // Name and stepper share a line.
+  expect(
+    Math.abs(field.y + field.height / 2 - (name.y + name.height / 2)),
+  ).toBeLessThan(20);
 });

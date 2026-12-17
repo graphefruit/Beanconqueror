@@ -120,7 +120,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { vesselText } from '../../../stores/vessels/vessel-rules';
 import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
 import {
-  cuppingScoreText,
+  cuppingCell,
   flavorCells,
   groupedFlavors,
 } from '../../cupping/cupping-texts';
@@ -676,21 +676,15 @@ export class BrewDetailComponent {
             shown: this.t('VALUE_NOT_RATED'),
           }),
     flavors: () => this.flavorCell(),
-    // V6V-01: without any cupping the cell leads to cupping it.
-    cupping: () =>
-      this.cell(
-        'cupping',
-        'BREW_HEADER_CUPPING',
-        {
-          shown:
-            cuppingScoreText(
-              this.data().cupping,
-              this.translate,
-              this.language(),
-            ) ?? this.t('POPOVER_BREWS_OPTION_CUPPING'),
-        },
-        { link: true, wide: true },
+    cupping: () => [
+      cuppingCell(
+        this.t('BREW_HEADER_CUPPING'),
+        this.data().cupping,
+        this.data().cupped_flavor,
+        this.translate,
+        this.language(),
       ),
+    ],
     cupping_note: () =>
       this.cell(
         'cupping_note',

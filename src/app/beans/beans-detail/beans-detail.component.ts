@@ -95,7 +95,7 @@ import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
 import {
-  cuppingScoreText,
+  cuppingCell,
   flavorCells,
   groupedFlavors,
 } from '../../cupping/cupping-texts';
@@ -451,20 +451,20 @@ export class BeansDetailComponent {
     cupping_points: this.textOf('cupping_points'),
     aromatics: this.textOf('aromatics'),
     flavors: () => this.flavorCell(),
-    // V6V-01: without any cupping the cell leads to cupping the bean.
-    cupping: () =>
-      this.cell(
-        'cupping',
+    cupping: () => [
+      cuppingCell(
+        this.t('CUPPING.YOUR_CUPPING'),
+        this.shown().cupping,
+        this.shown().cupped_flavor,
+        this.translate,
+        this.language(),
+        // Next to the points of the roaster (of 100), why this one is of 110.
         {
-          shown:
-            cuppingScoreText(
-              this.shown().cupping,
-              this.translate,
-              this.language(),
-            ) ?? this.t('POPOVER_BREWS_OPTION_CUPPING'),
+          text: this.t('CUPPING_SCORE_TOOLTIP'),
+          topic: this.t('CUPPING.YOUR_CUPPING'),
         },
-        true,
       ),
+    ],
     cupping_note: () =>
       this.cell('cupping_note', {
         shown: String(this.shown().cupping?.notes ?? '').trim(),

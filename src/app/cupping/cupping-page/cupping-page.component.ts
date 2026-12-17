@@ -7,6 +7,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -17,13 +18,17 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline, informationOutline } from 'ionicons/icons';
+import {
+  chevronForwardOutline,
+  closeOutline,
+  informationCircleOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
+import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { valuesAsList } from '../../../components/ui/card-values/card-values-rules';
 import { CuppingNetComponent } from '../../../components/ui/cupping-net/cupping-net.component';
@@ -94,7 +99,7 @@ function sameFlavor(a: IFlavor, b: IFlavor): boolean {
     IonButton,
     IonIcon,
     HeaderComponent,
-    HeaderDismissButtonComponent,
+    HeaderButtonComponent,
     StepperComponent,
     TooltipDirective,
     CuppingNetComponent,
@@ -126,17 +131,23 @@ export class CuppingPageComponent {
   protected readonly max = CUPPING_MAX;
   protected readonly step = CUPPING_STEP;
 
-  /** The cupping and aromas as stored, read once the page opens. */
+  /**
+   * The cupping and aromas as stored when the page opened. Read once: a
+   * write elsewhere meanwhile (a sync, another screen) must not replace what
+   * is being typed.
+   */
   private readonly stored = computed(() => {
     const { kind, uuid } = this.target();
-    const entry =
-      kind === 'brew'
-        ? this.brewRows().find((row) => row.uuid === uuid)?.raw
-        : this.beans().get(uuid);
-    return {
-      cupping: entry?.cupping,
-      flavor: (entry?.cupped_flavor as IFlavor | undefined) ?? EMPTY_FLAVOR,
-    };
+    return untracked(() => {
+      const entry =
+        kind === 'brew'
+          ? this.brewRows().find((row) => row.uuid === uuid)?.raw
+          : this.beans().get(uuid);
+      return {
+        cupping: entry?.cupping,
+        flavor: (entry?.cupped_flavor as IFlavor | undefined) ?? EMPTY_FLAVOR,
+      };
+    });
   });
   private readonly start = computed(() => cuppingWork(this.stored().cupping));
   protected readonly work = linkedSignal(() => this.start());
@@ -152,7 +163,9 @@ export class CuppingPageComponent {
       label,
       tooltip: `${label}_TOOLTIP`,
       start: key === 'cuppers_correction' ? null : CUPPING_START,
-      min: key === 'cuppers_correction' ? 0 : CUPPING_STEP,
+      // Typed, a feature may be 0.1; − stops at half a point.
+      min: key === 'cuppers_correction' ? 0 : 0.1,
+      stepMin: key === 'cuppers_correction' ? null : CUPPING_STEP,
     };
   });
 
@@ -204,7 +217,11 @@ export class CuppingPageComponent {
   });
 
   constructor() {
-    addIcons({ chevronForwardOutline, informationOutline });
+    addIcons({
+      chevronForwardOutline,
+      closeOutline,
+      informationCircleOutline,
+    });
   }
 
   /** Opens the page for a brew or a bean and waits until it closes. */
@@ -255,7 +272,8 @@ export class CuppingPageComponent {
       following.focus();
       following.select();
     } else {
-      (event.target as HTMLInputElement).blur();
+      // "Done" on the last value: it counts, and the focus stays.
+      (event.target as HTMLInputElement).dispatchEvent(new Event('change'));
     }
   }
 

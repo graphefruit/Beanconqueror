@@ -6,7 +6,12 @@ import {
   input,
 } from '@angular/core';
 
-import { IonButton, IonContent, ModalController } from '@ionic/angular';
+import {
+  IonButton,
+  IonContent,
+  IonFooter,
+  ModalController,
+} from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -40,6 +45,7 @@ export type CuppingViewRole = 'edit' | 'cancel';
   imports: [
     TranslatePipe,
     IonContent,
+    IonFooter,
     IonButton,
     SheetHeadComponent,
     CuppingNetComponent,
@@ -86,8 +92,15 @@ export type CuppingViewRole = 'edit' | 'cancel';
       font-variant-numeric: tabular-nums;
     }
 
-    .answers {
-      margin-top: var(--bq-space-4);
+    /* "Edit" stays in a fixed foot: a pill of 48. */
+    ion-footer {
+      padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
+    }
+
+    .edit {
+      --border-radius: var(--bq-radius-pill);
+      min-height: 48px;
+      margin: 0;
     }
 
     .visually-hidden {
@@ -141,19 +154,20 @@ export type CuppingViewRole = 'edit' | 'cancel';
           </dd>
         }
       </dl>
-      @if (!chartOnly()) {
-        <div class="answers">
-          <ion-button
-            class="bq-primary"
-            color="accent"
-            expand="block"
-            (click)="close($event.target, 'edit')"
-          >
-            {{ 'EDIT' | translate }}
-          </ion-button>
-        </div>
-      }
     </ion-content>
+    @if (!chartOnly()) {
+      <ion-footer class="ion-no-border">
+        <ion-button
+          class="bq-primary edit"
+          color="accent"
+          expand="block"
+          shape="round"
+          (click)="close($event.target, 'edit')"
+        >
+          {{ 'EDIT' | translate }}
+        </ion-button>
+      </ion-footer>
+    }
   `,
 })
 export class CuppingViewSheetComponent {

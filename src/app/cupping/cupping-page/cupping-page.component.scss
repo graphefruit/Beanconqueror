@@ -1,5 +1,16 @@
-// The cupping of a brew or bean: aromas, the sheet of values, the note. On
-// a tablet the sheet stands right of aromas and note.
+// The cupping of a brew or bean: aromas, the sheet of values, the note. On a
+// tablet the content column is as wide as the frame (852) and the sheet stands
+// right of aromas and note, so its steppers keep one line.
+:host {
+  --bq-content-max-width: 852px;
+}
+
+// "Save" in the head in the accent colour, as the forms of the redesign.
+.head-save {
+  --color: var(--bq-text-accent);
+  font-weight: 600;
+}
+
 .page {
   padding-block-end: var(--bq-space-8);
 
@@ -15,6 +26,13 @@
     align-items: start;
     column-gap: var(--bq-space-4);
 
+    .context,
+    .title {
+      padding-inline: 0;
+    }
+    .bq-card {
+      margin-inline: 0;
+    }
     .context {
       grid-area: context;
     }
@@ -44,6 +62,16 @@
     flex: none;
     font-size: 1.25em;
   }
+}
+
+// Heading of a group: 18/700 in the colour of the text.
+.title {
+  margin: 0;
+  padding: var(--bq-section-gap) var(--bq-gutter) var(--bq-head-gap);
+  font-size: var(--bq-type-lead);
+  font-weight: 700;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
 }
 
 .list {
@@ -82,9 +110,20 @@
   }
 }
 
+// The aromas card holds only the list and its row: no extra room below.
+.aromas .bq-card {
+  padding-block: var(--bq-space-1);
+}
+
 .list + .link,
 .chart {
   border-top: 1px solid var(--bq-card-line);
+}
+
+// The sheet of values: 8 inside on the right, so − value + fit one line at
+// 390 and 130 %.
+.sheet .bq-card {
+  padding-inline-end: var(--bq-space-2);
 }
 
 // The score: the number large, "of 110", its explanation, the features set;
@@ -93,8 +132,8 @@
   display: flex;
   align-items: flex-start;
   gap: var(--bq-space-3);
-  min-height: 88px;
-  padding-block: var(--bq-space-2);
+  min-height: 80px;
+  padding-block: var(--bq-space-1) var(--bq-space-2);
 }
 
 .score {
@@ -124,6 +163,10 @@
     display: block;
     color: var(--bq-text-secondary);
     font-size: var(--bq-type-caption);
+
+    &.hidden {
+      visibility: hidden;
+    }
   }
 }
 
@@ -135,27 +178,31 @@
 .info {
   margin-inline-start: var(--bq-space-1);
   vertical-align: middle;
-  font-size: 1.1em;
+  font-size: 1.15em;
   color: var(--bq-text-secondary);
   cursor: pointer;
 }
 
 // A value: its name with the explanation, − value + at the end. One layout
-// for all rows: where the name needs the room, all steppers go below it.
+// for all rows: where the name needs the room, all steppers go below it, at
+// the end of the row.
 .feature {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--bq-space-1) var(--bq-space-2);
-  min-height: 56px;
-  padding-block: var(--bq-space-1);
+  gap: 0 var(--bq-space-2);
+  min-height: 52px;
   border-top: 1px solid var(--bq-card-line);
 
   .name {
     flex: 1 1 8em;
     font-size: var(--bq-type-body);
     line-height: var(--bq-leading-body);
+  }
+
+  app-stepper {
+    margin-inline-start: auto;
   }
 
   &.correction {
@@ -180,10 +227,6 @@ textarea {
   font: inherit;
   font-size: var(--bq-type-body);
   resize: vertical;
-
-  &::placeholder {
-    color: var(--bq-text-placeholder);
-  }
 }
 
 .visually-hidden {

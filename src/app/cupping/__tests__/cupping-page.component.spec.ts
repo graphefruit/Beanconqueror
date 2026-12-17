@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -51,6 +51,7 @@ describe('CuppingPageComponent', () => {
   let showConfirm: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
   let announced: string[];
+  let brewRows: WritableSignal<unknown[]>;
   let sheetData: {
     component: unknown;
     componentProps: Record<string, unknown>;
@@ -143,7 +144,7 @@ describe('CuppingPageComponent', () => {
         {
           provide: BrewListStore,
           useValue: {
-            rows: signal([
+            rows: (brewRows = signal<unknown[]>([
               {
                 uuid: 'brew',
                 raw: {
@@ -154,7 +155,7 @@ describe('CuppingPageComponent', () => {
                   },
                 },
               },
-            ]),
+            ])),
           },
         },
         {
@@ -279,7 +280,8 @@ describe('CuppingPageComponent', () => {
     fieldOf(10).dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
     );
-    expect(document.activeElement).not.toBe(fieldOf(10));
+    // "Done" on the last value keeps the focus there.
+    expect(document.activeElement).toBe(fieldOf(10));
   });
 
   it('opens the aroma sheet, whose choice counts at once', async () => {
@@ -314,5 +316,37 @@ describe('CuppingPageComponent', () => {
     await fixture.whenStable();
     const cupping = setBrewCupping.calls.mostRecent().args[1] as ICupping;
     expect(cupping.notes).toBe('Saftig');
+  });
+
+  it('keeps what is typed when the stored brew changes meanwhile', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(0)[1].click();
+    await settle();
+    brewRows.set([{ uuid: 'brew', raw: { cupping: { ...STORED, body: 9 } } }]);
+    await settle();
+    expect(fieldOf(0).value).toBe('5,0');
+    expect(fieldOf(4).value).toBe('');
+  });
+
+  it('steps half a point from a stored value off the grid', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    buttonsOf(2)[1].click();
+    await settle();
+    expect(fieldOf(2).value).toBe('7,8');
+  });
+
+  it('keeps a typed value below half a point and stops − at half a point', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    fieldOf(1).value = '0,3';
+    fieldOf(1).dispatchEvent(new Event('change'));
+    await settle();
+    expect(fieldOf(1).value).toBe('0,3');
+    expect(buttonsOf(1)[0].getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows "next" on the keyboard and "done" in the last field', async () => {
+    await open({ kind: 'brew', uuid: 'brew', context: '' });
+    expect(fieldOf(0).getAttribute('enterkeyhint')).toBe('next');
+    expect(fieldOf(10).getAttribute('enterkeyhint')).toBe('done');
   });
 });

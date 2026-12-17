@@ -2,45 +2,63 @@
 <ion-content>
   <ion-searchbar [searchName]="'A11Y.SEARCH_FLAVORS' | translate" [ngModel]="search()"
                  (ngModelChange)="search.set($event ?? '')" debounce="300" (ionClear)="search.set('')" />
-  <h3 class="title">{{ 'PREDEFINED_FLAVORS_AROMAS' | translate }}</h3>
-  <div class="tree" role="list">
-    <ng-template #node let-flavor let-level="level">
-      @if (flavor.display) {
-        @let count = countOf(flavor);
+  <ng-template #box let-flavor let-path="path">
+    <button type="button" class="tick" role="checkbox" [attr.aria-checked]="!!ticked()[flavor.value]"
+            [attr.aria-label]="flavor.children.length ? ('CUPPING.GROUP_SAID' | translate: { name: flavor.translatedLabel }) : null"
+            (click)="tick(flavor)">
+      <span class="box" aria-hidden="true" [class.on]="!!ticked()[flavor.value]">
+        @if (ticked()[flavor.value]) {
+          <ion-icon name="checkmark-outline" />
+        }
+      </span>
+      <span class="label">{{ flavor.translatedLabel }}@if (path) {<span class="path">{{ path }}</span>}</span>
+    </button>
+  </ng-template>
+  @if (searching()) {
+    @if (hits().length) {
+      <h3 class="title">{{ 'PREDEFINED_FLAVORS_AROMAS' | translate }}</h3>
+      <div class="tree" role="list">
+        @for (hit of hits(); track hit.flavor.value) {
+          <div class="row" role="listitem" [style.--fc]="hit.flavor.color" [style.--level]="0">
+            <ng-container [ngTemplateOutlet]="box" [ngTemplateOutletContext]="{ $implicit: hit.flavor, path: hit.path }" />
+          </div>
+        }
+      </div>
+    } @else {
+      <button type="button" class="add-typed" (click)="addSearched()">
+        <ion-icon name="add-outline" aria-hidden="true" />
+        {{ 'CUPPING.ADD_TYPED' | translate: { text: search().trim() } }}
+      </button>
+    }
+  } @else {
+    <h3 class="title">{{ 'PREDEFINED_FLAVORS_AROMAS' | translate }}</h3>
+    <div class="tree" role="list">
+      <ng-template #node let-flavor let-level="level">
+        @let count = counts().get(flavor.value);
         <div class="row" role="listitem" [class.group]="flavor.children.length > 0" [style.--fc]="flavor.color"
              [style.--level]="level">
-          <button type="button" class="tick" role="checkbox" [attr.aria-checked]="!!ticked()[flavor.value]"
-                  (click)="tick(flavor)">
-            <span class="box" aria-hidden="true">
-              @if (ticked()[flavor.value]) {
-                <ion-icon name="checkmark-outline" />
-              }
-            </span>
-            <span class="label">{{ flavor.translatedLabel }}</span>
-          </button>
-          @if (flavor.children.length > 0 && !searching()) {
-            <button type="button" class="expand" [attr.aria-expanded]="isOpen(flavor)" (click)="toggleOpen(flavor)"
+          <ng-container [ngTemplateOutlet]="box" [ngTemplateOutletContext]="{ $implicit: flavor }" />
+          @if (flavor.children.length > 0) {
+            <button type="button" class="expand" [attr.aria-expanded]="open().has(flavor.value)" (click)="toggleOpen(flavor)"
                     [attr.aria-label]="'CUPPING.SUB_AROMAS' | translate: { name: flavor.translatedLabel, all: count.all, ticked: count.ticked }">
-              @if (count.ticked) {
-                <span class="count" aria-hidden="true">{{ count.ticked }}/{{ count.all }}</span>
-              }
+              <span class="count" aria-hidden="true">@if (count.ticked) {{{ count.ticked }}/{{ count.all }}}</span>
               <ion-icon name="chevron-down-outline" aria-hidden="true" />
             </button>
           }
         </div>
-        @if (flavor.children.length > 0 && isOpen(flavor)) {
+        @if (flavor.children.length > 0 && open().has(flavor.value)) {
           <div role="group" [attr.aria-label]="flavor.translatedLabel">
             @for (child of flavor.children; track child.value) {
               <ng-container [ngTemplateOutlet]="node" [ngTemplateOutletContext]="{ $implicit: child, level: level + 1 }" />
             }
           </div>
         }
+      </ng-template>
+      @for (flavor of tree; track flavor.value) {
+        <ng-container [ngTemplateOutlet]="node" [ngTemplateOutletContext]="{ $implicit: flavor, level: 0 }" />
       }
-    </ng-template>
-    @for (flavor of shown(); track flavor.value) {
-      <ng-container [ngTemplateOutlet]="node" [ngTemplateOutletContext]="{ $implicit: flavor, level: 0 }" />
-    }
-  </div>
+    </div>
+  }
   <h3 class="title" id="cupping-own">{{ 'CUSTOM_FLAVORS_AROMAS' | translate }}</h3>
   <div class="own">
     <input type="text" aria-labelledby="cupping-own" autocomplete="off" [placeholder]="'CUSTOM_FLAVORS_AROMAS_PLACEHOLDER' | translate"
@@ -50,13 +68,24 @@
       <ion-icon name="add-outline" aria-hidden="true" />
     </button>
   </div>
-  @if (custom().length) {
+  @if (custom().length || unknown().length) {
     <div class="chips">
       @for (own of custom(); track $index; let index = $index) {
         <ion-chip [chipButton]="'A11Y.REMOVE_AROMA' | translate: { aroma: own }" (click)="removeOwn(index)">
           {{ own }} <ion-icon aria-hidden="true" name="close" />
         </ion-chip>
       }
+      @for (item of unknown(); track item.key; let index = $index) {
+        <ion-chip [chipButton]="'A11Y.REMOVE_AROMA' | translate: { aroma: item.name }" (click)="removeUnknown(item.key, item.name, index)">
+          {{ item.name }} <ion-icon aria-hidden="true" name="close" />
+        </ion-chip>
+      }
+    </div>
+  }
+  @if (removed(); as gone) {
+    <div class="undo">
+      <span>{{ gone.name }}</span>
+      <button type="button" (click)="undoRemove()">{{ 'TOAST_UNDO_BUTTON' | translate }}</button>
     </div>
   }
 </ion-content>

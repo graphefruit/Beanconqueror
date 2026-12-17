@@ -644,7 +644,13 @@
         "YOUR_AROMAS": "Deine Aromen",
         "MORE_AROMAS": "und {{count}} weitere",
         "ALL_AROMAS": "Alle {{count}} Aromen",
-        "GENERAL": "{{name}} (allgemein)"
+        "GENERAL": "{{name}} (allgemein)",
+        "UNKNOWN_AROMA": "Unbekanntes Aroma {{number}}",
+        "NO_FEATURES_YET": "Noch keine Merkmale",
+        "GROUP_SAID": "{{name}}, Oberbegriff",
+        "REMOVED": "{{name}} entfernt",
+        "ADD_TYPED": "„{{text}}“ als individuelles Aroma hinzufügen",
+        "SCORE_INFO": "Punktzahl erklären"
     },
     "CUPPING_BREW": "Verkostung",
     "TAB_ARCHIVE": "Archiv",

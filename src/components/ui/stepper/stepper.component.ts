@@ -124,6 +124,7 @@ function documentLanguage(): string {
         [attr.id]="controlId()"
         [value]="isOff() ? offWord : shown()"
         [attr.placeholder]="canUnset() ? '–' : null"
+        [attr.enterkeyhint]="enterKeyHint()"
         [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
         [attr.aria-label]="fieldName()"
         [attr.aria-description]="isUnset() ? unsetWord : null"
@@ -280,6 +281,10 @@ export class StepperComponent {
   public readonly min = input.required<number>();
   public readonly max = input.required<number>();
   public readonly step = input(1);
+  /** Where − stops; `min` by default. A typed value may go down to `min`. */
+  public readonly stepMin = input<number | null>(null);
+  /** The key "Enter" shows on the keyboard: "next" or "done". */
+  public readonly enterKeyHint = input<'next' | 'done' | null>(null);
   /** Where − and + take a value that is not set; null if it is always set. */
   public readonly start = input<number | null>(null);
   /** Unit shown after the value, e.g. "g". */
@@ -319,7 +324,9 @@ export class StepperComponent {
   protected readonly atMin = computed(
     () =>
       this.isOff() ||
-      (!this.isUnset() && !this.canSwitchOff() && this.value() <= this.min()),
+      (!this.isUnset() &&
+        !this.canSwitchOff() &&
+        this.value() <= (this.stepMin() ?? this.min())),
   );
   protected readonly atMax = computed(
     () => !this.isOff() && !this.isUnset() && this.value() >= this.max(),
@@ -354,7 +361,7 @@ export class StepperComponent {
         this.value(),
         this.isOff(),
         direction,
-        this.bounds(),
+        { ...this.bounds(), min: this.stepMin() ?? this.min() },
         this.canSwitchOff(),
       ),
       offSaid,

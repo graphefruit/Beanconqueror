@@ -24,7 +24,7 @@ ion-searchbar {
   &::before {
     content: '';
     position: absolute;
-    inset-block: 6px;
+    inset-block: 0;
     inset-inline-start: calc(var(--level) * var(--bq-space-4));
     width: 4px;
     border-radius: 2px;
@@ -66,18 +66,32 @@ button {
   }
 }
 
+// The box grows with the text and is filled when ticked.
 .box {
   display: grid;
   flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 1.35em;
+  height: 1.35em;
   border: 2px solid var(--bq-control-border);
   border-radius: 6px;
 
-  ion-icon {
-    font-size: var(--bq-type-body);
+  &.on {
+    border-color: var(--bq-action-primary);
+    background: var(--bq-action-primary);
+    color: var(--bq-palette-white);
   }
+
+  ion-icon {
+    font-size: 1em;
+  }
+}
+
+.path {
+  display: block;
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
 }
 
 .row.group .tick .label {
@@ -88,8 +102,10 @@ button {
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--bq-space-1);
-  min-width: var(--bq-touch-target);
+  // A fixed column for count and arrow, wide enough to hit.
+  width: 64px;
   padding-inline: var(--bq-space-2);
   color: var(--bq-text-secondary);
 
@@ -137,4 +153,29 @@ button {
 
 .chips {
   padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-8);
+}
+
+.add-typed {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  width: calc(100% - 2 * var(--bq-gutter));
+  min-height: 48px;
+  margin: var(--bq-space-2) var(--bq-gutter);
+  padding: 0;
+  text-align: start;
+}
+
+.undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 var(--bq-gutter) var(--bq-space-4);
+  color: var(--bq-text-secondary);
+
+  button {
+    min-height: var(--bq-touch-target);
+    color: var(--bq-text-accent);
+    font-weight: 600;
+  }
 }

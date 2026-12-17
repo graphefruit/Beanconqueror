@@ -161,6 +161,23 @@ describe('aroma items', () => {
     ]);
   });
 
+  it('names an aroma the wheel does not know and lists it with the own ones', () => {
+    const items = flavorItems(
+      {
+        predefined_flavors: { '9999': true, '2': true },
+        custom_flavors: ['Malz'],
+      },
+      flavorColors(wheel),
+      (key) =>
+        key === 'CUPPING.UNKNOWN_AROMA' ? 'Unbekanntes Aroma {{number}}' : key,
+    );
+    expect(items.map((item) => item.label)).toEqual([
+      'CUPPING_2',
+      'Malz',
+      'Unbekanntes Aroma 9999',
+    ]);
+  });
+
   it('lists nothing for a stored entry without aromas', () => {
     expect(flavorItems(undefined, new Map(), (k) => k)).toEqual([]);
   });

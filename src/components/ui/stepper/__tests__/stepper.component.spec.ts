@@ -24,6 +24,7 @@ import {
     [unset]="weight() === null"
     [off]="off()"
     [start]="start()"
+    [stepMin]="stepMin()"
     [fixedDecimals]="fixed()"
     (valueChange)="changed($event)"
     (announce)="heard.push($event)"
@@ -33,6 +34,7 @@ class HostComponent {
   public readonly weight = signal<number | null>(0.5);
   public readonly off = signal<boolean | null>(null);
   public readonly start = signal<number | null>(null);
+  public readonly stepMin = signal<number | null>(null);
   public readonly fixed = signal(false);
   public readonly heard: string[] = [];
 
@@ -294,6 +296,15 @@ describe('StepperComponent', () => {
         'Timer-Start ab nicht gesetzt',
         'Timer-Start ab nicht gesetzt',
       ]);
+    });
+
+    it('stops − at the step minimum, below which only typing goes', async () => {
+      host().stepMin.set(0.3);
+      host().weight.set(0.3);
+      await settle();
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+      await type('0,2');
+      expect(host().weight()).toBe(0.2);
     });
 
     it('stops at the smallest value instead of clearing', async () => {

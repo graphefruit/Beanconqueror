@@ -1,7 +1,7 @@
 import {
   FlavorEntry,
+  flavorHits,
   pickedFlavors,
-  searchedFlavors,
   ShownFlavor,
   translatedFlavors,
 } from '../cupping-rules';
@@ -73,26 +73,17 @@ describe('aroma rules', () => {
     expect(WHEEL[0]).not.toEqual(jasmine.objectContaining({ display: true }));
   });
 
-  it('shows all aromas without search text', () => {
-    const flavors = wheel();
-    expect(searchedFlavors(flavors, '  ')).toBe(flavors);
-  });
-
-  it('shows a found aroma with the aromas above it, ignoring case', () => {
-    expect(shown(searchedFlavors(wheel(), ' aPPle '))).toEqual([
-      'Fruit',
-      'Berry',
-      'Apple',
-    ]);
-  });
-
-  it('shows a found group without its sub-aromas that do not match', () => {
-    expect(shown(searchedFlavors(wheel(), 'citr'))).toEqual([
-      'Fruit',
-      'Citrus',
-    ]);
-    expect(shown(searchedFlavors(wheel(), 'nut'))).toEqual(['Nutty']);
-    expect(shown(searchedFlavors(wheel(), 'coffee'))).toEqual([]);
+  it('finds aromas of every level with the groups above them, ignoring case and accents', () => {
+    expect(
+      flavorHits(wheel(), 'LÍ').map((hit) => [
+        hit.flavor.translatedLabel,
+        hit.path,
+      ]),
+    ).toEqual([['Lime', 'Fruit › Citrus']]);
+    expect(
+      flavorHits(wheel(), 'fru').map((hit) => hit.flavor.translatedLabel),
+    ).toEqual(['Fruit']);
+    expect(flavorHits(wheel(), ' ')).toEqual([]);
   });
 
   it('hands back the ticked aromas and the own aromas with the typed one', () => {

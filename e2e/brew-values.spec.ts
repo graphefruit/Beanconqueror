@@ -180,7 +180,7 @@ test('tasting notes picked in the cupping are shown in the brew details', async 
   await brewAction(page, 'Cupping');
   await page.getByRole('button', { name: 'Add aromas/flavors' }).click();
   await page.getByRole('searchbox', { name: 'Search flavors' }).fill('lime');
-  const lime = page.getByRole('checkbox', { name: 'Lime', exact: true });
+  const lime = page.getByRole('checkbox', { name: /^Lime\b/ });
   await lime.click();
   // The sheet has no save of its own: its ticks count at once.
   await page.getByRole('button', { name: 'Close' }).click();

@@ -48,7 +48,6 @@ export interface ListedFlavor {
       font-size: var(--bq-type-body);
       line-height: var(--bq-leading-body);
       overflow-wrap: break-word;
-      hyphens: auto;
     }
 
     .dotted {
@@ -186,6 +185,13 @@ export class FlavorListComponent {
     const top = text.getBoundingClientRect().top;
     const limit = top + lines * line + 1;
     if (text.getBoundingClientRect().bottom <= limit) {
+      return;
+    }
+    // Cutting saves nothing when the whole list is one line more at most.
+    if (
+      count === this.items().length &&
+      text.getBoundingClientRect().bottom <= limit + line
+    ) {
       return;
     }
     if (count < this.items().length) {

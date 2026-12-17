@@ -693,7 +693,14 @@ export class UIBrewHelper {
       BREW_TRACKING.TITLE,
       BREW_TRACKING.ACTIONS.CUPPING,
     );
-    const parts = [_brew.getBean()?.name, _brew.getPreparation()?.name];
+    const at = Number(_brew.config.unix_timestamp);
+    const day = at
+      ? new Date(at * 1000).toLocaleDateString(
+          document.documentElement.lang || 'en',
+          { day: 'numeric', month: 'short' },
+        )
+      : '';
+    const parts = [_brew.getBean()?.name, _brew.getPreparation()?.name, day];
     await CuppingPageComponent.open(this.modalController, {
       kind: 'brew',
       uuid: _brew.config.uuid,
