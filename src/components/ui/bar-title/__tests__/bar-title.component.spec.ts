@@ -146,9 +146,9 @@ describe('BarTitleComponent', () => {
       seen(false);
       await fixture.whenStable();
       expect(bar().hidden).toBeFalse();
-      expect(bar().textContent.replace(/\s+/g, ' ').trim()).toBe(
-        'Mühlen. LIST_HEAD_TO_TOP',
-      );
+      // One name: a hidden part beside the text was read "Mühlen . …".
+      expect(bar().getAttribute('aria-label')).toBe('Mühlen. LIST_HEAD_TO_TOP');
+      expect(bar().textContent.trim()).toBe('Mühlen');
       seen(true);
       await fixture.whenStable();
       expect(bar().hidden).toBeTrue();

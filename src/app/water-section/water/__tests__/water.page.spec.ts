@@ -949,7 +949,7 @@ describe('WaterPage', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     const bar = element.querySelector('ion-header app-bar-title button');
-    expect(bar.textContent.replace(/\s+/g, ' ').trim()).toBe(
+    expect(bar.getAttribute('aria-label')).toBe(
       'WATER_SECTION.NAV_WATER. LIST_HEAD_TO_TOP',
     );
     expect(element.querySelector('#water-list-title')).not.toBeNull();

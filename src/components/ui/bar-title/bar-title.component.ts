@@ -22,12 +22,17 @@ import { virtualListOf } from '../../virtual-list/virtual-list.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   template: `
-    <!-- Kept in the DOM, hidden: it finds the page it belongs to. -->
-    <button #bar type="button" [hidden]="!away()" (click)="toTop()">
-      {{ title()
-      }}<span class="visually-hidden"
-        >. {{ 'LIST_HEAD_TO_TOP' | translate }}</span
-      >
+    <!-- Kept in the DOM, hidden: it finds the page it belongs to. The name
+         starts with the text shown; a hidden part beside it would be read
+         after a pause, as "Title . Back to top". -->
+    <button
+      #bar
+      type="button"
+      [hidden]="!away()"
+      [attr.aria-label]="title() + '. ' + ('LIST_HEAD_TO_TOP' | translate)"
+      (click)="toTop()"
+    >
+      {{ title() }}
     </button>
   `,
   styles: `
