@@ -241,10 +241,10 @@ test('sorted by date the list heads each day with its count, the cards with thei
   // The card names itself short: name, when, with what; its sub line shows
   // only the time under the head of its day.
   await expect(brewCardHead(card)).toHaveAccessibleName(
-    /^Alpha Filter ?, Yesterday, \d{1,2}:\d\d\W[AP]M, V60$/,
+    /^Alpha Filter ?, Yesterday, \d\d:\d\d, V60$/,
   );
   expect(await cardSubline(card)).toEqual([
-    expect.stringMatching(/^\d{1,2}:\d\d\W[AP]M$/),
+    expect.stringMatching(/^\d\d:\d\d$/),
     'V60',
   ]);
   // The values follow the button as a list of terms and their values.
@@ -292,9 +292,9 @@ test('"…" and a long press open the sheet of the brew, named with its date', a
   const dialog = page.getByRole('dialog', { name: 'Gamma Blend' });
   await expect(dialog).toBeVisible();
   // The line below the title shows date and time; the dialog is described by it.
-  await expect(dialog).toHaveAccessibleDescription(/ · \d{1,2}:\d\d\W[AP]M$/);
+  await expect(dialog).toHaveAccessibleDescription(/ · \d\d:\d\d$/);
   const sheet = sheetWithHeading(page, 'Gamma Blend');
-  await expect(sheet.getByText(/^\d{1,2}:\d\d\W[AP]M$/)).toBeVisible();
+  await expect(sheet.getByText(/^\d\d:\d\d$/)).toBeVisible();
   await expect(sheet.getByRole('menuitem')).toHaveText([
     'Details',
     'Edit',
