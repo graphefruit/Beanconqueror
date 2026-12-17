@@ -220,7 +220,7 @@ describe('BeansPage', () => {
         'Gamma Frozen',
       ]);
       expect(page().narrowed()).toBeTrue();
-      expect(page().filterWords()).toBe('');
+      expect(page().chips()).toEqual([]);
       expect(page().status()).toBe('BEAN_LIST_STATUS_OTHER');
 
       jasmine.clock().tick(600);
@@ -290,7 +290,11 @@ describe('BeansPage', () => {
 
     expect(keys()).toEqual(['Delta Archive']);
     expect(page().filters()).toBe(3);
-    expect(page().filterWords()).toBe('BEAN_LIST_FILTERS_OTHER');
+    expect(page().chips()).toEqual([
+      { key: 'state:frozen', label: 'FROZEN_BEANS' },
+      { key: 'state:archive', label: 'TAB_ARCHIVE' },
+      { key: 'roaster:The Barn', label: 'The Barn' },
+    ]);
     expect(settings().bean_filter.OPEN.bean_roaster).toEqual(['The Barn']);
     expect(settings().bean_sort.OPEN).toEqual({
       sort_after: BEAN_SORT_AFTER.NAME,
@@ -394,6 +398,71 @@ describe('BeansPage', () => {
     expect(page().query()).toBe('delta');
     expect(keys()).toEqual(['Delta Archive']);
     expect(toast.announceUndone.calls.count()).toBe(1);
+  });
+
+  it('removes only the value of a chip, and the last one moves the focus to the head', async () => {
+    sheet((state) => ({
+      ...state,
+      only: ['archive'],
+      picked: ['roaster:The Barn', 'roaster:Coffee Collective'],
+    }));
+    await page().openFilter();
+    expect(page().filters()).toBe(3);
+
+    await page().removeChip('roaster:The Barn');
+    expect(settings().bean_filter.OPEN.bean_roaster).toEqual([
+      'Coffee Collective',
+    ]);
+    await page().removeChip('state:archive');
+    expect(page().chips()).toEqual([
+      { key: 'roaster:Coffee Collective', label: 'Coffee Collective' },
+    ]);
+
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+    try {
+      await page().removeChip('roaster:Coffee Collective');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(settings().bean_filter.OPEN.bean_roaster).toBeUndefined();
+      expect(page().filters()).toBe(0);
+      expect(
+        document.activeElement?.matches('app-list-head .filter'),
+      ).toBeTrue();
+    } finally {
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('names ranges and dates of a filter stored before in chips of their own', () => {
+    settings.update((value) => ({
+      ...value,
+      bean_filter: {
+        ...value.bean_filter,
+        OPEN: {
+          ...value.bean_filter.OPEN,
+          favourite: true,
+          rating: { lower: 2, upper: 5 },
+          roast_range: { lower: 1, upper: 3 },
+          // Stored by its key, as the sheet picks it.
+          bean_roasting_type: ['ESPRESSO' as BEAN_ROASTING_TYPE_ENUM],
+          roastingDateStart: '2026-11-01T00:00:00.000Z',
+          roastingDateEnd: '2026-12-01T00:00:00.000Z',
+        },
+      },
+    }));
+    expect(
+      page()
+        .chips()
+        .map((chip) => chip.label),
+    ).toEqual([
+      'LIST_CHIP_FAVOURITES',
+      'BEAN_ROASTING_TYPE_ESPRESSO',
+      'LIST_CHIP_RATING_FROM',
+      'LIST_CHIP_ROAST_RANGE',
+      'LIST_CHIP_ROASTED_FROM',
+      'LIST_CHIP_ROASTED_TO',
+    ]);
   });
 
   it('says there is no hit and resets the search with its main button', async () => {

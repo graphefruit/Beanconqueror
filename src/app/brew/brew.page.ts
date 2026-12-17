@@ -28,12 +28,15 @@ import {
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
+  ActiveChip,
+  ActiveChipsComponent,
+} from '../../components/ui/active-chips/active-chips.component';
+import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
-import { FilterLineComponent } from '../../components/ui/filter-line/filter-line.component';
 import {
   FilterFacet,
   FilterSheetComponent,
@@ -78,7 +81,9 @@ import {
 } from '../../stores/brews/brew-list-rules';
 import {
   BREW_STATES,
+  BrewFacet,
   brewFilterCount,
+  brewFilterValues,
   brewListRows,
   brewListView,
   BrewRow,
@@ -87,6 +92,7 @@ import {
   fromBrewFilterState,
   ratingNarrows,
   toBrewFilterState,
+  withoutBrewFilterValue,
   withSuggestion,
 } from '../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
@@ -98,6 +104,7 @@ import {
 import { AppClock } from '../../stores/core/app-clock';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
+import { ratingRangeText } from '../../stores/core/filter-value';
 import { numberText } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -174,6 +181,16 @@ const STATE_KEYS: Readonly<Record<BrewState, string>> = {
   archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
 };
 
+/** The title of each property of the sheet. */
+const FACET_TITLES: Readonly<Record<BrewFacet, string>> = {
+  bean: 'BREW_DATA_BEAN_TYPE',
+  method_of_preparation: 'BREW_DATA_PREPARATION_METHOD',
+  method_of_preparation_tools: 'BREW_DATA_PREPARATION_METHOD_TOOL',
+  mill: 'BREW_DATA_MILL',
+  water: 'BREW_DATA_WATER',
+  profiles: 'BREW_DATA_PRESSURE_PROFILE',
+};
+
 /** The words of the field of a suggestion. */
 const FACET_KEYS: Readonly<Record<SearchFacet, string>> = {
   bean: 'BREW_DATA_BEAN_TYPE',
@@ -199,7 +216,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
 
 /**
  * The brews (V5 T1–T3): a head with title, search with suggestions and
- * "Sort and filter", one line for the filters set, the cards, archived hits
+ * "Sort and filter", a chip for each filter value, the cards, archived hits
  * of a search under their own head and the archive row at the end. The
  * archive is a filter of the sheet; filter and sort stay in the settings.
  * One card is open at a time; "…" and a long press open the same sheet.
@@ -215,7 +232,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
     HeaderComponent,
     HeaderButtonComponent,
     ListHeadComponent,
-    FilterLineComponent,
+    ActiveChipsComponent,
     EmptyStateComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
@@ -348,14 +365,53 @@ export class BrewPage {
   public readonly narrowed = computed(
     () => this.filters() > 0 || this.query().trim() !== '',
   );
-  /** "3 filters", nothing without one. */
-  public readonly filterWords = computed(() => {
-    const count = this.filters();
-    if (count === 0) {
-      return '';
-    }
-    const text = countKey('BREW_LIST_FILTERS', count, this.language());
-    return this.t(text.key, text.params);
+  /** The names of the values of each property, by uuid. */
+  private readonly facetNames = computed(
+    (): Record<Exclude<BrewFacet, 'profiles'>, Map<string, string>> => ({
+      bean: namesOf(this.beans.entries()),
+      method_of_preparation: namesOf(this.preparations.entries()),
+      method_of_preparation_tools: new Map(
+        this.preparations
+          .entries()
+          .flatMap((preparation) =>
+            preparation.tools.map(
+              (tool) =>
+                [
+                  tool.config.uuid,
+                  `${tool.name} · ${preparation.name}`,
+                ] as const,
+            ),
+          ),
+      ),
+      mill: namesOf(this.mills.entries()),
+      water: namesOf(this.waters.entries()),
+    }),
+  );
+  /**
+   * A chip for each filter value, in the words of the sheet; a value whose
+   * entry is gone shows the name of its property.
+   */
+  public readonly chips = computed((): ActiveChip[] => {
+    const names = this.facetNames();
+    const filter = this.filter();
+    return brewFilterValues(filter, this.shownState(), this.maxRating()).map(
+      ({ key, kind, value }) => {
+        let label: string;
+        if (kind === 'state') {
+          label = this.t(STATE_KEYS[value as BrewState]);
+        } else if (kind === 'rating') {
+          const text = ratingRangeText(filter.rating, this.maxRating(), (one) =>
+            this.number(one),
+          );
+          label = this.t(text.key, text.params);
+        } else if (kind === 'profiles') {
+          label = value;
+        } else {
+          label = names[kind].get(value) ?? this.t(FACET_TITLES[kind]);
+        }
+        return { key, label };
+      },
+    );
   });
   /** "4 of 312 brews". */
   public readonly status = computed(() => {
@@ -580,7 +636,7 @@ export class BrewPage {
     this.show.set('archive');
     this.open.set(null);
     this.list()?.scrollToTop();
-    this.focusAfterRender('app-filter-line .line');
+    this.focusAfterRender('app-active-chips [data-key="state:archive"]');
   }
 
   /**
@@ -608,6 +664,24 @@ export class BrewPage {
       this.show.set(before.show);
       this.search(before.query);
       this.toast.announceUndone();
+    }
+  }
+
+  /** The × of a chip: only its value goes; with none left the focus goes to the head. */
+  public async removeChip(key: string): Promise<void> {
+    const next = withoutBrewFilterValue(
+      this.filter(),
+      this.shownState(),
+      this.maxRating(),
+      key,
+    );
+    if (!(await this.storeFilter(next.filter))) {
+      return;
+    }
+    this.show.set(next.show);
+    this.open.set(null);
+    if (this.chips().length === 0) {
+      this.focusAfterRender('app-list-head .filter');
     }
   }
 
@@ -764,42 +838,29 @@ export class BrewPage {
       this.choosable(entries).map((entry) =>
         option(entry.config.uuid, entry.name),
       );
-    const tools = this.preparations
-      .entries()
-      .flatMap((preparation) =>
-        preparation.tools.map((tool) =>
-          option(tool.config.uuid, `${tool.name} · ${preparation.name}`),
-        ),
-      );
+    const tools = [...this.facetNames().method_of_preparation_tools].map(
+      ([uuid, label]) => option(uuid, label),
+    );
     const profiles = filterPressureProfiles(this.brewList.rows()).map(
       (profile) => option(profile, profile),
     );
-    const facets: [string, string, FilterFacet['options']][] = [
-      ['bean', 'BREW_DATA_BEAN_TYPE', named(this.beans.entries())],
-      [
-        'method_of_preparation',
-        'BREW_DATA_PREPARATION_METHOD',
-        named(this.preparations.entries()),
-      ],
-      [
-        'method_of_preparation_tools',
-        'BREW_DATA_PREPARATION_METHOD_TOOL',
-        tools,
-      ],
-      ['mill', 'BREW_DATA_MILL', named(this.mills.entries())],
+    const facets: [BrewFacet, FilterFacet['options']][] = [
+      ['bean', named(this.beans.entries())],
+      ['method_of_preparation', named(this.preparations.entries())],
+      ['method_of_preparation_tools', tools],
+      ['mill', named(this.mills.entries())],
       [
         'water',
-        'BREW_DATA_WATER',
         this.settings().show_water_section ? named(this.waters.entries()) : [],
       ],
-      ['profiles', 'BREW_DATA_PRESSURE_PROFILE', profiles],
+      ['profiles', profiles],
     ];
     return [
       ...facets
-        .filter(([, , options]) => options.length > 0)
-        .map(([key, title, options]) => ({
+        .filter(([, options]) => options.length > 0)
+        .map(([key, options]) => ({
           key,
-          title: this.t(title),
+          title: this.t(FACET_TITLES[key]),
           options,
         })),
       {

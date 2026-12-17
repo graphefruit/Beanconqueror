@@ -736,7 +736,7 @@ describe('PreparationPage', () => {
 
         expect(kinds()).toEqual(['card:Espresso', 'archiveRow:archive-row']);
         expect(page().chips()).toEqual([
-          { key: 'styles', label: 'PREPARATION_STYLE_ESPRESSO' },
+          { key: 'style:ESPRESSO', label: 'PREPARATION_STYLE_ESPRESSO' },
         ]);
         expect(page().archiveTexts().row).toBe(
           'PREPARATION_LIST_ARCHIVE_ROW_OTHER',
@@ -890,7 +890,7 @@ describe('PreparationPage', () => {
         await page().openFilter();
         await settle();
 
-        page().removeChip('styles');
+        page().removeChip('style:ESPRESSO');
         await settle();
 
         expect(page().narrowed()).toBeFalse();

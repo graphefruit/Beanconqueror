@@ -64,7 +64,6 @@ import {
   afterBack,
   DEFAULT_LIST_STATE,
   filterCount,
-  ListChip,
   ListRow,
   listRows,
   ListSort,
@@ -234,7 +233,7 @@ export class PreparationPage {
   public readonly chips = computed(() =>
     activeChips(this.shownState()).map((chip) => ({
       key: chip.key,
-      label: chip.labels.map((label) => this.t(label)).join(', '),
+      label: this.t(chip.label),
     })),
   );
   /** "Sort and filter, sorted by used last first, 2 filters set". */
@@ -372,10 +371,13 @@ export class PreparationPage {
     this.focusAfterRender('app-active-chips .chip');
   }
 
+  /** The chips move the focus to the next chip; without one it goes to the head. */
   public removeChip(key: string): void {
-    this.state.update((state) => withoutChip(state, key as ListChip['key']));
+    this.state.update((state) => withoutChip(state, key));
     this.open.set(new Set());
-    this.focusAfterRender('app-list-head .filter');
+    if (this.chips().length === 0) {
+      this.focusAfterRender('app-list-head .filter');
+    }
   }
 
   /**

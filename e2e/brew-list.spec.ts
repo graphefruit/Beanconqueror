@@ -56,9 +56,19 @@ const ARCHIVED: BrewName[] = [
   'archivedPreparation',
 ];
 
-/** The line of the filters set: "1 filter, 3 of 8 brews". */
-function filterLine(page: Page, name: string): Locator {
-  return page.getByRole('button', { name, exact: true });
+/** The chip of a filter value under the search, which removes it. */
+function filterChip(page: Page, value: string): Locator {
+  return page
+    .getByRole('group', { name: 'Limits' })
+    .getByRole('button', { name: `${value}, remove filter`, exact: true });
+}
+
+/** The count under the chips: "3 of 8 brews". */
+function listStatus(page: Page, text: string): Locator {
+  // A paragraph: the live region says the same words.
+  return page
+    .getByRole('paragraph')
+    .filter({ hasText: new RegExp(`^${text}$`) });
 }
 
 function archiveRow(page: Page): Locator {
@@ -70,13 +80,12 @@ test('the current brews come newest first, the archive is the last row and a fil
 }) => {
   await startWithBrews(page);
   await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
-  await expect(
-    page.getByRole('button', { name: /^\d+ filters?, / }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
 
   await archiveRow(page).click();
   await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
-  await expect(filterLine(page, '1 filter, 3 of 8 brews')).toBeVisible();
+  await expect(filterChip(page, 'Archive')).toBeVisible();
+  await expect(listStatus(page, '3 of 8 brews')).toBeVisible();
   // An archived brew keeps its menu, without the fast repeat.
   await openBrewMenu(page, 'archivedBean');
   await expect(
@@ -88,10 +97,13 @@ test('the current brews come newest first, the archive is the last row and a fil
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 
-  await filterLine(page, 'Reset filters').click();
+  // The × of the chip leaves the archive; with no chip left the focus goes
+  // to "Sort and filter".
+  await filterChip(page, 'Archive').click();
   await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter, / }),
+  ).toBeFocused();
 });
 
 test('without the archive setting only the current brews are listed', async ({
@@ -139,7 +151,8 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
   // The brew of the imported grinder is in neither list, but counts in the total.
   await archiveRow(page).click();
   await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
-  await expect(filterLine(page, '1 filter, 3 of 9 brews')).toBeVisible();
+  await expect(filterChip(page, 'Archive')).toBeVisible();
+  await expect(listStatus(page, '3 of 9 brews')).toBeVisible();
 });
 
 test('brews and beans in the forms older versions stored them', async ({
@@ -339,12 +352,13 @@ test('the search suggests a bean as a filter and counts what it finds', async ({
     .getByRole('button');
   await expect(suggestion).toHaveCount(1);
   await expect(suggestion).toHaveAccessibleName('Bean Type, Gamma Blend, 1');
-  await expect(page.getByText('1 of 8 brews', { exact: true })).toBeVisible();
+  await expect(listStatus(page, '1 of 8 brews')).toBeVisible();
 
   await suggestion.click();
   await expect(brewSearch(page)).toHaveValue('');
   await expect.poll(() => shownBrews(page)).toEqual(['blend']);
-  await expect(filterLine(page, '1 filter, 1 of 8 brews')).toBeVisible();
+  await expect(filterChip(page, 'Gamma Blend')).toBeVisible();
+  await expect(listStatus(page, '1 of 8 brews')).toBeVisible();
 });
 
 /*

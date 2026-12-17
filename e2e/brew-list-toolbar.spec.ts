@@ -24,11 +24,10 @@ import {
   type BrewListTestSettings,
 } from './support/brew-list';
 import { readStoredValue } from './support/stored-values';
-import { toast } from './support/toast';
 
 /*
  * The head of the brew list (V5 T3) with the brews of `createBrewListDataSet`: the search, the
- * one sheet "Sort and filter" and the line of the filters set. The page is tall enough that all
+ * one sheet "Sort and filter" and the chips of the filters set. The page is tall enough that all
  * brews are rendered at once.
  */
 
@@ -227,9 +226,12 @@ for (const { what, filter, shown } of FILTERS) {
     await startWithBrews(page, data);
     await expect.poll(() => shownBrews(page)).toEqual(shown);
     await expect(
-      page.getByRole('button', {
-        name: `1 filter, ${shown.length} of 8 brews`,
-      }),
+      page.getByRole('group', { name: 'Limits' }).getByRole('button'),
+    ).toHaveCount(1);
+    await expect(
+      page
+        .getByRole('paragraph')
+        .filter({ hasText: new RegExp(`^${shown.length} of 8 brews$`) }),
     ).toBeVisible();
     await expect(brewFilterButton(page)).toHaveAccessibleName(
       'Sort and filter, sorted by Newest first, 1 filter set',
@@ -237,7 +239,7 @@ for (const { what, filter, shown } of FILTERS) {
   });
 }
 
-test('the sheet filters by a state and a property, stores the filter, and × resets it', async ({
+test('the sheet filters by a state and a property, stores the filter, and the × of its chip removes it', async ({
   page,
 }) => {
   await startWithBrews(page);
@@ -264,9 +266,13 @@ test('the sheet filters by a state and a property, stores the filter, and × res
     brewFilter(),
   );
 
-  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await page
+    .getByRole('button', {
+      name: `${BREW_MILLS.electric}, remove filter`,
+      exact: true,
+    })
+    .click();
   await expect.poll(() => shownBrews(page)).toEqual(ALL_CURRENT);
-  await expect(toast(page, 'Filters reset')).toBeVisible();
   await expect
     .poll(async () => (await storedSettings(page)).brew_filter.OPEN)
     .toEqual(brewFilter());
@@ -299,8 +305,8 @@ test('the search finds notes, preparation methods, roasters and origins, archive
     // The live region announces the count too; only the line in the list counts.
     await expect(
       page
-        .getByRole('button')
-        .getByText(`${count} of 8 brews`, { exact: true }),
+        .getByRole('paragraph')
+        .filter({ hasText: new RegExp(`^${count} of 8 brews$`) }),
     ).toBeVisible();
   }
   await brewSearch(page).fill('nord');

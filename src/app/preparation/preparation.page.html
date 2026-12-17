@@ -44,7 +44,7 @@
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="116">
         @if (narrowed()) {
-          <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip($event)" />
+          <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
         }
         @if (empty(); as empty) {
           <app-empty-state

@@ -284,7 +284,7 @@ for (const tier of TIERS) {
       // The line below the search shows up with the hits; before, nothing narrowed the list.
       const search = await waitUntilSettled(
         page,
-        { selector: 'brew app-filter-line' },
+        { selector: 'brew app-active-chips' },
         'input',
       );
       // The archived hits count too where the settings show the archive.
@@ -460,7 +460,7 @@ for (const tier of TIERS) {
       // below the search counts no hit any more.
       const deleted = await waitUntilSettled(
         page,
-        { selector: 'beans app-filter-line', text: '0 of ' },
+        { selector: 'beans app-active-chips', text: '0 of ' },
         'input',
       );
       await expect(card).toHaveCount(0);

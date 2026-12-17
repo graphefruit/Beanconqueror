@@ -1,8 +1,13 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  ElementRef,
   input,
   output,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
@@ -14,14 +19,17 @@ import { TranslatePipe } from '@ngx-translate/core';
 /** A chip of what narrows a list, e.g. "Archive ×". */
 export interface ActiveChip {
   readonly key: string;
-  /** Shown: "Archive", "Espresso, Pourover". */
+  /** Shown: "Archive", "Espresso". */
   readonly label: string;
 }
 
 /**
- * What narrows a list, under its search (V4 2.1): a chip for each, which
- * removes it, and how many entries show, "4 of 11 methods". Only while the
- * list is narrowed; the page says the count when it changes.
+ * What narrows a list, under its search: one line with a chip for each
+ * value, which removes it, and "Reset all" at its end from two chips on.
+ * The line never wraps, so the list keeps its place however much is set; it
+ * scrolls sideways and fades out where it runs on. Under it how many entries
+ * show, "4 of 11 methods", alone while only a search narrows. The page says
+ * the count when it changes.
  */
 @Component({
   selector: 'app-active-chips',
@@ -31,21 +39,31 @@ export interface ActiveChip {
   template: `
     @if (chips().length > 0) {
       <div
+        #line
         class="chips"
         role="group"
+        [class.more]="more()"
         [attr.aria-label]="'LIST_LIMITS' | translate"
+        (scroll)="measure()"
+        (focusin)="reveal($event)"
       >
-        @for (chip of chips(); track chip.key) {
+        @for (chip of chips(); track chip.key; let at = $index) {
           <button
             type="button"
             class="chip"
+            [attr.data-key]="chip.key"
             [attr.aria-label]="
               'LIST_LIMIT_REMOVE' | translate: { name: chip.label }
             "
-            (click)="removed.emit(chip.key)"
+            (click)="remove(chip.key, at)"
           >
             <span>{{ chip.label }}</span>
             <ion-icon name="close-outline" aria-hidden="true" />
+          </button>
+        }
+        @if (resettable()) {
+          <button type="button" class="reset" (click)="cleared.emit()">
+            {{ 'LIST_LIMITS_RESET' | translate }}
           </button>
         }
       </div>
@@ -59,8 +77,64 @@ export class ActiveChipsComponent {
   public readonly status = input.required<string>();
   /** The key of the chip removed. */
   public readonly removed = output<string>();
+  /** "Reset all": the page clears everything and offers to undo it. */
+  public readonly cleared = output<void>();
+
+  protected readonly resettable = computed(() => this.chips().length >= 2);
+  /** The line runs on past its end. */
+  protected readonly more = signal(false);
+
+  private readonly line = viewChild<ElementRef<HTMLElement>>('line');
+  /** The chip just removed and where it stood, until the chips change. */
+  private removing: { key: string; at: number } | undefined;
 
   public constructor() {
     addIcons({ closeOutline });
+    // Width and text size change whether the line runs on.
+    afterRenderEffect((onCleanup) => {
+      const line = this.line()?.nativeElement;
+      if (!line) {
+        return;
+      }
+      const resize = new ResizeObserver(() => this.measure());
+      resize.observe(line);
+      onCleanup(() => resize.disconnect());
+    });
+    // Once a chip has gone the focus goes to the next one, else to the one
+    // before; with none left the page moves it.
+    afterRenderEffect(() => {
+      const chips = this.chips();
+      this.measure();
+      const removing = this.removing;
+      this.removing = undefined;
+      if (!removing || chips.some((chip) => chip.key === removing.key)) {
+        return;
+      }
+      const buttons =
+        this.line()?.nativeElement.querySelectorAll<HTMLElement>('.chip');
+      buttons?.[Math.min(removing.at, buttons.length - 1)]?.focus();
+    });
+  }
+
+  protected remove(key: string, at: number): void {
+    this.removing = { key, at };
+    this.removed.emit(key);
+  }
+
+  /** A chip reached by the keyboard comes out from under the edge. */
+  protected reveal(event: FocusEvent): void {
+    (event.target as HTMLElement).scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+  }
+
+  protected measure(): void {
+    const line = this.line()?.nativeElement;
+    // From right to left scrollLeft counts down from 0.
+    this.more.set(
+      !!line &&
+        line.scrollWidth - line.clientWidth - Math.abs(line.scrollLeft) > 1,
+    );
   }
 }
