@@ -78,7 +78,6 @@ import {
   beanListRows,
   BeanRow,
   beansByName,
-  BeanSegment,
   BeanState,
   segmentOf,
 } from '../../stores/beans/bean-list-rules';
@@ -122,13 +121,6 @@ const ROASTING_TYPES = [
 
 /** The values of the sheet: states, and the picks prefixed by their group. */
 const TYPE = 'type:';
-
-/** The parts of the list in the sheet, one at a time. */
-const SEGMENT_KEYS: Readonly<Record<BeanSegment, string>> = {
-  open: 'LIST_SEGMENT_OPEN',
-  frozen: 'LIST_SEGMENT_FROZEN',
-  archive: 'LIST_SEGMENT_ARCHIVE',
-};
 const ROASTER = 'roaster:';
 
 /**
@@ -527,8 +519,7 @@ export class BeansPage {
           ? BEAN_SORT_AFTER.NAME
           : sort.sort_after,
       reversed: sort.sort_order === BEAN_SORT_ORDER.DESCENDING,
-      only: filter.favourite ? ['favourite'] : [],
-      segment: this.states()[0] ?? 'open',
+      only: [...(filter.favourite ? ['favourite'] : []), ...this.states()],
       picked: [
         ...(filter.bean_roasting_type ?? []).map((type) => TYPE + type),
         ...(filter.bean_roaster ?? []).map((roaster) => ROASTER + roaster),
@@ -567,45 +558,47 @@ export class BeansPage {
                 ? BEAN_SORT_ORDER.DESCENDING
                 : BEAN_SORT_ORDER.ASCENDING,
             },
-      states: (['frozen', 'archive'] as const).filter(
-        (one) => state.segment === one,
+      states: (['frozen', 'archive'] as const).filter((one) =>
+        state.only.includes(one),
       ),
     };
   }
 
   private filterModel(): FilterSheetModel {
     const settings = this.settings();
-    const only = (segment: BeanSegment) => [
-      {
-        value: 'favourite',
-        label: this.t('BEAN_LIST_ONLY_FAVOURITES'),
-        count: this.entries().filter(
-          (bean) => bean.favourite && segmentOf(bean) === segment,
-        ).length,
-      },
-    ];
-    const segments = (['open', 'frozen', 'archive'] as const).filter(
-      (segment) =>
-        (segment !== 'frozen' || settings.freeze_coffee_beans === true) &&
-        (segment !== 'archive' || settings.show_archived_beans === true),
-    );
+    const all = this.listOf(this.none(), this.sort(), []).counts;
+    const favourites = this.entries().filter((bean) => bean.favourite).length;
     return {
       sorts: this.sortChoices().map((choice) => ({
         value: choice.after,
         label: this.t(choice.label),
       })),
       orders: () => [this.t('ASCENDING'), this.t('DESCENDING')],
-      only: only('open'),
-      // Each bean is in one of them; the favourites narrow within it.
-      ...(segments.length > 1
-        ? {
-            segments: segments.map((segment) => ({
-              value: segment,
-              label: this.t(SEGMENT_KEYS[segment]),
-              only: only(segment),
-            })),
-          }
-        : {}),
+      only: [
+        {
+          value: 'favourite',
+          label: this.t('BEAN_LIST_ONLY_FAVOURITES'),
+          count: favourites,
+        },
+        ...(settings.freeze_coffee_beans === true
+          ? [
+              {
+                value: 'frozen',
+                label: this.t('FROZEN_BEANS'),
+                count: all.frozen,
+              },
+            ]
+          : []),
+        ...(settings.show_archived_beans === true
+          ? [
+              {
+                value: 'archive',
+                label: this.t('TAB_ARCHIVE'),
+                count: all.archive,
+              },
+            ]
+          : []),
+      ],
       groups: this.filterGroups(),
       result: (chosen) => {
         const { filter, sort, states } = this.fromFilterState(chosen);

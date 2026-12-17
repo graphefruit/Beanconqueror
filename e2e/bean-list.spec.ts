@@ -79,20 +79,19 @@ test('the list shows the beans in stock by name, each card with its bar, rating 
   await expect(page.getByRole('tab', { name: /^Available/ })).toHaveCount(0);
 });
 
-test('frozen and archived beans show one at a time under "Filter", the favourites within; one line counts the filters and resets them', async ({
+test('frozen and archived beans show by the boxes under "Filter"; one line counts the filters and resets them', async ({
   page,
 }) => {
   await startWithBeans(page);
   await openBeanFilter(page);
   const filter = sheet(page).getByRole('group', { name: 'Filter' });
-  await expect(
-    filter.getByRole('radiogroup', { name: 'Show' }).getByRole('radio'),
-  ).toHaveText(['Open', 'Frozen', 'Archived']);
-  await expect(filter.getByRole('radio', { name: 'Open' })).toBeChecked();
-  await expect(filter.getByRole('checkbox')).toHaveCount(1);
-  await expect(filter.getByRole('checkbox')).toHaveAccessibleName(
-    'Only favourites, 1',
-  );
+  const boxes = ['Only favourites, 1', 'Frozen, 4', 'Archive, 3'];
+  await expect(filter.getByRole('checkbox')).toHaveCount(boxes.length);
+  for (const [index, name] of boxes.entries()) {
+    await expect(filter.getByRole('checkbox').nth(index)).toHaveAccessibleName(
+      name,
+    );
+  }
   await sheet(page).getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 

@@ -2543,7 +2543,6 @@
     "LIST_FILTER_STATES": "Filter",
     "LIST_FILTER_SEGMENT": "Show",
     "LIST_SEGMENT_OPEN": "Open",
-    "LIST_SEGMENT_FROZEN": "Frozen",
     "LIST_SEGMENT_ARCHIVE": "Archived",
     "LIST_FILTER_RESET_UNDO": "Filters reset",
     "LIST_FILTER_PROPERTIES": "Properties",
