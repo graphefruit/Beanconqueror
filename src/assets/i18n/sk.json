@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Voda bola úspešne pridaná",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Príprava bola vymazaná",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Zrno bolo odstránené",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Zelené zrno bolo odstránené",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Mlynček bol odstránený",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Voda bola odstránená",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Metóda prípravy bola odstránená",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Pridať ďalší typ zŕn",
     "BEAN_SORT": "Typ zŕn",
     "BEAN_SORT_INFORMATION": "Informácie o odrode",
-    "BEAN_SORT_MORE_INFORMATION": "Viac informácií",
     "NAVIGATE_TO_PREPARATION_METHODS": "Prejdite na metódy prípravy",
     "PREPARATION_TOOLS": "Pomôcky pre prípravu",
     "PREPARATION_TOOLS_INFORMATION": "Pridajte rôzne sitká, nástroje WDT pre váš kávovar; látkové, papierové alebo sieťové filtre pre prelievanú kávu atď.",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Meno zŕn",
     "BEAN_SORT_ROASTER": "Pražiar",
     "BEAN_SORT_ROASTING_DATE": "Dátum praženia",
-    "BEAN_TAB_GENERAL_INFORMATION": "Všeobecné",
-    "BEAN_TAB_SORT_INFORMATION": "Informácie o odrode",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Spravovať archív",
     "LAST_USE": "Naposledy použité",
     "SEARCH": "Vyhľadávanie",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Po aktivácii sa približný obsah kofeínu z každého nápoja automaticky uloží do aplikácie Apple Health",
     "NAV_ROASTING_SECTION": "Praženie zŕn",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Zelené zrná",
-        "NAV_ROASTING_MACHINE": "Pražičky",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Celková upražená hmotnosť",
             "TOTAL_ROAST_COUNT": "Počet pražení"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Pridať",
             "EDIT": "Upraviť",
-            "DETAIL": "Podrobnosti o zelenom zrne",
-            "ROASTABLE": "Pražiteľné",
             "NO_ROASTS_YET": "Zatiaľ žiadne praženia"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Hmotnosť po upražení",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Zelené zrno pridané",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Zelené zrno upravené",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Zelené zrno archivované",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Pražička pridaná",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Pražička upravená",
     "DELETE_WATER_QUESTION": "Zmazať túto vodu? Všetky prípravy spojené s ňou budú aktualizované, ale nie vymazané",

@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Vann lagt til",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Brygget er slettet",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Bønner er slettet",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Grønne bønner er slettet",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Kvern er slettet",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Vann er slettet",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Bryggemetode er slettet",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Legg til en annen bønnetype",
     "BEAN_SORT": "Bønnetype",
     "BEAN_SORT_INFORMATION": "Info om kaffevarietet",
-    "BEAN_SORT_MORE_INFORMATION": "Mer informasjon",
     "NAVIGATE_TO_PREPARATION_METHODS": "Gå til bryggemetoder",
     "PREPARATION_TOOLS": "Bryggeutstyr",
     "PREPARATION_TOOLS_INFORMATION": "Legg til forskjellige filterkurver, WDT-verktøy for espressomaskinen din; tøy-, papir- eller nettingfiltre for håndbrygg osv",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Navn på bønner",
     "BEAN_SORT_ROASTER": "Kaffebrenneri",
     "BEAN_SORT_ROASTING_DATE": "Brennedato",
-    "BEAN_TAB_GENERAL_INFORMATION": "Generelt",
-    "BEAN_TAB_SORT_INFORMATION": "Info om kaffevarietet",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Administrer arkiv",
     "LAST_USE": "Sist brukt",
     "SEARCH": "Søk",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Når aktivert, lagres det omtrentlige koffeininnholdet fra hvert brygg automatisk i Apple Helse",
     "NAV_ROASTING_SECTION": "Kaffebrenning",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Grønne bønner",
-        "NAV_ROASTING_MACHINE": "Kaffebrennere",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Totalvekt av brenninger",
             "TOTAL_ROAST_COUNT": "Antall brenninger"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Legg til",
             "EDIT": "Rediger",
-            "DETAIL": "Detaljer om grønne bønner",
-            "ROASTABLE": "Klare for brenning",
             "NO_ROASTS_YET": "Ingen brenninger ennå"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Vekt etter brenning",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Grønne bønner lagt til",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Grønne bønner redigert",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Grønne bønner arkivert",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Kaffebrenner lagt til",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Kaffebrenner redigert",
     "DELETE_WATER_QUESTION": "Slette vanntype? Alle refererte brygg vil bli oppdatert og vil ikke bli slettet",

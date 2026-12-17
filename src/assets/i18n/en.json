@@ -512,7 +512,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Water added successfully",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Brew has been deleted",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Bean has been deleted",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Green bean has been deleted",
     "TOAST_BREW_EDITED_SUCCESSFULLY": "Brew has been edited",
     "TOAST_BEAN_EDITED_SUCCESSFULLY": "Bean has been edited",
     "TOAST_MILL_EDITED_SUCCESSFULLY": "Grinder has been edited",
@@ -639,7 +638,6 @@
     "BREW_DATA_COFFEE_FIRST_DRIP_TIME_TOOLTIP": "Coffee first drip time (espresso only)",
     "BEAN_SORT": "Bean Type",
     "BEAN_SORT_INFORMATION": "Variety information",
-    "BEAN_SORT_MORE_INFORMATION": "More information",
     "PREPARATION_TOOLS": "Accessories",
     "PREPARATION_TOOLS_INFORMATION": "Add different baskets, WDT tools for your espresso machine; cloth, paper or mesh filters for your pourovers, etc",
     "PREPARATION_TOOLS_PLACEHOLDER": "Paper or cloth filter, VST 20g, 14g basket, etc.",
@@ -652,8 +650,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Bean name",
     "BEAN_SORT_ROASTER": "Roaster",
     "BEAN_SORT_ROASTING_DATE": "Roast date",
-    "BEAN_TAB_GENERAL_INFORMATION": "General",
-    "BEAN_TAB_SORT_INFORMATION": "Variety information",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Manage archive",
     "LAST_USE": "Last used",
     "SEARCH": "Search",
@@ -680,15 +676,11 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "When activated the approximate caffeine from each brew will be automatically saved in Apple Health",
     "NAV_ROASTING_SECTION": "Bean Roasting",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Green Beans",
-        "NAV_ROASTING_MACHINE": "Roasting Machines",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Roast quantity",
             "TOTAL_ROAST_COUNT": "Roasts"
         },
         "GREEN_BEAN": {
-            "DETAIL": "Green bean details",
-            "ROASTABLE": "Roastable",
             "NO_ROASTS_YET": "No roasts yet"
         },
         "BEAN": {
@@ -716,8 +708,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Weight after roasting",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Green bean added",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Green bean edited",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Green bean archived",
-    "TOAST_GREEN_BEAN_UNARCHIVED_SUCCESSFULLY": "Green bean unarchived",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Roasting machine added",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Roasting machine edited",
     "NAV_ROASTING_MACHINE": "Roasting Machines",
@@ -3775,8 +3765,6 @@
         "FILTER_BEANS_ACTIVE": "Filter beans (active)",
         "SORT_BEANS": "Sort beans",
         "SORT_BEANS_ACTIVE": "Sort beans (active)",
-        "SORT_GREEN_BEANS": "Sort green beans",
-        "SORT_GREEN_BEANS_ACTIVE": "Sort green beans (active)",
         "CHECK_CONNECTION": "Check connection",
         "RESET_GRAPH_COLORS": "Reset colors: {{graph}}",
         "DELETE_PHOTO": "Delete photo",

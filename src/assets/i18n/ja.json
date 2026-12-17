@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "水を追加しました",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "抽出を削除しました",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "豆を削除しました",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "生豆を削除しました",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "グラインダーを削除しました",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "水を削除しました",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "抽出方法を削除しました",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "別の豆の種類を追加",
     "BEAN_SORT": "豆の種類",
     "BEAN_SORT_INFORMATION": "品種情報",
-    "BEAN_SORT_MORE_INFORMATION": "詳細情報",
     "NAVIGATE_TO_PREPARATION_METHODS": "抽出方法へ移動",
     "PREPARATION_TOOLS": "抽出器具",
     "PREPARATION_TOOLS_INFORMATION": "バスケット・WDT ツールなどのエスプレッソ器具、ペーパー\/クロス\/メッシュフィルターなどを追加できます",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "豆名",
     "BEAN_SORT_ROASTER": "ロースター",
     "BEAN_SORT_ROASTING_DATE": "焙煎日",
-    "BEAN_TAB_GENERAL_INFORMATION": "一般",
-    "BEAN_TAB_SORT_INFORMATION": "品種情報",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "アーカイブ管理",
     "LAST_USE": "最後に使用",
     "SEARCH": "検索",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "有効にすると、各抽出の大まかなカフェイン量が自動的に Apple ヘルスに保存されます",
     "NAV_ROASTING_SECTION": "豆の焙煎",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "生豆",
-        "NAV_ROASTING_MACHINE": "焙煎機",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "合計焙煎重量",
             "TOTAL_ROAST_COUNT": "焙煎回数"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "追加",
             "EDIT": "編集",
-            "DETAIL": "生豆の詳細",
-            "ROASTABLE": "焙煎可能",
             "NO_ROASTS_YET": "まだ焙煎記録がありません"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "焙煎後の重量",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "生豆を追加しました",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "生豆を更新しました",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "生豆をアーカイブしました",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "焙煎機を追加しました",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "焙煎機を更新しました",
     "DELETE_WATER_QUESTION": "水を削除しますか？関連する抽出は更新されますが、削除されません。",

@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "水质添加成功",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "冲泡记录已被删除",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "咖啡豆已被删除",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "生豆已被删除",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "研磨机已被删除",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "水质已被删除",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "冲泡器具已被删除",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "添加另一种类",
     "BEAN_SORT": "种类",
     "BEAN_SORT_INFORMATION": "变化信息",
-    "BEAN_SORT_MORE_INFORMATION": "更多信息",
     "NAVIGATE_TO_PREPARATION_METHODS": "跳转到冲泡页面",
     "PREPARATION_TOOLS": "冲泡器具",
     "PREPARATION_TOOLS_INFORMATION": "为您的过滤器添加不同的容器. 对于 V60 滤杯 或 123 添加例如 布、纸或网状过滤器",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "咖啡豆名称",
     "BEAN_SORT_ROASTER": "烘焙机",
     "BEAN_SORT_ROASTING_DATE": "烘焙日期",
-    "BEAN_TAB_GENERAL_INFORMATION": "常规",
-    "BEAN_TAB_SORT_INFORMATION": "品种信息",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "管理归档",
     "LAST_USE": "上一次使用在",
     "SEARCH": "搜索",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "通过启用，每次冲泡中占用的咖啡因将自动保存在 Apple Health 中",
     "NAV_ROASTING_SECTION": "烘焙",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "生豆",
-        "NAV_ROASTING_MACHINE": "烘焙机",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "烘焙出的咖啡豆",
             "TOTAL_ROAST_COUNT": "烘焙次数"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "添加",
             "EDIT": "编辑",
-            "DETAIL": "生豆详情",
-            "ROASTABLE": "待烘焙",
             "NO_ROASTS_YET": "目前还没有烘焙"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "烘焙后的重量",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "生豆已添加成功",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "生豆已编辑成功",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "生豆已归档成功",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "烘焙机已添加成功",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "烘焙机已编辑成功",
     "DELETE_WATER_QUESTION": "删除水质？所有相关已经烘焙后的咖啡豆都将更新，不会被删除",

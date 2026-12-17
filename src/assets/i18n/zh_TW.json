@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "水質添加成功",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "萃取記錄已被刪除",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "咖啡豆已被刪除",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "生豆已被刪除",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "研磨機已被刪除",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "水質已被刪除",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "萃取器具已被刪除",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "添加另一種類",
     "BEAN_SORT": "種類",
     "BEAN_SORT_INFORMATION": "變化資訊",
-    "BEAN_SORT_MORE_INFORMATION": "更多資訊",
     "NAVIGATE_TO_PREPARATION_METHODS": "跳轉到萃取頁面",
     "PREPARATION_TOOLS": "萃取器具",
     "PREPARATION_TOOLS_INFORMATION": "為您的篩檢程式添加不同的容器. 對於 V60 濾杯 或 123 添加例如 布、紙或網狀篩檢程式",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "咖啡豆名稱",
     "BEAN_SORT_ROASTER": "烘焙機",
     "BEAN_SORT_ROASTING_DATE": "烘焙日期",
-    "BEAN_TAB_GENERAL_INFORMATION": "常規",
-    "BEAN_TAB_SORT_INFORMATION": "品種資訊",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "管理歸檔",
     "LAST_USE": "上一次使用在",
     "SEARCH": "搜索",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "通過啟用，每次萃取中佔用的咖啡因將自動保存在 Apple Health 中",
     "NAV_ROASTING_SECTION": "烘焙",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "生豆",
-        "NAV_ROASTING_MACHINE": "烘焙機",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "烘焙出的咖啡豆",
             "TOTAL_ROAST_COUNT": "烘焙次數"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "添加",
             "EDIT": "編輯",
-            "DETAIL": "生豆詳情",
-            "ROASTABLE": "待烘焙",
             "NO_ROASTS_YET": "目前還沒有烘焙"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "烘焙後的重量",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "生豆已添加成功",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "生豆已編輯成功",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "生豆已歸檔成功",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "烘焙機已添加成功",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "烘焙機已編輯成功",
     "DELETE_WATER_QUESTION": "刪除水質？所有相關已經烘焙後的咖啡豆都將更新，不會被刪除",

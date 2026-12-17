@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Água adicionada com sucesso",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Extração foi deletada",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "O café foi deletado",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "O grão verde foi deletado",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "O Grinder foi deletado",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "A água foi deletada",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "O método de preparação foi excluído",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Adicionar outro tipo de grão",
     "BEAN_SORT": "Tipo de grão",
     "BEAN_SORT_INFORMATION": "Informações sobre variedades",
-    "BEAN_SORT_MORE_INFORMATION": "Mais informações",
     "NAVIGATE_TO_PREPARATION_METHODS": "Navegue até os métodos de preparação",
     "PREPARATION_TOOLS": "Ferramentas de preparação",
     "PREPARATION_TOOLS_INFORMATION": "Adicione diferentes cestos, ferramentas WDT para sua máquina de café expresso; filtros de pano, papel ou malha para seus coadores, etc.",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nome do café",
     "BEAN_SORT_ROASTER": "Torradeira",
     "BEAN_SORT_ROASTING_DATE": "Data da torra",
-    "BEAN_TAB_GENERAL_INFORMATION": "Geral",
-    "BEAN_TAB_SORT_INFORMATION": "Informações sobre variedades",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Gerenciar arquivo",
     "LAST_USE": "Último uso",
     "SEARCH": "Buscar",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Quando ativado, a cafeína aproximada de cada extração será salva automaticamente no Apple Health",
     "NAV_ROASTING_SECTION": "Grãos torrar",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Grãos verdes",
-        "NAV_ROASTING_MACHINE": "Torradeira",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Peso total torrado",
             "TOTAL_ROAST_COUNT": "Numero de torras"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Adicionar",
             "EDIT": "Editar",
-            "DETAIL": "Detalhes do café verde",
-            "ROASTABLE": "Para torrar",
             "NO_ROASTS_YET": "Nenhuma torra ainda"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Peso do café torrado",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Grão verde adicionado",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Grão verde editado",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Grão verde arquivado",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Máquina de torrar adicionada",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Máquina de torrar editada",
     "DELETE_WATER_QUESTION": "Excluir água? Todas as extrações referenciadas serão atualizadas e não serão excluídas",

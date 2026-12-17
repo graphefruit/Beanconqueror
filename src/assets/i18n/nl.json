@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Water succesvol toegevoegd",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Brouwsel is verwijderd",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Boon is verwijderd",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Groene boon is verwijderd",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Maler is verwijderd",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Water is verwijderd",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Bereidingswijze is verwijderd",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Voeg een andere boon type toe",
     "BEAN_SORT": "Boon Type",
     "BEAN_SORT_INFORMATION": "Informatie over de variëteit",
-    "BEAN_SORT_MORE_INFORMATION": "Meer informatie",
     "NAVIGATE_TO_PREPARATION_METHODS": "Navigeer naar bereidingsmethoden",
     "PREPARATION_TOOLS": "bereidingsmiddelen",
     "PREPARATION_TOOLS_INFORMATION": "Voeg verschillende mandjes toe, WDT-gereedschappen voor uw espressomachine; stoffen, papieren of gaasfilters voor uw filterkoffie, enz.",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Boon naam",
     "BEAN_SORT_ROASTER": "Brander",
     "BEAN_SORT_ROASTING_DATE": "Datum van roosteren",
-    "BEAN_TAB_GENERAL_INFORMATION": "Algemeen",
-    "BEAN_TAB_SORT_INFORMATION": "Informatie over de variëteit",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Archief beheren",
     "LAST_USE": "Laatst gebruikt",
     "SEARCH": "Zoeken",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Na activering wordt de geschatte cafeïne van elk brouwsel automatisch opgeslagen in Apple Health.",
     "NAV_ROASTING_SECTION": "Bonen roosteren",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Groene bonen",
-        "NAV_ROASTING_MACHINE": "Roostermachine",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Totaalgewicht geroosterd",
             "TOTAL_ROAST_COUNT": "Aantal brandingen"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Toevoegen",
             "EDIT": "Bewerking",
-            "DETAIL": "Groene bonen details",
-            "ROASTABLE": "Roosterbaar",
             "NO_ROASTS_YET": "Nog geen gebrande bonen"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Gewicht na het roosteren",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Groene bonen toegevoegd",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Groene boon bewerkt",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Groene bonen gearchiveerd",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Roostermachine toegevoegd",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Brandmachine bewerkt",
     "DELETE_WATER_QUESTION": "Water verwijderen? Alle gerefereerde brouwsels worden bijgewerkt en niet verwijderd",

@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Air berhasil ditambahkan",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Seduhan berhasil dihapus",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Biji berhasil dihapus",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Green bean berhasil dihapus",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Grinder berhasil dihapus",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Water berhasil dihapus",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Metode seduh berhasil dihapus",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Tambah tipe beans yang lain",
     "BEAN_SORT": "Bean Type",
     "BEAN_SORT_INFORMATION": "Informasi verietas",
-    "BEAN_SORT_MORE_INFORMATION": "Informasi tambahan",
     "NAVIGATE_TO_PREPARATION_METHODS": "Navigasi ke metode penyiapan",
     "PREPARATION_TOOLS": "Alat metode seduh",
     "PREPARATION_TOOLS_INFORMATION": "Tambahkan jenis basket, WDT tool, puck screen untuk espresso; kain, kertas, atau mesh filter untuk pour over, dll.",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nama biji",
     "BEAN_SORT_ROASTER": "Roaster",
     "BEAN_SORT_ROASTING_DATE": "Tanggal sangrai",
-    "BEAN_TAB_GENERAL_INFORMATION": "Umum",
-    "BEAN_TAB_SORT_INFORMATION": "Informasi varietas",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Kelola arsip",
     "LAST_USE": "Terakhir digunakan",
     "SEARCH": "Cari",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Ketika diaktifkan perkiraan kafein dari tiap seduhan akan otomatis disimpan dalam Apple Health",
     "NAV_ROASTING_SECTION": "Bean Roasting",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Green Beans",
-        "NAV_ROASTING_MACHINE": "Roasting Machines",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Total weight roasted",
             "TOTAL_ROAST_COUNT": "Number of roasts"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Add",
             "EDIT": "Edit",
-            "DETAIL": "Green bean details",
-            "ROASTABLE": "Roastable",
             "NO_ROASTS_YET": "No roasts yet"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Berat setelah roasting",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Green bean ditambahkan",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Green bean diubah",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Green bean diarsipkan",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Mesin roasting ditambahkan",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Mesin roasting diubah",
     "DELETE_WATER_QUESTION": "Hapus air? Semua minuman yang direferensikan akan diperbarui dan tidak akan dihapus",

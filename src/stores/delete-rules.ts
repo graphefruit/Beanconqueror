@@ -147,11 +147,11 @@ export interface TranslatedText {
 }
 
 /**
- * The question before deleting a bean or a green bean: the brews that go
- * along, then, if there are any, the brews that keep their other beans.
+ * The question before deleting a bean: the brews that go along, then, if
+ * there are any, the brews that keep their other beans.
  */
 export function deleteBeanQuestion(
-  _question: 'DELETE_BEAN_QUESTION' | 'DELETE_GREEN_BEAN_QUESTION',
+  _question: 'DELETE_BEAN_QUESTION',
   _brews: { deleted: number; kept: number },
   _language: string,
 ): TranslatedText[] {

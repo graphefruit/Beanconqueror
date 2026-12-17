@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Pomyślnie dodano wodę",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Napar został usunięty",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Ziarno zostało usunięte",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Ziarno zielone zostało usunięte",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Młynek został usunięty",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Woda została usunięta",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Metoda parzenia została usunięta",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Dodaj inny rodzaj ziaren",
     "BEAN_SORT": "Typ ziaren",
     "BEAN_SORT_INFORMATION": "Informacje o odmianach",
-    "BEAN_SORT_MORE_INFORMATION": "Więcej informacji",
     "NAVIGATE_TO_PREPARATION_METHODS": "Przejdź do metod parzenia",
     "PREPARATION_TOOLS": "Narzędzia parzenia",
     "PREPARATION_TOOLS_INFORMATION": "Dodaj różne kosze, narzędzia WDT do ekspresu do kawy; filtry tkaninowe, papierowe lub siatkowe do przelewów itp",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nazwa ziaren",
     "BEAN_SORT_ROASTER": "Palarnia",
     "BEAN_SORT_ROASTING_DATE": "Data palenia",
-    "BEAN_TAB_GENERAL_INFORMATION": "Ogólne",
-    "BEAN_TAB_SORT_INFORMATION": "Informacje o odmianach",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Zarządzaj archiwum",
     "LAST_USE": "Ostatnio używane",
     "SEARCH": "Szukaj",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "Po aktywacji przybliżona ilość kofeiny z każdego naparu zostanie automatycznie zapisana w Apple Health",
     "NAV_ROASTING_SECTION": "Wypał ziaren",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Zielone ziarna",
-        "NAV_ROASTING_MACHINE": "Maszyny do wypalania",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Całkowita masa wypału",
             "TOTAL_ROAST_COUNT": "Liczba wypałów"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Dodaj",
             "EDIT": "Edytuj",
-            "DETAIL": "Szczegóły zielonych ziaren",
-            "ROASTABLE": "Możliwość wypału",
             "NO_ROASTS_YET": "Nie ma jeszcze palarni"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Waga po wypaleniu",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Zielone ziarna zostały dodane",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Zielone ziarna zostały zmienione",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Zielone ziarna zarchiwizowane",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Dodano piec",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Zedytowano piec",
     "DELETE_WATER_QUESTION": "Usunąć wodę? Wszystkie powiązane napary zostaną zaktualizowane i nie zostaną usunięte",

@@ -297,7 +297,6 @@
     "TOAST_WATER_ADDED_SUCCESSFULLY": "Acqua aggiunta correttamente",
     "TOAST_BREW_DELETED_SUCCESSFULLY": "Preparazione eliminata correttamente",
     "TOAST_BEAN_DELETED_SUCCESSFULLY": "Caffè eliminato correttamente",
-    "TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY": "Verde eliminato correttamente",
     "TOAST_MILL_DELETED_SUCCESSFULLY": "Macinacaffè eliminato correttamente",
     "TOAST_WATER_DELETED_SUCCESSFULLY": "Acqua eliminata correttamente",
     "TOAST_PREPARATION_DELETED_SUCCESSFULLY": "Metodo di preparazione eliminato correttamente",
@@ -456,7 +455,6 @@
     "BEAN_ADD_ANOTHER_SORT": "Aggiungi caffè",
     "BEAN_SORT": "Caffè",
     "BEAN_SORT_INFORMATION": "Informazioni varietà",
-    "BEAN_SORT_MORE_INFORMATION": "Informazioni aggiuntive",
     "NAVIGATE_TO_PREPARATION_METHODS": "Vai ai metodi di preparazione",
     "PREPARATION_TOOLS": "Accessori preparazione",
     "PREPARATION_TOOLS_INFORMATION": "Aggiungi i diversi strumenti e accessori utilizzabili con questo metodo (es. filtri, WDT, ecc)",
@@ -470,8 +468,6 @@
     "BEAN_SORT_NAME_OF_BEAN": "Nome caffè",
     "BEAN_SORT_ROASTER": "Torrefazione",
     "BEAN_SORT_ROASTING_DATE": "Data di tostatura",
-    "BEAN_TAB_GENERAL_INFORMATION": "Generali",
-    "BEAN_TAB_SORT_INFORMATION": "Informazioni varietà",
     "PAGE_SETTINGS_MANAGE_ARCHIVE": "Archivio",
     "LAST_USE": "Ultimo uso",
     "SEARCH": "Ricerca",
@@ -503,8 +499,6 @@
     "HEALTH_KIT_QUESTION_MESSAGE": "La quantità stimata di caffeina in ogni preparazione verrà salvata automaticamente in Apple Health",
     "NAV_ROASTING_SECTION": "Tostatura",
     "ROASTING_SECTION": {
-        "NAV_GREEN_BEANS": "Verde",
-        "NAV_ROASTING_MACHINE": "Tostatrici",
         "ROASTING_MACHINE": {
             "TOTAL_ROAST_QUANTITY": "Peso totale tostato",
             "TOTAL_ROAST_COUNT": "Numero di tostature"
@@ -512,8 +506,6 @@
         "GREEN_BEAN": {
             "ADD": "Aggiungi",
             "EDIT": "Modifica",
-            "DETAIL": "Dettaglio verde",
-            "ROASTABLE": "Disponibili",
             "NO_ROASTS_YET": "Nessuna tostatura"
         },
         "BEAN": {
@@ -555,7 +547,6 @@
     "BEAN_DATA_WEIGHT_AFTER_ROASTING": "Peso dopo la tostatura",
     "TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY": "Verde aggiunto correttamente",
     "TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY": "Verde modificato correttamente",
-    "TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY": "Verde archiviato correttamente",
     "TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY": "Tostatrice aggiunta correttamente",
     "TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY": "Tostatrice modificata correttamente",
     "DELETE_WATER_QUESTION": "Eliminare acqua? Tutte le preparazioni verranno aggiornate ma non eliminate",
