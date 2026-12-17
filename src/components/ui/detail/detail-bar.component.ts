@@ -127,18 +127,28 @@ import { TranslatePipe } from '@ngx-translate/core';
   `,
   template: `
     <ion-toolbar class="bq-head">
-      <ion-buttons slot="start">
-        <ion-button
-          class="back"
-          [attr.aria-label]="'BACK' | translate"
-          (click)="back.emit()"
-        >
-          <ion-icon name="beanconqueror-chevron-back" aria-hidden="true" />
-          <span class="word" aria-hidden="true">{{ 'BACK' | translate }}</span>
-        </ion-button>
-      </ion-buttons>
+      @if (!inPane()) {
+        <ion-buttons slot="start">
+          <ion-button
+            class="back"
+            [attr.aria-label]="'BACK' | translate"
+            (click)="back.emit()"
+          >
+            <ion-icon name="beanconqueror-chevron-back" aria-hidden="true" />
+            <span class="word" aria-hidden="true">{{
+              'BACK' | translate
+            }}</span>
+          </ion-button>
+        </ion-buttons>
+      }
       <ion-title>
-        <span class="title" role="heading" aria-level="1">{{ title() }}</span>
+        <span
+          class="title"
+          [class.visually-hidden]="inPane()"
+          role="heading"
+          aria-level="1"
+          >{{ title() }}</span
+        >
       </ion-title>
       <ion-buttons slot="end">
         <ion-button
@@ -172,6 +182,8 @@ export class DetailBarComponent {
   /** The name of the entry, which names "…". */
   public readonly name = input.required<string>();
   public readonly menuOpen = input(false);
+  /** In the right column beside its list: no Back, the title only for screen readers. */
+  public readonly inPane = input(false);
   /** Edit named with its object: "Edit brew". */
   public readonly editLabel = input.required<string>();
   public readonly back = output<void>();

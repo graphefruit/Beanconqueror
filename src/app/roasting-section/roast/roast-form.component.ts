@@ -73,6 +73,10 @@ import { pluralKey } from '../../../stores/core/plural-key';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { roastUse } from '../../../stores/green-beans/green-bean-rules';
 import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
+import {
+  machineName,
+  presetMachine,
+} from '../../../stores/roasting-machines/roasting-machine-rules';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import {
   RoastCommands,
@@ -107,7 +111,7 @@ import {
 } from '../../../stores/roasts/roast-time-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { injectEquipmentForm } from '../../equipment/equipment-form';
-import { RoastingMachineModalSelectComponent } from '../roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
+import { MachinePickSheetComponent } from './machine-pick-sheet.component';
 import { RoastCopySheetComponent } from './roast-copy-sheet.component';
 
 type DraftText = Exclude<keyof RoastDraft, 'roast_range'>;
@@ -231,7 +235,11 @@ export class RoastFormComponent {
 
   /** The draft as the stored data first gives it, once it is read. */
   private readonly start = computed(() => {
-    if (!this.beans.isRead() || !this.greenBeans.isRead()) {
+    if (
+      !this.beans.isRead() ||
+      !this.greenBeans.isRead() ||
+      !this.machines.isRead()
+    ) {
       return null;
     }
     return untracked(() => {
@@ -240,7 +248,11 @@ export class RoastFormComponent {
         ? roastDraftOf(bean, this.language())
         : newRoastDraft(
             new Date(this.clock.now()).toISOString(),
-            this.last()?.bean_roast_information.roaster_machine ?? '',
+            presetMachine(
+              this.beans.entries(),
+              this.machines.entries(),
+              this.greenBean()?.config.uuid ?? '',
+            )?.uuid ?? '',
           );
     });
   });
@@ -270,10 +282,12 @@ export class RoastFormComponent {
 
   protected readonly machineName = computed(() => {
     const uuid = this.draft().roaster_machine;
-    return (
-      this.machines.entries().find((machine) => machine.config.uuid === uuid)
-        ?.name ?? ''
-    );
+    const machine = this.machines
+      .entries()
+      .find((entry) => entry.config.uuid === uuid);
+    return machine
+      ? machineName(machine, this.text('ROASTING_MACHINE_UNNAMED'))
+      : '';
   });
 
   private readonly part = computed(() => {
@@ -532,20 +546,17 @@ export class RoastFormComponent {
     this.fromScale.update((from) => ({ ...from, [field]: grams > 0 }));
   }
 
+  /** The sheet of the machines; a new one added there is chosen as well. */
   protected async chooseMachine(): Promise<void> {
-    const machine = this.draft().roaster_machine;
-    const modal = await this.modalController.create({
-      component: RoastingMachineModalSelectComponent,
-      id: RoastingMachineModalSelectComponent.COMPONENT_ID,
-      componentProps: {
-        multiple: false,
-        selectedValues: machine ? [machine] : [],
-        showFinished: true,
+    const chosen = await openChosen<string>(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      MachinePickSheetComponent,
+      {
+        chosen: this.draft().roaster_machine,
+        greenBeanUuid: this.greenBean()?.config.uuid ?? '',
       },
-    });
-    await modal.present();
-    const { data } = await modal.onWillDismiss<{ selected_values: string[] }>();
-    const chosen = data?.selected_values[0];
+    );
     if (chosen !== undefined) {
       this.set('roaster_machine', chosen);
     }
