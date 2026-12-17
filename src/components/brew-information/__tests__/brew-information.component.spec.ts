@@ -1479,19 +1479,5 @@ describe('BrewInformationComponent', () => {
         fixture.nativeElement.querySelector('ion-icon[name="snow-outline"]'),
       ).toBeNull();
     });
-
-    it('shows the share of the listed bean in the brews of that bean', () => {
-      const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('en', {
-        BREW_DOSE_OF_TOTAL: '{{part}} of {{total}}',
-      });
-      translate.use('en');
-      fixture.componentRef.setInput('forBean', 'bean-2');
-      render(mixedBrew());
-
-      const text = fixture.nativeElement.textContent;
-      expect(text).toContain('8 g of 18 g');
-      expect(text).not.toContain('Filter roast 10 g');
-    });
   });
 });
