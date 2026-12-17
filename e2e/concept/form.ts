@@ -1,10 +1,11 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import type { Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect } from '../fixtures';
 import { waitForAnimations } from '../support/layout';
-import { compare } from './compare';
+import { compare, type ScreenMeasure } from './compare';
 import { conceptFile, measure, openFrame, type Targets } from './measure';
 
 /**
@@ -27,14 +28,34 @@ export interface FormCheck {
   onFrame?: (frame: Locator) => Promise<void>;
   /** A sheet or a message over the page: pictures of the whole screen of both sides. */
   overlay?: boolean;
-  /**
-   * The most differences in height, padding, type, colour and presence the state may have
-   * (positions and widths follow from them); more fails the check.
-   */
-  budget?: number;
 }
 
-/** The properties a difference in counts against the budget. */
+/**
+ * The differences a state may show, each named with its reason, per screen of the projects
+ * (`allowed.json`): `state → "element.property" → { reason, projects? }`, all projects where
+ * none are named. Any other difference fails the check.
+ */
+type Allowed = Record<
+  string,
+  Record<string, { reason: string; projects?: string[] }>
+>;
+const ALLOWED = JSON.parse(
+  readFileSync(resolve(__dirname, 'allowed.json'), 'utf8'),
+) as Allowed;
+
+/** Elements whose start edge counts: values, the share column and the stars. */
+const STARTS = new Set([
+  'numberValue',
+  'textValue',
+  'readonlyValue',
+  'originShare',
+  'stars',
+]);
+
+/** Titles spaced by padding on one side and by margin on the other: their text is measured. */
+const TEXT_BOXES = ['groupTitle'];
+
+/** The properties a difference in counts. */
 const COUNTED = new Set([
   'present',
   'height',
@@ -83,6 +104,7 @@ export async function checkForm(
     check.app,
     check.appTargets,
     conceptFile(`${file}-app`),
+    TEXT_BOXES,
   );
   expect(app['title'], 'the app is measured').not.toBeNull();
   if (!check.overlay) {
@@ -109,6 +131,7 @@ export async function checkForm(
     frame,
     check.frameTargets,
     conceptFile(`${file}-frame`),
+    TEXT_BOXES,
   );
   // The whole frame, also what its page scrolls to.
   await frame.evaluate((main) => {
@@ -118,23 +141,43 @@ export async function checkForm(
       list.style.overflow = 'visible';
     }
   });
+  // A viewport as tall as the frame, so the picture starts at its top.
+  const height = (await frame.boundingBox())?.height ?? 0;
+  await framePage.setViewportSize({
+    width: framePage.viewportSize()!.width,
+    height: Math.ceil(height) + 200,
+  });
+  await frame.scrollIntoViewIfNeeded();
   await frame.screenshot({ path: conceptFile(`${file}-frame-full.png`) });
   await framePage.close();
   expect(drawn['title'], 'the frame is measured').not.toBeNull();
 
-  const deviations = compare(app, drawn);
+  const deviations = compare(fromCardEdge(app), fromCardEdge(drawn));
   const body = `${JSON.stringify(deviations, null, 2)}\n`;
   writeFileSync(conceptFile(`${file}-deviations.json`), body);
   await testInfo.attach(`deviations-${check.name}`, {
     body,
     contentType: 'application/json',
   });
-  const counted = deviations.filter((one) => COUNTED.has(one.property));
-  if (check.budget !== undefined) {
-    expect(
-      counted.length,
-      `differences of ${check.name}: ${JSON.stringify(counted)}`,
-    ).toBeLessThanOrEqual(check.budget);
+  const counted = deviations.filter(
+    (one) =>
+      COUNTED.has(one.property) ||
+      (one.property === 'x' && STARTS.has(one.element)),
+  );
+  const project = testInfo.project.name;
+  const allowed = ALLOWED[check.name] ?? {};
+  writeFileSync(
+    conceptFile(`${file}-pairs.json`),
+    `${JSON.stringify(counted.map((one) => `${one.element}.${one.property}`))}\n`,
+  );
+  const unexpected = counted.filter((one) => {
+    const entry = allowed[`${one.element}.${one.property}`];
+    return !entry || (entry.projects && !entry.projects.includes(project));
+  });
+  // CONCEPT_RECORD only writes the pairs, to name them in allowed.json. Over a sheet or a
+  // message the pictures are compared, not the page below.
+  if (!process.env['CONCEPT_RECORD'] && !check.overlay) {
+    expect(unexpected, `differences of ${check.name} not allowed`).toEqual([]);
   }
 }
 
@@ -159,6 +202,20 @@ async function wholePage(
   await app.screenshot({ path, animations: 'disabled' });
   await page.setViewportSize(viewport);
   await waitForAnimations(page);
+}
+
+/**
+ * Start edges from the edge of the first card: the app shows a form on a tablet in a column
+ * of its dialog, the frame beside its list, so the page edges differ while the cards match.
+ */
+function fromCardEdge(measured: ScreenMeasure): ScreenMeasure {
+  const edge = measured['card']?.x ?? 0;
+  return Object.fromEntries(
+    Object.entries(measured).map(([name, one]) => [
+      name,
+      one && { ...one, x: Math.round((one.x - edge) * 10) / 10 },
+    ]),
+  );
 }
 
 /** Clicks in the frame by the page: at 200 % its switches may lie over the parts. */

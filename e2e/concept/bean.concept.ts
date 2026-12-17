@@ -26,27 +26,6 @@ import type { Targets } from './measure';
 
 test.use({ appLanguage: 'de' });
 
-/**
- * The most differences in height, padding, type, colour and presence each state showed in the
- * last measured run over all projects (the decided deviations among them, e.g. "Speichern"
- * as a pill below); more fails the check, so a regression shows.
- */
-const BUDGET: Readonly<Record<string, number>> = {
-  'bean/blend': 50,
-  'bean/blend-alt': 45,
-  'bean/blend-so': 50,
-  'bean/grad': 43,
-  'bean/ki': 47,
-  'bean/neu': 41,
-  'bean/offen': 44,
-  'bean/rg': 41,
-  'bean/selbst': 48,
-  'bean/unk': 44,
-  'green-bean/edit': 29,
-  'green-bean/neu': 26,
-  'green-bean/nogw': 29,
-};
-
 const APP: Targets = {
   ...FORM_APP,
   quick: 'ion-content > .quick button',
@@ -131,7 +110,6 @@ async function check(
     screen,
     state,
     app: beanPage(page),
-    budget: BUDGET[name],
     appTargets: APP,
     frameTargets: IN_FRAME,
     ...extra,
@@ -230,19 +208,73 @@ for (const [state, name] of [
   });
 }
 
-test('blend: an origin opened, then Single Origin with its question', async ({
+test('blend: a new one with an origin opened, then Single Origin with its question', async ({
   page,
 }, testInfo) => {
+  // The frame draws a new bean: the blend is typed into an added one as well.
   await startWithFrameData(page, 'de');
   await openBeansDe(page);
-  await editBeanDe(page, FRAME.blend);
-  await formOpened(page, /^Bohne bearbeiten$/);
+  await page
+    .getByRole('button', { name: 'Bohne hinzufügen' })
+    .filter({ visible: true })
+    .click();
+  await formOpened(page, /^Bohne hinzufügen$/);
   await schemeApplied(page, testInfo);
-  // The frame draws the second origin open.
-  await beanPage(page).locator('app-bean-origins .origin-head').nth(1).click();
-  await expect(
-    page.getByRole('button', { name: /^Herkunft entfernen/ }).first(),
-  ).toBeVisible();
+  const form = beanPage(page);
+  const box = (name: RegExp) =>
+    form.getByRole('textbox', { name, disabled: false }).last();
+  const combo = (name: RegExp) =>
+    form.getByRole('combobox', { name, disabled: false }).last();
+  const origin = async (values: string[]) => {
+    await openLast();
+    for (const [name, value] of [
+      [/Herkunftsland$/, values[0]],
+      [/Region$/, values[1]],
+      [/Varietät$/, values[2]],
+      [/Aufbereitung$/, values[3]],
+    ] as const) {
+      await combo(name).fill(value);
+      await page.keyboard.press('Escape');
+    }
+  };
+  // The last origin open, to type into it.
+  const openLast = async () => {
+    const head = form.locator('app-bean-origins .origin-head').last();
+    if ((await head.getAttribute('aria-expanded')) !== 'true') {
+      await head.click();
+    }
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+  };
+  await box(/^Name/).fill('Hausmischung Nord');
+  await combo(/^Röster$/).fill('Hanseatic');
+  await page.keyboard.press('Escape');
+  await box(/^Gewicht/).fill('1000');
+  await box(/^Kosten/).fill('24,90');
+  await form.getByRole('radio', { name: 'Espresso', exact: true }).click();
+  await form
+    .getByRole('radio', { name: /^4 von 5/ })
+    .first()
+    .click();
+  await form.getByRole('radio', { name: 'Blend', exact: true }).click();
+  const add = form.getByRole('button', { name: 'Weitere Herkunft hinzufügen' });
+  // A blend lists its first origin as a row of its own.
+  await expect(form.locator('app-bean-origins .origin-head')).toHaveCount(1);
+  await openLast();
+  await box(/Prozentualer Anteil/).fill('60');
+  await origin(['Brasilien', 'Cerrado Mineiro', 'Bourbon', 'natural']);
+  await add.click();
+  // Typed only once the new origin shows: else the first one takes it.
+  await expect(form.locator('app-bean-origins .origin-head')).toHaveCount(2);
+  await openLast();
+  await box(/Prozentualer Anteil/).fill('30');
+  await origin(['Indien', 'Chikmagalur', 'Robusta', 'gewaschen']);
+  // The frame draws the first origin closed and the second open.
+  const first = form.locator('app-bean-origins .origin-head').first();
+  if ((await first.getAttribute('aria-expanded')) === 'true') {
+    await first.click();
+  }
+  await expect(first).toHaveAttribute('aria-expanded', 'false');
+  await toTop(page);
   await check(page, testInfo, 'bean/blend', 'bean-blend', 'blend');
 
   // Single Origin asks before an origin goes.

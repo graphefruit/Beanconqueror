@@ -32,22 +32,12 @@ const SETUP = 'ion-content > section:nth-of-type(1)';
 const MEASURE = 'ion-content > section:nth-of-type(2)';
 const RESULT = 'ion-content > section:nth-of-type(3)';
 
-/**
- * The most differences in height, padding, type, colour and presence each state showed in the
- * last measured run over all projects (the decided deviations among them, e.g. "Speichern"
- * as a pill below); more fails the check, so a regression shows.
- */
-const BUDGET: Readonly<Record<string, number>> = {
-  'roast/edit': 34,
-  'roast/edit-lager': 38,
-  'roast/frozen': 34,
-  'roast/hinweise': 50,
-  'roast/neu': 43,
-  'roast/reihenfolge': 50,
-};
-
 const APP: Targets = {
   ...FORM_APP,
+  // The loss, as the frame's first value to read; the development cell comes before it.
+  readonlyValue: `${RESULT} app-cell.readonly .value`,
+  // The green bean weight on both sides: the frame's first value field.
+  numberValue: `${SETUP} app-cell.beside input.value`,
   head: '.head-line',
   groupTitle: 'h2.bq-form-group-title',
   machine: '#roast-form-machine',
@@ -66,12 +56,14 @@ const APP: Targets = {
   weightOutNote: `${RESULT} app-cell:not(.readonly) .note`,
   loss: `${RESULT} app-cell.readonly`,
   roastType: '#roast-form-type',
-  notes: `${RESULT} app-cell.wide:last-child`,
+  notes: `${RESULT} app-cell:has(textarea)`,
   copy: '#roast-form-copy',
 };
 
 const IN_FRAME: Targets = {
   ...FORM_FRAME,
+  textValue: '.cell textarea.tin, .notes textarea',
+  numberValue: 'label.row input[data-r="green"]',
   head: 'p.pre',
   groupTitle: 'h2.ghead',
   machine: 'button.pick:has(.s)',
@@ -88,7 +80,7 @@ const IN_FRAME: Targets = {
   lastRoast: '.addrow[data-a="lastroast"]',
   roastMore: 'button.more[data-a="rmore"]',
   weightOut: '.cell:has([data-r="out"])',
-  weightOutNote: '#r-roast .note2.w:not([hidden])',
+  weightOutNote: '.cell:has([data-r="out"]) .src',
   loss: 'section[aria-label="Ergebnis"] .cell.ro',
   roastType: 'button.row[data-v="rtype"]',
   notes: '.notes',
@@ -111,7 +103,6 @@ async function check(
     name,
     screen,
     app: mask(page),
-    budget: BUDGET[name],
     appTargets: APP,
     frameTargets: IN_FRAME,
     ...extra,
@@ -147,7 +138,8 @@ test('recording a roast: empty, its hints, its sheets and the message after savi
   await typed(page, /^Rohbohnengewicht/).fill('3000');
   await typed(page, /^Gewicht nach dem Rösten/).fill('3100');
   await typed(page, /^Röstlänge/).pressSequentially('1075');
-  await typed(page, /^First-Crack-Minute/).focus();
+  // Leaving the field sets its colon and checks it; the focus then goes nowhere.
+  await typed(page, /^Röstlänge/).blur();
   await check(page, testInfo, 'roast/hinweise', 'roast-record', {
     onFrame: async (frame) => {
       await fill(frame, '[data-r="green"]', '3000');
@@ -158,7 +150,7 @@ test('recording a roast: empty, its hints, its sheets and the message after savi
   await typed(page, /^Röstlänge/).fill('');
   await typed(page, /^Röstlänge/).pressSequentially('700');
   await typed(page, /^First-Crack-Minute/).pressSequentially('800');
-  await typed(page, /^Second-Crack-Minute/).focus();
+  await typed(page, /^First-Crack-Minute/).blur();
   await check(page, testInfo, 'roast/reihenfolge', 'roast-record', {
     onFrame: async (frame) => {
       await fill(frame, '[data-r="green"]', '3000');
@@ -217,7 +209,7 @@ test('editing a roast, also with more green bean than in stock', async ({
   await check(page, testInfo, 'roast/edit', 'roast-edit');
 
   await typed(page, /^Rohbohnengewicht/).fill('3000');
-  await typed(page, /^Röstlänge/).focus();
+  await typed(page, /^Rohbohnengewicht/).blur();
   await check(page, testInfo, 'roast/edit-lager', 'roast-edit', {
     onFrame: (frame) => frame.locator('[data-r="green"]').first().fill('3000'),
   });

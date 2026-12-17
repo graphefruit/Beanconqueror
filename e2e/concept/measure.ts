@@ -35,6 +35,7 @@ export async function measure(
   scope: Page | Locator,
   targets: Targets,
   file: string,
+  textBoxes: readonly string[] = [],
 ): Promise<ScreenMeasure> {
   const isPage = 'goto' in scope;
   const origin = isPage ? { x: 0, y: 0 } : await scope.boundingBox();
@@ -47,7 +48,10 @@ export async function measure(
     result[name] =
       (await element.count()) === 0
         ? null
-        : await element.evaluate(readElement, origin);
+        : await element.evaluate(readElement, {
+            origin,
+            text: textBoxes.includes(name),
+          });
   }
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(`${file}.json`, `${JSON.stringify(result, null, 2)}\n`);
@@ -55,13 +59,21 @@ export async function measure(
   return result;
 }
 
-/** Runs in the browser: one element's box, spacing, type and colours. */
+/**
+ * Runs in the browser: one element's box, spacing, type and colours. With `text` the box of its
+ * text instead, without padding: where one side spaces a title by padding and the other by
+ * margin, the text is what the eye sees.
+ */
 function readElement(
   element: Element,
-  origin: { x: number; y: number },
+  { origin, text }: { origin: { x: number; y: number }; text: boolean },
 ): ElementMeasure {
   const round = (value: number) => Math.round(value * 10) / 10;
-  const box = element.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const box = text
+    ? range.getBoundingClientRect()
+    : element.getBoundingClientRect();
   const style = getComputedStyle(element);
   let next = element.nextElementSibling;
   while (next && next.getBoundingClientRect().height === 0) {
@@ -94,10 +106,10 @@ function readElement(
     y: round(box.top - origin.y),
     width: round(box.width),
     height: round(box.height),
-    paddingTop: parseFloat(style.paddingTop),
-    paddingRight: parseFloat(style.paddingRight),
-    paddingBottom: parseFloat(style.paddingBottom),
-    paddingLeft: parseFloat(style.paddingLeft),
+    paddingTop: text ? 0 : parseFloat(style.paddingTop),
+    paddingRight: text ? 0 : parseFloat(style.paddingRight),
+    paddingBottom: text ? 0 : parseFloat(style.paddingBottom),
+    paddingLeft: text ? 0 : parseFloat(style.paddingLeft),
     gapAfter: next
       ? round(next.getBoundingClientRect().top - box.bottom)
       : null,
