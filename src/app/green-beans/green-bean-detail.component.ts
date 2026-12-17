@@ -221,7 +221,7 @@ export class GreenBeanDetailComponent {
     const count = this.stats().withoutGreen;
     return count > 0
       ? this.t(
-          pluralKey('GREEN_BEAN_ROASTS_WITHOUT_GREEN', count, this.language()),
+          pluralKey('ROAST_WITHOUT_GREEN_WEIGHT', count, this.language()),
           { count },
         )
       : '';

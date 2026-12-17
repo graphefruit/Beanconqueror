@@ -475,7 +475,7 @@ export function roastMask(page: Page): Locator {
 }
 
 /**
- * The pieces of the head of the roast mask ("Brazil Cerrado", "green coffee", "3,500 g left"),
+ * The pieces of the head of the roast mask ("Brazil Cerrado", "green bean", "3,500 g left"),
  * each as it is read: the dots between them are hidden from screen readers.
  */
 export function roastHeadPieces(page: Page): Locator {

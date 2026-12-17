@@ -78,10 +78,10 @@ describe('RoastingMachineCardComponent', () => {
     );
     expect(
       element().querySelector('.bq-facts dd [aria-hidden]')?.textContent,
-    ).toBe('1,180\u00a0g green coffee');
+    ).toBe('1,180\u00a0g green beans');
     expect(
       element().querySelector('.bq-facts dd .visually-hidden')?.textContent,
-    ).toBe('1,180 grams of green coffee');
+    ).toBe('1,180 grams of green beans');
     expect(buttons()).toEqual(['Edit', 'Details']);
   });
 

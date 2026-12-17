@@ -82,7 +82,7 @@ describe('MachinePickSheetComponent', () => {
     setup();
     await show('nano');
 
-    expect(heads()).toEqual(['Last with this green coffee', 'All']);
+    expect(heads()).toEqual(['Last with this green bean', 'All']);
     expect(names()).toEqual([
       'Kaffelogic Nano 7',
       'Aillio Bullet R2',

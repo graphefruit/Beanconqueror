@@ -41,10 +41,10 @@ test('a green bean is added with the values of its page', async ({ page }) => {
 
   await openAddGreenBean(page);
   await expect(
-    page.getByRole('dialog', { name: 'Add green coffee' }),
+    page.getByRole('dialog', { name: 'Add green bean' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Add green coffee' }),
+    page.getByRole('heading', { level: 1, name: 'Add green bean' }),
   ).toBeVisible();
   await textField(page, 'Name').fill('Colombia Huila');
   await textField(page, /^Weight/).fill('3000');
@@ -102,7 +102,7 @@ test('a green bean without a name is not added', async ({ page }) => {
 
   await expect(textField(page, 'Name')).toHaveAttribute('aria-invalid', 'true');
   await expect(
-    page.getByRole('dialog', { name: 'Add green coffee' }),
+    page.getByRole('dialog', { name: 'Add green bean' }),
   ).toBeVisible();
 
   await closeBeanPage(page);
@@ -121,7 +121,7 @@ test('saving an edited green bean stores the changed values', async ({
 
   await greenBeanAction(page, GREEN_BEANS.brazil, 'Edit');
   await expect(
-    page.getByRole('dialog', { name: 'Edit green coffee' }),
+    page.getByRole('dialog', { name: 'Edit green bean' }),
   ).toBeVisible();
   for (const [field, value] of [
     ['Name', GREEN_BEANS.brazil],
@@ -186,7 +186,7 @@ test('a green bean without a name is not saved', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(
-    page.getByRole('dialog', { name: 'Edit green coffee' }),
+    page.getByRole('dialog', { name: 'Edit green bean' }),
   ).toBeVisible();
   await closeBeanPage(page);
   await page

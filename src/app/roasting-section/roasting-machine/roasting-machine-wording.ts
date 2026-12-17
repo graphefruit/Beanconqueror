@@ -79,7 +79,7 @@ export class RoastingMachineWording {
   }
 
   /**
-   * "5,280 g green coffee": the summed green bean weight; "–" before the
+   * "5,280 g green beans": the summed green bean weight; "–" before the
    * first roast.
    */
   public amount(stats: RoastStats): Worded {

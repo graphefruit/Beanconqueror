@@ -55,7 +55,7 @@ test('the profile leads to the machines, used last first, and Details to the roa
   await openMachineCard(page, MACHINES.aillio);
   // The green bean weight of both roasts counts: 300 g and 1,200 g.
   expect(await machineFacts(machineCard(page, MACHINES.aillio))).toEqual([
-    'Roast quantity: 1,500 g green coffee',
+    'Roast quantity: 1,500 g green beans',
   ]);
   await machineCard(page, MACHINES.aillio)
     .getByRole('button', { name: 'Details', exact: true })

@@ -44,7 +44,7 @@ test('the profile leads to the green coffee and back, the list title first', asy
   // The current ones are counted; the archived one is not.
   await expect(
     page.getByRole('button', { name: /^Green beans/ }),
-  ).toHaveAccessibleName(/3 green coffees/);
+  ).toHaveAccessibleName(/3 green beans/);
   await expect(
     page.getByRole('button', { name: /^Roasting Machines/ }),
   ).toHaveAccessibleName(/3 roasting machines/);
@@ -97,7 +97,7 @@ test('a card shows the stock and the roasts; opened, it roasts and shows the det
   await card.getByRole('button', { name: 'Roast', exact: true }).click();
   await expect(roastHeadPieces(page)).toHaveText([
     GREEN_BEANS.brazil,
-    'green coffee',
+    'green bean',
     /^[\d,.]+\s?g\sleft$/,
   ]);
   const mask = roastMask(page);
@@ -209,14 +209,12 @@ test('the search finds by origin and in the archive, which the card names', asyn
   await searchbox(page).fill('kenya');
   await searchbox(page).blur();
   expect(await greenBeanNames(page)).toEqual([GREEN_BEANS.kenya]);
-  await expect(page.getByText('1 of 3 green coffees')).toBeVisible();
+  await expect(page.getByText('1 of 3 green beans')).toBeVisible();
 
   await searchbox(page).fill('sumatra');
   await searchbox(page).blur();
   expect(await greenBeanNames(page)).toEqual([GREEN_BEANS.sumatra]);
-  await expect(
-    page.getByText('1 of 4 green coffees · 1 archived'),
-  ).toBeVisible();
+  await expect(page.getByText('1 of 4 green beans · 1 archived')).toBeVisible();
   await expect(
     page.getByRole('button', {
       name: new RegExp(`^${GREEN_BEANS.sumatra} ?, Archived`),
@@ -225,7 +223,7 @@ test('the search finds by origin and in the archive, which the card names', asyn
 
   await searchbox(page).fill('java');
   await searchbox(page).blur();
-  await expect(page.getByText('No green coffee for “java”.')).toBeVisible();
+  await expect(page.getByText('No green beans for “java”.')).toBeVisible();
 });
 
 test('the sheet sorts by name and shows the archive as a filter, the sort stored', async ({
@@ -239,7 +237,7 @@ test('the sheet sorts by name and shows the archive as a filter, the sort stored
     .click();
   await page.getByRole('radio', { name: 'Name', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Archive/ }).click();
-  await page.getByRole('button', { name: 'Show 4 green coffees' }).click();
+  await page.getByRole('button', { name: 'Show 4 green beans' }).click();
   await dialogsClosed(page);
 
   expect(await greenBeanNames(page)).toEqual([
@@ -248,9 +246,7 @@ test('the sheet sorts by name and shows the archive as a filter, the sort stored
     GREEN_BEANS.kenya,
     GREEN_BEANS.sumatra,
   ]);
-  await expect(
-    page.getByText('4 of 4 green coffees · 1 archived'),
-  ).toBeVisible();
+  await expect(page.getByText('4 of 4 green beans · 1 archived')).toBeVisible();
   const settings = await readStoredValue<
     { green_bean_sort: { OPEN: unknown } }[]
   >(page, 'SETTINGS');
@@ -356,7 +352,7 @@ test('"Buy again" adds a copy of the green bean', async ({ page }) => {
 
   await greenBeanAction(page, GREEN_BEANS.kenya, 'Buy again');
   await expect(
-    page.getByRole('dialog', { name: 'Add green coffee' }),
+    page.getByRole('dialog', { name: 'Add green bean' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(toast(page, 'Green bean added')).toBeVisible();

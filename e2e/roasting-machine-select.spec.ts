@@ -77,7 +77,7 @@ test('the sheet puts the machine of this green bean on top and finds archived on
   const sheet = machinePickSheet(page);
 
   await expect(
-    sheet.getByRole('group', { name: 'Last with this green coffee' }),
+    sheet.getByRole('group', { name: 'Last with this green bean' }),
   ).toBeVisible();
   const radios = sheet.getByRole('radio');
   await expect(radios).toHaveCount(4);

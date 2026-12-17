@@ -67,7 +67,7 @@ describe('RoastingMachineDetailComponent', () => {
     expect(element().querySelector('button.photo')).not.toBeNull();
     expect(values()).toEqual([
       ['Roasts', '6'],
-      ['Roast quantity', '1,180 g green coffee'],
+      ['Roast quantity', '1,180 g green beans'],
       ['Last roasted', 'Dec 12'],
     ]);
     // One roast without green bean weight counts, adds nothing, and is named.

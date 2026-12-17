@@ -410,13 +410,13 @@ describe('BeanFormComponent', () => {
       expect(
         await title({ bean: ingestBean(JSON.stringify(fullBean())) }),
       ).toBe('Edit bean');
-      expect(await title({ kind: 'green' })).toBe('Add green coffee');
+      expect(await title({ kind: 'green' })).toBe('Add green bean');
       expect(
         await title({
           kind: 'green',
           greenBean: ingestGreenBean(JSON.stringify(fullGreenBean())),
         }),
-      ).toBe('Edit green coffee');
+      ).toBe('Edit green bean');
     });
 
     it('saves no bean without a name and says why at the field', async () => {
