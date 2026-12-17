@@ -19,6 +19,7 @@ import { CellComponent } from '../../../components/ui/cell/cell.component';
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
+import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
@@ -37,6 +38,7 @@ import {
   addedOrigin,
   mixChange,
   offerBlendText,
+  originPieces,
   originRemoveQuestion,
   originSharesText,
   originSummary,
@@ -79,6 +81,8 @@ interface OriginView {
   /** "Origin 2", or the share of a closed origin of a blend. */
   readonly head: string;
   readonly summary: string;
+  /** The same as pieces of a line that wraps without a dot at its ends. */
+  readonly pieces: readonly string[];
   readonly open: boolean;
   readonly share: OriginCell | undefined;
   readonly grid: readonly OriginCell[];
@@ -103,6 +107,7 @@ let nextId = 0;
     CellGridComponent,
     FieldRowComponent,
     MoreRowComponent,
+    PiecesComponent,
     SegmentComponent,
   ],
   styleUrl: './bean-origins.component.scss',
@@ -229,6 +234,7 @@ export class BeanOriginsComponent {
             ? `${share.value} %`
             : '– %',
       summary: originSummary(origin ?? {}),
+      pieces: originPieces(origin ?? {}),
       open,
       share,
       grid: grid.map((key) => this.cell(origin, index, key)),

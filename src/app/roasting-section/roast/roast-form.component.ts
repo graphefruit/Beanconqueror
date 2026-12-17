@@ -42,6 +42,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
+import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
@@ -68,7 +69,6 @@ import {
   positiveDecimal,
   typedNumberText,
 } from '../../../stores/core/number-text';
-import { joinPieces } from '../../../stores/core/pieces';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { roastUse } from '../../../stores/green-beans/green-bean-rules';
@@ -140,6 +140,12 @@ const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
  * from the same roast. Nothing is written before "Save", which writes once;
  * closing with changes asks first.
  */
+/** The line above the mask: the pieces of the bean, and the green bean left on a line below. */
+interface RoastHead {
+  readonly pieces: readonly string[];
+  readonly rest: string;
+}
+
 @Component({
   selector: 'app-roast-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -150,6 +156,7 @@ const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
     CellGridComponent,
     FieldRowComponent,
     MoreRowComponent,
+    PiecesComponent,
     RoastSwatchesComponent,
     SegmentComponent,
     SaveLineComponent,
@@ -681,41 +688,40 @@ export class RoastFormComponent {
     });
   }
 
-  private recordHead(): string[] {
+  private recordHead(): RoastHead {
     const greenBean = this.greenBean();
     const free = this.free();
-    if (!greenBean) {
-      return [];
-    }
-    return [
-      joinPieces([
-        greenBean.name,
-        this.text('ROAST_HEAD_GREEN'),
-        ...(free === null
-          ? []
-          : [this.text('ROAST_HEAD_FREE', { grams: this.grams(free) })]),
-      ]),
-    ];
+    return {
+      pieces: greenBean
+        ? [
+            greenBean.name,
+            this.text('ROAST_HEAD_GREEN'),
+            ...(free === null
+              ? []
+              : [this.text('ROAST_HEAD_FREE', { grams: this.grams(free) })]),
+          ]
+        : [],
+      rest: '',
+    };
   }
 
   /** The roasted bean on the first line, the green bean left on the second. */
-  private editHead(): string[] {
+  private editHead(): RoastHead {
     const bean = this.bean();
     const part = this.part();
     const rest = this.rest();
     const day = roastDayText(bean?.roastingDate ?? '', this.language());
-    return [
-      joinPieces(
-        [
-          bean?.name ?? '',
-          part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
-          day ? this.text('ROAST_HEAD_ROASTED', { date: day }) : '',
-        ].filter((text) => text),
-      ),
-      rest === null
-        ? ''
-        : this.text('ROAST_HEAD_LEFT', { grams: this.grams(rest) }),
-    ].filter((text) => text);
+    return {
+      pieces: [
+        bean?.name ?? '',
+        part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
+        day ? this.text('ROAST_HEAD_ROASTED', { date: day }) : '',
+      ].filter((text) => text),
+      rest:
+        rest === null
+          ? ''
+          : this.text('ROAST_HEAD_LEFT', { grams: this.grams(rest) }),
+    };
   }
 
   /** What was saved, and the green bean left. */

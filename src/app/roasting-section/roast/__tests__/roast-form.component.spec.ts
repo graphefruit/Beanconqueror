@@ -294,6 +294,13 @@ describe('RoastFormComponent', () => {
     await render();
   }
 
+  /** The pieces of the first line of the head. */
+  function headPieces(): (string | null)[] {
+    return [...element().querySelectorAll('.head-text .piece')].map(
+      (piece) => piece.textContent,
+    );
+  }
+
   function noteOf(label: string): string {
     const input = field(label);
     const id = input.getAttribute('aria-describedby');
@@ -338,9 +345,11 @@ describe('RoastFormComponent', () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
 
       expect(text()).toContain('ROAST_FORM_RECORD');
-      expect(text()).toContain(
-        'Kenya Kiambu ·\u00a0ROAST_HEAD_GREEN ·\u00a0ROAST_HEAD_FREE',
-      );
+      expect(headPieces()).toEqual([
+        'Kenya Kiambu',
+        'ROAST_HEAD_GREEN',
+        'ROAST_HEAD_FREE',
+      ]);
       expect(
         element().querySelector('#roast-form-machine')?.textContent,
       ).toContain('Kaffelogic Nano 7');
@@ -606,19 +615,31 @@ describe('RoastFormComponent', () => {
     });
   });
 
+  it('breaks words only between them, without hyphens', async () => {
+    // The rule of the app's pages (theme/_bq-blocks.scss), which unit tests do not load.
+    const pages = document.createElement('style');
+    pages.textContent = ':root :where(.bq-page):is(html *) { hyphens: auto; }';
+    document.head.append(pages);
+    await open({ greenBeanUuid: 'kenya' }, []);
+
+    expect(
+      getComputedStyle(
+        element().querySelector<HTMLElement>('.bq-form-group-title'),
+      ).hyphens,
+    ).toBe('manual');
+    pages.remove();
+  });
+
   describe('editing', () => {
     it('shows only the roast data, all ten fields of it, and names the green bean left', async () => {
       await open({ beanUuid: 'roasted' }, [fullBean('roasted')]);
 
       expect(text()).toContain('ROAST_FORM_EDIT');
       // The green bean left on a line of its own.
-      const lines = [...element().querySelectorAll('.head-text > span')].map(
-        (line) => line.textContent,
-      );
-      expect(lines).toEqual([
-        'Kenya Kiambu ·\u00a0ROAST_HEAD_ROASTED',
+      expect(headPieces()).toEqual(['Kenya Kiambu', 'ROAST_HEAD_ROASTED']);
+      expect(element().querySelector('.head-text > span')?.textContent).toBe(
         'ROAST_HEAD_LEFT',
-      ]);
+      );
       expect(
         element().querySelector('#roast-form-machine')?.textContent,
       ).toContain('Kaffelogic Nano 7');

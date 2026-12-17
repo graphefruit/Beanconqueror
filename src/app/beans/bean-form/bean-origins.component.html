@@ -29,9 +29,11 @@
       >
         <span class="share">{{ origin.head }}</span>
         @if (!origin.open) {
-          <span class="summary">{{
-            origin.summary || ('A11Y.CELL_EMPTY' | translate)
-          }}</span>
+          @if (origin.pieces.length > 0) {
+            <app-pieces class="summary" [pieces]="origin.pieces" />
+          } @else {
+            <span class="summary">{{ 'A11Y.CELL_EMPTY' | translate }}</span>
+          }
         }
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           @if (origin.open) {

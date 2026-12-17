@@ -12,12 +12,13 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  @if (head().length > 0) {
+  @if (head().pieces.length > 0) {
     <p class="head-line">
       <ion-icon name="flame-outline" aria-hidden="true" />
       <span class="head-text">
-        @for (line of head(); track $index) {
-          <span>{{ line }}</span>
+        <app-pieces [pieces]="head().pieces" />
+        @if (head().rest) {
+          <span>{{ head().rest }}</span>
         }
       </span>
     </p>

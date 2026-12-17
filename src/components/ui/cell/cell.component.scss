@@ -270,18 +270,3 @@ button {
     flex-basis: 100%;
   }
 }
-
-// At large text a row stands its value below its label, at the text edge.
-:host-context(.bq-large):host(.beside) {
-  .label {
-    flex-basis: 100%;
-  }
-
-  .line {
-    margin-inline-start: 0;
-  }
-
-  .value {
-    text-align: start;
-  }
-}

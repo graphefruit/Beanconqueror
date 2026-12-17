@@ -790,6 +790,19 @@ describe('BeanFormComponent', () => {
     });
   });
 
+  it('breaks words only between them, without hyphens, also in its titles', async () => {
+    // The rule of the app's pages (theme/_bq-blocks.scss), which unit tests do not load.
+    const pages = document.createElement('style');
+    pages.textContent = ':root :where(.bq-page):is(html *) { hyphens: auto; }';
+    document.head.append(pages);
+    const { element } = await harness.open({});
+    const title = element.querySelector<HTMLElement>('.bq-form-group-title');
+
+    expect(getComputedStyle(element).hyphens).toBe('manual');
+    expect(getComputedStyle(title).hyphens).toBe('manual');
+    pages.remove();
+  });
+
   it('names the stored roast degree in the head of the swatches, also a half one', async () => {
     const { element } = await harness.open({
       bean: ingestBean(JSON.stringify({ ...fullBean(), roast_range: 2.5 })),

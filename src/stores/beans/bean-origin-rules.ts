@@ -1,7 +1,6 @@
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { numberText, positiveDecimal } from '../core/number-text';
-import { joinPieces } from '../core/pieces';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { Translate } from '../core/translate';
@@ -66,14 +65,22 @@ export function originRemoveQuestion(
   };
 }
 
+/** The values that name an origin, in the order of its fields. */
+export function originPieces(origin: Origin): string[] {
+  return [
+    origin.country,
+    origin.region,
+    origin.variety,
+    origin.processing,
+  ].filter(
+    (value): value is string =>
+      typeof value === 'string' && value.trim() !== '',
+  );
+}
+
 /** Country, region, variety and processing of an origin, as far as given. */
 export function originSummary(origin: Origin): string {
-  return joinPieces(
-    [origin.country, origin.region, origin.variety, origin.processing].filter(
-      (value): value is string =>
-        typeof value === 'string' && value.trim() !== '',
-    ),
-  );
+  return originPieces(origin).join(' · ');
 }
 
 function share(origin: Origin): number {

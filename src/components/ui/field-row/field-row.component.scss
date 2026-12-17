@@ -26,9 +26,12 @@
   display: contents;
 }
 
-// At large text the value stands below its label, at its edge.
+// At large text the value stands below its label, at its edge; the label
+// takes the size of the cells' labels, so long words keep their line.
 .stacked .amount-label {
   flex-basis: 100%;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-subhead);
 }
 
 // A word about the value, e.g. "not given", quiet after the label.

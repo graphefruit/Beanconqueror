@@ -1,8 +1,9 @@
 @use '../../../theme/hairline';
 
 // Words break between each other only, as the frames draw them; a word wider
-// than its line may still break, without a hyphen.
-:host {
+// than its line may still break, without a hyphen. With the class of the
+// page, so it wins over the automatic hyphens of every page (_bq-blocks).
+:host(.bq-page) {
   hyphens: manual;
 }
 
@@ -117,9 +118,18 @@ app-bean-origins {
   color: var(--bq-text-placeholder);
 }
 
+// The edge of a card drawn inside it, as the frames do: a border would take
+// 2 pt from the cells, and a label like "Second-Crack-Minute" would wrap.
+.group {
+  border: 0;
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
+}
+
 // In dark mode the cards stand off the page by an edge, as there is no shadow.
 :host-context(.ion-palette-dark) .group {
-  border-color: var(--bq-border-card);
+  box-shadow: inset 0 0 0 1px var(--bq-border-card);
 }
 
 .stock-value.empty {

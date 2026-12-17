@@ -84,7 +84,7 @@ describe('bean origin rules', () => {
     it('counts and names the origins that would go', () => {
       expect(originRemoveQuestion([india], 'de', t)).toEqual({
         question: 'BEAN_ORIGIN_REMOVE_QUESTION_ONE {"count":1}',
-        names: ['Indien ·\u00a0Robusta'],
+        names: ['Indien · Robusta'],
       });
       expect(originRemoveQuestion([india, brazil], 'en', t).question).toBe(
         'BEAN_ORIGIN_REMOVE_QUESTION_OTHER {"count":2}',
@@ -103,7 +103,7 @@ describe('bean origin rules', () => {
             processing: 'natural',
           }),
         ),
-      ).toBe('Brasilien ·\u00a0Bourbon ·\u00a0natural');
+      ).toBe('Brasilien · Bourbon · natural');
       const legacy: unknown = { country: 7 };
       expect(originSummary(legacy as IBeanInformation)).toBe('');
     });

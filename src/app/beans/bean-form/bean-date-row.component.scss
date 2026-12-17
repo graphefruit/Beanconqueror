@@ -59,3 +59,9 @@ button {
   color: var(--bq-text-primary);
   font-variant-numeric: tabular-nums;
 }
+
+// At large text the label in the size of the cells' labels, the date below it.
+:host-context(.bq-large) .label {
+  flex-basis: 100%;
+  font-size: var(--bq-type-caption);
+}

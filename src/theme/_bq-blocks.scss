@@ -454,9 +454,28 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-weight: 600;
   }
 
+  // A row cell at large text: the value below its label at the text edge,
+  // the label in the size of the cells' labels (the page knows the size).
+  .bq-large app-cell.beside {
+    .label {
+      flex-basis: 100%;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-subhead);
+    }
+
+    .line {
+      margin-inline-start: 0;
+    }
+
+    .value {
+      text-align: start;
+    }
+  }
+
   // At large text the value stands below its name, as in the field rows.
   .bq-large .bq-pick-name {
     flex-basis: 100%;
+    font-size: var(--bq-type-caption);
   }
 
   .bq-large .bq-pick-shown {
@@ -512,7 +531,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     max-width: 100%;
     margin-bottom: var(--bq-space-1);
     transform: none;
-    font-size: inherit;
+    font-size: var(--bq-type-caption);
     text-align: start;
   }
 
