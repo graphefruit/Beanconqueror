@@ -144,7 +144,7 @@ function documentLanguage(): string {
         "
         (click)="switchOff()"
       >
-        <span aria-hidden="true">✕</span>
+        <span aria-hidden="true">×</span>
       </button>
     }
     <button
@@ -207,8 +207,12 @@ function documentLanguage(): string {
       cursor: default;
     }
 
+    /* 3.5em keeps steppers aligned; where the row is short (320 at 200 %
+       text) the field gives way down to the width of its number. */
     input {
+      flex: 0 1 auto;
       width: 3.5em;
+      min-width: calc(var(--bq-stepper-chars) * 1ch + var(--bq-space-1));
       min-height: var(--bq-touch-target);
       padding: 0;
       border: 0;
@@ -220,12 +224,6 @@ function documentLanguage(): string {
       font-size: max(var(--bq-type-subhead), var(--bq-type-input));
       font-weight: 700;
       text-align: center;
-    }
-
-    .switch-off {
-      width: var(--bq-space-8);
-      color: var(--bq-text-secondary);
-      font-size: var(--bq-type-micro);
     }
 
     .unit {

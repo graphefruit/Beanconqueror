@@ -38,6 +38,7 @@ const machine = (type: PreparationDeviceType): MachineRow => ({
   preparationUuid: type,
   preparationName: type,
   type,
+  picture: { icon: 'beanconqueror-preparation-portafilter' },
   bluetooth: type === PreparationDeviceType.MOVE2,
 });
 

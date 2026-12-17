@@ -5,11 +5,13 @@ import { seedFirstBrew } from './support/first-brew';
 import type { FirstBrewData } from './support/first-brew';
 import type { StoredSettings } from './support/settings';
 import {
+  expectLinkSymbolsAfterText,
   expectNoClippedText,
   expectNoHorizontalOverflow,
   expectNoHyphenation,
   expectOneLine,
   expectRowsInset,
+  expectSteppersApart,
   expectTapTargets,
   frontPage,
   screenParts,
@@ -27,7 +29,15 @@ const MIN_TARGET = 44;
 // The padding of a row in a card (--bq-card-pad).
 const ROW_INSET = 12;
 
-type Check = 'overflow' | 'text' | 'targets' | 'rows' | 'oneLine' | 'hyphens';
+type Check =
+  | 'overflow'
+  | 'text'
+  | 'targets'
+  | 'rows'
+  | 'steppers'
+  | 'links'
+  | 'oneLine'
+  | 'hyphens';
 
 interface Screen {
   name: string;
@@ -36,6 +46,10 @@ interface Screen {
   known?: Partial<Record<Check, string>>;
   /** Shows rows in cards (ion-list.bq-rows), whose inset is checked. */
   rows?: boolean;
+  /** Shows steppers, whose buttons and value must not lie on each other. */
+  steppers?: boolean;
+  /** Shows links with a symbol after their text, which must follow the last word. */
+  links?: boolean;
   /** Adds to the stored data before the start. */
   seed?: (data: FirstBrewData) => void;
   /** Texts that stay on one line, e.g. device names without spaces. */
@@ -217,6 +231,19 @@ const SCREENS: Screen[] = [
     seed: withLongScaleName,
   },
   {
+    // Switched on, a stepper shows ✕ beside its value: four controls in one row.
+    name: 'scale with automatic start and stop',
+    open: fromDevices('waage'),
+    rows: true,
+    steppers: true,
+    links: true,
+    seed: (data) => {
+      const settings: StoredSettings = data.SETTINGS[0];
+      settings.bluetooth_scale_listening_threshold_active = true;
+      settings.bluetooth_scale_espresso_stop_on_no_weight_change = true;
+    },
+  },
+  {
     name: 'page of a scale',
     open: fromScaleList,
     rows: true,
@@ -308,6 +335,22 @@ for (const screen of SCREENS) {
     if (screen.rows) {
       check('rows', 'keeps the rows of its cards off the card edge', (page) =>
         expectRowsInset(page, ROW_INSET),
+      );
+    }
+
+    if (screen.links) {
+      check(
+        'links',
+        'keeps the symbol of a link after its last word',
+        expectLinkSymbolsAfterText,
+      );
+    }
+
+    if (screen.steppers) {
+      check(
+        'steppers',
+        'keeps the buttons and the value of its steppers apart',
+        expectSteppersApart,
       );
     }
 

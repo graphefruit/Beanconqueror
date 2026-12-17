@@ -979,8 +979,7 @@
         "CONNECTED_SUCCESSFULLY": "Waage verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Waage getrennt",
         "DISCONNECT_FAILED": "Waage konnte nicht getrennt werden",
-        "DISCONNECTED_UNPLANNED": "Waage ungeplant getrennt",
-        "INFORMATION_DESCRIPTION": "Unterstützte Waagen sind: Decent Scale sowie Acaia Scales, Felicita Scales, Hiroia Jimmy, Skale 2, DiFluid Microbalance, DiFluid Microbalance Ti, Smartchef Scale, Blackcoffee.io, Bookoo Mini Scale, Timemore Black Mirror 2 und Eureka Precisa. Achtung: Falls die Eureka Precisa einen negativen Wert bekommt, stoppt der Timer automatisch"
+        "DISCONNECTED_UNPLANNED": "Waage ungeplant getrennt"
     },
     "QR": {
         "WRONG_QRCODE_DESCRIPTION": "Falscher QR-Code oder falscher Inhalt",
@@ -1062,8 +1061,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Druckgerät getrennt",
         "DISCONNECT_FAILED": "Druckgerät konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Druckgerät ungeplant getrennt",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Druckgerät verbunden lassen bei App minimierung\/inaktivität",
-        "INFORMATION_DESCRIPTION": "Unterstützte Druckgeräte sind Popsicle, Pressensor, Smart Espresso Profiler, Bookoo Espresso Monitor"
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Druckgerät verbunden lassen bei App minimierung\/inaktivität"
     },
     "POPOVER_SHOW_BREWS": "Zugehörige Brühungen",
     "LAST_USED_GRIND_SIZE_SETTING": "Letzter Mahlgrad",
@@ -1353,7 +1351,6 @@
         "DISCONNECT_FAILED": "Temperaturgerät konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Temperaturgerät ungeplant getrennt",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Temperaturgerät verbunden lassen bei App minimierung\/inaktivität",
-        "INFORMATION_DESCRIPTION": "Unterstützte Geräte sind: ETI Ltd BLE Thermometer (ThermaQ Blue, BlueTherm, etc), Combustion Inc., Meater (nicht Meater+ oder Meater 2)",
         "THRESHOLD_ACTIVE": "Zeit starten mit einer vordefinierten Temperatur"
     },
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Druckgerät ist nur verwendbar bei Zubereitungen der Zubereitungsart 'Espresso'",
@@ -1376,7 +1373,6 @@
         "DISCONNECT_FAILED": "Refraktometer konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Refraktometer ungeplant getrennt",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Refraktometer verbunden lassen bei App minimierung\/inaktivität",
-        "INFORMATION_DESCRIPTION": "Unterstützte Refraktometer sind: DiFluid R2",
         "READ_END": "Test wurde abgeschlossen, Wert wurde übertragen",
         "TEST_TYPE": "Testtyp",
         "TEST_TYPES": {
@@ -4196,6 +4192,7 @@
         "MAXIMIZE_OFF": "Vollbild aus",
         "MAXIMIZE_APPLIES": "„Start“ öffnet die Live-Ansicht, sobald Waage, Drucksensor, Thermometer oder Maschine Werte liefern; nicht im Barista-Modus",
         "BLUETOOTH_LOG": "Bluetooth-Logfile",
+        "COMPATIBLE_DEVICES": "Kompatible Geräte auf beanconqueror.com",
         "THIS_DEVICE_LOG_STATE_ON": "An · steht unter Info & Hilfe › Logs",
         "THIS_DEVICE_LOG_STATE_OFF": "Aus · steht unter Info & Hilfe › Logs",
         "CONNECTION_MESSAGES": "Verbindungsmeldungen",

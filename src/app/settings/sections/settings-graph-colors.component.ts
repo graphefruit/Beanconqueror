@@ -75,36 +75,11 @@ const COLORS: readonly { use: Use; theme: Theme; title: string }[] = [
 @Component({
   selector: 'app-settings-graph-colors',
   templateUrl: './settings-graph-colors.component.html',
-  // Section title and rows are the building blocks of _bq-blocks.scss; the
-  // graphs open in one card like a card of rows.
+  // Section title, rows and the card the graphs open in (.bq-fold) are the
+  // building blocks of _bq-blocks.scss.
   styles: `
     :host {
       display: block;
-    }
-    .graph-colors {
-      display: block;
-      margin: 0 var(--bq-space-3);
-      overflow: hidden;
-      border: 1px solid var(--bq-border-card);
-      border-radius: var(--bq-radius-card);
-      background: var(--bq-surface-card);
-    }
-    ion-accordion {
-      background: none;
-    }
-    ion-item[slot='header'] {
-      --background: var(--bq-surface-card);
-      --min-height: var(--bq-touch-target);
-      --padding-start: var(--bq-space-4);
-      --inner-padding-end: var(--bq-space-4);
-    }
-    .ion-accordion-toggle-icon {
-      color: var(--bq-text-secondary);
-    }
-    ion-list.bq-rows {
-      margin: 0;
-      border: 0;
-      border-radius: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

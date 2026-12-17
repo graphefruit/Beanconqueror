@@ -74,26 +74,10 @@
   overflow-wrap: anywhere;
 }
 
-// The text button below the hardness.
+// The text button below the hardness (.bq-textlink).
 .calc {
   align-self: flex-start;
-  min-height: var(--bq-touch-target);
   margin: 0 var(--bq-card-pad) var(--bq-space-2);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--bq-text-link);
-  font: inherit;
-  // A text button, as ion-button.bq-text (V4 C2), its words not hyphenated.
-  font-weight: 600;
-  text-align: start;
-  hyphens: manual;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
-  }
 }
 
 // Where the alkalinity stands against the SCA recommendation (V4 K3); words

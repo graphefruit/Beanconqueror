@@ -56,7 +56,7 @@
   </ion-item>
 </ion-list>
 
-<ion-accordion-group appSectionHeadings>
+<ion-accordion-group class="bq-fold" appSectionHeadings>
   <ion-accordion value="expert">
     <ion-item slot="header">
       <ion-label class="ion-text-wrap">
@@ -71,5 +71,5 @@
   </ion-accordion>
 </ion-accordion-group>
 
-<p class="note">{{ "PRESSURE.INFORMATION_DESCRIPTION" | translate }}</p>
+<app-compatible-devices-link />
 <p class="note">{{ "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO" | translate }}</p>

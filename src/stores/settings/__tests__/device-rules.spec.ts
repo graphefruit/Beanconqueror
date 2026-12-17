@@ -1,6 +1,7 @@
 import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../../interfaces/settings/iSettings';
@@ -24,9 +25,11 @@ function method(
   name: string,
   type: PreparationDeviceType,
   finished = false,
+  methodType = PREPARATION_TYPES.PORTAFILTER,
 ): IPreparation {
   return {
     name,
+    type: methodType,
     finished,
     config: { uuid: `uuid-${name}`, unix_timestamp: 0 },
     connectedPreparationDevice: {
@@ -199,12 +202,17 @@ describe('device rules', () => {
       });
     });
 
-    it('lists the machines of the methods in use, the Move 2 as Bluetooth', () => {
+    it('lists the machines of the methods in use with their picture, the Move 2 as Bluetooth', () => {
       const overview = devicesOverview(
         settings(),
         [
           method('Espresso', PreparationDeviceType.MOVE2),
-          method('Sanremo', PreparationDeviceType.SANREMO_YOU),
+          method(
+            'Sanremo',
+            PreparationDeviceType.SANREMO_YOU,
+            false,
+            PREPARATION_TYPES.SANREMO_YOU,
+          ),
           method('V60', PreparationDeviceType.NONE),
           method('Old', PreparationDeviceType.XENIA, true),
         ],
@@ -216,12 +224,18 @@ describe('device rules', () => {
           preparationUuid: 'uuid-Espresso',
           preparationName: 'Espresso',
           type: PreparationDeviceType.MOVE2,
+          picture: { icon: 'beanconqueror-preparation-portafilter' },
           bluetooth: true,
         },
         {
           preparationUuid: 'uuid-Sanremo',
           preparationName: 'Sanremo',
           type: PreparationDeviceType.SANREMO_YOU,
+          picture: {
+            icon: 'beanconqueror-preparation-portafilter',
+            image:
+              'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
+          },
           bluetooth: false,
         },
       ]);

@@ -29,7 +29,7 @@
 <ion-list class="bq-rows" inset>
   @for (machine of machineRows(); track machine.preparationUuid) {
   <ion-item button detail="true" aria-haspopup="dialog" (click)="openMachine(machine.preparationUuid)">
-    <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="beanconqueror-cup" aria-hidden="true" /></span>
+    <app-thumb slot="start" [icon]="machine.picture.icon" [image]="machine.picture.image" />
     <ion-label class="ion-text-wrap">
       {{ machine.typeKey | translate }}
       <p class="bq-state">{{ machine.connectionKey | translate: { preparation: machine.preparationName } }}</p>

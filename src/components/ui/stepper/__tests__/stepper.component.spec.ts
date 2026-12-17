@@ -361,6 +361,62 @@ describe('StepperComponent', () => {
       expect(document.activeElement).toBe(buttons()[1]);
     });
 
+    it('makes the ✕ a target as large as − and +, its sign as large as theirs', () => {
+      // The tokens of the app, which the test page does not load.
+      const stepper = element().querySelector<HTMLElement>('app-stepper');
+      stepper.style.setProperty('--bq-touch-target', '44px');
+      stepper.style.setProperty('--bq-space-8', '32px');
+      stepper.style.setProperty('--bq-type-subhead', '20px');
+      stepper.style.setProperty('--bq-type-micro', '12px');
+      const [decrease, switchOff] = buttons();
+      const box = switchOff.getBoundingClientRect();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(switchOff).fontSize).toBe(
+        getComputedStyle(decrease).fontSize,
+      );
+      expect(getComputedStyle(switchOff).color).toBe(
+        getComputedStyle(decrease).color,
+      );
+    });
+
+    it('draws the ✕ as a sign of the same font as − and +, not a heavier symbol', () => {
+      const [decrease, switchOff, increase] = buttons();
+      const glyph = (button: HTMLButtonElement) =>
+        button.querySelector('span').getBoundingClientRect();
+      expect(glyph(switchOff).width).toBeLessThanOrEqual(
+        Math.max(glyph(decrease).width, glyph(increase).width) + 0.5,
+      );
+      expect(glyph(switchOff).height).toBe(glyph(increase).height);
+    });
+
+    it('fits −, value, ✕ and + into the row of a 320 screen at 200 % text', () => {
+      // The tokens at 200 % text and the width a card leaves at 320.
+      const stepper = element().querySelector<HTMLElement>('app-stepper');
+      stepper.style.setProperty('--bq-touch-target', '44px');
+      stepper.style.setProperty('--bq-type-subhead', '40px');
+      stepper.style.setProperty('--bq-type-micro', '24px');
+      stepper.style.setProperty('--bq-space-1', '4px');
+      const row = stepper.parentElement;
+      row.style.display = 'block';
+      row.style.width = '262px';
+      const [decrease, switchOff, increase] = buttons();
+      const value = field().getBoundingClientRect();
+
+      expect(stepper.getBoundingClientRect().width).toBeLessThanOrEqual(262);
+      expect(value.left).toBeGreaterThanOrEqual(
+        decrease.getBoundingClientRect().right,
+      );
+      expect(value.right).toBeLessThanOrEqual(
+        switchOff.getBoundingClientRect().left,
+      );
+      expect(increase.getBoundingClientRect().right).toBeLessThanOrEqual(
+        stepper.getBoundingClientRect().right,
+      );
+      // The number stays whole.
+      expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth);
+    });
+
     it('shows no ✕ when it cannot be switched off', async () => {
       host().off.set(null);
       await settle();

@@ -97,6 +97,28 @@ $bq-page: ':where(.bq-page):is(html *)';
       color: inherit;
     }
 
+    // A text action or link in coral without a frame, as ion-button.bq-text
+    // where a plain button or link reads better: "Take the calculated value",
+    // the compatible devices on the website. Its words are not hyphenated.
+    .bq-textlink {
+      min-height: var(--bq-touch-target);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--bq-text-link);
+      font: inherit;
+      font-weight: 600;
+      text-align: start;
+      text-decoration: none;
+      hyphens: manual;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+        outline-offset: var(--bq-focus-ring-offset);
+      }
+    }
+
     // Buttons side by side; they wrap at large text sizes.
     .bq-btnline {
       display: flex;
@@ -236,6 +258,20 @@ $bq-page: ':where(.bq-page):is(html *)';
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }
+  }
+
+  // Ionic's md mode lays the title out after the buttons, so beside Back
+  // alone it sat right of the middle. Beside Back alone it is centred over the
+  // whole bar, as far from both edges as Back reaches (48 and the 4 + 4 of bar
+  // and buttons), so a long title ends before Back. Taps go through to Back.
+  ion-toolbar.bq-head:has(
+      ion-buttons[slot='start'] > ion-back-button:only-child
+    ):not(.bq-head--main):not(:has(ion-buttons[slot='end'] > *, .bq-backlink))
+    ion-title {
+    position: absolute;
+    inset: 0;
+    padding-inline: calc(var(--bq-space-12) + var(--bq-space-2));
+    pointer-events: none;
   }
 
   // The title of a form grows with the text and wraps instead of ending in
@@ -628,8 +664,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
-      width: var(--bq-space-8);
-      height: var(--bq-space-8);
+      width: var(--bq-row-symbol);
+      height: var(--bq-row-symbol);
       margin-inline-end: var(--bq-space-3);
       border-radius: var(--bq-radius-pill);
       background: var(--bq-surface-icon);
@@ -640,6 +676,12 @@ $bq-page: ':where(.bq-page):is(html *)';
         font-size: var(--bq-space-4);
         color: inherit;
       }
+    }
+
+    // The picture of an entry at the start of a row keeps the gap of the
+    // symbols to its name.
+    app-thumb[slot='start'] {
+      margin-inline-end: var(--bq-space-3);
     }
 
     // The row of what is shown beside the list (tablet): area and an ink
@@ -717,18 +759,30 @@ $bq-page: ':where(.bq-page):is(html *)';
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    > ion-item:first-of-type::part(native),
-    > ion-item:first-of-type
+    // Rows may come from a component of their own that wraps their
+    // ion-items (the log link and the reset of a device, a rating scale, a
+    // group of radios): its first and last row count as the outer rows, and a
+    // row next to it does not. Folded rows (.bq-fold) lie below their head, so
+    // they never start the card.
+    &:not([slot='content'])
+      > ion-item:first-of-type:not(:not(ion-item):has(> ion-item) ~ *),
+    &:not([slot='content'])
+      > :not(ion-item):has(> ion-item):first-child
+      > ion-item:first-of-type {
+      &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-      border-start-start-radius: var(--bq-radius-card);
-      border-start-end-radius: var(--bq-radius-card);
+        border-start-start-radius: var(--bq-radius-card);
+        border-start-end-radius: var(--bq-radius-card);
+      }
     }
 
-    > ion-item:last-of-type::part(native),
-    > ion-item:last-of-type
+    > ion-item:last-of-type:not(:has(~ :not(ion-item) > ion-item)),
+    > :not(ion-item):has(> ion-item):last-child > ion-item:last-of-type {
+      &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-      border-end-start-radius: var(--bq-radius-card);
-      border-end-end-radius: var(--bq-radius-card);
+        border-end-start-radius: var(--bq-radius-card);
+        border-end-end-radius: var(--bq-radius-card);
+      }
     }
 
     // A choice sheet: rows with ion-radio, the chosen one in ink; boxes, too.
@@ -736,10 +790,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       --color-checked: var(--bq-text-primary);
     }
 
-    // A slider on its own row under its label, in ink.
+    // A slider on its own row under its label, in the accent of every
+    // slider of the app (app.scss).
     ion-range {
-      --bar-background-active: var(--bq-text-primary);
-      --knob-background: var(--bq-text-primary);
       width: 100%;
     }
 
@@ -755,8 +808,30 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // Ionic draws the label above a slider at 75 % and its value at 12, and
+    // insets a slider in a row by 18 against a cut-off knob, which moved its
+    // label off the start of the other rows. Label and value take the size of
+    // the other labels, the label starts where they do and wraps instead of
+    // ending in "…"; the knob at its smallest value ends there.
     ion-range::part(label) {
+      max-width: 100%;
+      transform: none;
       color: var(--bq-text-primary);
+      font-size: var(--bq-type-body);
+      line-height: var(--bq-leading-body);
+      white-space: normal;
+    }
+
+    ion-range > [slot] {
+      font-size: var(--bq-type-body);
+    }
+
+    ion-range.range-item-start-adjustment {
+      padding-inline-start: calc(var(--knob-size) / 2);
+
+      &::part(label) {
+        margin-inline-start: calc(var(--knob-size) / -2);
+      }
     }
 
     // A field ends in its underline, which keeps off the card edge like the
@@ -770,6 +845,69 @@ $bq-page: ':where(.bq-page):is(html *)';
       --checkbox-background-checked: var(--bq-text-primary);
       --border-color-checked: var(--bq-text-primary);
       --checkmark-color: var(--bq-surface-card);
+    }
+  }
+
+  // ── Rows folded under a head: ion-accordion-group.bq-fold ────────────────
+  // Head and rows are one card that opens as a whole, as in the concept: the
+  // head is its first row, the rows of the content belong to it.
+  ion-accordion-group.bq-fold {
+    display: block;
+    margin-inline: var(--bq-gutter);
+    overflow: hidden;
+    border: 1px solid var(--bq-card-edge);
+    border-radius: var(--bq-radius-card);
+    background: var(--bq-surface-card);
+    box-shadow: var(--bq-shadow-card);
+
+    ion-accordion {
+      background: none;
+    }
+
+    ion-item[slot='header'] {
+      --background: var(--bq-surface-card);
+      --min-height: 48px;
+      --padding-start: var(--bq-card-pad);
+      --inner-padding-end: var(--bq-card-pad);
+    }
+
+    // The first head starts the card, a closed last head ends it: they round
+    // like the card, so does the focus ring on the row, and no line ends it.
+    ion-accordion:first-of-type > ion-item[slot='header'] {
+      &,
+      &::part(native) {
+        border-start-start-radius: var(--bq-radius-card);
+        border-start-end-radius: var(--bq-radius-card);
+      }
+    }
+
+    // Open, a line divides the head from its rows like the rows of a card;
+    // Ionic takes it away.
+    ion-accordion:is(.accordion-expanding, .accordion-expanded)
+      > ion-item[slot='header'] {
+      --border-width: 0 0 1px 0;
+    }
+
+    ion-accordion.accordion-collapsed:last-of-type > ion-item[slot='header'] {
+      --border-width: 0;
+      --inner-border-width: 0;
+
+      &,
+      &::part(native) {
+        border-end-start-radius: var(--bq-radius-card);
+        border-end-end-radius: var(--bq-radius-card);
+      }
+    }
+
+    .ion-accordion-toggle-icon {
+      color: var(--bq-text-secondary);
+    }
+
+    ion-list.bq-rows {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
     }
   }
 

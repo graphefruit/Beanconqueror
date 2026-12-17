@@ -172,6 +172,9 @@ $bq-on-action-primary: #ffffff;
   --bq-roast-5: #35200f;
   --bq-on-roast-light: var(--bq-palette-espresso-900);
   --bq-on-roast-dark: var(--bq-palette-white);
+  // The symbol or picture at the start of a row, so the names of all rows
+  // start at one edge.
+  --bq-row-symbol: 34px;
 
   // Spacing (8-pt grid)
   --bq-space-1: 4px;
