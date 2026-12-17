@@ -108,16 +108,29 @@ describe('BeanDateRowComponent', () => {
     expect(chosen).toEqual(['']);
   });
 
-  it('puts the quick buttons below the label at its edge, also where both fit in a line', async () => {
+  it('puts the quick buttons of 44 below the label at its edge, also where both fit in a line', async () => {
+    // The tokens of the app are not loaded here.
+    const root = document.documentElement.style;
+    const tokens = {
+      '--bq-touch-target': '44px',
+      '--bq-space-1': '4px',
+      '--bq-space-2': '8px',
+      '--bq-space-4': '16px',
+    };
+    Object.entries(tokens).forEach(([name, value]) =>
+      root.setProperty(name, value),
+    );
     const { element, buttons } = await show('');
     document.body.append(element);
     element.style.width = '600px';
     const label = element.querySelector('.label').getBoundingClientRect();
     const today = buttons()[0].getBoundingClientRect();
     element.remove();
+    Object.keys(tokens).forEach((name) => root.removeProperty(name));
 
-    // The 44 of the button reaches above its line, into the label's.
-    expect(today.top + today.height / 2).toBeGreaterThan(label.bottom);
+    // Below the label, so its focus ring never crosses the label's text.
+    expect(today.top).toBeGreaterThanOrEqual(label.bottom - 0.5);
+    expect(today.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(today.left - label.left)).toBeLessThanOrEqual(2);
   });
 

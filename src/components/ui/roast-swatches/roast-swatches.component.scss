@@ -1,3 +1,5 @@
+@use '../../../theme/field-label';
+
 :host {
   display: block;
   padding: var(--bq-space-2) var(--bq-space-4) calc(var(--bq-space-1) * 2.5);
@@ -7,9 +9,7 @@
 .head {
   display: block;
   padding-block-end: var(--bq-space-2);
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-subhead);
-  color: var(--bq-text-secondary);
+  @include field-label.field-label;
 }
 
 .value {

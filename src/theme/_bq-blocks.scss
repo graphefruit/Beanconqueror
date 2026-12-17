@@ -1,3 +1,5 @@
+@use 'field-label';
+
 // Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
 // look. Values come from bq-tokens.scss only.
@@ -433,8 +435,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   .bq-pick-name {
     flex: 1 0 auto;
     max-width: 100%;
-    font-size: var(--bq-type-caption);
-    color: var(--bq-text-secondary);
+    @include field-label.field-label;
     hyphens: manual;
     overflow-wrap: break-word;
   }
@@ -506,9 +507,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // A label as every label of a form; words break between each other only.
   ion-toggle.bq-form-toggle::part(label) {
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-subhead);
-    color: var(--bq-text-secondary);
+    @include field-label.field-label;
     hyphens: manual;
     overflow-wrap: normal;
   }
