@@ -171,13 +171,15 @@ export function brewFilterValues(
     favourite: filter.favourite,
     best_brew: filter.best_brew,
     chart_data: filter.chart_data,
-    archive: show === 'archive',
   };
   const withMethod = filter.method_of_preparation.length > 0;
   return [
     ...BREW_STATES.filter((state) => ticked[state]).map((state) =>
       filterValue<BrewFilterKind>('state', state),
     ),
+    ...(show === 'archive'
+      ? [filterValue<BrewFilterKind>('state', 'archive')]
+      : []),
     ...BREW_FACETS.filter(
       (facet) => facet !== 'method_of_preparation_tools' || withMethod,
     ).flatMap((facet) =>
