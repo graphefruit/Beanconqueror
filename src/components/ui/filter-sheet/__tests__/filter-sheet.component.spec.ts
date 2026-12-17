@@ -366,6 +366,8 @@ describe('FilterSheetComponent', () => {
     expect(slider.min).toBe(0);
     expect(slider.max).toBe(5);
     expect(slider.step).toBe(0.5);
+    // In a row of the cards as the properties above, so it lines up with them.
+    expect(slider.closest('ion-list.bq-rows ion-item')).not.toBeNull();
     expect(element().querySelector('.range-head').textContent).toContain(
       'Bewertung0–5',
     );

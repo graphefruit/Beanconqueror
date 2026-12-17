@@ -170,23 +170,28 @@
           </ion-list>
         }
         @if (model().range; as bounds) {
-          <div class="range">
-            <p class="range-head" aria-hidden="true">
-              <span class="facet-title">{{ bounds.title }}</span><span class="facet-chosen">{{ rangeText() }}</span>
-            </p>
-            <ion-range
-              [rangeLabel]="bounds.title"
-              [min]="bounds.min"
-              [max]="bounds.max"
-              [step]="bounds.step"
-              [dualKnobs]="true"
-              [pin]="true"
-              [pinFormatter]="bounds.pin"
-              [snaps]="true"
-              [value]="range()"
-              (ionChange)="chooseRange($event.detail.value)"
-            />
-          </div>
+          <!-- A row of its own in a card, so its words line up with the rows above. -->
+          <ion-list class="bq-rows">
+            <ion-item lines="none" class="range">
+              <div class="range-row">
+                <p class="range-head" aria-hidden="true">
+                  <span class="facet-title">{{ bounds.title }}</span><span class="facet-chosen">{{ rangeText() }}</span>
+                </p>
+                <ion-range
+                  [rangeLabel]="bounds.title"
+                  [min]="bounds.min"
+                  [max]="bounds.max"
+                  [step]="bounds.step"
+                  [dualKnobs]="true"
+                  [pin]="true"
+                  [pinFormatter]="bounds.pin"
+                  [snaps]="true"
+                  [value]="range()"
+                  (ionChange)="chooseRange($event.detail.value)"
+                />
+              </div>
+            </ion-item>
+          </ion-list>
         }
       </section>
     }

@@ -292,9 +292,13 @@ ion-footer {
   }
 }
 
-// The range as a property row: its name and the range chosen above the slider.
-.range {
-  margin-block-start: var(--bq-space-3);
+// The range as a property row: its name and the range chosen above the
+// slider, which spans the row.
+.range-row {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-block-start: var(--bq-space-2);
 }
 
 .range-head {
