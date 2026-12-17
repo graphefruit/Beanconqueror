@@ -28,7 +28,7 @@
     <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" (long-press)="longPressAdd($event)" />
   </app-list-head>
   @let shown = rows();
-  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
+  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="cards.estimate()">
     @if (narrowed()) {
       <app-filter-line [filters]="filterWords()" [status]="status()" (opened)="openFilter()" (cleared)="resetFilters()" />
     }
@@ -46,25 +46,7 @@
     <ng-template [appVirtualRow]="shown" let-row>
       @switch (row.kind) {
         @case ('card') {
-          @if (row.heads; as heads) {
-            @if (heads.month; as month) {
-              <app-brew-day-head kind="month" [at]="heads.at" [first]="month.first" [today]="today()" />
-            }
-            <app-brew-day-head kind="day" [at]="heads.at" [count]="heads.count" [today]="today()" />
-          }
-          @let brew = row.item | brewOfRow: shownWith();
-          <app-brew-card
-            [attr.data-list-key]="row.key"
-            [brew]="brew"
-            [level]="cardLevel.level()"
-            [expanded]="open() === row.key"
-            [timeOnly]="!!row.timeOnly"
-            [menuOpen]="menuFor() === row.key"
-            (toggled)="toggle(row.key)"
-            (action)="act(brew, $event)"
-            (favourite)="act(brew, 'TOGGLE_FAVOURITE')"
-            (more)="more(brew, row.key)"
-          />
+          <app-brew-card-row [row]="row" [cards]="cards" />
         }
         @case ('archiveHead') {
           <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />

@@ -10,7 +10,6 @@ import {
   Injector,
   Signal,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -19,7 +18,6 @@ import { IonContent, IonHeader, ModalController } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Brew } from '../../classes/brew/brew';
 import { storedOrReported } from '../../classes/storedOrReported';
 import {
   CardViewSheet,
@@ -45,18 +43,14 @@ import {
   HeadSuggestion,
   ListHeadComponent,
 } from '../../components/ui/list-head/list-head.component';
-import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
 import { LongPressDirective } from '../../directive/long-press.directive';
-import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
-import { brewCardsShownWith, BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
 import { Announcer } from '../../services/a11y/announcer.service';
-import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -95,7 +89,6 @@ import {
   SearchFacet,
   searchSuggestions,
 } from '../../stores/brews/brew-search-rules';
-import { AppClock } from '../../stores/core/app-clock';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
@@ -106,24 +99,11 @@ import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { CARD_VIEWS_LINK } from '../fields/card-views-link';
-import { BrewCardComponent } from './brew-card/brew-card.component';
-import { BrewDayHeadComponent } from './brew-day-head/brew-day-head.component';
-import { BrewMenu } from './brew-menu';
+import { BrewCardRowComponent } from './brew-card-row/brew-card-row.component';
+import { BrewCards } from './brew-card-row/brew-cards';
 
 type Row = BrewRow;
 type BrewState = (typeof BREW_STATES)[number];
-
-/** The height of a closed card in each view, before it is measured (390 pt). */
-const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
-  compact: 100,
-  standard: 200,
-  detailed: 300,
-};
-
-/** The heights of the heads of a day and a month, and of the other rows. */
-const DAY_HEAD_ESTIMATE = 43;
-const MONTH_HEAD_ESTIMATE = 46;
-const ROW_ESTIMATE = 56;
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -220,9 +200,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
     ArchiveRowComponent,
     GroupHeadComponent,
     AddButtonComponent,
-    BrewCardComponent,
-    BrewDayHeadComponent,
-    BrewOfRowPipe,
+    BrewCardRowComponent,
     VirtualListComponent,
     VirtualRowDirective,
     LongPressDirective,
@@ -241,13 +219,11 @@ export class BrewPage {
   private readonly mills = inject(MillStore);
   private readonly preparations = inject(PreparationStore);
   private readonly waters = inject(WaterStore);
-  private readonly menu = inject(BrewMenu);
   private readonly uiAlert = inject(UIAlert);
   private readonly toast = inject(UIToast);
   private readonly announcer = inject(Announcer);
   private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
-  private readonly reducedMotion = inject(ReducedMotion);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -256,37 +232,22 @@ export class BrewPage {
     viewChild<VirtualListComponent<Row>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: Row): string => row.key;
-  public readonly shownWith = brewCardsShownWith();
   /** The view of the cards, chosen in the sheet "View". */
   public readonly cardLevel: CardViewSheet = injectCardViewSheet('BREWS', {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
     url: CARD_VIEWS_LINK,
   });
-  /** The height of a row before it is measured: a card by the view, with its heads. */
-  public readonly estimate = computed(() => {
-    const card = BREW_CARD_ESTIMATE[this.cardLevel.level()];
-    return (row: Row): number => {
-      if (row.kind !== 'card') {
-        return ROW_ESTIMATE;
-      }
-      const heads = row.heads;
-      if (!heads) {
-        return card;
-      }
-      const month = heads.month && !heads.month.first ? MONTH_HEAD_ESTIMATE : 0;
-      return card + DAY_HEAD_ESTIMATE + month;
-    };
-  });
+  public readonly cards = new BrewCards(
+    this.cardLevel.level,
+    this.content,
+    this.list,
+  );
 
   public readonly query = signal('');
   /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
   public readonly searchDebounce = 300;
   /** The archive is a filter of the sheet, for this visit of the list. */
   private readonly show = signal<BrewShow>('active');
-  /** The key of the open card. */
-  public readonly open = signal<string | null>(null);
-  /** The key of the card whose sheet is open. */
-  public readonly menuFor = signal<string | null>(null);
   /** The terms searched last, on this device only. */
   public readonly recent = new RecentSearches('brew');
   /** The search is used: the "+" makes room. */
@@ -337,9 +298,6 @@ export class BrewPage {
       this.byDate(),
     ),
   );
-  /** The current day, for "Today" and "Yesterday" in the heads, as the cards read it. */
-  public readonly today = inject(AppClock).today;
-
   /** No search and no sort without a brew. */
   public readonly searchable = computed(() => this.brewList.rows().length > 0);
   public readonly filters = computed(() =>
@@ -466,16 +424,6 @@ export class BrewPage {
   });
 
   public constructor() {
-    // All cards change their height with another view; the first view is
-    // measured as the list renders, and a jump then would undo a restore.
-    let measuredLevel = this.cardLevel.level();
-    effect(() => {
-      const level = this.cardLevel.level();
-      if (level !== measuredLevel) {
-        measuredLevel = level;
-        untracked(() => this.list()?.measure());
-      }
-    });
     const destroyRef = this.destroyRef;
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
@@ -535,7 +483,7 @@ export class BrewPage {
 
   public search(query: string): void {
     this.query.set(query);
-    this.open.set(null);
+    this.cards.open.set(null);
     this.list()?.scrollToTop();
   }
 
@@ -571,14 +519,14 @@ export class BrewPage {
     );
     if (await this.storeFilter(next.filter, next.sort)) {
       this.show.set(next.show);
-      this.open.set(null);
+      this.cards.open.set(null);
       this.list()?.scrollToTop();
     }
   }
 
   public showArchive(): void {
     this.show.set('archive');
-    this.open.set(null);
+    this.cards.open.set(null);
     this.list()?.scrollToTop();
     this.focusAfterRender('app-filter-line .line');
   }
@@ -638,39 +586,6 @@ export class BrewPage {
       (level: CardLevel) => brewLevelLabels(this.settings(), level, espresso),
       event,
     );
-  }
-
-  public toggle(key: string): void {
-    const opening = this.open() !== key;
-    this.open.set(opening ? key : null);
-    if (opening) {
-      afterNextRender(
-        () =>
-          void revealCard(
-            this.content(),
-            this.host.nativeElement.querySelector(
-              `[data-list-key="${CSS.escape(key)}"]`,
-            ),
-            !this.reducedMotion.on(),
-          ),
-        { injector: this.injector },
-      );
-    }
-  }
-
-  /** A button of an opened card, its heart, or an entry of its sheet. */
-  public async act(brew: Brew, role: string | undefined): Promise<void> {
-    if (role) {
-      await this.menu.run(brew, role as BREW_ACTION);
-    }
-  }
-
-  /** "…" of a card or a long press on it: its sheet "More actions". */
-  public async more(brew: Brew, key: string): Promise<void> {
-    this.menuFor.set(key);
-    const role = await this.menu.pick(brew);
-    this.menuFor.set(null);
-    await this.act(brew, role);
   }
 
   private storeFilter(
