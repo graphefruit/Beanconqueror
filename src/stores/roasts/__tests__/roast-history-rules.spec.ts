@@ -7,6 +7,7 @@ import {
   roastAmountText,
   roastHistory,
   roastIndex,
+  roastMonths,
   roastStats,
 } from '../roast-history-rules';
 
@@ -246,6 +247,25 @@ describe('roast history rules', () => {
       expect(roastAmountText({ green: 250, roasted: null }, 'en')).toBe(
         '250\u00a0g → ?\u00a0g',
       );
+    });
+  });
+
+  describe('roastMonths', () => {
+    it('groups rows by the month of their date in the given order, unreadable dates last', () => {
+      const rows = [
+        { date: '2026-12-08T10:00:00' },
+        { date: '' },
+        { date: '2026-12-02T10:00:00' },
+        { date: '2026-11-26T10:00:00' },
+      ];
+      expect(roastMonths(rows)).toEqual([
+        {
+          at: new Date(2026, 11, 1).getTime() / 1000,
+          rows: [rows[0], rows[2]],
+        },
+        { at: new Date(2026, 10, 1).getTime() / 1000, rows: [rows[3]] },
+        { at: null, rows: [rows[1]] },
+      ]);
     });
   });
 });

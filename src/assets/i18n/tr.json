@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Emin misin?",
     "DELETE_BREW_QUESTION": "Demleme silinsin mi?",
     "DELETE_BEAN_QUESTION": "Çekirdeği sil? Bu çekirdeği içeren tüm demlemeler de silinecek!",
-    "DELETE_GREEN_BEAN_QUESTION": "Yeşil çekirdeği sil? İlgili tüm kavrulmuş çekirdekler ve demlemeler silinecek!",
     "DELETE_MILL_QUESTION": "Öğütücüyü sil? İlgili tüm demlemeler silinecek!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Hazırlama yöntemini sil? İlgili tüm demlemeler silinecek!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Eksik dosya sistemi nedeniyle uygulama düzgün başlatılamadı",

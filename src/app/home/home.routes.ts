@@ -154,6 +154,18 @@ export const routes: Routes = [
     loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
   },
   {
+    path: 'profile/green-beans',
+    loadComponent: () => import('../green-beans/green-beans.page'),
+  },
+  {
+    path: 'profile/green-beans/:uuid',
+    loadComponent: () => import('../green-beans/green-bean-detail.page'),
+  },
+  {
+    path: 'profile/green-beans/:uuid/roasts',
+    loadComponent: () => import('../green-beans/green-bean-roasts.page'),
+  },
+  {
     path: 'profile/roasting-machines',
     loadComponent: () =>
       import('../roasting-section/roasting-machine/roasting-machine.page'),

@@ -171,7 +171,6 @@
     "SURE_QUESTION": "Er du sikker?",
     "DELETE_BREW_QUESTION": "Slette brygg?",
     "DELETE_BEAN_QUESTION": "Slette bønner? Alle tilknyttede brygg vil også bli slettet!",
-    "DELETE_GREEN_BEAN_QUESTION": "Slette grønne bønner? Alle tilknyttede brente bønner, samt brygg vil bli slettet!",
     "DELETE_MILL_QUESTION": "Slette kvern? Alle tilknyttede brygg vil også bli slettet!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Slette bryggemetode? Alle tilknyttede brygg vil også bli slettet!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Appen kunne ikke starte riktig på grunn av manglende filsystem",

@@ -4,7 +4,7 @@ import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
 import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
-import { greenBeanView } from '../green-bean-rules';
+import { greenBeanMatches } from '../green-bean-rules';
 import {
   GreenBeanStore,
   ingestGreenBean,
@@ -59,8 +59,7 @@ describe('ingestGreenBean', () => {
         cupping_points: '86',
       }),
     );
-    const unsorted = { sort_after: 0, sort_order: 0 } as never;
-    expect(greenBeanView([greenBean], '400604', unsorted)).toEqual([greenBean]);
+    expect(greenBeanMatches(greenBean, '400604')).toBeTrue();
   });
 });
 

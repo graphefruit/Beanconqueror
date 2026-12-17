@@ -4,7 +4,6 @@ import { ModalController } from '@ionic/angular';
 
 import { BeanFormComponent } from '../app/beans/bean-form/bean-form.component';
 import { openFormModal } from '../app/equipment/equipment-form';
-import { GreenBeanDetailComponent } from '../app/roasting-section/green-beans/green-bean-detail/green-bean-detail.component';
 import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
 import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
@@ -36,15 +35,5 @@ export class UIGreenBeanHelper {
       kind: 'green',
       greenBean: _greenBean,
     });
-  }
-
-  public async detailGreenBean(_greenBean: DeepReadonly<IGreenBean>) {
-    const modal = await this.modalController.create({
-      component: GreenBeanDetailComponent,
-      id: GreenBeanDetailComponent.COMPONENT_ID,
-      componentProps: { greenBean: _greenBean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 }

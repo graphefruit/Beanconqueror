@@ -152,28 +152,6 @@ export function baristaModeEntry(
     : undefined;
 }
 
-const ROASTING: readonly HubEntry[] = [
-  {
-    link: '/roasting-section/dashboard',
-    icon: 'beanconqueror-bean',
-    title: 'PROFILE_HUB.GREEN_BEANS',
-    description: 'PROFILE_HUB.GREEN_BEANS_DESCRIPTION',
-  },
-  {
-    link: '/roasting-section/roasting-machine',
-    icon: 'beanconqueror-coffee-roaster',
-    title: 'NAV_ROASTING_MACHINE',
-    description: 'PROFILE_HUB.ROASTING_MACHINES_DESCRIPTION',
-  },
-];
-
-/** Green beans and roasting machines, while roasting is switched on. */
-export function roastingEntries(
-  settings: Pick<SettingsView, 'show_roasting_section'>,
-): readonly HubEntry[] {
-  return settings.show_roasting_section ? ROASTING : [];
-}
-
 const STATISTICS: HubEntry = {
   link: '/home/profile/statistic',
   icon: 'stats-chart-outline',

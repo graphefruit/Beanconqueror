@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   input,
@@ -183,7 +184,7 @@ export class DetailBarComponent {
   public readonly name = input.required<string>();
   public readonly menuOpen = input(false);
   /** In the right column beside its list: no Back, the title only for screen readers. */
-  public readonly inPane = input(false);
+  public readonly inPane = input(false, { transform: booleanAttribute });
   /** Edit named with its object: "Edit brew". */
   public readonly editLabel = input.required<string>();
   public readonly back = output<void>();
