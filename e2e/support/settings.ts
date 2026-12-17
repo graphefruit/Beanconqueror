@@ -322,3 +322,92 @@ export async function moveSlider(
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/** How the device page on show lays out its head, its rows and its sliders. */
+export interface DevicePageLayout {
+  /** The middle of the title less the middle of the bar. */
+  titleOffset: number;
+  /** Per row the start of its label from the start of its card. */
+  labelStarts: Record<string, number>;
+  /** Per row the size of its label, and of the value of a slider. */
+  labelSizes: Record<string, number>;
+  /** Whether the expert head and its rows share one card. */
+  foldIsOneCard: boolean;
+  /** Whether every slider of the page has the knob in the accent. */
+  slidersInAccent: boolean;
+}
+
+/** Measures the device page on show; label names are taken from its rows. */
+export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
+  return devicePage(page).evaluate((host) => {
+    const card = (element: Element) =>
+      element.closest('ion-list.bq-rows:not([slot="content"]), .bq-fold')!;
+    const start = (element: Element) =>
+      element.getBoundingClientRect().left -
+      card(element).getBoundingClientRect().left;
+    const shadowPart = (element: Element, selector: string) =>
+      element.shadowRoot!.querySelector(selector)!;
+    const size = (element: Element) =>
+      parseFloat(getComputedStyle(element).fontSize);
+    const name = (element: Element) =>
+      element.textContent!.trim().replace(/\s+/g, ' ').slice(0, 30);
+
+    const bar = host.querySelector('ion-toolbar')!.getBoundingClientRect();
+    const title = host
+      .querySelector('ion-title [role="heading"]')!
+      .getBoundingClientRect();
+
+    const labelStarts: Record<string, number> = {};
+    const labelSizes: Record<string, number> = {};
+    for (const toggle of host.querySelectorAll('ion-list.bq-rows ion-toggle')) {
+      const label = shadowPart(toggle, '.label-text-wrapper');
+      labelStarts[name(toggle)] = start(label);
+      labelSizes[name(toggle)] = size(label);
+    }
+    for (const label of host.querySelectorAll('.bq-stepper-label')) {
+      labelStarts[name(label)] = start(label);
+    }
+    for (const range of host.querySelectorAll('ion-list.bq-rows ion-range')) {
+      const label = shadowPart(range, '.label-text-wrapper');
+      const value = range.querySelector('[slot="end"]')!;
+      labelStarts[name(label)] = start(label);
+      labelSizes[name(label)] = size(label);
+      labelSizes[`${name(label)} value`] = size(value);
+    }
+    for (const head of host.querySelectorAll(
+      '.bq-fold ion-item[slot="header"]',
+    )) {
+      const label = head.querySelector('ion-label')!;
+      labelStarts[name(label)] = start(label);
+    }
+
+    const fold = host.querySelector('.bq-fold');
+    const foldRows = fold?.querySelector('ion-list[slot="content"]');
+    const foldIsOneCard =
+      !!fold &&
+      !!foldRows &&
+      foldRows.getBoundingClientRect().left ===
+        fold.querySelector('ion-item[slot="header"]')!.getBoundingClientRect()
+          .left &&
+      getComputedStyle(foldRows).borderTopLeftRadius === '0px';
+
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--ion-color-accent)';
+    host.append(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    const slidersInAccent = [...host.querySelectorAll('ion-range')].every(
+      (range) =>
+        getComputedStyle(shadowPart(range, '.range-knob')).backgroundColor ===
+        accent,
+    );
+
+    return {
+      titleOffset: title.left + title.width / 2 - (bar.left + bar.width / 2),
+      labelStarts,
+      labelSizes,
+      foldIsOneCard,
+      slidersInAccent,
+    };
+  });
+}

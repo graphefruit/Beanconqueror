@@ -10,6 +10,7 @@ import { profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
   devicePage,
+  devicePageLayout,
   holdSlidersLocked,
   moveSlider,
   openDevicePage,
@@ -264,6 +265,38 @@ for (const name of ['Scale', 'Live graph'] as const) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('a device page centres its title, starts its rows at one edge in one size, folds the expert values into one card and shows its sliders in the accent', async ({
+  page,
+}) => {
+  await startOnSettings(page, undefined, 'Devices');
+  await openDevicePage(page, 'Scale');
+  await devicePage(page)
+    .getByRole('button', { name: /^Troubleshooting & expert/ })
+    .click();
+  const scale = await devicePageLayout(page);
+  expect(Math.abs(scale.titleOffset)).toBeLessThanOrEqual(1);
+  expect(scale.foldIsOneCard).toBe(true);
+  expect(scale.slidersInAccent).toBe(true);
+  const [edge] = Object.values(scale.labelStarts);
+  expect(edge).toBeGreaterThanOrEqual(12);
+  for (const [row, start] of Object.entries(scale.labelStarts)) {
+    expect(Math.abs(start - edge), row).toBeLessThanOrEqual(1);
+  }
+  const [size] = Object.values(scale.labelSizes);
+  for (const [row, each] of Object.entries(scale.labelSizes)) {
+    expect(each, row).toBe(size);
+  }
+
+  await backToDevices(page);
+  await openDevicePage(page, 'Live graph');
+  const graph = await devicePageLayout(page);
+  expect(Math.abs(graph.titleOffset)).toBeLessThanOrEqual(1);
+  expect(graph.slidersInAccent).toBe(true);
+  for (const [row, each] of Object.entries(graph.labelSizes)) {
+    expect(each, row).toBe(size);
+  }
+});
 
 test('a graph colour is stored and reset after the question', async ({
   page,
