@@ -117,9 +117,11 @@ describe('BeansPage', () => {
     toast.showUndoToast.and.resolveTo(false);
     helper = jasmine.createSpyObj<UIBeanHelper>('UIBeanHelper', [
       'addBean',
+      'openBeanForm',
       'getUsedWeightPerBean',
     ]);
     helper.addBean.and.resolveTo();
+    helper.openBeanForm.and.resolveTo(undefined);
     announce = jasmine.createSpy('announce');
     nfc = new FakeNfcPort();
     nfc.current = 'none';
@@ -432,7 +434,7 @@ describe('BeansPage', () => {
       live: false,
     });
     await page().emptyAction();
-    expect(helper.addBean.calls.count()).toBe(1);
+    expect(helper.openBeanForm.calls.count()).toBe(1);
   });
 
   describe('the button "View"', () => {
@@ -619,7 +621,22 @@ describe('BeansPage', () => {
 
   it('adds a bean with the "+"', async () => {
     await page().add();
-    expect(helper.addBean.calls.count()).toBe(1);
+    expect(helper.openBeanForm.calls.allArgs()).toEqual([
+      [{ quickStart: true, aiImport: false }],
+    ]);
+  });
+
+  it('hands over from the new bean to the scan or the import from photos', async () => {
+    const scan = spyOn(BeansPage.prototype, 'scan').and.resolveTo();
+    const ai = spyOn(BeansPage.prototype, 'aiImportBeanMulti').and.resolveTo();
+
+    helper.openBeanForm.and.resolveTo('scan');
+    await page().add();
+    helper.openBeanForm.and.resolveTo('ai');
+    await page().add();
+
+    expect(scan).toHaveBeenCalledTimes(1);
+    expect(ai).toHaveBeenCalledTimes(1);
   });
 
   describe('"Scan pack"', () => {

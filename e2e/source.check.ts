@@ -503,13 +503,13 @@ describe('src/index.html', () => {
   });
 });
 
-// How the directive behaves on an ion-button: its unit test.
-test('Save of the add-bean form ignores a second tap', () => {
-  const save = read('src/app/beans/beans-add/beans-add.component.html').match(
-    /<ion-button\b[^>]*\(click\)="addBean\(\)"[^>]*>/,
+// The save line is off while a save runs; its unit test shows how.
+test('Save of the bean page ignores a second tap', () => {
+  const save = read('src/app/beans/bean-form/bean-form.component.html').match(
+    /<app-save-line\b[^>]*>/,
   )?.[0];
 
-  assert.match(save ?? '', /\sdisable-double-click\s/);
+  assert.match(save ?? '', /\[busy\]="busy\(\)"/);
 });
 
 // The start sequence needs a device: the messages of the data updates appear

@@ -20,6 +20,7 @@
   "overrides": [
     {
       "files": [
+        "src/app/beans/bean-form/**/*.scss",
         "src/app/beans/bean-scan/**/*.scss",
         "src/app/helper/**/*.scss",
         "src/app/info/**/*.scss",
@@ -34,6 +35,7 @@
         "src/app/settings/group/**/*.scss",
         "src/app/settings/sections/**/*.scss",
         "src/app/statistic/**/*.scss",
+        "src/app/roasting-section/roast/**/*.scss",
         "src/app/water-section/water/water-form/**/*.scss",
         "src/components/ui/**/*.scss",
         "src/theme/_bq-blocks.scss"

@@ -10,27 +10,16 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
+import { emptyOrigin } from '../../stores/beans/bean-origin-rules';
 import { roastShownAs } from '../../stores/beans/bean-rules';
+import { storedRoast } from '../../stores/roasts/stored-roast';
 import { Config } from '../objectConfig/objectConfig';
 import { storedFields, storedNumber } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
 
 /** An origin with all fields empty. */
 export function createEmptyBeanInformation(): IBeanInformation {
-  return {
-    country: '',
-    region: '',
-    farm: '',
-    farmer: '',
-    elevation: '',
-    harvest_time: '',
-    variety: '',
-    processing: '',
-    certification: '',
-    percentage: 0,
-    purchasing_price: 0,
-    fob_price: 0,
-  };
+  return emptyOrigin();
 }
 
 export class Bean implements IBean {
@@ -210,12 +199,12 @@ export class Bean implements IBean {
       );
     }
 
-    // Newer version, this information may not exist
-    if (beanObj.bean_roast_information) {
+    // Older versions stored no roast information, or null.
+    if (Object.hasOwn(beanObj, 'bean_roast_information')) {
       this.bean_roast_information = new BeanRoastInformation();
       Object.assign(
         this.bean_roast_information,
-        beanObj.bean_roast_information,
+        storedRoast(beanObj.bean_roast_information),
       );
     }
   }

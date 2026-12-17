@@ -71,7 +71,6 @@
   "src/services/uiAlert.ts",
   "src/services/uiBaristamodeBrewStorage.ts",
   "src/services/uiGraphHelper.ts",
-  "src/services/uiGreenBeanHelper.ts",
   "src/services/uiHelper.ts",
   "src/services/uiImage.ts",
   "src/services/uiRoastingMachineHelper.ts"

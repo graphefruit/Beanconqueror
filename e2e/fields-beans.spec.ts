@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, openAddBean } from './support/beans';
+import { closeBeanPage, dialogsClosed, openAddBean } from './support/beans';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { readStoredValue } from './support/stored-values';
@@ -74,12 +74,9 @@ test('a field switched on in the bean form is stored and shown there', async ({
 
   await page.getByRole('tab', { name: mainTabName('Beans') }).click();
   await openAddBean(page);
-  await expect(
-    page
-      .getByRole('tabpanel', { name: 'General' })
-      .getByText('Buy date', { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  // Switched on, the buy date stands in the card of the bag, not in "More fields".
+  await expect(page.getByRole('group', { name: 'Buy date' })).toBeVisible();
+  await closeBeanPage(page);
   await dialogsClosed(page);
 
   await page.reload();

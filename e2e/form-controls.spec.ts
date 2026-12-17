@@ -69,24 +69,22 @@ test.beforeEach(async ({ page }) => {
   await startWithSkippedFirstRun(page);
 });
 
-test('a choice list marks the picked option as checked', async ({ page }) => {
+test('a segment marks the picked option as checked, and the arrow keys move it', async ({
+  page,
+}) => {
   await openAddBean(page);
-  // Opened from the keyboard: Ionic layers the select's visible wrapper over
-  // its button, so a pointer click on the button itself never lands.
-  await page.getByRole('button', { name: /^Roast type/ }).focus();
-  await page.keyboard.press('Enter');
 
-  const choices = page.getByRole('alertdialog', { name: 'Roast type' });
-  await expect(choices.getByRole('radio', { name: 'Unknown' })).toBeChecked();
-  const filter = choices.getByRole('radio', { name: 'Filter' });
+  const types = page.getByRole('radiogroup', { name: 'Roast type' });
+  const filter = types.getByRole('radio', { name: 'Filter' });
+  await expect(filter).not.toBeChecked();
   await filter.click();
   await expect(filter).toBeChecked();
-  await expect(
-    choices.getByRole('radio', { name: 'Unknown' }),
-  ).not.toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(types.getByRole('radio', { name: 'Espresso' })).toBeChecked();
+  await expect(filter).not.toBeChecked();
 });
 
-test('the add-bean form labels its fields and its rating slider follows the arrow keys', async ({
+test('the bean page labels its fields and rates with stars on the scale 5', async ({
   page,
 }) => {
   await openAddBean(page);
@@ -94,17 +92,15 @@ test('the add-bean form labels its fields and its rating slider follows the arro
   const name = textField(page, /^Name/);
   await expect(name).toBeVisible();
   // The label is shown on screen, not only exposed to screen readers.
-  await expect(page.getByText(/^Name\*?$/)).toBeVisible();
+  await expect(page.getByText('Name', { exact: true })).toBeVisible();
 
-  const rating = page.getByRole('slider', { name: /Rating/ });
-  await expect(rating).toHaveAttribute('aria-valuenow', '0');
-  await rating.focus();
+  // On the scale 5 the rating is five stars; the arrow keys move it.
+  const rating = page.getByRole('radiogroup', { name: 'Rating' });
+  await rating.getByRole('radio', { name: '2 of 5' }).click();
+  await expect(rating.getByRole('radio', { name: '2 of 5' })).toBeChecked();
   await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(rating).toHaveAttribute('aria-valuenow', '2');
-  await expect(rating).toHaveAttribute('aria-valuetext', '2 of 5');
-  await page.keyboard.press('ArrowLeft');
-  await expect(rating).toHaveAttribute('aria-valuenow', '1');
+  await expect(rating.getByRole('radio', { name: '3 of 5' })).toBeChecked();
+  await expect(rating.getByRole('radio', { name: '2 of 5' })).not.toBeChecked();
 });
 
 for (const dark of [false, true]) {
@@ -136,58 +132,66 @@ for (const dark of [false, true]) {
     ).toBeGreaterThanOrEqual(3);
   });
 
-  test(`choice dialog radios show both states against the dialog (${theme})`, async ({
+  test(`choice sheet radios show both states against the sheet (${theme})`, async ({
     page,
   }) => {
     await openAddBean(page);
     await setDark(page, dark);
-    await page.getByRole('button', { name: /^Roast type/ }).focus();
-    await page.keyboard.press('Enter');
-    const choices = page.getByRole('alertdialog', { name: 'Roast type' });
-    await expect(choices.getByRole('radio', { name: 'Unknown' })).toBeChecked();
+    await page.getByRole('button', { name: /^Roast style/ }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Roast style' }),
+    ).toBeVisible();
+    // The content is slotted into the dialog: it is found on the page.
+    await expect(page.getByRole('radio', { name: 'Unknown' })).toBeChecked();
 
-    const ring = async (name: string) =>
-      firstColour(
-        await choices
-          .getByRole('radio', { name })
-          .evaluate(
-            (radio) =>
-              getComputedStyle(radio.querySelector('.alert-radio-icon')!)
-                .borderTopColor,
-          ),
-      );
-    const surface = firstColour(
-      await choices.evaluate(
-        (dialog) => getComputedStyle(dialog).backgroundColor,
-      ),
-    );
-    const unchecked = await ring('Filter');
+    // The ring of a radio is drawn in its shadow root; the surface is the
+    // first background behind it that is not transparent.
+    const ring = (name: string) =>
+      page.getByRole('radio', { name }).evaluate((radio) => {
+        const host = radio.closest('ion-radio') ?? radio;
+        const icon = host.shadowRoot?.querySelector('.radio-icon') ?? host;
+        let node: Element | null = icon;
+        let surface = '';
+        while (node && !surface) {
+          const colour = getComputedStyle(node).backgroundColor;
+          if (colour !== 'rgba(0, 0, 0, 0)' && colour !== 'transparent') {
+            surface = colour;
+          }
+          const root = node.getRootNode();
+          node =
+            node.parentElement ??
+            (root instanceof ShadowRoot ? root.host : null);
+        }
+        return { ring: getComputedStyle(icon).borderTopColor, surface };
+      });
     const checked = await ring('Unknown');
-    expect(contrast(unchecked, surface)).toBeGreaterThanOrEqual(3);
-    expect(contrast(checked, surface)).toBeGreaterThanOrEqual(3);
-    expect(checked).not.toEqual(unchecked);
+    const unchecked = await ring('Cinnamon Roast');
+    for (const state of [checked, unchecked]) {
+      expect(
+        contrast(firstColour(state.ring), firstColour(state.surface)),
+      ).toBeGreaterThanOrEqual(3);
+    }
+    expect(checked.ring).not.toEqual(unchecked.ring);
   });
 }
 
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';
-  test(`a text field keeps a visible edge (${theme})`, async ({ page }) => {
+
+  test(`a field shows a line under its value while it has the focus (${theme})`, async ({
+    page,
+  }) => {
     await openAddBean(page);
     await setDark(page, dark);
 
-    // The field is drawn by its item: the bottom line of the item's inner row
-    // (inset lines) or of the whole row (full lines).
-    const edge = await textField(page, /^Name/).evaluate((input) => {
-      const item = input.closest('ion-item')!;
-      const native = item.shadowRoot!.querySelector('.item-native')!;
-      const line = [item.shadowRoot!.querySelector('.item-inner')!, native]
-        .map((part) => getComputedStyle(part))
-        .find((style) => parseFloat(style.borderBottomWidth) > 0)!;
-      return {
-        line: line.borderBottomColor,
-        surface: getComputedStyle(native).backgroundColor,
-      };
-    });
+    // A cell has no box; the focus shows the ring around the cell
+    // and a line under the value.
+    const name = textField(page, /^Name/);
+    await name.focus();
+    const edge = await name.evaluate((field) => ({
+      line: getComputedStyle(field).borderBottomColor,
+      surface: getComputedStyle(field.closest('.bq-card')!).backgroundColor,
+    }));
     const surface = firstColour(edge.surface);
     expect(
       contrast(firstColour(edge.line, surface), surface),

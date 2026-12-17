@@ -52,6 +52,13 @@ describe('BeansDetailComponent', () => {
     stored.set(new Map());
     usage.set(new Map());
     settings = new Settings();
+    // The fields of an installation from before roast degree and type were on.
+    Object.assign(settings.bean_manage_parameters, {
+      roast: false,
+      roast_range: false,
+      url: true,
+      bean_information: false,
+    });
     settings.freeze_coffee_beans = true;
     settings.date_format = 'DD.MM.YYYY';
     for (const key of Object.keys(settings.bean_manage_parameters)) {

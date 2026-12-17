@@ -11,13 +11,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ChoiceOption } from '../choice-sheet/choice-sheet.component';
-
-const STEPS: Readonly<Record<string, number>> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
+import { chooseByKey, radioTabStop } from '../radio-keys/radio-keys';
 
 /**
  * A single choice as chips of text (V4: 32 to the eye, a 44 target): a radio
@@ -118,12 +112,12 @@ export class ChipGroupComponent<T> {
   private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>('chip');
 
   /** The chip Tab reaches: the chosen one, else the first. */
-  protected readonly focusable = computed(() => {
-    const options = this.options();
-    return options.some((option) => option.value === this.value())
-      ? this.value()
-      : options[0]?.value;
-  });
+  protected readonly focusable = computed(() =>
+    radioTabStop(this.values(), this.value()),
+  );
+  private readonly values = computed(() =>
+    this.options().map((option) => option.value),
+  );
 
   /** Focuses the chosen chip, e.g. after a question about it was cancelled. */
   public focus(): void {
@@ -134,17 +128,12 @@ export class ChipGroupComponent<T> {
   }
 
   protected move(event: KeyboardEvent, at: number): void {
-    const step = STEPS[event.key];
-    if (step === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const options = this.options();
-    const rtl =
-      getComputedStyle(event.target as Element).direction === 'rtl' &&
-      (event.key === 'ArrowRight' || event.key === 'ArrowLeft');
-    const next = (at + (rtl ? -step : step) + options.length) % options.length;
-    this.value.set(options[next].value);
-    this.chips()[next]?.nativeElement.focus();
+    chooseByKey(
+      event,
+      at,
+      this.values(),
+      (value) => this.value.set(value),
+      this.chips(),
+    );
   }
 }

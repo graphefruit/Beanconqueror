@@ -357,6 +357,8 @@ export function textField(page: Page, name: string | RegExp): Locator {
 export interface StoredRoast {
   roaster_machine: string;
   bean_uuid: string;
+  green_bean_weight: number;
+  roast_length: number;
 }
 
 /** The stored beans with this name, with their roast and their origins. */
@@ -415,6 +417,23 @@ export function greenBeanSegment(
   return page
     .locator('app-green-beans')
     .getByRole('tab', { name, exact: true });
+}
+
+/** The roast mask; Ionic puts its content into the dialog through a slot. */
+export function roastMask(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('ion-modal').filter({
+    has: page.getByRole('heading', { level: 1, name: /^(Roast|Edit roast)$/ }),
+  });
+}
+
+/**
+ * The pieces of the head of the roast mask ("Brazil Cerrado", "green coffee", "3,500 g left"),
+ * each as it is read: the dots between them are hidden from screen readers.
+ */
+export function roastHeadPieces(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return roastMask(page).locator('.head-line app-pieces .piece');
 }
 
 export async function greenBeanAction(

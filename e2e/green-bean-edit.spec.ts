@@ -3,14 +3,13 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { BEANS } from './support/bean-data';
-import { dialogsClosed, showTab } from './support/beans';
+import { closeBeanPage, dialogsClosed, showTab } from './support/beans';
 import {
   createRoastingDataSet,
   GREEN_BEANS,
   greenBeanAction,
   greenBeanCard,
   greenBeanNames,
-  greenBeanSegment,
   startWithGreenBeans,
   storedGreenBean,
   storedGreenBeans,
@@ -20,10 +19,11 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of adding, editing and showing a green bean as it works today: one form with
- * the tabs "General" and "Variety information" for adding and editing, and a detail dialog that
- * also lists the beans roasted from the green bean.
+ * Adding, editing and showing a green bean: the bean page with the fields of a green bean for
+ * adding and editing, and a detail dialog that also lists the beans roasted from the green bean.
  */
+
+const DISCARD_QUESTION = /Bean information has been changed/;
 
 async function openAddGreenBean(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add green bean' }).click();
@@ -31,22 +31,30 @@ async function openAddGreenBean(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
 }
 
-test('a green bean is added with the values of its form', async ({ page }) => {
+/** Opens "More fields", where the rarer fields of a green bean wait. */
+async function openMoreFields(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^More fields/ }).click();
+}
+
+test('a green bean is added with the values of its page', async ({ page }) => {
   const data = createRoastingDataSet();
   await startWithGreenBeans(page, data);
 
   await openAddGreenBean(page);
-  await expect(page.getByRole('dialog', { name: 'Add' })).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Add' }),
+    page.getByRole('dialog', { name: 'Add green coffee' }),
   ).toBeVisible();
-  // Archiving comes with editing only.
-  await expect(page.getByRole('checkbox', { name: 'Archive?' })).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Add green coffee' }),
+  ).toBeVisible();
   await textField(page, 'Name').fill('Colombia Huila');
-  await textField(page, 'Weight').fill('3000');
+  await textField(page, /^Weight/).fill('3000');
   await textField(page, 'Cost').fill('40');
   await textField(page, 'Flavour profile').fill('Caramel');
-  await page.getByRole('checkbox', { name: 'Decaffeinated' }).click();
+  await openMoreFields(page);
+  // Archiving comes with editing only.
+  await expect(page.getByRole('switch', { name: 'Archive' })).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Decaffeinated' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Green bean added')).toBeVisible();
@@ -92,18 +100,14 @@ test('a green bean without a name is not added', async ({ page }) => {
   await startWithGreenBeans(page, data);
 
   await openAddGreenBean(page);
-  await showTab(page.getByRole('tab', { name: 'Variety information' }));
   await page.getByRole('button', { name: 'Save' }).click();
 
-  // The form goes back to the tab with the name.
-  await expect(page.getByRole('tab', { name: 'General' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
   await expect(textField(page, 'Name')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByRole('dialog', { name: 'Add' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Add green coffee' }),
+  ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await closeBeanPage(page);
   await dialogsClosed(page);
   expect(await storedGreenBeans(page)).toEqual(data.GREEN_BEANS);
 });
@@ -118,33 +122,38 @@ test('saving an edited green bean stores the changed values', async ({
   )!;
 
   await greenBeanAction(page, GREEN_BEANS.brazil, 'Edit');
-  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Edit green coffee' }),
+  ).toBeVisible();
   for (const [field, value] of [
     ['Name', GREEN_BEANS.brazil],
-    ['Buy date', '30.01.2026'],
-    ['Weight', '5000'],
-    ['Cost', '45'],
+    [/^Weight/, '5000'],
+    ['Cost', '45.00'],
     ['Flavour profile', 'Nutty'],
     ['Cupping points', '86'],
     ['Website', 'https://example.com/brazil'],
     ['EAN / Articlenumber', '4006381333931'],
     ['Notes', 'Natural\nfrom the cooperative'],
-  ]) {
+  ] as const) {
     await expect(textField(page, field)).toHaveValue(value);
   }
-  // The stars used to stay empty here whatever the rating.
+  // The rating on the scale of the beans, here 5: as stars.
   await expect(
     page
-      .locator('green-bean-general-information')
-      .getByRole('img', { name: 'Rating: 4 of 5 stars' }),
-  ).toBeVisible();
+      .getByRole('radiogroup', { name: 'Rating' })
+      .getByRole('radio', { name: '4 of 5' }),
+  ).toBeChecked();
   await expect(
-    page.getByRole('checkbox', { name: 'Archive?' }),
-  ).not.toBeChecked();
+    page.getByRole('button', { name: 'Buy date: 30.01.2026' }),
+  ).toBeVisible();
+  // What is left after the roasts of the green bean.
+  await expect(page.getByText('Stock', { exact: true })).toBeVisible();
+  await openMoreFields(page);
+  await expect(page.getByRole('switch', { name: 'Archive' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add Photo' })).toBeVisible();
 
   await textField(page, 'Name').fill('Brazil Cerrado Mineiro');
-  await textField(page, 'Weight').fill('4500');
+  await textField(page, /^Weight/).fill('4500');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Green bean edited')).toBeVisible();
@@ -178,62 +187,41 @@ test('a green bean without a name is not saved', async ({ page }) => {
   await textField(page, 'Name').fill(' ');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Edit green coffee' }),
+  ).toBeVisible();
+  await closeBeanPage(page);
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Yes' })
+    .click();
   await dialogsClosed(page);
   expect(await storedGreenBeans(page)).toEqual(data.GREEN_BEANS);
 });
 
-test('cancelling, the back key and the back button drop the changes without a question', async ({
+test('closing, the back key and Escape ask before the changes are dropped', async ({
   page,
 }) => {
   const data = createRoastingDataSet();
   await startWithGreenBeans(page, data);
   const leave = [
-    () => page.getByRole('button', { name: 'Cancel' }).click(),
+    () => closeBeanPage(page),
     () => pressHardwareBack(page),
-    () =>
-      page
-        .locator('ion-modal')
-        .getByRole('button', { name: 'Back', exact: true })
-        .click(),
+    () => page.keyboard.press('Escape'),
   ];
 
   for (const way of leave) {
     await greenBeanAction(page, GREEN_BEANS.kenya, 'Edit');
     await textField(page, 'Name').fill('Dropped');
     await way();
-    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText(DISCARD_QUESTION);
+    await question.getByRole('button', { name: 'Yes' }).click();
     await dialogsClosed(page);
     await expect(greenBeanCard(page, GREEN_BEANS.kenya)).toBeVisible();
     await expect(greenBeanCard(page, 'Dropped')).toHaveCount(0);
   }
   expect(await storedGreenBeans(page)).toEqual(data.GREEN_BEANS);
-});
-
-test('ticking "Archive?" in the dialog moves the green bean to the archive', async ({
-  page,
-}) => {
-  await startWithGreenBeans(page);
-
-  await greenBeanAction(page, GREEN_BEANS.ethiopia, 'Edit');
-  await page.getByRole('checkbox', { name: 'Archive?' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(toast(page, 'Green bean edited')).toBeVisible();
-  await dialogsClosed(page);
-  expect(await greenBeanNames(page)).toEqual([
-    GREEN_BEANS.brazil,
-    GREEN_BEANS.kenya,
-  ]);
-  expect((await storedGreenBean(page, GREEN_BEANS.ethiopia))?.finished).toBe(
-    true,
-  );
-  await showTab(greenBeanSegment(page, 'Archive'));
-  expect(await greenBeanNames(page)).toEqual([
-    GREEN_BEANS.ethiopia,
-    GREEN_BEANS.sumatra,
-  ]);
 });
 
 test('a long press on a card opens the green bean for editing', async ({
@@ -250,7 +238,9 @@ test('a long press on a card opens the green bean for editing', async ({
   await page.clock.runFor(600);
   await card!.dispatchEvent('touchend');
 
-  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Edit green coffee' }),
+  ).toBeVisible();
   await expect(textField(page, 'Name')).toHaveValue(GREEN_BEANS.kenya);
 });
 

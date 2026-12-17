@@ -6,10 +6,10 @@ import {
   BEAN_TEST_NOW,
   beanAction,
   beanCardValue,
+  closeBeanPage,
   dialogsClosed,
   findBean,
   openBeansTab,
-  saveBean,
   showTab,
 } from './support/beans';
 import { openFromProfile } from './support/profile';
@@ -24,8 +24,8 @@ import {
 import { seedDatabase } from './support/seed';
 
 /**
- * Characterization of choosing a roasting machine as it works today: the chooser behind the field
- * "Roasting machine" on the tab "Roast information" of a bean roasted from a green bean.
+ * Choosing a roasting machine: the chooser behind the row "Roasting machine" of the roast mask,
+ * opened with "Edit roast" on the bean page of a bean roasted from a green bean.
  */
 
 const machineSelect = (page: Page) =>
@@ -45,6 +45,24 @@ async function editBeanRoast(
   // A trial click waits until the dialog has finished sliding in.
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
 }
+
+/** Opens the roast mask from the bean page. */
+async function openRoast(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Edit roast/ }).click();
+  await expect(machineSelect(page)).toBeVisible();
+}
+
+/** Saves the roast, then leaves the bean page unchanged. */
+async function saveRoast(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /^Edit roast/ })).toBeVisible();
+  await closeBeanPage(page);
+  await dialogsClosed(page);
+}
+
+/** The name of the row of the machine with its value. */
+const machineName = (name: string) =>
+  new RegExp(`^Roasting machine,? ${name}$`);
 
 /** Opens the chooser; a tap during the tab change can get lost, so it is repeated. */
 async function openChooser(page: Page): Promise<void> {
@@ -66,9 +84,9 @@ test('the chooser offers the machines in the stored order, archived ones on thei
 }) => {
   const data = createRoastingDataSet();
   await editBeanRoast(page, data, BEANS.alpha);
-  await showTab(page.getByRole('tab', { name: 'Roast information' }));
+  await openRoast(page);
   await expect(machineSelect(page)).toHaveAccessibleName(
-    `Roasting machine, ${MACHINES.aillio}`,
+    machineName(MACHINES.aillio),
   );
 
   await openChooser(page);
@@ -105,14 +123,14 @@ test('the chooser offers the machines in the stored order, archived ones on thei
   await chooser.getByRole('button', { name: 'Cancel' }).click();
   await expect(chooser).toHaveCount(0);
   await expect(machineSelect(page)).toHaveAccessibleName(
-    `Roasting machine, ${MACHINES.aillio}`,
+    machineName(MACHINES.aillio),
   );
 });
 
 test('a chosen machine is stored with the bean', async ({ page }) => {
   const data = createRoastingDataSet();
   await editBeanRoast(page, data, BEANS.alpha);
-  await showTab(page.getByRole('tab', { name: 'Roast information' }));
+  await openRoast(page);
 
   await openChooser(page);
   const chooser = page.locator('app-roasting-machine-modal-select');
@@ -120,7 +138,7 @@ test('a chosen machine is stored with the bean', async ({ page }) => {
   await chooser.getByRole('button', { name: 'Choose' }).click();
   await expect(chooser).toHaveCount(0);
   await expect(machineSelect(page)).toHaveAccessibleName(
-    `Roasting machine, ${MACHINES.gene}`,
+    machineName(MACHINES.gene),
   );
 
   // An archived machine can be chosen as well.
@@ -129,9 +147,9 @@ test('a chosen machine is stored with the bean', async ({ page }) => {
   await chooser.getByRole('radio', { name: MACHINES.behmor }).click();
   await chooser.getByRole('button', { name: 'Choose' }).click();
   await expect(machineSelect(page)).toHaveAccessibleName(
-    `Roasting machine, ${MACHINES.behmor}`,
+    machineName(MACHINES.behmor),
   );
-  await saveBean(page);
+  await saveRoast(page);
 
   const [bean] = await storedRoastedBeans(page, BEANS.alpha);
   expect(bean.bean_roast_information.roaster_machine).toBe(
@@ -153,7 +171,7 @@ test('without archived machines the chooser has no archive tab', async ({
     },
     BEANS.alpha,
   );
-  await showTab(page.getByRole('tab', { name: 'Roast information' }));
+  await openRoast(page);
 
   await openChooser(page);
   const chooser = page.locator('app-roasting-machine-modal-select');
@@ -161,28 +179,27 @@ test('without archived machines the chooser has no archive tab', async ({
   await expect(chooser.getByRole('tab')).toHaveAccessibleName('Current');
 });
 
-test('only a bean roasted from a green bean has the roast tab', async ({
+test('only a bean roasted from a green bean offers "Edit roast"', async ({
   page,
 }) => {
   await editBeanRoast(page, createRoastingDataSet(), BEANS.ethiopia);
 
-  await expect(page.getByRole('tab', { name: 'General' })).toBeVisible();
-  await expect(
-    page.getByRole('tab', { name: 'Roast information' }),
-  ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: /^Edit roast/ })).toHaveCount(
+    0,
+  );
+  await closeBeanPage(page);
   await dialogsClosed(page);
 });
 
 test('the machine page counts a bean on its new machine', async ({ page }) => {
   const data = createRoastingDataSet();
   await editBeanRoast(page, data, BEANS.alpha);
-  await showTab(page.getByRole('tab', { name: 'Roast information' }));
+  await openRoast(page);
   await openChooser(page);
   const chooser = page.locator('app-roasting-machine-modal-select');
   await chooser.getByRole('radio', { name: MACHINES.ikawa }).click();
   await chooser.getByRole('button', { name: 'Choose' }).click();
-  await saveBean(page);
+  await saveRoast(page);
 
   await openFromProfile(page, 'Green beans');
   await openRoastingMachinePage(page);
