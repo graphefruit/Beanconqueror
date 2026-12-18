@@ -70,17 +70,18 @@ export class BeanSortFilterHelperService {
     }
   }
 
+  /**
+   * The beans given that pass, sorted, as a new list of the same beans: the
+   * filters and sorts only read them, so the stored beans need no copy.
+   */
   public initializeBeansView(
     _type: string,
-    _beans: Array<Bean>,
+    _beans: readonly Bean[],
     _searchText: string,
     _sort: IBeanPageSort,
     _filter: IBeanPageFilter,
   ) {
-    let filterBeans: Array<Bean> = this.manageFilterBeans(
-      _type,
-      this.uiHelper.cloneData(_beans),
-    );
+    let filterBeans: Array<Bean> = this.manageFilterBeans(_type, [..._beans]);
 
     filterBeans = this.manageFavourites(_filter, filterBeans);
 

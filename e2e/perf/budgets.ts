@@ -32,6 +32,11 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * 1,801 / 3,875 / 7,814 brews, which are saved once without it. While the sort by last use went
  * through all brews for both beans of every comparison, one run took 3,150 / 5,448 / 9,372 ms.
  *
+ * `beanFilterOpen` and `beanFilterOpenLongestFrame` are from three runs (2026-12-18, machine 21 to
+ * 86 % busy), by the same rule; "(7,000)" marks a budget raised to the one for fewer brews.
+ * Provisional until runs on an idle machine. While every opening of the sheet copied all beans
+ * deeply for each count, two runs took 244 to 281 ms with a longest frame of 150 to 167 ms.
+ *
  * `brewListScroll` and `brewListScrollLongestFrame` are from scrolling 300 screen heights from the
  * top, four to five values per budget from two runs (2026-12-03, machine 14 to 28 % busy).
  * `brewListScrollLongestFrame` follows the rule above. `brewListScroll` is the time per screen
@@ -56,6 +61,12 @@ export interface Budget {
   beanListOpen: number;
   /** The same with the current beans sorted by "recently used", newest first. */
   beanListOpenByLastUse: number;
+  /**
+   * The sheet "Sort and filter" of the bean list, from the tap until it shows and the main thread
+   * is quiet, and the longest frame meanwhile.
+   */
+  beanFilterOpen: number;
+  beanFilterOpenLongestFrame: number;
   /**
    * Profile > Green beans with 500 green beans and every bean roasted from one, until the cards
    * show and the main thread is quiet. Provisional (the bean list's) until the first runs on an
@@ -126,6 +137,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     search: 170, // 90 / 112
     beanListOpen: 640, // 414 / 488
     beanListOpenByLastUse: 540, // 399 / 414
+    beanFilterOpen: 250, // 177 / 187
+    beanFilterOpenLongestFrame: 140, // 67 / 83
     greenBeanListOpen: 640, // provisional
     beanDeleteWithBrews: 600, // 438 / 458
     millDeleteWithBrews: 540, // 408 / 410
@@ -146,6 +159,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     search: 200, // 118 / 146
     beanListOpen: 640, // 414 / 432
     beanListOpenByLastUse: 540, // 403 / 411
+    beanFilterOpen: 250, // 146 / 147 (7,000)
+    beanFilterOpenLongestFrame: 140, // 50 / 50 (7,000)
     greenBeanListOpen: 640, // provisional
     beanDeleteWithBrews: 740, // 562 / 565
     millDeleteWithBrews: 660, // 500 / 503
@@ -166,6 +181,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     search: 200, // 111 / 116
     beanListOpen: 680, // 459 / 519
     beanListOpenByLastUse: 550, // 406 / 418
+    beanFilterOpen: 250, // 145 / 162 (7,000)
+    beanFilterOpenLongestFrame: 140, // 50 / 50 (7,000)
     greenBeanListOpen: 680, // provisional
     beanDeleteWithBrews: 1_300, // 853 / 954
     millDeleteWithBrews: 970, // 726 / 741

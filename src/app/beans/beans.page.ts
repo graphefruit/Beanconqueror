@@ -303,6 +303,11 @@ export class BeansPage {
     ];
   });
 
+  /** The beans by name as the sort helper reads them, built once per change of the beans. */
+  private readonly legacyBeans = computed(() =>
+    beansByName(this.entries()).map(readOnlyLegacyBean),
+  );
+
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
   );
@@ -660,7 +665,7 @@ export class BeansPage {
     const passed = this.beanSortFilterHelper
       .initializeBeansView(
         'all',
-        beansByName(this.entries()).map(readOnlyLegacyBean),
+        this.legacyBeans(),
         query.toLowerCase(),
         sort,
         filter,

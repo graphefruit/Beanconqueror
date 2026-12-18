@@ -5,7 +5,7 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
-import { beanAction } from '../support/beans';
+import { beanAction, beanFilterButton } from '../support/beans';
 import { brewField, brewList, fillBrewField } from '../support/brew-form';
 import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
@@ -29,6 +29,8 @@ import {
   installPerfObserver,
   markFileChange,
   measureMachineLoad,
+  recordedFrames,
+  recordFrames,
   report,
   scrollListBy,
   spinnerGoneAfterInput,
@@ -441,6 +443,40 @@ for (const tier of TIERS) {
       report(testInfo, tier, 'bean list', { ...beans });
       if (checkBudgets) {
         checkBudget('beanListOpen', beans.settled, budget, testInfo);
+      }
+    });
+
+    test('bean filter sheet opens', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
+      await waitUntilSettled(
+        page,
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
+        'input',
+      );
+
+      await recordFrames(page);
+      await beanFilterButton(page).click();
+      const sheet = await waitUntilSettled(
+        page,
+        { selector: 'app-filter-sheet h1.title', text: 'Sort and filter' },
+        'input',
+      );
+      const frames = await recordedFrames(page, sheet);
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'bean filter sheet', {
+        ...sheet,
+        longestFrame: frames.longestFrame,
+        slowFrames: frames.slowFrames,
+      });
+      if (checkBudgets) {
+        checkBudget('beanFilterOpen', sheet.settled, budget, testInfo);
+        checkBudget(
+          'beanFilterOpenLongestFrame',
+          frames.longestFrame,
+          budget,
+          testInfo,
+        );
       }
     });
 

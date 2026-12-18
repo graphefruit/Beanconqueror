@@ -414,7 +414,7 @@ statistics, start-up or backups.
   that already have their change info as well. The import test goes through Settings > Import with the generated ZIP.
 - Measured: start until the home screen is interactive, opening the brew list and scrolling it
   300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
-  (also sorted by last use),
+  (also sorted by last use), opening its sheet "Sort and filter" (also its longest frame),
   deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, the bean page of the statistics (in the period and the available beans) and the table of the brews per day over all time, export (from the tap until the app hands the ZIP to the
   browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
 - Saving a new and an edited brew (from the tap on Save until the toast and a quiet main thread)
