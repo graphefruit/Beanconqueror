@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { refreshTextScale } from '../../../classes/angular/text-scale';
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CuppingFlavorSheetComponent } from '../cupping-flavor-sheet/cupping-flavor-sheet.component';
@@ -41,6 +42,7 @@ describe('CuppingFlavorSheetComponent', () => {
       CUPPING_1: 'Fruchtnoten',
       CUPPING_2: 'Zitrusfrüchte',
       CUPPING_4: 'Limette',
+      A11Y: { SEARCH_FLAVORS: 'Aromen durchsuchen' },
       CUPPING: {
         UNKNOWN_AROMA: 'Unbekanntes Aroma {{number}}',
         REMOVED: '{{name}} entfernt',
@@ -58,6 +60,13 @@ describe('CuppingFlavorSheetComponent', () => {
     await settle();
   });
 
+  it('says in the search field what it searches, in the app language', () => {
+    const search = element().querySelector<
+      HTMLElement & { placeholder: string }
+    >('ion-searchbar');
+    expect(search.placeholder).toBe('Aromen durchsuchen');
+  });
+
   it('shows the groups of the wheel closed, each with the colour of its aroma', () => {
     const fruit = row('Fruchtnoten');
     expect(fruit.classList).toContain('group');
@@ -67,6 +76,20 @@ describe('CuppingFlavorSheetComponent', () => {
     expect(expand.getAttribute('aria-expanded')).toBe('false');
     // One of the 51 aromas below is ticked.
     expect(expand.textContent.trim()).toBe('1/51');
+  });
+
+  it('shows only the ticked count beside the arrow at large text', async () => {
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      await settle();
+      expect(
+        row('Fruchtnoten').querySelector('.expand').textContent.trim(),
+      ).toBe('1');
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('opens a group and ticks an aroma at once for the page', async () => {

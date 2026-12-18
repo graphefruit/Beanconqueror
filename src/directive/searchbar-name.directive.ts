@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   Directive,
   effect,
   ElementRef,
@@ -14,7 +15,35 @@ import { translateIonicLabels } from '../services/a11y/ionic-labels';
 
 type StencilElement = HTMLElement & {
   componentOnReady?: () => Promise<unknown>;
+  placeholder?: string;
 };
+
+let ruler: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Whether `text` fits the text room of the search field `field`: its width
+ * less the room its input keeps for the magnifier and the end.
+ */
+function fitsField(field: HTMLElement, text: string): boolean {
+  const input = field.querySelector('input');
+  if (!input) {
+    return true;
+  }
+  const style = getComputedStyle(input);
+  const room =
+    field.getBoundingClientRect().width -
+    parseFloat(style.paddingInlineStart) -
+    parseFloat(style.paddingInlineEnd) -
+    parseFloat(style.borderInlineStartWidth) -
+    parseFloat(style.borderInlineEndWidth);
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) {
+    return true;
+  }
+  // The shorthand is empty where a part cannot be written in it.
+  ruler.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  return ruler.measureText(text).width <= room;
+}
 
 /**
  * Names the search field of an ion-searchbar after what it searches, and its
@@ -29,6 +58,15 @@ export class SearchbarNameDirective {
 
   /** What the field searches, e.g. "Search beans". */
   public readonly searchName = input.required<string>();
+  /**
+   * Shows the name as the placeholder where it fits the field, else the
+   * short "Search"; Ionic's own placeholder is English.
+   */
+  public readonly namePlaceholder = input(false, {
+    transform: booleanAttribute,
+  });
+
+  private readonly fits = signal(true);
 
   private readonly rendered = signal(false);
   private readonly language = toSignal(this.translate.onLangChange);
@@ -48,6 +86,28 @@ export class SearchbarNameDirective {
         .querySelector('input.searchbar-input')
         ?.setAttribute('aria-label', name);
       translateIonicLabels(this.host, this.translate);
+    });
+
+    // Measured like the field draws it: the width follows screen and text size.
+    effect((onCleanup) => {
+      const name = this.searchName();
+      if (!this.namePlaceholder() || !this.rendered()) {
+        return;
+      }
+      const measure = () => this.fits.set(fitsField(this.host, name));
+      const observer = new ResizeObserver(measure);
+      observer.observe(this.host);
+      measure();
+      onCleanup(() => observer.disconnect());
+    });
+
+    effect(() => {
+      this.language();
+      if (this.namePlaceholder()) {
+        this.host.placeholder = this.fits()
+          ? this.searchName()
+          : (this.translate.instant('LIST_HEAD_SEARCH_SHORT') as string);
+      }
     });
   }
 }

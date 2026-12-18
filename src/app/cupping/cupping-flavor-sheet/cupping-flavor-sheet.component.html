@@ -1,6 +1,6 @@
 <app-sheet-head [title]="'ADD_FLAVORS_AROMAS_TITLE' | translate" (closed)="close($event)" />
 <ion-content>
-  <ion-searchbar [searchName]="'A11Y.SEARCH_FLAVORS' | translate" [ngModel]="search()"
+  <ion-searchbar class="bq-search" [searchName]="'A11Y.SEARCH_FLAVORS' | translate" namePlaceholder [ngModel]="search()"
                  (ngModelChange)="searchFor($event)" debounce="300" (ionClear)="search.set('')" />
   <ng-template #box let-flavor let-path="path">
     <button type="button" class="tick" role="checkbox" [attr.aria-checked]="!!ticked()[flavor.value]"
@@ -41,7 +41,7 @@
           @if (flavor.children.length > 0) {
             <button type="button" class="expand" [attr.aria-expanded]="open().has(flavor.value)" (click)="toggleOpen(flavor)"
                     [attr.aria-label]="'CUPPING.SUB_AROMAS' | translate: { name: flavor.translatedLabel, all: count.all, ticked: count.ticked }">
-              <span class="count" aria-hidden="true">@if (count.ticked) {{{ count.ticked }}/{{ count.all }}}</span>
+              <span class="count" aria-hidden="true">@if (count.ticked) {{{ count.ticked }}@if (!big()) {/{{ count.all }}}}</span>
               <ion-icon name="chevron-down-outline" aria-hidden="true" />
             </button>
           }
