@@ -1,17 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
-import { CapgoLLM } from '@capgo/capacitor-llm';
-import { CapgoLLMWeb } from '@capgo/capacitor-llm/dist/esm/web';
 import { Subject } from 'rxjs';
 
-import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../../enums/settings/webhookAuthType';
 import { environment } from '../../../../environments/environment';
-import {
-  GEMINI_NANO,
-  GeminiNano,
-} from '../../../../services/aiBeanImport/gemini-nano';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -28,7 +21,6 @@ import { accessibleName } from '../../../../test-utils/accessible-name';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { DataBackupComponent } from '../../../profile/data/data-backup.component';
 import { SettingsEditor } from '../../settings-editor';
-import { SettingsAiComponent } from '../settings-ai.component';
 import { SettingsArchiveComponent } from '../settings-archive.component';
 import { SettingsHapticComponent } from '../settings-haptic.component';
 import { SettingsSpeechComponent } from '../settings-speech.component';
@@ -628,167 +620,6 @@ describe('settings sections of the general tab', () => {
         ['182.5', '28', '1072', '1.2', '0.1', '203.5'],
       ]);
       expect(speech.speak.calls.any()).toBeFalse();
-    });
-  });
-
-  describe('AI provider', () => {
-    let harness: SectionHarness<SettingsAiComponent>;
-    let nano: jasmine.SpyObj<GeminiNano>;
-    let appleReadiness: jasmine.Spy;
-
-    // The plugin loads its web part on the first call, which takes longer than rendering waits.
-    beforeAll(() => CapgoLLM.getReadiness());
-
-    beforeEach(() => {
-      nano = jasmine.createSpyObj<GeminiNano>('GeminiNano', {
-        status: Promise.resolve('available'),
-        download: Promise.resolve(),
-      });
-      appleReadiness = spyOn(
-        CapgoLLMWeb.prototype,
-        'getReadiness',
-      ).and.resolveTo({ readiness: 'ready' });
-      harness = new SectionHarness(SettingsAiComponent, [
-        { provide: GEMINI_NANO, useValue: nano },
-      ]);
-      harness.configure();
-      harness.given({
-        ai_provider: AI_PROVIDER_ENUM.ANTHROPIC,
-        cloud_ai_api_key: 'key',
-      });
-    });
-
-    function placeholder(): string {
-      return harness.element.querySelector<HTMLIonInputElement>(
-        'ion-input[name="cloud_ai_model"]',
-      ).placeholder;
-    }
-
-    it('suggests a model of the provider', async () => {
-      await harness.render();
-
-      expect(placeholder()).toBe('claude-sonnet-4-20250514');
-    });
-
-    async function offeredProviders(): Promise<unknown[]> {
-      await harness.render();
-      await harness.choose(harness.t('AI_PROVIDER'));
-      return harness.offered().options.map(({ value }) => value);
-    }
-
-    it('offers no on-device model outside the app', async () => {
-      const offered = await offeredProviders();
-
-      expect(offered.length).toBe(7);
-      expect(offered).not.toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
-      expect(offered).not.toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
-    });
-
-    it('offers Apple Intelligence on an iPhone that has it, also while it is off', async () => {
-      harness.platforms = ['ios', 'capacitor'];
-      appleReadiness.and.resolveTo({
-        readiness: 'Apple Intelligence is not enabled',
-      });
-
-      const offered = await offeredProviders();
-
-      expect(offered.length).toBe(8);
-      expect(offered).toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
-    });
-
-    it('hides Apple Intelligence on iPhones without it', async () => {
-      harness.platforms = ['ios', 'capacitor'];
-      appleReadiness.and.resolveTo({
-        readiness: 'Device is not eligible for Apple Intelligence',
-      });
-
-      expect(await offeredProviders()).not.toContain(
-        AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
-      );
-    });
-
-    it('offers Gemini Nano in the Android app where the device has it', async () => {
-      harness.platforms = ['android', 'capacitor'];
-
-      const offered = await offeredProviders();
-
-      expect(offered).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
-      expect(offered).not.toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
-    });
-
-    it('offers Gemini Nano while its model still has to be downloaded', async () => {
-      harness.platforms = ['android', 'capacitor'];
-      nano.status.and.resolveTo('downloadable');
-
-      expect(await offeredProviders()).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
-    });
-
-    it('hides Gemini Nano on Android devices without it, such as a Pixel 2 XL', async () => {
-      harness.platforms = ['android', 'capacitor'];
-      nano.status.and.resolveTo('unavailable');
-
-      expect(await offeredProviders()).not.toContain(
-        AI_PROVIDER_ENUM.GEMINI_NANO,
-      );
-    });
-
-    it('hides Gemini Nano when the device cannot tell', async () => {
-      harness.platforms = ['android', 'capacitor'];
-      nano.status.and.rejectWith(new Error('AICore not installed'));
-
-      expect(await offeredProviders()).not.toContain(
-        AI_PROVIDER_ENUM.GEMINI_NANO,
-      );
-    });
-
-    it('never asks for Gemini Nano outside the Android app', async () => {
-      harness.platforms = ['ios', 'capacitor'];
-
-      expect(await offeredProviders()).not.toContain(
-        AI_PROVIDER_ENUM.GEMINI_NANO,
-      );
-      expect(nano.status).not.toHaveBeenCalled();
-    });
-
-    it('names a chosen Gemini Nano and asks for no key', async () => {
-      harness.given({ ai_provider: AI_PROVIDER_ENUM.GEMINI_NANO });
-
-      await harness.render();
-
-      expect(
-        accessibleName(harness.choiceRow(harness.t('AI_PROVIDER'))),
-      ).toContain('Gemini Nano (on-device)');
-      expect(
-        harness.element.querySelector('ion-input[name="cloud_ai_api_key"]'),
-      ).toBeNull();
-    });
-
-    it('stores the model chosen in the list', async () => {
-      await harness.render();
-      harness.modal.onWillDismiss.and.resolveTo({ data: { modelId: 'm1' } });
-
-      await harness.call('openModelPicker');
-      await harness.fixture.whenStable();
-
-      expect(harness.modalCtrl.create.calls.mostRecent().args).toEqual([
-        jasmine.objectContaining({
-          componentProps: {
-            provider: AI_PROVIDER_ENUM.ANTHROPIC,
-            apiKey: 'key',
-            baseUrl: harness.initial.cloud_ai_base_url,
-          },
-        }),
-      ]);
-      expect(harness.stored().cloud_ai_model).toBe('m1');
-    });
-
-    it('keeps the model when the list is closed', async () => {
-      await harness.render();
-      const writes = harness.db.writes('SETTINGS');
-
-      await harness.call('openModelPicker');
-
-      expect(harness.db.writes('SETTINGS')).toBe(writes);
     });
   });
 });

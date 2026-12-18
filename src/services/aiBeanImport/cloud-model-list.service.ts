@@ -73,6 +73,9 @@ async function fetchModels(config: ProviderModelConfig): Promise<CloudModel[]> {
   const response = await fetchWithTimeout(config.url, {
     headers: config.headers,
   });
+  if (!response.ok) {
+    throw new Error(`Listing the models failed with ${response.status}`);
+  }
   const body = await response.json();
   const rawModels: unknown[] = body[config.responseKey] ?? [];
   const models = config.filter
@@ -189,18 +192,16 @@ function buildProviderConfig(
   }
 }
 
+/**
+ * The models the provider offers with the key. Rejects when they cannot be
+ * listed (no network, a refused key, an answer that is no list), so the
+ * model name can be typed instead.
+ */
 export async function fetchAvailableModels(
   provider: AI_PROVIDER_ENUM,
   apiKey: string,
   baseUrl?: string,
 ): Promise<CloudModel[]> {
-  try {
-    const config = buildProviderConfig(provider, apiKey, baseUrl);
-    if (!config) {
-      return [];
-    }
-    return await fetchModels(config);
-  } catch {
-    return [];
-  }
+  const config = buildProviderConfig(provider, apiKey, baseUrl);
+  return config ? fetchModels(config) : [];
 }

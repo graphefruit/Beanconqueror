@@ -30,7 +30,9 @@ import {
     >
       <span class="text"
         ><span class="label">{{ label() }}</span
-        >&ngsp;<span class="value">{{ valueLabel() }}</span></span
+        >&ngsp;<span class="value" [class.code]="code()">{{
+          valueLabel()
+        }}</span></span
       >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M9 5l7 7-7 7" />
@@ -158,6 +160,10 @@ import {
       overflow-wrap: break-word;
     }
 
+    .code {
+      font-family: var(--bq-font-family-code);
+    }
+
     svg {
       flex: none;
       width: 1.25em;
@@ -179,6 +185,8 @@ export class ChoiceRowComponent {
   public readonly valueLabel = input.required<string>();
   /** Id of the button, which a jump from the settings search focuses. */
   public readonly controlId = input.required<string>();
+  /** The value is typed exactly as shown, e.g. a model name: in a monospace font. */
+  public readonly code = input(false);
   /** A quiet line under the name. */
   public readonly description = input('');
   /** Id of a further text that describes the row, e.g. a warning below it. */

@@ -1,43 +1,72 @@
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController, provideIonicAngular } from '@ionic/angular';
+import { provideIonicAngular } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
+import { CHOSEN_ROLE } from '../../ui/choice-sheet/choice-sheet.component';
 import { CloudModelPickerComponent } from '../cloud-model-picker.component';
 
 describe('CloudModelPickerComponent', () => {
-  let dismiss: jasmine.Spy;
   let fetchModels: jasmine.Spy;
+  let modal: HTMLElement & { dismiss: jasmine.Spy };
 
   beforeEach(() => {
-    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     fetchModels = spyOn(window, 'fetch');
     TestBed.configureTestingModule({
       imports: [CloudModelPickerComponent],
-      providers: [
-        provideTranslateService(),
-        provideIonicAngular(),
-        { provide: ModalController, useValue: { dismiss } },
-      ],
+      providers: [provideTranslateService(), provideIonicAngular()],
     });
+    modal = Object.assign(document.createElement('ion-modal'), {
+      dismiss: jasmine.createSpy('dismiss').and.resolveTo(true),
+    });
+    document.body.append(modal);
   });
 
-  async function render() {
+  afterEach(() => modal.remove());
+
+  function create(value = '') {
     const fixture = TestBed.createComponent(CloudModelPickerComponent);
     fixture.componentRef.setInput('provider', AI_PROVIDER_ENUM.OPENAI);
+    fixture.componentRef.setInput('providerName', 'OpenAI');
     fixture.componentRef.setInput('apiKey', 'key');
+    fixture.componentRef.setInput('value', value);
+    // The sheet sits in the modal that opened it.
+    modal.append(fixture.nativeElement as HTMLElement);
+    return fixture;
+  }
+
+  async function render(value = '') {
+    const fixture = create(value);
     await fixture.whenStable();
     return fixture;
   }
 
-  const modelNames = (_element: HTMLElement) =>
-    [..._element.querySelectorAll('ion-item .field-label')].map(
-      (_label) => _label.textContent,
+  function answer(models: object[]): void {
+    fetchModels.and.callFake(() =>
+      Promise.resolve(new Response(JSON.stringify({ data: models }))),
+    );
+  }
+
+  const rows = (element: HTMLElement) =>
+    [...element.querySelectorAll('ion-radio')].map((radio) =>
+      [...radio.querySelectorAll('span')].map((span) => span.textContent),
     );
 
-  it('lists the models once they are loaded', async () => {
+  it('names the provider below its title', async () => {
+    answer([]);
+    const element = (await render()).nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-sheet-head h1').textContent).toBe(
+      'CLOUD_AI_SELECT_MODEL',
+    );
+    expect(element.querySelector('app-sheet-head .provider').textContent).toBe(
+      'OpenAI',
+    );
+  });
+
+  it('lists the models once they are loaded, the id below a name of its own', async () => {
     fetchModels.and.resolveTo(
       new Response(
         JSON.stringify({ data: [{ id: 'gpt-5' }, { id: 'gpt-4o-mini' }] }),
@@ -46,63 +75,132 @@ describe('CloudModelPickerComponent', () => {
     const element = (await render()).nativeElement as HTMLElement;
 
     expect(fetchModels).toHaveBeenCalledTimes(1);
-    expect(modelNames(element).length).toBe(2);
+    expect(rows(element)).toEqual([['gpt-4o-mini'], ['gpt-5']]);
     expect(element.textContent).not.toContain('CLOUD_AI_MODELS_LOADING');
   });
 
+  it('marks the stored model, and none when the list does not have it', async () => {
+    answer([{ id: 'gpt-5' }]);
+    const group = async (value: string): Promise<unknown> =>
+      (
+        (await render(value)).nativeElement as HTMLElement
+      ).querySelector<HTMLIonRadioGroupElement>('ion-radio-group').value;
+
+    expect(await group('gpt-5')).toBe('gpt-5');
+    expect(await group('gpt-4-old')).toBe('gpt-4-old');
+    expect(
+      [...document.querySelectorAll<HTMLIonRadioElement>('ion-radio')].some(
+        (radio) => radio.value === 'gpt-4-old',
+      ),
+    ).toBeFalse();
+  });
+
   it('says so while the models load, and when there are none', async () => {
-    let answer: (_response: Response) => void = () => undefined;
-    fetchModels.and.returnValue(new Promise((resolve) => (answer = resolve)));
-    const fixture = TestBed.createComponent(CloudModelPickerComponent);
-    fixture.componentRef.setInput('provider', AI_PROVIDER_ENUM.OPENAI);
-    fixture.componentRef.setInput('apiKey', 'key');
+    let respond: (_response: Response) => void = () => undefined;
+    fetchModels.and.returnValue(new Promise((resolve) => (respond = resolve)));
+    const fixture = create();
     await new Promise((resolve) => setTimeout(resolve));
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('CLOUD_AI_MODELS_LOADING');
+    expect(element.querySelector('[role="status"]').textContent).toContain(
+      'CLOUD_AI_MODELS_LOADING',
+    );
 
-    answer(new Response(JSON.stringify({ data: [] })));
+    respond(new Response(JSON.stringify({ data: [] })));
     await fixture.whenStable();
-    expect(element.textContent).toContain('CLOUD_AI_MODELS_NONE');
+    expect(element.querySelector('[role="status"]').textContent).toContain(
+      'CLOUD_AI_MODELS_NONE',
+    );
   });
 
   it('shows the models whose name or id holds the search', async () => {
-    fetchModels.and.resolveTo(
-      new Response(
-        JSON.stringify({ data: [{ id: 'gpt-5' }, { id: 'gpt-4o-mini' }] }),
-      ),
-    );
+    answer([{ id: 'gpt-5' }, { id: 'gpt-4o-mini' }]);
     const fixture = await render();
-    const all = modelNames(fixture.nativeElement as HTMLElement);
 
     // As the searchbar reports what is typed.
     const searchbar = (fixture.nativeElement as HTMLElement).querySelector(
       'ion-searchbar',
     );
-    searchbar.value = 'MINI';
-    searchbar.dispatchEvent(new CustomEvent('ionInput'));
+    searchbar.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: 'MINI' } }),
+    );
     await fixture.whenStable();
 
-    expect(modelNames(fixture.nativeElement as HTMLElement)).toEqual(
-      all.filter((_name) => _name.toLowerCase().includes('mini')),
-    );
+    expect(rows(fixture.nativeElement as HTMLElement)).toEqual([
+      ['gpt-4o-mini'],
+    ]);
   });
 
   it('answers with the chosen model, or none when closed', async () => {
-    fetchModels.and.resolveTo(
-      new Response(JSON.stringify({ data: [{ id: 'gpt-5' }] })),
-    );
+    answer([{ id: 'gpt-5' }]);
     const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
 
-    (
-      (fixture.nativeElement as HTMLElement).querySelector(
-        'ion-item',
-      ) as HTMLElement
-    ).click();
-    fixture.componentInstance.dismiss();
+    element
+      .querySelector('ion-radio-group')
+      .dispatchEvent(
+        new CustomEvent('ionChange', { detail: { value: 'gpt-5' } }),
+      );
+    element.querySelector<HTMLElement>('app-sheet-head button.close').click();
 
-    expect(dismiss.calls.allArgs()).toEqual([
-      [{ modelId: 'gpt-5' }, 'confirm', CloudModelPickerComponent.COMPONENT_ID],
-      [null, 'cancel', CloudModelPickerComponent.COMPONENT_ID],
+    expect(modal.dismiss.calls.allArgs()).toEqual([
+      ['gpt-5', CHOSEN_ROLE],
+      [undefined, 'cancel'],
     ]);
+  });
+
+  it('chooses the focused model with Enter', async () => {
+    answer([{ id: 'gpt-5' }]);
+    const element = (await render()).nativeElement as HTMLElement;
+    const radio = element.querySelector('ion-radio');
+
+    radio.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+
+    expect(modal.dismiss).toHaveBeenCalledOnceWith('gpt-5', CHOSEN_ROLE);
+  });
+
+  describe('when the models cannot be loaded', () => {
+    let element: HTMLElement;
+
+    beforeEach(async () => {
+      fetchModels.and.resolveTo(new Response('{}', { status: 401 }));
+      const fixture = await render('gpt-4o');
+      element = fixture.nativeElement as HTMLElement;
+    });
+
+    function typeName(name: string): void {
+      element
+        .querySelector('ion-input')
+        .dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value: name } }),
+        );
+    }
+
+    it('asks for the model name, starting with the stored one', () => {
+      expect(element.textContent).toContain('CLOUD_AI_MODELS_LOAD_FAILED');
+      expect(element.querySelector('ion-searchbar')).toBeNull();
+      const field = element.querySelector('ion-input');
+      expect(field.value).toBe('gpt-4o');
+      expect(field.placeholder).toBe('gpt-4o-mini');
+    });
+
+    it('takes the typed name with "Apply"', () => {
+      typeName('  gpt-4.1  ');
+
+      element.querySelector<HTMLElement>('app-save-line ion-button').click();
+
+      expect(modal.dismiss).toHaveBeenCalledOnceWith('gpt-4.1', CHOSEN_ROLE);
+    });
+
+    it('takes no blank name', () => {
+      typeName('  ');
+
+      element
+        .querySelector('ion-input')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+      expect(modal.dismiss).not.toHaveBeenCalled();
+    });
   });
 });

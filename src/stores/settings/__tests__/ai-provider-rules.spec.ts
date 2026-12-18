@@ -1,10 +1,14 @@
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import {
+  aiProviderChoices,
+  aiProviderLabel,
   canRunAppleIntelligence,
   canRunGeminiNano,
   isAiImportOffered,
   isAiProviderOffered,
   isCloudAiProvider,
+  maskedApiKey,
+  promptAppendixText,
 } from '../ai-provider-rules';
 
 const CLOUD = [
@@ -147,5 +151,104 @@ describe('canRunAppleIntelligence', () => {
         .withContext(readiness)
         .toBeFalse();
     }
+  });
+});
+
+describe('aiProviderChoices', () => {
+  const heads = (onDevice: typeof NOWHERE) =>
+    aiProviderChoices(onDevice)
+      .filter((choice) => choice.head)
+      .map(({ value, head }) => [value, head]);
+
+  it('offers switching off first, then the services reached with the own key', () => {
+    const choices = aiProviderChoices(NOWHERE);
+
+    expect(choices.map(({ value }) => value)).toEqual([
+      AI_PROVIDER_ENUM.NO_PROVIDER,
+      ...CLOUD,
+    ]);
+    expect(heads(NOWHERE)).toEqual([
+      [AI_PROVIDER_ENUM.OPENAI, 'AI_PROVIDER_GROUP_OWN_KEY'],
+    ]);
+  });
+
+  it('groups the model of the device under its own head, said to need no key', () => {
+    const onDevice = { appleIntelligence: true, geminiNano: false };
+    const choices = aiProviderChoices(onDevice);
+
+    expect(choices[1]).toEqual({
+      value: AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
+      label: 'AI_PROVIDER_APPLE_INTELLIGENCE',
+      hint: 'AI_PROVIDER_WITHOUT_KEY',
+      head: 'AI_PROVIDER_GROUP_DEVICE',
+    });
+    expect(heads(onDevice)).toEqual([
+      [AI_PROVIDER_ENUM.APPLE_INTELLIGENCE, 'AI_PROVIDER_GROUP_DEVICE'],
+      [AI_PROVIDER_ENUM.OPENAI, 'AI_PROVIDER_GROUP_OWN_KEY'],
+    ]);
+  });
+
+  it('explains OpenRouter and the own endpoint in a line below', () => {
+    const hints = aiProviderChoices(NOWHERE)
+      .filter((choice) => choice.hint)
+      .map(({ value, hint }) => [value, hint]);
+
+    expect(hints).toEqual([
+      [AI_PROVIDER_ENUM.OPENROUTER, 'AI_PROVIDER_OPENROUTER_HINT'],
+      [AI_PROVIDER_ENUM.CUSTOM, 'AI_PROVIDER_CUSTOM_HINT'],
+    ]);
+  });
+});
+
+describe('aiProviderLabel', () => {
+  it('names every provider, also an on-device one the device cannot run', () => {
+    expect(aiProviderLabel(AI_PROVIDER_ENUM.GEMINI_NANO)).toBe(
+      'AI_PROVIDER_GEMINI_NANO',
+    );
+    expect(aiProviderLabel(AI_PROVIDER_ENUM.NO_PROVIDER)).toBe(
+      'AI_PROVIDER_DISABLED',
+    );
+    expect(aiProviderLabel(AI_PROVIDER_ENUM.CUSTOM)).toBe('AI_PROVIDER_CUSTOM');
+  });
+
+  it('shows an unknown stored value as it is', () => {
+    expect(aiProviderLabel('OLLAMA' as AI_PROVIDER_ENUM)).toBe('OLLAMA');
+  });
+});
+
+describe('maskedApiKey', () => {
+  it('shows only the last four characters', () => {
+    expect(maskedApiKey('sk-proj-4fTq9xV27Qx2')).toBe('••••••••7Qx2');
+  });
+
+  it('hides a key of four characters or fewer entirely', () => {
+    expect(maskedApiKey('abcd')).toBe('••••••••');
+    expect(maskedApiKey('ab')).toBe('••••••••');
+  });
+
+  it('leaves no key empty', () => {
+    expect(maskedApiKey('')).toBe('');
+  });
+});
+
+describe('promptAppendixText', () => {
+  it('is empty without text, also of blanks only', () => {
+    expect(promptAppendixText('')).toBe('');
+    expect(promptAppendixText(' \n  ')).toBe('');
+  });
+
+  it('shows a short text as it is', () => {
+    expect(promptAppendixText('  Roast date as DD.MM.YY ')).toBe(
+      'Roast date as DD.MM.YY',
+    );
+  });
+
+  it('shows the start of the first line of a longer text', () => {
+    expect(
+      promptAppendixText(
+        '\nThe roast date is written as day, month and year\nSecond line',
+      ),
+    ).toBe('The roast date is written as d…');
+    expect(promptAppendixText('First line\nSecond line')).toBe('First line…');
   });
 });

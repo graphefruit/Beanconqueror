@@ -140,15 +140,22 @@ describe('cloud-model-list.service', () => {
     ];
 
     describe('error handling', () => {
-      it('should return empty array on network error', async () => {
+      it('rejects on a network error, so the model can be typed', async () => {
         fetchSpy.and.returnValue(
           Promise.reject(new TypeError('Failed to fetch')),
         );
-        const models = await fetchAvailableModels(
-          AI_PROVIDER_ENUM.OPENAI,
-          'test-key',
+        await expectAsync(
+          fetchAvailableModels(AI_PROVIDER_ENUM.OPENAI, 'test-key'),
+        ).toBeRejected();
+      });
+
+      it('rejects when the provider refuses the key', async () => {
+        fetchSpy.and.resolveTo(
+          mockFetchResponse({ error: { code: 'invalid_api_key' } }, 401),
         );
-        expect(models).toEqual([]);
+        await expectAsync(
+          fetchAvailableModels(AI_PROVIDER_ENUM.OPENAI, 'wrong-key'),
+        ).toBeRejectedWithError(/401/);
       });
 
       it('should return empty array for unknown provider', async () => {

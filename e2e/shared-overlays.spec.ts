@@ -5,6 +5,7 @@ import { dialogsClosed } from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 import {
+  modelRow,
   MODELS_URL,
   openModelChooser,
   openSettingsWithOpenAi,
@@ -131,9 +132,6 @@ test.describe('the time dialog', () => {
 });
 
 test.describe('the cloud model chooser', () => {
-  const modelField = (page: Page) =>
-    page.getByRole('textbox', { name: 'Model', exact: true });
-
   test('lists the models of the provider, filters them and takes the chosen one', async ({
     page,
   }) => {
@@ -153,25 +151,26 @@ test.describe('the cloud model chooser', () => {
     await openSettingsWithOpenAi(page);
 
     await openModelChooser(page);
-    // Sorted by name; embeddings and the like cannot read a bean label. Each
-    // entry is named by the model's name and then its id, the same for OpenAI.
-    const entries = page.getByRole('button', { name: /^gpt-/ });
+    const sheet = page.getByRole('dialog', { name: 'Select model' });
+    await expect(sheet.getByText('OpenAI', { exact: true })).toBeVisible();
+    // Sorted by name; embeddings and the like cannot read a bean label. OpenAI
+    // names a model by its id, so the id is not repeated below the name.
+    const entries = sheet.getByRole('radio', { name: /^gpt-/ });
     await expect(entries).toHaveCount(2);
-    await expect(entries.nth(0)).toHaveAccessibleName(
-      'gpt-4o-mini gpt-4o-mini',
-    );
-    await expect(entries.nth(1)).toHaveAccessibleName('gpt-5 gpt-5');
+    await expect(entries.nth(0)).toHaveAccessibleName('gpt-4o-mini');
+    await expect(entries.nth(1)).toHaveAccessibleName('gpt-5');
     await expect(page.getByText('text-embedding-3-small')).toHaveCount(0);
     expect(requests).toHaveLength(1);
     expect(requests[0].authorization).toBe('Bearer sk-test');
 
-    await page.getByRole('searchbox', { name: 'Search models...' }).fill('4O');
+    await sheet.getByRole('searchbox', { name: 'Search models' }).fill('4O');
     await expect(entries).toHaveCount(1);
-    await expect(entries).toHaveAccessibleName('gpt-4o-mini gpt-4o-mini');
+    await expect(entries).toHaveAccessibleName('gpt-4o-mini');
 
     await entries.click();
     await dialogsClosed(page);
-    await expect(modelField(page)).toHaveValue('gpt-4o-mini');
+    await expect(modelRow(page)).toHaveAccessibleName('Model, gpt-4o-mini');
+    await expect(modelRow(page)).toBeFocused();
     await expect
       .poll(async () => (await storedSettings(page)).cloud_ai_model)
       .toBe('gpt-4o-mini');
@@ -184,11 +183,24 @@ test.describe('the cloud model chooser', () => {
     await openSettingsWithOpenAi(page);
 
     await openModelChooser(page);
-    await expect(page.getByRole('button', { name: /^gpt-5/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'gpt-5' })).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await dialogsClosed(page);
-    await expect(modelField(page)).toHaveValue('');
+    await expect(modelRow(page)).toHaveAccessibleName('Model, Not chosen');
     expect((await storedSettings(page)).cloud_ai_model).toBe('');
+  });
+
+  test('shows a stored model the provider no longer lists, with nothing chosen', async ({
+    page,
+  }) => {
+    await page.route(MODELS_URL, (route) =>
+      route.fulfill({ json: { data: [{ id: 'gpt-5' }] } }),
+    );
+    await openSettingsWithOpenAi(page, undefined, 'gpt-4-old');
+    await expect(modelRow(page)).toHaveAccessibleName('Model, gpt-4-old');
+
+    await openModelChooser(page);
+    await expect(page.getByRole('radio', { name: 'gpt-5' })).not.toBeChecked();
   });
 
   test('says when the provider offers no model', async ({ page }) => {
@@ -206,7 +218,7 @@ test.describe('the cloud model chooser', () => {
       allowedConsoleErrors: [/^Failed to load resource: .* status of 401/],
     });
 
-    test('it says that there is no model', async ({ page }) => {
+    test('the model name is typed and applied', async ({ page }) => {
       await page.route(MODELS_URL, (route) =>
         route.fulfill({
           status: 401,
@@ -216,10 +228,19 @@ test.describe('the cloud model chooser', () => {
       await openSettingsWithOpenAi(page);
 
       await openModelChooser(page);
-      // Known defect: a failed request reads as an empty list; the text
-      // "Could not load models" is never shown.
-      await expect(page.getByText('No models found.')).toBeVisible();
-      await expect(page.getByText(/^Could not load models/)).toHaveCount(0);
+      const sheet = page.getByRole('dialog', { name: 'Select model' });
+      await expect(
+        sheet.getByText('Could not load models. Enter the model name.'),
+      ).toBeVisible();
+      await sheet
+        .getByRole('textbox', { name: 'Model name' })
+        .fill('gpt-4o-mini');
+      await sheet.getByRole('button', { name: 'Apply', exact: true }).click();
+      await dialogsClosed(page);
+      await expect(modelRow(page)).toHaveAccessibleName('Model, gpt-4o-mini');
+      await expect
+        .poll(async () => (await storedSettings(page)).cloud_ai_model)
+        .toBe('gpt-4o-mini');
     });
   });
 });

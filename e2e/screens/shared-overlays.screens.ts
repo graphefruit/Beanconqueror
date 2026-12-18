@@ -48,7 +48,7 @@ test('cloud model chooser', async ({ page }) => {
   await fixClock(page);
   await openSettingsWithOpenAi(page, BREW_TEST_START);
   await openModelChooser(page);
-  await expect(page.getByRole('button', { name: /^gpt-5/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'gpt-5' })).toBeVisible();
   await shot(page, 'model-chooser');
 });
 

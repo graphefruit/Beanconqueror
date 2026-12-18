@@ -3,57 +3,32 @@ import {
   Component,
   computed,
   inject,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import {
-  IonButton,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonList,
-  IonTextarea,
-  ModalController,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { listOutline } from 'ionicons/icons';
+import { IonInput, IonItem, IonList, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { CloudModelPickerComponent } from '../../../components/cloud-model-picker/cloud-model-picker.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
-import {
-  choiceLabel,
-  ChoiceOption,
-} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { OnDeviceAiCapability } from '../../../services/aiBeanImport/on-device-ai-capability';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
-  isAiProviderOffered,
+  aiProviderChoices,
+  aiProviderLabel,
   isCloudAiProvider,
+  maskedApiKey,
+  promptAppendixText,
 } from '../../../stores/settings/ai-provider-rules';
-import {
-  aiProviderChange,
-  modelPlaceholder,
-} from '../../../stores/settings/settings-rules';
+import { aiProviderChange } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../group/open-choice';
 import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
-
-const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
-  { value: AI_PROVIDER_ENUM.NO_PROVIDER, label: 'AI_PROVIDER_DISABLED' },
-  {
-    value: AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
-    label: 'AI_PROVIDER_APPLE_INTELLIGENCE',
-  },
-  { value: AI_PROVIDER_ENUM.GEMINI_NANO, label: 'AI_PROVIDER_GEMINI_NANO' },
-  { value: AI_PROVIDER_ENUM.OPENAI, label: 'AI_PROVIDER_OPENAI' },
-  { value: AI_PROVIDER_ENUM.GOOGLE, label: 'AI_PROVIDER_GOOGLE' },
-  { value: AI_PROVIDER_ENUM.ANTHROPIC, label: 'AI_PROVIDER_ANTHROPIC' },
-  { value: AI_PROVIDER_ENUM.MISTRAL, label: 'AI_PROVIDER_MISTRAL' },
-  { value: AI_PROVIDER_ENUM.OPENROUTER, label: 'AI_PROVIDER_OPENROUTER' },
-  { value: AI_PROVIDER_ENUM.CUSTOM, label: 'AI_PROVIDER_CUSTOM' },
-];
+import { AiPromptSheetComponent } from './ai-prompt-sheet.component';
 
 @Component({
   selector: 'app-settings-ai',
@@ -68,46 +43,46 @@ const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
     IonList,
     IonItem,
     IonInput,
-    IonTextarea,
-    IonButton,
-    IonIcon,
   ],
 })
 export class SettingsAiComponent {
   private readonly modalCtrl = inject(ModalController);
   private readonly translate = inject(TranslateService);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly onDeviceAi = inject(OnDeviceAiCapability);
   private readonly openChoice = openChoice();
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly aiProviderEnum = AI_PROVIDER_ENUM;
-  private readonly onDeviceAi = inject(OnDeviceAiCapability);
-  /** On-device models only where the device has them; a stored choice still shows its name. */
-  private readonly providers = computed(() => {
-    const onDevice = this.onDeviceAi.onDevice();
-    return PROVIDERS.filter(({ value }) =>
-      isAiProviderOffered(value, onDevice),
-    );
-  });
+  /** A stored on-device choice the device cannot run still shows its name. */
   protected readonly providerLabel = computed(() =>
-    choiceLabel(PROVIDERS, this.settings().ai_provider),
+    aiProviderLabel(this.settings().ai_provider),
   );
   protected readonly cloudAi = computed(() =>
     isCloudAiProvider(this.settings().ai_provider),
   );
-  protected readonly modelPlaceholder = computed(() =>
-    modelPlaceholder(this.settings().ai_provider),
+  protected readonly promptAppendix = computed(() =>
+    promptAppendixText(this.settings().cloud_ai_prompt_appendix),
   );
 
-  public constructor() {
-    addIcons({ listOutline });
-  }
+  /** "Show" pressed: the key in full. */
+  protected readonly keyShown = signal(false);
+  /** The key field has focus: hidden, the key is typed as a password. */
+  protected readonly keyEditing = signal(false);
+  protected readonly keyType = computed(() =>
+    this.keyShown() || !this.keyEditing() ? 'text' : 'password',
+  );
+  protected readonly keyText = computed(() => {
+    const key = this.settings().cloud_ai_api_key;
+    return this.keyShown() || this.keyEditing() ? key : maskedApiKey(key);
+  });
 
   protected async chooseProvider(): Promise<void> {
     const current = this.settings().ai_provider;
     const provider = await this.openChoice(
       this.translate.instant('AI_PROVIDER'),
-      this.providers(),
+      aiProviderChoices(this.onDeviceAi.onDevice()),
       current,
     );
     if (provider !== undefined && provider !== current) {
@@ -115,21 +90,33 @@ export class SettingsAiComponent {
     }
   }
 
-  protected async openModelPicker(): Promise<void> {
+  protected async chooseModel(): Promise<void> {
     const settings = this.settings();
-    const modal = await this.modalCtrl.create({
-      component: CloudModelPickerComponent,
-      id: CloudModelPickerComponent.COMPONENT_ID,
-      componentProps: {
+    const model = await CloudModelPickerComponent.choose(
+      this.modalCtrl,
+      this.tabletLayout.tablet(),
+      {
         provider: settings.ai_provider,
+        providerName: this.translate.instant(this.providerLabel()),
         apiKey: settings.cloud_ai_api_key,
         baseUrl: settings.cloud_ai_base_url,
+        value: settings.cloud_ai_model,
       },
-    });
-    await modal.present();
-    const { data } = await modal.onWillDismiss<{ modelId?: string }>();
-    if (data?.modelId) {
-      void this.editor.change({ cloud_ai_model: data.modelId });
+    );
+    if (model !== undefined && model !== settings.cloud_ai_model) {
+      await this.editor.change({ cloud_ai_model: model });
     }
+  }
+
+  protected async editPromptAppendix(): Promise<void> {
+    await openSheet(this.modalCtrl, {
+      component: AiPromptSheetComponent,
+      props: {},
+      tablet: this.tabletLayout.tablet(),
+    });
+  }
+
+  protected saveKey(key: string | null | undefined): void {
+    void this.editor.change({ cloud_ai_api_key: key ?? '' });
   }
 }
