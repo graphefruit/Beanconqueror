@@ -40,6 +40,12 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * 22.5 ms at 28 % busy), so they keep the 24 ms set from scrolling to the end (2026-11-23), which
  * every value stayed within. Before, the test scrolled to the end of the list: 24.5 / 52.2 /
  * 108.2 s and longest frames up to 224 ms, as more frames give the longest one more chances.
+ *
+ * `search` is from three runs (2026-12-18, machine 12 to 95 % busy, so by the maximum of all
+ * three), after the search looked at each bean once per search instead of once per brew and the
+ * suggestions were counted when the field gets the focus. Three runs of the commit before took
+ * 117 to 193 ms (longest task 110 to 184 ms, 180 ms at 30,000 brews); now 75 to 93 ms (longest
+ * task 67 to 84 ms).
  */
 export interface Budget {
   /** Navigation start until the home screen shows the brew count. */
@@ -123,7 +129,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListOpen: 510, // 376 / 389
     brewListScroll: 24, // 17.8 / 18.1
     brewListScrollLongestFrame: 190, // 124 / 132
-    search: 170, // 90 / 112
+    search: 150, // 78 / 93
     beanListOpen: 640, // 414 / 488
     beanListOpenByLastUse: 540, // 399 / 414
     greenBeanListOpen: 640, // provisional
@@ -143,7 +149,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListOpen: 810, // 555 / 622
     brewListScroll: 24, // 19.0 / 20.0
     brewListScrollLongestFrame: 210, // 146 / 156
-    search: 200, // 118 / 146
+    search: 150, // 83 / 86
     beanListOpen: 640, // 414 / 432
     beanListOpenByLastUse: 540, // 403 / 411
     greenBeanListOpen: 640, // provisional
@@ -163,7 +169,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListOpen: 810, // 272 / 306
     brewListScroll: 24, // 19.2 / 22.5
     brewListScrollLongestFrame: 220, // 123 / 167
-    search: 200, // 111 / 116
+    search: 150, // 92 / 93
     beanListOpen: 680, // 459 / 519
     beanListOpenByLastUse: 550, // 406 / 418
     greenBeanListOpen: 680, // provisional

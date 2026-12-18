@@ -784,6 +784,21 @@ describe('BrewPage', () => {
     expect(field?.debounce).toBeGreaterThanOrEqual(250);
   });
 
+  it('counts the suggestions as the search gets the focus, before the first letter', async () => {
+    brews.change([storedBrew('a', 1)]);
+    const { fixture, element } = render();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // The labels are folded only while the suggestions are counted.
+    const fold = spyOn(String.prototype, 'normalize').and.callThrough();
+
+    element
+      .querySelector('app-list-head ion-searchbar')
+      ?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    expect(fold).toHaveBeenCalled();
+  });
+
   it('names its head, its search and its filter button with the sort', async () => {
     useLanguage('de');
     brews.change([storedBrew('a', 1)]);
