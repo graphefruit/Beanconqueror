@@ -20,7 +20,6 @@ import { App } from '@capacitor/app';
 import { SystemBars } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { Keyboard } from '@capacitor/keyboard';
-import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
 import { Chart, registerables } from 'chart.js';
 import { filter } from 'rxjs/operators';
@@ -73,6 +72,7 @@ import {
   isQuickActionType,
   QuickActionService,
 } from '../services/quickAction/quick-action.service';
+import { StartSplashService } from '../services/startSplash/start-splash.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
 import { OverlayBackdrop } from '../services/theme/overlay-backdrop.service';
 import { ThemeService } from '../services/theme/theme.service';
@@ -180,6 +180,7 @@ export class AppComponent implements AfterViewInit {
   private readonly reducedMotion = inject(ReducedMotion);
   // Created at start so Ionic's own haptics follow the app's setting.
   private readonly haptics = inject(HapticService);
+  private readonly startSplash = inject(StartSplashService);
   // Loaded beside the database instead of with the start bundle: the brew
   // cards of the start page and the start dialogs need its elements.
   private readonly swiperDefined = import('swiper/element/bundle').then(
@@ -191,6 +192,7 @@ export class AppComponent implements AfterViewInit {
   public routerOutlet: IonRouterOutlet;
 
   constructor() {
+    this.startSplash.start();
     this.documentLanguage.start();
     this.tabletLayout.start();
     this.overlayBackdrop.start();
@@ -238,10 +240,6 @@ export class AppComponent implements AfterViewInit {
   private __appReady(): void {
     this.uiLog.log(`App Ready, wait for Platform ready`);
     this.platform.ready().then(async () => {
-      try {
-        await SplashScreen.hide();
-      } catch (ex) {}
-
       await this.uiStorage.init();
       if (this.platform.is('capacitor')) {
         // Before anything else reads the database, which would wait in the

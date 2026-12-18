@@ -89,6 +89,14 @@ which resolves once `UIHelper.isBeanconqurorAppReady()` sees the ready flag
 (`src/app/app.routes.ts`, `src/services/uiHelper.ts`). Code that runs outside a
 route (services, quick actions) waits on the same promise.
 
+The native splash screen stays until the first page is rendered, so no empty
+screen shows between the two: `StartSplashService` hides it after the render
+that follows the first `NavigationEnd`, earlier when an Ionic overlay is about
+to present (`willPresent`: the database dialog, the backup restore, the welcome
+and update screens, error messages), and at the latest after 10 s, so a start
+that hangs is not hidden behind it. A failed bootstrap hides it in
+`showStartFailure()`.
+
 If one collection fails to load, the app shows a blocking error message
 (`UIAlert.showAppShetItSelfMessage()` in `__appReady`). A collection that
 could not be read counts as failed to load, not as empty (see "Storage

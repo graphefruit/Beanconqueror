@@ -86,7 +86,8 @@ export interface RunningApp {
   launchedAt: number;
   /**
    * `TotalTime` of `am start -W`: until the activity drew its first frame. The splash screen holds
-   * that frame back until the app hides it, so this includes the start of the web app.
+   * that frame back until the app hides it once the start page is rendered (StartSplashService), so
+   * this includes the start of the web app up to the start page.
    */
   activityTotalTime: Promise<number | undefined>;
 }
