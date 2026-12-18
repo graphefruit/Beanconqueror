@@ -27,7 +27,7 @@ Contents:
 | Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                       | `capacitor.config.ts`, `package.json`                                            |
 | Storage          | Ionic Storage (IndexedDB first)                                                                    | `src/main.ts`, `src/services/uiStorage.ts`                                       |
 | i18n             | ngx-translate, JSON files per language                                                             | `src/main.ts`, `src/assets/i18n/`                                                |
-| Charts           | Chart.js                                                                                           | `src/app/app.component.ts` (`Chart.register`)                                    |
+| Charts           | Statistic cards as text first: sentence, bars or columns of CSS, table; no chart library           | `src/app/statistic/cards/`                                                       |
 | Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                     | `src/components/brews/graph/`                                                    |
 | Change detection | zoneless (`provideZonelessChangeDetection()`); existing components `ChangeDetectionStrategy.Eager` | `src/main.ts`, `src/classes/angular/check-no-changes.ts`                         |
 | Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                            | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
@@ -69,7 +69,7 @@ sequenceDiagram
 
     Main->>App: bootstrapApplication()
     App->>App: ngOnInit: ThemeService.initializeBeforeAppReady()
-    App->>App: ngAfterViewInit: Chart.register(), __appReady()
+    App->>App: ngAfterViewInit: __appReady()
     App->>Storage: platform.ready() → UIStorage.init(),<br/>(native only) UIExportImportHelper.checkDatabaseReadable()
     App->>Storage: DeviceIdentityService.initialize() (awaited),<br/>DeletionJournalService.initialize() (not awaited)
     App->>App: status bar, logging, iOS quick actions
@@ -710,7 +710,8 @@ new code ◀─signal── CollectionStore      entries
   (`baristamode-brew-rules.ts`); the shot card still takes a copy
   (`toLegacyShot`) to format and upload it. The statistics compute their numbers and
   charts with `baristamode-stats-rules.ts`, one pass over the shots per value
-  and the time as a parameter; a week bucket is the ISO week, also across the
+  and the time as a parameter, and show the charts as cards of the statistics
+  (`baristamode-statistics-view.ts`); a week bucket is the ISO week, also across the
   turn of the year. Shots are written only through `BaristamodeBrewCommands`
   (`baristamode-brew-commands.ts`): recording a shot stores it, then its flow
   profile file named by its uuid, and says when the graph could not be kept;

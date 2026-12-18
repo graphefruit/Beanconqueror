@@ -22,14 +22,17 @@ import {
  * The machine's screen is left out: it connects to the Sanremo YOU first.
  */
 
+/**
+ * The sentence of the first chart card. The cards are rendered in one go, so once it is shown
+ * all charts are; their bars may stand below the screen or be left out for an empty day.
+ */
+const CHARTS = 'app-baristamode-statistics app-statistic-card .say';
+
 const SHOT_TIERS =
   process.env.PERF_SHOTS?.split(',').map(Number).filter(Boolean) ?? [];
 
 /** Brews next to the shots, as a home user of the app has them. */
 const BREWS = 1_000;
-
-/** `CHART_DELAY` in `BaristamodeStatisticsPage`. */
-const CHART_DELAY = 150;
 
 // As in large-data.perf.ts: the newest shots are from yesterday, so every time window has some.
 const END_DATE = new Date(new Date().setUTCHours(0, 0, 0, 0));
@@ -46,24 +49,19 @@ function dataSet(shots: number): string {
   return json;
 }
 
-/** Compares a value with its budget; the charts' fixed wait is taken off first. */
+/** Compares a value with its budget. */
 function checkBudget(
   name: keyof ShotBudget,
   value: number,
   budget: ShotBudget | undefined,
   testInfo: TestInfo,
-  delay = 0,
 ) {
   // The budgets are set for 4x throttling; other values only produce measurements.
   if (CPU_THROTTLING !== 4 || budget === undefined) {
     return;
   }
-  const without = delay > 0 ? ` without the fixed ${delay} ms` : '';
   expect
-    .soft(
-      value - delay,
-      `${name}${without} (budget ${budget[name]} ms${busyNote(testInfo)})`,
-    )
+    .soft(value, `${name} (budget ${budget[name]} ms${busyNote(testInfo)})`)
     .toBeLessThanOrEqual(budget[name]);
 }
 
@@ -136,14 +134,11 @@ for (const shots of SHOT_TIERS) {
       );
       const daily = await waitUntilSettled(
         page,
-        { selector: 'app-baristamode-statistics canvas', drawn: true },
+        { selector: CHARTS },
         { mark: 'statistics' },
       );
       const values: Record<string, number> = {
         shots,
-        // Below CHART_DELAY, the charts were drawn before the fixed wait was over, and the
-        // budgets of the charts take off too much.
-        dailyChartsFirstDraw: daily.firstDraw ?? 0,
         open: general.settled,
         openVisible: general.visible,
         openLongestTask: general.longestTask,
@@ -160,10 +155,10 @@ for (const shots of SHOT_TIERS) {
             `app-baristamode-statistics ion-segment-button[value="${segment}"]`,
           )
           .click();
-        // The canvases stay and are drawn again after the delay, so only `settled` counts.
+        // The cards stay and only change their content, so only `settled` counts.
         const charts = await waitUntilSettled(
           page,
-          { selector: 'app-baristamode-statistics canvas', drawn: true },
+          { selector: CHARTS },
           'input',
         );
         values[`${key}Charts`] = charts.settled;
@@ -172,20 +167,13 @@ for (const shots of SHOT_TIERS) {
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, BREWS, 'barista statistics', values);
       checkBudget('shotStatisticsOpen', general.settled, budget, testInfo);
-      checkBudget(
-        'shotDailyCharts',
-        daily.settled,
-        budget,
-        testInfo,
-        CHART_DELAY,
-      );
+      checkBudget('shotDailyCharts', daily.settled, budget, testInfo);
       for (const key of ['weekly', 'monthly', 'allTime']) {
         checkBudget(
           'shotWindowCharts',
           values[`${key}Charts`],
           budget,
           testInfo,
-          CHART_DELAY,
         );
       }
     });

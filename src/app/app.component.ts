@@ -22,7 +22,6 @@ import { Device } from '@capacitor/device';
 import { Keyboard } from '@capacitor/keyboard';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
-import { Chart, registerables } from 'chart.js';
 import { filter } from 'rxjs/operators';
 import { register } from 'swiper/element/bundle';
 
@@ -53,7 +52,6 @@ import { QuickAction } from '../native/quick-action-plugin';
 import { AnalyticsPopoverComponent } from '../popover/analytics-popover/analytics-popover.component';
 import { PleaseActivateAnalyticsPopoverComponent } from '../popover/please-activate-analytics-popover/please-activate-analytics-popover.component';
 import { WelcomePopoverComponent } from '../popover/welcome-popover/welcome-popover.component';
-import { ChartTextAlternative } from '../services/a11y/chart-text-alternative.service';
 import { IonicLabelsService } from '../services/a11y/ionic-labels.service';
 import { OverlayStackA11yService } from '../services/a11y/overlay-stack-a11y.service';
 import { PageFocusService } from '../services/a11y/page-focus.service';
@@ -152,7 +150,6 @@ export class AppComponent implements AfterViewInit {
   private readonly overlayBackdrop = inject(OverlayBackdrop);
   private readonly overlayStackA11y = inject(OverlayStackA11yService);
   private readonly ionicLabels = inject(IonicLabelsService);
-  private readonly chartTextAlternative = inject(ChartTextAlternative);
   private readonly pageFocus = inject(PageFocusService);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly navCtrl = inject(NavController);
@@ -193,7 +190,6 @@ export class AppComponent implements AfterViewInit {
     this.overlayBackdrop.start();
     this.overlayStackA11y.start();
     this.ionicLabels.start();
-    this.chartTextAlternative.start();
     this.pageFocus.start();
     // Dont remove androidPlatformService && iosPlatformservice, we need to initialize it via constructor
     try {
@@ -228,7 +224,6 @@ export class AppComponent implements AfterViewInit {
     // Not awaited: the start does not wait for the earlier log to be read.
     void this.uiLog.startFileLog();
 
-    Chart.register(...registerables);
     this.__appReady();
   }
 

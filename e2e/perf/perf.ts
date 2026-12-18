@@ -35,8 +35,8 @@ export interface PerfWindow {
     lastInput: number;
     /** Times of clicks on download links, i.e. when the app hands a file to the browser. */
     downloads: number[];
-    /** Per canvas, the times of the first and the last call that painted on it. */
-    canvasDraws: WeakMap<HTMLCanvasElement, { first: number; last: number }>;
+    /** Per canvas, the time of the last call that painted on it. */
+    canvasDraws: WeakMap<HTMLCanvasElement, number>;
     /**
      * Timers as they were before zone.js patched them. Waiting with the patched ones would run
      * Angular change detection on every tick and so change what is measured.
@@ -95,7 +95,7 @@ export function observePerf(): void {
       });
     }
   }).observe({ type: 'longtask', buffered: true });
-  // Chart.js paints its charts with these calls, frame by frame while a chart animates.
+  // uPlot paints the live graph with these calls; `measureStream` reads when it last did.
   const context = CanvasRenderingContext2D.prototype as unknown as Record<
     string,
     (this: CanvasRenderingContext2D, ...args: unknown[]) => unknown
@@ -111,13 +111,7 @@ export function observePerf(): void {
   ]) {
     const paint = context[name];
     context[name] = function (...args) {
-      const now = performance.now();
-      const draws = perf.canvasDraws.get(this.canvas);
-      if (draws) {
-        draws.last = now;
-      } else {
-        perf.canvasDraws.set(this.canvas, { first: now, last: now });
-      }
+      perf.canvasDraws.set(this.canvas, performance.now());
       return paint.apply(this, args);
     };
   }
@@ -153,30 +147,18 @@ export interface Timing {
   visible: number;
   /**
    * Until the main thread is also free of long tasks (`QUIET_WINDOW_MS`), like time to
-   * interactive. With `Expected.drawn` also until nothing paints on the canvases any more.
+   * interactive.
    */
   settled: number;
   /** Long tasks in that period: their sum and the longest one. */
   longTasksTotal: number;
   longestTask: number;
-  /**
-   * Only with `Expected.drawn`: until every canvas got its first painting call, and until the
-   * last painting call on any of them.
-   */
-  firstDraw?: number;
-  lastDraw?: number;
 }
 
 /** Content that has to be on screen: an element matching `selector`, optionally with `text`. */
 export interface Expected {
   selector: string;
   text?: string;
-  /**
-   * For canvases: every element matching `selector` that has a size must have been painted on
-   * (an empty canvas is in the document long before its chart), and the painting must have
-   * stopped for `QUIET_WINDOW_MS`, so a chart's animation has finished.
-   */
-  drawn?: boolean;
 }
 
 /**
@@ -191,23 +173,9 @@ export async function waitUntilSettled(
   from: 'navigation' | 'input' | { mark: string },
 ): Promise<Timing> {
   return page.evaluate(
-    async ({ selector, text, drawn, from, quietWindow, timeout }) => {
+    async ({ selector, text, from, quietWindow, timeout }) => {
       const perf = (window as unknown as PerfWindow).__perf;
-      const canvasDraws = () =>
-        [...document.querySelectorAll<HTMLCanvasElement>(selector)]
-          .filter((canvas) => {
-            const box = canvas.getBoundingClientRect();
-            return box.width > 0 && box.height > 0;
-          })
-          .map((canvas) => perf.canvasDraws.get(canvas));
-      const isDrawn = () => {
-        const draws = canvasDraws();
-        return draws.length > 0 && draws.every((d) => d !== undefined);
-      };
-      const lastDraw = () =>
-        canvasDraws().reduce((latest, d) => Math.max(latest, d?.last ?? 0), 0);
       const isShown = () =>
-        (!drawn || isDrawn()) &&
         [...document.querySelectorAll(selector)].some((element) => {
           const box = element.getBoundingClientRect();
           return (
@@ -241,13 +209,7 @@ export async function waitUntilSettled(
         start = marks[marks.length - 1].startTime;
       }
       const lastEnd = () =>
-        Math.max(
-          drawn ? lastDraw() : 0,
-          perf.longTasks.reduce(
-            (latest, task) => Math.max(latest, task.end),
-            0,
-          ),
-        );
+        perf.longTasks.reduce((latest, task) => Math.max(latest, task.end), 0);
       while (performance.now() - Math.max(visibleAt, lastEnd()) < quietWindow) {
         if (performance.now() - visibleAt > timeout) {
           throw new Error('main thread never became quiet');
@@ -263,17 +225,6 @@ export async function waitUntilSettled(
         settled: Math.round(settledAt - start),
         longTasksTotal: Math.round(tasks.reduce((sum, t) => sum + t, 0)),
         longestTask: Math.round(Math.max(0, ...tasks)),
-        ...(drawn
-          ? {
-              firstDraw: Math.round(
-                canvasDraws().reduce(
-                  (latest, d) => Math.max(latest, d?.first ?? 0),
-                  0,
-                ) - start,
-              ),
-              lastDraw: Math.round(lastDraw() - start),
-            }
-          : {}),
       };
     },
     {
@@ -633,7 +584,7 @@ export async function measureStream(
       const lastDraw = () =>
         canvases.reduce(
           (latest, canvas) =>
-            Math.max(latest, perf.canvasDraws.get(canvas)?.last ?? 0),
+            Math.max(latest, perf.canvasDraws.get(canvas) ?? 0),
           0,
         );
       await perf.nextFrame();

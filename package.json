@@ -76,7 +76,6 @@
     "@tanstack/angular-virtual": "6.1.18",
     "@zip.js/zip.js": "~2.25.1",
     "ble-central-advertisements": "^1.1.0",
-    "chart.js": "~4.6.2",
     "currency-symbol-map": "^5.1.0",
     "html-to-image": "^1.11.13",
     "ionicons": "^8.1.1",

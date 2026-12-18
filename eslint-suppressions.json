@@ -45,7 +45,7 @@
   },
   "e2e/baristamode.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/bean-edit.spec.ts": {
