@@ -511,7 +511,8 @@ Measure the same flows there:
      splash screen); stop when the home screen shows the brew count. For the native cold start,
      `adb shell am force-stop com.beanconqueror.app` followed by
      `adb shell am start -W -n com.beanconqueror.app/com.beanconqueror.MainActivity` prints
-     `TotalTime`.
+     `TotalTime`. It ends with the app's first frame, which the splash screen holds back until
+     the app hides it, so the value includes the web start up to then.
    - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
    - Beans tab; Profile > Statistics, then the page Brews.

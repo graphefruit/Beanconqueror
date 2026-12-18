@@ -14,6 +14,9 @@ patchedDependencies:
   '@capacitor-community/text-to-speech@8.0.2':
     hash: 646e7b336b9e0c59ee44f250128db04562cf08e173a9f5529ab3d6a3ca49bcf8
     path: patches/@capacitor-community__text-to-speech@8.0.2.patch
+  '@capacitor/geolocation@9.0.0':
+    hash: b0469cbbf2ef84b7ce4649cfddebea7a8a027b9ace94ec4114c8e46225e42ea0
+    path: patches/@capacitor__geolocation@9.0.0.patch
   skwas-cordova-plugin-datetimepicker@3.0.2:
     hash: e129002b40c8106e39a6108a0a3066324ed1ae33316c6ca4a25d781dec2ff91b
     path: patches/skwas-cordova-plugin-datetimepicker@3.0.2.patch
@@ -78,7 +81,7 @@ importers:
         version: 9.0.0(@capacitor/core@9.1.0)
       '@capacitor/geolocation':
         specifier: 9.0.0
-        version: 9.0.0(@capacitor/core@9.1.0)
+        version: 9.0.0(patch_hash=b0469cbbf2ef84b7ce4649cfddebea7a8a027b9ace94ec4114c8e46225e42ea0)(@capacitor/core@9.1.0)
       '@capacitor/haptics':
         specifier: ^9.0.0
         version: 9.0.0(@capacitor/core@9.1.0)
@@ -5137,7 +5140,7 @@ snapshots:
       '@capacitor/core': 9.1.0
       '@capacitor/synapse': 1.0.4
 
-  '@capacitor/geolocation@9.0.0(@capacitor/core@9.1.0)':
+  '@capacitor/geolocation@9.0.0(patch_hash=b0469cbbf2ef84b7ce4649cfddebea7a8a027b9ace94ec4114c8e46225e42ea0)(@capacitor/core@9.1.0)':
     dependencies:
       '@capacitor/core': 9.1.0
       '@capacitor/synapse': 1.0.4
