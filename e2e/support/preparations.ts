@@ -345,7 +345,10 @@ export async function openPreparationDetailRow(
   row: RegExp,
 ): Promise<void> {
   await openPreparationDetail(page, name);
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  // The bar names the kind (level 1); the name of the method heads the page below it.
+  await expect(
+    preparationDetailPage(page).getByRole('heading', { level: 2, name }),
+  ).toBeVisible();
   await page.getByRole('button', { name: row }).click();
 }
 
