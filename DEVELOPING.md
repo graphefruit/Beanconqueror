@@ -1090,6 +1090,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Suggestions while typing in a field (combobox, keys, ARIA)             | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                 | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
 | Count values across entries, without blanks                            | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
+| Open a screen the start bundle leaves out, a message if it fails       | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

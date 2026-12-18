@@ -45,6 +45,7 @@ import { PreparationStore } from '../stores/preparations/preparation.store';
 import { VesselStore } from '../stores/vessels/vessel.store';
 import { WaterStore } from '../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBeanHelper } from './uiBeanHelper';
@@ -74,6 +75,7 @@ export class UIBrewHelper {
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly injector = inject(Injector);
+  private readonly screens = inject(ScreenLoader);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly translate = inject(TranslateService);
@@ -508,7 +510,11 @@ export class UIBrewHelper {
     }
     this.brewFormOpen = true;
     try {
-      const { BrewAddComponent } = await this.loadBrewForm();
+      const form = await this.screens.load(() => this.loadBrewForm());
+      if (!form) {
+        return false;
+      }
+      const { BrewAddComponent } = form;
       const modal = await this.modalController.create({
         component: BrewAddComponent,
         id: BrewAddComponent.COMPONENT_ID,
@@ -657,8 +663,13 @@ export class UIBrewHelper {
     }
   }
   public async editBrew(_brew: Brew): Promise<Brew> {
-    const { BrewEditComponent } =
-      await import('../app/brew/brew-edit/brew-edit.component');
+    const loaded = await this.screens.load(
+      () => import('../app/brew/brew-edit/brew-edit.component'),
+    );
+    if (!loaded) {
+      return _brew;
+    }
+    const { BrewEditComponent } = loaded;
     const modal = await this.modalController.create({
       component: BrewEditComponent,
       id: BrewEditComponent.COMPONENT_ID,
@@ -685,8 +696,13 @@ export class UIBrewHelper {
     await modal.onWillDismiss();
   }
   public async detailBrew(_brew: Brew) {
-    const { BrewDetailComponent } =
-      await import('../app/brew/brew-detail/brew-detail.component');
+    const loaded = await this.screens.load(
+      () => import('../app/brew/brew-detail/brew-detail.component'),
+    );
+    if (!loaded) {
+      return;
+    }
+    const { BrewDetailComponent } = loaded;
     const modal = await this.modalController.create({
       component: BrewDetailComponent,
       id: BrewDetailComponent.COMPONENT_ID,

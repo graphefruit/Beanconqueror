@@ -23,6 +23,7 @@ import {
   PreparationStore,
   toLegacyPreparation,
 } from '../stores/preparations/preparation.store';
+import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAnalytics } from './uiAnalytics';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
@@ -42,6 +43,7 @@ export class UIPreparationHelper {
   private readonly uiToast = inject(UIToast);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly injector = inject(Injector);
+  private readonly screens = inject(ScreenLoader);
 
   public static instance: UIPreparationHelper;
 
@@ -109,15 +111,25 @@ export class UIPreparationHelper {
     let connected = false;
     // Loaded when needed: the machine screens use this helper themselves.
     if (method.connectedPreparationDevice.type === PreparationDeviceType.NONE) {
-      const { MachineWizardComponent } =
-        await import('../app/preparation/machine/machine-wizard.component');
+      const wizard = await this.screens.load(
+        () => import('../app/preparation/machine/machine-wizard.component'),
+      );
+      if (!wizard) {
+        return PreparationDeviceType.NONE;
+      }
+      const { MachineWizardComponent } = wizard;
       connected = await MachineWizardComponent.open(
         this.modalController,
         method,
       );
     } else {
-      const { MachinePage } =
-        await import('../app/preparation/machine/machine.page');
+      const page = await this.screens.load(
+        () => import('../app/preparation/machine/machine.page'),
+      );
+      if (!page) {
+        return PreparationDeviceType.NONE;
+      }
+      const { MachinePage } = page;
       const modal = await this.modalController.create({
         component: MachinePage,
         componentProps: { uuid: method.config.uuid },
@@ -180,8 +192,14 @@ export class UIPreparationHelper {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CUSTOM_PARAMETERS,
     );
-    const { PreparationCustomParametersComponent } =
-      await import('../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component');
+    const loaded = await this.screens.load(
+      () =>
+        import('../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component'),
+    );
+    if (!loaded) {
+      return;
+    }
+    const { PreparationCustomParametersComponent } = loaded;
     const modal = await this.modalController.create({
       component: PreparationCustomParametersComponent,
       componentProps: { preparation: _preparation, adding, tab },
@@ -196,8 +214,14 @@ export class UIPreparationHelper {
    * needed: the page reaches the brew helper, which reaches this one.
    */
   public async detailPreparation(_preparation: DeepReadonly<IPreparation>) {
-    const { PreparationDetailPage } =
-      await import('../app/preparation/preparation-detail-page/preparation-detail.page');
+    const loaded = await this.screens.load(
+      () =>
+        import('../app/preparation/preparation-detail-page/preparation-detail.page'),
+    );
+    if (!loaded) {
+      return;
+    }
+    const { PreparationDetailPage } = loaded;
     const modal = await this.modalController.create({
       component: PreparationDetailPage,
       id: PreparationDetailPage.COMPONENT_ID,

@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { openFormModal } from '../app/equipment/equipment-form';
 import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
 import { DeepReadonly } from '../stores/core/read-only';
+import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAnalytics } from './uiAnalytics';
 
 /**
@@ -15,6 +16,7 @@ import { UIAnalytics } from './uiAnalytics';
 export class UIGreenBeanHelper {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
+  private readonly screens = inject(ScreenLoader);
 
   public async addGreenBean() {
     await this.openForm({});
@@ -30,9 +32,13 @@ export class UIGreenBeanHelper {
 
   private async openForm(props: Record<string, unknown>) {
     // Loaded when first opened, so the start bundle leaves it out.
-    const { BeanFormComponent } =
-      await import('../app/beans/bean-form/bean-form.component');
-    await openFormModal(this.modalController, BeanFormComponent, {
+    const loaded = await this.screens.load(
+      () => import('../app/beans/bean-form/bean-form.component'),
+    );
+    if (!loaded) {
+      return;
+    }
+    await openFormModal(this.modalController, loaded.BeanFormComponent, {
       kind: 'green',
       ...props,
     });

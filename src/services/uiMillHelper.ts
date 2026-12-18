@@ -8,6 +8,7 @@ import {
 } from '../app/mill/mill-form/mill-form.component';
 import { IMill } from '../interfaces/mill/iMill';
 import { DeepReadonly } from '../stores/core/read-only';
+import { ScreenLoader } from './screenLoader/screen-loader.service';
 
 /**
  * Handles every helping functionalities
@@ -16,6 +17,7 @@ import { DeepReadonly } from '../stores/core/read-only';
 @Service()
 export class UIMillHelper {
   private readonly modalController = inject(ModalController);
+  private readonly screens = inject(ScreenLoader);
 
   public addMill(_hideToastMessage = false): Promise<void> {
     return MillFormComponent.open(this.modalController, {
@@ -39,8 +41,13 @@ export class UIMillHelper {
     // Loaded here: through the brew helper the detail leads back to the
     // grinder chooser of the brew form, a cycle a static import would close
     // at start and leave the brew form without its entity picker.
-    const { MillDetailPage } =
-      await import('../app/mill/mill-detail/mill-detail.page');
+    const loaded = await this.screens.load(
+      () => import('../app/mill/mill-detail/mill-detail.page'),
+    );
+    if (!loaded) {
+      return;
+    }
+    const { MillDetailPage } = loaded;
     const modal = await this.modalController.create({
       component: MillDetailPage,
       id: MillDetailPage.COMPONENT_ID,
