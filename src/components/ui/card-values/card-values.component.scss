@@ -161,12 +161,18 @@
   color: var(--bq-text-accent);
 }
 
-// A value that opens what it names: the value itself is the button, with
-// "›" after it and a target of 44 high that does not move the row.
-.link {
+// A cell that opens what it names: the whole cell, its term too, is the
+// button's target, at least 44 high, with "›" at the end of the value line.
+.bq-card-value.linked {
   position: relative;
-  display: inline;
-  max-width: 100%;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-1);
+  width: 100%;
   padding: 0;
   border: 0;
   background: transparent;
@@ -175,42 +181,48 @@
   text-align: start;
   cursor: pointer;
 
+  > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   &::after {
     content: '';
     position: absolute;
     inset-inline: 0;
     top: 50%;
-    height: var(--bq-touch-target);
+    height: max(100%, var(--bq-touch-target));
     transform: translateY(-50%);
   }
 
   &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
+    outline: none;
   }
 }
 
-.chevron {
-  margin-inline-start: var(--bq-space-1);
-  font-size: 1em;
-  vertical-align: -0.125em;
-  color: var(--bq-text-secondary);
+// The ring goes round the whole cell, the target of the button.
+.bq-card-value.linked:has(.link:focus-visible) {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: var(--bq-focus-ring-offset);
+  border-radius: var(--bq-radius-control);
 }
 
-// A link over the whole cell, its arrow at the end of the cell (the cupping).
-.link.edge {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-// A score with its text may need two lines in a link over the whole cell.
-.link.edge .piece {
+// A text in a cell of its own wraps, a score with its text too.
+.bq-card-value.linked .piece {
   white-space: normal;
 }
 
+.chevron {
+  flex: none;
+  font-size: 1em;
+  color: var(--bq-text-secondary);
+}
+
 .info {
+  // Above the target of a linked cell, so it explains rather than opens.
+  position: relative;
+  z-index: 1;
   margin-inline-start: var(--bq-space-1);
   font-size: 1.1em;
   vertical-align: -0.15em;
