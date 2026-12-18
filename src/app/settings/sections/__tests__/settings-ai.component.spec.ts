@@ -195,8 +195,9 @@ describe('SettingsAiComponent', () => {
   });
 
   describe('the API key', () => {
-    function keyEnd(): string | undefined {
-      return harness.element.querySelector('.key-end')?.textContent.trim();
+    /** Anything of the hidden key shown beside its dots. */
+    function keyEnd(): Element | null {
+      return harness.element.querySelector('ion-input [slot="end"]');
     }
 
     function keySaid(): string {
@@ -211,13 +212,20 @@ describe('SettingsAiComponent', () => {
       await harness.settle();
     }
 
-    it('is hidden as a password, its last four characters beside it', async () => {
+    it('is hidden as a password, nothing of it shown beside its dots', async () => {
       await harness.render();
 
       expect(keyField().type).toBe('password');
       expect(keyField().value).toBe('sk-ant-4fTq9xV27Qx2');
-      expect(keyEnd()).toBe('7Qx2');
-      expect(keySaid()).toBe('API key, hidden, ends in 7 Q x 2');
+      expect(keyEnd()).toBeNull();
+      expect(keySaid()).toBe('API key, hidden');
+    });
+
+    it('is not said hidden while there is no key', async () => {
+      harness.given({ ai_provider: AI_PROVIDER_ENUM.OPENAI });
+      await harness.render();
+
+      expect(keySaid()).toBe('API key');
     });
 
     it('keeps what is typed on the first key press: the field is not emptied', async () => {
@@ -226,15 +234,14 @@ describe('SettingsAiComponent', () => {
       expect(keyField().clearOnEdit).toBeFalse();
     });
 
-    it('stays a password field while it is typed in, without the end beside it', async () => {
+    it('stays a password field while it is typed in', async () => {
       await harness.render();
 
       await focusKey();
 
       expect(keyField().type).toBe('password');
       expect(keyField().value).toBe('sk-ant-4fTq9xV27Qx2');
-      expect(keyEnd()).toBeUndefined();
-      expect(keySaid()).toBe('API key');
+      expect(keySaid()).toBe('API key, hidden');
     });
 
     it('is shown whole with "Show", which says what it shows', async () => {
@@ -247,7 +254,7 @@ describe('SettingsAiComponent', () => {
       await harness.settle();
 
       expect(keyField().type).toBe('text');
-      expect(keyEnd()).toBeUndefined();
+      expect(keySaid()).toBe('API key');
       expect(keyToggle().textContent.trim()).toBe('Hide');
       expect(keyToggle().getAttribute('aria-label')).toBe('Hide API key');
     });
@@ -278,7 +285,7 @@ describe('SettingsAiComponent', () => {
       await harness.settle();
 
       expect(harness.stored().cloud_ai_api_key).toBe('sk-new-key');
-      expect(keyEnd()).toBe('-key');
+      expect(keyEnd()).toBeNull();
     });
   });
 

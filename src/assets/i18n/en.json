@@ -3001,7 +3001,7 @@
     "CLOUD_AI_API_KEY_HIDE": "Hide",
     "CLOUD_AI_API_KEY_SHOW_SAID": "Show API key",
     "CLOUD_AI_API_KEY_HIDE_SAID": "Hide API key",
-    "CLOUD_AI_API_KEY_HIDDEN": "hidden, ends in {{end}}",
+    "CLOUD_AI_API_KEY_HIDDEN_STATE": "hidden",
     "CLOUD_AI_MODEL_TYPE": "Enter model name",
     "CLOUD_AI_MODEL_NONE": "Not chosen",
     "CLOUD_AI_SELECT_MODEL": "Select model",

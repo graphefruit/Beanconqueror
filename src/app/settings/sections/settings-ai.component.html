@@ -12,11 +12,8 @@
       [value]="keyValue()" (ionFocus)="keyEditing.set(true)" (ionBlur)="keyEditing.set(false)"
       (ionChange)="saveKey($event.detail.value)" name="cloud_ai_api_key" placeholder="sk-..."
       autocomplete="off" autocapitalize="off" spellcheck="false">
-      <div slot="label">{{ 'CLOUD_AI_API_KEY' | translate }}@if (keyEnd()) {<span class="visually-hidden">, {{
-        'CLOUD_AI_API_KEY_HIDDEN' | translate: { end: keyEndSaid() } }}</span>}</div>
-      @if (keyEnd()) {
-      <span slot="end" class="key-end" aria-hidden="true">{{ keyEnd() }}</span>
-      }
+      <div slot="label">{{ 'CLOUD_AI_API_KEY' | translate }}@if (keyHidden()) {<span class="visually-hidden">, {{
+        'CLOUD_AI_API_KEY_HIDDEN_STATE' | translate }}</span>}</div>
     </ion-input>
     <button type="button" class="bq-textlink key-toggle"
       [attr.aria-label]="(keyShown() ? 'CLOUD_AI_API_KEY_HIDE_SAID' : 'CLOUD_AI_API_KEY_SHOW_SAID') | translate"

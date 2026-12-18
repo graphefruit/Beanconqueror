@@ -95,16 +95,6 @@ export function aiProviderLabel(provider: AI_PROVIDER_ENUM): string {
   );
 }
 
-const KEY_SHOWN_CHARS = 4;
-
-/**
- * The end of a stored API key shown while it is hidden, so one can tell
- * which key it is; a key that short is not shown at all.
- */
-export function apiKeyEnd(key: string | null | undefined): string {
-  return key && key.length > KEY_SHOWN_CHARS ? key.slice(-KEY_SHOWN_CHARS) : '';
-}
-
 const APPENDIX_SHOWN_CHARS = 30;
 
 /** The characters as one sees them: an emoji of several code points is one. */
