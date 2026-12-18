@@ -166,39 +166,9 @@
           </ion-col>
         </ion-row>
 
-        <!-- Charts Layout -->
-        <ion-card class="chart-card">
-          <ion-card-header role="heading" aria-level="2" class="chart-header">
-            {{ "BARISTAMODE_STATISTICS.ACCURACY_BREAKDOWN" | translate }}
-          </ion-card-header>
-          <ion-card-content class="chart-content">
-            <div class="chart-container">
-              <canvas #accuracyChart></canvas>
-            </div>
-          </ion-card-content>
-        </ion-card>
-
-        <ion-card class="chart-card">
-          <ion-card-header role="heading" aria-level="2" class="chart-header">
-            {{ "BARISTAMODE_STATISTICS.BREWS_COUNT_BY_PROFILE" | translate }}
-          </ion-card-header>
-          <ion-card-content class="chart-content">
-            <div class="chart-container">
-              <canvas #profileTimelineChart></canvas>
-            </div>
-          </ion-card-content>
-        </ion-card>
-
-        <ion-card class="chart-card">
-          <ion-card-header role="heading" aria-level="2" class="chart-header">
-            {{ "BARISTAMODE_STATISTICS.WATER_BEVERAGE_CROSS_CHART" | translate }}
-          </ion-card-header>
-          <ion-card-content class="chart-content">
-            <div class="chart-container">
-              <canvas #waterBeverageChart></canvas>
-            </div>
-          </ion-card-content>
-        </ion-card>
+        @for (card of cards(); track card.id) {
+          <app-statistic-card [view]="card" />
+        }
       </div>
     } @else {
       <div class="no-brews-msg ion-text-center ion-padding">

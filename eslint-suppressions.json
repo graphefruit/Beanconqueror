@@ -525,11 +525,6 @@
       "count": 2
     }
   },
-  "src/app/baristamode/baristamode-statistics/baristamode-statistics.page.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/app/beans/bean-popover-freeze/__tests__/bean-popover-freeze.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
