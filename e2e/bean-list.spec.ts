@@ -484,7 +484,7 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
       `Portion ${index + 1}, 80 g, Frozen id ${id}`,
     );
     await expect(rows.nth(2 * index + 1)).toHaveAccessibleName(
-      `Brew Portion ${index + 1}, ${id}`,
+      `Brew, Portion ${index + 1}, ${id}`,
     );
   }
 });

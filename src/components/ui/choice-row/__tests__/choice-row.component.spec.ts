@@ -13,7 +13,7 @@ import { ChoiceRowComponent } from '../choice-row.component';
       [describedFrom]="warning()"
       [said]="said()"
       [action]="action()"
-      actionName="Brew Portion 2, K1-2"
+      actionName="Brew, Portion 2, K1-2"
       (opened)="opened = opened + 1"
       (act)="acted = acted + 1"
     />
@@ -142,7 +142,7 @@ describe('ChoiceRowComponent', () => {
       expect(row).toBe(button());
       expect(act.type).toBe('button');
       expect(act.textContent?.trim()).toBe('Brew');
-      expect(act.getAttribute('aria-label')).toBe('Brew Portion 2, K1-2');
+      expect(act.getAttribute('aria-label')).toBe('Brew, Portion 2, K1-2');
     });
 
     it('takes its own tap, above the row that opens the choice', async () => {

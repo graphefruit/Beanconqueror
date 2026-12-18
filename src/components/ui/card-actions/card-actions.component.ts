@@ -42,7 +42,7 @@ export interface CardAction {
       @if (favourite() !== undefined) {
         <button
           type="button"
-          class="heart"
+          class="heart bq-outline-pill"
           [attr.aria-pressed]="favourite()"
           [attr.aria-label]="'CARD_FAVOURITE' | translate: { name: name() }"
           (click)="favouriteToggled.emit()"
@@ -54,19 +54,27 @@ export interface CardAction {
         </button>
       }
       @for (place of before(); track place.id) {
-        <button type="button" class="pill" (click)="action.emit(place.id)">
+        <button
+          type="button"
+          class="pill bq-outline-pill"
+          (click)="action.emit(place.id)"
+        >
           {{ place.label | translate }}
         </button>
       }
       <span class="end">
         @if (last(); as place) {
-          <button type="button" class="pill" (click)="action.emit(place.id)">
+          <button
+            type="button"
+            class="pill bq-outline-pill"
+            (click)="action.emit(place.id)"
+          >
             {{ place.label | translate }}
           </button>
         }
         <button
           type="button"
-          class="more"
+          class="more bq-outline-pill"
           aria-haspopup="dialog"
           [attr.aria-expanded]="menuOpen()"
           [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: name() }"

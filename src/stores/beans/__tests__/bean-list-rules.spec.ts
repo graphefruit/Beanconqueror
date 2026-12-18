@@ -282,6 +282,10 @@ describe('bean list view', () => {
     expect(result.rows[2].head).toEqual({ state: 'frozen', count: 1 });
     expect(result.counts).toEqual({ open: 2, frozen: 1, archive: 1 });
     expect(result.shown).toBe(7);
+    // The note under an empty list names archived beans, not cards.
+    expect(beanListRows(beans, { query: '', states: ['open'] }).archived).toBe(
+      2,
+    );
   });
 
   it('shows a single portion of a state on a card of its own', () => {

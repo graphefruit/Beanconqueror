@@ -26,10 +26,10 @@
   }
 }
 
+// Outlined pills (`bq-outline-pill`), 40 high.
 .pill,
 .more,
 .heart {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -37,30 +37,9 @@
   // 40 that grows with the text only, not twice through rem (46 at
   // the largest text).
   min-height: 40px;
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  background: transparent;
-  color: var(--bq-text-primary);
-  font: inherit;
-  cursor: pointer;
-
-  // The touch target reaches 44 where the button is lower.
-  &::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    top: 50%;
-    height: max(var(--bq-touch-target), 100%);
-    transform: translateY(-50%);
-  }
 
   &:active {
     background: var(--bq-surface-mid);
-  }
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
   }
 }
 

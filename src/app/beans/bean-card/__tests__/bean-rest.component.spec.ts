@@ -7,7 +7,7 @@ describe('BeanRestComponent', () => {
   const rest: BeanRestLine = {
     fills: [1, 1, 1, 0.71],
     low: false,
-    frozen: false,
+    portions: false,
     strong: '2.400 g',
     quiet: 'von 3.000 g',
     dot: false,
@@ -58,7 +58,7 @@ describe('BeanRestComponent', () => {
     fixture.componentRef.setInput('rest', {
       ...rest,
       fills: undefined,
-      frozen: true,
+      portions: true,
     });
     fixture.detectChanges();
 

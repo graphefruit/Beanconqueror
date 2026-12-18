@@ -34,7 +34,7 @@ describe('beanRestLine', () => {
     expect(rest(250, 37)).toEqual({
       fills: [1, 1, 1, 0.41],
       low: false,
-      frozen: false,
+      portions: false,
       dot: false,
       strong: `213${_}g`,
       quiet: `von 250${_}g`,
@@ -73,7 +73,7 @@ describe('beanRestLine', () => {
   it('says a weight was not recorded', () => {
     expect(rest(0, 0)).toEqual({
       low: false,
-      frozen: false,
+      portions: false,
       dot: false,
       strong: '',
       quiet: 'Gewicht nicht erfasst',
@@ -82,15 +82,15 @@ describe('beanRestLine', () => {
   });
 
   it('counts the portions of a frozen bag with the grams left of them', () => {
-    expect(rest(0, 0, { frozen: { count: 3, grams: 180 } })).toEqual({
+    expect(rest(0, 0, { portions: { count: 3, grams: 180 } })).toEqual({
       low: false,
-      frozen: true,
+      portions: true,
       dot: true,
       strong: '3 Portionen',
       quiet: `180${_}g`,
       spoken: '3 Portionen, 180 Gramm',
     });
-    expect(rest(0, 0, { frozen: { count: 1, grams: 0 } })).toEqual(
+    expect(rest(0, 0, { portions: { count: 1, grams: 0 } })).toEqual(
       jasmine.objectContaining({
         strong: '1 Portion',
         quiet: '',
@@ -102,21 +102,21 @@ describe('beanRestLine', () => {
 
   it('shows the segments of one frozen portion, none for a bag of several', () => {
     // 232 g left of a portion of 250 g: three full, the fourth 71 %.
-    expect(rest(250, 18, { frozen: { count: 1, grams: 232 } })).toEqual({
+    expect(rest(250, 18, { portions: { count: 1, grams: 232 } })).toEqual({
       fills: [1, 1, 1, 0.71],
       low: false,
-      frozen: true,
+      portions: true,
       dot: true,
       strong: '1 Portion',
       quiet: `232${_}g`,
       spoken: '1 Portion, 232 Gramm',
     });
-    expect(rest(50, 45, { frozen: { count: 1, grams: 5 } }).low).toBeTrue();
+    expect(rest(50, 45, { portions: { count: 1, grams: 5 } }).low).toBeTrue();
     expect(
-      rest(250, 0, { frozen: { count: 3, grams: 750 } }).fills,
+      rest(250, 0, { portions: { count: 3, grams: 750 } }).fills,
     ).toBeUndefined();
     expect(
-      rest(0, 0, { frozen: { count: 1, grams: 0 } }).fills,
+      rest(0, 0, { portions: { count: 1, grams: 0 } }).fills,
     ).toBeUndefined();
   });
 
@@ -135,7 +135,7 @@ describe('beanRestLine', () => {
     // An empty bag and a frozen one say nothing of it.
     expect(rest(250, 250, { brewsLeft: 0 }).side).toBeUndefined();
     expect(
-      rest(0, 0, { frozen: { count: 2, grams: 90 }, brewsLeft: 4 }).side,
+      rest(0, 0, { portions: { count: 2, grams: 90 }, brewsLeft: 4 }).side,
     ).toBeUndefined();
     expect(rest(250, 37).side).toBeUndefined();
   });

@@ -468,18 +468,20 @@ type Portion = Pick<
  * The portions of a frozen bag in the order of their numbers, so a portion
  * keeps its number whatever the list is sorted by and once another portion
  * of its bag is thawed. `numbers` are those of `portionNumbers`; without one,
- * a portion is numbered by when it was made among `portions`.
+ * a portion is numbered by when it was made among `portions`. Each has the
+ * grams its brews (`used`) left of it, as the rest of the bag counts them.
  */
 export function portionLines<T extends Portion>(
   portions: readonly T[],
   numbers: ReadonlyMap<string, number> = new Map(),
+  used: (portion: T) => number = () => 0,
 ): PortionLine<T>[] {
   return [...portions]
     .sort((a, b) => a.config.unix_timestamp - b.config.unix_timestamp)
     .map((portion, index) => ({
       portion,
       number: numbers.get(portion.config.uuid) ?? index + 1,
-      grams: portion.weight > 0 ? portion.weight : 0,
+      grams: beanRemaining(portion, { grams: used(portion) }).grams,
     }))
     .sort((a, b) => a.number - b.number);
 }

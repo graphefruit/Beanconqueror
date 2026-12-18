@@ -525,6 +525,20 @@ describe('BeanCardComponent', () => {
       expect(opened).toEqual(['P1']);
     });
 
+    it('names in each row what its brews left of the portion', async () => {
+      usage.set(new Map([['P1', { brews: 1, grams: 10, lastBrewAt: 0 }]]));
+      await show(portions[0], { portions, expanded: true });
+
+      expect(text('app-bean-rest')).toBe('2 Portionen · 40 g');
+      expect(
+        [
+          ...element().querySelectorAll<HTMLButtonElement>(
+            '.portions button.choice .label',
+          ),
+        ].map((row) => row.textContent?.replace(/\u00a0/g, ' ')),
+      ).toEqual(['Portion 1 · 25 g', 'Portion 2 · 15 g']);
+    });
+
     it('brews with a frozen portion from the button after its row', async () => {
       const brewed: string[] = [];
       fixture.componentInstance.brew.subscribe((bean) =>
@@ -540,8 +554,8 @@ describe('BeanCardComponent', () => {
         de.BEAN_ACTION_BREW,
       ]);
       expect(brews.map((brew) => brew.getAttribute('aria-label'))).toEqual([
-        `${de.BEAN_ACTION_BREW} Portion 1, P2`,
-        `${de.BEAN_ACTION_BREW} Portion 2, P1`,
+        `${de.BEAN_ACTION_BREW}, Portion 1, P2`,
+        `${de.BEAN_ACTION_BREW}, Portion 2, P1`,
       ]);
       // The row first, then its button.
       expect(brews[0].previousElementSibling?.classList).toContain('choice');

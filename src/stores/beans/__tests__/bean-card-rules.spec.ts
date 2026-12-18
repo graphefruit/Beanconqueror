@@ -764,6 +764,17 @@ describe('portionLines', () => {
   it('gives no grams to a portion without a weight', () => {
     expect(portionLines([portion('A', 1, 0)])[0].grams).toBe(0);
   });
+
+  it('gives each portion what its brews left of it', () => {
+    const used = new Map([['u-A', 18]]);
+    const lines = portionLines(
+      [portion('A', 10, 60), portion('B', 20, 60)],
+      new Map(),
+      (one) => used.get(one.config.uuid) ?? 0,
+    );
+
+    expect(lines.map((line) => line.grams)).toEqual([42, 60]);
+  });
 });
 
 describe('bagFrozenDate', () => {

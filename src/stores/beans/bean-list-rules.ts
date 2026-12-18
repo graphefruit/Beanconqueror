@@ -143,7 +143,8 @@ export function beanListRows<T extends ListBean>(
     rows: byState(cards.filter((row) => showing.has(segmentOf(row.bean)))),
     shown: shown.length,
     counts,
-    archived: showing.has('archive') ? 0 : counts.archive,
+    // The note under an empty list says beans, so a bag counts each portion.
+    archived: showing.has('archive') ? 0 : countBySegment(beans).archive,
   };
 }
 
@@ -293,7 +294,12 @@ function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
   for (const bean of beans) {
     const bag = bagOf(bean);
     if (bag) {
-      bags.set(bag, [...(bags.get(bag) ?? []), bean]);
+      const portions = bags.get(bag);
+      if (portions) {
+        portions.push(bean);
+      } else {
+        bags.set(bag, [bean]);
+      }
     }
   }
   const rows: BeanRow<T>[] = [];

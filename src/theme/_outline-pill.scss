@@ -1,0 +1,26 @@
+// A button drawn as an outlined pill: the buttons of an opened card and the
+// one button at the end of a row look alike for the same action. Height,
+// padding and type stay with each place; the touch target reaches 44.
+.bq-outline-pill {
+  position: relative;
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: max(var(--bq-touch-target), 100%);
+    transform: translateY(-50%);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}

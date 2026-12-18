@@ -143,7 +143,7 @@ import { BeanRestLine } from './bean-card-texts';
   host: {
     '[class.large]': 'large()',
     '[class.low]': 'rest().low',
-    '[class.missing]': '!rest().frozen && !rest().fills',
+    '[class.missing]': '!rest().portions && !rest().fills',
   },
   template: `
     @if (rest().fills; as fills) {

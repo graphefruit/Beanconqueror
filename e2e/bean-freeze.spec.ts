@@ -265,7 +265,7 @@ test('a frozen portion is brewed from its row and stays frozen', async ({
   // The row first, then its button, which names the portion it brews with.
   await card.getByRole('button', { name: /^Portion 2, / }).focus();
   await page.keyboard.press('Tab');
-  const brew = card.getByRole('button', { name: 'Brew Portion 2, ZP2' });
+  const brew = card.getByRole('button', { name: 'Brew, Portion 2, ZP2' });
   await expect(brew).toBeFocused();
   const target = (await brew.boundingBox())!;
   expect(target.height).toBeGreaterThanOrEqual(40);
@@ -310,8 +310,12 @@ test('thawed portions of one bag share a card in stock, beside the bag they came
   );
   await head.click();
   const card = beanCard(page, BEANS.portion).first();
-  await expect(card.getByText(/^Thawed · /)).toBeVisible();
+  // Compact names the state below the name only; the portions keep the
+  // numbers of their whole bag.
   await expect(
-    card.getByRole('button', { name: /^Brew Portion \d, ZP\d$/ }),
+    card.getByRole('button', { name: /^Brew, Portion \d, ZP\d$/ }),
   ).toHaveCount(2);
+  await expect(
+    card.getByRole('button', { name: /^Portion \d, 80 g, Frozen id ZP\d$/ }),
+  ).toHaveText([/^Portion 1 · 80 g/, /^Portion 2 · 80 g/]);
 });

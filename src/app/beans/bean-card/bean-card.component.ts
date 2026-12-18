@@ -268,19 +268,20 @@ export class BeanCardComponent {
   private readonly remaining = computed(() =>
     beanRemaining(this.bean(), this.usage()),
   );
+  /** The grams the brews used of a bean, as its rest counts them. */
+  private readonly usedOf = computed(() => {
+    const usage = this.usageStore.usage();
+    return (bean: BeanEntry) => (usage.get(bean.config.uuid) ?? NO_USAGE).grams;
+  });
   /** A bag of portions in any state, or a frozen bean on its own: its portions. */
-  private readonly frozenPortions = computed(() => {
+  private readonly portionsOfBag = computed(() => {
     const bean = this.bean();
     const bag = this.portions();
     if (bag.length <= 1 && !isFrozen(bean)) {
       return undefined;
     }
     const portions = bag.length > 1 ? bag : [bean];
-    const usage = this.usageStore.usage();
-    return portionsRest(
-      portions,
-      (portion) => (usage.get(portion.config.uuid) ?? NO_USAGE).grams,
-    );
+    return portionsRest(portions, this.usedOf());
   });
   /** Snowflake and flame at the end of the head (`beanSigns`). */
   protected readonly signs = computed(() => beanSigns(this.bean()));
@@ -327,15 +328,15 @@ export class BeanCardComponent {
 
   /** The rest of the bag below the head, where the view shows it. */
   protected readonly rest = computed(() => {
-    const frozen = this.frozenPortions();
-    if (!this.view().rest && !frozen) {
+    const portions = this.portionsOfBag();
+    if (!this.view().rest && !portions) {
       return undefined;
     }
     return beanRestLine({
       weight: this.bean().weight,
       remaining: this.remaining(),
       compact: this.level() === 'compact',
-      frozen,
+      portions,
       language: this.language(),
       t: this.t,
     });
@@ -460,30 +461,35 @@ export class BeanCardComponent {
    * "Portion 1 · 25 g" with the frozen id at the end of each row, which
    * opens the sheet of that portion; said "Portion 1, 25 g, Frozen ID KO1".
    * "Brew" at its end, where the sheet of the portion offers it, is said
-   * "Brew Portion 1, KO1".
+   * "Brew, Portion 1, KO1".
    */
   protected readonly portionRows = computed(() => {
     const idLabel = this.t('BEAN_DATA_FROZEN_ID');
     const brew = this.t('BEAN_ACTION_BREW');
-    return portionLines(this.portions(), this.portionNumbers()).map(
-      ({ portion, number, grams }) => {
-        const name = this.t('BEAN_CARD_PORTION', { number });
-        const weight = amountText(grams, 'g', this.language(), 1);
-        const id = portion.frozenId;
-        return {
-          uuid: portion.config.uuid,
-          label: [name, weight].filter((part) => !!part).join(' · '),
-          frozenId: id,
-          said: [name, weight, id ? `${idLabel} ${id}` : '']
-            .filter((part) => !!part)
-            .join(', '),
-          brew: brewable(portion) ? brew : '',
-          brewSaid: [`${brew} ${name}`, id].filter((part) => !!part).join(', '),
-          open: () => this.portion.emit(portion),
-          brewWith: () => this.brew.emit(portion),
-        };
-      },
-    );
+    return portionLines(
+      this.portions(),
+      this.portionNumbers(),
+      this.usedOf(),
+    ).map(({ portion, number, grams }) => {
+      const name = this.t('BEAN_CARD_PORTION', { number });
+      const weight = amountText(grams, 'g', this.language(), 1);
+      const id = portion.frozenId;
+      return {
+        uuid: portion.config.uuid,
+        label: [name, weight].filter((part) => !!part).join(' · '),
+        frozenId: id,
+        said: [name, weight, id ? `${idLabel} ${id}` : '']
+          .filter((part) => !!part)
+          .join(', '),
+        brew: brewable(portion) ? brew : '',
+        brewSaid: this.t('PREPARATION_MACHINE_ACTION_FOR', {
+          action: brew,
+          name: spokenName([name, id]),
+        }),
+        open: () => this.portion.emit(portion),
+        brewWith: () => this.brew.emit(portion),
+      };
+    });
   });
 
   /**

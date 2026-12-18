@@ -39,7 +39,7 @@ import {
     @if (action(); as label) {
       <button
         type="button"
-        class="act"
+        class="act bq-outline-pill"
         [attr.aria-label]="actionName() || null"
         (click)="act.emit()"
       >
@@ -127,42 +127,17 @@ import {
       min-width: min(100%, 10em);
     }
 
-    /* An outlined pill in the accent over the row that opens the choice;
-       its touch target reaches 44. */
+    /* An outlined pill (bq-outline-pill), 40 high, as the buttons of an
+       opened card; over the row that opens the choice. */
     .act {
-      position: relative;
       z-index: 1;
       flex: none;
       max-width: 100%;
       min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
       margin-inline-start: auto;
       padding: var(--bq-space-1) var(--bq-space-3);
-      border: 1px solid currentColor;
-      border-radius: var(--bq-radius-pill);
-      background: transparent;
-      color: var(--bq-text-accent);
-      font: inherit;
       font-weight: 500;
       line-height: var(--bq-leading-caption);
-      cursor: pointer;
-    }
-
-    .act::after {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      top: 50%;
-      height: max(var(--bq-touch-target), 100%);
-      transform: translateY(-50%);
-    }
-
-    .act:active {
-      background: var(--bq-surface-mid);
-    }
-
-    .act:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: var(--bq-focus-ring-offset);
     }
 
     .description {
@@ -220,7 +195,7 @@ export class ChoiceRowComponent {
   public readonly opened = output();
   /** The one button at the end of the row, e.g. "Brew"; none when empty. */
   public readonly action = input('');
-  /** Its name for a screen reader, with what it acts on: "Brew Portion 2, K1-2". */
+  /** Its name for a screen reader, with what it acts on: "Brew, Portion 2, K1-2". */
   public readonly actionName = input('');
   /** The button at the end was tapped. */
   public readonly act = output();
