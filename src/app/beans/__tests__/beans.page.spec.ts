@@ -58,7 +58,10 @@ function storedBean(name: string, fields: Partial<IBean> = {}): IBean {
 
 const BEANS: IBean[] = [
   storedBean('Alpha', { favourite: true, roaster: 'The Barn' }),
-  storedBean('Beta', { roaster: 'Coffee Collective' }),
+  storedBean('Beta', {
+    roaster: 'Coffee Collective',
+    bean_roast_information: { bean_uuid: 'green' } as never,
+  }),
   storedBean('Gamma Frozen', { frozenDate: FROZEN, frozenId: 'G1' }),
   ...['P1', 'P2'].map((frozenId) =>
     storedBean(`Bag ${frozenId}`, {
@@ -269,6 +272,7 @@ describe('BeansPage', () => {
     const { model, state } = opened();
     expect(model.only).toEqual([
       { value: 'favourite', label: 'LIST_ONLY_FAVOURITES', count: 1 },
+      { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED', count: 1 },
     ]);
     expect(model.show).toEqual({
       options: [
@@ -412,6 +416,7 @@ describe('BeansPage', () => {
     expect(counts(['archive'])).toEqual({
       'roaster:The Barn': 1,
       favourite: 0,
+      self_roasted: 0,
     });
   });
 
@@ -468,6 +473,31 @@ describe('BeansPage', () => {
         show: ['archive'],
       }),
     ).toBe('BEAN_LIST_COUNT_ONE');
+  });
+
+  it('keeps to the self-roasted beans, with a chip that takes the filter away', async () => {
+    const opened = sheet((state) => ({ ...state, only: ['self_roasted'] }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual(['Beta']);
+    expect(settings().bean_filter.OPEN.self_roasted).toBeTrue();
+    expect(settings().bean_filter.OPEN.favourite).toBeFalse();
+    expect(
+      page()
+        .chips()
+        .map((chip) => chip.key),
+    ).toEqual(['self_roasted']);
+    expect(page().chips()[0].label).toBe('A11Y.SELF_ROASTED');
+    expect(
+      opened()
+        .model.counts?.({ ...opened().state, show: ['open'] })
+        .get('self_roasted'),
+    ).toBe(1);
+
+    await page().removeChip('self_roasted');
+    expect(settings().bean_filter.OPEN.self_roasted).toBeFalse();
+    expect(keys()).toEqual(['Alpha', 'Beta']);
   });
 
   it('counts the favourites within the states ticked, as the result', async () => {

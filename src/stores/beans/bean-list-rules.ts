@@ -243,18 +243,17 @@ export function beanPickRows<T extends ListBean & SearchedBean>(
 }
 
 /**
- * The favourites in the states the list shows with `view`, so "Only
- * favourites" counts what the result of the filter counts.
+ * The beans that `keep` in the states the list shows with `view`, so "Only
+ * favourites" and "Only self-roasted" count what the result counts.
  */
-export function favouriteCount(
-  beans: readonly Pick<
+export function shownCount<
+  T extends Pick<
     DeepReadonly<IBean>,
-    'favourite' | 'finished' | 'frozenDate' | 'unfrozenDate'
-  >[],
-  view: BeanListView,
-): number {
+    'finished' | 'frozenDate' | 'unfrozenDate'
+  >,
+>(beans: readonly T[], view: BeanListView, keep: (bean: T) => boolean): number {
   const showing = shownSegments(view);
-  return beans.filter((bean) => bean.favourite && showing.has(segmentOf(bean)))
+  return beans.filter((bean) => keep(bean) && showing.has(segmentOf(bean)))
     .length;
 }
 
@@ -308,6 +307,7 @@ function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
 
 export type BeanFilterKind =
   | 'favourite'
+  | 'self_roasted'
   | 'state'
   | 'type'
   | 'roaster'
@@ -317,7 +317,7 @@ export type BeanFilterKind =
   | 'to';
 
 /**
- * The values that narrow the list, one chip each: favourites, each state
+ * The values that narrow the list, one chip each: favourites, self-roasted, each state
  * ticked unless only the beans in stock show, each roasting type and
  * roaster, then each range and date that differs from the start `none`.
  * The sort is no filter.
@@ -335,6 +335,7 @@ export function beanFilterValues(
     set ? [filterValue(kind, value)] : [];
   return [
     ...when(filter.favourite, 'favourite'),
+    ...when(filter.self_roasted, 'self_roasted'),
     ...each('state', isStart(states) ? [] : states),
     ...each('type', filter.bean_roasting_type),
     ...each('roaster', filter.bean_roaster),
@@ -377,6 +378,9 @@ export function withoutBeanFilterValue(
   switch (chip?.kind) {
     case 'favourite':
       next.favourite = false;
+      break;
+    case 'self_roasted':
+      next.self_roasted = false;
       break;
     case 'type':
       next.bean_roasting_type = filter.bean_roasting_type.filter(

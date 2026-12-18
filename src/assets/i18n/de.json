@@ -2635,6 +2635,7 @@
     "LIST_LIMITS_RESET": "Alle zurücksetzen",
     "LIST_CHIP_FAVOURITES": "Favoriten",
     "LIST_ONLY_FAVOURITES": "Nur Favoriten",
+    "LIST_ONLY_SELF_ROASTED": "Nur selbst geröstete",
     "LIST_CHIP_RATING_FROM": "Bewertung ab {{lower}}",
     "LIST_CHIP_RATING_RANGE": "Bewertung {{lower}}–{{upper}}",
     "LIST_CHIP_ROAST_RANGE": "Röstgrad {{lower}}–{{upper}}",

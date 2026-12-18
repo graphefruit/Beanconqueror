@@ -9,6 +9,7 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
+import { beanListRows } from '../../../stores/beans/bean-list-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { UIBeanHelper } from '../../uiBeanHelper';
@@ -150,6 +151,35 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       expect(shown(beans, { favourite: false })).toEqual(['Loved', 'Plain']);
     });
 
+    it('keeps only the self-roasted beans when asked to', () => {
+      const roasted = bean('Roasted');
+      roasted.bean_roast_information.bean_uuid = 'green';
+      const beans = [roasted, bean('Bought')];
+
+      expect(shown(beans, { self_roasted: true })).toEqual(['Roasted']);
+      expect(shown(beans, { self_roasted: false })).toEqual([
+        'Roasted',
+        'Bought',
+      ]);
+      // A filter stored before the field existed lets every bean pass.
+      const stored = { ...noFilter() };
+      delete stored.self_roasted;
+      expect(
+        service
+          .initializeBeansView(
+            'open',
+            beans,
+            '',
+            {
+              sort_after: BEAN_SORT_AFTER.UNKOWN,
+              sort_order: BEAN_SORT_ORDER.UNKOWN,
+            },
+            stored,
+          )
+          .map((entry) => entry.name),
+      ).toEqual(['Roasted', 'Bought']);
+    });
+
     it('keeps the beans roasted from the start day on, whatever the time of day', () => {
       const beans = [
         bean('Before', { roastingDate: '2026-03-09T12:00:00' }),
@@ -221,6 +251,55 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       ];
 
       expect(shown(beans)).toEqual(['Open', 'Thawed']);
+    });
+
+    it('shows no frozen filter bean under roast type Filter with only the beans in stock, but a thawed one', () => {
+      const filter = (name: string, fields: Partial<Bean> = {}) =>
+        bean(name, { bean_roasting_type: 'FILTER' as never, ...fields });
+      const beans = [
+        filter('Open filter'),
+        filter('Frozen filter', {
+          frozenDate: '2026-03-01T12:00:00',
+          frozenId: 'K1',
+          frozenGroupId: 'bag',
+        }),
+        filter('Frozen portion', {
+          frozenDate: '2026-03-01T12:00:00',
+          frozenId: 'K2',
+          frozenGroupId: 'bag',
+        }),
+        filter('Thawed filter', {
+          frozenDate: '2026-03-01T12:00:00',
+          unfrozenDate: '2026-03-05T12:00:00',
+          frozenId: 'K3',
+          frozenGroupId: 'bag',
+        }),
+        bean('Open espresso', { bean_roasting_type: 'ESPRESSO' as never }),
+      ];
+      // As the bean page asks: all states from the service, the states
+      // ticked by the rows.
+      const passed = service.initializeBeansView(
+        'all',
+        beans,
+        '',
+        {
+          sort_after: BEAN_SORT_AFTER.UNKOWN,
+          sort_order: BEAN_SORT_ORDER.UNKOWN,
+        },
+        { ...noFilter(), bean_roasting_type: ['FILTER'] as never },
+      );
+      const rows = beanListRows(passed, { query: '', states: ['open'] }).rows;
+
+      expect(rows.map((row) => row.bean.name)).toEqual([
+        'Open filter',
+        'Thawed filter',
+      ]);
+      // A search finds over all states, the frozen bag among them.
+      expect(
+        beanListRows(passed, { query: 'filter', states: ['open'] }).rows.map(
+          (row) => row.bean.name,
+        ),
+      ).toContain('Frozen filter');
     });
   });
 
