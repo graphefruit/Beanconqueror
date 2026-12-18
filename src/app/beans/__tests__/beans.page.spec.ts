@@ -37,7 +37,11 @@ import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
-import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
+import {
+  DeepReadonly,
+  freezeInDev,
+  toPlainData,
+} from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FakeNfcPort } from '../../../test-utils/fake-nfc-port';
 import { BeanMenu } from '../bean-menu';
@@ -512,6 +516,38 @@ describe('BeansPage', () => {
 
     await page().removeChip('self_roasted');
     expect(settings().bean_filter.OPEN.self_roasted).toBeFalse();
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('counts in the sheet from the beans the list built, and a cancelled sheet changes no bean or setting', async () => {
+    // Frozen as the stores freeze their entries in dev: a write would throw.
+    entries.set(freezeInDev(structuredClone(BEANS)));
+    settings.set(freezeInDev(structuredClone(settings())));
+    const stored = { beans: entries(), settings: settings() };
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    const built = spyOn(Bean.prototype, 'initializeByObject').and.callThrough();
+    const opened = sheet((state) => {
+      const { model } = opened();
+      const edited: FilterState = {
+        ...state,
+        sort: BEAN_SORT_AFTER.ROASTER,
+        reversed: true,
+        only: ['favourite'],
+        show: ['open', 'frozen', 'archive'],
+        picked: ['roaster:The Barn'],
+      };
+      model.result(edited);
+      model.counts?.(edited);
+      model.note?.(edited);
+      return undefined;
+    });
+
+    await page().openFilter();
+
+    expect(built).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(entries()).toBe(stored.beans);
+    expect(settings()).toBe(stored.settings);
     expect(keys()).toEqual(['Alpha', 'Beta']);
   });
 

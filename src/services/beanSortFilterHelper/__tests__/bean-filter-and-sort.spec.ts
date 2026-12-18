@@ -11,6 +11,7 @@ import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import { beanListRows } from '../../../stores/beans/bean-list-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
+import { freezeInDev } from '../../../stores/core/read-only';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { UIBeanHelper } from '../../uiBeanHelper';
 import { UIHelper } from '../../uiHelper';
@@ -70,6 +71,30 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       )
       .map((entry) => entry.name);
   }
+
+  it('hands back the beans given in a new list, so a stored bean is neither copied nor changed', () => {
+    // Frozen as the store freezes its entries in dev: a write would throw.
+    const beans = freezeInDev([
+      bean('Alpha', { roaster: 'Nord', rating: 3 }),
+      bean('Beta', { roaster: 'Süd', rating: 1 }),
+    ]) as Bean[];
+
+    const sorted = service.initializeBeansView(
+      'all',
+      beans,
+      '',
+      {
+        sort_after: BEAN_SORT_AFTER.ROASTER,
+        sort_order: BEAN_SORT_ORDER.DESCENDING,
+      },
+      noFilter(),
+    );
+
+    expect(sorted).toEqual([beans[1], beans[0]]);
+    expect(sorted[0]).toBe(beans[1]);
+    expect(sorted[1]).toBe(beans[0]);
+    expect(beans.map((entry) => entry.name)).toEqual(['Alpha', 'Beta']);
+  });
 
   describe('filter', () => {
     it('leaves out no bean with the filter of a new user', () => {
