@@ -32,6 +32,11 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * 1,801 / 3,875 / 7,814 brews, which are saved once without it. While the sort by last use went
  * through all brews for both beans of every comparison, one run took 3,150 / 5,448 / 9,372 ms.
  *
+ * `brewFormOpen` and `brewFormOpenLongestFrame` are from three runs (2026-12-18, machine 18 to 23 %
+ * busy), by the rule above; with 15,000 and 30,000 brews they keep the larger budget of fewer
+ * brews. The longest frame runs from the tap: the form builds its fields and Ionic its
+ * components before the first frame after it, whatever the number of brews.
+ *
  * `brewListScroll` and `brewListScrollLongestFrame` are from scrolling 300 screen heights from the
  * top, four to five values per budget from two runs (2026-12-03, machine 14 to 28 % busy).
  * `brewListScrollLongestFrame` follows the rule above. `brewListScroll` is the time per screen
@@ -53,6 +58,9 @@ export interface Budget {
   brewListScrollLongestFrame: number;
   /** Search in the brew list until the list shows the matches, after the field's debounce. */
   search: number;
+  /** "New brew" on Home until the form's fields are shown and the main thread is quiet. */
+  brewFormOpen: number;
+  brewFormOpenLongestFrame: number;
   beanListOpen: number;
   /** The same with the current beans sorted by "recently used", newest first. */
   beanListOpenByLastUse: number;
@@ -124,6 +132,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScroll: 24, // 17.8 / 18.1
     brewListScrollLongestFrame: 190, // 124 / 132
     search: 170, // 90 / 112
+    brewFormOpen: 490, // 331 / 375
+    brewFormOpenLongestFrame: 340, // 217 / 256
     beanListOpen: 640, // 414 / 488
     beanListOpenByLastUse: 540, // 399 / 414
     greenBeanListOpen: 640, // provisional
@@ -144,6 +154,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScroll: 24, // 19.0 / 20.0
     brewListScrollLongestFrame: 210, // 146 / 156
     search: 200, // 118 / 146
+    brewFormOpen: 490, // 326 / 326
+    brewFormOpenLongestFrame: 340, // 233 / 233
     beanListOpen: 640, // 414 / 432
     beanListOpenByLastUse: 540, // 403 / 411
     greenBeanListOpen: 640, // provisional
@@ -164,6 +176,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScroll: 24, // 19.2 / 22.5
     brewListScrollLongestFrame: 220, // 123 / 167
     search: 200, // 111 / 116
+    brewFormOpen: 730, // 547 / 561
+    brewFormOpenLongestFrame: 340, // 250 / 250
     beanListOpen: 680, // 459 / 519
     beanListOpenByLastUse: 550, // 406 / 418
     greenBeanListOpen: 680, // provisional

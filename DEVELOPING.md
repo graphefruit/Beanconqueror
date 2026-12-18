@@ -413,7 +413,9 @@ statistics, start-up or backups.
   info, so the start includes the migration check but no migration. The import writes entries
   that already have their change info as well. The import test goes through Settings > Import with the generated ZIP.
 - Measured: start until the home screen is interactive, opening the brew list and scrolling it
-  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
+  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list,
+  opening the brew form from Home (until its fields show and the main thread is quiet, and the
+  longest frame from the tap), opening the bean list
   (also sorted by last use),
   deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, the bean page of the statistics (in the period and the available beans) and the table of the brews per day over all time, export (from the tap until the app hands the ZIP to the
   browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
@@ -423,7 +425,7 @@ statistics, start-up or backups.
   50 ms before it stores.
 - `e2e/perf/transitions.perf.ts` measures transitions between screens with 30,000 brews: from the
   tap until the next screen is shown and quiet, and the frames in between (longest frame, frames
-  over 50 ms; `recordFrames` in `perf.ts`). Today one case, switching between the tabs after each
+  over 50 ms; `recordFrames` in `perf.ts`; the first frame runs from the tap itself). Today one case, switching between the tabs after each
   was built once. No budgets yet; they follow from the first runs on an idle machine.
 - The production build fails when the initial bundle (main script and styles) grows more than
   20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
