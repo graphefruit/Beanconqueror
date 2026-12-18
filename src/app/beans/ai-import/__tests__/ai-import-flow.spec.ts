@@ -22,7 +22,6 @@ describe('AiImportFlow', () => {
   let cloudReady: jasmine.Spy;
   let deviceReady: jasmine.Spy;
   let takePhoto: jasmine.Spy;
-  let reportPhotoNotAdded: jasmine.Spy;
   let deletePhoto: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let ask: jasmine.Spy;
@@ -37,7 +36,6 @@ describe('AiImportFlow', () => {
       .createSpy('deviceReady')
       .and.resolveTo({ ready: true });
     takePhoto = jasmine.createSpy('takePhoto').and.resolveTo('front.jpg');
-    reportPhotoNotAdded = jasmine.createSpy('reportPhotoNotAdded');
     deletePhoto = jasmine.createSpy('deletePhoto').and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     ask = spyOn(AiImportProblemSheetComponent, 'ask').and.resolveTo(undefined);
@@ -57,7 +55,7 @@ describe('AiImportFlow', () => {
         },
         {
           provide: UIImage,
-          useValue: { takePhoto, reportPhotoNotAdded, deletePhoto },
+          useValue: { takePhoto, deletePhoto },
         },
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
@@ -72,28 +70,18 @@ describe('AiImportFlow', () => {
     return TestBed.inject(AiImportFlow).run();
   }
 
-  it('opens the camera at once, then the photo page with the photo', async () => {
+  it('opens the photo page without a photo, the camera not yet', async () => {
     const outcome = { kind: 'manual' as const, photos: [] };
     page.and.resolveTo(outcome);
 
     expect(await run()).toBe(outcome);
 
-    expect(takePhoto).toHaveBeenCalledTimes(1);
-    expect(page).toHaveBeenCalledOnceWith(jasmine.anything(), ['front.jpg']);
+    expect(page).toHaveBeenCalledOnceWith(jasmine.anything());
+    expect(takePhoto).not.toHaveBeenCalled();
     expect(trackEvent.calls.allArgs()).toEqual([
       ['BEAN', 'AI_IMPORT_CLOUD_START'],
     ]);
     expect(deviceReady).not.toHaveBeenCalled();
-  });
-
-  it('shows the photo page without a photo when the camera was closed', async () => {
-    const cancelled = new Error('User cancelled photos app');
-    takePhoto.and.rejectWith(cancelled);
-
-    await run();
-
-    expect(reportPhotoNotAdded).toHaveBeenCalledOnceWith(cancelled);
-    expect(page).toHaveBeenCalledOnceWith(jasmine.anything(), []);
   });
 
   it('asks the device on the device', async () => {

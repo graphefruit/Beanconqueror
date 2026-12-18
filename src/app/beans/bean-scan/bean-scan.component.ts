@@ -308,9 +308,6 @@ export class BeanScanComponent {
     this.sheetOpen = true;
     await this.lightOff();
     await this.pauseReading();
-    await this.stopNfc();
-    // The iPhone's sheet ends without telling: its row reads as idle again.
-    this.nfcEvent.set('idle');
     await this.cameraStart;
     await this.stopCamera();
     if (this.finished) {
@@ -750,11 +747,17 @@ export class BeanScanComponent {
       .find((bean) => bean.internal_share_code === code)?.name;
   }
 
+  /**
+   * Codes and tags pause. The iPhone's system sheet ends with its reading, so
+   * it does not stay open over a problem or the import; the adapter ends it
+   * without telling, so its row reads as idle again here.
+   */
   private async pauseReading(): Promise<void> {
     clearTimeout(this.noCodeTimer);
     await this.stopBarcodes();
-    if (this.nfcPlatform === 'android') {
-      await this.stopNfc();
+    await this.stopNfc();
+    if (this.nfcEvent() === 'reading') {
+      this.nfcEvent.set('idle');
     }
   }
 

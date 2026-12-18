@@ -20,8 +20,8 @@ import { AiImportOutcome, AiImportPage } from './ai-import.page';
 
 /**
  * "AI import" from "Scan pack" and from a new bean: what keeps it from
- * running is said first, then the camera opens at once and the photo page
- * follows, with the photo or, when the camera was closed, without one.
+ * running is said first, then the photo page opens, empty, with "Take
+ * photo" and "Choose from photos".
  */
 @Service()
 export class AiImportFlow {
@@ -58,14 +58,7 @@ export class AiImportFlow {
         ? { kind: 'settings', setting: view.setting }
         : undefined;
     }
-    let photos: string[] = [];
-    try {
-      photos = [await this.uiImage.takePhoto()];
-    } catch (error) {
-      // Closing the camera is no error: the page shows without a photo.
-      this.uiImage.reportPhotoNotAdded(error);
-    }
-    return AiImportPage.open(this.modalController, photos);
+    return AiImportPage.open(this.modalController);
   }
 
   /**

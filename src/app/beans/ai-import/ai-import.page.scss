@@ -81,23 +81,31 @@
   font-size: 1.25rem;
 }
 
-// 3 : 4 on a line of its own; beside a photo it stretches to the photo's
-// height, bar included.
+// The tile "Add photo" is built as a photo tile: a 3 : 4 field and the room
+// of the bar below it, the same 1 of edge; its outline is drawn inside.
 .add {
   display: flex;
   flex-direction: column;
-  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--bq-radius-card);
+  box-shadow: inset 0 0 0 1.5px var(--bq-border-strong);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+}
+
+.face {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--bq-space-2);
   aspect-ratio: 3 / 4;
   padding: var(--bq-space-2);
-  border: 1.5px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-card);
-  background: transparent;
-  color: var(--bq-text-primary);
-  font: inherit;
-  font-weight: 600;
   text-align: center;
   overflow-wrap: anywhere;
 
@@ -108,10 +116,20 @@
   }
 }
 
-:host(.bq-large) .add {
-  aspect-ratio: auto;
-  // In px: alone on its line at large text, it stays a tile, not a page.
-  min-height: 96px;
+.room {
+  min-height: var(--bq-touch-target);
+}
+
+// At large text the tile stands alone on its line: a low tile, not a page.
+:host(.bq-large) {
+  .face {
+    aspect-ratio: auto;
+    min-height: 96px;
+  }
+
+  .room {
+    display: none;
+  }
 }
 
 // The head of other pages balances × with a fixed room; × of this page is

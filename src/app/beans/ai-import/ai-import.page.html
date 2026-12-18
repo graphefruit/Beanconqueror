@@ -53,9 +53,14 @@
               }
             </ul>
             @if (!full()) {
+              <!-- Built like a photo tile, picture and bar, so both are equally high in every
+                   browser without stretching the grid row. -->
               <button type="button" class="add" aria-haspopup="dialog" (click)="add()">
-                <ion-icon name="camera-outline" aria-hidden="true" />
-                <span>{{ 'ADD_PHOTO' | translate }}</span>
+                <span class="face">
+                  <ion-icon name="camera-outline" aria-hidden="true" />
+                  <span>{{ 'ADD_PHOTO' | translate }}</span>
+                </span>
+                <span class="room" aria-hidden="true"></span>
               </button>
             }
           </div>

@@ -387,6 +387,33 @@ test.describe('AI import against the concept', () => {
     );
   });
 
+  for (const photos of [1, 2, 3]) {
+    test(`"Add photo" beside ${photos} photos is as high as a photo, never cut`, async ({
+      page,
+      native,
+    }, testInfo) => {
+      await startApp(page, native, 'cloud');
+      await openPhotoPage(page, photos);
+      const add = page.locator('app-ai-import button.add');
+      const face = add.locator('.face');
+      const tile = await page
+        .locator('app-ai-import li.tile')
+        .first()
+        .boundingBox();
+      const box = await add.boundingBox();
+      if (testInfo.project.name.includes('text200')) {
+        // One column at large text: a low tile of its own.
+        expect(box!.height).toBeGreaterThanOrEqual(96);
+      } else {
+        expect(Math.abs(box!.height - tile!.height)).toBeLessThanOrEqual(1);
+      }
+      const cut = await face.evaluate(
+        (element) => element.scrollHeight > element.clientHeight + 1,
+      );
+      expect(cut).toBe(false);
+    });
+  }
+
   test('waiting, cloud', async ({ page, native }, testInfo) => {
     await startApp(page, native, 'cloud');
     await openPhotoPage(page, 2);

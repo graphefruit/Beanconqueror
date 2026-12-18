@@ -6,8 +6,6 @@ import {
   ElementRef,
   inject,
   Injector,
-  input,
-  linkedSignal,
   signal,
 } from '@angular/core';
 
@@ -122,10 +120,8 @@ export class AiImportPage {
   private readonly text = appText();
   private readonly language = appLanguage();
 
-  /** The photo the camera took on the way in; none when it was closed. */
-  public readonly photos = input<readonly string[]>([]);
-
-  protected readonly shots = linkedSignal(() => [...this.photos()]);
+  /** The photos taken or chosen on the page, up to four. */
+  protected readonly shots = signal<readonly string[]>([]);
   protected readonly attach = signal(true);
   /** The step under way while the page waits; none while it shows the photos. */
   protected readonly stage = signal<AiImportStage | undefined>(undefined);
@@ -183,15 +179,13 @@ export class AiImportPage {
     });
   }
 
-  /** Opens the page with the photo taken on the way in; resolves how it ended. */
+  /** Opens the page without a photo; resolves how it ended. */
   public static async open(
     modalController: ModalController,
-    photos: readonly string[],
   ): Promise<AiImportOutcome | undefined> {
     const modal = await modalController.create({
       component: AiImportPage,
       id: AiImportPage.COMPONENT_ID,
-      componentProps: { photos },
       // Back and a tap beside it go through the page, which may be waiting.
       backdropDismiss: false,
     });

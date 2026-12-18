@@ -1078,6 +1078,26 @@ describe('BeanScanComponent', () => {
       expect(document.activeElement?.id).toBe('bean-scan-title');
     });
 
+    it('on the iPhone ends the NFC sheet when a tag leads to a problem', async () => {
+      platform = 'ios';
+      await open();
+      button('Read NFC').click();
+      await settle();
+      expect(nfc.reading).toBeTrue();
+
+      nfc.present({
+        ndefMessage: [
+          uriRecord('https://beanconqueror.com/app/nfc/#NOPE01/START_BREW'),
+        ],
+      });
+      await settle();
+
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(element().querySelector('.problem')).not.toBeNull();
+      // The system sheet "Ready to scan" closes with the reading.
+      expect(nfc.reading).toBeFalse();
+    });
+
     it('calls a shop page a foreign code, also with "int/" in its path', async () => {
       await open();
       button('Turn on light').click();

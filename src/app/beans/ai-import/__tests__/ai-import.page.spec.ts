@@ -151,7 +151,11 @@ describe('AiImportPage', () => {
   async function open(photos: string[]): Promise<AiImportPage> {
     settings.set({ ai_provider: provider, cloud_ai_model: 'gpt-4o-mni' });
     fixture = TestBed.createComponent(AiImportPage);
-    fixture.componentRef.setInput('photos', photos);
+    (
+      fixture.componentInstance as unknown as {
+        shots: { set(paths: string[]): void };
+      }
+    ).shots.set(photos);
     fixture.autoDetectChanges();
     await settle();
     return fixture.componentInstance;
