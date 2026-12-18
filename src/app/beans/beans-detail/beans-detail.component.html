@@ -13,6 +13,9 @@
   <div class="detail">
     <app-detail-head [name]="shown().name" [lines]="lines()">
       <app-thumb bqLead icon="beanconqueror-beans" [photo]="photo()" />
+      @for (sign of signs(); track sign.icon) {
+        <app-card-sign bqMarks [icon]="sign.icon" [said]="sign.said" />
+      }
       @if (rating(); as shown) {
         <app-card-rating bqMarks [rating]="shown" />
       }

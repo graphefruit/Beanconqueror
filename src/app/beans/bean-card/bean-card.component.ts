@@ -17,6 +17,7 @@ import {
 import {
   CardFavouriteMarkComponent,
   CardRatingComponent,
+  CardSignComponent,
 } from '../../../components/ui/card-marks/card-marks.component';
 import { CardValuesComponent } from '../../../components/ui/card-values/card-values.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
@@ -36,6 +37,7 @@ import {
   beanLine,
   beanOrigin,
   beanRemaining,
+  beanSigns,
   ORIGIN_KEYS,
   Part,
   portionLines,
@@ -88,8 +90,8 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
 /**
  * The card of a bean: its photo, if it has one, the name, and below it the facts
  * of the bean (frozen, thawed, decaffeinated) before roaster and roast type,
- * in at most two lines; rating and heart, a button of its own, at the end of
- * the head; the rest of the bag below the head, then the values of the view
+ * in at most two lines; the signs of a frozen or self-roasted bean, rating
+ * and heart at the end of the head; the rest of the bag below the head, then the values of the view
  * chosen for the list (`level`). Compact shows the age below the name
  * instead. Opened, up to four more values, roast date, brews and last use
  * follow, then Edit · Brew (Thaw, Restore) · "…" as the last line; a long
@@ -112,6 +114,7 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
     BeanRestComponent,
     CardFavouriteMarkComponent,
     CardRatingComponent,
+    CardSignComponent,
     ListRowComponent,
     CardActionsComponent,
     CardValuesComponent,
@@ -138,6 +141,9 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
     >
       @if (photo(); as path) {
         <app-thumb bqLead icon="beanconqueror-beans" [photo]="path" />
+      }
+      @for (sign of signs(); track sign.icon) {
+        <app-card-sign bqMarks [icon]="sign.icon" />
       }
       @if (view().rating; as rating) {
         <app-card-rating bqMarks [rating]="rating" />
@@ -264,6 +270,8 @@ export class BeanCardComponent {
       (portion) => (usage.get(portion.config.uuid) ?? NO_USAGE).grams,
     );
   });
+  /** Snowflake and flame at the end of the head (`beanSigns`). */
+  protected readonly signs = computed(() => beanSigns(this.bean()));
   protected readonly panelId = computed(
     () => `bean-${this.bean().config.uuid}-actions`,
   );
@@ -454,12 +462,18 @@ export class BeanCardComponent {
   });
 
   /**
-   * Said after the name: the line below it in full words, then the rest of
-   * the bag and "Archived"; rating and values follow the button.
+   * Said after the name: the line below it in full words, the signs it does
+   * not name already ("Selbst geröstet" where the line has no roaster), then
+   * the rest of the bag and "Archived"; rating and values follow the button.
    */
   protected readonly said = computed(() => {
+    const line = this.lineParts().map((part) => part.text);
+    const signs = this.signs()
+      .map((sign) => this.t(sign.key))
+      .filter((text) => !line.includes(text));
     const name = spokenName([
-      ...this.lineParts().map((part) => part.text),
+      ...line,
+      ...signs,
       this.bean().favourite ? this.t('CARD_IS_FAVOURITE') : undefined,
       this.rest()?.spoken,
       // Also under its head: a card reached on its own still says it.

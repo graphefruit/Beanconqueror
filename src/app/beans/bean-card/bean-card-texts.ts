@@ -3,7 +3,6 @@ import { AppText } from '../../../interfaces/i18n/appText';
 import {
   BeanRemaining,
   ORIGIN_KEYS,
-  RemainingLevel,
 } from '../../../stores/beans/bean-card-rules';
 import { BeanCardKey } from '../../../stores/beans/bean-field-rows-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
@@ -19,8 +18,11 @@ import { spokenName } from '../../../stores/preparations/preparation-card-rules'
 
 /** The line of the rest of a bag below the head of a bean card. */
 export interface BeanRestLine {
-  /** The segments of a bag; none for a frozen bag or a bean without a weight. */
-  readonly level?: RemainingLevel;
+  /**
+   * How full each of the four segments is (`beanRemaining`); none for a bean
+   * without a weight or a frozen bag of several portions.
+   */
+  readonly fills?: readonly number[];
   /** A quarter or less left: the line turns red. */
   readonly low: boolean;
   readonly frozen: boolean;
@@ -42,7 +44,10 @@ export interface BeanRestInput {
   readonly remaining: BeanRemaining;
   /** Compact: an empty bag says only that it is empty. */
   readonly compact: boolean;
-  /** The portions of a frozen bag and their grams. */
+  /**
+   * The portions of a frozen bag and their grams; one portion shows the
+   * segments of its `remaining` as well.
+   */
   readonly frozen?: { readonly count: number; readonly grams: number };
   /** The brews the rest is enough for (`beanBrewsLeft`), in the details. */
   readonly brewsLeft?: number;
@@ -57,6 +62,38 @@ function gramsSaid(grams: number, language: string, t: AppText): string {
 }
 
 /**
+ * The portions of a frozen bag and their grams; one portion with the
+ * segments of what is left of it. A bag of several has none: a portion is
+ * thawed before it is brewed, so their sum would nearly always show a full
+ * bar.
+ */
+function frozenRestLine(
+  input: BeanRestInput,
+  frozen: { readonly count: number; readonly grams: number },
+): BeanRestLine {
+  const { remaining, language, t } = input;
+  const count = t(pluralKey('BEAN_CARD_PORTIONS', frozen.count, language), {
+    count: frozen.count,
+  });
+  const grams = frozen.grams;
+  const bar =
+    frozen.count === 1 && remaining.level !== undefined
+      ? { fills: remaining.fills, low: remaining.low }
+      : { low: false };
+  return {
+    ...bar,
+    frozen: true,
+    strong: count,
+    quiet: amountText(grams, 'g', language, 1),
+    dot: grams > 0,
+    spoken: spokenName([
+      count,
+      grams > 0 ? gramsSaid(grams, language, t) : undefined,
+    ]),
+  };
+}
+
+/**
  * The rest of a bag as its card shows it: four segments and "213 g von
  * 250 g", "leer · Beutel 250 g" for an empty bag, the portions and grams of
  * a frozen bag, and "Gewicht nicht erfasst" for a bean without a weight;
@@ -66,22 +103,7 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
   const { remaining, language, t } = input;
   const plain = { low: false, frozen: false, dot: false };
   if (input.frozen) {
-    const count = t(
-      pluralKey('BEAN_CARD_PORTIONS', input.frozen.count, language),
-      { count: input.frozen.count },
-    );
-    const grams = input.frozen.grams;
-    return {
-      ...plain,
-      frozen: true,
-      strong: count,
-      quiet: amountText(grams, 'g', language, 1),
-      dot: grams > 0,
-      spoken: spokenName([
-        count,
-        grams > 0 ? gramsSaid(grams, language, t) : undefined,
-      ]),
-    };
+    return frozenRestLine(input, input.frozen);
   }
   const rest = restText(remaining.grams, input.weight, language, t);
   if (!rest || remaining.level === undefined) {
@@ -89,7 +111,7 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
     return { ...plain, strong: '', quiet: missing, spoken: missing };
   }
   const label = t('BEAN_CARD_REST');
-  const line = { ...plain, level: remaining.level, low: remaining.low };
+  const line = { ...plain, fills: remaining.fills, low: remaining.low };
   if (remaining.level === 0) {
     const bag = input.compact
       ? ''

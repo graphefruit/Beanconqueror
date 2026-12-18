@@ -6,25 +6,19 @@ import {
   input,
 } from '@angular/core';
 
-import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { snowOutline } from 'ionicons/icons';
-
 import { BeanRestLine } from './bean-card-texts';
 
-const SEGMENTS = [1, 2, 3, 4] as const;
-
 /**
- * The rest of a bag below the head of a bean card: four segments and
- * "213 g von 250 g", red from a quarter left; a frozen bag its portions
- * with their grams. Only shown: the card says it with its name. `large`
+ * The rest of a bag below the head of a bean card: four segments filled in
+ * proportion to the rest and "213 g von 250 g", red from a quarter left; a
+ * frozen bag its portions with their grams, whose snowflake is a sign in the
+ * head. Only shown: the card says it with its name. `large`
  * spreads it over the width of the head of the details, with how many
  * brews the rest is enough for at the end.
  */
 @Component({
   selector: 'app-bean-rest',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon],
   styles: `
     /* 14, the rest 600, the bag quieter; segments of 20 by 6, 4 apart. */
     :host {
@@ -44,33 +38,43 @@ const SEGMENTS = [1, 2, 3, 4] as const;
       gap: var(--bq-space-1);
     }
 
-    /* An empty segment is drawn by its edge, 3:1 against the card. */
+    /* An empty segment is drawn by its edge, 3:1 against the card; the
+       rest fills it from the start. */
     .bars i {
       display: block;
+      overflow: hidden;
       width: calc(var(--bq-space-4) + var(--bq-space-1));
       height: calc(var(--bq-space-1) * 1.5);
       border-radius: calc(var(--bq-space-1) * 0.75);
       box-shadow: inset 0 0 0 1px var(--bq-border-strong);
     }
 
-    .bars i.on {
+    .bars b {
+      display: block;
+      inline-size: calc(var(--fill) * 100%);
+      block-size: 100%;
       background: var(--bq-text-secondary);
-      box-shadow: none;
     }
 
     :host(.low) .bars i {
       box-shadow: inset 0 0 0 1px var(--bq-text-accent);
     }
 
-    :host(.low) .bars i.on {
+    :host(.low) .bars b {
       background: var(--bq-text-accent);
-      box-shadow: none;
     }
 
-    .snow {
-      flex: none;
-      font-size: var(--bq-space-4);
-      color: var(--bq-text-secondary);
+    /* High contrast takes edges drawn by a shadow and fills away. */
+    @media (forced-colors: active) {
+      .bars i {
+        border: 1px solid CanvasText;
+        box-shadow: none;
+      }
+
+      .bars b {
+        forced-color-adjust: none;
+        background: CanvasText;
+      }
     }
 
     .strong {
@@ -139,15 +143,13 @@ const SEGMENTS = [1, 2, 3, 4] as const;
   host: {
     '[class.large]': 'large()',
     '[class.low]': 'rest().low',
-    '[class.missing]': '!rest().frozen && rest().level === undefined',
+    '[class.missing]': '!rest().frozen && !rest().fills',
   },
   template: `
-    @if (rest().frozen) {
-      <ion-icon class="snow" name="snow-outline" aria-hidden="true" />
-    } @else if (rest().level !== undefined) {
+    @if (rest().fills; as fills) {
       <span class="bars">
-        @for (segment of segments; track segment) {
-          <i [class.on]="segment <= (rest().level ?? 0)"></i>
+        @for (fill of fills; track $index) {
+          <i><b [style.--fill]="fill"></b></i>
         }
       </span>
     }
@@ -171,7 +173,6 @@ export class BeanRestComponent {
   /** In the head of the details: over the width, the rest larger. */
   public readonly large = input(false, { transform: booleanAttribute });
 
-  protected readonly segments = SEGMENTS;
   /** "leer ·" where a note on the bag follows. */
   protected readonly strong = computed(() => {
     const { strong, dot } = this.rest();
@@ -182,8 +183,4 @@ export class BeanRestComponent {
     const { strong, quiet } = this.rest();
     return strong ? ` ${quiet}` : quiet;
   });
-
-  public constructor() {
-    addIcons({ snowOutline });
-  }
 }

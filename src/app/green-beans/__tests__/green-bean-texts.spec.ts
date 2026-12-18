@@ -30,7 +30,7 @@ const line = (weight: number, used: number, detail: boolean) =>
 describe('green bean texts', () => {
   it('shows the rest of the stock, the details what was used at the end', () => {
     expect(line(3400, 1000, false)).toEqual(
-      jasmine.objectContaining({ strong: '2,400 g', level: 3 }),
+      jasmine.objectContaining({ strong: '2,400 g', fills: [1, 1, 0.82, 0] }),
     );
     expect(line(3400, 1000, false).side).toBeUndefined();
     const detail = line(3400, 1000, true);
@@ -53,7 +53,7 @@ describe('green bean texts', () => {
 
   it('says that the weight is missing, the details still with what was used', () => {
     const detail = line(0, 200, true);
-    expect(detail.level).toBeUndefined();
+    expect(detail.fills).toBeUndefined();
     expect(detail.quiet).toBe('Weight not recorded');
     expect(detail.side).toBe('200 g consumed');
   });

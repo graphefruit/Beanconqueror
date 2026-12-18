@@ -66,8 +66,11 @@ describe('BeanCardComponent', () => {
       .map((part) => (part.querySelector('.long') ?? part).textContent)
       .join(' · ');
   }
-  function filled(): number {
-    return element().querySelectorAll('app-bean-rest .bars i.on').length;
+  /** How full each segment of the rest is drawn. */
+  function filled(): number[] {
+    return [
+      ...element().querySelectorAll<HTMLElement>('app-bean-rest .bars b'),
+    ].map((bar) => Number(bar.style.getPropertyValue('--fill')));
   }
   /** The name of the button of the card, as a screen reader says it. */
   function said(): string {
@@ -128,8 +131,8 @@ describe('BeanCardComponent', () => {
     expect(text('.title .first')).toBe('Kiambu');
     expect(sub()).toBe('The Barn · City roast');
     expect(text('.marks app-card-rating [aria-hidden]')).toBe('★ 4');
-    // 178 of 250 g left: three of four segments.
-    expect(filled()).toBe(3);
+    // 178 of 250 g left: two segments and 85 % of the third.
+    expect(filled()).toEqual([1, 1, 0.85, 0]);
     expect(text('app-bean-rest')).toBe('178 g von 250 g');
     expect(element().querySelector('app-bean-rest.low')).toBeNull();
     expect(element().querySelector('.rule')).not.toBeNull();
@@ -233,11 +236,11 @@ describe('BeanCardComponent', () => {
 
   it('marks a nearly empty bag red, calls an empty one empty and one without a weight not recorded', async () => {
     await show(stored({ weight: 80 }));
-    expect(filled()).toBe(1);
+    expect(filled()).toEqual([0.4, 0, 0, 0]);
     expect(element().querySelector('app-bean-rest.low')).not.toBeNull();
 
     await show(stored({ weight: 72 }));
-    expect(filled()).toBe(0);
+    expect(filled()).toEqual([0, 0, 0, 0]);
     expect(text('app-bean-rest')).toBe('leer · Beutel 72 g');
     expect(said()).toContain('Rest leer, Beutel 72 Gramm');
 
@@ -288,11 +291,39 @@ describe('BeanCardComponent', () => {
     expect(sub()).toBe(
       'Aufgetaut · Entkoffeiniert · Selbst geröstet · City roast',
     );
+    // Thawed is no sign; the flame is, said once with the line.
+    expect(
+      [...element().querySelectorAll('.marks app-card-sign ion-icon')].map(
+        (icon) => icon.getAttribute('name'),
+      ),
+    ).toEqual(['flame-outline']);
     expect(text('.sub .shorter')).toBe('Entkoff.');
     expect(text('.side')).toBe('Archiviert');
     expect(said()).toMatch(
       /^Kiambu AA, Aufgetaut, Entkoffeiniert, Selbst geröstet, City roast, .+, Archiviert$/,
     );
+  });
+
+  it('says the flame of a self-roasted bean where the line names no roaster', async () => {
+    const set = {
+      ...toPlainData<IBeanParameter>(new BeanListViewParameter()),
+      roaster: false,
+    };
+    settings.set({ ...settings(), bean_visible_list_view_parameters: set });
+    await show(
+      stored({
+        favourite: false,
+        bean_roast_information: {
+          ...new Bean().bean_roast_information,
+          bean_uuid: 'green',
+        },
+      }),
+    );
+
+    expect(sub()).not.toContain('Selbst geröstet');
+    expect(element().querySelector('.marks app-card-sign')).not.toBeNull();
+    expect(said()).toMatch(/^Kiambu AA, .*Selbst geröstet/);
+    expect(said().match(/Selbst geröstet/g)?.length).toBe(1);
   });
 
   it('leaves "Archived" beside the name to the head above, and still says it', async () => {
@@ -458,7 +489,13 @@ describe('BeanCardComponent', () => {
 
       expect(sub()).toBe('Gefroren · P1 · City roast');
       expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
-      expect(element().querySelector('app-bean-rest .snow')).not.toBeNull();
+      // The snowflake is a sign in the head; several portions have no bar.
+      expect(
+        element()
+          .querySelector('.marks app-card-sign ion-icon')
+          ?.getAttribute('name'),
+      ).toBe('snow-outline');
+      expect(filled()).toEqual([]);
       expect(said()).toContain('2 Portionen, 50 Gramm');
       expect(text('.frozen-on')).toMatch(/^Eingefroren am \d+\. /);
       const rows = [
@@ -497,6 +534,8 @@ describe('BeanCardComponent', () => {
     it('offers thawing on a frozen bean and taking back an archived one', async () => {
       await show(stored({ frozenDate: frozen }), { expanded: true });
       expect(text('app-bean-rest')).toBe('1 Portion · 178 g');
+      // One portion shows the bar of what is left of it.
+      expect(filled()).toEqual([1, 1, 0.85, 0]);
       expect(text('app-card-actions')).toContain(
         de.POPOVER_UNFREEZE_COFFEE_BEAN,
       );

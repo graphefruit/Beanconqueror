@@ -7,7 +7,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { heart, heartOutline } from 'ionicons/icons';
+import { flameOutline, heart, heartOutline, snowOutline } from 'ionicons/icons';
 
 /** A rating as the head of a card shows and says it. */
 export interface CardRating {
@@ -72,6 +72,45 @@ export class CardRatingComponent {
 export class CardFavouriteMarkComponent {
   public constructor() {
     addIcons({ heart });
+  }
+}
+
+/**
+ * A sign among the marks of a bean card or detail, the snowflake of a
+ * frozen bean or the flame of a self-roasted one: only to look at, as the
+ * heart beside it. The card says it with its name; the head of a detail
+ * says `said` where its lines do not.
+ */
+@Component({
+  selector: 'app-card-sign',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonIcon],
+  styles: `
+    :host {
+      display: inline-grid;
+      place-items: center;
+      margin-inline-start: var(--bq-space-1);
+    }
+
+    /* 18 as the heart, in the second ink, so the heart stays the accent. */
+    ion-icon {
+      font-size: 1.125rem;
+      color: var(--bq-text-secondary);
+    }
+  `,
+  template: `
+    <ion-icon [name]="icon()" aria-hidden="true" />
+    @if (said()) {
+      <span class="visually-hidden">{{ said() }}</span>
+    }
+  `,
+})
+export class CardSignComponent {
+  public readonly icon = input.required<'snow-outline' | 'flame-outline'>();
+  public readonly said = input('');
+
+  public constructor() {
+    addIcons({ flameOutline, snowOutline });
   }
 }
 

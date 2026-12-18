@@ -3,15 +3,19 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { BEANS, ROASTER_NORTH } from './support/bean-data';
 import {
+  BEAN_TEST_NOW,
   beanAction,
   beanCard,
   beanCardHead,
   beanCards,
+  beanCardSigns,
   beanFilterButton,
   beanNames,
+  beanRestFills,
   dialogsClosed,
   longPress,
   openBeanFilter,
+  openBeansTab,
   searchBeans,
   showBeanSegment,
   startWithBeans,
@@ -19,6 +23,8 @@ import {
   storedBeansNamed,
 } from './support/beans';
 import { sheetEntryNames } from './support/list-cards';
+import { createRoastingDataSet } from './support/roasting';
+import { seedDatabase } from './support/seed';
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
 
 /**
@@ -196,6 +202,92 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
   await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
+});
+
+test('roast type Filter with only the beans in stock shows no frozen bean, but a thawed one, named thawed', async ({
+  page,
+}) => {
+  // Every bean of the test data is a filter roast, the frozen ones too.
+  await startWithBeans(page);
+  await openBeanFilter(page);
+  await sheet(page)
+    .getByRole('button', { name: 'Filter', exact: true })
+    .click();
+  await expect(
+    sheet(page).getByRole('checkbox', { name: /^In stock,/ }),
+  ).toBeChecked();
+  await expect(
+    sheet(page).getByRole('checkbox', { name: /^Frozen,/ }),
+  ).not.toBeChecked();
+  await sheet(page)
+    .getByRole('button', { name: `Show ${STOCK.length} beans` })
+    .click();
+  await dialogsClosed(page);
+
+  // The sheet counted the beans in stock alone ("Show 7 beans"); the list
+  // renders the cards near the screen only.
+  await expect
+    .poll(async () => (await beanNames(page)).slice(0, 6))
+    .toEqual(STOCK.slice(0, 6));
+  // The thawed bag is in stock again; it keeps its frozen id and says so,
+  // without the snowflake of a frozen one.
+  await expect(beanCardHead(page, BEANS.thawed)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.thawed} ?, Thawed, TA1,`),
+  );
+  await expect
+    .poll(() => beanCardSigns(beanCard(page, BEANS.thawed)))
+    .toEqual([]);
+});
+
+test('a frozen bean shows a snowflake in its head and the bar of its rest; several portions only their count', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await showBeanSegment(page, 'Frozen');
+
+  const frost = beanCard(page, BEANS.frozen);
+  await expect.poll(() => beanCardSigns(frost)).toEqual(['snow-outline']);
+  // 250 g untouched: four full segments.
+  await expect.poll(() => beanRestFills(frost)).toEqual([1, 1, 1, 1]);
+  expect(await beanRestFills(beanCard(page, BEANS.portion))).toEqual([]);
+  // Said once, with the line below the name.
+  await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.frozen} ?, Frozen, since .+, 1 portion, 250 grams$`),
+  );
+});
+
+test('"Only self-roasted" keeps the beans roasted from own green beans, each with a flame', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, createRoastingDataSet());
+  await page.goto('/');
+  await openBeansTab(page);
+
+  const alpha = beanCard(page, BEANS.alpha);
+  await expect.poll(() => beanCardSigns(alpha)).toEqual(['flame-outline']);
+  // 213.5 g of 250 g: three segments and 42 % of the fourth.
+  expect(await beanRestFills(alpha)).toEqual([1, 1, 1, 0.42]);
+  expect(await beanCardSigns(beanCard(page, BEANS.ethiopia))).toEqual([]);
+  await openBeanFilter(page);
+  await sheet(page)
+    .getByRole('checkbox', { name: 'Only self-roasted, 3' })
+    .click();
+  await sheet(page).getByRole('button', { name: 'Show 3 beans' }).click();
+  await dialogsClosed(page);
+
+  await expect
+    .poll(() => beanNames(page))
+    .toEqual([BEANS.alpha, BEANS.blend, BEANS.portionSource]);
+  const chips = page.getByRole('group', { name: 'Limits' }).getByRole('button');
+  await expect(chips).toHaveText(['Self-roasted']);
+  await expect
+    .poll(async () => (await storedBeanFilters(page))?.OPEN)
+    .toMatchObject({ self_roasted: true });
+  await chips.first().click();
+  await expect
+    .poll(async () => (await beanNames(page)).length)
+    .toBe(STOCK.length);
 });
 
 test('a search finds over all states and names the state of each card', async ({
