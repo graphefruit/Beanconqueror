@@ -151,11 +151,11 @@ test.describe('the cloud model chooser', () => {
     await openSettingsWithOpenAi(page);
 
     await openModelChooser(page);
-    const sheet = page.getByRole('dialog', { name: 'Select model' });
-    await expect(sheet.getByText('OpenAI', { exact: true })).toBeVisible();
+    // The provider shows below the sheet's title as well as in its row.
+    await expect(page.getByText('OpenAI', { exact: true })).toHaveCount(2);
     // Sorted by name; embeddings and the like cannot read a bean label. OpenAI
     // names a model by its id, so the id is not repeated below the name.
-    const entries = sheet.getByRole('radio', { name: /^gpt-/ });
+    const entries = page.getByRole('radio', { name: /^gpt-/ });
     await expect(entries).toHaveCount(2);
     await expect(entries.nth(0)).toHaveAccessibleName('gpt-4o-mini');
     await expect(entries.nth(1)).toHaveAccessibleName('gpt-5');
@@ -163,7 +163,7 @@ test.describe('the cloud model chooser', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0].authorization).toBe('Bearer sk-test');
 
-    await sheet.getByRole('searchbox', { name: 'Search models' }).fill('4O');
+    await page.getByRole('searchbox', { name: 'Search models' }).fill('4O');
     await expect(entries).toHaveCount(1);
     await expect(entries).toHaveAccessibleName('gpt-4o-mini');
 
@@ -228,14 +228,13 @@ test.describe('the cloud model chooser', () => {
       await openSettingsWithOpenAi(page);
 
       await openModelChooser(page);
-      const sheet = page.getByRole('dialog', { name: 'Select model' });
       await expect(
-        sheet.getByText('Could not load models. Enter the model name.'),
+        page.getByText('Could not load models. Enter the model name.'),
       ).toBeVisible();
-      await sheet
+      await page
         .getByRole('textbox', { name: 'Model name' })
         .fill('gpt-4o-mini');
-      await sheet.getByRole('button', { name: 'Apply', exact: true }).click();
+      await page.getByRole('button', { name: 'Apply', exact: true }).click();
       await dialogsClosed(page);
       await expect(modelRow(page)).toHaveAccessibleName('Model, gpt-4o-mini');
       await expect

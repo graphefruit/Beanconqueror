@@ -460,17 +460,17 @@ test('the providers are grouped by where they run, and focus returns to the row'
   await expect(sheet).toBeVisible();
   // The browser runs no model on the device, so that group is not offered.
   await expect(
-    sheet.getByRole('heading', { name: 'On this device' }),
+    page.getByRole('heading', { name: 'On this device' }),
   ).toHaveCount(0);
   await expect(
-    sheet
+    page
       .getByRole('group', { name: 'With your own API key' })
       .getByRole('radio'),
   ).toHaveCount(6);
-  await expect(sheet.getByRole('radio', { name: /^OpenRouter/ })).toContainText(
+  await expect(page.getByRole('radio', { name: /^OpenRouter/ })).toContainText(
     'Many models through one key',
   );
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(row).toBeFocused();
 });
@@ -485,12 +485,12 @@ test('the prompt appendix is typed in its sheet and shown by its start', async (
     .click();
   const sheet = page.getByRole('dialog', { name: 'Prompt appendix' });
   await expect(
-    sheet.getByText('Added to every request that reads a bean label.'),
+    page.getByText('Added to every request that reads a bean label.'),
   ).toBeVisible();
-  await sheet
+  await page
     .getByRole('textbox', { name: 'Instructions' })
     .fill('The roast date is written as day, month and year');
-  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(sheet).toHaveCount(0);
 
   const row = page.getByRole('button', {
