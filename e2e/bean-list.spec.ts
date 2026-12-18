@@ -475,12 +475,16 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
   await expect(beanCardHead(page, BEANS.portion)).toHaveAccessibleName(
     new RegExp(`^${BEANS.portion} ?, Frozen, since .+, 3 portions, 240 grams$`),
   );
-  // Numbered in the order they were made; a row names its weight and id.
+  // Numbered in the order they were made; a row names its weight and id,
+  // and "Brew" after it brews with that portion.
   const rows = bag.getByRole('list').getByRole('button');
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(6);
   for (const [index, id] of ['ZP1', 'ZP2', 'ZP3'].entries()) {
-    await expect(rows.nth(index)).toHaveAccessibleName(
+    await expect(rows.nth(2 * index)).toHaveAccessibleName(
       `Portion ${index + 1}, 80 g, Frozen id ${id}`,
+    );
+    await expect(rows.nth(2 * index + 1)).toHaveAccessibleName(
+      `Brew, Portion ${index + 1}, ${id}`,
     );
   }
 });

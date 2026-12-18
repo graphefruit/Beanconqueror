@@ -41,7 +41,7 @@ import { warningOutline } from 'ionicons/icons';
     @if (action(); as label) {
       <button
         type="button"
-        class="act"
+        class="act bq-outline-pill"
         [attr.aria-label]="actionName() || null"
         (click)="act.emit()"
       >
@@ -105,36 +105,16 @@ import { warningOutline } from 'ionicons/icons';
     }
 
     /* Outline button of the concept: 40 high, the touch target 44 around it. */
+    /* An outlined pill (bq-outline-pill), 40 high. */
     .act {
-      position: relative;
       flex: none;
       max-width: 100%;
       min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
       margin-inline-start: auto;
       padding: var(--bq-space-1) var(--bq-space-3);
-      border: 1px solid var(--bq-border-strong);
-      border-radius: var(--bq-radius-pill);
-      background: transparent;
-      color: var(--bq-text-primary);
-      font: inherit;
       font-size: var(--bq-type-body);
       font-weight: 500;
       line-height: var(--bq-leading-caption);
-      cursor: pointer;
-    }
-
-    .act::after {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      top: 50%;
-      height: max(var(--bq-touch-target), 100%);
-      transform: translateY(-50%);
-    }
-
-    .act:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: var(--bq-focus-ring-offset);
     }
   `,
 })

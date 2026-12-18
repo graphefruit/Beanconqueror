@@ -12,7 +12,10 @@ import { ChoiceRowComponent } from '../choice-row.component';
       [description]="description()"
       [describedFrom]="warning()"
       [said]="said()"
+      [action]="action()"
+      actionName="Brew, Portion 2, K1-2"
       (opened)="opened = opened + 1"
+      (act)="acted = acted + 1"
     />
     <p id="warning">Lowering hides ratings.</p>`,
 })
@@ -21,7 +24,9 @@ class HostComponent {
   public readonly description = signal('');
   public readonly warning = signal<string | null>(null);
   public readonly said = signal('');
+  public readonly action = signal('');
   public opened = 0;
+  public acted = 0;
 }
 
 describe('ChoiceRowComponent', () => {
@@ -115,5 +120,55 @@ describe('ChoiceRowComponent', () => {
       document.elementFromPoint(x + width / 2, y + height / 2) as HTMLElement
     ).click();
     expect(fixture.componentInstance.opened).toBe(1);
+  });
+
+  describe('with a button at the end', () => {
+    function buttons(): HTMLButtonElement[] {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ];
+    }
+
+    it('has none without an action', () => {
+      expect(buttons().length).toBe(1);
+    });
+
+    it('follows the row, named with what it acts on', async () => {
+      fixture.componentInstance.action.set('Brew');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const [row, act] = buttons();
+      expect(row).toBe(button());
+      expect(act.type).toBe('button');
+      expect(act.textContent?.trim()).toBe('Brew');
+      expect(act.getAttribute('aria-label')).toBe('Brew, Portion 2, K1-2');
+    });
+
+    it('looks like the words of an opened card, 15 on 1.25', async () => {
+      fixture.componentInstance.action.set('Brew');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const style = getComputedStyle(buttons()[1]);
+      expect(style.fontSize).toBe('15px');
+      expect(style.lineHeight).toBe('18.75px');
+      expect(style.fontWeight).toBe('500');
+    });
+
+    it('takes its own tap, above the row that opens the choice', async () => {
+      fixture.componentInstance.action.set('Brew');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const act = buttons()[1];
+      act.scrollIntoView();
+      const { x, y, width, height } = act.getBoundingClientRect();
+      (
+        document.elementFromPoint(x + width / 2, y + height / 2) as HTMLElement
+      ).click();
+      expect(fixture.componentInstance.acted).toBe(1);
+      expect(fixture.componentInstance.opened).toBe(0);
+    });
   });
 });

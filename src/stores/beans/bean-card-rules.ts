@@ -274,14 +274,22 @@ export type LinePart = Part & { readonly yields?: boolean };
  * The line below the name in the order shown: the facts, then the others,
  * of which only a roaster yields, and only with something after it. Compact
  * (`compact`) names a frozen bag only frozen and since when (`since`),
- * other beans with their `age` after the facts.
+ * other beans with their `age` after the facts. The card of several
+ * portions (`group`) names none of their ids, as it stands for all of them.
  */
 export function beanLine(
   bean: SublineFields,
   inLine: ReadonlySet<BeanCardKey>,
   compact?: { readonly age?: string; readonly since?: string },
+  group = false,
 ): LinePart[] {
-  const { facts, others } = beanSubline(bean, inLine, true);
+  const line = beanSubline(bean, inLine, true);
+  const facts = group
+    ? line.facts.filter(
+        (part) => !('text' in part) || part.text !== bean.frozenId,
+      )
+    : line.facts;
+  const others = line.others;
   const roaster =
     inLine.has('roaster') && !isFrozen(bean) && roasterPart(bean) !== undefined;
   const rest = others.map((part, index): LinePart =>
@@ -468,29 +476,52 @@ type Portion = Pick<
  * The portions of a frozen bag in the order of their numbers, so a portion
  * keeps its number whatever the list is sorted by and once another portion
  * of its bag is thawed. `numbers` are those of `portionNumbers`; without one,
- * a portion is numbered by when it was made among `portions`.
+ * a portion is numbered by when it was made among `portions`. Each has the
+ * grams its brews (`used`) left of it, as the rest of the bag counts them.
  */
 export function portionLines<T extends Portion>(
   portions: readonly T[],
   numbers: ReadonlyMap<string, number> = new Map(),
+  used: (portion: T) => number = () => 0,
 ): PortionLine<T>[] {
   return [...portions]
     .sort((a, b) => a.config.unix_timestamp - b.config.unix_timestamp)
     .map((portion, index) => ({
       portion,
       number: numbers.get(portion.config.uuid) ?? index + 1,
-      grams: portion.weight > 0 ? portion.weight : 0,
+      grams: beanRemaining(portion, { grams: used(portion) }).grams,
     }))
     .sort((a, b) => a.number - b.number);
 }
 
 /** The day the portions of a bag were frozen, named once above them; none when they differ. */
 export function bagFrozenDate(
-  portions: readonly Portion[],
+  portions: readonly Pick<DeepReadonly<IBean>, 'frozenDate'>[],
 ): string | undefined {
   const days = new Set(portions.map((portion) => portion.frozenDate));
   const [day] = days;
   return days.size === 1 && day ? day : undefined;
+}
+
+/**
+ * What stands once above the portions of a bag: the day frozen portions
+ * were frozen, or that thawed ones are thawed, with the day they were
+ * thawed where they share it; nothing for portions in different states or
+ * frozen on different days.
+ */
+export function bagDay(
+  portions: readonly Pick<DeepReadonly<IBean>, 'frozenDate' | 'unfrozenDate'>[],
+): { readonly thawed: boolean; readonly day?: string } | undefined {
+  if (portions.every(isFrozen)) {
+    const day = bagFrozenDate(portions);
+    return day ? { thawed: false, day } : undefined;
+  }
+  if (!portions.every((portion) => !!portion.unfrozenDate)) {
+    return undefined;
+  }
+  const days = new Set(portions.map((portion) => portion.unfrozenDate));
+  const [day] = days;
+  return days.size === 1 ? { thawed: true, day } : { thawed: true };
 }
 
 /** What a row of the bean chooser of a filter shows below the name of a bean. */

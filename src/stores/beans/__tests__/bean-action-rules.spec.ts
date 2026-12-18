@@ -140,7 +140,7 @@ describe('bean action rules', () => {
       ]);
     });
 
-    it('has eleven entries for a usual bean, ten without freezing, at most thirteen', () => {
+    it('has eleven entries for a usual bean, ten without freezing, at most fourteen', () => {
       const count = (
         fields: Partial<IBean>,
         context: Partial<typeof EVERYTHING> = {},
@@ -152,7 +152,8 @@ describe('bean action rules', () => {
       expect(count(usual)).toBe(11);
       expect(count(usual, { freezeEnabled: false })).toBe(10);
       expect(count({})).toBe(13);
-      expect(count({ frozenDate: FROZEN_AT }, {}, true)).toBe(13);
+      // A frozen portion offers thawing and brewing, and its favourite.
+      expect(count({ frozenDate: FROZEN_AT }, {}, true)).toBe(14);
     });
 
     it('leaves the favourite to the heart, but not on a portion of a bag', () => {
@@ -184,7 +185,7 @@ describe('bean action rules', () => {
       }
     });
 
-    it('takes an archived bean back first and thaws it in the middle, and brews no frozen or archived bean', () => {
+    it('takes an archived bean back first and thaws it in the middle, and brews no archived bean', () => {
       const frozenArchive = beanMenu(
         bean({ frozenDate: FROZEN_AT, finished: true }),
         EVERYTHING,
@@ -269,10 +270,16 @@ describe('bean action rules', () => {
         hidden: [A.UNARCHIVE, A.BEANS_CONSUMED],
       },
       {
+        // Brewed straight from the freezer, as the bean age allows for.
         name: 'a frozen bean',
         bean: { frozenDate: FROZEN_AT },
-        shown: [A.UNFREEZE],
+        shown: [A.UNFREEZE, 'BREW'],
         hidden: [A.FREEZE],
+      },
+      {
+        name: 'an archived bean, also a frozen one',
+        bean: { frozenDate: FROZEN_AT, finished: true },
+        hidden: ['BREW'],
       },
       {
         name: 'a frozen bean with an empty thaw date',

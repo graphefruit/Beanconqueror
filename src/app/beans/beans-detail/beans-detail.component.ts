@@ -343,7 +343,7 @@ export class BeansDetailComponent {
       remaining,
       compact: false,
       brewsLeft: beanBrewsLeft(remaining.grams, this.usage()),
-      frozen: isFrozen(bean)
+      portions: isFrozen(bean)
         ? portionsRest(
             [bean],
             (portion) => (usage.get(portion.config.uuid) ?? NO_USAGE).grams,

@@ -61,6 +61,12 @@ const UNFREEZE = entry(
 );
 const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
 
+/** Whether a bean is brewed with: any not archived, a frozen one too. */
+export function brewable(bean: Pick<MenuBean, 'finished'>): boolean {
+  // Straight from the freezer as well, which the bean age allows for.
+  return bean.finished !== true;
+}
+
 /**
  * The main action of a bean: taking an archived one back, thawing a frozen
  * one where freezing is on, else brewing with it.
@@ -123,7 +129,7 @@ export function beanMenu(
   const rows: [BeanActionEntry, boolean][] = [
     [entry(A.DETAIL, 'DETAIL', 'list-outline'), context.inDetail !== true],
     [EDIT, context.inDetail !== true],
-    [BREW, bean.finished !== true && !(freezing && frozen)],
+    [BREW, brewable(bean)],
     [entry(A.REPEAT, 'BEAN_ACTION_REBUY', 'bag-add-outline'), true],
     [
       entry(A.REPEAT_LAST_OR_BEST_BREW, 'REPEAT_LAST_BREW', 'repeat-outline'),

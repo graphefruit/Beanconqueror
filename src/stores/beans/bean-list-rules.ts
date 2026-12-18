@@ -102,7 +102,7 @@ type ListBean = Pick<
   'finished' | 'frozenDate' | 'unfrozenDate' | 'frozenGroupId'
 > & { readonly config: { readonly uuid: string } };
 
-/** A card of the list: one bean, or the frozen portions of one bag. */
+/** A card of the list: one bean, or the portions of one bag in one state. */
 export interface BeanRow<T> {
   readonly key: string;
   /** The bean of the card; of a bag its first portion. */
@@ -117,7 +117,7 @@ export interface BeanListResult<T> {
   readonly rows: BeanRow<T>[];
   /** The beans on the cards. */
   readonly shown: number;
-  /** The cards of the beans passing the filters, per state, a frozen bag as one. */
+  /** The cards of the beans passing the filters, per state, a bag of portions as one. */
   readonly counts: Record<BeanSegment, number>;
   /** Archived beans passing the filters that the list does not show. */
   readonly archived: number;
@@ -127,8 +127,8 @@ export interface BeanListResult<T> {
  * The cards of the bean list from `beans`, which passed search and
  * filters in their order: a search finds over all states, otherwise the
  * states ticked show. With beans of several states the cards go by state,
- * each state headed by its count. The portions of a frozen bag share the
- * card of the first of them.
+ * each state headed by its count. The portions of a bag in one state share
+ * the card of the first of them.
  */
 export function beanListRows<T extends ListBean>(
   beans: readonly T[],
@@ -143,7 +143,8 @@ export function beanListRows<T extends ListBean>(
     rows: byState(cards.filter((row) => showing.has(segmentOf(row.bean)))),
     shown: shown.length,
     counts,
-    archived: showing.has('archive') ? 0 : counts.archive,
+    // The note under an empty list says beans, so a bag counts each portion.
+    archived: showing.has('archive') ? 0 : countBySegment(beans).archive,
   };
 }
 
@@ -156,7 +157,7 @@ function shownSegments(view: BeanListView): ReadonlySet<BeanSegment> {
 
 /**
  * The rows in the order of the states, a head on the first of each, if
- * several; a head counts the cards below it, a frozen bag as one.
+ * several; a head counts the cards below it, a bag of portions as one.
  */
 function byState<T extends ListBean>(rows: BeanRow<T>[]): BeanRow<T>[] {
   const groups = perSegment((): BeanRow<T>[] => []);
@@ -278,28 +279,39 @@ export function roasterCounts(
   return counts;
 }
 
-/** One row per bean; the frozen portions of a bag in the row of the first. */
+/**
+ * One row per bean; the portions of a bag in the same state in the row of
+ * the first of them, as frozen, thawed and archived portions each.
+ */
 function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
+  // The bag the portions came from keeps their group id but was never
+  // frozen itself: a card of its own, so a search does not show it as theirs.
+  const bagOf = (bean: T) =>
+    bean.frozenGroupId && bean.frozenDate
+      ? `group-${bean.frozenGroupId}-${segmentOf(bean)}`
+      : undefined;
   const bags = new Map<string, T[]>();
   for (const bean of beans) {
-    const bag = bean.frozenGroupId;
-    if (bag && segmentOf(bean) === 'frozen') {
-      bags.set(bag, [...(bags.get(bag) ?? []), bean]);
+    const bag = bagOf(bean);
+    if (bag) {
+      const portions = bags.get(bag);
+      if (portions) {
+        portions.push(bean);
+      } else {
+        bags.set(bag, [bean]);
+      }
     }
   }
   const rows: BeanRow<T>[] = [];
   const done = new Set<string>();
   for (const bean of beans) {
-    const portions = bean.frozenGroupId
-      ? bags.get(bean.frozenGroupId)
-      : undefined;
-    // The bag the portions came from and thawed or archived portions keep
-    // the group id, but each has a card of its own.
-    if (!portions || portions.length < 2 || segmentOf(bean) !== 'frozen') {
+    const bag = bagOf(bean);
+    const portions = bag ? bags.get(bag) : undefined;
+    if (!bag || !portions || portions.length < 2) {
       rows.push({ key: bean.config.uuid, bean, portions: [] });
-    } else if (!done.has(bean.frozenGroupId)) {
-      done.add(bean.frozenGroupId);
-      rows.push({ key: `group-${bean.frozenGroupId}`, bean, portions });
+    } else if (!done.has(bag)) {
+      done.add(bag);
+      rows.push({ key: bag, bean, portions });
     }
   }
   return rows;
