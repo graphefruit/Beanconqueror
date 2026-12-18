@@ -54,10 +54,11 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
 
 /**
  * The values of a list card in its views, compact within standard within
- * detailed, and those not on the card: per group a heading with its count
- * ("Standard 6 of 6 · full"), the button "All one level down" ("Remove
- * all" in detailed, "Add all" off the card) while the group
- * has a value, and the values in the order of the card. A value out of the
+ * detailed, and those not on the card: per group a heading with the count
+ * of its rows and the room left beside the smaller views ("Standard 4 of 4 ·
+ * full"), the button "All one level down" ("Remove all" in detailed, "Add
+ * all" off the card) while the group has a value, and the values in the
+ * order of the card. A value out of the
  * form stays grey at its place, counts and moves with "all". A tap on a
  * value asks the page for its sheet, which changes its group and moves it
  * without dragging; the handle moves it within its group. The headings are

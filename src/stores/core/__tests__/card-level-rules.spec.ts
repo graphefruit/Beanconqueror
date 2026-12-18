@@ -213,7 +213,7 @@ describe('card level rules', () => {
   });
 
   describe('editor', () => {
-    it('lists each value in its group, counting the smaller views with it and those out of the form', () => {
+    it('lists each value in its group and counts its rows, those out of the form too', () => {
       const card = source(
         ['a', 'b', 'c'],
         { detailed: ['d'] },
@@ -236,11 +236,15 @@ describe('card level rules', () => {
           { key: 'c', inForm: false, placed: false },
         ],
         // c counts out of the form too: switched on again, it fits.
-        count: 3,
-        max: 6,
+        count: 2,
+        // Compact takes one of the six.
+        max: 5,
         full: false,
       });
-      expect(sections.map((section) => section.count)).toEqual([1, 3, 4, 6]);
+      expect(sections.map((section) => section.count)).toEqual([1, 2, 1, 6]);
+      expect(sections.map((section) => section.rows.length)).toEqual([
+        1, 2, 1, 6,
+      ]);
       expect(sections[3].max).toBeUndefined();
     });
 
@@ -251,7 +255,7 @@ describe('card level rules', () => {
       });
       const standard = cardLevelSections(card)[1];
       expect(standard.rows.map((row) => row.key)).toEqual(['b']);
-      expect(standard.count).toBe(2);
+      expect(standard.count).toBe(1);
       expect(cardLevelMoveAll(card, 'standard')).toEqual({
         standard: { b: false },
         view: {},
@@ -276,7 +280,37 @@ describe('card level rules', () => {
         false,
         false,
       ]);
-      expect(full[1].count).toBe(7);
+      // Standard holds four besides the two of compact: five are over it.
+      expect(full[1].count).toBe(5);
+      expect(full[1].max).toBe(4);
+    });
+
+    it('says 0 and lists nothing in a view after all its values moved down', () => {
+      const card = source(['a', 'b', 'c', 'd', 'e', 'f'], {
+        compact: ['a', 'b'],
+      });
+      const moved = cardLevelMoveAll(card, 'standard');
+      const after = source(['a', 'b'], { compact: ['a', 'b'] });
+      expect(moved?.standard).toEqual({
+        c: false,
+        d: false,
+        e: false,
+        f: false,
+      });
+      const standard = cardLevelSections(after)[1];
+      expect(standard.rows).toEqual([]);
+      expect(standard.count).toBe(0);
+      expect(standard.full).toBeFalse();
+    });
+
+    it('takes a view full while compact holds more than all six', () => {
+      const card = source(['a', 'b', 'c', 'd', 'e', 'f', 'g'], {
+        compact: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+      });
+      const standard = cardLevelSections(card)[1];
+      expect(standard.count).toBe(0);
+      expect(standard.max).toBe(0);
+      expect(standard.full).toBeTrue();
     });
 
     it('lets a value into a smaller view only while each view it joins has room', () => {

@@ -178,7 +178,11 @@ export function cardLevelKeys<K extends string>(
   return { short, more };
 }
 
-/** The groups of the editor with their values, counts and limits. */
+/**
+ * The groups of the editor with their values, counts and limits. A heading
+ * counts its own rows, so it never names a value it does not list; the
+ * values of the smaller views take their share of the limit as its room.
+ */
 export function cardLevelSections<K extends string>(
   source: CardLevelSource<K>,
 ): CardLevelSection<K>[] {
@@ -192,17 +196,17 @@ export function cardLevelSections<K extends string>(
         inForm: source.inForm(key),
         placed: source.placed.includes(key),
       }));
-    const counted = listed.filter((key) => {
-      const own = groups.get(key) ?? 'none';
-      return group === 'none' ? own === 'none' : rank(own) <= rank(group);
-    });
-    const max = MAX[group];
+    const limit = MAX[group];
+    const smaller = listed.filter(
+      (key) => rank(groups.get(key) ?? 'none') < rank(group),
+    ).length;
+    const max = limit === undefined ? undefined : Math.max(limit - smaller, 0);
     return {
       group,
       rows,
-      count: counted.length,
+      count: rows.length,
       max,
-      full: max !== undefined && counted.length >= max,
+      full: max !== undefined && rows.length >= max,
     };
   });
 }
@@ -405,9 +409,15 @@ export function cardLevelsBack<K extends string>(
   keys: readonly K[],
 ): CardLevelChange<K> | undefined {
   const was = cardGroups(before);
-  const held = cardLevelSections(before);
+  // As many as the view held before, if that was more than its limit.
   const limit = (view: CardLevel) =>
-    Math.max(MAX[view] ?? Infinity, held[rank(view)].count);
+    Math.max(
+      MAX[view] ?? Infinity,
+      before.keys.filter(
+        (key) =>
+          before.listed(key) && rank(was.get(key) ?? 'none') <= rank(view),
+      ).length,
+    );
   const after = new Map(cardGroups(source));
   for (const key of keys) {
     const group = was.get(key);

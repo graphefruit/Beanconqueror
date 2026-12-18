@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import {
   cardGroups,
   cardLevelKeys,
@@ -660,7 +661,9 @@ describe('brew-card-rules', () => {
         inForm: false,
         placed: false,
       });
-      expect(standard.count).toBe(7);
+      // Its five rows, beside the two of compact: over the four left.
+      expect(standard.count).toBe(standard.rows.length);
+      expect(standard.count).toBe(5);
       expect(standard.full).toBeTrue();
     });
 
@@ -986,6 +989,50 @@ describe('a card as shipped, as an existing user has it', () => {
       (key) => source.listed(key) && source.standard(key),
     );
   };
+
+  it('counts in each view exactly the rows it lists, of a lever machine with fields out of the form', () => {
+    // A Flair with own fields: brew time, grinder, first drip and the
+    // pressure profile out of the form, on the card as shipped.
+    const flair = new Preparation();
+    flair.type = PREPARATION_TYPES.FLAIR;
+    flair.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    flair.use_custom_parameters = true;
+    Object.assign(flair.manage_parameters, {
+      brew_time: false,
+      mill: false,
+      coffee_first_drip_time: false,
+      pressure_profile: false,
+    });
+    const source = brewCardSource(flair, true);
+    for (const section of cardLevelSections(source)) {
+      expect(section.count)
+        .withContext(section.group)
+        .toBe(section.rows.length);
+    }
+    const standard = cardLevelSections(source)[1];
+    expect(standard.rows.filter((row) => !row.inForm).length).toBe(5);
+
+    const down = cardLevelMoveAll(source, 'standard');
+    const after = cardLevelSections(
+      brewCardSource(
+        {
+          ...flair,
+          visible_list_view_parameters: {
+            ...flair.visible_list_view_parameters,
+            ...down?.standard,
+          },
+        },
+        true,
+      ),
+    );
+    expect(after[1].rows).toEqual([]);
+    expect(after[1].count).toBe(0);
+    for (const section of after) {
+      expect(section.count)
+        .withContext(section.group)
+        .toBe(section.rows.length);
+    }
+  });
 
   for (const espresso of [false, true]) {
     describe(espresso ? 'of an espresso' : 'of a filter brew', () => {

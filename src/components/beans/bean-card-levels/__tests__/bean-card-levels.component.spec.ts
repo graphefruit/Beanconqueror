@@ -174,7 +174,8 @@ describe('BeanCardLevelsComponent', () => {
 
     expect(heads(element)).toEqual([
       'Kompakt 2 von 2 · voll',
-      'Standard 6 von 6 · voll',
+      // Its own four; compact takes two of the six.
+      'Standard 4 von 4 · voll',
       jasmine.stringMatching(/^Ausführlich \d+ Werte$/),
       jasmine.stringMatching(/^Nicht auf der Karte \d+ Werte?$/),
     ]);
@@ -226,9 +227,9 @@ describe('BeanCardLevelsComponent', () => {
     settings.set(onCard([...SIX, 'cost', 'aromatics']));
     const { element } = await render();
 
-    expect(heads(element)[1]).toBe('Standard 8 von 6 · voll');
+    expect(heads(element)[1]).toBe('Standard 6 von 4 · voll');
     expect(words(element.querySelector('.over'))).toContain(
-      'Aus der Zeit vor der Grenze: 8 Werte.',
+      'Aus der Zeit vor der Grenze: 6 Werte.',
     );
     expect(change).not.toHaveBeenCalled();
   });
@@ -274,7 +275,7 @@ describe('BeanCardLevelsComponent', () => {
     expect(announce).toHaveBeenCalledOnceWith(
       `${de.BEAN_DATA_COUNTRY}: ${de.CARD_LEVEL_ONLY_DETAILED}`,
     );
-    expect(heads(element)[1]).toBe('Standard 5 von 6');
+    expect(heads(element)[1]).toBe('Standard 3 von 4');
   });
 
   it('locks a full view in the sheet, also for a value with a fixed place', async () => {
@@ -355,7 +356,7 @@ describe('BeanCardLevelsComponent', () => {
     await fixture.whenStable();
     expect(change).toHaveBeenCalledTimes(2);
     expect(settings().bean_visible_list_view_parameters.roaster).toBeTrue();
-    expect(heads(element)[1]).toBe('Standard 6 von 6 · voll');
+    expect(heads(element)[1]).toBe('Standard 4 von 4 · voll');
     expect(announceUndone).toHaveBeenCalledTimes(1);
     expect(document.activeElement?.id).toBe('bean-card-level-standard');
   });
@@ -419,7 +420,7 @@ describe('BeanCardLevelsComponent', () => {
     expect(announce).toHaveBeenCalledOnceWith(
       `${de.BEAN_DATA_ROAST_NAME_TYPE}: ${de.CARD_LEVEL_ONLY_DETAILED}`,
     );
-    expect(heads(element)[1]).toBe('Standard 5 von 6');
+    expect(heads(element)[1]).toBe('Standard 3 von 4');
   });
 
   it('writes nothing after a later change elsewhere in the settings', async () => {

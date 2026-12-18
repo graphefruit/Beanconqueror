@@ -37,11 +37,11 @@ const SECTIONS: CardLevelSection<Key>[] = [
   {
     group: 'standard',
     rows: [row('c', true, true), row('b'), row('d', false)],
-    count: 4,
-    max: 6,
+    count: 3,
+    max: 4,
     full: false,
   },
-  { group: 'detailed', rows: [], count: 4, max: undefined, full: false },
+  { group: 'detailed', rows: [], count: 0, max: undefined, full: false },
   { group: 'none', rows: [], count: 0, max: undefined, full: false },
 ];
 
@@ -120,7 +120,7 @@ describe('CardLevelSheetComponent', () => {
       radios.map((radio) => radio.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
       'Ab Kompakt „Kompakt“ ist voll (2 von 2). Erst einen Wert herausnehmen.',
-      'Ab Standard auch in Ausführlich · Standard 4 von 6',
+      'Ab Standard auch in Ausführlich · Standard 3 von 4',
       'Nur in Ausführlich',
       'Nicht auf der Karte',
     ]);

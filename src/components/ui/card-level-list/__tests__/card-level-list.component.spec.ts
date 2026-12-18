@@ -33,11 +33,11 @@ const SECTIONS: CardLevelSection<Key>[] = [
   {
     group: 'standard',
     rows: [row('c', true, true), row('d', false)],
-    count: 3,
-    max: 6,
+    count: 2,
+    max: 4,
     full: false,
   },
-  { group: 'detailed', rows: [], count: 3, max: undefined, full: false },
+  { group: 'detailed', rows: [], count: 0, max: undefined, full: false },
   { group: 'none', rows: [row('e')], count: 1, max: undefined, full: false },
 ];
 
@@ -78,8 +78,8 @@ describe('CardLevelListComponent', () => {
   it('heads each group with its count, said in words, and "full" at its limit', () => {
     expect(heads()).toEqual([
       ['Kompakt 2 von 2 · voll', 'Kompakt, 2 von 2 Werten, voll'],
-      ['Standard 3 von 6', 'Standard, 3 von 6 Werten'],
-      ['Ausführlich 3 Werte', 'Ausführlich, 3 Werte'],
+      ['Standard 2 von 4', 'Standard, 2 von 4 Werten'],
+      ['Ausführlich 0 Werte', 'Ausführlich, 0 Werte'],
       ['Nicht auf der Karte 1 Wert', 'Nicht auf der Karte, 1 Wert'],
     ]);
     expect(
@@ -146,7 +146,7 @@ describe('CardLevelListComponent', () => {
   it('offers "Remove all" in detailed, as its values go off the card', async () => {
     fixture.componentRef.setInput('sections', [
       ...SECTIONS.slice(0, 2),
-      { group: 'detailed', rows: [row('e')], count: 4, full: false },
+      { group: 'detailed', rows: [row('e')], count: 1, full: false },
     ]);
     await fixture.whenStable();
 

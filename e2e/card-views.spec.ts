@@ -121,7 +121,7 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await expect(follows).toBeVisible();
   await expect(
     view(page, 'Standard').getByRole('heading'),
-  ).toHaveAccessibleName('Standard, 5 of 6 values');
+  ).toHaveAccessibleName('Standard, 3 of 4 values');
 
   // The arrow keys only move the choice; Escape closes without a change.
   await row(page, 'Standard', 'Brew time').focus();
@@ -202,50 +202,93 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await expect(row(page, 'Compact', 'Dose')).toBeVisible();
 });
 
-test('a value off in the form counts in its view and moves with "All one level down"', async ({
+/** The card of the Flair: dose and beverage in compact, four more in standard. */
+const FLAIR_CARD = [
+  'grind_weight',
+  'brew_beverage_quantity',
+  'brew_time',
+  'mill',
+  'coffee_first_drip_time',
+  'pressure_profile',
+];
+
+test('a lever machine with its four standard values switched off in the form counts and moves exactly the rows it lists', async ({
   page,
 }) => {
-  // The jebena has own fields: the card of the template, the grind off in the form.
+  // The Jebena as a Flair with own fields, all in the form at first.
   const data = dataSet() as ReturnType<typeof createPreparationDataSet>;
   const [settings] = data.SETTINGS as unknown as Record<string, object>[];
+  const card = settings['visible_list_view_parameters'] as Record<
+    string,
+    boolean
+  >;
   await startAppWith(page, {
     ...data,
     PREPARATION: data.PREPARATION.map((preparation) =>
       preparation.name === PREPARATIONS.jebena
         ? {
             ...preparation,
-            manage_parameters: {
-              ...settings['manage_parameters'],
-              grind_size: false,
-            },
-            visible_list_view_parameters:
-              settings['visible_list_view_parameters'],
+            name: 'Flair',
+            type: 'FLAIR',
+            style_type: 'ESPRESSO',
+            manage_parameters: settings['manage_parameters'],
+            visible_list_view_parameters: Object.fromEntries(
+              [...new Set([...Object.keys(card), ...FLAIR_CARD])].map((key) => [
+                key,
+                FLAIR_CARD.includes(key),
+              ]),
+            ),
           }
         : preparation,
     ),
   });
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await openCardViews(page);
-  await openMethod(page, PREPARATIONS.jebena);
+  await openMethod(page, 'Flair');
 
-  // Grey and not on the card, it still takes its place in standard.
-  const head = view(page, 'Standard').getByRole('heading');
-  await expect(head).toHaveAccessibleName('Standard, 5 of 6 values');
-  await expect(row(page, 'Standard', 'Grind Setting')).toHaveAccessibleName(
-    /^Grind Setting, Off in the form – not shown, /,
+  // As the user did: four fields out of the form in the tab "Fields".
+  const fields = page.getByRole('tab', { name: 'Fields', exact: true });
+  await fields.focus();
+  await page.keyboard.press('Enter');
+  for (const name of [
+    'Brew time',
+    'Grinder',
+    'First drip time',
+    'Brew profile',
+  ]) {
+    const inForm = page.getByRole('switch', {
+      name: new RegExp(`^${name}( / [^,]+)? in the form$`),
+    });
+    await inForm.click();
+    await expect(inForm).not.toBeChecked();
+  }
+  const cardTab = page.getByRole('tab', { name: 'Card', exact: true });
+  await cardTab.focus();
+  await page.keyboard.press('Enter');
+
+  // Standard names exactly its four rows, all grey; compact holds two of six.
+  const standard = view(page, 'Standard');
+  const head = standard.getByRole('heading');
+  await expect(head).toHaveAccessibleName('Standard, 4 of 4 values, full');
+  const rows = standard.getByRole('listitem');
+  await expect(rows).toHaveCount(4);
+  await expect(standard.getByText('Off in the form – not shown')).toHaveCount(
+    4,
   );
 
-  await view(page, 'Standard')
+  await standard
     .getByRole('button', {
       name: 'All of Standard one level down, to Detailed',
     })
     .click();
   const moved = '4 values moved to Detailed';
   await expect(toast(page, moved)).toBeVisible();
-  await expect(row(page, 'Detailed', 'Grind Setting')).toBeVisible();
-  await expect(head).toHaveAccessibleName('Standard, 1 of 6 values');
+  await expect(head).toHaveAccessibleName('Standard, 0 of 4 values');
+  await expect(rows).toHaveCount(0);
+  await expect(standard.getByText('No value yet.')).toBeVisible();
+  await expect(row(page, 'Detailed', 'Grinder')).toBeVisible();
 
   await toastButton(page, moved, 'Undo').click();
-  await expect(row(page, 'Standard', 'Grind Setting')).toBeVisible();
-  await expect(head).toHaveAccessibleName('Standard, 5 of 6 values');
+  await expect(rows).toHaveCount(4);
+  await expect(head).toHaveAccessibleName('Standard, 4 of 4 values, full');
 });

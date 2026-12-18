@@ -62,7 +62,7 @@ test('a fixed place has no handle but a view; the sheet works by keyboard and lo
 
   await expect(
     view(page, 'Standard').getByRole('heading'),
-  ).toHaveAccessibleName('Standard, 5 of 6 values');
+  ).toHaveAccessibleName('Standard, 3 of 4 values');
   // Roaster, country, rest, rating and age have a fixed place: no handle, but a view.
   await expect(row(page, 'Standard', 'Roaster')).toHaveAccessibleName(
     'Roaster, Fixed place · line below the name, From standard. Change level',
@@ -116,7 +116,7 @@ test('a fixed place has no handle but a view; the sheet works by keyboard and lo
   await expect(row(page, 'Standard', 'Cost')).toBeVisible();
   await expect(
     view(page, 'Standard').getByRole('heading'),
-  ).toHaveAccessibleName('Standard, 6 of 6 values, full');
+  ).toHaveAccessibleName('Standard, 4 of 4 values, full');
   await expect
     .poll(async () => cardSwitches(page))
     .toMatchObject({ cost: true });
@@ -129,7 +129,7 @@ test('a fixed place has no handle but a view; the sheet works by keyboard and lo
     choices.getByRole('radio', { name: /^From standard/ }),
   ).toBeDisabled();
   await expect(
-    page.getByText('“Standard” is full (6 of 6). Take a value out first.'),
+    page.getByText('“Standard” is full (4 of 4). Take a value out first.'),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(regionTitle).toBeHidden();
@@ -158,7 +158,7 @@ test('all of a view one level down, back with "Undo", and the bean card follows 
   await toastButton(page, '3 values moved to Detailed', 'Undo').click();
   await expect(row(page, 'Standard', 'Roaster')).toBeVisible();
   await expect(head).toBeFocused();
-  await expect(head).toHaveAccessibleName('Standard, 5 of 6 values');
+  await expect(head).toHaveAccessibleName('Standard, 3 of 4 values');
 
   // The age off the card: the card of a bean follows.
   await row(page, 'Compact', 'Bean age').click();
@@ -184,9 +184,9 @@ test('a stored card of more than six values stays as it is and says so', async (
 
   await expect(
     view(page, 'Standard').getByRole('heading'),
-  ).toHaveAccessibleName('Standard, 9 of 6 values, full');
+  ).toHaveAccessibleName('Standard, 7 of 4 values, full');
   await expect(
-    page.getByText(/From before the limit: 9 values\./),
+    page.getByText(/From before the limit: 7 values\./),
   ).toBeVisible();
   // Showing the views and the preview stores nothing, also afterwards.
   const preview = page.getByRole('tab', { name: 'Preview', exact: true });
