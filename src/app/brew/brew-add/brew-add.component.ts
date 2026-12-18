@@ -206,6 +206,11 @@ export class BrewAddComponent implements OnDestroy {
    * the method above and building the fields do not fall into one frame.
    */
   protected readonly formShown = signal(false);
+  /**
+   * The bar follows a frame after the form: measuring whether its line fits
+   * would otherwise lay out the whole new form within the form's frame.
+   */
+  protected readonly barShown = signal(false);
   public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;
 
@@ -224,13 +229,20 @@ export class BrewAddComponent implements OnDestroy {
     this.data.mill = millLists(this.millStore.entries()).open[0]?.config.uuid;
 
     // A task after the frame: a timeout alone may run before it is painted.
-    let showForm: ReturnType<typeof setTimeout>;
-    const frame = requestAnimationFrame(() => {
-      showForm = setTimeout(() => this.formShown.set(true));
+    let frame: number;
+    let task: ReturnType<typeof setTimeout>;
+    const afterFrame = (_then: () => void) => {
+      frame = requestAnimationFrame(() => {
+        task = setTimeout(_then);
+      });
+    };
+    afterFrame(() => {
+      this.formShown.set(true);
+      afterFrame(() => this.barShown.set(true));
     });
     inject(DestroyRef).onDestroy(() => {
       cancelAnimationFrame(frame);
-      clearTimeout(showForm);
+      clearTimeout(task);
     });
     const eventSubs = this.eventQueue.on(AppEventType.BREW_AUTOMATIC_SAVE);
     this.automaticSaveSubscription = eventSubs.subscribe((event) => {
