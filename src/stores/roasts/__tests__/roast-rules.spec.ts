@@ -12,6 +12,7 @@ import {
   lastRoast,
   lastRoastTexts,
   newRoastDraft,
+  portionNumbers,
   roastDayText,
   RoastDraft,
   roastDraftOf,
@@ -156,6 +157,37 @@ describe('roast rules', () => {
       ];
 
       expect(frozenPart(unfrozen, unfrozen[0])).toBeNull();
+    });
+
+    it('numbers each bag once over the stored beans: thawed portions keep their place, one second goes by stored order', () => {
+      const portion = (uuid: string, group: string, fields = {}) =>
+        bean(uuid, {
+          frozenGroupId: group,
+          frozenId: `F-${uuid}`,
+          frozenDate: '2026-12-11T00:00:00.000Z',
+          config: stamped(uuid, 5),
+          ...fields,
+        });
+      const stored = [
+        bean('open', { frozenGroupId: 'bag' }),
+        portion('z', 'bag', {
+          unfrozenDate: '2026-12-12T00:00:00.000Z',
+        }),
+        portion('a', 'bag'),
+        portion('m', 'bag'),
+        portion('later', 'bag', { config: stamped('later', 4) }),
+        portion('other', 'second'),
+        bean('alone', { frozenId: 'F-alone' }),
+      ];
+
+      expect([...portionNumbers(stored)]).toEqual([
+        ['later', 1],
+        ['z', 2],
+        ['a', 3],
+        ['m', 4],
+        ['other', 1],
+      ]);
+      expect(frozenPart(stored, stored[2])?.part).toBe(3);
     });
   });
 

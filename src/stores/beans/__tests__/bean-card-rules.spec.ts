@@ -695,6 +695,21 @@ describe('portionLines', () => {
     ]);
   });
 
+  it('takes the numbers of the whole bag, so a portion keeps its number after another thawed', () => {
+    // A thawed first and one second for B and C: the bag says C before B.
+    const numbers = new Map([
+      ['u-A', 1],
+      ['u-C', 2],
+      ['u-B', 3],
+    ]);
+    const lines = portionLines([portion('B', 20), portion('C', 20)], numbers);
+
+    expect(lines.map((line) => [line.portion.frozenId, line.number])).toEqual([
+      ['C', 2],
+      ['B', 3],
+    ]);
+  });
+
   it('gives no grams to a portion without a weight', () => {
     expect(portionLines([portion('A', 1, 0)])[0].grams).toBe(0);
   });

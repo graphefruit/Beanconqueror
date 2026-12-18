@@ -212,7 +212,8 @@ type PortionBean = DeepReadonly<
 
 /**
  * The frozen portions among the beans of one roast, in the order they were
- * made, as the bean card numbers them. The bag left open keeps the group of
+ * made; of one second in the order given, which is the stored order for all
+ * that number portions. A thawed portion stays one. The bag left open keeps the group of
  * its roast but has no frozen id: its weights belong to the roast, but it is
  * no portion.
  */
@@ -225,6 +226,38 @@ export function frozenPortions<B extends PortionBean>(
       (a, b) =>
         (a.config?.unix_timestamp ?? 0) - (b.config?.unix_timestamp ?? 0),
     );
+}
+
+type BagBean = DeepReadonly<
+  Pick<IBean, 'frozenGroupId' | 'frozenId'> & {
+    config: Pick<IBean['config'], 'uuid' | 'unix_timestamp'>;
+  }
+>;
+
+/**
+ * The number of each frozen portion by its uuid, counted within its bag in
+ * the order of `frozenPortions` over the stored beans. A thawed portion keeps
+ * its number, so the portions still frozen keep theirs on the card too.
+ */
+export function portionNumbers(
+  beans: readonly BagBean[],
+): ReadonlyMap<string, number> {
+  const bags = new Map<string, BagBean[]>();
+  for (const bean of beans) {
+    if (bean.frozenGroupId) {
+      bags.set(bean.frozenGroupId, [
+        ...(bags.get(bean.frozenGroupId) ?? []),
+        bean,
+      ]);
+    }
+  }
+  const numbers = new Map<string, number>();
+  for (const bag of bags.values()) {
+    frozenPortions(bag).forEach((portion, index) =>
+      numbers.set(portion.config.uuid, index + 1),
+    );
+  }
+  return numbers;
 }
 
 /** A frozen portion: which of how many, and the green weight of the whole roast. */
