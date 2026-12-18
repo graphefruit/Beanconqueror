@@ -1,8 +1,13 @@
 import moment from 'moment';
 
+import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
+  cardGroups,
+  cardLevelKeys,
   cardLevelMoveAll,
+  cardLevelMovedAll,
+  cardLevelsBack,
   cardLevelSections,
   moveCardValue,
   setCardLevel,
@@ -25,6 +30,7 @@ import {
   templateIsEspresso,
 } from '../brew-card-rules';
 import { BREW_ORDER_FIELDS } from '../brew-field-order-rules';
+import { brewFieldRows } from '../brew-field-rows-rules';
 
 const all = () => true;
 /** Every field in the form. */
@@ -961,4 +967,102 @@ describe('templateIsEspresso', () => {
     ).toBeFalse();
     expect(templateIsEspresso([])).toBeFalse();
   });
+});
+
+describe('a card as shipped, as an existing user has it', () => {
+  /**
+   * The shipped switches: eleven values on the card, TDS and the pressure
+   * profile among them though the form does not record them; here the
+   * grind setting is off in the form too.
+   */
+  function shipped(): Preparation {
+    const method = new Preparation();
+    method.manage_parameters.grind_size = false;
+    return method;
+  }
+  const on = (method: Preparation, espresso: boolean) => {
+    const source = brewCardSource(method, espresso);
+    return source.keys.filter(
+      (key) => source.listed(key) && source.standard(key),
+    );
+  };
+
+  for (const espresso of [false, true]) {
+    describe(espresso ? 'of an espresso' : 'of a filter brew', () => {
+      it('lets every value on the card go off it, also one out of the form', () => {
+        const method = shipped();
+        const source = brewCardSource(method, espresso);
+        expect(on(method, espresso)).toContain('tds');
+        expect(on(method, espresso)).toContain('grind_size');
+        for (const key of on(method, espresso)) {
+          expect(setCardLevel(source, key, 'detailed')).toBeDefined();
+          expect(setCardLevel(source, key, 'none')).toBeDefined();
+        }
+        // The field list never locks a switch that is on.
+        for (const row of brewFieldRows(method, espresso)) {
+          if (row.card?.on) {
+            expect(row.card.locked).withContext(row.key).toBeFalse();
+          }
+        }
+      });
+
+      it('changes nothing stored when read', () => {
+        const method = shipped();
+        const before = JSON.stringify(method);
+        const source = brewCardSource(method, espresso);
+        cardLevelSections(source);
+        cardLevelKeys(source, 'standard', source.inForm);
+        brewFieldRows(method, espresso);
+        expect(JSON.stringify(method)).toBe(before);
+      });
+
+      it('shows every value in the form it has on the card, over the limit too', () => {
+        const method = shipped();
+        const source = brewCardSource(method, espresso);
+        const shown = on(method, espresso).filter(source.inForm);
+        expect(cardLevelSections(source)[1].count).toBeGreaterThan(6);
+        const { short, more } = cardLevelKeys(
+          source,
+          'standard',
+          source.inForm,
+        );
+        // Closed the first six, open the rest of them first.
+        expect(short).toEqual(shown.slice(0, 6));
+        expect(more.slice(0, shown.length - 6)).toEqual(shown.slice(6));
+      });
+
+      it('stops only adding to a view over its limit', () => {
+        const method = shipped();
+        const source = brewCardSource(method, espresso);
+        const [compact, standard] = cardLevelSections(source);
+        const detailed = cardLevelSections(source)[2].rows[0].key;
+        expect(setCardLevel(source, detailed, 'standard')).toBeUndefined();
+        // Within the views it already counts in, a value still moves.
+        expect(
+          setCardLevel(source, compact.rows[0].key, 'standard'),
+        ).toBeDefined();
+        expect(moveCardValue(source, standard.rows[1].key, -1)).toBeDefined();
+        // "All one level down" and its "Undo" bring every value back.
+        const moved = cardLevelMovedAll(source, 'standard');
+        expect(moved).toEqual(standard.rows.map((row) => row.key));
+        const down = cardLevelMoveAll(source, 'standard');
+        const after = brewCardSource(
+          {
+            ...method,
+            visible_list_view_parameters: {
+              ...method.visible_list_view_parameters,
+              ...down?.standard,
+            },
+          },
+          espresso,
+        );
+        const back = cardLevelsBack(after, source, moved);
+        expect(back?.standard).toEqual(
+          Object.fromEntries(moved.map((key) => [key, true])),
+        );
+        const groups = cardGroups(source);
+        expect(moved.every((key) => groups.get(key) === 'standard')).toBeTrue();
+      });
+    });
+  }
 });

@@ -201,6 +201,21 @@ describe('BrewCardLevelsComponent', () => {
     );
   });
 
+  it('writes nothing when opened on the card as shipped, over its limit and with values out of the form', async () => {
+    settings.set(new Settings());
+    const method = new Preparation();
+    method.use_custom_parameters = true;
+    const before = JSON.stringify(method);
+    for (const data of [undefined, method]) {
+      const { levels } = await render(data);
+      expect(levels.sections()[1].count).toBeGreaterThan(6);
+    }
+    expect(change).not.toHaveBeenCalled();
+    expect(saveCardView).not.toHaveBeenCalled();
+    expect(saveCustomParameters).not.toHaveBeenCalled();
+    expect(JSON.stringify(method)).toBe(before);
+  });
+
   it('moves all of a view one level down in the template, says so with "Undo" and takes it back', async () => {
     const { fixture, levels, element } = await render();
     // The toast stays a while; the page shows the change meanwhile.

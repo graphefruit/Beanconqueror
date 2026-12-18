@@ -513,6 +513,21 @@ describe('card level rules', () => {
       });
     });
 
+    it('takes back a view over its limit as it was', () => {
+      const before = source(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+      const moved = cardLevelMovedAll(before, 'standard');
+      const after = source(['a']);
+      expect(cardLevelsBack(after, before, moved)?.standard).toEqual({
+        b: true,
+        c: true,
+        d: true,
+        e: true,
+        f: true,
+        g: true,
+        h: true,
+      });
+    });
+
     it('leaves a value changed meanwhile where it is now', () => {
       const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
       // Compact went down; then c was taken off the card.

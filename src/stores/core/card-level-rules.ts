@@ -19,6 +19,11 @@ import { DeepReadonly } from './read-only';
  * views or "not on the card". Standard is the stored choice of the card
  * switches; compact, detailed and an own order are optional data beside it.
  * The types live beside the stored data, so building blocks can show them.
+ *
+ * The limits only stop adding a value to a view. What a user has stored
+ * stays as it is, also over a limit and with values out of the form: reading
+ * it writes nothing, every value can leave its view, values move within the
+ * views they count in, and "Undo" restores a view as it was.
  */
 export type { CardGroup, CardLevel, CardLevelRow, CardLevelSection };
 export { CARD_LEVELS, cardLevelAllTo };
@@ -359,14 +364,15 @@ export function moveCardValue<K extends string>(
 
 /**
  * Whether `key` fits into `group` while the others stand as in `groups`:
- * every view it would join from `group` on has room, as `cardLevelAllowed`
- * asks. A value the editor does not offer takes no place.
+ * every view it would join from `group` on holds fewer than `limit` values.
+ * A value the editor does not offer takes no place.
  */
 function fits<K extends string>(
   source: CardLevelSource<K>,
   groups: ReadonlyMap<K, CardGroup>,
   key: K,
   group: CardGroup,
+  limit: (view: CardLevel) => number,
 ): boolean {
   if (!source.listed(key)) {
     return true;
@@ -381,15 +387,17 @@ function fits<K extends string>(
         source.listed(one) &&
         rank(groups.get(one) ?? 'none') <= rank(view),
     ).length;
-    return taken < (MAX[view] ?? Infinity);
+    return taken < limit(view);
   });
 }
 
 /**
  * The change that gives `keys` the group they have in `before` again, e.g.
  * to take back "All one level down"; the other values keep their group, also
- * when they changed since. A view that has no room now takes a value only as
- * far as the next view with room. Undefined when nothing differs.
+ * when they changed since. A view takes as many values as its limit, or as
+ * it held in `before` if that was more: taking back restores a view over its
+ * limit. A view that has no room now takes a value only as far as the next
+ * view with room. Undefined when nothing differs.
  */
 export function cardLevelsBack<K extends string>(
   source: CardLevelSource<K>,
@@ -397,6 +405,9 @@ export function cardLevelsBack<K extends string>(
   keys: readonly K[],
 ): CardLevelChange<K> | undefined {
   const was = cardGroups(before);
+  const held = cardLevelSections(before);
+  const limit = (view: CardLevel) =>
+    Math.max(MAX[view] ?? Infinity, held[rank(view)].count);
   const after = new Map(cardGroups(source));
   for (const key of keys) {
     const group = was.get(key);
@@ -404,7 +415,7 @@ export function cardLevelsBack<K extends string>(
       continue;
     }
     const room = CARD_GROUPS.slice(rank(group)).find((one) =>
-      fits(source, after, key, one),
+      fits(source, after, key, one, limit),
     );
     after.set(key, room ?? 'none');
   }
