@@ -6,7 +6,12 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
 import { beanAction, beanFilterButton } from '../support/beans';
-import { brewField, brewList, fillBrewField } from '../support/brew-form';
+import {
+  brewField,
+  brewList,
+  fillBrewField,
+  tapAddBrew,
+} from '../support/brew-form';
 import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
 import { importSheet } from '../support/import-sheet';
@@ -367,6 +372,35 @@ for (const tier of TIERS) {
       });
       if (checkBudgets) {
         checkBudget('search', search.settled, budget, testInfo);
+      }
+    });
+
+    // The first form after the start also reads the beans, methods and grinders for its first
+    // choice; the longest frame is how long the tap stays unanswered.
+    test('brew form opens', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await recordFrames(page);
+      await tapAddBrew(page);
+      const form = await waitUntilSettled(
+        page,
+        { selector: 'brew-add brew-brewing ion-input' },
+        'input',
+      );
+      const frames = await recordedFrames(page, form);
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew form open', {
+        ...form,
+        longestFrame: frames.longestFrame,
+        slowFrames: frames.slowFrames,
+      });
+      if (checkBudgets) {
+        checkBudget('brewFormOpen', form.settled, budget, testInfo);
+        checkBudget(
+          'brewFormOpenLongestFrame',
+          frames.longestFrame,
+          budget,
+          testInfo,
+        );
       }
     });
 

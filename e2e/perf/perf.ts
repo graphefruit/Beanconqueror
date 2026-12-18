@@ -389,6 +389,7 @@ export async function recordFrames(page: Page): Promise<void> {
 /**
  * Stops the recording of `recordFrames` and returns the frames from the last input until `until`
  * of `waitUntilSettled(…, 'input')`: how smooth the screen stayed while the app did that work.
+ * The first frame runs from the input itself, so work that starts with the tap counts too.
  */
 export async function recordedFrames(
   page: Page,
@@ -397,9 +398,12 @@ export async function recordedFrames(
   return page.evaluate((settled) => {
     const perf = (window as unknown as PerfWindow).__perf;
     const start = perf.lastInput;
-    const times = (perf.frames ?? []).filter(
-      (time) => time >= start && time <= start + settled,
-    );
+    const times = [
+      start,
+      ...(perf.frames ?? []).filter(
+        (time) => time > start && time <= start + settled,
+      ),
+    ];
     perf.frames = undefined;
     const frames = times.slice(1).map((time, i) => time - times[i]);
     const sorted = [...frames].sort((a, b) => a - b);

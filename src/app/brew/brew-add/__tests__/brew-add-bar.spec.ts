@@ -1,4 +1,10 @@
-import { ElementRef, signal } from '@angular/core';
+import {
+  createEnvironmentInjector,
+  ElementRef,
+  EnvironmentInjector,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
@@ -38,6 +44,13 @@ interface BarView {
   barPressed: (_action: string) => void;
   brewForm: () => unknown;
   brewBrewing: unknown;
+  formShown: () => boolean;
+}
+
+/** After the next frame and the task queued in it. */
+async function afterFrame(): Promise<void> {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => setTimeout(resolve));
 }
 
 /**
@@ -178,5 +191,29 @@ describe('BrewAddComponent head, bar and machine events', () => {
   it('ignores a button before the form is there', () => {
     view.brewBrewing = undefined;
     expect(() => view.barPressed('start')).not.toThrow();
+  });
+
+  it('builds the fields only after the first frame of the modal', async () => {
+    expect(view.formShown()).toBeFalse();
+
+    await afterFrame();
+
+    expect(view.formShown()).toBeTrue();
+  });
+
+  it('builds no fields once the modal is gone', async () => {
+    const injector = createEnvironmentInjector(
+      [],
+      TestBed.inject(EnvironmentInjector),
+    );
+    const closed = runInInjectionContext(
+      injector,
+      () => new BrewAddComponent(),
+    ) as unknown as BarView;
+    injector.destroy();
+
+    await afterFrame();
+
+    expect(closed.formShown()).toBeFalse();
   });
 });

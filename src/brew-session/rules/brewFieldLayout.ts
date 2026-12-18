@@ -337,3 +337,28 @@ export function aroundBlockGroups(_groups: readonly BrewFieldGroup[]): {
     ? { before: _groups, after: [] }
     : { before: _groups.slice(0, blocks), after: _groups.slice(blocks + 1) };
 }
+
+/**
+ * The first `_count` fields of `_groups` in their cards; a card comes with
+ * its first field, and a whole card stays the same object. The form builds
+ * the fields below its first screen this way, a few per frame.
+ */
+export function firstFields(
+  _groups: readonly BrewFieldGroup[],
+  _count: number,
+): readonly BrewFieldGroup[] {
+  const shown: BrewFieldGroup[] = [];
+  let left = _count;
+  for (const group of _groups) {
+    if (left <= 0) {
+      break;
+    }
+    shown.push(
+      left >= group.keys.length
+        ? group
+        : { ...group, keys: group.keys.slice(0, left) },
+    );
+    left -= group.keys.length;
+  }
+  return shown;
+}

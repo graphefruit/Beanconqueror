@@ -450,6 +450,41 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       }
     });
 
+    it('takes the times into the brew while their fields are not built yet', async () => {
+      // The fields below the blocks are built a few frames after the form
+      // opens; a field built then starts with the time in the brew.
+      settings.brew_milliseconds = true;
+      switchOn(
+        settings.manage_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+      );
+      switchOn(
+        settings.repeat_coffee_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+        'brew_time',
+      );
+
+      await repeat(
+        source({
+          mill_timer: 5,
+          mill_timer_milliseconds: 100,
+          brew_temperature_time: 30,
+          brew_temperature_time_milliseconds: 200,
+          brew_time: 28,
+          brew_time_milliseconds: 300,
+        }),
+      );
+
+      expect(component.data.mill_timer).toBe(5);
+      expect(component.data.mill_timer_milliseconds).toBe(100);
+      expect(component.data.brew_temperature_time).toBe(30);
+      expect(component.data.brew_temperature_time_milliseconds).toBe(200);
+      expect(component.data.brew_time).toBe(28);
+      expect(component.data.brew_time_milliseconds).toBe(300);
+    });
+
     it('refreshes the form with the values before the preparation device loads', async () => {
       // The method stays the same, so no signal tells the form; a tick
       // during the device's await found it stale (NG0100).

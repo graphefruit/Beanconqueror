@@ -1,7 +1,8 @@
 <ion-header>
   <app-header singleLine [title]="'ADD_BREW' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="confirmDismiss()" />
-    <brew-device-chip header-slot="end" [device]="brewBrewing?.brewBrewingPreparationDeviceEl" />
+    <!-- From the signals of the form: it is built a frame after the head. -->
+    <brew-device-chip header-slot="end" [device]="brewForm()?.preparationDeviceSection()" />
     <!-- Before the brew "Save" stands here; once the timer ran, the bar saves. -->
     @if(headSave()) {
       <ion-button header-slot="end" fill="clear" class="head-save" disable-double-click (click)="finish()">{{"SAVE" | translate}}</ion-button>
@@ -10,10 +11,12 @@
   </app-header>
 </ion-header>
 <ion-content>
+  @if(formShown()) {
   <brew-brewing #brewBrewing [loadSpecificLastPreparation]="loadSpecificLastPreparation" [brewTemplate]="brew_template"
                 [brewFlowPreset]='brew_flow_preset'
                 [beanPreset]='bean_preset'
     [(data)]="data" (loaded)="brewLoaded()" />
+  }
 </ion-content>
 <!-- From the signal of the form, so the bar shows as soon as the form is there. -->
 @if(showFooter() && brewForm(); as form) {
