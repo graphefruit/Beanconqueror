@@ -28,9 +28,10 @@ function points(list: readonly NetPoint[]): string {
 
 /**
  * The cupping as a net of its ten features (the radar of the app), drawn
- * from 0 to 10. The area stands only when all are set, so a feature not
- * set never looks like 0; with `dots` the set ones are marked on their
- * axis. A picture only: the values stand as text next to it.
+ * from 0 to 10. Each set feature is a dot on its axis from the first one
+ * on, so the net answers every entry; the area stands only when all are
+ * set, as a feature not set must never look like 0. A picture only: the
+ * values stand as text next to it.
  */
 @Component({
   selector: 'app-cupping-net',
@@ -88,10 +89,14 @@ function points(list: readonly NetPoint[]): string {
       }
       @if (area(); as shape) {
         <polygon class="area" [attr.points]="shape" />
-      } @else if (dots()) {
-        @for (dot of marks(); track $index) {
-          <circle class="dot" r="1.6" [attr.cx]="dot.x" [attr.cy]="dot.y" />
-        }
+      }
+      @for (dot of marks(); track $index) {
+        <circle
+          class="dot"
+          [attr.r]="dotRadius()"
+          [attr.cx]="dot.x"
+          [attr.cy]="dot.y"
+        />
       }
       @for (label of placedLabels(); track $index) {
         <text
@@ -110,8 +115,6 @@ export class CuppingNetComponent {
   public readonly values = input.required<readonly (number | null)[]>();
   /** Names of the axes, for the large net; none for the small one. */
   public readonly labels = input<readonly string[]>([]);
-  /** Marks the set features when not all are set. */
-  public readonly dots = input(false);
 
   private readonly count = computed(() => this.values().length);
   protected readonly rings = [0.2, 0.4, 0.6, 0.8, 1].map((share) =>
@@ -132,6 +135,10 @@ export class CuppingNetComponent {
   );
   protected readonly marks = computed(() =>
     this.placed().filter((_, index) => this.values()[index] !== null),
+  );
+  // The small net is drawn at about 80 px: a larger dot keeps an entry seen.
+  protected readonly dotRadius = computed(() =>
+    this.labels().length ? 1.6 : 2.4,
   );
   protected readonly placedLabels = computed(() =>
     this.labels().map((text, index) => {
