@@ -546,10 +546,21 @@ describe('SettingsGeneralComponent', () => {
         .createSpy('checkPermissions')
         .and.resolveTo(permission);
       Object.assign(harness.component, {
-        geolocation: { checkPermissions, requestPermissions },
+        geolocation: () =>
+          Promise.resolve({
+            Geolocation: { checkPermissions, requestPermissions },
+          }),
       });
       return checkPermissions;
     }
+
+    it('loads the plugin the permission is asked through', async () => {
+      await harness.render();
+
+      const { Geolocation } = await harness.component['geolocation']();
+
+      expect(Geolocation).toBeDefined();
+    });
 
     it('asks Android for the location once it is turned on', async () => {
       harness.platforms = ['android'];

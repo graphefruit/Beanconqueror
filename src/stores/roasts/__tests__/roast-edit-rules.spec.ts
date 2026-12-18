@@ -57,6 +57,24 @@ describe('roast edit rules', () => {
       expect(roastEditOf(start, start)).toEqual({ shared: {}, own: {} });
     });
 
+    it('reads typed numbers with the grouping of the language', () => {
+      expect(
+        roastEditOf(
+          {
+            ...start,
+            outside_temperature: '-2,5',
+            green_bean_weight: '1.250',
+            weight: '1.040,5',
+          },
+          start,
+          'de',
+        ),
+      ).toEqual({
+        shared: { outside_temperature: -2.5 },
+        own: { green_bean_weight: 1250, weight: 1040.5 },
+      });
+    });
+
     it('writes what was typed anew, a room temperature below zero included', () => {
       expect(
         roastEditOf(

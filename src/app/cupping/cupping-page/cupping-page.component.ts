@@ -26,8 +26,6 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { appTextScale } from '../../../classes/angular/text-scale';
-import { windowSizes } from '../../../classes/angular/window-size';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -64,7 +62,7 @@ import {
 } from '../../../stores/cupping/cupping-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { CuppingFlavorSheetComponent } from '../cupping-flavor-sheet/cupping-flavor-sheet.component';
-import { cuppingBig, lastWordApart, shownFlavors } from '../cupping-texts';
+import { cuppingBigNow, lastWordApart, shownFlavors } from '../cupping-texts';
 import { CuppingViewSheetComponent } from '../cupping-view-sheet/cupping-view-sheet.component';
 
 /** Whose cupping the page edits. */
@@ -130,13 +128,8 @@ export class CuppingPageComponent {
   public readonly target = input.required<CuppingTarget>();
 
   protected readonly tablet = this.tabletLayout.tablet;
-  private readonly textScale = appTextScale();
   /** Large text: no small net, every stepper below its name. */
-  private readonly windowSize = windowSizes();
-  protected readonly big = computed(() => {
-    this.windowSize();
-    return cuppingBig(this.textScale(), window.innerWidth);
-  });
+  protected readonly big = cuppingBigNow();
   protected readonly max = CUPPING_MAX;
   protected readonly step = CUPPING_STEP;
 

@@ -20,7 +20,6 @@ import {
   ToggleCustomEvent,
 } from '@ionic/angular';
 
-import { Geolocation } from '@capacitor/geolocation';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
@@ -155,9 +154,11 @@ export class SettingsGeneralComponent {
   private readonly modalCtrl = inject(ModalController);
   private readonly themeService = inject(ThemeService);
   private readonly openChoice = openChoice();
-  // A field, because the plugin proxy cannot be spied on and unit tests
-  // replace it here.
-  private readonly geolocation = Geolocation;
+  // Loaded on demand, because on import the plugin watches every change of the
+  // page. Resolves to the module: the plugin proxy answers `then` like any
+  // method, so a promise of the proxy never settles. A field, because the proxy
+  // cannot be spied on and unit tests replace it here.
+  private readonly geolocation = () => import('@capacitor/geolocation');
 
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
@@ -341,12 +342,13 @@ export class SettingsGeneralComponent {
       return;
     }
     try {
-      const current = await this.geolocation.checkPermissions();
+      const { Geolocation } = await this.geolocation();
+      const current = await Geolocation.checkPermissions();
       if (current.location === 'granted') {
         this.uiLog.info('Location permission is already granted.');
         return;
       }
-      const requested = await this.geolocation.requestPermissions({
+      const requested = await Geolocation.requestPermissions({
         permissions: ['location'],
       });
       if (requested.location !== 'granted') {

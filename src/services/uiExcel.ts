@@ -4,7 +4,7 @@ import { AlertController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
-import * as XLSX from 'xlsx';
+import type * as Xlsx from 'xlsx';
 import type { WorkBook, WorkSheet } from 'xlsx';
 
 import { Bean } from '../classes/bean/bean';
@@ -51,6 +51,13 @@ function exportedRatio(brew: Brew): string {
   return quantity > 0 && brew.grind_weight > 0
     ? `1 / ${numberText(quantity / brew.grind_weight, 'en', { min: 2, max: 2, grouping: false })}`
     : '1 / ?';
+}
+
+// Loaded on the first export or import: bundled at start it would push the
+// app past its start-up size budget for a feature few people open.
+let XLSX: typeof Xlsx;
+export async function loadXlsx(): Promise<void> {
+  XLSX ??= await import('xlsx');
 }
 
 @Service()
@@ -115,6 +122,7 @@ export class UIExcel {
     try {
       await this.uiAlert.showLoadingSpinner();
       try {
+        await loadXlsx();
         const wb: WorkBook = await _build();
         const wbout: ArrayBuffer = XLSX.write(wb, {
           bookType: 'xlsx',
@@ -1058,6 +1066,7 @@ export class UIExcel {
   ): Promise<ExcelImportIssue[]> {
     const issues: ExcelImportIssue[] = [];
     try {
+      await loadXlsx();
       /* data is an ArrayBuffer */
       const wb = XLSX.read(_arrayBuffer);
       const data = XLSX.utils.sheet_to_json(wb.Sheets['Green Beans']);
@@ -1281,6 +1290,7 @@ export class UIExcel {
   public async importBeansByExcel(_arrayBuffer): Promise<ExcelImportIssue[]> {
     const issues: ExcelImportIssue[] = [];
     try {
+      await loadXlsx();
       /* data is an ArrayBuffer */
       const wb = XLSX.read(_arrayBuffer);
       const data = XLSX.utils.sheet_to_json(wb.Sheets['Beans']);
