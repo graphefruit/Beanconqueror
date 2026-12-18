@@ -53,6 +53,11 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * every value stayed within. Before, the test scrolled to the end of the list: 24.5 / 52.2 /
  * 108.2 s and longest frames up to 224 ms, as more frames give the longest one more chances.
  *
+ * `brewListOpen` and `brewListScrollLongestFrame` are from three runs (2026-12-18, machine 7 to
+ * 38 % busy), by the rule above, after the cards measured their values together in one layout and
+ * kept the widths measured before. Three runs of the commit before took 243 to 278 / 279 to 292 /
+ * 352 to 399 ms to open (longest task 92 to 187 ms), with longest frames of 87 to 119 ms.
+ *
  * `search` is from three runs (2026-12-18, machine 12 to 95 % busy, so by the maximum of all
  * three), after the search looked at each bean once per search instead of once per brew and the
  * suggestions were counted when the field gets the focus. Three runs of the commit before took
@@ -147,9 +152,9 @@ export const BUDGETS: Record<PerfTier, Budget> = {
   7_000: {
     startVisible: 3_900, // 2,438 / 2,926
     startInteractive: 4_000, // 2,541 / 3,044
-    brewListOpen: 510, // 376 / 389
+    brewListOpen: 380, // 227 / 292
     brewListScroll: 24, // 17.8 / 18.1
-    brewListScrollLongestFrame: 190, // 124 / 132
+    brewListScrollLongestFrame: 140, // 83 / 86
     search: 150, // 78 / 93
     brewFormOpen: 410, // 220 / 314
     brewFormOpenLongestFrame: 190, // 117 / 133
@@ -171,9 +176,9 @@ export const BUDGETS: Record<PerfTier, Budget> = {
   15_000: {
     startVisible: 3_900, // 2,752 / 2,904
     startInteractive: 4_000, // 2,855 / 3,011
-    brewListOpen: 810, // 555 / 622
+    brewListOpen: 380, // 248 / 255 (7,000)
     brewListScroll: 24, // 19.0 / 20.0
-    brewListScrollLongestFrame: 210, // 146 / 156
+    brewListScrollLongestFrame: 140, // 78 / 88
     search: 150, // 83 / 86
     brewFormOpen: 410, // 222 / 224
     brewFormOpenLongestFrame: 190, // 100 / 117
@@ -195,9 +200,9 @@ export const BUDGETS: Record<PerfTier, Budget> = {
   30_000: {
     startVisible: 3_900, // 1,998 / 2,007
     startInteractive: 4_000, // 2,116 / 2,129
-    brewListOpen: 810, // 272 / 306
+    brewListOpen: 420, // 305 / 316
     brewListScroll: 24, // 19.2 / 22.5
-    brewListScrollLongestFrame: 220, // 123 / 167
+    brewListScrollLongestFrame: 150, // 93 / 94
     search: 150, // 92 / 93
     brewFormOpen: 720, // 521 / 548
     brewFormOpenLongestFrame: 190, // 117 / 117
