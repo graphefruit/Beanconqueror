@@ -7,12 +7,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 import { BeanArchivePopoverComponent } from '../app/beans/bean-archive-popover/bean-archive-popover.component';
-import { BeanFormComponent } from '../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverFreezeComponent } from '../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { BeanPopoverListComponent } from '../app/beans/bean-popover-list/bean-popover-list.component';
 import { BeanPopoverUnfreezeComponent } from '../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
-import { BeansDetailComponent } from '../app/beans/beans-detail/beans-detail.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { openFormModal } from '../app/equipment/equipment-form';
 import { Bean } from '../classes/bean/bean';
@@ -174,6 +172,9 @@ export class UIBeanHelper {
   public async openBeanForm(
     props: Record<string, unknown> = {},
   ): Promise<string | undefined> {
+    // Loaded when first opened, so the start bundle leaves it out.
+    const { BeanFormComponent } =
+      await import('../app/beans/bean-form/bean-form.component');
     const closed = await openFormModal(
       this.modalController,
       BeanFormComponent,
@@ -428,6 +429,8 @@ export class UIBeanHelper {
   }
 
   public async detailBean(_bean: Bean) {
+    const { BeansDetailComponent } =
+      await import('../app/beans/beans-detail/beans-detail.component');
     const modal = await this.modalController.create({
       component: BeansDetailComponent,
       id: BeansDetailComponent.COMPONENT_ID,

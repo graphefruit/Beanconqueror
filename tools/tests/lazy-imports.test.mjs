@@ -61,3 +61,15 @@ test('the brew form, edit and detail load only on demand', () => {
     [],
   );
 });
+
+// Opened through the helpers from every tab; the pages that show the form beside their list are
+// lazy routes of their own and may import it.
+test('the helpers load the bean form and detail only on demand', () => {
+  assert.deepEqual(
+    staticImporters(
+      files.filter((file) => file.startsWith(join('src', 'services'))),
+      '[^\'"]*\\/(?:bean-form\\/bean-form|beans-detail\\/beans-detail)\\.component',
+    ),
+    [],
+  );
+});
