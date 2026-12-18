@@ -211,8 +211,10 @@ const SCREENS: Screen[] = [
     name: 'hub with search hits',
     open: async (page) => {
       await tab('profile')(page);
+      // The English name, which the search reads in every language: a shortened word only hits
+      // texts of the app language.
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await page.locator('app-profile ion-searchbar input').fill('tara');
+      await page.locator('app-profile ion-searchbar input').fill('tare');
       await expect(
         // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
         page.locator('app-hub-search ion-toggle').first(),
