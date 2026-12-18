@@ -428,7 +428,7 @@ statistics, start-up or backups.
   over 50 ms; `recordFrames` in `perf.ts`; the first frame runs from the tap itself). Today one case, switching between the tabs after each
   was built once. No budgets yet; they follow from the first runs on an idle machine.
 - The production build fails when the initial bundle (main script and styles) grows more than
-  20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
+  20 % over 3,701,650 bytes, measured on 2026-12-18, and warns at 10 % (`budgets` in
   `angular.json`). Set both again from a new measurement when the bundle shrinks.
 - `e2e/perf/live-graph.perf.ts` measures the live graph while a brew runs, in the brew form and
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
