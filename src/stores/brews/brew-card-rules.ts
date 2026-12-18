@@ -7,8 +7,6 @@ import {
   CardLevel,
   CardLevelChange,
   cardLevelKeys,
-  CardLevelSection,
-  cardLevelSections,
   CardLevelSource,
   cardOrder,
   changedPart,
@@ -248,12 +246,14 @@ function compactOfEspresso(
 /**
  * What the views of a brew card are worked out from: the card switches are
  * standard, `card_view` the rest. A value whose field is out of the form
- * keeps its view and counts again once the field is back.
+ * keeps its view and its place in the limits; the card shows it again once
+ * the field is back.
  */
 export function brewCardSource(
   sets: BrewCardSets,
   espresso: boolean,
 ): CardLevelSource<CardParam> {
+  const offered = brewCardParams(espresso);
   return {
     keys: allParams(espresso),
     placed: [],
@@ -271,28 +271,12 @@ export function brewCardSource(
       const field = fieldOf(param, espresso);
       return field !== undefined && inForm(field, sets, espresso);
     },
+    // An espresso has no water amount of its own; the temperature time only
+    // stays while the form records it.
+    listed: (param) =>
+      offered.includes(param) &&
+      (param !== 'brew_temperature_time' || brewFieldListed(sets, param)),
   };
-}
-
-/**
- * The groups of the editor of the views with the values a user chooses
- * for the card: an espresso has no water amount of its own, and the
- * temperature time only stays while the form records it.
- */
-export function brewCardSections(
-  sets: BrewCardSets,
-  espresso: boolean,
-): CardLevelSection<CardParam>[] {
-  const listed = new Set(
-    brewCardParams(espresso).filter(
-      (param) =>
-        param !== 'brew_temperature_time' || brewFieldListed(sets, param),
-    ),
-  );
-  return cardLevelSections(brewCardSource(sets, espresso)).map((section) => ({
-    ...section,
-    rows: section.rows.filter((row) => listed.has(row.key)),
-  }));
 }
 
 /**

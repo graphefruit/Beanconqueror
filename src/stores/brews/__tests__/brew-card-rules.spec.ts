@@ -16,7 +16,6 @@ import {
   brewCardParams,
   brewCardPatch,
   brewCardPreviewBrew,
-  brewCardSections,
   BrewCardSets,
   brewCardSource,
   brewLevelFields,
@@ -638,7 +637,7 @@ describe('brew-card-rules', () => {
       ]);
     });
 
-    it('lists a value out of the form in its group, without counting it', () => {
+    it('lists a value out of the form in its group and counts it', () => {
       const source = brewCardSource(
         sets({
           manage_parameters: formWithout('grind_size').manage_parameters,
@@ -655,7 +654,7 @@ describe('brew-card-rules', () => {
         inForm: false,
         placed: false,
       });
-      expect(standard.count).toBe(6);
+      expect(standard.count).toBe(7);
       expect(standard.full).toBeTrue();
     });
 
@@ -755,6 +754,8 @@ describe('brew-card-rules', () => {
   });
 
   describe('editor of the views', () => {
+    const brewCardSections = (sets: BrewCardSets, espresso: boolean) =>
+      cardLevelSections(brewCardSource(sets, espresso));
     const keysOf = (sections: ReturnType<typeof brewCardSections>) =>
       sections.flatMap((section) => section.rows.map((row) => row.key));
 
@@ -772,6 +773,23 @@ describe('brew-card-rules', () => {
       expect(
         brewCardSections(sets, false)[0].rows.map((row) => row.key),
       ).toEqual(['grind_weight']);
+    });
+
+    it('neither counts nor moves the water of an espresso or a temperature time not listed', () => {
+      const sets: BrewCardSets = {
+        ...formWithout('brew_temperature_time', 'grind_size'),
+        visible_list_view_parameters: {
+          rating: true,
+          brew_quantity: true,
+          brew_temperature_time: true,
+          grind_size: true,
+        },
+      };
+      // Rating and the grind size, out of the form but listed.
+      expect(brewCardSections(sets, true)[1].count).toBe(2);
+      expect(
+        cardLevelMoveAll(brewCardSource(sets, true), 'standard')?.standard,
+      ).toEqual({ rating: false, grind_size: false });
     });
 
     it('lists the temperature time only while the form records it', () => {

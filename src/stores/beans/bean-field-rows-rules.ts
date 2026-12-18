@@ -302,6 +302,7 @@ export function beanCardSource(
       CARD_ONLY.includes(key) ||
       (form !== undefined && beanFieldInForm(form, key)),
     inForm: () => true,
+    listed: () => true,
   };
 }
 

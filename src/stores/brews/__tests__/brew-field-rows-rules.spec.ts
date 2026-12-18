@@ -354,7 +354,7 @@ describe('brew order', () => {
         );
       });
 
-      it('takes no place on the card', () => {
+      it('keeps its place on the card, so on again it fits', () => {
         const preparation = method();
         const card =
           preparation.visible_list_view_parameters as unknown as Record<
@@ -375,12 +375,13 @@ describe('brew order', () => {
 
         preparation.manage_parameters.grind_size = false;
 
-        expect(brewFieldCardCount(preparation, false)).toBe(5);
+        // As in the editor of the views: it counts out of the form too.
+        expect(brewFieldCardCount(preparation, false)).toBe(6);
         expect(
           brewFieldRows(preparation, false).find(
             (row) => row.key === 'brew_temperature',
           ).card,
-        ).toEqual({ on: false, locked: false });
+        ).toEqual({ on: false, locked: true });
       });
 
       it('of an old method without the newer switches is off, with nothing to set', () => {

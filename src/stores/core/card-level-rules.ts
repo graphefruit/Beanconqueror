@@ -55,8 +55,14 @@ export interface CardLevelSource<K extends string> {
   readonly compactDefault: readonly K[];
   /** Detailed as delivered: whether it shows this value. */
   readonly detailedDefault: (key: K) => boolean;
-  /** Whether the form records the value; if not, it is neither shown nor counted. */
+  /**
+   * Whether the form records the value; if not, the card does not show it,
+   * but it keeps its place in the views and counts toward their limits, so
+   * switched on again it never pushes a view over its limit.
+   */
   readonly inForm: (key: K) => boolean;
+  /** Whether the editor offers the value at all; if not, it is neither listed, counted nor moved. */
+  readonly listed: (key: K) => boolean;
 }
 
 /** A change of the views: the card switches and the view data that change. */
@@ -172,20 +178,18 @@ export function cardLevelSections<K extends string>(
   source: CardLevelSource<K>,
 ): CardLevelSection<K>[] {
   const groups = cardGroups(source);
-  const order = cardOrder(source);
+  const listed = cardOrder(source).filter(source.listed);
   return CARD_GROUPS.map((group) => {
-    const rows = order
+    const rows = listed
       .filter((key) => groups.get(key) === group)
       .map((key) => ({
         key,
         inForm: source.inForm(key),
         placed: source.placed.includes(key),
       }));
-    const counted = order.filter((key) => {
+    const counted = listed.filter((key) => {
       const own = groups.get(key) ?? 'none';
-      const within =
-        group === 'none' ? own === 'none' : rank(own) <= rank(group);
-      return within && source.inForm(key);
+      return group === 'none' ? own === 'none' : rank(own) <= rank(group);
     });
     const max = MAX[group];
     return {
@@ -208,9 +212,7 @@ export function cardLevelAllowed<K extends string>(
   to: CardGroup,
 ): boolean {
   const from = rank(cardGroups(source).get(key) ?? 'none');
-  // The value comes into every view from `to` up to the one it is in. A
-  // value out of the form is held back too, though it takes no place now:
-  // switched on in the form again, it would push the view over its limit.
+  // The value comes into every view from `to` up to the one it is in.
   return cardLevelSections(source).every(
     (section) =>
       !section.full ||
@@ -307,10 +309,10 @@ export function setCardLevel<K extends string>(
 }
 
 /**
- * Moves the shown values of the group `from` to `cardLevelAllTo`: compact to
+ * Moves the values of the group `from` to `cardLevelAllTo`: compact to
  * standard, standard to detailed, detailed off the card, off the card into
- * detailed. A value out of the form keeps its group. Undefined when the
- * group shows none.
+ * detailed, those out of the form with them. Undefined when the group has
+ * none.
  */
 export function cardLevelMoveAll<K extends string>(
   source: CardLevelSource<K>,
@@ -358,7 +360,7 @@ export function moveCardValue<K extends string>(
 /**
  * Whether `key` fits into `group` while the others stand as in `groups`:
  * every view it would join from `group` on has room, as `cardLevelAllowed`
- * asks. A value out of the form takes no place.
+ * asks. A value the editor does not offer takes no place.
  */
 function fits<K extends string>(
   source: CardLevelSource<K>,
@@ -366,7 +368,7 @@ function fits<K extends string>(
   key: K,
   group: CardGroup,
 ): boolean {
-  if (!source.inForm(key)) {
+  if (!source.listed(key)) {
     return true;
   }
   return (['compact', 'standard'] as const).every((view) => {
@@ -376,7 +378,7 @@ function fits<K extends string>(
     const taken = source.keys.filter(
       (one) =>
         one !== key &&
-        source.inForm(one) &&
+        source.listed(one) &&
         rank(groups.get(one) ?? 'none') <= rank(view),
     ).length;
     return taken < (MAX[view] ?? Infinity);
@@ -409,7 +411,7 @@ export function cardLevelsBack<K extends string>(
   return changeTo(source, after);
 }
 
-/** The values "all" moves out of `from`: those in the form its target takes. */
+/** The values "all" moves out of `from`: those listed that its target takes. */
 export function cardLevelMovedAll<K extends string>(
   source: CardLevelSource<K>,
   from: CardGroup,
@@ -419,7 +421,7 @@ export function cardLevelMovedAll<K extends string>(
   return source.keys.filter(
     (key) =>
       groups.get(key) === from &&
-      source.inForm(key) &&
+      source.listed(key) &&
       cardLevelAllowed(source, key, to),
   );
 }

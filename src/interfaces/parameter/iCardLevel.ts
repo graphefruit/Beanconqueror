@@ -60,7 +60,7 @@ export function cardLevelAllTo(from: CardGroup): CardGroup {
 /** A value in the editor of the views. */
 export interface CardLevelRow<K extends string> {
   readonly key: K;
-  /** Out of the form: keeps its group, not shown, not counted. */
+  /** Out of the form: not shown on the card, but keeps its group and counts. */
   readonly inForm: boolean;
   /** A fixed place on the card: it cannot be moved. */
   readonly placed: boolean;

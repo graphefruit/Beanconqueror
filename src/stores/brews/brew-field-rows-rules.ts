@@ -1,13 +1,8 @@
 import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
-import {
-  cardFieldCount,
-  CardSwitch,
-  cardSwitch,
-} from '../core/card-field-rules';
-import { brewCardParams } from './brew-card-rules';
+import { CardSwitch, cardSwitch } from '../core/card-field-rules';
+import { brewCardParams, brewCardSource } from './brew-card-rules';
 import {
   BrewOrderField,
-  isBrewOrderField,
   readBrewFieldOrder,
   StoredBrewOrder,
 } from './brew-field-order-rules';
@@ -191,18 +186,16 @@ const OWN_CARD_LINE: readonly BrewOrderField[] = ['note'];
 
 /**
  * How many values are on the card, of those the user chooses; a field out of
- * the form takes no place.
+ * the form keeps its place, as in the editor of the views, so switched on
+ * again it never pushes the card over its limit.
  */
 export function brewFieldCardCount(
   sets: BrewFieldListSets,
   espresso: boolean,
 ): number {
-  return cardFieldCount(
-    sets.visible_list_view_parameters,
-    brewCardParams(espresso).filter(
-      (key) => !isBrewOrderField(key) || brewFieldInForm(sets, key, espresso),
-    ),
-  );
+  const card = brewCardSource(sets, espresso);
+  return card.keys.filter((key) => card.listed(key) && card.standard(key))
+    .length;
 }
 
 function cardFieldSwitch(

@@ -201,3 +201,51 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await expect(row(page, 'Standard', 'Rating')).toBeVisible();
   await expect(row(page, 'Compact', 'Dose')).toBeVisible();
 });
+
+test('a value off in the form counts in its view and moves with "All one level down"', async ({
+  page,
+}) => {
+  // The jebena has own fields: the card of the template, the grind off in the form.
+  const data = dataSet() as ReturnType<typeof createPreparationDataSet>;
+  const [settings] = data.SETTINGS as unknown as Record<string, object>[];
+  await startAppWith(page, {
+    ...data,
+    PREPARATION: data.PREPARATION.map((preparation) =>
+      preparation.name === PREPARATIONS.jebena
+        ? {
+            ...preparation,
+            manage_parameters: {
+              ...settings['manage_parameters'],
+              grind_size: false,
+            },
+            visible_list_view_parameters:
+              settings['visible_list_view_parameters'],
+          }
+        : preparation,
+    ),
+  });
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await openCardViews(page);
+  await openMethod(page, PREPARATIONS.jebena);
+
+  // Grey and not on the card, it still takes its place in standard.
+  const head = view(page, 'Standard').getByRole('heading');
+  await expect(head).toHaveAccessibleName('Standard, 5 of 6 values');
+  await expect(row(page, 'Standard', 'Grind Setting')).toHaveAccessibleName(
+    /^Grind Setting, Off in the form – not shown, /,
+  );
+
+  await view(page, 'Standard')
+    .getByRole('button', {
+      name: 'All of Standard one level down, to Detailed',
+    })
+    .click();
+  const moved = '4 values moved to Detailed';
+  await expect(toast(page, moved)).toBeVisible();
+  await expect(row(page, 'Detailed', 'Grind Setting')).toBeVisible();
+  await expect(head).toHaveAccessibleName('Standard, 1 of 6 values');
+
+  await toastButton(page, moved, 'Undo').click();
+  await expect(row(page, 'Standard', 'Grind Setting')).toBeVisible();
+  await expect(head).toHaveAccessibleName('Standard, 5 of 6 values');
+});

@@ -57,8 +57,8 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
  * detailed, and those not on the card: per group a heading with its count
  * ("Standard 6 of 6 · full"), the button "All one level down" ("Remove
  * all" in detailed, "Add all" off the card) while the group
- * has a value in the form, and the values in the order of the card. A value
- * out of the form stays grey at its place and counts nothing. A tap on a
+ * has a value, and the values in the order of the card. A value out of the
+ * form stays grey at its place, counts and moves with "all". A tap on a
  * value asks the page for its sheet, which changes its group and moves it
  * without dragging; the handle moves it within its group. The headings are
  * `idPrefix` and the group, the rows `idPrefix` and the key.
@@ -230,12 +230,13 @@ export class CardLevelListComponent<K extends string> {
           section.max !== undefined && section.count > section.max
             ? { count: section.count, max: section.max }
             : undefined,
-        all: section.rows.some((row) => row.inForm)
-          ? {
-              to: CARD_GROUP_NAMES[cardLevelAllTo(section.group)],
-              ...ALL_TEXTS[section.group],
-            }
-          : undefined,
+        all:
+          section.rows.length > 0
+            ? {
+                to: CARD_GROUP_NAMES[cardLevelAllTo(section.group)],
+                ...ALL_TEXTS[section.group],
+              }
+            : undefined,
         rows: section.rows.map((row) => ({
           key: row.key,
           name: names.get(row.key)?.name ?? row.key,

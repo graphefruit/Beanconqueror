@@ -102,7 +102,7 @@ describe('CardLevelListComponent', () => {
     ]);
   });
 
-  it('offers "All one level down" for a view with a value in the form, named with where they go', () => {
+  it('offers "All one level down" for a view with a value, named with where they go', () => {
     const buttons = [...element.querySelectorAll<HTMLElement>('button.down')];
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
       'Alle aus Kompakt eine Stufe tiefer, nach Standard',
@@ -117,7 +117,7 @@ describe('CardLevelListComponent', () => {
     expect(moved).toEqual(['standard']);
   });
 
-  it('offers "Add all" off the card only while a value there is in the form', async () => {
+  it('offers "Add all" off the card while a value is there, also one out of the form', async () => {
     const button = () =>
       element.querySelector<HTMLElement>(
         'section[aria-labelledby="level-none"] button.down',
@@ -130,7 +130,14 @@ describe('CardLevelListComponent', () => {
 
     fixture.componentRef.setInput('sections', [
       ...SECTIONS.slice(0, 3),
-      { group: 'none', rows: [row('e', false)], count: 0, full: false },
+      { group: 'none', rows: [row('e', false)], count: 1, full: false },
+    ]);
+    await fixture.whenStable();
+    expect(button()?.textContent?.trim()).toBe('Alle aufnehmen');
+
+    fixture.componentRef.setInput('sections', [
+      ...SECTIONS.slice(0, 3),
+      { group: 'none', rows: [], count: 0, full: false },
     ]);
     await fixture.whenStable();
     expect(button()).toBeNull();
