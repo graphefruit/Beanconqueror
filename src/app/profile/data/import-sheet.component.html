@@ -56,19 +56,7 @@
       <ion-button class="bq-text" (click)="close()" fill="clear">{{ 'CANCEL' | translate }}</ion-button>
     </div>
   } @else {
-    <ol class="steps">
-      @for (step of steps(); track step.labelKey) {
-        <li>
-          <span class="step">{{ step.labelKey | translate }}</span>
-          <span class="state" [class.failed]="step.state === 'failed'">
-            {{ step.stateKey | translate }}
-            @if (step.count; as count) {
-              · {{ count.done }} / {{ count.total }}
-            }
-          </span>
-        </li>
-      }
-    </ol>
+    <app-step-list class="steps" [steps]="steps()" />
     @if (result(); as result) {
       <p>{{ result.key | translate }}</p>
       @if (result.details; as details) {

@@ -193,6 +193,23 @@ describe('sheet wrappers', () => {
     expect(closed.created[0].htmlAttributes).toEqual({ 'aria-label': 'Name' });
   });
 
+  it('opens an alert dialog named after its title', async () => {
+    const modals = fakeModals({ role: 'cancel' });
+
+    await openSheet(modals.controller, {
+      component: TestSheetComponent,
+      props: {},
+      tablet: true,
+      label: 'No text found',
+      alert: true,
+    });
+
+    expect(modals.created[0].htmlAttributes).toEqual({
+      'aria-label': 'No text found',
+      role: 'alertdialog',
+    });
+  });
+
   it('openMachineSheet resolves the answer only when it was done', async () => {
     const done = fakeModals({ data: 'forget', role: SHEET_DONE });
     const closed = fakeModals({ data: 'forget', role: 'cancel' });

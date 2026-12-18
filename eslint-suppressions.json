@@ -641,17 +641,6 @@
       "count": 2
     }
   },
-  "src/app/beans/beans.page.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/app/brew/brew-add/__tests__/brew-add-coordinates.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -1951,28 +1940,6 @@
       "count": 1
     }
   },
-  "src/components/ai-import-photo-gallery/__tests__/ai-import-photo-gallery.component.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    }
-  },
-  "src/components/ai-import-photo-gallery/ai-import-photo-gallery.component.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/baristamode-brew-information/baristamode-brew-information.component.ts": {
     "no-empty": {
       "count": 3
@@ -2946,9 +2913,6 @@
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 2
     },
-    "eqeqeq": {
-      "count": 2
-    },
     "no-async-promise-executor": {
       "count": 2
     },
@@ -3137,7 +3101,7 @@
   },
   "src/test-utils/mock-services.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 5
     },
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1

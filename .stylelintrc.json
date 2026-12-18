@@ -20,6 +20,7 @@
   "overrides": [
     {
       "files": [
+        "src/app/beans/ai-import/**/*.scss",
         "src/app/beans/bean-form/**/*.scss",
         "src/app/beans/bean-scan/**/*.scss",
         "src/app/helper/**/*.scss",

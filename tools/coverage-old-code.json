@@ -64,11 +64,9 @@
   "src/mapper/bean/beanMapper.ts",
   "src/popover/datetime-popover/datetime-popover.component.ts",
   "src/services/aiBeanImport/camera-ocr.service.ts",
-  "src/services/aiBeanImport/cloud-ai-bean-import.service.ts",
   "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts",
   "src/services/serverCommunication/server-communication.service.ts",
   "src/services/uiBaristamodeBrewStorage.ts",
   "src/services/uiGraphHelper.ts",
-  "src/services/uiHelper.ts",
-  "src/services/uiImage.ts"
+  "src/services/uiHelper.ts"
 ]

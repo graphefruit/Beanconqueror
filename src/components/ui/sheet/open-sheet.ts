@@ -8,6 +8,8 @@ export interface SheetOptions {
   readonly tablet: boolean;
   /** Dialog name, for sheets whose title alone does not name them. */
   readonly label?: string;
+  /** Says why something stopped and asks what next: an alert dialog. */
+  readonly alert?: boolean;
   readonly canDismiss?: () => Promise<boolean>;
   /** Focus the element marked `data-sr-focus` once the sheet is shown. */
   readonly focus?: boolean;
@@ -40,9 +42,7 @@ export async function openSheet<T>(
       ? {}
       : { breakpoints: [0, 1], initialBreakpoint: 1, handleBehavior: 'none' }),
     componentProps: options.props,
-    ...(options.label
-      ? { htmlAttributes: { 'aria-label': options.label } }
-      : {}),
+    ...dialogAttributes(options),
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
   });
   await modal.present();
@@ -51,6 +51,21 @@ export async function openSheet<T>(
   }
   const { data, role } = await modal.onWillDismiss<T>();
   return { data, role };
+}
+
+/** Name and role of the dialog; Ionic hands them from the host on to it. */
+function dialogAttributes(options: SheetOptions): {
+  htmlAttributes?: Record<string, string>;
+} {
+  if (!options.label && !options.alert) {
+    return {};
+  }
+  return {
+    htmlAttributes: {
+      ...(options.label ? { 'aria-label': options.label } : {}),
+      ...(options.alert ? { role: 'alertdialog' } : {}),
+    },
+  };
 }
 
 /** Closes the sheet the element sits in. */

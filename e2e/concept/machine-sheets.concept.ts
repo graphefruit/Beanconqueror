@@ -39,8 +39,8 @@ const SHEETS: Record<string, SheetCheck> = {
   test: {
     frame: 'machine-test',
     app: {
-      steps: 'ion-content ul',
-      step: 'ion-content ul li',
+      steps: 'ion-content :is(ul, ol)',
+      step: 'ion-content :is(ul, ol) li',
       intro: 'ion-content .m-intro',
       again: 'ion-content .m-btnrow .m-outline',
     },

@@ -1,14 +1,15 @@
 import { inject, Service } from '@angular/core';
 
-import { TranslateService } from '@ngx-translate/core';
-
 import { Bean } from '../../classes/bean/bean';
 import { errorSummary } from '../../classes/log/logSummary';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
-import { UIAlert } from '../uiAlert';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { AIImportStep, createAIBeanImportError } from './ai-bean-import-error';
+import {
+  AiImportProgress,
+  AIImportStep,
+  createAIBeanImportError,
+} from './ai-bean-import-error';
 import { CameraOcrService, MultiPassOcrResult } from './camera-ocr.service';
 import { CloudFieldExtractionService } from './cloud-field-extraction.service';
 import { OcrMetadataService } from './ocr-metadata.service';
@@ -16,8 +17,6 @@ import { AIReadinessResult } from './on-device-ai-bean-import.service';
 
 @Service()
 export class CloudAIBeanImportService {
-  private readonly uiAlert = inject(UIAlert);
-  private readonly translate = inject(TranslateService);
   private readonly uiLog = inject(UILog);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly ocrMetadata = inject(OcrMetadataService);
@@ -30,114 +29,46 @@ export class CloudAIBeanImportService {
   public checkReadiness(): AIReadinessResult {
     const settings = this.uiSettingsStorage.getSettings();
     if (settings.ai_provider === AI_PROVIDER_ENUM.APPLE_INTELLIGENCE) {
-      return {
-        ready: false,
-        message: this.translate.instant('APPLE_INTELLIGENCE_USE_ON_DEVICE'),
-      };
+      return { ready: false, reason: 'APPLE_INTELLIGENCE_USE_ON_DEVICE' };
     }
-    if (settings.ai_provider === AI_PROVIDER_ENUM.NO_PROVIDER) {
-      return {
-        ready: false,
-        message: this.translate.instant('CLOUD_AI_NOT_CONFIGURED'),
-      };
-    }
-    if (!settings.cloud_ai_api_key || !settings.cloud_ai_model) {
-      return {
-        ready: false,
-        message: this.translate.instant('CLOUD_AI_NOT_CONFIGURED'),
-      };
+    if (
+      settings.ai_provider === AI_PROVIDER_ENUM.NO_PROVIDER ||
+      !settings.cloud_ai_api_key ||
+      !settings.cloud_ai_model
+    ) {
+      return { ready: false, reason: 'CLOUD_AI_NOT_CONFIGURED' };
     }
     return { ready: true };
   }
 
   /**
-   * Capture a photo and extract bean data using OCR + Cloud LLM
-   */
-  public async captureAndExtractBeanData(): Promise<Bean | null> {
-    let currentStep: AIImportStep = 'init';
-    try {
-      // Step 1: Capture image and run OCR
-      currentStep = 'camera_permission';
-      const captureResult = await this.cameraOcr.captureAndOcr();
-      if (!captureResult) {
-        return null;
-      }
-
-      // Step 2: Enrich with layout metadata and extract via cloud LLM
-      currentStep = 'cloud_api';
-      const bean = await this.processOcrAndExtractBean([
-        captureResult.ocrResult,
-      ]);
-
-      await this.uiAlert.hideLoadingSpinner();
-
-      return bean;
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : typeof error === 'string'
-            ? error
-            : 'Unknown error';
-      // The message can quote the answer of the provider.
-      this.uiLog.error(
-        `Cloud AI Bean Import error at step [${currentStep}]`,
-        errorSummary(error),
-      );
-      await this.uiAlert.hideLoadingSpinner();
-
-      throw createAIBeanImportError(
-        `[${currentStep}] ${errorMessage}`,
-        currentStep,
-        error,
-      );
-    }
-  }
-
-  /**
-   * Extract bean data from multiple photos using OCR + Cloud LLM.
+   * Extract bean data from photos using OCR + Cloud LLM. The photos stay
+   * where they are: the caller decides whether they are kept.
    *
    * @param photoPaths Array of file paths to process
-   * @param attachPhotos Whether to keep photos for attachment to the bean
-   * @returns Bean with optional attachment paths, or null if extraction failed
+   * @param progress Told each step as it starts
+   * @param signal Cancels the request to the provider
+   * @throws AIBeanImportError with step `ocr` when no photo holds text
    */
   public async extractBeanDataFromImages(
     photoPaths: string[],
-    attachPhotos: boolean,
-  ): Promise<{ bean: Bean; attachmentPaths?: string[] } | null> {
+    progress?: AiImportProgress,
+    signal?: AbortSignal,
+  ): Promise<Bean> {
     let currentStep: AIImportStep = 'init';
     try {
       // Step 1: Run OCR on all photos
       currentStep = 'ocr';
+      progress?.('read');
       const { ocrResults } = await this.cameraOcr.ocrFromPhotoPaths(photoPaths);
-
-      // Check if we got any text at all
       if (ocrResults.length === 0) {
-        await this.uiAlert.hideLoadingSpinner();
-        await this.uiAlert.showMessage(
-          'AI_IMPORT_NO_TEXT_FOUND',
-          'AI_IMPORT_NOT_AVAILABLE',
-          undefined,
-          true,
-        );
-
-        if (!attachPhotos) {
-          await this.cameraOcr.cleanupPhotos(photoPaths);
-        }
-        return null;
+        throw new Error('No text found on the photos');
       }
 
       // Step 2: Enrich with layout metadata and extract via cloud LLM
       currentStep = 'cloud_api';
-      const bean = await this.processOcrAndExtractBean(ocrResults);
-
-      // Step 3: Handle photo attachments
-      if (!attachPhotos) {
-        await this.cameraOcr.cleanupPhotos(photoPaths);
-        return { bean };
-      }
-
-      return { bean, attachmentPaths: photoPaths };
+      progress?.('analyse');
+      return await this.processOcrAndExtractBean(ocrResults, signal);
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error
@@ -145,11 +76,14 @@ export class CloudAIBeanImportService {
           : typeof error === 'string'
             ? error
             : 'Unknown error';
-      // The message can quote the answer of the provider.
-      this.uiLog.error(
-        `Cloud AI Multi-Photo Import error at step [${currentStep}]`,
-        errorSummary(error),
-      );
+      // Cancelled by the user: nothing went wrong.
+      if (!signal?.aborted) {
+        // The message can quote the answer of the provider.
+        this.uiLog.error(
+          `Cloud AI Multi-Photo Import error at step [${currentStep}]`,
+          errorSummary(error),
+        );
+      }
 
       throw createAIBeanImportError(
         `[${currentStep}] ${errorMessage}`,
@@ -160,23 +94,24 @@ export class CloudAIBeanImportService {
   }
 
   /**
-   * Shared pipeline for OCR post-processing and cloud field extraction.
-   * Enriches OCR results with layout metadata, then sends to cloud LLM.
+   * OCR post-processing and cloud field extraction: enriches the OCR
+   * results with layout metadata, then sends them to the cloud LLM.
    */
   private async processOcrAndExtractBean(
     ocrResults: MultiPassOcrResult[],
+    signal?: AbortSignal,
   ): Promise<Bean> {
-    // Step 1: Enrich with layout metadata (multi-pass aware)
     const enrichedText =
       ocrResults.length === 1
         ? this.ocrMetadata.enrichWithLayoutMultiPass(ocrResults[0]).enrichedText
         : this.ocrMetadata.enrichMultiplePhotosMultiPass(ocrResults);
 
-    // Step 2: Extract fields via cloud LLM (no language detection or vocabulary needed)
-    this.uiAlert.setLoadingSpinnerMessage(
-      this.translate.instant('AI_IMPORT_STEP_ANALYZING'),
+    // No language detection or vocabulary needed in the cloud.
+    return this.cloudFieldExtraction.extractAllFields(
+      enrichedText,
+      undefined,
+      undefined,
+      signal,
     );
-
-    return this.cloudFieldExtraction.extractAllFields(enrichedText);
   }
 }

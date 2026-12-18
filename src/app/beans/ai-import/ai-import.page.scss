@@ -1,0 +1,228 @@
+// The page keeps to the column of the content on a tablet.
+.column {
+  max-width: var(--bq-content-max-width);
+  margin-inline: auto;
+  padding-block-end: var(--bq-space-8);
+}
+
+// Photos in two columns, large enough to read the label (no gallery: the
+// photos are collected here); four on a tablet, one at large text on a
+// narrow phone.
+.photos {
+  container-type: inline-size;
+  margin: 0 var(--bq-gutter);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bq-space-3);
+}
+
+// The photos join the grid of the tile "Add photo"; the role keeps the list.
+.grid > ul {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 40rem) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 17rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.grid li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tile {
+  overflow: hidden;
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+}
+
+.picture {
+  display: flex;
+  aspect-ratio: 3 / 4;
+  background: var(--bq-surface-icon);
+}
+
+// Remove under the photo, not on the label.
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding-inline-start: var(--bq-space-3);
+  font-size: var(--bq-type-caption);
+  color: var(--bq-text-secondary);
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-secondary);
+  font-size: 1.25rem;
+}
+
+// The tile "Add photo" is built as a photo tile: a 3 : 4 field and the room
+// of the bar below it, the same 1 of edge; its outline is drawn inside.
+.add {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--bq-radius-card);
+  box-shadow: inset 0 0 0 1.5px var(--bq-border-strong);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+}
+
+.face {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-2);
+  aspect-ratio: 3 / 4;
+  padding: var(--bq-space-2);
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  // The size of the picture, not of the text: the tile stays small at large text.
+  ion-icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.room {
+  min-height: var(--bq-touch-target);
+}
+
+// At large text the tile stands alone on its line: a low tile, not a page.
+:host(.bq-large) {
+  .face {
+    aspect-ratio: auto;
+    min-height: 96px;
+  }
+
+  .room {
+    display: none;
+  }
+}
+
+// The head of other pages balances × with a fixed room; × of this page is
+// 12 wider, so the title keeps the middle.
+:host ion-toolbar.bq-head .bq-form-title.centred {
+  padding-inline-end: calc(var(--bq-space-12) + var(--bq-space-3));
+}
+
+.hint {
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// Both buttons of the empty page alike, 20 wide at most, 12 apart, centred;
+// the empty state keeps no room for an add button here.
+app-empty-state,
+.choose {
+  max-width: calc(20rem + 2 * var(--bq-gutter));
+  margin-inline: auto;
+}
+
+app-empty-state {
+  padding-block-end: 0;
+}
+
+.choose {
+  margin-block-start: var(--bq-space-3);
+  padding: 0 var(--bq-gutter);
+
+  ion-button {
+    margin: 0;
+  }
+}
+
+.group {
+  margin-block-start: var(--bq-space-4);
+  padding: 0;
+}
+
+.toggle {
+  // Label and switch in the middle of the row.
+  display: grid;
+  align-items: center;
+  min-height: var(--bq-touch-target);
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+}
+
+// Waiting: the steps as in the import sheet, the one running in the accent.
+.wait {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-block-start: var(--bq-space-8);
+
+  ion-spinner {
+    align-self: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--bq-action-primary);
+  }
+
+  h2 {
+    margin: var(--bq-space-2) var(--bq-gutter);
+    font-size: var(--bq-type-subhead);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .hint {
+    text-align: center;
+  }
+}
+
+:host(.bq-large) .wait {
+  padding-block-start: var(--bq-space-3);
+}
+
+app-step-list.steps {
+  padding-block: 0;
+}
+
+// Without a photo the main action looks off but stays reachable.
+ion-button.start.off {
+  opacity: 0.5;
+}
+
+.foot {
+  padding: var(--bq-space-2) var(--bq-space-3);
+}
+
+// × while it waits: its room is kept, it is not shown or reached.
+ion-button.hold {
+  visibility: hidden;
+}

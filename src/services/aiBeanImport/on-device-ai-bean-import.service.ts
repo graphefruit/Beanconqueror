@@ -11,10 +11,14 @@ import {
   AI_IMPORT_LANGUAGE_DETECTION_PROMPT,
   LANGUAGE_DETECTION_INSTRUCTIONS,
 } from '../../data/ai-import/ai-import-prompt';
+import { canRunAppleIntelligence } from '../../stores/settings/ai-provider-rules';
 import { describeError } from '../describe-error';
-import { UIAlert } from '../uiAlert';
 import { UILog } from '../uiLog';
-import { AIImportStep, createAIBeanImportError } from './ai-bean-import-error';
+import {
+  AiImportProgress,
+  AIImportStep,
+  createAIBeanImportError,
+} from './ai-bean-import-error';
 import { AIImportExamplesService } from './ai-import-examples.service';
 import { CameraOcrService, MultiPassOcrResult } from './camera-ocr.service';
 import { FieldExtractionService } from './field-extraction.service';
@@ -28,12 +32,12 @@ import { OcrMetadataService } from './ocr-metadata.service';
 
 export interface AIReadinessResult {
   ready: boolean;
-  message?: string;
+  /** The translation key of why the import cannot run yet. */
+  reason?: string;
 }
 
 @Service()
 export class OnDeviceAIBeanImportService {
-  private readonly uiAlert = inject(UIAlert);
   private readonly translate = inject(TranslateService);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
@@ -54,28 +58,20 @@ export class OnDeviceAIBeanImportService {
 
   private async checkAppleIntelligenceReadiness(): Promise<AIReadinessResult> {
     try {
-      const result = await CapgoLLM.getReadiness();
-      this.uiLog.log('AI Readiness check result: ' + JSON.stringify(result));
-
-      // Check if the readiness status indicates the LLM is ready
-      if (result.readiness === 'ready') {
+      const { readiness } = await CapgoLLM.getReadiness();
+      this.uiLog.log('AI Readiness check result: ' + readiness);
+      if (readiness === 'ready') {
         return { ready: true };
-      } else {
-        return {
-          ready: false,
-          message: this.translate.instant(
-            'AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE',
-          ),
-        };
       }
+      // Switched off or still loading its model, or not on this device at all.
+      return this.notReady(
+        canRunAppleIntelligence(readiness)
+          ? 'AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE'
+          : 'AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED',
+      );
     } catch (error) {
       this.uiLog.error('Error checking AI readiness: ' + error);
-      return {
-        ready: false,
-        message: this.translate.instant(
-          'AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE',
-        ),
-      };
+      return this.notReady('AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED');
     }
   }
 
@@ -97,97 +93,41 @@ export class OnDeviceAIBeanImportService {
     return key ? this.notReady(key) : { ready: true };
   }
 
-  private notReady(key: string): AIReadinessResult {
-    return { ready: false, message: this.translate.instant(key) };
+  private notReady(reason: string): AIReadinessResult {
+    return { ready: false, reason };
   }
 
   /**
-   * Capture a photo and extract bean data using OCR + LLM
-   */
-  public async captureAndExtractBeanData(): Promise<Bean | null> {
-    let currentStep: AIImportStep = 'init';
-    try {
-      // Step 1: Capture image and run OCR
-      currentStep = 'camera_permission';
-      const captureResult = await this.cameraOcr.captureAndOcr();
-      if (!captureResult) {
-        return null;
-      }
-
-      // Step 2: Shared processing pipeline (enrich → detect language → extract fields)
-      currentStep = 'processing';
-      const bean = await this.processOcrAndExtractBean(
-        [captureResult.ocrResult],
-        [captureResult.rawText],
-      );
-
-      await this.uiAlert.hideLoadingSpinner();
-
-      return bean;
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : describeError(error);
-      this.uiLog.error(
-        `AI Bean Import error at step [${currentStep}]: ${errorMessage}`,
-      );
-      this.uiLog.error('Full error: ' + JSON.stringify(error));
-      await this.uiAlert.hideLoadingSpinner();
-
-      throw createAIBeanImportError(
-        `[${currentStep}] ${errorMessage}`,
-        currentStep,
-        error,
-      );
-    }
-  }
-
-  /**
-   * Extract bean data from multiple photos using OCR + LLM.
-   * Photos are processed sequentially, OCR text is concatenated, then field extraction runs.
+   * Extract bean data from photos using OCR + LLM. Photos are read one after
+   * the other; their text is joined, then the fields are extracted. The
+   * photos stay where they are: the caller decides whether they are kept.
    *
    * @param photoPaths Array of file paths to process
-   * @param attachPhotos Whether to keep photos for attachment to the bean
-   * @returns Bean with optional attachment paths, or null if extraction failed
+   * @param progress Told each step as it starts
+   * @throws AIBeanImportError with step `ocr` when no photo holds text
    */
   public async extractBeanDataFromImages(
     photoPaths: string[],
-    attachPhotos: boolean,
-  ): Promise<{ bean: Bean; attachmentPaths?: string[] } | null> {
+    progress?: AiImportProgress,
+  ): Promise<Bean> {
     let currentStep: AIImportStep = 'init';
     try {
       // Step 1: Run OCR on all photos
       currentStep = 'ocr';
+      progress?.('read');
       const { ocrResults, rawTexts } =
         await this.cameraOcr.ocrFromPhotoPaths(photoPaths);
-
-      // Check if we got any text at all
       if (ocrResults.length === 0) {
-        await this.uiAlert.hideLoadingSpinner();
-        await this.uiAlert.showMessage(
-          'AI_IMPORT_NO_TEXT_FOUND',
-          'AI_IMPORT_NOT_AVAILABLE',
-          undefined,
-          true,
-        );
-
-        if (!attachPhotos) {
-          await this.cameraOcr.cleanupPhotos(photoPaths);
-        }
-        return null;
+        throw new Error('No text found on the photos');
       }
 
       // Step 2: Shared processing pipeline (enrich → detect language → extract fields)
       currentStep = 'processing';
-      const bean = await this.processOcrAndExtractBean(ocrResults, rawTexts);
-
-      // Step 3: Handle photo attachments
-      if (!attachPhotos) {
-        await this.cameraOcr.cleanupPhotos(photoPaths);
-        return { bean };
-      }
-
-      // Return bean with attachment paths
-      return { bean, attachmentPaths: photoPaths };
+      return await this.processOcrAndExtractBean(
+        ocrResults,
+        rawTexts,
+        progress,
+      );
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : describeError(error);
@@ -212,6 +152,7 @@ export class OnDeviceAIBeanImportService {
   private async processOcrAndExtractBean(
     ocrResults: MultiPassOcrResult[],
     rawTexts: string[],
+    progress?: AiImportProgress,
   ): Promise<Bean> {
     // Step 1: Enrich with layout metadata (multi-pass aware)
     const enrichedText =
@@ -223,9 +164,7 @@ export class OnDeviceAIBeanImportService {
     const combinedRawText = this.concatenateOCRResults(rawTexts);
 
     // Step 3: Detect language (on raw text - layout tags would confuse detection)
-    this.uiAlert.setLoadingSpinnerMessage(
-      this.translate.instant('AI_IMPORT_STEP_DETECTING_LANGUAGE'),
-    );
+    progress?.('language');
     const detectedLanguage = await this.detectLanguage(combinedRawText);
     this.uiLog.log('Detected language: ' + detectedLanguage);
 
@@ -236,9 +175,7 @@ export class OnDeviceAIBeanImportService {
       userLanguage,
     );
     // Step 5: Extract fields
-    this.uiAlert.setLoadingSpinnerMessage(
-      this.translate.instant('AI_IMPORT_STEP_ANALYZING'),
-    );
+    progress?.('analyse');
 
     return this.fieldExtraction.extractAllFields(enrichedText, languagesToUse);
   }
