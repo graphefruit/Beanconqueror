@@ -383,6 +383,31 @@ describe('bean-card-rules', () => {
         { text: '7 Tage alt' },
       ]);
     });
+
+    it('names no id of one portion on the card of a bag of several', () => {
+      const thawed = bean({
+        frozenDate: '2026-10-09T10:00:00.000Z',
+        unfrozenDate: '2026-12-01T10:00:00.000Z',
+        frozenId: 'ZP1',
+      });
+      expect(beanLine(thawed, new Set(), { age: '40 Tage alt' }, true)).toEqual(
+        [{ key: 'BEAN_CARD_THAWED' }, { text: '40 Tage alt' }],
+      );
+      const frozen = bean({
+        frozenDate: '2026-10-09T10:00:00.000Z',
+        frozenId: 'ZP1',
+      });
+      expect(beanLine(frozen, new Set(['roast']), undefined, true)).toEqual([
+        { key: 'FROZEN_BEANS' },
+        { text: 'City roast' },
+      ]);
+      // A single portion keeps its id.
+      expect(beanLine(thawed, new Set(), { age: '40 Tage alt' })).toEqual([
+        { key: 'BEAN_CARD_THAWED' },
+        { text: 'ZP1' },
+        { text: '40 Tage alt' },
+      ]);
+    });
   });
 
   describe('beanOrigin', () => {

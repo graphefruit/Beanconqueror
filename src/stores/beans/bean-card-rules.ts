@@ -274,14 +274,22 @@ export type LinePart = Part & { readonly yields?: boolean };
  * The line below the name in the order shown: the facts, then the others,
  * of which only a roaster yields, and only with something after it. Compact
  * (`compact`) names a frozen bag only frozen and since when (`since`),
- * other beans with their `age` after the facts.
+ * other beans with their `age` after the facts. The card of several
+ * portions (`group`) names none of their ids, as it stands for all of them.
  */
 export function beanLine(
   bean: SublineFields,
   inLine: ReadonlySet<BeanCardKey>,
   compact?: { readonly age?: string; readonly since?: string },
+  group = false,
 ): LinePart[] {
-  const { facts, others } = beanSubline(bean, inLine, true);
+  const line = beanSubline(bean, inLine, true);
+  const facts = group
+    ? line.facts.filter(
+        (part) => !('text' in part) || part.text !== bean.frozenId,
+      )
+    : line.facts;
+  const others = line.others;
   const roaster =
     inLine.has('roaster') && !isFrozen(bean) && roasterPart(bean) !== undefined;
   const rest = others.map((part, index): LinePart =>

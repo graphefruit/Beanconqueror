@@ -39,7 +39,7 @@ import {
     @if (action(); as label) {
       <button
         type="button"
-        class="act bq-outline-pill"
+        class="act bq-outline-pill bq-outline-pill-words"
         [attr.aria-label]="actionName() || null"
         (click)="act.emit()"
       >
@@ -127,17 +127,14 @@ import {
       min-width: min(100%, 10em);
     }
 
-    /* An outlined pill (bq-outline-pill), 40 high, as the buttons of an
-       opened card; over the row that opens the choice. */
+    /* The pill of an opened card (bq-outline-pill-words), 40 high, over
+       the row that opens the choice. */
     .act {
       z-index: 1;
       flex: none;
       max-width: 100%;
       min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
       margin-inline-start: auto;
-      padding: var(--bq-space-1) var(--bq-space-3);
-      font-weight: 500;
-      line-height: var(--bq-leading-caption);
     }
 
     .description {

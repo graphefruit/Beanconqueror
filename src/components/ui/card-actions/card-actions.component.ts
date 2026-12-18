@@ -56,7 +56,7 @@ export interface CardAction {
       @for (place of before(); track place.id) {
         <button
           type="button"
-          class="pill bq-outline-pill"
+          class="pill bq-outline-pill bq-outline-pill-words"
           (click)="action.emit(place.id)"
         >
           {{ place.label | translate }}
@@ -66,7 +66,7 @@ export interface CardAction {
         @if (last(); as place) {
           <button
             type="button"
-            class="pill bq-outline-pill"
+            class="pill bq-outline-pill bq-outline-pill-words"
             (click)="action.emit(place.id)"
           >
             {{ place.label | translate }}

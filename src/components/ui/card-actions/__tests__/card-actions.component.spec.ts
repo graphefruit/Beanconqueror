@@ -63,8 +63,8 @@ describe('CardActionsComponent', () => {
       '',
     ]);
     expect(buttons().map((button) => button.className)).toEqual([
-      'pill bq-outline-pill',
-      'pill bq-outline-pill',
+      'pill bq-outline-pill bq-outline-pill-words',
+      'pill bq-outline-pill bq-outline-pill-words',
       'more bq-outline-pill',
     ]);
     const more = buttons()[2];

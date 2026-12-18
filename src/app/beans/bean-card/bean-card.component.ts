@@ -355,6 +355,7 @@ export class BeanCardComponent {
             since: this.frozenSince(),
           }
         : undefined,
+      this.portions().length > 1,
     ).map((part) => ({ ...this.linePart(part), yields: part.yields }));
   });
 

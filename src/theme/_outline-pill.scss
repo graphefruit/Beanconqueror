@@ -1,6 +1,7 @@
 // A button drawn as an outlined pill: the buttons of an opened card and the
-// one button at the end of a row look alike for the same action. Height,
-// padding and type stay with each place; the touch target reaches 44.
+// one button at the end of a row look alike for the same action. Height and
+// size stay with each place, words in a pill take `bq-outline-pill-words`;
+// the touch target reaches 44.
 .bq-outline-pill {
   position: relative;
   border: 1px solid var(--bq-border-strong);
@@ -23,4 +24,16 @@
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: var(--bq-focus-ring-offset);
   }
+}
+
+// Words in the pill, as "Edit" and "Brew" of an opened card: 15/500, 14 at
+// the sides, so with the heart Edit · Repeat · "…" still share one line at
+// 390 in German.
+.bq-outline-pill-words {
+  padding: var(--bq-space-1) calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
 }

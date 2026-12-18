@@ -306,7 +306,8 @@ test('thawed portions of one bag share a card in stock, beside the bag they came
   await expect(beanCards(page)).toHaveCount(3);
   const head = beanCardHead(page, BEANS.portion).first();
   await expect(head).toHaveAccessibleName(
-    new RegExp(`^${BEANS.portion} ?, Thawed, ZP\\d, .*2 portions, 160 grams`),
+    // The card stands for both portions: it names neither id.
+    new RegExp(`^${BEANS.portion} ?, Thawed, (?!.*ZP).*2 portions, 160 grams`),
   );
   await head.click();
   const card = beanCard(page, BEANS.portion).first();

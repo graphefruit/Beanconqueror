@@ -487,7 +487,7 @@ describe('BeanCardComponent', () => {
       );
       await show(portions[0], { portions, expanded: true });
 
-      expect(sub()).toBe('Gefroren · P1 · City roast');
+      expect(sub()).toBe('Gefroren · City roast');
       expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
       // The snowflake is a sign in the head; several portions have no bar.
       expect(
@@ -571,7 +571,7 @@ describe('BeanCardComponent', () => {
       }));
       await show(thawed[0], { portions: thawed, expanded: true });
 
-      expect(sub()).toBe('Aufgetaut · P1 · The Barn · City roast');
+      expect(sub()).toBe('Aufgetaut · The Barn · City roast');
       expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
       expect(filled()).toEqual([]);
       expect(text('.frozen-on')).toMatch(/^Aufgetaut · \S/);

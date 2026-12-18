@@ -43,17 +43,6 @@
   }
 }
 
-.pill {
-  // 14 at the sides: with the heart, Edit · Repeat · "…" still share one
-  // line at 390 in German.
-  padding: var(--bq-space-1) calc(var(--bq-space-3) + var(--bq-space-1) / 2);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.25;
-  text-align: center;
-  overflow-wrap: break-word;
-}
-
 .more {
   flex: none;
   // Round at every text size: 40 × 40, the dots at most 1.5 times their 22.

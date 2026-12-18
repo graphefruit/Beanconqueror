@@ -145,6 +145,17 @@ describe('ChoiceRowComponent', () => {
       expect(act.getAttribute('aria-label')).toBe('Brew, Portion 2, K1-2');
     });
 
+    it('looks like the words of an opened card, 15 on 1.25', async () => {
+      fixture.componentInstance.action.set('Brew');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const style = getComputedStyle(buttons()[1]);
+      expect(style.fontSize).toBe('15px');
+      expect(style.lineHeight).toBe('18.75px');
+      expect(style.fontWeight).toBe('500');
+    });
+
     it('takes its own tap, above the row that opens the choice', async () => {
       fixture.componentInstance.action.set('Brew');
       fixture.detectChanges();
