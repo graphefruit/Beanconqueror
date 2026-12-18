@@ -444,6 +444,17 @@ describe('BeansDetailComponent', () => {
     expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
       'Portion 3 ·, K1-3 ·, Self-roasted',
     );
+    // Snowflake and flame among the marks, as on the card; "Frozen" is said
+    // there, as the line names the portion instead.
+    const signs = [...element.querySelectorAll('.marks app-card-sign')];
+    expect(
+      signs.map((sign) => sign.querySelector('ion-icon').getAttribute('name')),
+    ).toEqual(['snow-outline', 'flame-outline']);
+    expect(signs.map((sign) => readable(sign))).toEqual([en.FROZEN_BEANS, '']);
+    // One portion shows the bar of what is left of it.
+    expect(
+      element.querySelectorAll('app-detail-head app-bean-rest .bars i').length,
+    ).toBe(4);
     expect(cells(element, 'roastLog')).toContain([
       'Whole roast',
       '250 g → 212 g · 3 portions',

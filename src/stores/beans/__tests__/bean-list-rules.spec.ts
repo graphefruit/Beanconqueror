@@ -10,12 +10,12 @@ import {
   beansByName,
   beanSearchTexts,
   countBySegment,
-  favouriteCount,
   isActiveBean,
   offeredStates,
   perSegment,
   roasterCounts,
   segmentOf,
+  shownCount,
   withoutBeanFilterValue,
 } from '../bean-list-rules';
 
@@ -317,6 +317,7 @@ describe('bean list view', () => {
     const set = {
       ...none,
       favourite: true,
+      self_roasted: true,
       rating: { upper: 5, lower: 3 },
       roast_range: { upper: 4, lower: 1 },
       bean_roasting_type: ['FILTER', 'OMNI'],
@@ -337,6 +338,7 @@ describe('bean list view', () => {
         beanFilterValues(set, none, ['frozen']).map((one) => one.key),
       ).toEqual([
         'favourite',
+        'self_roasted',
         'state:frozen',
         'type:FILTER',
         'type:OMNI',
@@ -363,6 +365,8 @@ describe('bean list view', () => {
         states: ['archive'],
       });
       expect(without('favourite').filter.favourite).toBeFalse();
+      expect(without('self_roasted').filter.self_roasted).toBeFalse();
+      expect(without('self_roasted').filter.favourite).toBeTrue();
       expect(without('rating').filter.rating).toEqual(none.rating);
       expect(without('roast').filter.roast_range).toEqual(none.roast_range);
       expect(without('from:2026-01-01').filter.roastingDateStart).toBe('');
@@ -436,24 +440,31 @@ describe('roaster counts', () => {
   });
 });
 
-describe('favourite count', () => {
+describe('shown count', () => {
   const beans = [
     entry('a', { favourite: true }),
     entry('b', { favourite: true, finished: true }),
     entry('c', { favourite: true, frozenDate: FROZEN_AT }),
     entry('d', { finished: true }),
   ];
+  const favourite = (bean: IBean) => bean.favourite;
 
   it('counts the favourites of the states ticked, as the result does', () => {
-    expect(favouriteCount(beans, { query: '', states: ['open'] })).toBe(1);
-    expect(favouriteCount(beans, { query: '', states: ['archive'] })).toBe(1);
+    expect(shownCount(beans, { query: '', states: ['open'] }, favourite)).toBe(
+      1,
+    );
     expect(
-      favouriteCount(beans, { query: '', states: ['open', 'frozen'] }),
+      shownCount(beans, { query: '', states: ['archive'] }, favourite),
+    ).toBe(1);
+    expect(
+      shownCount(beans, { query: '', states: ['open', 'frozen'] }, favourite),
     ).toBe(2);
   });
 
   it('counts all states while searching', () => {
-    expect(favouriteCount(beans, { query: 'x', states: ['open'] })).toBe(3);
+    expect(shownCount(beans, { query: 'x', states: ['open'] }, favourite)).toBe(
+      3,
+    );
   });
 });
 

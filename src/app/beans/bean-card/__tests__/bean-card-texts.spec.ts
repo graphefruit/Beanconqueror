@@ -32,7 +32,7 @@ function rest(
 describe('beanRestLine', () => {
   it('shows four segments and the rest of the weight, the rest in bold, said after "Rest"', () => {
     expect(rest(250, 37)).toEqual({
-      level: 3,
+      fills: [1, 1, 1, 0.41],
       low: false,
       frozen: false,
       dot: false,
@@ -44,7 +44,7 @@ describe('beanRestLine', () => {
 
   it('turns red from a quarter left and shows any rest', () => {
     const line = rest(1000, 999.5);
-    expect(line.level).toBe(1);
+    expect(line.fills).toEqual([0.1, 0, 0, 0]);
     expect(line.low).toBeTrue();
     expect(line.strong).toBe(`0,5${_}g`);
   });
@@ -52,7 +52,7 @@ describe('beanRestLine', () => {
   it('calls an empty bag empty, with the size of the bag but in compact', () => {
     expect(rest(250, 250)).toEqual(
       jasmine.objectContaining({
-        level: 0,
+        fills: [0, 0, 0, 0],
         low: true,
         strong: 'leer',
         quiet: `Beutel 250${_}g`,
@@ -98,6 +98,26 @@ describe('beanRestLine', () => {
         spoken: '1 Portion',
       }),
     );
+  });
+
+  it('shows the segments of one frozen portion, none for a bag of several', () => {
+    // 232 g left of a portion of 250 g: three full, the fourth 71 %.
+    expect(rest(250, 18, { frozen: { count: 1, grams: 232 } })).toEqual({
+      fills: [1, 1, 1, 0.71],
+      low: false,
+      frozen: true,
+      dot: true,
+      strong: '1 Portion',
+      quiet: `232${_}g`,
+      spoken: '1 Portion, 232 Gramm',
+    });
+    expect(rest(50, 45, { frozen: { count: 1, grams: 5 } }).low).toBeTrue();
+    expect(
+      rest(250, 0, { frozen: { count: 3, grams: 750 } }).fills,
+    ).toBeUndefined();
+    expect(
+      rest(0, 0, { frozen: { count: 1, grams: 0 } }).fills,
+    ).toBeUndefined();
   });
 
   it('says in the details how many brews the rest is enough for, shown at the end and said after it', () => {

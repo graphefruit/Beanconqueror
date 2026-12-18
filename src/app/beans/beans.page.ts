@@ -88,7 +88,10 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
-import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
+import {
+  beanLevelLabels,
+  SELF_ROASTED_KEY,
+} from '../../stores/beans/bean-card-rules';
 import {
   BEAN_STATE_NAMES,
   BEAN_STATES,
@@ -97,16 +100,18 @@ import {
   beanFilterValues,
   BeanListResult,
   beanListRows,
+  BeanListView,
   BeanRow,
   beansByName,
   BeanSegment,
-  favouriteCount,
   offeredStates,
   roasterCounts,
   segmentOf,
+  shownCount,
   START_STATES,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
+import { isSelfRoasted } from '../../stores/beans/bean-rules';
 import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
 import {
   extendedBeanSorts,
@@ -164,6 +169,14 @@ const ROASTING_TYPES = [
 /** The values of the sheet: states, and the picks prefixed by their group. */
 const TYPE = 'type:';
 const ROASTER = 'roaster:';
+/**
+ * The boxes under "Only" of the sheet, each a switch of the filter;
+ * "Only self-roasted" only while roasting is switched on.
+ */
+const ONLY = [
+  { value: 'favourite', label: 'LIST_ONLY_FAVOURITES' },
+  { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED' },
+] as const;
 
 /**
  * The beans: a head with title, search and "Sort and filter",
@@ -352,6 +365,8 @@ export class BeansPage {
       switch (kind) {
         case 'favourite':
           return this.t('LIST_CHIP_FAVOURITES');
+        case 'self_roasted':
+          return this.t(SELF_ROASTED_KEY);
         case 'state':
           return this.t(BEAN_STATE_NAMES[value as BeanSegment]);
         case 'type':
@@ -697,7 +712,10 @@ export class BeansPage {
           ? BEAN_SORT_AFTER.NAME
           : sort.sort_after,
       reversed: sort.sort_order === BEAN_SORT_ORDER.DESCENDING,
-      only: filter.favourite ? ['favourite'] : [],
+      only: [
+        ...(filter.favourite ? ['favourite'] : []),
+        ...(filter.self_roasted ? ['self_roasted'] : []),
+      ],
       show: this.states(),
       picked: [
         ...(filter.bean_roasting_type ?? []).map((type) => TYPE + type),
@@ -723,6 +741,7 @@ export class BeansPage {
       filter: {
         ...omit(this.filter(), 'bean_roaster'),
         favourite: state.only.includes('favourite'),
+        self_roasted: state.only.includes('self_roasted'),
         bean_roasting_type: picked(TYPE) as BEAN_ROASTING_TYPE_ENUM[],
         ...(roasters.length > 0 ? { bean_roaster: roasters } : {}),
       } as IBeanPageFilter,
@@ -747,22 +766,24 @@ export class BeansPage {
   private filterModel(): FilterSheetModel {
     const all = this.listOf(this.none(), this.sort(), START_STATES).counts;
     const offered = this.offeredStates();
+    const only = this.onlyCounts({
+      query: this.query(),
+      states: this.states(),
+    });
     return {
       sorts: this.sortChoices().map((choice) => ({
         value: choice.after,
         label: this.t(choice.label),
       })),
       orders: () => [this.t('ASCENDING'), this.t('DESCENDING')],
-      only: [
-        {
-          value: 'favourite',
-          label: this.t('LIST_ONLY_FAVOURITES'),
-          count: favouriteCount(this.entries(), {
-            query: this.query(),
-            states: this.states(),
-          }),
-        },
-      ],
+      only: ONLY.filter(
+        ({ value }) =>
+          value !== 'self_roasted' || this.settings().show_roasting_section,
+      ).map(({ value, label }) => ({
+        value,
+        label: this.t(label),
+        count: only.get(value) ?? 0,
+      })),
       // With the stock alone there is nothing to choose.
       ...(offered.length > 1
         ? {
@@ -779,6 +800,15 @@ export class BeansPage {
       groups: this.filterGroups(),
       ...this.filterCounts(),
     };
+  }
+
+  /** The beans each box under "Only" keeps, among those `view` shows. */
+  private onlyCounts(view: BeanListView): Map<string, number> {
+    const entries = this.entries();
+    return new Map([
+      ['favourite', shownCount(entries, view, (bean) => !!bean.favourite)],
+      ['self_roasted', shownCount(entries, view, isSelfRoasted)],
+    ]);
   }
 
   /**
@@ -814,7 +844,7 @@ export class BeansPage {
           ...[...counts].map(
             ([roaster, count]) => [ROASTER + roaster, count] as const,
           ),
-          ['favourite', favouriteCount(this.entries(), view)],
+          ...this.onlyCounts(view),
         ]);
       },
       // Nothing to show, but the archive holds matches: said so, as the list
