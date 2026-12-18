@@ -43,6 +43,9 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * form was built in steps (one frame for the bean and method, one for the fields down to the
  * graph, two fields per frame after it) it was 217 / 233 / 250 ms (median) and its budget
  * 340 ms, whatever the number of brews.
+ * `brewFormOpenLongestFrame` is from four further runs (2026-12-18, machine 8 to 21 % busy, 12
+ * values per budget) after the bar "Brewing" was built a frame after the form: 83 / 100 ms for
+ * every number of brews, so 150 ms. Interleaved runs of the commit before: 100 / 100–117 ms.
  *
  * `brewListScroll` and `brewListScrollLongestFrame` are from scrolling 300 screen heights from the
  * top, four to five values per budget from two runs (2026-12-03, machine 14 to 28 % busy).
@@ -152,7 +155,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScrollLongestFrame: 190, // 124 / 132
     search: 150, // 78 / 93
     brewFormOpen: 410, // 220 / 314
-    brewFormOpenLongestFrame: 190, // 117 / 133
+    brewFormOpenLongestFrame: 150, // 83 / 100
     beanListOpen: 640, // 414 / 488
     beanListOpenByLastUse: 540, // 399 / 414
     beanFilterOpen: 250, // 177 / 187
@@ -176,7 +179,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScrollLongestFrame: 210, // 146 / 156
     search: 150, // 83 / 86
     brewFormOpen: 410, // 222 / 224
-    brewFormOpenLongestFrame: 190, // 100 / 117
+    brewFormOpenLongestFrame: 150, // 83 / 100
     beanListOpen: 640, // 414 / 432
     beanListOpenByLastUse: 540, // 403 / 411
     beanFilterOpen: 250, // 146 / 147 (7,000)
@@ -200,7 +203,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScrollLongestFrame: 220, // 123 / 167
     search: 150, // 92 / 93
     brewFormOpen: 720, // 521 / 548
-    brewFormOpenLongestFrame: 190, // 117 / 117
+    brewFormOpenLongestFrame: 150, // 83 / 100
     beanListOpen: 680, // 459 / 519
     beanListOpenByLastUse: 550, // 406 / 418
     beanFilterOpen: 250, // 145 / 162 (7,000)
