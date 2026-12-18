@@ -413,7 +413,6 @@ export class AppComponent implements AfterViewInit {
       // language of the app.
       await this.startLanguage.useDeviceLanguage();
       const dataUpdate = await this.__checkUpdate();
-      this.brewReferences.logMissingReferences();
       // After the data updates, which can still change uuids.
       await this.deleteCommands.finishInterrupted();
       await this.__initApp(dataUpdate);
@@ -424,14 +423,23 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setAppReady(1);
     }
     void this.__checkStartupView();
+    // The frame of the start page comes first: nothing of this is shown.
+    void this.startSplash.shown.then(() =>
+      requestAnimationFrame(() => setTimeout(() => this.__afterFirstFrame())),
+    );
+    if (failed) {
+      await this.uiAlert.showAppShetItSelfMessage();
+    }
+  }
+
+  /** Logs and background work of the start, after its first frame. */
+  private __afterFirstFrame(): void {
+    this.brewReferences.logMissingReferences();
     try {
-      // Not awaited: builds in the background after the app is ready.
+      // Not awaited: builds in the background.
       void this.attachmentManifest.start();
     } catch {
       this.uiLog.info('Attachment manifest could not be started');
-    }
-    if (failed) {
-      await this.uiAlert.showAppShetItSelfMessage();
     }
   }
 

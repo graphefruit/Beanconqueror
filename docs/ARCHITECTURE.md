@@ -81,7 +81,7 @@ sequenceDiagram
     App->>Storage: DeleteCommands.finishInterrupted()
     App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s), startup view
     App->>Helper: setAppReady(1)
-    App->>App: AttachmentManifestService.start() (background, native only)
+    App->>App: after the first frame: BrewReferencesService.logMissingReferences(),<br/>AttachmentManifestService.start() (background, native only)
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,

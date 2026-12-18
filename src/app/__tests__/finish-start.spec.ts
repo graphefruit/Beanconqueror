@@ -2,6 +2,7 @@ import { AppComponent } from '../app.component';
 
 interface Start {
   __finishStart: () => Promise<void>;
+  startSplash: { shown: Promise<void> };
   swiperDefined?: Promise<void>;
 }
 
@@ -20,7 +21,9 @@ function start(initApp: () => Promise<void>) {
     __checkUpdate: jasmine
       .createSpy('__checkUpdate')
       .and.returnValue(Promise.resolve(undefined)),
-    brewReferences: { logMissingReferences: () => undefined },
+    brewReferences: {
+      logMissingReferences: () => steps.push('missing references'),
+    },
     deleteCommands: jasmine.createSpyObj('DeleteCommands', {
       finishInterrupted: Promise.resolve(),
     }),
@@ -30,7 +33,13 @@ function start(initApp: () => Promise<void>) {
       steps.push('start view');
       return Promise.resolve();
     },
-    attachmentManifest: { start: () => Promise.resolve() },
+    attachmentManifest: {
+      start: () => {
+        steps.push('attachment manifest');
+        return Promise.resolve();
+      },
+    },
+    startSplash: { shown: new Promise<void>(() => undefined) },
     uiAlert: {
       showAppShetItSelfMessage: () => {
         steps.push('message');
@@ -82,5 +91,30 @@ describe('AppComponent finishing the start', () => {
     defineSwiper();
     await started;
     expect(steps).toEqual(['language', 'dialogs', 'ready 1', 'start view']);
+  });
+
+  it('logs and starts background work only after the first frame', async () => {
+    const { component, steps } = start(() => Promise.resolve());
+    let splashGone: () => void = () => undefined;
+    component.startSplash = {
+      shown: new Promise<void>((resolve) => {
+        splashGone = resolve;
+      }),
+    };
+
+    await component.__finishStart();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(steps).toEqual(['language', 'ready 1', 'start view']);
+
+    splashGone();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(steps).toEqual([
+      'language',
+      'ready 1',
+      'start view',
+      'missing references',
+      'attachment manifest',
+    ]);
   });
 });
