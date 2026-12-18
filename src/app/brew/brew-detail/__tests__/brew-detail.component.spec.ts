@@ -326,6 +326,7 @@ describe('BrewDetailComponent', () => {
     await show(fullBrew());
 
     expect(headings()).toEqual([
+      'BREW_DETAIL_GROUP_BEANS',
       'BREW_DETAIL_GROUP_RECIPE',
       'BREW_DETAIL_GROUP_GRIND',
       'BREW_DETAIL_GROUP_RESULT',
@@ -430,13 +431,31 @@ describe('BrewDetailComponent', () => {
     expect(head.querySelector('.heart').getAttribute('aria-pressed')).toBe(
       'false',
     );
+    // The name is a heading only; the bean opens from its row.
+    expect(head.querySelector('button.link, .arrow')).toBeNull();
+  });
 
-    head.querySelector<HTMLButtonElement>('h2 button').click();
+  it('lists a single bean as a row of its own that opens the bean', async () => {
+    await show(fullBrew());
+
+    expect(headings()[0]).toBe('BREW_DETAIL_GROUP_BEANS');
+    expect(labelsOf('beans')).toEqual(['BREW_DATA_BEAN_TYPE']);
+    button('Kiambu AA').click();
     expect(
       (
         TestBed.inject(UIBeanHelper) as jasmine.SpyObj<UIBeanHelper>
       ).detailBean.calls.allArgs(),
     ).toContain([bean]);
+  });
+
+  it('lists no bean of a brew without one', async () => {
+    const brew = fullBrew();
+    brew.bean = '';
+    // A brew without a bean reads an empty one.
+    bean = new Bean();
+    await show(brew);
+
+    expect(headings()).not.toContain('BREW_DETAIL_GROUP_BEANS');
   });
 
   it('opens grinder, method and extraction yield from their values', async () => {
@@ -487,7 +506,9 @@ describe('BrewDetailComponent', () => {
       present: () => Promise.resolve(),
       onWillDismiss: () => Promise.resolve({}),
     } as never);
-    button('.link.edge').click();
+    root()
+      .querySelector<HTMLButtonElement>('[data-key="cupping"] button')
+      .click();
     await fixture.whenStable();
     expect(modal.create.calls.mostRecent().args[0].component).toBe(
       CuppingViewSheetComponent,
@@ -503,7 +524,9 @@ describe('BrewDetailComponent', () => {
       present: () => Promise.resolve(),
       onWillDismiss: () => Promise.resolve({ role: 'edit' }),
     } as never);
-    button('.link.edge').click();
+    root()
+      .querySelector<HTMLButtonElement>('[data-key="cupping"] button')
+      .click();
     await fixture.whenStable();
     expect(uiBrewHelper.cupBrew.calls.count()).toBe(1);
   });
@@ -554,7 +577,7 @@ describe('BrewDetailComponent', () => {
     brew.flow_profile = 'brews/brew_flow_profile.json';
     await show(brew);
 
-    expect(headings().slice(0, 3)).toEqual([
+    expect(headings().slice(1, 4)).toEqual([
       'BREW_DETAIL_GROUP_RECIPE',
       'PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE',
       'BREW_DETAIL_GROUP_GRAPH',

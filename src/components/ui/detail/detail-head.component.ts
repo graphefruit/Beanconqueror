@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -7,7 +6,6 @@ import {
   computed,
   ElementRef,
   input,
-  output,
   signal,
   untracked,
   viewChild,
@@ -25,13 +23,11 @@ import { valuesAsList } from '../card-values/card-values-rules';
  * heart, trophy); what follows the head (`[bqBelow]`, the rest of a bag)
  * spans the card. The name is never cut: it wraps between words, and where
  * one word does not fit beside the picture, or at 200 % text, the picture
- * goes and the marks move below. A `link` name is the button that opens
- * what it names, with "›" after its last word, measured with it.
+ * goes and the marks move below.
  */
 @Component({
   selector: 'app-detail-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet],
   host: { '[class.bare]': 'bare()' },
   styles: `
     /* A card: 16 round, 14 by 16 inside. */
@@ -107,44 +103,6 @@ import { valuesAsList } from '../card-values/card-values-rules';
       overflow-wrap: normal;
     }
 
-    .link {
-      display: inline;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-    }
-
-    .link:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: var(--bq-focus-ring-offset);
-    }
-
-    /* "›" after the last word of a link: an empty inline box, so no line
-       breaks before it, and it adds nothing to the text of the name. */
-    .arrow::after {
-      content: '';
-      margin-inline-start: var(--bq-space-1);
-      padding-inline-start: 0.7em;
-      background-color: var(--bq-text-secondary);
-      mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M184 112l144 144-144 144"/></svg>')
-        no-repeat center / 0.7em 0.7em;
-    }
-
-    :host-context([dir='rtl']) .arrow::after {
-      transform: scaleX(-1);
-    }
-
-    @media (forced-colors: active) {
-      .arrow::after {
-        forced-color-adjust: none;
-        background-color: CanvasText;
-      }
-    }
-
     .word {
       white-space: nowrap;
     }
@@ -206,13 +164,8 @@ import { valuesAsList } from '../card-values/card-values-rules';
         ><ng-content select="[bqLead]"
       /></span>
       <h2 class="name" [attr.id]="titleId()">
-        @if (link()) {
-          <button type="button" class="link" (click)="opened.emit()">
-            <ng-container *ngTemplateOutlet="wordsOfName" />
-          </button>
-        } @else {
-          <ng-container *ngTemplateOutlet="wordsOfName" />
-        }
+        <!-- prettier-ignore -->
+        @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
       </h2>
       @for (line of lines(); track $index) {
         <p class="lines">
@@ -226,21 +179,14 @@ import { valuesAsList } from '../card-values/card-values-rules';
       <span class="marks"><ng-content select="[bqMarks]" /></span>
     </div>
     <ng-content select="[bqBelow]" />
-    <ng-template #wordsOfName>
-      <!-- prettier-ignore -->
-      @for (word of words(); track $index; let last = $last) {<span class="word" [class.arrow]="last && link()">{{ word }}</span>{{ last ? '' : ' ' }}}
-    </ng-template>
   `,
 })
 export class DetailHeadComponent {
   public readonly name = input.required<string>();
   /** The lines below the name, each in parts. */
   public readonly lines = input<readonly (readonly string[])[]>([]);
-  /** The name opens what it names. */
-  public readonly link = input(false);
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
-  public readonly opened = output<void>();
 
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
   private readonly textScale = appTextScale();

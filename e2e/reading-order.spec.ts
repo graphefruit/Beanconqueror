@@ -158,6 +158,7 @@ test('the brew details read their groups and values in the order shown, whatever
 
   // Groups by topic in a fixed order; the order of the form stays there.
   expect(await detailGroupNames(page)).toEqual([
+    'Beans',
     'Recipe',
     'Grinding',
     'Result',

@@ -15,7 +15,6 @@ import {
 /** A brew with a value in every field, one bean, no machine and no graph. */
 function facts(values: Partial<BrewDetailFacts> = {}): BrewDetailFacts {
   return {
-    severalBeans: false,
     machine: false,
     graph: false,
     has: () => true,
@@ -59,6 +58,7 @@ function allOn(style = PREPARATION_STYLE_TYPE.POUR_OVER): BrewFieldLayout {
 describe('brewDetailGroups', () => {
   it('shows the values in topical groups, in a fixed order', () => {
     expect(ids(allOn(), facts({ machine: true, graph: true }))).toEqual([
+      'beans',
       'recipe',
       'machine',
       'graph',
@@ -187,22 +187,22 @@ describe('brewDetailGroups', () => {
     ]);
   });
 
-  it('lists the beans as a group only for several of them', () => {
-    expect(ids(allOn())).not.toContain('beans');
-    expect(ids(allOn(), facts({ severalBeans: true }))[0]).toBe('beans');
-    expect(keysOf(allOn(), 'beans', facts({ severalBeans: true }))).toEqual([
-      'bean_type',
-    ]);
+  it('lists the beans first, one bean as well as several', () => {
+    expect(ids(allOn())[0]).toBe('beans');
+    expect(keysOf(allOn(), 'beans')).toEqual(['bean_type']);
   });
 
-  it('lists no beans of a brew whose bean field is switched off', () => {
+  it('lists no beans of a brew without one or whose bean field is switched off', () => {
     const layout = allOn().filter((key) => key !== 'bean_type');
-    expect(ids(layout, facts({ severalBeans: true }))).not.toContain('beans');
+    expect(ids(layout)).not.toContain('beans');
+    expect(
+      ids(allOn(), facts({ has: (key) => key !== 'bean_type' })),
+    ).not.toContain('beans');
   });
 
   it('shows the machine after the recipe and before the graph', () => {
     const brew = facts({ machine: true, graph: true });
-    expect(ids(allOn(), brew).slice(0, 3)).toEqual([
+    expect(ids(allOn(), brew).slice(1, 4)).toEqual([
       'recipe',
       'machine',
       'graph',
