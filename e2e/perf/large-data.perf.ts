@@ -370,8 +370,28 @@ for (const tier of TIERS) {
         ...search,
         work: search.settled - FIXED_DELAYS.search,
       });
+
+      // Cleared, the list shows all current brews again from the top: the newest one without the
+      // term was not among the hits.
+      const plain = [...open]
+        .reverse()
+        .find((b) => !b.note.toLowerCase().includes(NOTE_SEARCH_TERM));
+      await searchField.fill('');
+      const clear = await waitUntilSettled(
+        page,
+        {
+          selector: `${VIRTUAL_LIST} app-brew-card[data-brew="${plain?.config.uuid}"]`,
+        },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'search clear', {
+        ...clear,
+        work: clear.settled - FIXED_DELAYS.searchClear,
+      });
       if (checkBudgets) {
         checkBudget('search', search.settled, budget, testInfo);
+        checkBudget('searchClear', clear.settled, budget, testInfo);
       }
     });
 

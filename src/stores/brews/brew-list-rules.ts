@@ -448,6 +448,9 @@ export function search(
   };
   const preparations = found(references.preparations);
   const beans = found(references.beans);
+  if (preparations.size === 0 && beans.size === 0) {
+    return byText(rows, searchText);
+  }
   return rows.filter(
     (row) =>
       row.note.includes(searchText) ||
@@ -457,6 +460,57 @@ export function search(
         : beans.has(row.bean)) ||
       row.coffeeType.includes(searchText),
   );
+}
+
+interface RowTexts {
+  /** Note and coffee type of each row, one after another. */
+  readonly text: string;
+  /** Where the texts of each row start; one more for the end. */
+  readonly starts: Int32Array;
+}
+
+/** Kept per list of rows: they do not change while the brews stay the same. */
+const rowTexts = new WeakMap<readonly BrewListRow[], RowTexts>();
+
+/**
+ * The rows whose note or coffee type contains `searchText`. One search
+ * through the texts of all rows is much faster than one per row, as most
+ * rows hold no hit.
+ */
+function byText(
+  rows: readonly BrewListRow[],
+  searchText: string,
+): BrewListRow[] {
+  let texts = rowTexts.get(rows);
+  if (!texts) {
+    const starts = new Int32Array(rows.length + 1);
+    let text = '';
+    rows.forEach((row, index) => {
+      starts[index] = text.length;
+      text += `${row.note}\u0000${row.coffeeType}\u0000`;
+    });
+    starts[rows.length] = text.length;
+    texts = { text, starts };
+    rowTexts.set(rows, texts);
+  }
+  const found: BrewListRow[] = [];
+  let index = 0;
+  for (
+    let at = texts.text.indexOf(searchText);
+    at >= 0;
+    at = texts.text.indexOf(searchText, texts.starts[index])
+  ) {
+    while (texts.starts[index + 1] <= at) {
+      index++;
+    }
+    // A hit can reach over the end of the texts of a row: the row decides.
+    const row = rows[index];
+    if (row.note.includes(searchText) || row.coffeeType.includes(searchText)) {
+      found.push(row);
+    }
+    index++;
+  }
+  return found;
 }
 
 /** Whether filter or search leave out brews. */

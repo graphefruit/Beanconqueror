@@ -86,6 +86,7 @@ import {
   brewFilterValues,
   brewListRows,
   brewListView,
+  BrewListView,
   BrewRow,
   brewStatesShown,
   defaultBrewFilter,
@@ -117,6 +118,7 @@ import { BrewCardRowComponent } from './brew-card-row/brew-card-row.component';
 import { BrewCards } from './brew-card-row/brew-cards';
 
 type Row = BrewRow;
+type Segments = Readonly<Record<BrewSegment, Signal<readonly BrewListRow[]>>>;
 type BrewState = (typeof BREW_STATES)[number];
 
 /** The count of a narrowed list is said once typing pauses. */
@@ -312,24 +314,31 @@ export class BrewPage {
     ),
   );
 
-  /** The brews of each segment after filter, sort and search. */
-  private readonly found: Record<BrewSegment, Signal<readonly BrewListRow[]>> =
-    { open: this.foundIn('open'), archive: this.foundIn('archive') };
-  private readonly view = computed(() =>
-    brewListView(
-      { open: this.found.open(), archive: this.found.archive() },
-      this.brewList.segments().count,
-      this.query(),
-      this.states(),
-      this.archive(),
-    ),
+  /** The brews of each segment after filter and sort, and after the search. */
+  private readonly sorted: Segments = {
+    open: this.sortedIn('open'),
+    archive: this.sortedIn('archive'),
+  };
+  private readonly found: Segments = {
+    open: this.foundIn('open'),
+    archive: this.foundIn('archive'),
+  };
+  private readonly view = computed(() => this.viewOf(this.found, this.query()));
+  /**
+   * The rows without a search, kept while the search is used: clearing it
+   * shows them again instead of building them anew for all brews.
+   */
+  private readonly unsearchedRows = computed(() =>
+    this.rowsOf(this.viewOf(this.sorted, '')),
   );
   /** Sorted by date, the list has a head for each day and month. */
   private readonly byDate = computed(
     () => sortEntry(this.sort().sort_after)[0] === BREW_SORT_AFTER.BREW_DATE,
   );
   public readonly rows = computed(() =>
-    brewListRows(this.view(), this.filters() > 0, this.byDate()),
+    this.query().trim() === ''
+      ? this.unsearchedRows()
+      : this.rowsOf(this.view()),
   );
   /** No search and no sort without a brew. */
   public readonly searchable = computed(() => this.brewList.rows().length > 0);
@@ -539,9 +548,9 @@ export class BrewPage {
       });
   }
 
-  private foundIn(segment: BrewSegment): Signal<readonly BrewListRow[]> {
+  private sortedIn(segment: BrewSegment): Signal<readonly BrewListRow[]> {
     // Apart from the search, so that typing does not sort again.
-    const sorted = computed(() =>
+    return computed(() =>
       filterAndSort(
         this.brewList.segments()[segment],
         this.filter(),
@@ -549,13 +558,30 @@ export class BrewPage {
         this.brewList.references(),
       ),
     );
+  }
+
+  private foundIn(segment: BrewSegment): Signal<readonly BrewListRow[]> {
     return computed(() =>
       search(
-        sorted(),
+        this.sorted[segment](),
         this.query().trim().toLowerCase(),
         this.brewList.references(),
       ),
     );
+  }
+
+  private viewOf(segments: Segments, query: string): BrewListView {
+    return brewListView(
+      { open: segments.open(), archive: segments.archive() },
+      this.brewList.segments().count,
+      query,
+      this.states(),
+      this.archive(),
+    );
+  }
+
+  private rowsOf(view: BrewListView): BrewRow[] {
+    return brewListRows(view, this.filters() > 0, this.byDate());
   }
 
   /** The list does so once it shows its new rows, after the next render. */

@@ -439,6 +439,26 @@ describe('search', () => {
     expect(search(rows, '', references)).toBe(rows);
   });
 
+  /** The search as written: each brew with its note, type and references. */
+  const oneByOne = (brews: readonly BrewListRow[], text: string) =>
+    brews.filter((entry) => {
+      const texts = (
+        byUuid: ReadonlyMap<string, { search: readonly string[] }>,
+        uuid: unknown,
+      ) =>
+        byUuid
+          .get(uuid as string)
+          ?.search.some((value) => value.includes(text)) ?? false;
+      return (
+        entry.note.includes(text) ||
+        entry.coffeeType.includes(text) ||
+        texts(references.preparations, entry.method_of_preparation) ||
+        (entry.beans ?? [entry.bean]).some((bean) =>
+          texts(references.beans, bean),
+        )
+      );
+    });
+
   it('finds the same brews as a look at each brew and its references', () => {
     const many = toListRows(
       Array.from({ length: 300 }, (_, index) =>
@@ -454,24 +474,6 @@ describe('search', () => {
         }),
       ),
     );
-    const oneByOne = (text: string) =>
-      many.filter((entry) => {
-        const texts = (
-          byUuid: ReadonlyMap<string, { search: readonly string[] }>,
-          uuid: unknown,
-        ) =>
-          byUuid
-            .get(uuid as string)
-            ?.search.some((value) => value.includes(text)) ?? false;
-        return (
-          entry.note.includes(text) ||
-          entry.coffeeType.includes(text) ||
-          texts(references.preparations, entry.method_of_preparation) ||
-          (entry.beans ?? [entry.bean]).some((bean) =>
-            texts(references.beans, bean),
-          )
-        );
-      });
     for (const text of [
       'e',
       'ke',
@@ -481,11 +483,85 @@ describe('search', () => {
       'v60',
       'done',
       'x',
+      'juicy',
+      'crème',
+      'like',
+      'espresso',
+      // Over the end of a note into the coffee type or the next brew.
+      'y\u0000e',
+      'e\u0000',
+      '\u0000',
     ]) {
       expect(uuids(search(many, text, references)))
         .withContext(text)
-        .toEqual(uuids(oneByOne(text)));
+        .toEqual(uuids(oneByOne(many, text)));
     }
+  });
+
+  it('finds the same brews on random texts, also after a brew was edited between two searches', () => {
+    let seed = 11;
+    const next = (length: number) => {
+      seed = (seed * 16_807) % 2_147_483_647;
+      return seed % length;
+    };
+    const pieces = [
+      'syrupy',
+      'Café',
+      'ß',
+      'İ',
+      'Σ',
+      'a',
+      'ab',
+      ' ',
+      '',
+      '\u0000',
+    ];
+    const word = () =>
+      Array.from({ length: next(4) }, () => pieces[next(pieces.length)]).join(
+        '',
+      );
+    const brew = (uuid: string) =>
+      stored(uuid, {
+        note: next(3) === 0 ? undefined : word(),
+        coffee_type: next(2) === 0 ? word() : 7,
+        bean: ['bean', 'other', 'gone', undefined][next(4)],
+      });
+    const entries = Array.from({ length: 400 }, (_, index) =>
+      brew(`b${index}`),
+    );
+    let brews = toListRows(entries);
+    for (let round = 0; round < 200; round++) {
+      const text = word().toLowerCase();
+      if (text) {
+        expect(uuids(search(brews, text, references)))
+          .withContext(JSON.stringify(text))
+          .toEqual(uuids(oneByOne(brews, text)));
+      }
+      if (round % 10 === 0) {
+        // A brew edited: the store builds the rows anew.
+        entries[next(entries.length)] = brew(`b${round}`);
+        brews = toListRows(entries);
+      }
+    }
+  });
+
+  it('looks at the texts of the brews with a hit only', () => {
+    const many = toListRows(
+      Array.from({ length: 200 }, (_, index) =>
+        stored(`b${index}`, { note: index % 50 ? 'flat' : 'syrupy' }),
+      ),
+    );
+    search(many, 'chocolate', references);
+    const looks = spyOn(String.prototype, 'includes').and.callThrough();
+
+    expect(uuids(search(many, 'syrupy', references))).toEqual([
+      'b0',
+      'b50',
+      'b100',
+      'b150',
+    ]);
+    // The texts of the beans and methods are looked at, then four brews.
+    expect(looks.calls.count()).toBeLessThan(50);
   });
 
   it('reads the texts of each bean once per search, not once per brew', () => {

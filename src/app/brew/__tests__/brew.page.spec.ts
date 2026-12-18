@@ -318,6 +318,32 @@ describe('BrewPage', () => {
     expect(shown.status()).toBe('2 of 3 brews');
   });
 
+  it('shows the rows built before the search once it is cleared, and a brew edited meanwhile', () => {
+    useLanguage('en');
+    const shown = page();
+    const juicy = { ...storedBrew('a', 1), note: 'Juicy' };
+    brews.change([juicy, storedBrew('b', 2), storedBrew('c', 3, 'done')]);
+    const before = shown.rows();
+
+    shown.search('juicy');
+    expect(keys(shown)).toEqual(['a']);
+    shown.search('  ');
+    // Not built again for all brews: the same rows as before.
+    expect(shown.rows()).toBe(before);
+    expect(shown.status()).toBe('2 of 3 brews');
+
+    shown.search('juicy');
+    brews.change([
+      { ...juicy, note: 'flat' },
+      { ...storedBrew('b', 2), note: 'juicy now' },
+      storedBrew('c', 3, 'done'),
+    ]);
+    expect(keys(shown)).toEqual(['b']);
+    shown.search('');
+    expect(keys(shown)).toEqual(['b', 'a', 'archive-row']);
+    expect(shown.rows()).not.toBe(before);
+  });
+
   it('suggests the bean the search names and sets it as a filter', async () => {
     useLanguage('de');
     const shown = page();
@@ -790,7 +816,7 @@ describe('BrewPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     // The labels are folded only while the suggestions are counted.
-    const fold = spyOn(String.prototype, 'normalize').and.callThrough();
+    const fold = spyOn(String.prototype, 'toLocaleLowerCase').and.callThrough();
 
     element
       .querySelector('app-list-head ion-searchbar')
