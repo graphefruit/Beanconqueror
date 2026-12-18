@@ -546,7 +546,7 @@ describe('SettingsGeneralComponent', () => {
         .createSpy('checkPermissions')
         .and.resolveTo(permission);
       Object.assign(harness.component, {
-        geolocation: { checkPermissions, requestPermissions },
+        geolocation: async () => ({ checkPermissions, requestPermissions }),
       });
       return checkPermissions;
     }
