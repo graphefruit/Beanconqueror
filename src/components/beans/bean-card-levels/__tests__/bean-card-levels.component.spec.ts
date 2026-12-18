@@ -128,7 +128,14 @@ describe('BeanCardLevelsComponent', () => {
           useValue: { showMessage: () => Promise.resolve() },
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        { provide: UIToast, useValue: { showUndoToast, announceUndone } },
+        {
+          provide: UIToast,
+          useValue: {
+            showUndoToast,
+            showInfoToast: () => Promise.resolve(),
+            announceUndone,
+          },
+        },
         { provide: Announcer, useValue: { announce } },
         {
           provide: TabletLayoutService,
@@ -174,7 +181,8 @@ describe('BeanCardLevelsComponent', () => {
 
     expect(heads(element)).toEqual([
       'Kompakt 2 von 2 · voll',
-      'Standard 6 von 6 · voll',
+      // Its own four rows; compact has its own two beside the six.
+      'Standard 4 von 6',
       jasmine.stringMatching(/^Ausführlich \d+ Werte$/),
       jasmine.stringMatching(/^Nicht auf der Karte \d+ Werte?$/),
     ]);
@@ -223,12 +231,14 @@ describe('BeanCardLevelsComponent', () => {
   });
 
   it('writes nothing while it only shows the views', async () => {
-    settings.set(onCard([...SIX, 'cost', 'aromatics']));
+    settings.set(
+      onCard([...SIX, 'cost', 'aromatics', 'beanMix', 'buyDate', 'bestDate']),
+    );
     const { element } = await render();
 
-    expect(heads(element)[1]).toBe('Standard 8 von 6 · voll');
+    expect(heads(element)[1]).toBe('Standard 9 von 6 · voll');
     expect(words(element.querySelector('.over'))).toContain(
-      'Aus der Zeit vor der Grenze: 8 Werte.',
+      'Hier stehen 9 Werte, Platz ist für 6.',
     );
     expect(change).not.toHaveBeenCalled();
   });
@@ -274,15 +284,22 @@ describe('BeanCardLevelsComponent', () => {
     expect(announce).toHaveBeenCalledOnceWith(
       `${de.BEAN_DATA_COUNTRY}: ${de.CARD_LEVEL_ONLY_DETAILED}`,
     );
-    expect(heads(element)[1]).toBe('Standard 5 von 6');
+    expect(heads(element)[1]).toBe('Standard 3 von 6');
   });
 
   it('locks a full view in the sheet, also for a value with a fixed place', async () => {
-    settings.set(onCard(SIX.filter((key) => key !== 'country')));
+    settings.set(
+      onCard(
+        [...SIX, 'cost' as const, 'aromatics' as const].filter(
+          (key) => key !== 'country',
+        ),
+      ),
+    );
     const { levels } = await render();
 
     expect(levels.actions.allowed('country', 'standard')).toBeTrue();
     await levels.actions.choose('country', 'standard');
+    // Standard holds six of its own now.
     // Compact as delivered is full: the rest and the age.
     expect(levels.actions.allowed('roast', 'compact')).toBeFalse();
     expect(levels.actions.allowed('rating', 'compact')).toBeFalse();
@@ -355,7 +372,7 @@ describe('BeanCardLevelsComponent', () => {
     await fixture.whenStable();
     expect(change).toHaveBeenCalledTimes(2);
     expect(settings().bean_visible_list_view_parameters.roaster).toBeTrue();
-    expect(heads(element)[1]).toBe('Standard 6 von 6 · voll');
+    expect(heads(element)[1]).toBe('Standard 4 von 6');
     expect(announceUndone).toHaveBeenCalledTimes(1);
     expect(document.activeElement?.id).toBe('bean-card-level-standard');
   });
@@ -419,7 +436,7 @@ describe('BeanCardLevelsComponent', () => {
     expect(announce).toHaveBeenCalledOnceWith(
       `${de.BEAN_DATA_ROAST_NAME_TYPE}: ${de.CARD_LEVEL_ONLY_DETAILED}`,
     );
-    expect(heads(element)[1]).toBe('Standard 5 von 6');
+    expect(heads(element)[1]).toBe('Standard 3 von 6');
   });
 
   it('writes nothing after a later change elsewhere in the settings', async () => {
@@ -440,10 +457,10 @@ describe('BeanCardLevelsComponent', () => {
     const { element } = await render();
 
     const sections = element.querySelectorAll('section');
-    expect(words(sections[0].querySelector('.note:last-of-type'))).toBe(
+    expect(words(sections[0].querySelector('.empty'))).toBe(
       de.CARD_LEVEL_EMPTY,
     );
-    expect(words(sections[2].querySelector('.note:last-of-type'))).toBe(
+    expect(words(sections[2].querySelector('.empty'))).toBe(
       de.CARD_LEVEL_EMPTY,
     );
     const none = [...sections[3].querySelectorAll('ion-item')];

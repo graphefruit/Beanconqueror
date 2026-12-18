@@ -125,7 +125,7 @@ describe('BeanCardComponent', () => {
     fixture = TestBed.createComponent(BeanCardComponent);
   });
 
-  it('shows the six values as delivered: roaster and roast type below the name, rating and heart in the head, the rest below it, age and category as cells', async () => {
+  it('shows the values as delivered: roaster and roast type below the name, rating and heart in the head, the rest below it, age, category, blend and cost as cells', async () => {
     await show(stored());
 
     expect(text('.title .first')).toBe('Kiambu');
@@ -139,6 +139,8 @@ describe('BeanCardComponent', () => {
     expect(cells()).toEqual([
       'Bohnenalter: 19 Tage',
       `${de.BEAN_DATA_ROASTING_TYPE}: Filter`,
+      'Bohnenmischung: Single Origin',
+      'Kosten: –',
     ]);
   });
 
@@ -268,6 +270,8 @@ describe('BeanCardComponent', () => {
     expect(cells()).toEqual([
       'Bohnenalter: –',
       `${de.BEAN_DATA_ROASTING_TYPE}: Filter`,
+      'Bohnenmischung: Single Origin',
+      'Kosten: –',
     ]);
     expect(text('.values .bq-card-value .visually-hidden')).toBe(
       'nicht erfasst',

@@ -1,4 +1,4 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * The list of a page: the building block `app-virtual-list`, marked with `data-virtual-list`,
@@ -35,6 +35,16 @@ export async function scrollToEnd(list: Locator): Promise<void> {
     previousHeight = height;
     expect(atEnd && settled).toBe(true);
   }).toPass();
+}
+
+/**
+ * Makes the screen as tall as `height`, its width as the project has it, so a
+ * list renders all of a few rows at once: it renders only those near the
+ * screen, and how many that are depends on the height of the cards.
+ */
+export async function tallScreen(page: Page, height = 4000): Promise<void> {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size?.width ?? 412, height });
 }
 
 /** Scrolls a list (`VIRTUAL_LIST`) back to its top, by its `ion-content`. */

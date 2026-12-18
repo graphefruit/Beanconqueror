@@ -25,6 +25,7 @@ import {
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
+import { tallScreen } from './support/virtual-list';
 
 /**
  * The sheet "More actions" of a preparation card (V5 T2): the same for "…" and a long press, in
@@ -313,6 +314,8 @@ test('"Show brews" lists the brews of the method, newest first', async ({
   page,
 }) => {
   await startWithPreparations(page);
+  // All its brews at once: a list renders only those near the screen.
+  await tallScreen(page);
 
   // The hidden comma before the count starts a word of its own.
   await preparationAction(page, PREPARATIONS.v60, /^Show brews ?, 5$/);

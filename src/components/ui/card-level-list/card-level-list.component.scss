@@ -82,6 +82,21 @@
   color: var(--bq-text-primary);
 }
 
+// The place of a row in an empty view, edged as a card of example values
+// (.bq-sample-card): as high as a row, its text where a name stands.
+.empty {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin: 0 var(--bq-gutter);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  border: 1px dashed var(--bq-border-strong);
+  border-radius: var(--bq-radius-card);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-secondary);
+}
+
 // The rows as the one list of the fields (toggle-list): at least 52 high,
 // the name in the body size with its hint below, the handle at the end.
 ion-list.level-rows ion-item {

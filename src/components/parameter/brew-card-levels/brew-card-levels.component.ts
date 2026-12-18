@@ -21,7 +21,6 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import {
   brewCardParamLabel,
   brewCardPatch,
-  brewCardSections,
   brewCardSource,
   CardParam,
 } from '../../../stores/brews/brew-card-rules';
@@ -29,6 +28,7 @@ import {
   cardLevelActions,
   CardLevelMake,
 } from '../../../stores/core/card-level-actions';
+import { cardLevelSections } from '../../../stores/core/card-level-rules';
 import { jsonCopy } from '../../../stores/core/read-only';
 import {
   CardLevelListComponent,
@@ -109,9 +109,7 @@ export class BrewCardLevelsComponent {
   private readonly source = computed(() =>
     brewCardSource(this.sets(), this.espresso()),
   );
-  public readonly sections = computed(() =>
-    brewCardSections(this.sets(), this.espresso()),
-  );
+  public readonly sections = computed(() => cardLevelSections(this.source()));
   public readonly names = computed(() => {
     this.language();
     const espresso = this.espresso();

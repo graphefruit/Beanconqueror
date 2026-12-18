@@ -7,8 +7,6 @@ import {
   CardLevel,
   CardLevelChange,
   cardLevelKeys,
-  CardLevelSection,
-  cardLevelSections,
   CardLevelSource,
   cardOrder,
   changedPart,
@@ -26,8 +24,9 @@ import {
 import { EquipmentUsage, lastUseOf } from './brew-usage-rules';
 
 /**
- * The values of a brew card (V5 T1), as pure functions: the values the user
- * chose, at most six, on the closed card; the rest is in the detail.
+ * The values of a brew card, as pure functions: the values the user
+ * chose, those of compact and at most six besides, on the closed card; the
+ * rest is in the detail.
  */
 
 /**
@@ -62,7 +61,7 @@ export type BrewCardField =
 export type CardParam = keyof IListViewBrewParameter;
 
 /**
- * The values in the order of the card (V5 T1: "Kiambu AA", rating, dose,
+ * The values in the order of the card ("Kiambu AA", rating, dose,
  * quantity, ratio, time, grind size; open temperature, TDS, yield, grinder).
  * Quantities follow the method: of an espresso `quantity` is the beverage.
  */
@@ -94,7 +93,7 @@ const CARD_ORDER: readonly BrewCardField[] = [
 
 /**
  * Values worked out from others, with no switch of their own: they stand
- * beside the values they come from and take no place of the six.
+ * beside the values they come from and take no place of their own.
  */
 const DERIVED: Readonly<Record<'ratio' | 'ey', readonly BrewCardField[]>> = {
   ratio: ['grind_weight', 'quantity'],
@@ -248,12 +247,14 @@ function compactOfEspresso(
 /**
  * What the views of a brew card are worked out from: the card switches are
  * standard, `card_view` the rest. A value whose field is out of the form
- * keeps its view and counts again once the field is back.
+ * keeps its view and its place in the limits; the card shows it again once
+ * the field is back.
  */
 export function brewCardSource(
   sets: BrewCardSets,
   espresso: boolean,
 ): CardLevelSource<CardParam> {
+  const offered = brewCardParams(espresso);
   return {
     keys: allParams(espresso),
     placed: [],
@@ -271,28 +272,12 @@ export function brewCardSource(
       const field = fieldOf(param, espresso);
       return field !== undefined && inForm(field, sets, espresso);
     },
+    // An espresso has no water amount of its own; the temperature time only
+    // stays while the form records it.
+    listed: (param) =>
+      offered.includes(param) &&
+      (param !== 'brew_temperature_time' || brewFieldListed(sets, param)),
   };
-}
-
-/**
- * The groups of the editor of the views with the values a user chooses
- * for the card: an espresso has no water amount of its own, and the
- * temperature time only stays while the form records it.
- */
-export function brewCardSections(
-  sets: BrewCardSets,
-  espresso: boolean,
-): CardLevelSection<CardParam>[] {
-  const listed = new Set(
-    brewCardParams(espresso).filter(
-      (param) =>
-        param !== 'brew_temperature_time' || brewFieldListed(sets, param),
-    ),
-  );
-  return cardLevelSections(brewCardSource(sets, espresso)).map((section) => ({
-    ...section,
-    rows: section.rows.filter((row) => listed.has(row.key)),
-  }));
 }
 
 /**

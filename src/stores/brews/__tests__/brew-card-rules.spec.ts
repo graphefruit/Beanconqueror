@@ -1,8 +1,14 @@
 import moment from 'moment';
 
+import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import {
+  cardGroups,
+  cardLevelKeys,
   cardLevelMoveAll,
+  cardLevelMovedAll,
+  cardLevelsBack,
   cardLevelSections,
   moveCardValue,
   setCardLevel,
@@ -16,7 +22,6 @@ import {
   brewCardParams,
   brewCardPatch,
   brewCardPreviewBrew,
-  brewCardSections,
   BrewCardSets,
   brewCardSource,
   brewLevelFields,
@@ -26,6 +31,7 @@ import {
   templateIsEspresso,
 } from '../brew-card-rules';
 import { BREW_ORDER_FIELDS } from '../brew-field-order-rules';
+import { brewFieldRows } from '../brew-field-rows-rules';
 
 const all = () => true;
 /** Every field in the form. */
@@ -68,7 +74,7 @@ function brewCardFields(
 }
 
 describe('brew-card-rules', () => {
-  it('shows the first six chosen values closed and four more open, in the order of the card', () => {
+  it('shows compact and six chosen values besides closed and four more open, in the order of the card', () => {
     expect(brewCardFields(all, all, form, false)).toEqual({
       // The ratio stands with dose and quantity, the yield with the TDS; neither is chosen itself.
       short: [
@@ -79,13 +85,15 @@ describe('brew-card-rules', () => {
         'brew_time',
         'grind_size',
         'brew_temperature',
-      ],
-      more: [
         'tds',
         'ey',
         'mill',
+      ],
+      more: [
         'coffee_first_drip_time',
         'coffee_blooming_time',
+        'other_quantity',
+        'bean_weight_in',
       ],
     });
   });
@@ -106,13 +114,15 @@ describe('brew-card-rules', () => {
       'brew_temperature',
       'mill',
       'coffee_first_drip_time',
+      'coffee_blooming_time',
+      'other_quantity',
     ]);
     // The extraction yield is switched with the TDS.
     expect(more).toEqual([
-      'coffee_blooming_time',
-      'other_quantity',
       'bean_weight_in',
       'mill_timer',
+      'water',
+      'pressure_profile',
     ]);
   });
 
@@ -128,6 +138,9 @@ describe('brew-card-rules', () => {
       'brew_time',
       'grind_size',
       'brew_temperature',
+      'tds',
+      'ey',
+      'mill',
     ]);
     const detailed = brewLevelFields(
       { ...form, visible_list_view_parameters: {} },
@@ -218,12 +231,14 @@ describe('brew-card-rules', () => {
       'brew_temperature',
       'tds',
       'mill',
-    ]);
-    expect(more).toEqual([
       'coffee_first_drip_time',
       'coffee_blooming_time',
+    ]);
+    expect(more).toEqual([
       'other_quantity',
       'bean_weight_in',
+      'mill_timer',
+      'water',
     ]);
   });
 
@@ -325,7 +340,10 @@ describe('brew-card-rules', () => {
       ...changes,
     });
 
-    /** Cases with what the card showed before the views, as it returned them. */
+    /**
+     * Cases of the card switches of before the views: standard shows compact
+     * and six values besides, the values out of the form taking no place.
+     */
     const TODAY: readonly {
       name: string;
       on: string[];
@@ -357,8 +375,10 @@ describe('brew-card-rules', () => {
             'brew_time',
             'grind_size',
             'brew_temperature',
+            'tds',
+            'ey',
           ],
-          more: ['tds', 'ey'],
+          more: [],
         },
       },
       {
@@ -416,8 +436,11 @@ describe('brew-card-rules', () => {
             'brew_time',
             'grind_size',
             'brew_temperature',
+            'tds',
+            'ey',
+            'mill',
           ],
-          more: ['mill', 'water', 'vessel', 'coffee_type'],
+          more: ['water', 'vessel', 'coffee_type'],
         },
       },
       {
@@ -444,8 +467,9 @@ describe('brew-card-rules', () => {
             'grind_size',
             'brew_temperature',
             'tds',
+            'water',
           ],
-          more: ['water'],
+          more: [],
         },
       },
       {
@@ -473,7 +497,7 @@ describe('brew-card-rules', () => {
     ];
 
     for (const { name, on, empty, off, espresso, shown } of TODAY) {
-      it(`shows in standard what the card showed before the views: ${name}`, () => {
+      it(`shows in standard the chosen values, compact and six besides: ${name}`, () => {
         const has = (field: BrewCardField) => !empty.includes(field);
         const inForm = formWithout(...off);
         expect(
@@ -593,21 +617,19 @@ describe('brew-card-rules', () => {
 
     it('opens standard with the values of detailed, as delivered all in the form', () => {
       expect(brewLevelFields(sets(), 'standard', all, false).more).toEqual([
-        'tds',
-        'ey',
         'mill',
         'coffee_first_drip_time',
         'coffee_blooming_time',
+        'other_quantity',
       ]);
       const noMill = sets({
         manage_parameters: formWithout('mill').manage_parameters,
       });
       expect(brewLevelFields(noMill, 'standard', all, false).more).toEqual([
-        'tds',
-        'ey',
         'coffee_first_drip_time',
         'coffee_blooming_time',
         'other_quantity',
+        'bean_weight_in',
       ]);
     });
 
@@ -635,10 +657,12 @@ describe('brew-card-rules', () => {
         'ratio',
         'grind_size',
         'brew_temperature',
+        'tds',
+        'ey',
       ]);
     });
 
-    it('lists a value out of the form in its group, without counting it', () => {
+    it('lists a value out of the form in its group and counts it', () => {
       const source = brewCardSource(
         sets({
           manage_parameters: formWithout('grind_size').manage_parameters,
@@ -655,8 +679,11 @@ describe('brew-card-rules', () => {
         inForm: false,
         placed: false,
       });
-      expect(standard.count).toBe(6);
-      expect(standard.full).toBeTrue();
+      // Its five rows; compact has its own room beside the six.
+      expect(standard.count).toBe(standard.rows.length);
+      expect(standard.count).toBe(5);
+      expect(standard.max).toBe(6);
+      expect(standard.full).toBeFalse();
     });
 
     it('needs the bean in the form for the bean age', () => {
@@ -740,8 +767,9 @@ describe('brew-card-rules', () => {
           ),
         },
       });
+      // Standard holds five of its own: room for one of compact.
       expect(brewCardPatch(cardLevelMoveAll(source, 'compact'))).toEqual({
-        card_view: { compact: [] },
+        card_view: { compact: ['brew_quantity'] },
       });
       expect(brewCardPatch(setCardLevel(source, 'tds', 'detailed'))).toEqual({
         visible_list_view_parameters: { tds: false },
@@ -755,6 +783,8 @@ describe('brew-card-rules', () => {
   });
 
   describe('editor of the views', () => {
+    const brewCardSections = (sets: BrewCardSets, espresso: boolean) =>
+      cardLevelSections(brewCardSource(sets, espresso));
     const keysOf = (sections: ReturnType<typeof brewCardSections>) =>
       sections.flatMap((section) => section.rows.map((row) => row.key));
 
@@ -772,6 +802,23 @@ describe('brew-card-rules', () => {
       expect(
         brewCardSections(sets, false)[0].rows.map((row) => row.key),
       ).toEqual(['grind_weight']);
+    });
+
+    it('neither counts nor moves the water of an espresso or a temperature time not listed', () => {
+      const sets: BrewCardSets = {
+        ...formWithout('brew_temperature_time', 'grind_size'),
+        visible_list_view_parameters: {
+          rating: true,
+          brew_quantity: true,
+          brew_temperature_time: true,
+          grind_size: true,
+        },
+      };
+      // Rating and the grind size, out of the form but listed.
+      expect(brewCardSections(sets, true)[1].count).toBe(2);
+      expect(
+        cardLevelMoveAll(brewCardSource(sets, true), 'standard')?.standard,
+      ).toEqual({ rating: false, grind_size: false });
     });
 
     it('lists the temperature time only while the form records it', () => {
@@ -943,4 +990,152 @@ describe('templateIsEspresso', () => {
     ).toBeFalse();
     expect(templateIsEspresso([])).toBeFalse();
   });
+});
+
+describe('a card as shipped, as an existing user has it', () => {
+  /**
+   * The shipped switches: eleven values on the card, TDS and the pressure
+   * profile among them though the form does not record them; here the
+   * grind setting is off in the form too.
+   */
+  function shipped(): Preparation {
+    const method = new Preparation();
+    method.manage_parameters.grind_size = false;
+    return method;
+  }
+  const on = (method: Preparation, espresso: boolean) => {
+    const source = brewCardSource(method, espresso);
+    return source.keys.filter(
+      (key) => source.listed(key) && source.standard(key),
+    );
+  };
+
+  it('counts in each view exactly the rows it lists, of a lever machine with fields out of the form', () => {
+    // A Flair with own fields: brew time, grinder, first drip and the
+    // pressure profile out of the form, on the card as shipped.
+    const flair = new Preparation();
+    flair.type = PREPARATION_TYPES.FLAIR;
+    flair.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    flair.use_custom_parameters = true;
+    Object.assign(flair.manage_parameters, {
+      brew_time: false,
+      mill: false,
+      coffee_first_drip_time: false,
+      pressure_profile: false,
+    });
+    const source = brewCardSource(flair, true);
+    for (const section of cardLevelSections(source)) {
+      expect(section.count)
+        .withContext(section.group)
+        .toBe(section.rows.length);
+    }
+    const standard = cardLevelSections(source)[1];
+    expect(standard.rows.filter((row) => !row.inForm).length).toBe(5);
+
+    const down = cardLevelMoveAll(source, 'standard');
+    const after = cardLevelSections(
+      brewCardSource(
+        {
+          ...flair,
+          visible_list_view_parameters: {
+            ...flair.visible_list_view_parameters,
+            ...down?.standard,
+          },
+        },
+        true,
+      ),
+    );
+    expect(after[1].rows).toEqual([]);
+    expect(after[1].count).toBe(0);
+    for (const section of after) {
+      expect(section.count)
+        .withContext(section.group)
+        .toBe(section.rows.length);
+    }
+  });
+
+  for (const espresso of [false, true]) {
+    describe(espresso ? 'of an espresso' : 'of a filter brew', () => {
+      it('lets every value on the card go off it, also one out of the form', () => {
+        const method = shipped();
+        const source = brewCardSource(method, espresso);
+        expect(on(method, espresso)).toContain('tds');
+        expect(on(method, espresso)).toContain('grind_size');
+        for (const key of on(method, espresso)) {
+          expect(setCardLevel(source, key, 'detailed')).toBeDefined();
+          expect(setCardLevel(source, key, 'none')).toBeDefined();
+        }
+        // The field list never locks a switch that is on.
+        for (const row of brewFieldRows(method, espresso)) {
+          if (row.card?.on) {
+            expect(row.card.locked).withContext(row.key).toBeFalse();
+          }
+        }
+      });
+
+      it('changes nothing stored when read', () => {
+        const method = shipped();
+        const before = JSON.stringify(method);
+        const source = brewCardSource(method, espresso);
+        cardLevelSections(source);
+        cardLevelKeys(source, 'standard', source.inForm);
+        brewFieldRows(method, espresso);
+        expect(JSON.stringify(method)).toBe(before);
+      });
+
+      it('shows every value in the form it has on the card, over the limit too', () => {
+        const method = shipped();
+        const source = brewCardSource(method, espresso);
+        const shown = on(method, espresso).filter(source.inForm);
+        expect(cardLevelSections(source)[1].count).toBeGreaterThan(6);
+        const { short, more } = cardLevelKeys(
+          source,
+          'standard',
+          source.inForm,
+        );
+        // Closed the two of compact and six besides, open the rest of them first.
+        const closed = 8;
+        expect(short).toEqual(shown.slice(0, closed));
+        expect(more.slice(0, Math.max(shown.length - closed, 0))).toEqual(
+          shown.slice(closed),
+        );
+      });
+
+      it('stops only adding to a view over its limit', () => {
+        const method = shipped();
+        const source = brewCardSource(method, espresso);
+        const [compact, standard] = cardLevelSections(source);
+        const detailed = cardLevelSections(source)[2].rows[0].key;
+        expect(setCardLevel(source, detailed, 'standard')).toBeUndefined();
+        expect(
+          setCardLevel(source, compact.rows[0].key, 'standard'),
+        ).toBeUndefined();
+        // Out of the full view and within it, a value still moves.
+        expect(
+          setCardLevel(source, standard.rows[0].key, 'detailed'),
+        ).toBeDefined();
+        expect(moveCardValue(source, standard.rows[1].key, -1)).toBeDefined();
+        // "All one level down" and its "Undo" bring every value back.
+        const moved = cardLevelMovedAll(source, 'standard');
+        expect(moved).toEqual(standard.rows.map((row) => row.key));
+        const down = cardLevelMoveAll(source, 'standard');
+        const after = brewCardSource(
+          {
+            ...method,
+            visible_list_view_parameters: {
+              ...method.visible_list_view_parameters,
+              ...down?.standard,
+            },
+          },
+          espresso,
+        );
+        const back = cardLevelsBack(after, source, moved);
+        expect(back?.standard).toEqual(
+          Object.fromEntries(moved.map((key) => [key, true])),
+        );
+        const groups = cardGroups(source);
+        expect(moved.every((key) => groups.get(key) === 'standard')).toBeTrue();
+      });
+    });
+  }
 });

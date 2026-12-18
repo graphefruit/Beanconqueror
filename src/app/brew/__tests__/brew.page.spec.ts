@@ -760,7 +760,7 @@ describe('BrewPage', () => {
       );
       expect(hints[0]).toBe('Kopf und Dosis, Wassermenge');
       // The ratio stands beside dose and quantity and takes no place.
-      expect(hints[1]).toBe('6 Werte: Bewertung, Dosis, Wassermenge …');
+      expect(hints[1]).toBe('8 Werte: Bewertung, Dosis, Wassermenge …');
       const shown = fixture.componentInstance;
       expect(shown.cardLevel.level()).toBe('compact');
       // The cards are lower: the list measures them anew.

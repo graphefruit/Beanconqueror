@@ -19,6 +19,11 @@ import { DeepReadonly } from './read-only';
  * views or "not on the card". Standard is the stored choice of the card
  * switches; compact, detailed and an own order are optional data beside it.
  * The types live beside the stored data, so building blocks can show them.
+ *
+ * The limits only stop adding a value to a view. What a user has stored
+ * stays as it is, also over a limit and with values out of the form: reading
+ * it writes nothing, every value can leave its view, values move within the
+ * views they count in, and "Undo" restores a view as it was.
  */
 export type { CardGroup, CardLevel, CardLevelRow, CardLevelSection };
 export { CARD_LEVELS, cardLevelAllTo };
@@ -28,12 +33,27 @@ const COMPACT_MAX = 2;
 /** An open card shows at most four more values. */
 const CARD_MORE = 4;
 
+/**
+ * Each view has its own limit, and a card shows the values of the smaller
+ * views besides: standard has room for six of its own beside the two of
+ * compact.
+ */
 const MAX: Readonly<Record<CardGroup, number | undefined>> = {
   compact: COMPACT_MAX,
   standard: CARD_FIELD_MAX,
   detailed: undefined,
   none: undefined,
 };
+
+/** How many values a closed card in `level` shows: its limit and those of the smaller views. */
+function shortMax(level: CardLevel): number | undefined {
+  return level === 'detailed'
+    ? undefined
+    : CARD_LEVELS.slice(0, CARD_LEVELS.indexOf(level) + 1).reduce(
+        (sum, view) => sum + (MAX[view] ?? 0),
+        0,
+      );
+}
 
 /** The view an open card takes its further values from. */
 const NEXT: Readonly<Record<CardLevel, CardLevel | undefined>> = {
@@ -55,8 +75,14 @@ export interface CardLevelSource<K extends string> {
   readonly compactDefault: readonly K[];
   /** Detailed as delivered: whether it shows this value. */
   readonly detailedDefault: (key: K) => boolean;
-  /** Whether the form records the value; if not, it is neither shown nor counted. */
+  /**
+   * Whether the form records the value; if not, the card does not show it,
+   * but it keeps its place in the views and counts toward their limits, so
+   * switched on again it never pushes a view over its limit.
+   */
   readonly inForm: (key: K) => boolean;
+  /** Whether the editor offers the value at all; if not, it is neither listed, counted nor moved. */
+  readonly listed: (key: K) => boolean;
 }
 
 /** A change of the views: the card switches and the view data that change. */
@@ -155,7 +181,7 @@ export function cardLevelKeys<K extends string>(
       (key) => passes(key) && rank(groups.get(key) ?? 'none') <= rank(view),
     );
   const own = upTo(level, (key) => shown(key) || held(key));
-  const short = own.slice(0, MAX[level]);
+  const short = own.slice(0, shortMax(level));
   const next = NEXT[level];
   const added = next
     ? upTo(next, shown).filter((key) => !own.includes(key))
@@ -167,55 +193,90 @@ export function cardLevelKeys<K extends string>(
   return { short, more };
 }
 
-/** The groups of the editor with their values, counts and limits. */
+/**
+ * The groups of the editor with their values, counts and limits. A heading
+ * counts its own rows, so it never names a value it does not list.
+ */
 export function cardLevelSections<K extends string>(
   source: CardLevelSource<K>,
 ): CardLevelSection<K>[] {
   const groups = cardGroups(source);
-  const order = cardOrder(source);
-  return CARD_GROUPS.map((group) => {
-    const rows = order
+  const listed = cardOrder(source).filter(source.listed);
+  const sections = CARD_GROUPS.map((group): CardLevelSection<K> => {
+    const rows = listed
       .filter((key) => groups.get(key) === group)
       .map((key) => ({
         key,
         inForm: source.inForm(key),
         placed: source.placed.includes(key),
       }));
-    const counted = order.filter((key) => {
-      const own = groups.get(key) ?? 'none';
-      const within =
-        group === 'none' ? own === 'none' : rank(own) <= rank(group);
-      return within && source.inForm(key);
-    });
     const max = MAX[group];
     return {
       group,
       rows,
-      count: counted.length,
+      count: rows.length,
       max,
-      full: max !== undefined && counted.length >= max,
+      full: max !== undefined && rows.length >= max,
     };
+  });
+  return sections.map((section) => {
+    const over = overNote(sections, section);
+    return over ? { ...section, over } : section;
   });
 }
 
 /**
- * Whether `key` may go to `to`: into a smaller view only while it has room;
- * a stored choice of more keeps its values.
+ * The note under a view over its limit, from before the limit: how many
+ * stand in it and how many it has room for, and, where a closed card in this
+ * view shows fewer than are in the form, how many it shows; the rest appears
+ * open or in the details. Counted are the values of the form, as the card
+ * shows them.
+ */
+function overNote<K extends string>(
+  sections: readonly CardLevelSection<K>[],
+  section: CardLevelSection<K>,
+): CardLevelSection<K>['over'] {
+  const level = CARD_LEVELS.find((one) => one === section.group);
+  // Only compact and standard have a limit.
+  if (!level || section.max === undefined || section.count <= section.max) {
+    return undefined;
+  }
+  const inForm = sections
+    .filter((one) => rank(one.group) <= rank(level))
+    .reduce((sum, one) => sum + one.rows.filter((row) => row.inForm).length, 0);
+  const shown = Math.min(inForm, shortMax(level) ?? inForm);
+  const params = {
+    count: section.count,
+    max: section.max,
+    shown,
+    hidden: inForm - shown,
+  };
+  if (params.hidden === 0) {
+    return { key: 'CARD_LEVEL_OVER', params };
+  }
+  return {
+    key:
+      level === 'compact'
+        ? 'CARD_LEVEL_OVER_HIDDEN'
+        : 'CARD_LEVEL_OVER_HIDDEN_STANDARD',
+    params,
+  };
+}
+
+/**
+ * Whether `key` may go to `to`: into a view only while it has room; a
+ * stored choice of more keeps its values.
  */
 export function cardLevelAllowed<K extends string>(
   source: CardLevelSource<K>,
   key: K,
   to: CardGroup,
 ): boolean {
-  const from = rank(cardGroups(source).get(key) ?? 'none');
-  // The value comes into every view from `to` up to the one it is in. A
-  // value out of the form is held back too, though it takes no place now:
-  // switched on in the form again, it would push the view over its limit.
-  return cardLevelSections(source).every(
-    (section) =>
-      !section.full ||
-      rank(section.group) < rank(to) ||
-      rank(section.group) >= from,
+  return (
+    cardGroups(source).get(key) === to ||
+    !cardLevelSections(source).some(
+      (section) => section.group === to && section.full,
+    )
   );
 }
 
@@ -307,10 +368,10 @@ export function setCardLevel<K extends string>(
 }
 
 /**
- * Moves the shown values of the group `from` to `cardLevelAllTo`: compact to
+ * Moves the values of the group `from` to `cardLevelAllTo`: compact to
  * standard, standard to detailed, detailed off the card, off the card into
- * detailed. A value out of the form keeps its group. Undefined when the
- * group shows none.
+ * detailed, those out of the form with them. Undefined when the group has
+ * none.
  */
 export function cardLevelMoveAll<K extends string>(
   source: CardLevelSource<K>,
@@ -357,37 +418,35 @@ export function moveCardValue<K extends string>(
 
 /**
  * Whether `key` fits into `group` while the others stand as in `groups`:
- * every view it would join from `group` on has room, as `cardLevelAllowed`
- * asks. A value out of the form takes no place.
+ * the view holds fewer than `limit` values. A value the editor does not
+ * offer takes no place.
  */
 function fits<K extends string>(
   source: CardLevelSource<K>,
   groups: ReadonlyMap<K, CardGroup>,
   key: K,
   group: CardGroup,
+  limit: (view: CardLevel) => number,
 ): boolean {
-  if (!source.inForm(key)) {
+  if (!source.listed(key)) {
     return true;
   }
-  return (['compact', 'standard'] as const).every((view) => {
-    if (rank(group) > rank(view)) {
-      return true;
-    }
-    const taken = source.keys.filter(
-      (one) =>
-        one !== key &&
-        source.inForm(one) &&
-        rank(groups.get(one) ?? 'none') <= rank(view),
-    ).length;
-    return taken < (MAX[view] ?? Infinity);
-  });
+  if (group === 'detailed' || group === 'none') {
+    return true;
+  }
+  const taken = source.keys.filter(
+    (one) => one !== key && source.listed(one) && groups.get(one) === group,
+  ).length;
+  return taken < limit(group);
 }
 
 /**
  * The change that gives `keys` the group they have in `before` again, e.g.
  * to take back "All one level down"; the other values keep their group, also
- * when they changed since. A view that has no room now takes a value only as
- * far as the next view with room. Undefined when nothing differs.
+ * when they changed since. A view takes as many values as its limit, or as
+ * it held in `before` if that was more: taking back restores a view over its
+ * limit. A view that has no room now takes a value only as far as the next
+ * view with room. Undefined when nothing differs.
  */
 export function cardLevelsBack<K extends string>(
   source: CardLevelSource<K>,
@@ -395,6 +454,13 @@ export function cardLevelsBack<K extends string>(
   keys: readonly K[],
 ): CardLevelChange<K> | undefined {
   const was = cardGroups(before);
+  // As many as the view held before, if that was more than its limit.
+  const limit = (view: CardLevel) =>
+    Math.max(
+      MAX[view] ?? Infinity,
+      before.keys.filter((key) => before.listed(key) && was.get(key) === view)
+        .length,
+    );
   const after = new Map(cardGroups(source));
   for (const key of keys) {
     const group = was.get(key);
@@ -402,26 +468,32 @@ export function cardLevelsBack<K extends string>(
       continue;
     }
     const room = CARD_GROUPS.slice(rank(group)).find((one) =>
-      fits(source, after, key, one),
+      fits(source, after, key, one, limit),
     );
     after.set(key, room ?? 'none');
   }
   return changeTo(source, after);
 }
 
-/** The values "all" moves out of `from`: those in the form its target takes. */
+/**
+ * The values "all" moves out of `from`: those listed, in the order of the
+ * card, as far as its target has room; the others stay where they are.
+ */
 export function cardLevelMovedAll<K extends string>(
   source: CardLevelSource<K>,
   from: CardGroup,
 ): K[] {
   const groups = cardGroups(source);
   const to = cardLevelAllTo(from);
-  return source.keys.filter(
-    (key) =>
-      groups.get(key) === from &&
-      source.inForm(key) &&
-      cardLevelAllowed(source, key, to),
-  );
+  const listedIn = (group: CardGroup) =>
+    source.keys.filter(
+      (key) => source.listed(key) && groups.get(key) === group,
+    );
+  const room = (MAX[to] ?? Infinity) - listedIn(to).length;
+  const leaving = listedIn(from);
+  return cardOrder(source)
+    .filter((key) => leaving.includes(key))
+    .slice(0, Math.max(0, room));
 }
 
 /** `{ [name]: value }` for a part of a change with something in it, else nothing. */

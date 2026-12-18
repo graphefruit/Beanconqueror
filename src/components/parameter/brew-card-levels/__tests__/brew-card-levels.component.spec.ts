@@ -88,6 +88,7 @@ describe('BrewCardLevelsComponent', () => {
   let saveCardView: jasmine.Spy;
   let saveCustomParameters: jasmine.Spy;
   let showUndoToast: jasmine.Spy;
+  let showInfoToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let showConfirm: jasmine.Spy;
   let announce: jasmine.Spy;
@@ -116,6 +117,7 @@ describe('BrewCardLevelsComponent', () => {
       .createSpy('saveCustomParameters')
       .and.resolveTo(true);
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
+    showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     announceUndone = jasmine.createSpy('announceUndone');
     showConfirm = jasmine
       .createSpy('showConfirmWithYesNoTranslation')
@@ -146,7 +148,10 @@ describe('BrewCardLevelsComponent', () => {
           },
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        { provide: UIToast, useValue: { showUndoToast, announceUndone } },
+        {
+          provide: UIToast,
+          useValue: { showUndoToast, showInfoToast, announceUndone },
+        },
         { provide: Announcer, useValue: { announce } },
         {
           provide: TabletLayoutService,
@@ -198,6 +203,39 @@ describe('BrewCardLevelsComponent', () => {
     );
     expect(element.querySelector('.derived')?.textContent?.trim()).toBe(
       de.BREW_CARD_LEVELS_DERIVED,
+    );
+  });
+
+  it('writes nothing when opened on the card as shipped, over its limit and with values out of the form', async () => {
+    settings.set(new Settings());
+    const method = new Preparation();
+    method.use_custom_parameters = true;
+    const before = JSON.stringify(method);
+    for (const data of [undefined, method]) {
+      const { levels } = await render(data);
+      expect(levels.sections()[1].count).toBeGreaterThan(6);
+    }
+    expect(change).not.toHaveBeenCalled();
+    expect(saveCardView).not.toHaveBeenCalled();
+    expect(saveCustomParameters).not.toHaveBeenCalled();
+    expect(JSON.stringify(method)).toBe(before);
+  });
+
+  it('moves nothing of compact into a standard over its limit and says why', async () => {
+    settings.set(new Settings());
+    const { levels } = await render();
+    const standard = levels.sections()[1];
+    expect(standard.count).toBeGreaterThan(6);
+
+    await levels.actions.moveAll('compact');
+
+    expect(change).not.toHaveBeenCalled();
+    expect(showUndoToast).not.toHaveBeenCalled();
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      `„Standard“ ist voll (${standard.count} von 6). Neue Werte erst, wenn weniger als 6 drin sind.`,
+      false,
+      undefined,
+      jasmine.anything(),
     );
   });
 

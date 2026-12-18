@@ -551,7 +551,7 @@ describe('bean-card-rules', () => {
       ]);
     });
 
-    it('holds the six places of the values as delivered', () => {
+    it('holds the places of compact and six besides of the values as delivered', () => {
       const keys = beanCardKeys(new BeanListViewParameter(), filled());
       expect(keys).toEqual([
         'roaster',
@@ -560,6 +560,8 @@ describe('bean-card-rules', () => {
         'roastingDate',
         'roast',
         'bean_roasting_type',
+        'beanMix',
+        'cost',
       ]);
     });
 
@@ -650,7 +652,7 @@ describe('bean-card-rules', () => {
       ]);
     });
 
-    it('shows the first six of a stored choice of more, and standard for a damaged view', () => {
+    it('shows compact and six besides of a stored choice of more, and standard for a damaged view', () => {
       const settings = {
         bean_visible_list_view_parameters: new BeanListViewParameter(),
         bean_manage_parameters: chosen([]),
@@ -660,7 +662,7 @@ describe('bean-card-rules', () => {
       expect(keys.short).toEqual(
         beanCardKeys(new BeanListViewParameter(), filled()),
       );
-      expect(keys.short.length).toBe(6);
+      expect(keys.short.length).toBe(8);
       expect(beanLevelKeys(settings, filled(), 'compact').short).toEqual([
         'weight',
         'roastingDate',

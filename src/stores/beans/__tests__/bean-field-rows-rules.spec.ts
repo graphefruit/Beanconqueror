@@ -248,7 +248,7 @@ describe('bean field rows', () => {
         { key: 'roaster', inForm: true, placed: true },
         { key: 'cost', inForm: true, placed: false },
       ]);
-      expect(standard.count).toBe(3);
+      expect(standard.count).toBe(2);
     });
 
     it('store a change as settings, the variety on the card with its values', () => {
