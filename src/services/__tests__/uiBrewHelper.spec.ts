@@ -159,6 +159,8 @@ describe('UIBrewHelper opening the brew form', () => {
       ],
     });
     helper = TestBed.inject(UIBrewHelper);
+    // Already loaded here; a real load would outlast settle().
+    spyOn(helper, 'loadBrewForm').and.resolveTo({ BrewAddComponent });
   });
 
   it('opens the brew form with the preset of each entry point', async () => {

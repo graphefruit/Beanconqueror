@@ -5,10 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
-import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
-import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.component';
-import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { Bean } from '../classes/bean/bean';
@@ -485,6 +482,15 @@ export class UIBrewHelper {
     writeBeansToSave(brew);
   }
 
+  /**
+   * The brew form, edit and detail load when first opened, so the start
+   * bundle leaves them out. The app calls this after its first frame, so the
+   * first tap on "Brew" does not wait for the form's code.
+   */
+  public loadBrewForm() {
+    return import('../app/brew/brew-add/brew-add.component');
+  }
+
   public canOpenBrewFormIfNotShowMessage(): boolean {
     if (this.brewFormOpen) {
       void this.uiToast.showInfoToast('TOAST_BREW_ALREADY_OPEN');
@@ -502,6 +508,7 @@ export class UIBrewHelper {
     }
     this.brewFormOpen = true;
     try {
+      const { BrewAddComponent } = await this.loadBrewForm();
       const modal = await this.modalController.create({
         component: BrewAddComponent,
         id: BrewAddComponent.COMPONENT_ID,
@@ -650,21 +657,20 @@ export class UIBrewHelper {
     }
   }
   public async editBrew(_brew: Brew): Promise<Brew> {
-    const promise: Promise<Brew> = new Promise(async (resolve, reject) => {
-      const modal = await this.modalController.create({
-        component: BrewEditComponent,
-        id: BrewEditComponent.COMPONENT_ID,
-        componentProps: { brew: _brew },
-      });
-      await modal.present();
-      await modal.onWillDismiss();
-
-      const iBrew: IBrew = this.uiBrewStorage.getByUUID(_brew.config.uuid);
-      const returningBrew: Brew = new Brew();
-      returningBrew.initializeByObject(iBrew);
-      resolve(returningBrew);
+    const { BrewEditComponent } =
+      await import('../app/brew/brew-edit/brew-edit.component');
+    const modal = await this.modalController.create({
+      component: BrewEditComponent,
+      id: BrewEditComponent.COMPONENT_ID,
+      componentProps: { brew: _brew },
     });
-    return promise;
+    await modal.present();
+    await modal.onWillDismiss();
+
+    const iBrew: IBrew = this.uiBrewStorage.getByUUID(_brew.config.uuid);
+    const returningBrew: Brew = new Brew();
+    returningBrew.initializeByObject(iBrew);
+    return returningBrew;
   }
   public async rateBrew(_brew: Brew): Promise<void> {
     const modal = await this.modalController.create({
@@ -679,6 +685,8 @@ export class UIBrewHelper {
     await modal.onWillDismiss();
   }
   public async detailBrew(_brew: Brew) {
+    const { BrewDetailComponent } =
+      await import('../app/brew/brew-detail/brew-detail.component');
     const modal = await this.modalController.create({
       component: BrewDetailComponent,
       id: BrewDetailComponent.COMPONENT_ID,

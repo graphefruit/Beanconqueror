@@ -435,6 +435,8 @@ export class AppComponent implements AfterViewInit {
   /** Logs and background work of the start, after its first frame. */
   private __afterFirstFrame(): void {
     this.brewReferences.logMissingReferences();
+    // Only so the first tap finds it loaded; opening the form loads it itself.
+    this.uiBrewHelper.loadBrewForm().catch(() => undefined);
     try {
       // Not awaited: builds in the background.
       void this.attachmentManifest.start();

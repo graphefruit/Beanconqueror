@@ -40,6 +40,12 @@ function start(initApp: () => Promise<void>) {
       },
     },
     startSplash: { shown: new Promise<void>(() => undefined) },
+    uiBrewHelper: {
+      loadBrewForm: () => {
+        steps.push('brew form');
+        return Promise.resolve();
+      },
+    },
     uiAlert: {
       showAppShetItSelfMessage: () => {
         steps.push('message');
@@ -114,6 +120,7 @@ describe('AppComponent finishing the start', () => {
       'ready 1',
       'start view',
       'missing references',
+      'brew form',
       'attachment manifest',
     ]);
   });

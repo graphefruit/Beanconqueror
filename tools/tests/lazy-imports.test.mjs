@@ -49,3 +49,15 @@ test('zip.js loads only on demand', () => {
 test('Swiper loads only on demand', () => {
   assert.deepEqual(staticImporters(files, 'swiper\\/element\\/bundle'), []);
 });
+
+// The brew form, edit and detail with their graphs are a fifth of the start bundle; they load when
+// first opened, and the app loads the form after its first frame (UIBrewHelper.loadBrewForm).
+test('the brew form, edit and detail load only on demand', () => {
+  assert.deepEqual(
+    staticImporters(
+      files,
+      '[^\'"]*\\/brew-(?:add\\/brew-add|edit\\/brew-edit|detail\\/brew-detail)\\.component',
+    ),
+    [],
+  );
+});
