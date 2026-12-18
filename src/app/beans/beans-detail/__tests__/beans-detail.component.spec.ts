@@ -426,13 +426,19 @@ describe('BeansDetailComponent', () => {
       });
       return bean;
     };
+    // The bag left open is stored first, in the group but not frozen.
+    const rest = Object.assign(portion('rest', 20, 17), {
+      frozenDate: '',
+      frozenId: '',
+    });
     const portions = [
+      rest,
       portion('1', 92, 78),
       portion('2', 92, 78),
       portion('3', 46, 39),
     ];
     stored.set(new Map(portions.map((bean) => [bean.config.uuid, bean])));
-    const fixture = await open(portions[2]);
+    const fixture = await open(portions[3]);
     const element = fixture.nativeElement as HTMLElement;
 
     expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
@@ -440,7 +446,7 @@ describe('BeansDetailComponent', () => {
     );
     expect(cells(element, 'roastLog')).toContain([
       'Whole roast',
-      '230 g → 195 g · 3 portions',
+      '250 g → 212 g · 3 portions',
     ]);
     expect(readable(element.querySelector('ion-footer'))).toBe(
       en.POPOVER_UNFREEZE_COFFEE_BEAN,

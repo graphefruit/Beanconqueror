@@ -5,6 +5,7 @@ import { cellNumberText } from '../beans/bean-form-layout-rules';
 import {
   languageTag,
   positiveDecimal,
+  typedDecimal,
   typedNumberText,
 } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
@@ -99,8 +100,8 @@ function fieldText(
 }
 
 /** A typed decimal that may be below zero; 0 for none. */
-function signedDecimal(typed: string): number {
-  const number = parseFloat(typed.replace(/,/g, '.'));
+function signedDecimal(typed: string, language?: string): number {
+  const number = typedDecimal(typed, language);
   return Number.isFinite(number) ? number : 0;
 }
 
@@ -164,30 +165,47 @@ export function roastDraftOf(bean: RoastedBean, language: string): RoastDraft {
   };
 }
 
-/** A typed value as stored: a time in seconds, a number, 0 for none. */
-export function parsedValue(field: RoastValueField, typed: string): number {
+/**
+ * A typed value as stored: a time in seconds, a number read with the
+ * grouping of `language`, 0 for none.
+ */
+export function parsedValue(
+  field: RoastValueField,
+  typed: string,
+  language?: string,
+): number {
   if (isTime(field)) {
     return parseRoastTime(typed) ?? 0;
   }
   return field === 'outside_temperature'
-    ? signedDecimal(typed)
-    : positiveDecimal(typed);
+    ? signedDecimal(typed, language)
+    : positiveDecimal(typed, language);
 }
 
 /** The shared fields of a recorded roast as typed. */
-export function typedSharedRoast(draft: RoastDraft): SharedRoast {
+export function typedSharedRoast(
+  draft: RoastDraft,
+  language?: string,
+): SharedRoast {
   const roast = { roaster_machine: draft.roaster_machine } as SharedRoast;
   for (const field of MEASURED_FIELDS) {
-    roast[field] = parsedValue(field, draft[field]);
+    roast[field] = parsedValue(field, draft[field], language);
   }
   return roast;
 }
 
 export type GroupBean = DeepReadonly<
-  Pick<IBean, 'config' | 'frozenGroupId' | 'weight' | 'bean_roast_information'>
+  Pick<
+    IBean,
+    | 'config'
+    | 'frozenGroupId'
+    | 'frozenId'
+    | 'weight'
+    | 'bean_roast_information'
+  >
 >;
 
-/** The portions frozen from the roast of `bean`, in stored order; only itself when it has none. */
+/** The beans of the roast of `bean`, its frozen portions and the bag left open, in stored order; only itself when it was not frozen. */
 export function portionsOf<B extends GroupBean>(
   beans: readonly B[],
   bean: B,
@@ -197,9 +215,66 @@ export function portionsOf<B extends GroupBean>(
     : [bean];
 }
 
+type PortionBean = DeepReadonly<
+  Partial<Pick<IBean, 'frozenId'>> & {
+    config?: Partial<Pick<IBean['config'], 'unix_timestamp'>>;
+  }
+>;
+
+/**
+ * The frozen portions among the beans of one roast, in the order they were
+ * made; of one second in the order given, which is the stored order for all
+ * that number portions. A thawed portion stays one. The bag left open keeps the group of
+ * its roast but has no frozen id: its weights belong to the roast, but it is
+ * no portion.
+ */
+export function frozenPortions<B extends PortionBean>(
+  beans: readonly B[],
+): B[] {
+  return beans
+    .filter((bean) => !!bean.frozenId)
+    .sort(
+      (a, b) =>
+        (a.config?.unix_timestamp ?? 0) - (b.config?.unix_timestamp ?? 0),
+    );
+}
+
+type BagBean = DeepReadonly<
+  Pick<IBean, 'frozenGroupId' | 'frozenId'> & {
+    config: Pick<IBean['config'], 'uuid' | 'unix_timestamp'>;
+  }
+>;
+
+/**
+ * The number of each frozen portion by its uuid, counted within its bag in
+ * the order of `frozenPortions` over the stored beans. A thawed portion keeps
+ * its number, so the portions still frozen keep theirs on the card too.
+ */
+export function portionNumbers(
+  beans: readonly BagBean[],
+): ReadonlyMap<string, number> {
+  const bags = new Map<string, BagBean[]>();
+  for (const bean of beans) {
+    if (bean.frozenGroupId) {
+      bags.set(bean.frozenGroupId, [
+        ...(bags.get(bean.frozenGroupId) ?? []),
+        bean,
+      ]);
+    }
+  }
+  const numbers = new Map<string, number>();
+  for (const bag of bags.values()) {
+    frozenPortions(bag).forEach((portion, index) =>
+      numbers.set(portion.config.uuid, index + 1),
+    );
+  }
+  return numbers;
+}
+
 /** A frozen portion: which of how many, and the green weight of the whole roast. */
 export interface FrozenPart {
-  readonly part: number;
+  /** Null for the bag left open, which shares the roast but is no portion. */
+  readonly part: number | null;
   readonly parts: number;
   readonly green: number;
 }
@@ -209,17 +284,18 @@ export function frozenPart<B extends GroupBean>(
   beans: readonly B[],
   bean: B,
 ): FrozenPart | null {
-  const portions = portionsOf(beans, bean);
-  if (portions.length < 2) {
+  const roast = portionsOf(beans, bean);
+  const portions = frozenPortions(roast);
+  if (roast.length < 2 || portions.length === 0) {
     return null;
   }
+  const part =
+    portions.findIndex((portion) => portion.config.uuid === bean.config.uuid) +
+    1;
   return {
-    part:
-      portions.findIndex(
-        (portion) => portion.config.uuid === bean.config.uuid,
-      ) + 1,
+    part: part || null,
     parts: portions.length,
-    green: portions.reduce(
+    green: roast.reduce(
       (sum, portion) =>
         sum + (portion.bean_roast_information?.green_bean_weight ?? 0),
       0,
@@ -368,8 +444,9 @@ type CopiedGreenFields =
 export function roastedBean(
   greenBean: Pick<DeepReadonly<IGreenBean>, CopiedGreenFields | 'config'>,
   draft: RoastDraft,
+  language?: string,
 ): Partial<IBean> {
-  const green = positiveDecimal(draft.green_bean_weight);
+  const green = positiveDecimal(draft.green_bean_weight, language);
   return {
     name: greenBean.name,
     bean_information: structuredClone(
@@ -383,7 +460,7 @@ export function roastedBean(
     beanMix: 'SINGLE_ORIGIN' as IBean['beanMix'],
     roaster: '',
     roastingDate: draft.roastingDate,
-    weight: positiveDecimal(draft.weight),
+    weight: positiveDecimal(draft.weight, language),
     bean_roasting_type: (draft.bean_roasting_type ||
       'UNKNOWN') as IBean['bean_roasting_type'],
     roast_range: draft.roast_range,
@@ -391,7 +468,7 @@ export function roastedBean(
     roast_custom: draft.roast === 'CUSTOM_ROAST' ? draft.roast_custom : '',
     note: draft.note,
     bean_roast_information: {
-      ...typedSharedRoast(draft),
+      ...typedSharedRoast(draft, language),
       green_bean_weight: green,
       bean_uuid: greenBean.config.uuid,
     },

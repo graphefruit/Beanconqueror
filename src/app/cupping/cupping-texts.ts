@@ -1,5 +1,9 @@
+import { computed, Signal } from '@angular/core';
+
 import { TranslateService } from '@ngx-translate/core';
 
+import { appTextScale } from '../../classes/angular/text-scale';
+import { windowSizes } from '../../classes/angular/window-size';
 import { valuesAsList } from '../../components/ui/card-values/card-values-rules';
 import { CardValue } from '../../components/ui/card-values/card-values.component';
 import WHEEL from '../../data/cupping-flavors/cupping-flavors.json';
@@ -193,6 +197,16 @@ export function cuppingBig(textScale: number, width: number): boolean {
     valuesAsList(textScale) ||
     (width <= 320 && Math.round(textScale * 100) >= 130)
   );
+}
+
+/** `cuppingBig` for the text size and window now, following both. */
+export function cuppingBigNow(): Signal<boolean> {
+  const textScale = appTextScale();
+  const windowSize = windowSizes();
+  return computed(() => {
+    windowSize();
+    return cuppingBig(textScale(), window.innerWidth);
+  });
 }
 
 /**

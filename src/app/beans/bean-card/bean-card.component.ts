@@ -198,6 +198,10 @@ export class BeanCardComponent {
   public readonly bean = input.required<BeanEntry>();
   /** The frozen portions of one bag, the bean among them; empty for one bean. */
   public readonly portions = input<readonly BeanEntry[]>([]);
+  /** The number of each portion among all of its bag, thawed ones too. */
+  public readonly portionNumbers = input<ReadonlyMap<string, number>>(
+    new Map(),
+  );
   /** The view of the list: which values show closed and opened. */
   public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
@@ -437,20 +441,22 @@ export class BeanCardComponent {
    */
   protected readonly portionRows = computed(() => {
     const idLabel = this.t('BEAN_DATA_FROZEN_ID');
-    return portionLines(this.portions()).map(({ portion, number, grams }) => {
-      const name = this.t('BEAN_CARD_PORTION', { number });
-      const weight = amountText(grams, 'g', this.language(), 1);
-      const id = portion.frozenId;
-      return {
-        uuid: portion.config.uuid,
-        label: [name, weight].filter((part) => !!part).join(' · '),
-        frozenId: id,
-        said: [name, weight, id ? `${idLabel} ${id}` : '']
-          .filter((part) => !!part)
-          .join(', '),
-        open: () => this.portion.emit(portion),
-      };
-    });
+    return portionLines(this.portions(), this.portionNumbers()).map(
+      ({ portion, number, grams }) => {
+        const name = this.t('BEAN_CARD_PORTION', { number });
+        const weight = amountText(grams, 'g', this.language(), 1);
+        const id = portion.frozenId;
+        return {
+          uuid: portion.config.uuid,
+          label: [name, weight].filter((part) => !!part).join(' · '),
+          frozenId: id,
+          said: [name, weight, id ? `${idLabel} ${id}` : '']
+            .filter((part) => !!part)
+            .join(', '),
+          open: () => this.portion.emit(portion),
+        };
+      },
+    );
   });
 
   /**

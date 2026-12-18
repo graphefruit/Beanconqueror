@@ -9,7 +9,12 @@ import {
   ISuggestionGroups as SuggestionGroups,
 } from '../../../../interfaces/suggestion/iSuggestion';
 import { nextActive } from '../combobox';
-import { TypeaheadComponent, typeaheadLimit } from '../typeahead.component';
+import {
+  listPlace,
+  TypeaheadComponent,
+  typeaheadLimit,
+  visibleSpan,
+} from '../typeahead.component';
 
 function suggestion(
   value: string,
@@ -77,6 +82,52 @@ describe('typeaheadLimit', () => {
       expect(typeaheadLimit(scale)).toBe(limit);
     });
   }
+});
+
+describe('listPlace', () => {
+  const view = { top: 100, bottom: 500 };
+
+  it('opens below the field where the list fits there', () => {
+    expect(listPlace({ top: 150, bottom: 200 }, view, 200)).toEqual({
+      above: false,
+      room: 300,
+    });
+  });
+
+  it('opens above a field low on the screen, as high as the room there', () => {
+    expect(listPlace({ top: 400, bottom: 450 }, view, 200)).toEqual({
+      above: true,
+      room: 300,
+    });
+  });
+
+  it('stays below where it fits nowhere and below has more room', () => {
+    expect(listPlace({ top: 250, bottom: 300 }, view, 400)).toEqual({
+      above: false,
+      room: 200,
+    });
+  });
+});
+
+describe('visibleSpan', () => {
+  it('is the content of the page where the field is in one', () => {
+    const content = document.createElement('ion-content');
+    content.style.cssText =
+      'display: block; position: fixed; top: 40px; height: 100px;';
+    const field = content.appendChild(document.createElement('input'));
+    document.body.appendChild(content);
+
+    expect(visibleSpan(field)).toEqual({ top: 40, bottom: 140 });
+    content.remove();
+  });
+
+  it('is the visible window elsewhere', () => {
+    const viewport = window.visualViewport;
+    expect(visibleSpan(document.body)).toEqual({
+      top: viewport.offsetTop,
+      bottom: viewport.offsetTop + viewport.height,
+    });
+  });
 });
 
 describe('nextActive', () => {
@@ -380,6 +431,35 @@ describe('TypeaheadComponent', () => {
     press('Escape');
 
     expect(host.counts).toEqual([3, 1, 0]);
+  });
+
+  it('should open the list above a field at the bottom of the screen, no higher than the room there', async () => {
+    const box = root().querySelector<HTMLElement>('app-typeahead');
+    box.style.cssText = 'position: fixed; inset-inline: 0; bottom: 0;';
+    focus();
+    type('ke');
+    await fixture.whenStable();
+
+    const list = listbox();
+    const top = field().getBoundingClientRect().top;
+    expect(list.classList).toContain('above');
+    expect(list.getBoundingClientRect().bottom).toBeCloseTo(top, 0);
+    expect(list.style.getPropertyValue('--typeahead-room')).toBe(`${top}px`);
+  });
+
+  it('should open the list below a field at the top of the screen', async () => {
+    const box = root().querySelector<HTMLElement>('app-typeahead');
+    box.style.cssText = 'position: fixed; inset-inline: 0; top: 0;';
+    focus();
+    type('ke');
+    await fixture.whenStable();
+
+    const list = listbox();
+    expect(list.classList).not.toContain('above');
+    expect(list.getBoundingClientRect().top).toBeCloseTo(
+      field().getBoundingClientRect().bottom,
+      0,
+    );
   });
 
   it('should suggest nothing for another field inside', () => {

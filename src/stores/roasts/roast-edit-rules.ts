@@ -25,7 +25,11 @@ export interface RoastEdit {
  * value is never written only because it was shown, and a change made
  * elsewhere while the mask was open stays.
  */
-export function roastEditOf(draft: RoastDraft, start: RoastDraft): RoastEdit {
+export function roastEditOf(
+  draft: RoastDraft,
+  start: RoastDraft,
+  language?: string,
+): RoastEdit {
   const shared: Partial<SharedRoast> = {};
   const own: RoastEdit['own'] = {};
   for (const field of SHARED_ROAST_FIELDS) {
@@ -33,17 +37,18 @@ export function roastEditOf(draft: RoastDraft, start: RoastDraft): RoastEdit {
       (shared[field] as unknown) =
         field === 'roaster_machine'
           ? draft.roaster_machine
-          : parsedValue(field, draft[field]);
+          : parsedValue(field, draft[field], language);
     }
   }
   if (draft.green_bean_weight !== start.green_bean_weight) {
     own.green_bean_weight = parsedValue(
       'green_bean_weight',
       draft.green_bean_weight,
+      language,
     );
   }
   if (draft.weight !== start.weight) {
-    own.weight = parsedValue('green_bean_weight', draft.weight);
+    own.weight = parsedValue('green_bean_weight', draft.weight, language);
   }
   return { shared, own };
 }
