@@ -319,6 +319,19 @@ describe('the roasted bean of a recorded roast', () => {
     expect(roasted.bean_roasting_type as string).toBe('UNKNOWN');
   });
 
+  it('reads the typed weights with the grouping of the language', () => {
+    const roasted = roastedBean(
+      GREEN,
+      { ...draft, green_bean_weight: '1.250', weight: '1.040,5' },
+      'de',
+    );
+
+    expect([
+      roasted.weight,
+      roasted.bean_roast_information?.green_bean_weight,
+    ]).toEqual([1040.5, 1250]);
+  });
+
   it('lists what the roasted bean gets, and counts what has a value', () => {
     const formats = {
       date: (date: string) => `date ${date.slice(0, 10)}`,

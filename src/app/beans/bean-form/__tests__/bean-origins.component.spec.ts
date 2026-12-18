@@ -277,6 +277,21 @@ describe('BeanOriginsComponent', () => {
     expect(emitted.origins.at(-1)).toEqual([KENYA, KENYA]);
   });
 
+  it('reads typed numbers with the grouping of the app language', async () => {
+    const { element, render } = await show({
+      origins: [{ ...KENYA }],
+      mix: 'BLEND',
+    });
+    const share = element.querySelector<HTMLInputElement>(
+      '[id$="-0-percentage"] input',
+    );
+    share.value = '1,000';
+    share.dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+
+    expect(emitted.origins.at(-1)?.[0].percentage).toBe(1000);
+  });
+
   it('keeps typed shares as numbers', async () => {
     const { element, render } = await show({
       origins: [{ ...KENYA }],

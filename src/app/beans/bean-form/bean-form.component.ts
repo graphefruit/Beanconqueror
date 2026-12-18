@@ -715,7 +715,7 @@ export class BeanFormComponent {
   protected typedValue(key: string, text: string): void {
     if (NUMBER_KEYS.has(key)) {
       this.typed.update((typed) => new Map(typed).set(key, text));
-      this.set(key, positiveDecimal(text));
+      this.set(key, positiveDecimal(text, this.language()));
     } else {
       this.set(key, text);
     }
