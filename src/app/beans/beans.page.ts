@@ -85,7 +85,10 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
-import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
+import {
+  beanLevelLabels,
+  SELF_ROASTED_KEY,
+} from '../../stores/beans/bean-card-rules';
 import {
   BEAN_STATE_NAMES,
   BEAN_STATES,
@@ -162,7 +165,10 @@ const ROASTING_TYPES = [
 /** The values of the sheet: states, and the picks prefixed by their group. */
 const TYPE = 'type:';
 const ROASTER = 'roaster:';
-/** The boxes under "Only" of the sheet, each a switch of the filter. */
+/**
+ * The boxes under "Only" of the sheet, each a switch of the filter;
+ * "Only self-roasted" only while roasting is switched on.
+ */
 const ONLY = [
   { value: 'favourite', label: 'LIST_ONLY_FAVOURITES' },
   { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED' },
@@ -352,7 +358,7 @@ export class BeansPage {
         case 'favourite':
           return this.t('LIST_CHIP_FAVOURITES');
         case 'self_roasted':
-          return this.t('A11Y.SELF_ROASTED');
+          return this.t(SELF_ROASTED_KEY);
         case 'state':
           return this.t(BEAN_STATE_NAMES[value as BeanSegment]);
         case 'type':
@@ -762,7 +768,10 @@ export class BeansPage {
         label: this.t(choice.label),
       })),
       orders: () => [this.t('ASCENDING'), this.t('DESCENDING')],
-      only: ONLY.map(({ value, label }) => ({
+      only: ONLY.filter(
+        ({ value }) =>
+          value !== 'self_roasted' || this.settings().show_roasting_section,
+      ).map(({ value, label }) => ({
         value,
         label: this.t(label),
         count: only.get(value) ?? 0,

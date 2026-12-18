@@ -1,3 +1,4 @@
+import type { CardSignIcon } from '../../components/ui/card-marks/card-marks.component';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
@@ -156,7 +157,7 @@ function roasterPart(bean: SublineFields): Part | undefined {
 
 /** A sign at the end of the head of a bean card or detail: its icon and name. */
 export interface BeanSign {
-  readonly icon: 'snow-outline' | 'flame-outline';
+  readonly icon: CardSignIcon;
   readonly key: string;
 }
 

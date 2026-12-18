@@ -156,7 +156,6 @@ export function suggestedBeanRating(
 export function noBeanFilter(ratingMax: number): IBeanPageFilter {
   return {
     favourite: false,
-    self_roasted: false,
     rating: { upper: ratingMax, lower: 0 },
     roast_range: { upper: 5, lower: 0 },
     bean_roasting_type: [],

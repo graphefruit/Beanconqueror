@@ -97,6 +97,7 @@ describe('BeansPage', () => {
     settings.set({
       ...toPlainData<ISettings>(new Settings()),
       freeze_coffee_beans: true,
+      show_roasting_section: true,
       show_archived_beans: true,
     });
     update = jasmine
@@ -473,6 +474,15 @@ describe('BeansPage', () => {
         show: ['archive'],
       }),
     ).toBe('BEAN_LIST_COUNT_ONE');
+  });
+
+  it('offers "Only self-roasted" only while roasting is switched on', async () => {
+    settings.update((value) => ({ ...value, show_roasting_section: false }));
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    expect(opened().model.only.map((one) => one.value)).toEqual(['favourite']);
   });
 
   it('keeps to the self-roasted beans, with a chip that takes the filter away', async () => {
