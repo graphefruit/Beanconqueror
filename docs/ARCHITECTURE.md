@@ -19,18 +19,18 @@ Contents:
 
 ### Platform and stack
 
-| Concern          | Choice                                                                                             | Where                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Framework        | Angular 22, standalone components, bootstrapped without NgModules                                  | `package.json`, `src/main.ts`                                                    |
-| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                               | `tsconfig.json`                                                                  |
-| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
-| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                       | `capacitor.config.ts`, `package.json`                                            |
-| Storage          | Ionic Storage (IndexedDB first)                                                                    | `src/main.ts`, `src/services/uiStorage.ts`                                       |
-| i18n             | ngx-translate, JSON files per language                                                             | `src/main.ts`, `src/assets/i18n/`                                                |
-| Charts           | Statistic cards as text first: sentence, bars or columns of CSS, table; no chart library           | `src/app/statistic/cards/`                                                       |
-| Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                     | `src/components/brews/graph/`                                                    |
-| Change detection | zoneless (`provideZonelessChangeDetection()`); existing components `ChangeDetectionStrategy.Eager` | `src/main.ts`, `src/classes/angular/check-no-changes.ts`                         |
-| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                            | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
+| Concern          | Choice                                                                                                      | Where                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Framework        | Angular 22, standalone components, bootstrapped without NgModules                                           | `package.json`, `src/main.ts`                                                    |
+| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                                        | `tsconfig.json`                                                                  |
+| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                         | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
+| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                                | `capacitor.config.ts`, `package.json`                                            |
+| Storage          | Ionic Storage (IndexedDB first)                                                                             | `src/main.ts`, `src/services/uiStorage.ts`                                       |
+| i18n             | ngx-translate, JSON files per language                                                                      | `src/main.ts`, `src/assets/i18n/`                                                |
+| Charts           | Statistic cards as text first: sentence, bars or columns of CSS, table; no chart library for the statistics | `src/app/statistic/cards/`                                                       |
+| Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                              | `src/components/brews/graph/`                                                    |
+| Change detection | zoneless (`provideZonelessChangeDetection()`); existing components `ChangeDetectionStrategy.Eager`          | `src/main.ts`, `src/classes/angular/check-no-changes.ts`                         |
+| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                                     | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
 
 ### Supported platforms
 

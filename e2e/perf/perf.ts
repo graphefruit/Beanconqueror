@@ -159,6 +159,8 @@ export interface Timing {
 export interface Expected {
   selector: string;
   text?: string;
+  /** Also below the screen: content that changes in place, such as a chart card further down. */
+  anywhere?: boolean;
 }
 
 /**
@@ -173,7 +175,7 @@ export async function waitUntilSettled(
   from: 'navigation' | 'input' | { mark: string },
 ): Promise<Timing> {
   return page.evaluate(
-    async ({ selector, text, from, quietWindow, timeout }) => {
+    async ({ selector, text, anywhere, from, quietWindow, timeout }) => {
       const perf = (window as unknown as PerfWindow).__perf;
       const isShown = () =>
         [...document.querySelectorAll(selector)].some((element) => {
@@ -181,8 +183,7 @@ export async function waitUntilSettled(
           return (
             box.width > 0 &&
             box.height > 0 &&
-            box.bottom > 0 &&
-            box.top < window.innerHeight &&
+            (anywhere || (box.bottom > 0 && box.top < window.innerHeight)) &&
             (text === undefined || (element.textContent ?? '').includes(text))
           );
         });

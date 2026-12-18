@@ -293,8 +293,9 @@ export type ShotTier = 10_000 | 30_000;
  * Upper limits in milliseconds for the barista mode (`baristamode.perf.ts`, 1,000 brews next to
  * the shots), by the same rule as above, from three runs on the same Apple M2 Max (2026-11-29,
  * machine 6 to 21 % busy) after the shot list and the statistics moved to the shot store. The
- * comments give median / maximum. The charts were measured without the 150 ms the page then
- * waited before it drew them; it now shows them at once, as cards of text.
+ * comments give median / maximum. The charts were measured on canvases, without the 150 ms the
+ * page then waited before it drew them; they are cards of text now and have not been measured
+ * again since.
  *
  * Before the move, on the same machine (two runs with 10,000 shots, three with 30,000), the shot
  * list opened in 155 / 158 and 187 / 189 ms; it now builds the shot store first, which a visit of

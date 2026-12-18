@@ -12,6 +12,7 @@ import {
   seedDatabase,
   throttleCpu,
   waitUntilSettled,
+  type Expected,
 } from './perf';
 
 /**
@@ -23,10 +24,33 @@ import {
  */
 
 /**
- * The sentence of the first chart card. The cards are rendered in one go, so once it is shown
- * all charts are; their bars may stand below the screen or be left out for an empty day.
+ * The chart of the brews per profile once it has `count` columns, the buckets of one time
+ * window: 14 days, 8 weeks, 6 months or every month since the oldest shot. The cards are
+ * rendered in one go, so then every chart of that window is shown. It stands below the screen.
  */
-const CHARTS = 'app-baristamode-statistics app-statistic-card .say';
+function chartsOf(count: number): Expected {
+  return {
+    selector: `app-baristamode-statistics app-statistic-card .series li:first-child .column:nth-child(${count}):last-child`,
+    anywhere: true,
+  };
+}
+
+/** The months from the oldest shot's to the current one, as the all time window has them. */
+function monthsSinceOldest(json: string): number {
+  const { BARISTAMODE_BREWS: shots } = JSON.parse(json) as {
+    BARISTAMODE_BREWS: { config: { unix_timestamp: number } }[];
+  };
+  const oldest = new Date(
+    Math.min(...shots.map((shot) => shot.config.unix_timestamp)) * 1000,
+  );
+  const now = new Date();
+  return (
+    (now.getFullYear() - oldest.getFullYear()) * 12 +
+    now.getMonth() -
+    oldest.getMonth() +
+    1
+  );
+}
 
 const SHOT_TIERS =
   process.env.PERF_SHOTS?.split(',').map(Number).filter(Boolean) ?? [];
@@ -129,14 +153,12 @@ for (const shots of SHOT_TIERS) {
       await showMarked(page, '/baristamode/statistics', 'statistics');
       const general = await waitUntilSettled(
         page,
-        { selector: '.stat-value', text: String(shots) },
+        { selector: '.stat-value', text: shots.toLocaleString('en-US') },
         { mark: 'statistics' },
       );
-      const daily = await waitUntilSettled(
-        page,
-        { selector: CHARTS },
-        { mark: 'statistics' },
-      );
+      const daily = await waitUntilSettled(page, chartsOf(14), {
+        mark: 'statistics',
+      });
       const values: Record<string, number> = {
         shots,
         open: general.settled,
@@ -145,22 +167,18 @@ for (const shots of SHOT_TIERS) {
         dailyCharts: daily.settled,
         dailyChartsLongestTask: daily.longestTask,
       };
-      for (const [segment, key] of [
-        ['WEEKLY', 'weekly'],
-        ['MONTHLY', 'monthly'],
-        ['ALL_TIME', 'allTime'],
+      for (const [segment, key, columns] of [
+        ['WEEKLY', 'weekly', 8],
+        ['MONTHLY', 'monthly', 6],
+        ['ALL_TIME', 'allTime', monthsSinceOldest(dataSet(shots))],
       ] as const) {
         await page
           .locator(
             `app-baristamode-statistics ion-segment-button[value="${segment}"]`,
           )
           .click();
-        // The cards stay and only change their content, so only `settled` counts.
-        const charts = await waitUntilSettled(
-          page,
-          { selector: CHARTS },
-          'input',
-        );
+        // The cards stay and change their content in place, so only `settled` counts.
+        const charts = await waitUntilSettled(page, chartsOf(columns), 'input');
         values[`${key}Charts`] = charts.settled;
         values[`${key}ChartsLongestTask`] = charts.longestTask;
       }
