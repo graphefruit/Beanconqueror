@@ -3101,7 +3101,7 @@
   },
   "src/test-utils/mock-services.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 5
     },
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1
