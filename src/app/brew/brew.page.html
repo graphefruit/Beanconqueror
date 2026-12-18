@@ -24,6 +24,7 @@
     (committed)="recent.remember($event)"
     (recentCleared)="recent.clear()"
     (suggested)="suggest($event)"
+    (focusin)="prepareSearch()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
     <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" (long-press)="longPressAdd($event)" />

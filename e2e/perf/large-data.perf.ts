@@ -358,9 +358,7 @@ for (const tier of TIERS) {
         .map((list) => list.length.toLocaleString('en-US'))
         .join('|');
       await expect(
-        brewList(page).getByRole('button', {
-          name: new RegExp(`^(${hits}) of `),
-        }),
+        brewList(page).getByText(new RegExp(`^(${hits}) of `)),
       ).toBeVisible();
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'search', {

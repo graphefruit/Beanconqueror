@@ -568,6 +568,14 @@ export class BrewPage {
     }
   }
 
+  /**
+   * Counts the suggestions as the search gets the focus, so the first letter
+   * typed does not wait for a pass over all brews.
+   */
+  public prepareSearch(): void {
+    this.candidates();
+  }
+
   public search(query: string): void {
     this.query.set(query);
     this.cards.open.set(null);

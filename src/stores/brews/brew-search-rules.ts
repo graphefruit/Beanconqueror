@@ -78,16 +78,23 @@ export function searchCandidates(
   rows: readonly SearchRow[],
   names: SearchNames,
 ): SearchCandidate[] {
-  const uses = new Map<string, Use>();
+  // Counted by value first and checked against the names once per value: a
+  // key built per brew made this the slowest step of the first keystroke.
+  const order: Use[] = [];
+  const seen: Record<SearchFacet, Map<unknown, Use>> = {
+    bean: new Map(),
+    method_of_preparation: new Map(),
+    mill: new Map(),
+  };
   const add = (facet: SearchFacet, uuid: unknown, at: number) => {
-    if (typeof uuid !== 'string' || !names[facet].has(uuid)) {
-      return;
+    let use = seen[facet].get(uuid);
+    if (!use) {
+      use = { facet, uuid: uuid as string, count: 0, last: at };
+      seen[facet].set(uuid, use);
+      order.push(use);
     }
-    const key = `${facet}\u0000${uuid}`;
-    const use = uses.get(key) ?? { facet, uuid, count: 0, last: at };
     use.count++;
     use.last = Math.max(use.last, at);
-    uses.set(key, use);
   };
   for (const row of rows) {
     const at = typeof row.at === 'number' ? row.at : 0;
@@ -98,7 +105,10 @@ export function searchCandidates(
     add('mill', row.mill, at);
   }
   const bySpelling = new Map<string, Use[]>();
-  for (const use of uses.values()) {
+  for (const use of order) {
+    if (typeof use.uuid !== 'string' || !names[use.facet].has(use.uuid)) {
+      continue;
+    }
     const label = names[use.facet].get(use.uuid) ?? '';
     const spelling = `${use.facet}\u0000${foldedText(label.trim())}`;
     bySpelling.set(spelling, [...(bySpelling.get(spelling) ?? []), use]);

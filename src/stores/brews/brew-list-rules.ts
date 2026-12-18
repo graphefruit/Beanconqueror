@@ -435,18 +435,26 @@ export function search(
   if (!searchText) {
     return rows;
   }
-  const found = (texts: readonly string[] | undefined) =>
-    texts?.some((value) => value.includes(searchText)) ?? false;
+  // Beans and methods are few against the brews: each is looked at once per
+  // search, not once per brew.
+  const found = (byUuid: ReadonlyMap<string, BrewReference>) => {
+    const uuids = new Set<unknown>();
+    for (const [uuid, reference] of byUuid) {
+      if (reference.search.some((value) => value.includes(searchText))) {
+        uuids.add(uuid);
+      }
+    }
+    return uuids;
+  };
+  const preparations = found(references.preparations);
+  const beans = found(references.beans);
   return rows.filter(
     (row) =>
       row.note.includes(searchText) ||
-      found(
-        references.preparations.get(row.method_of_preparation as string)
-          ?.search,
-      ) ||
+      preparations.has(row.method_of_preparation) ||
       (row.beans
-        ? row.beans.some((_bean) => found(references.beans.get(_bean)?.search))
-        : found(references.beans.get(row.bean as string)?.search)) ||
+        ? row.beans.some((_bean) => beans.has(_bean))
+        : beans.has(row.bean)) ||
       row.coffeeType.includes(searchText),
   );
 }
