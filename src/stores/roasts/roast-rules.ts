@@ -184,10 +184,17 @@ export function typedSharedRoast(draft: RoastDraft): SharedRoast {
 }
 
 export type GroupBean = DeepReadonly<
-  Pick<IBean, 'config' | 'frozenGroupId' | 'weight' | 'bean_roast_information'>
+  Pick<
+    IBean,
+    | 'config'
+    | 'frozenGroupId'
+    | 'frozenId'
+    | 'weight'
+    | 'bean_roast_information'
+  >
 >;
 
-/** The portions frozen from the roast of `bean`, in stored order; only itself when it has none. */
+/** The beans of the roast of `bean`, its frozen portions and the bag left open, in stored order; only itself when it was not frozen. */
 export function portionsOf<B extends GroupBean>(
   beans: readonly B[],
   bean: B,
@@ -197,9 +204,33 @@ export function portionsOf<B extends GroupBean>(
     : [bean];
 }
 
+type PortionBean = DeepReadonly<
+  Partial<Pick<IBean, 'frozenId'>> & {
+    config?: Partial<Pick<IBean['config'], 'unix_timestamp'>>;
+  }
+>;
+
+/**
+ * The frozen portions among the beans of one roast, in the order they were
+ * made, as the bean card numbers them. The bag left open keeps the group of
+ * its roast but has no frozen id: its weights belong to the roast, but it is
+ * no portion.
+ */
+export function frozenPortions<B extends PortionBean>(
+  beans: readonly B[],
+): B[] {
+  return beans
+    .filter((bean) => !!bean.frozenId)
+    .sort(
+      (a, b) =>
+        (a.config?.unix_timestamp ?? 0) - (b.config?.unix_timestamp ?? 0),
+    );
+}
+
 /** A frozen portion: which of how many, and the green weight of the whole roast. */
 export interface FrozenPart {
-  readonly part: number;
+  /** Null for the bag left open, which shares the roast but is no portion. */
+  readonly part: number | null;
   readonly parts: number;
   readonly green: number;
 }
@@ -209,17 +240,18 @@ export function frozenPart<B extends GroupBean>(
   beans: readonly B[],
   bean: B,
 ): FrozenPart | null {
-  const portions = portionsOf(beans, bean);
-  if (portions.length < 2) {
+  const roast = portionsOf(beans, bean);
+  const portions = frozenPortions(roast);
+  if (roast.length < 2 || portions.length === 0) {
     return null;
   }
+  const part =
+    portions.findIndex((portion) => portion.config.uuid === bean.config.uuid) +
+    1;
   return {
-    part:
-      portions.findIndex(
-        (portion) => portion.config.uuid === bean.config.uuid,
-      ) + 1,
+    part: part || null,
     parts: portions.length,
-    green: portions.reduce(
+    green: roast.reduce(
       (sum, portion) =>
         sum + (portion.bean_roast_information?.green_bean_weight ?? 0),
       0,

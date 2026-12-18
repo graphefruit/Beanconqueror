@@ -27,6 +27,8 @@ const roast = (
   roastingDate: date,
   weight: weights.roasted,
   frozenGroupId,
+  // Grouped here only as a frozen portion, which always has an id.
+  frozenId: frozenGroupId ? `F-${uuid}` : '',
   bean_roast_information: {
     bean_uuid: green,
     roaster_machine: machine,
@@ -214,6 +216,47 @@ describe('roast history rules', () => {
       );
       expect(rows[1].loss).toBeCloseTo(15.217, 3);
       expect(rows[2].machine).toBe('');
+    });
+
+    it('counts the frozen portions without the bag left open and opens the first portion', () => {
+      const open = {
+        ...roast('o', 'kenya', 'nano', DAY(3), { green: 300, roasted: 275 }),
+        frozenGroupId: 'roast',
+      };
+      const [row] = roastHistory(
+        roastIndex([
+          open,
+          roast(
+            'o-1',
+            'kenya',
+            'nano',
+            DAY(3),
+            { green: 1000, roasted: 900 },
+            'roast',
+          ),
+          roast(
+            'o-2',
+            'kenya',
+            'nano',
+            DAY(3),
+            { green: 1000, roasted: 900 },
+            'roast',
+          ),
+          roast(
+            'o-3',
+            'kenya',
+            'nano',
+            DAY(3),
+            { green: 1000, roasted: 900 },
+            'roast',
+          ),
+        ]).byGreenBean.get('kenya') ?? [],
+      ).rows;
+
+      expect(row.portions).toBe(3);
+      expect(row.bean.config?.uuid).toBe('o-1');
+      expect(row.green).toBe(3300);
+      expect(row.roasted).toBe(2975);
     });
 
     it('shows at most five rows and tells how many there are', () => {

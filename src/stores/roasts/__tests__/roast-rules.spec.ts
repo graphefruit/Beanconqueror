@@ -33,6 +33,9 @@ const ROAST: IBeanRoastInformation = {
 };
 
 /** A roasted bean with the fields the rules read. */
+const stamped = (uuid: string, unix_timestamp: number) =>
+  ({ uuid, unix_timestamp }) as IBean['config'];
+
 function bean(
   uuid: string,
   fields: Partial<IBean> = {},
@@ -100,24 +103,59 @@ describe('roast rules', () => {
   });
 
   describe('frozen portions', () => {
+    // The bag left open is stored first and keeps the group, without a
+    // frozen id; the portions are made later. Older portions may lack a
+    // freeze date, but always have an id.
     const beans = [
       bean(
-        'a',
+        'open',
         { frozenGroupId: 'bag' },
-        { green_bean_weight: 40, humidity: 70 },
+        { green_bean_weight: 20, humidity: 70 },
+      ),
+      bean(
+        'a',
+        { frozenGroupId: 'bag', frozenId: 'K1', config: stamped('a', 2) },
+        { green_bean_weight: 40 },
       ),
       bean('other', {}, { green_bean_weight: 500 }),
-      bean('b', { frozenGroupId: 'bag' }, { green_bean_weight: 40 }),
-      bean('c', { frozenGroupId: 'bag' }, null),
+      bean(
+        'c',
+        { frozenGroupId: 'bag', frozenId: 'K3', config: stamped('c', 3) },
+        null,
+      ),
+      bean(
+        'b',
+        { frozenGroupId: 'bag', frozenId: 'K2', config: stamped('b', 2) },
+        { green_bean_weight: 40 },
+      ),
     ];
 
-    it('names the portion and the green weight of the whole roast', () => {
-      expect(frozenPart(beans, beans[2])).toEqual({
+    it('numbers the portions in the order they were made, without the open bag', () => {
+      expect(frozenPart(beans, beans[4])).toEqual({
         part: 2,
         parts: 3,
-        green: 80,
+        green: 100,
       });
-      expect(frozenPart(beans, beans[1])).toBeNull();
+      expect(frozenPart(beans, beans[1])?.part).toBe(1);
+      expect(frozenPart(beans, beans[3])?.part).toBe(3);
+      expect(frozenPart(beans, beans[2])).toBeNull();
+    });
+
+    it('gives the open bag the roast and its portions, but no number', () => {
+      expect(frozenPart(beans, beans[0])).toEqual({
+        part: null,
+        parts: 3,
+        green: 100,
+      });
+    });
+
+    it('has no portions for a group without a frozen bean', () => {
+      const unfrozen = [
+        bean('x', { frozenGroupId: 'bag' }),
+        bean('y', { frozenGroupId: 'bag' }),
+      ];
+
+      expect(frozenPart(unfrozen, unfrozen[0])).toBeNull();
     });
   });
 
