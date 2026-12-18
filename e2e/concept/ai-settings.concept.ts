@@ -35,7 +35,6 @@ const PAGE_APP: Targets = {
   key: 'app-settings-ai ion-item.api-key',
   keyLabel: 'app-settings-ai ion-item.api-key [slot="label"]',
   keyField: 'app-settings-ai ion-item.api-key input',
-  keyEnd: 'app-settings-ai .key-end',
   keyToggle: 'app-settings-ai .key-toggle',
   baseUrl: 'ion-input[id="ai.baseUrl"]',
   baseUrlField: 'ion-input[id="ai.baseUrl"] input',

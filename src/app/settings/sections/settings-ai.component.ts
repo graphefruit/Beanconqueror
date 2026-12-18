@@ -21,7 +21,6 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import {
   aiProviderChoices,
   aiProviderLabel,
-  apiKeyEnd,
   isCloudAiProvider,
   promptAppendixText,
 } from '../../../stores/settings/ai-provider-rules';
@@ -86,14 +85,10 @@ export class SettingsAiComponent {
     computation: ({ key, editing }, previous) =>
       editing && previous ? previous.value : key,
   });
-  /** The end shown beside the hidden key, while it is not typed in. */
-  protected readonly keyEnd = computed(() =>
-    this.keyShown() || this.keyEditing()
-      ? ''
-      : apiKeyEnd(this.settings().cloud_ai_api_key),
+  /** A stored key is hidden: said with the field's name. */
+  protected readonly keyHidden = computed(
+    () => !this.keyShown() && !!this.settings().cloud_ai_api_key,
   );
-  /** The end said character by character: "7 Q x 2". */
-  protected readonly keyEndSaid = computed(() => [...this.keyEnd()].join(' '));
 
   protected async chooseProvider(): Promise<void> {
     const current = this.settings().ai_provider;
