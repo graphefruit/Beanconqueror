@@ -115,4 +115,18 @@ describe('StartSplashService', () => {
       jasmine.any(Error),
     );
   });
+
+  it('stops waiting for the first page and the longest wait once hidden', async () => {
+    const clearTimeout = spyOn(window, 'clearTimeout').and.callThrough();
+    const splash = startSplash();
+    expect(events.observed).toBeTrue();
+
+    document.body.dispatchEvent(
+      new CustomEvent('willPresent', { bubbles: true }),
+    );
+    await splash.shown;
+
+    expect(events.observed).toBeFalse();
+    expect(clearTimeout).toHaveBeenCalled();
+  });
 });

@@ -76,6 +76,7 @@ sequenceDiagram
     App->>App: (native only) UIExportImportHelper.checkBackup()
     App->>Storage: initializeStorage() for all 11 collections
     App->>Storage: Promise.all(storageReady())
+    App->>App: __finishStart(): await Swiper (loaded since the component was created)
     App->>App: __setDeviceLanguage(), so messages of the migrations are in the app language
     App->>Update: __checkUpdate() → UIUpdate.checkUpdate() (migrations)
     App->>Storage: DeleteCommands.finishInterrupted()

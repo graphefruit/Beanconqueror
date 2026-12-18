@@ -44,6 +44,8 @@ export class StartSplashService {
     this.markShown = resolve;
   });
   private hiding?: Promise<void>;
+  /** Ends the timer and the listeners that wait to hide it. */
+  private stopWaiting: () => void = () => undefined;
 
   public start(): void {
     const timer = setTimeout(() => void this.hide(), LONGEST_SPLASH_MS);
@@ -57,11 +59,12 @@ export class StartSplashService {
       .subscribe(() =>
         afterNextRender(() => void this.hide(), { injector: this.injector }),
       );
-    this.destroyRef.onDestroy(() => {
+    this.stopWaiting = () => {
       clearTimeout(timer);
       this.document.removeEventListener('willPresent', this.onPresent, true);
       firstPage.unsubscribe();
-    });
+    };
+    this.destroyRef.onDestroy(() => this.stopWaiting());
   }
 
   private readonly onPresent = (): void => {
@@ -74,7 +77,7 @@ export class StartSplashService {
   }
 
   private async __hide(): Promise<void> {
-    this.document.removeEventListener('willPresent', this.onPresent, true);
+    this.stopWaiting();
     try {
       await this.splashScreen.hide();
     } catch (ex) {
