@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -88,6 +89,8 @@ export class CloudModelPickerComponent {
   public readonly apiKey = input.required<string>();
   public readonly baseUrl = input<string>();
   public readonly value = input('');
+  /** Shown as a centred dialog, which keeps its own height. */
+  public readonly tablet = input(false);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -123,6 +126,10 @@ export class CloudModelPickerComponent {
     () => this.typing() || !!this.models.error(),
   );
   protected readonly failed = computed(() => !!this.models.error());
+  /** The list with its search: 90 % high, so typing a search never moves it. */
+  private readonly listShown = computed(
+    () => this.models.hasValue() && !this.byHand(),
+  );
   /** The model name typed by hand. */
   protected readonly typed = linkedSignal(() => this.value());
   /** A model name of the provider, as an example in the empty field. */
@@ -140,10 +147,19 @@ export class CloudModelPickerComponent {
       modalController,
       tablet,
       CloudModelPickerComponent,
-      { ...props },
-      undefined,
-      true,
+      { ...props, tablet },
     );
+  }
+
+  public constructor() {
+    effect(() => {
+      this.host.nativeElement
+        .closest('ion-modal')
+        ?.classList.toggle(
+          'bq-sheet--tall',
+          this.listShown() && !this.tablet(),
+        );
+    });
   }
 
   protected choose(event: RadioGroupCustomEvent<string>): void {

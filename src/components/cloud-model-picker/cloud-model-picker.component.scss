@@ -10,19 +10,29 @@ ion-content {
   --padding-bottom: calc(var(--bq-space-4) + env(safe-area-inset-bottom, 0px));
 }
 
-.search {
-  padding: var(--bq-space-1) var(--bq-gutter) 0;
+.search + ion-list.bq-rows {
+  margin-top: var(--bq-space-3);
 }
 
 .state {
   margin: var(--bq-space-3) var(--bq-gutter);
-  color: var(--bq-text-secondary);
+  color: var(--bq-text-primary);
 }
 
+// Loading: the spinner of 40 in the accent, centred above its sentence.
 .loading {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: var(--bq-space-3);
+  margin-block: var(--bq-space-6);
+  text-align: center;
+
+  ion-spinner {
+    width: calc(var(--bq-space-8) + var(--bq-space-2));
+    height: calc(var(--bq-space-8) + var(--bq-space-2));
+    color: var(--bq-text-accent);
+  }
 }
 
 .code {

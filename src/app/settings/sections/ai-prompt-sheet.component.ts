@@ -24,7 +24,7 @@ import { SettingsEditor } from '../settings-editor';
 
 /**
  * "Prompt appendix": the instructions added to every request that reads a
- * bean label, said with the field as its description. What is typed is saved once the sheet closes, however it is
+ * bean label. What is typed is saved once the sheet closes, however it is
  * closed, so a swipe does not lose it.
  */
 @Component({
@@ -41,8 +41,28 @@ import { SettingsEditor } from '../settings-editor';
     IonTextarea,
   ],
   styles: `
+    .hint {
+      margin: 0;
+      padding: var(--bq-space-1) var(--bq-gutter) 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
     ion-list.bq-rows {
       margin-top: var(--bq-space-3);
+    }
+
+    /* The field is a row of its card: its text on the inset of the rows,
+       without the frame and fill of the older forms (app.scss). */
+    ion-list.bq-rows ion-item {
+      --padding-start: 0;
+    }
+
+    ion-list.bq-rows ion-textarea {
+      --background: transparent;
+      margin: 0;
+      border: 0;
     }
   `,
   template: `
@@ -51,11 +71,16 @@ import { SettingsEditor } from '../settings-editor';
       (closed)="close()"
     />
     <ion-content>
+      <!-- Shown above the field as drawn; said with the field as its description. -->
+      <p class="hint" aria-hidden="true">
+        {{ 'CLOUD_AI_PROMPT_APPENDIX_HINT' | translate }}
+      </p>
       <ion-list class="bq-rows" inset>
         <ion-item>
           <ion-textarea
+            class="bq-hint-said"
             labelPlacement="stacked"
-            rows="4"
+            rows="3"
             [autoGrow]="true"
             [label]="'CLOUD_AI_PROMPT_APPENDIX_FIELD' | translate"
             [placeholder]="'CLOUD_AI_PROMPT_APPENDIX_EXAMPLE' | translate"
@@ -67,7 +92,11 @@ import { SettingsEditor } from '../settings-editor';
       </ion-list>
     </ion-content>
     <ion-footer>
-      <app-save-line label="CLOUD_AI_PROMPT_APPENDIX_DONE" (save)="close()" />
+      <app-save-line
+        detail
+        label="CLOUD_AI_PROMPT_APPENDIX_DONE"
+        (save)="close()"
+      />
     </ion-footer>
   `,
 })

@@ -66,9 +66,41 @@
   }
 }
 
-// "Show" / "Hide" of the API key at the end of its field, a target of 44.
+// The typed fields of the AI settings are rows of their card: without the
+// strong line of the older forms below them.
+.base-url {
+  --border-color: var(--ion-item-border-color);
+}
+
+:is(.key-row, .base-url) ion-input {
+  --border-width: 0;
+}
+
+// The key field and "Show" side by side while both fit; at large text sizes
+// "Show" moves below the field, so the label is never cut off.
+.key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--bq-space-3);
+  width: 100%;
+
+  ion-input {
+    flex: 1 1 12em;
+    min-width: 0;
+  }
+
+  [slot='label'] {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+}
+
+// "Show" / "Hide" at the end of the row, a target of 44.
 .key-toggle {
   min-width: var(--bq-touch-target);
+  margin-inline-start: auto;
 }
 
 // The end of the hidden key beside its dots, as typed.

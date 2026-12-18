@@ -13,6 +13,7 @@ import {
   expectRowsInset,
   expectSteppersApart,
   expectTapTargets,
+  expectUncut,
   frontPage,
   screenParts,
 } from './support/small-screen';
@@ -37,7 +38,8 @@ type Check =
   | 'steppers'
   | 'links'
   | 'oneLine'
-  | 'hyphens';
+  | 'hyphens'
+  | 'uncut';
 
 interface Screen {
   name: string;
@@ -56,6 +58,8 @@ interface Screen {
   oneLine?: string;
   /** Texts that are not hyphenated: sentences whose words fit, log lines. */
   unhyphenated?: string;
+  /** Labels Ionic would end in "…" when the row is narrow; they wrap instead. */
+  uncut?: string;
 }
 
 // A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
@@ -315,8 +319,14 @@ const SCREENS: Screen[] = [
       overflow:
         'the head title "Datenschutz & Verbindungen" reaches past the screen edge',
     },
+    uncut: 'ion-item.api-key [slot="label"]',
     seed: (data) => {
-      data.SETTINGS[0].ai_provider = 'OPENAI';
+      // A stored key, so its hidden end and "Show" share the row with its label.
+      Object.assign(data.SETTINGS[0], {
+        ai_provider: 'OPENAI',
+        cloud_ai_api_key: 'sk-test-7Qx2',
+        cloud_ai_model: 'gpt-4o-mini',
+      });
     },
   },
 ];
@@ -395,7 +405,12 @@ for (const screen of SCREENS) {
       );
     }
 
-    const { oneLine, unhyphenated } = screen;
+    const { oneLine, unhyphenated, uncut } = screen;
+    if (uncut) {
+      check('uncut', 'shows its field labels whole', async (page) =>
+        expectUncut((await frontPage(page)).locator(uncut)),
+      );
+    }
     if (oneLine) {
       check('oneLine', 'keeps names on one line', async (page) =>
         expectOneLine((await frontPage(page)).locator(oneLine)),

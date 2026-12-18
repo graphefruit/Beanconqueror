@@ -193,25 +193,6 @@ describe('sheet wrappers', () => {
     expect(closed.created[0].htmlAttributes).toEqual({ 'aria-label': 'Name' });
   });
 
-  it('openChosen keeps a sheet with a search tall when asked', async () => {
-    const chosen = fakeModals({ data: 'gpt-5', role: CHOSEN_ROLE });
-
-    await openChosen(
-      chosen.controller,
-      false,
-      TestSheetComponent,
-      {},
-      undefined,
-      true,
-    );
-    await openChosen(chosen.controller, false, TestSheetComponent, {});
-
-    expect(chosen.created.map(({ cssClass }) => cssClass)).toEqual([
-      ['bq-sheet', 'bq-sheet--tall'],
-      'bq-sheet',
-    ]);
-  });
-
   it('openMachineSheet resolves the answer only when it was done', async () => {
     const done = fakeModals({ data: 'forget', role: SHEET_DONE });
     const closed = fakeModals({ data: 'forget', role: 'cancel' });

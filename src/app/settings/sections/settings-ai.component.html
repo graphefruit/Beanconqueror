@@ -6,6 +6,8 @@
   </ion-item>
   @if (cloudAi()) {
   <ion-item class="api-key">
+    <!-- Field and "Show" share the row while both fit; at large text "Show" moves below. -->
+    <div class="key-row">
     <ion-input id="ai.apiKey" labelPlacement="stacked" [type]="keyShown() ? 'text' : 'password'" [clearOnEdit]="false"
       [value]="keyValue()" (ionFocus)="keyEditing.set(true)" (ionBlur)="keyEditing.set(false)"
       (ionChange)="saveKey($event.detail.value)" name="cloud_ai_api_key" placeholder="sk-..."
@@ -16,14 +18,15 @@
       <span slot="end" class="key-end" aria-hidden="true">{{ keyEnd() }}</span>
       }
     </ion-input>
-    <button type="button" slot="end" class="bq-textlink key-toggle"
+    <button type="button" class="bq-textlink key-toggle"
       [attr.aria-label]="(keyShown() ? 'CLOUD_AI_API_KEY_HIDE_SAID' : 'CLOUD_AI_API_KEY_SHOW_SAID') | translate"
       (click)="keyShown.set(!keyShown())">
       {{ (keyShown() ? 'CLOUD_AI_API_KEY_HIDE' : 'CLOUD_AI_API_KEY_SHOW') | translate }}
     </button>
+    </div>
   </ion-item>
   @if (settings().ai_provider === aiProviderEnum.CUSTOM) {
-  <ion-item>
+  <ion-item class="base-url">
     <ion-input id="ai.baseUrl" labelPlacement="stacked" [label]="'CLOUD_AI_BASE_URL' | translate"
       [ngModel]="settings().cloud_ai_base_url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ cloud_ai_base_url: $event })"
       name="cloud_ai_base_url" placeholder="https://my-llm-server.com/v1" spellcheck="false" type="text" />

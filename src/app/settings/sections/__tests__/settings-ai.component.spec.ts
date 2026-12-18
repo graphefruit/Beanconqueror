@@ -51,7 +51,7 @@ describe('SettingsAiComponent', () => {
 
   function keyToggle(): HTMLButtonElement {
     return harness.element.querySelector<HTMLButtonElement>(
-      'ion-item.api-key > button',
+      '.key-row > button',
     );
   }
 
@@ -321,6 +321,7 @@ describe('SettingsAiComponent', () => {
             apiKey: 'key',
             baseUrl: harness.initial.cloud_ai_base_url,
             value: 'claude-old',
+            tablet: false,
           },
         }),
       ]);
@@ -433,10 +434,15 @@ describe('AiPromptSheetComponent', () => {
     await harness.render();
 
     expect(field().value).toBe('Old');
-    // Ionic gives the field its helper text as its description.
-    expect(field().helperText).toBe(
+    // Shown above the field; Ionic gives the field its helper text as its
+    // description, hidden below it.
+    const shown = harness.element.querySelector('p.hint');
+    expect(shown.textContent.trim()).toBe(
       'Added to every request that reads a bean label.',
     );
+    expect(shown.getAttribute('aria-hidden')).toBe('true');
+    expect(field().helperText).toBe(shown.textContent.trim());
+    expect(field().classList).toContain('bq-hint-said');
   });
 
   it('saves what is typed once it closes, however it is closed', async () => {

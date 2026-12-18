@@ -160,6 +160,41 @@ describe('CloudModelPickerComponent', () => {
     expect(modal.dismiss).toHaveBeenCalledOnceWith('gpt-5', CHOSEN_ROLE);
   });
 
+  describe('its height', () => {
+    const tall = () => modal.classList.contains('bq-sheet--tall');
+
+    it('is 90 % while the list shows, so a search never moves it', async () => {
+      answer([{ id: 'gpt-5' }]);
+      await render();
+
+      expect(tall()).toBeTrue();
+    });
+
+    it('follows its content while it loads and while a name is typed', async () => {
+      let respond: (_response: Response) => void = () => undefined;
+      fetchModels.and.returnValue(
+        new Promise((resolve) => (respond = resolve)),
+      );
+      const fixture = create();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(tall()).toBeFalse();
+
+      respond(new Response('{}', { status: 401 }));
+      await fixture.whenStable();
+      expect(tall()).toBeFalse();
+    });
+
+    it('stays as high as its content as a dialog on a tablet', async () => {
+      answer([{ id: 'gpt-5' }]);
+      const fixture = create();
+      fixture.componentRef.setInput('tablet', true);
+      await fixture.whenStable();
+
+      expect(tall()).toBeFalse();
+    });
+  });
+
   describe('typing the name by hand', () => {
     function typeRow(element: HTMLElement): HTMLElement | undefined {
       return [

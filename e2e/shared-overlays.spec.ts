@@ -217,7 +217,11 @@ test.describe('the cloud model chooser', () => {
       .fill('ft:gpt-4o-mini:own');
     await expect(page.getByText('No models found.')).toBeVisible();
     await page.getByRole('button', { name: 'Enter model name' }).click();
-    const name = page.getByRole('textbox', { name: 'Model name' });
+    // Ionic's scroll assist shows a disabled copy of a focused field.
+    const name = page.getByRole('textbox', {
+      name: 'Model name',
+      disabled: false,
+    });
     await expect(name).toBeFocused();
     await expect(name).toHaveValue('ft:gpt-4o-mini:own');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();

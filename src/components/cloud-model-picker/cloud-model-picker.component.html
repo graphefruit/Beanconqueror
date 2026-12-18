@@ -33,7 +33,7 @@
     </ion-list>
   } @else {
     <ion-searchbar
-      class="search"
+      class="bq-field search"
       [placeholder]="'CLOUD_AI_SEARCH_MODELS' | translate"
       [searchName]="'CLOUD_AI_SEARCH_MODELS' | translate"
       [value]="searchTerm()"
@@ -77,6 +77,6 @@
 </ion-content>
 @if (byHand()) {
   <ion-footer>
-    <app-save-line label="CLOUD_AI_MODEL_APPLY" (save)="apply()" />
+    <app-save-line detail label="CLOUD_AI_MODEL_APPLY" (save)="apply()" />
   </ion-footer>
 }

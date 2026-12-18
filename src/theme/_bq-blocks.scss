@@ -1296,6 +1296,17 @@ $bq-page: ':where(.bq-page):is(html *)';
     margin: 0;
   }
 
+  // A field whose hint is shown above it: Ionic's helper text below it only
+  // describes the field to screen readers (aria-describedby).
+  ion-textarea.bq-hint-said .textarea-bottom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   // The focused field: its frame turns into a 2px coral one.
   :is(ion-input, ion-textarea).bq-field.has-focus {
     border-color: var(--bq-text-accent);
