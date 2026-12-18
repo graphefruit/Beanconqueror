@@ -446,7 +446,7 @@ describe('MillPage', () => {
     // The bar has only the button to sort and filter.
     const buttons = element.querySelectorAll('app-header ion-button');
     expect(buttons.length).toBe(1);
-    expect(buttons[0].closest('app-list-filter-button')).not.toBeNull();
+    expect(buttons[0].classList).toContain('filter');
   });
 
   it('says that no grinder was added and offers to add the first', () => {

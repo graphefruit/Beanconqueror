@@ -11,7 +11,7 @@
       <app-bar-title [title]="'PROFILE_HUB.GREEN_BEANS' | translate" titleId="green-bean-list-title" />
     </ng-container>
     @if (searchable()) {
-      <app-list-filter-button header-slot="end" [say]="filterSay()" [count]="archive() ? 1 : 0" (pressed)="openFilter()" />
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="archive() ? 1 : 0" (clicked)="openFilter()" />
     }
   </app-header>
 </ion-header>

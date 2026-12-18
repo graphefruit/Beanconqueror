@@ -164,7 +164,7 @@ describe('Sanremo profile pages', () => {
 
       bed.modals.results.push({ data: 'name', role: 'choose' });
       element
-        .querySelector<HTMLElement>('app-list-filter-button ion-button')
+        .querySelector<HTMLElement>('ion-header ion-button.filter')
         .click();
       await settle();
       expect(bed.modals.propsOf(ChoiceSheetComponent).value).toBe('group');

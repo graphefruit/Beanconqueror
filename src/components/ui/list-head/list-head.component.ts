@@ -63,10 +63,10 @@ function fitsField(field: HTMLElement, text: string): boolean {
 }
 
 /**
- * The head of a list (V4 2.1): its title and the search; the button to sort
- * and filter is in the bar (`app-list-filter-button`), also while a page
- * leaves the search out. While the field has the focus and is empty, the
- * terms searched last in this list (`recent`) show below it (V5 T3).
+ * The head of a list: its title and the search. The button to sort and
+ * filter is in the bar, so it stays when a page leaves the search out.
+ * While the field has the focus and is empty, the terms searched last in
+ * this list (`recent`) show below it.
  * What the page adds, e.g. its "+" button, follows right after the search,
  * so it comes next when tabbing.
  */
@@ -203,6 +203,8 @@ export class ListHeadComponent {
   );
 
   public constructor() {
+    // Also the symbol of the button to sort and filter in the bar of each
+    // page with this head.
     addIcons({ optionsOutline, timeOutline });
     let used = false;
     effect(() => {

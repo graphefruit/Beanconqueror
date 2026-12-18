@@ -2,7 +2,7 @@
   <app-header class="bq-list-bar" singleLine title="">
     <app-bar-title header-slot="start" [title]="'NAV_BEANS' | translate" titleId="bean-list-title" />
     @if (searchable()) {
-      <app-list-filter-button header-slot="end" [say]="filterSay()" [count]="filters()" (pressed)="openFilter()" />
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="filters()" (clicked)="openFilter()" />
     }
     <app-header-button header-slot="end" icon="scan-outline" buttonClass="" [ariaLabel]="scanLabel() | translate" (clicked)="scan()" />
     <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" hasPopup="dialog" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />

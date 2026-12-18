@@ -1050,7 +1050,6 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Name key of a method type or style (unknown type included)             | `typeNameKey()`, `styleKey()`                                          | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
 | Search by name (case, accents, "ae" for "ä")                           | `nameMatches()`, `nameMatching()`                                      | `src/stores/core/name-match.ts`, `archive-list.ts`            |
 | List title in the bar once it has scrolled away                        | `app-bar-title` next to `app-list-head`                                | `src/components/ui/bar-title/`                                |
-| Button to sort and filter a list, with its count, in the bar           | `app-list-filter-button`                                               | `src/components/ui/list-head/`                                |
 | Open / archive list with archive row                                   | `archiveListRows()`, `ListShow`, `ListRow`                             | `src/stores/core/archive-list.ts`                             |
 | Store for a collection                                                 | `CollectionStore`                                                      | `src/stores/core/collection-store.ts`                         |
 | Copy JSON data so nothing is shared                                    | `jsonCopy()`                                                           | `src/stores/core/read-only.ts`                                |

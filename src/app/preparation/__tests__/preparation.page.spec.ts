@@ -630,7 +630,7 @@ describe('PreparationPage', () => {
 
         expect(cards()).toEqual([]);
         expect(
-          document.activeElement?.matches('app-list-filter-button ion-button'),
+          document.activeElement?.matches('ion-header ion-button.filter'),
         ).toBe(true);
       });
 
@@ -708,7 +708,7 @@ describe('PreparationPage', () => {
 
         expect(cards()).toEqual(['Espresso', 'V60']);
         expect(
-          document.activeElement?.matches('app-list-filter-button ion-button'),
+          document.activeElement?.matches('ion-header ion-button.filter'),
         ).toBe(true);
       });
 
@@ -896,7 +896,7 @@ describe('PreparationPage', () => {
         expect(page().narrowed()).toBeFalse();
         expect(cards()).toEqual(['Espresso', 'V60']);
         expect(
-          document.activeElement?.matches('app-list-filter-button ion-button'),
+          document.activeElement?.matches('ion-header ion-button.filter'),
         ).toBe(true);
       });
     });

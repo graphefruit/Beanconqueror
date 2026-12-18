@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 
 import {
+  IonButton,
   IonContent,
   IonHeader,
   IonIcon,
@@ -24,7 +25,6 @@ import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
-import { ListFilterButtonComponent } from '../../components/ui/list-head/list-filter-button.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { UILog } from '../../services/uiLog';
 import {
@@ -90,9 +90,9 @@ interface Row {
     SrPageHeadComponent,
     BarTitleComponent,
     ListHeadComponent,
-    ListFilterButtonComponent,
     IonContent,
     IonHeader,
+    IonButton,
     IonIcon,
     IonItem,
     IonLabel,

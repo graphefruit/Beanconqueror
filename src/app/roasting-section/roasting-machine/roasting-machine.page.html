@@ -13,7 +13,9 @@
       }
       <app-bar-title [title]="kind.title | translate" titleId="roasting-machine-list-title" />
     </ng-container>
-    <app-list-filter-button header-slot="end" [say]="filterSay()" (pressed)="openFilter()" />
+    @if (filterSay()) {
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" (clicked)="openFilter()" />
+    }
   </app-header>
 </ion-header>
 

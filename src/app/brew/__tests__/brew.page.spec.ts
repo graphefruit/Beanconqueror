@@ -793,9 +793,7 @@ describe('BrewPage', () => {
 
     expect(element.querySelector('h1')?.textContent?.trim()).toBe('Brühungen');
     // In the bar; Ionic moves the name from the host into its button.
-    const filter = element.querySelector(
-      'ion-header app-list-filter-button ion-button',
-    );
+    const filter = element.querySelector('ion-header ion-button.filter');
     expect(
       filter?.shadowRoot?.querySelector('button')?.getAttribute('aria-label') ??
         filter?.getAttribute('aria-label'),

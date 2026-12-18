@@ -29,7 +29,7 @@ const LIST_APP: Targets = {
   back: 'app-green-beans ion-back-button',
   title: 'app-green-beans app-list-head h1',
   search: 'app-green-beans app-list-head ion-searchbar',
-  filter: 'app-green-beans app-list-filter-button ion-button',
+  filter: 'app-green-beans ion-header ion-button.filter',
   card: 'app-green-bean-card',
   name: 'app-green-bean-card .title',
   line: 'app-green-bean-card .sub',
