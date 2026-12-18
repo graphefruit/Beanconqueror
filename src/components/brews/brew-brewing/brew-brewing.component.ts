@@ -110,6 +110,7 @@ import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
+import { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparationDeviceBrew';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
@@ -168,6 +169,7 @@ import {
   ScaleTakes,
   scaleTakesWithoutPart,
 } from '../../../stores/brews/brew-bean-scale-rules';
+import { machineForMethod } from '../../../stores/brews/brew-form-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
@@ -343,6 +345,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly vesselWords = inject(VesselWording);
   /** The vessel was chosen in this form; the method no longer changes it. */
   private vesselChosenByHand = false;
+  /** Machine data of a method chosen before, see machineForMethod. */
+  private machineAside: IPreparationDeviceBrew | undefined;
   /** How the beverage quantity was taken from the scale, below its field. */
   protected readonly beverageNote = signal('');
   /** The multiple of the speech interval the brew timer reached last. */
@@ -1042,6 +1046,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public preparationChosen() {
     // The graph follows the method on its own, see followGraphDevices.
     this.setChoosenPreparation();
+    const machine = machineForMethod(
+      this.data.preparationDeviceBrew,
+      this.machineAside,
+      this.getPreparation()?.connectedPreparationDevice?.type,
+    );
+    this.data.preparationDeviceBrew = machine.data;
+    this.machineAside = machine.aside;
     this.resetPreparationTools();
     if (
       !this.isEdit &&

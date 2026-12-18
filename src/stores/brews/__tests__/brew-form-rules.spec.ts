@@ -1,5 +1,10 @@
 import { Brew } from '../../../classes/brew/brew';
-import { brewFormChanged, brewFormState } from '../brew-form-rules';
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import {
+  brewFormChanged,
+  brewFormState,
+  machineForMethod,
+} from '../brew-form-rules';
 
 const IDLE = { timerRunning: false, enteredWhileLoading: false };
 const TIMER = { timerRunning: true, enteredWhileLoading: false };
@@ -82,5 +87,71 @@ describe('brew form rules', () => {
         IDLE,
       ),
     ).toBeFalse();
+  });
+});
+
+describe('machine data of a brew form', () => {
+  const sanremo = {
+    type: PreparationDeviceType.SANREMO_YOU,
+    params: { stopAtWeight: 36 },
+  };
+  const meticulous = {
+    type: PreparationDeviceType.METICULOUS,
+    params: { chosenProfileId: 'p1' },
+  };
+
+  it('keeps the data of the machine the method has', () => {
+    expect(
+      machineForMethod(sanremo, undefined, PreparationDeviceType.SANREMO_YOU),
+    ).toEqual({ data: sanremo, aside: undefined });
+  });
+
+  it('sets the data aside for a method without that machine', () => {
+    const { data, aside } = machineForMethod(
+      sanremo,
+      undefined,
+      PreparationDeviceType.NONE,
+    );
+
+    expect(data.type).toBe(PreparationDeviceType.NONE);
+    expect(data.params).toBeUndefined();
+    expect(aside).toBe(sanremo);
+  });
+
+  it('gives a fresh object to another machine, so the set aside data stays', () => {
+    const { data, aside } = machineForMethod(
+      sanremo,
+      undefined,
+      PreparationDeviceType.METICULOUS,
+    );
+
+    expect(data).not.toBe(sanremo);
+    expect(data.type).toBe(PreparationDeviceType.NONE);
+    expect(aside).toBe(sanremo);
+  });
+
+  it('brings the set aside data back with its machine', () => {
+    const none = machineForMethod(sanremo, undefined, undefined).data;
+
+    expect(
+      machineForMethod(none, sanremo, PreparationDeviceType.SANREMO_YOU),
+    ).toEqual({ data: sanremo, aside: undefined });
+  });
+
+  it('swaps the data of two machines', () => {
+    expect(
+      machineForMethod(meticulous, sanremo, PreparationDeviceType.SANREMO_YOU),
+    ).toEqual({ data: sanremo, aside: meticulous });
+  });
+
+  it('keeps what is set aside when the form holds no machine data', () => {
+    const { data, aside } = machineForMethod(
+      undefined,
+      sanremo,
+      PreparationDeviceType.NONE,
+    );
+
+    expect(data.type).toBe(PreparationDeviceType.NONE);
+    expect(aside).toBe(sanremo);
   });
 });
