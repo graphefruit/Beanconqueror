@@ -68,6 +68,23 @@ describe('analyticsConsent', () => {
     expect(analytics.enableTracking).toHaveBeenCalledTimes(1);
   });
 
+  it('does not track a yes whose write ends after a no given meanwhile', async () => {
+    const writes: ((saved: boolean) => void)[] = [];
+    const write: AnalyticsWrite = () =>
+      new Promise<boolean>((resolve) => writes.push(resolve));
+    const answer = consent(write);
+
+    const yes = answer(true, 1);
+    const no = answer(false, 2);
+    writes[1](true);
+    await no;
+    writes[0](true);
+    await yes;
+
+    expect(analytics.disableTracking).toHaveBeenCalledTimes(1);
+    expect(analytics.enableTracking).not.toHaveBeenCalled();
+  });
+
   it('writes through the settings store and reports a failed yes without tracking', async () => {
     store.fail = true;
 

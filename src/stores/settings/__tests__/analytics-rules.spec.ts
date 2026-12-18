@@ -4,7 +4,6 @@ import {
   analyticsAnswer,
   AnalyticsReminderState,
   remindsOfAnalytics,
-  textParagraphs,
 } from '../analytics-rules';
 
 describe('analyticsAnswer', () => {
@@ -74,20 +73,5 @@ describe('remindsOfAnalytics', () => {
     expect(
       remindsOfAnalytics(state, moment('2027-02-28T12:00:00').valueOf()),
     ).toBeTrue();
-  });
-});
-
-describe('textParagraphs', () => {
-  it('splits at runs of <br> in any spelling and drops empty parts', () => {
-    expect(textParagraphs('One.<br/><br/>Two. <br>Three.<BR />')).toEqual([
-      'One.',
-      'Two.',
-      'Three.',
-    ]);
-  });
-
-  it('keeps a text without breaks whole', () => {
-    expect(textParagraphs('Only one.')).toEqual(['Only one.']);
-    expect(textParagraphs('')).toEqual([]);
   });
 });

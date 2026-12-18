@@ -1,12 +1,12 @@
 <ion-content>
-  <div class="column">
+  <div class="column bq-measure">
     <h1 class="title" tabindex="-1">{{ 'ANALYTICS_INFORMATION_TITLE' | translate }}</h1>
     @for (paragraph of paragraphs(); track $index) {
-      <p class="text bq-measure">{{ paragraph }}</p>
+      <p class="text">{{ paragraph }}</p>
     }
     <div class="answers">
-      <ion-button class="bq-secondary" fill="outline" (click)="answer(false)">{{ 'DO_NOT_ACTIVE' | translate }}</ion-button>
-      <ion-button class="bq-secondary" fill="outline" (click)="answer(true)">{{ 'ACTIVATE' | translate }}</ion-button>
+      <ion-button class="bq-secondary" fill="outline" [disabled]="page.saving()" (click)="answer(false)">{{ 'DO_NOT_ACTIVE' | translate }}</ion-button>
+      <ion-button class="bq-secondary" fill="outline" [disabled]="page.saving()" (click)="answer(true)">{{ 'ACTIVATE' | translate }}</ion-button>
     </div>
   </div>
 </ion-content>

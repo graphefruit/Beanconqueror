@@ -1388,7 +1388,6 @@
     "NAV_BARISTAMODE_SECTION": "バリスタモード",
     "PRESSURE_THRESHOLD_STOP_ACTIVE": "指定圧力でタイマーを停止する",
     "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "この設定はエスプレッソ専用です。最低 10 秒経過し、かつ最低 1 bar の圧力に 1 回以上達した後から、設定した最小圧力閾値が確認されます。閾値に達したら抽出が停止されます。注意: スマートスケールが接続されている場合は動作しません。",
-    "ANALYTICS_INFORMATION": "<h1>Beanconqueror でのコーヒーの旅<\/h1><p>あなたはすでに <b>{{BEANS_COUNT}}<\/b> 種類の豆を発見し、<b>{{BREWS_COUNT}}<\/b> 杯の美味しいコーヒーを抽出しました。あなたは真のコーヒー探求者です！<\/p><h2>コーヒーの未来を共に作ろう<\/h2><p>私たちのコミュニティでデータを共有しているのはわずか 4% です。あなたの抽出データは Beanconqueror をより良いツールにするための宝物です。<\/p><h3>共に実現できること：<\/h3><ul><li>豆の品種ごとの理想的なパラメータの解明<\/li><li>コーヒー入門に向けた科学的ガイドの作成<\/li><li>抽出変数とフレーバープロファイルの複雑な関係の把握<\/li><li>Beanconqueror をさらに直感的なコーヒーの相棒にする<\/li><\/ul><h2>あなたの貢献は大切です：<\/h2><p>設定でデータ共有を有効にしてください。共有された体験はコーヒーの知識を豊かにし、Beanconqueror の未来を築きます！<\/p><h2>プライバシーを尊重します<\/h2><p>ヨーロッパ中心のドイツのチームとして、プライバシーを非常に重視しています。送信されるデータは匿名化されており、身元の特定はできません。詳細は Beanconqueror のウェブサイトをご覧ください。<\/p><h2>Beanconqueror の進化に参加しよう！<\/h2>",
     "ANALYTICS_INFORMATION_ABOUT": "{{analyticsId}} - 解析 ID は個人情報に紐付けられておらず、個人を特定することはできません。",
     "BEAN_DATA_AVERAGE_BREW_RATING": "平均抽出評価",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_PREPARATION": "抽出方法",

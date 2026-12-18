@@ -12,7 +12,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../components/ui/sheet/open-sheet';
 import { appText } from '../../services/i18n/app-language';
-import { textParagraphs } from '../../stores/settings/analytics-rules';
+import { textParagraphs } from '../../stores/core/text-paragraphs';
 
 /** The role the sheet closes with when analytics is to be turned on. */
 const CONSENTED = 'consented';
@@ -33,17 +33,14 @@ const CONSENTED = 'consented';
     IonContent,
     IonFooter,
   ],
+  // The paragraphs look as on the page of the question.
+  styleUrl: './analytics-page.scss',
   styles: `
     ion-content {
       --padding-top: 0;
     }
 
-    .text {
-      margin: 0 0 var(--bq-space-3);
-      line-height: var(--bq-leading-body);
-    }
-
-    .answers {
+    .choices {
       display: flex;
       flex-direction: column;
       gap: var(--bq-space-3);
@@ -61,7 +58,7 @@ const CONSENTED = 'consented';
       }
     </ion-content>
     <ion-footer class="ion-no-border">
-      <div class="answers">
+      <div class="choices">
         <ion-button
           class="bq-primary"
           color="accent"

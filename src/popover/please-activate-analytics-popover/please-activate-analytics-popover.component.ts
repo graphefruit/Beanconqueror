@@ -2,26 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
-  inject,
   input,
-  OnInit,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonContent,
-  ModalController,
-  Platform,
-} from '@ionic/angular';
+import { IonButton, IonContent } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment';
 
 import { appLanguage, appText } from '../../services/i18n/app-language';
+import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
-import { pluralKey } from '../../stores/core/plural-key';
-import { analyticsConsent } from '../analytics-popover/analytics-consent';
+import { countFigure } from '../../stores/core/value-text';
+import { analyticsPage } from '../analytics-popover/analytics-page';
 
 /**
  * Reminds someone who said no to analytics, once they use the app a lot:
@@ -38,57 +30,36 @@ import { analyticsConsent } from '../analytics-popover/analytics-consent';
   host: { class: 'bq-page' },
   imports: [TranslatePipe, IonContent, IonButton],
 })
-export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
-  private readonly modalController = inject(ModalController);
-  private readonly platform = inject(Platform);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly consent = analyticsConsent();
+export class PleaseActivateAnalyticsPopoverComponent {
+  public static readonly POPOVER_ID = 'please-activate-analytics-popover';
+
   private readonly language = appLanguage();
   private readonly text = appText();
-
-  public static POPOVER_ID = 'please-activate-analytics-popover';
+  protected readonly page = analyticsPage(
+    PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
+  );
 
   /** The stored beans and brews, counted by the start check that opens it. */
   public readonly beans = input.required<number>();
   public readonly brews = input.required<number>();
 
+  /** Each count as one text ("4.210 Brühungen"), its number set larger. */
   protected readonly figures = computed(() => {
     const language = this.language();
-    const figure = (count: number, key: string) => ({
-      number: numberText(count, language, { max: 0 }),
-      label: this.text(key, { count }),
-    });
+    // The number in the text is the one written with the app's grouping.
+    const figure = (key: string, count: number) => {
+      const number = numberText(count, language, { max: 0 });
+      return countFigure(this.text(key, { count: number }), number);
+    };
+    const beans = this.beans();
+    const brews = this.brews();
     return [
-      figure(
-        this.beans(),
-        pluralKey('ANALYTICS.REMINDER_BEANS', this.beans(), language),
-      ),
-      figure(
-        this.brews(),
-        pluralKey('ANALYTICS.REMINDER_BREWS', this.brews(), language),
-      ),
+      figure(countKey('ANALYTICS.REMINDER_BEANS', beans, language).key, beans),
+      figure(countKey('ANALYTICS.REMINDER_BREWS', brews, language).key, brews),
     ];
   });
 
-  public ngOnInit() {
-    // Hardware back must not skip the question.
-    const hardwareBack = this.platform.backButton.subscribeWithPriority(
-      9999,
-      () => undefined,
-    );
-    this.destroyRef.onDestroy(() => hardwareBack.unsubscribe());
-  }
-
-  /**
-   * The answer and when it was given are saved together. Closes also when
-   * that failed: the user is told, and the reminder comes again.
-   */
-  public async answer(consent: boolean): Promise<void> {
-    await this.consent(consent, moment().unix());
-    void this.modalController.dismiss(
-      { dismissed: true },
-      undefined,
-      PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
-    );
+  public answer(consent: boolean): Promise<void> {
+    return this.page.answer(consent);
   }
 }

@@ -59,14 +59,3 @@ export function remindsOfAnalytics(
     .valueOf();
   return next <= now;
 }
-
-/**
- * The paragraphs of a translated text that separates them with `<br>`, so
- * it shows without HTML; every language keeps its translation.
- */
-export function textParagraphs(text: string): string[] {
-  return text
-    .split(/(?:<br\s*\/?>\s*)+/i)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== '');
-}

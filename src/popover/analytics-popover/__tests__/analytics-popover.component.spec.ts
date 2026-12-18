@@ -138,6 +138,38 @@ describe('AnalyticsPopoverComponent', () => {
     expect(dismiss).toHaveBeenCalled();
   });
 
+  it('takes one answer and locks both while it is saved', async () => {
+    const first = fixture.componentInstance.answer(true);
+    const second = fixture.componentInstance.answer(false);
+    await fixture.whenStable();
+
+    for (const button of page().querySelectorAll<
+      HTMLElement & { disabled: boolean }
+    >('ion-button')) {
+      expect(button.disabled).toBeTrue();
+    }
+    await Promise.all([first, second]);
+    expect(store.writes.length).toBe(1);
+    expect(disableTracking).not.toHaveBeenCalled();
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('focuses the title once the dialog is shown', () => {
+    const modal = document.createElement('ion-modal');
+    modal.appendChild(page());
+    document.body.appendChild(modal);
+    // Whether a hidden Ionic modal takes a focus is up to the browser.
+    const focus = spyOn(page().querySelector('h1'), 'focus');
+    try {
+      document.body.dispatchEvent(new CustomEvent('ionModalDidPresent'));
+      expect(focus).not.toHaveBeenCalled();
+      modal.dispatchEvent(new CustomEvent('ionModalDidPresent'));
+      expect(focus).toHaveBeenCalledTimes(1);
+    } finally {
+      modal.remove();
+    }
+  });
+
   it('ends hardware back with the dialog', () => {
     fixture.destroy();
     expect(hardwareBack).toHaveBeenCalledTimes(1);

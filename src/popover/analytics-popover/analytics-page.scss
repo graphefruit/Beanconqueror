@@ -1,13 +1,13 @@
 // A question about analytics as a page of its own: the title, the text and
 // both answers at its end; the whole page scrolls. On a tablet the column
 // stays in the middle. Without a header, the page keeps clear of the notch
-// and the home indicator itself.
+// and the home indicator itself. Its width is the reading measure
+// (bq-measure).
 .column {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100%;
-  max-width: calc(68ch + 2 * var(--bq-gutter));
   margin-inline: auto;
   padding: calc(var(--bq-space-2) + var(--ion-safe-area-top)) var(--bq-gutter)
     calc(var(--bq-space-8) + var(--ion-safe-area-bottom));

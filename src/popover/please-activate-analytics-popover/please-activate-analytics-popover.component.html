@@ -1,22 +1,22 @@
 <ion-content>
-  <div class="column">
+  <div class="column bq-measure">
     <h1 class="title" tabindex="-1">{{ 'ANALYTICS.REMINDER_TITLE' | translate }}</h1>
     <!-- role list: Safari drops it from a list without bullets. Each tile is
       said as one text, "23 beans", not as a number and a word apart. -->
     <ul class="figures" role="list">
       @for (figure of figures(); track $index) {
         <li class="figure">
-          <span class="visually-hidden">{{ figure.number }} {{ figure.label }}</span>
-          <span class="number" aria-hidden="true">{{ figure.number }}</span>
-          <span class="label" aria-hidden="true">{{ figure.label }}</span>
+          <span class="visually-hidden">{{ figure?.spoken }}</span>
+          <span class="number" aria-hidden="true">{{ figure?.figure?.number ?? figure?.shown }}</span>
+          <span class="label" aria-hidden="true">{{ figure?.figure?.unit }}</span>
         </li>
       }
     </ul>
-    <p class="text bq-measure">{{ 'ANALYTICS.REMINDER_SHARE' | translate }}</p>
-    <p class="text bq-measure">{{ 'ANALYTICS.REMINDER_PRIVACY' | translate }}</p>
+    <p class="text">{{ 'ANALYTICS.REMINDER_SHARE' | translate }}</p>
+    <p class="text">{{ 'ANALYTICS.REMINDER_PRIVACY' | translate }}</p>
     <div class="answers">
-      <ion-button class="bq-secondary" fill="outline" (click)="answer(false)">{{ 'DO_NOT_ACTIVE' | translate }}</ion-button>
-      <ion-button class="bq-secondary" fill="outline" (click)="answer(true)">{{ 'ACTIVATE' | translate }}</ion-button>
+      <ion-button class="bq-secondary" fill="outline" [disabled]="page.saving()" (click)="answer(false)">{{ 'DO_NOT_ACTIVE' | translate }}</ion-button>
+      <ion-button class="bq-secondary" fill="outline" [disabled]="page.saving()" (click)="answer(true)">{{ 'ACTIVATE' | translate }}</ion-button>
     </div>
     <p class="hint">{{ 'ANALYTICS.CHANGE_LATER' | translate }}</p>
   </div>
