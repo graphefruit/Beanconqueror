@@ -159,8 +159,8 @@ async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
 }
 
 /**
- * Leaves a new brew without saving. It asks first when its method is another than the one it
- * opened with.
+ * Leaves a new brew without saving. It asks first when it holds input; a method chosen and
+ * changed back again is none, because the machine data of the other method does not stay.
  */
 async function cancelForm(page: Page, asks: boolean): Promise<void> {
   await leaveBrewForm(page);
@@ -209,7 +209,7 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await expectMethodView(page, 'sanremo');
   await chooseMethod(page, 'V60');
   await expectMethodView(page, 'filter');
-  await cancelForm(page, true);
+  await cancelForm(page, false);
 
   // The stored brew was made with the V60.
   await openForm(page, () => brewAction(page, 'Edit'));

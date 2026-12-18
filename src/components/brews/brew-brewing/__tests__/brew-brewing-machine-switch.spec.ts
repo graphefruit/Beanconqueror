@@ -1,6 +1,10 @@
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import {
+  brewFormChanged,
+  brewFormState,
+} from '../../../../stores/brews/brew-form-rules';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent machine data when the method changes', () => {
@@ -60,5 +64,38 @@ describe('BrewBrewingComponent machine data when the method changes', () => {
     component.preparationChosen();
 
     expect(component.data.preparationDeviceBrew).toBe(own);
+  });
+});
+
+describe('BrewBrewingComponent leaving a method and coming back', () => {
+  it('holds no input once the method of the start is chosen again', () => {
+    const data = new Brew();
+    const v60 = new Preparation();
+    const sanremo = new Preparation();
+    sanremo.connectedPreparationDevice.type = PreparationDeviceType.SANREMO_YOU;
+    let chosen = v60;
+    const component = Object.assign(
+      Object.create(BrewBrewingComponent.prototype),
+      { data, isEdit: false, settings: { manage_parameters: {} } },
+    ) as BrewBrewingComponent;
+    spyOn(component, 'setChoosenPreparation');
+    spyOn(component, 'resetPreparationTools');
+    spyOn(component, 'getPreparation').and.callFake(() => chosen);
+    const start = brewFormState(data);
+
+    chosen = sanremo;
+    component.preparationChosen();
+    // What the machine part of the form sets up for the Sanremo YOU.
+    data.preparationDeviceBrew.type = PreparationDeviceType.SANREMO_YOU;
+    data.preparationDeviceBrew.params = { stopAtWeight: 36 };
+    chosen = v60;
+    component.preparationChosen();
+
+    expect(
+      brewFormChanged(start, brewFormState(data), {
+        timerRunning: false,
+        enteredWhileLoading: false,
+      }),
+    ).toBeFalse();
   });
 });
