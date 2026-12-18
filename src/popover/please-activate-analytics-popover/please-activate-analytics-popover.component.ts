@@ -4,71 +4,71 @@ import {
   computed,
   DestroyRef,
   inject,
+  input,
   OnInit,
-  signal,
 } from '@angular/core';
 
 import {
   IonButton,
-  IonCol,
   IonContent,
-  IonFooter,
-  IonHeader,
-  IonRow,
-  IonTitle,
   ModalController,
   Platform,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment/moment';
+import moment from 'moment';
 
-import { storedOrReported } from '../../classes/storedOrReported';
-import { UIAlert } from '../../services/uiAlert';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { analyticsAnswer } from '../../stores/settings/analytics-rules';
-import { SettingsStore } from '../../stores/settings/settings.store';
+import { appLanguage, appText } from '../../services/i18n/app-language';
+import { numberText } from '../../stores/core/number-text';
+import { pluralKey } from '../../stores/core/plural-key';
+import { analyticsConsent } from '../analytics-popover/analytics-consent';
 
+/**
+ * Reminds someone who said no to analytics, once they use the app a lot:
+ * their beans and brews, why it helps, and two answers alike.
+ */
 @Component({
   selector: 'app-please-activate-analytics-popover',
   templateUrl: './please-activate-analytics-popover.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    IonHeader,
-    IonTitle,
-    IonContent,
-    IonFooter,
-    IonRow,
-    IonCol,
-    IonButton,
+  styleUrls: [
+    '../analytics-popover/analytics-page.scss',
+    './please-activate-analytics-popover.component.scss',
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
+  imports: [TranslatePipe, IonContent, IonButton],
 })
 export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly settingsStore = inject(SettingsStore);
   private readonly platform = inject(Platform);
-  private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiAlert = inject(UIAlert);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly consent = analyticsConsent();
+  private readonly language = appLanguage();
+  private readonly text = appText();
 
-  public static POPOVER_ID: string = 'please-activate-analytics-popover';
+  public static POPOVER_ID = 'please-activate-analytics-popover';
 
-  /** Seconds before declining is possible. */
-  public readonly delayCounter = signal(10);
-  public readonly finishButtonDisabled = computed(
-    () => this.delayCounter() > 0,
-  );
-  public readonly brewsCount: number;
-  public readonly beansCount: number;
-  constructor() {
-    this.beansCount = this.uiBeanStorage.getRawEntries().length;
-    this.brewsCount = this.uiBrewStorage.getRawEntries().length;
-  }
+  /** The stored beans and brews, counted by the start check that opens it. */
+  public readonly beans = input.required<number>();
+  public readonly brews = input.required<number>();
+
+  protected readonly figures = computed(() => {
+    const language = this.language();
+    const figure = (count: number, key: string) => ({
+      number: numberText(count, language, { max: 0 }),
+      label: this.text(key, { count }),
+    });
+    return [
+      figure(
+        this.beans(),
+        pluralKey('ANALYTICS.REMINDER_BEANS', this.beans(), language),
+      ),
+      figure(
+        this.brews(),
+        pluralKey('ANALYTICS.REMINDER_BREWS', this.brews(), language),
+      ),
+    ];
+  });
 
   public ngOnInit() {
     // Hardware back must not skip the question.
@@ -76,51 +76,19 @@ export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
       9999,
       () => undefined,
     );
-    const countdown = setInterval(() => {
-      this.delayCounter.update((seconds) => seconds - 1);
-      if (!this.finishButtonDisabled()) {
-        clearInterval(countdown);
-      }
-    }, 1000);
-    this.destroyRef.onDestroy(() => {
-      hardwareBack.unsubscribe();
-      clearInterval(countdown);
-    });
-  }
-
-  public async dontActivateAnalytics() {
-    this.uiAnalytics.disableTracking();
-    await this.answer(false);
-  }
-
-  /** Tracks only once the consent is stored. */
-  public async understoodAnalytics() {
-    if (await this.answer(true)) {
-      await this.uiAnalytics.enableTracking();
-    }
+    this.destroyRef.onDestroy(() => hardwareBack.unsubscribe());
   }
 
   /**
    * The answer and when it was given are saved together. Closes also when
-   * that failed: the user is told, and the question comes again.
+   * that failed: the user is told, and the reminder comes again.
    */
-  private async answer(consent: boolean): Promise<boolean> {
-    await this.uiAlert.showLoadingSpinner();
-    const saved = await storedOrReported(this.uiAlert, () =>
-      this.settingsStore
-        .update((draft) =>
-          Object.assign(draft, analyticsAnswer(consent, moment().unix())),
-        )
-        // Before a message on a failure, which the spinner would cover.
-        .finally(() => this.uiAlert.hideLoadingSpinner()),
-    );
+  public async answer(consent: boolean): Promise<void> {
+    await this.consent(consent, moment().unix());
     void this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
+      { dismissed: true },
       undefined,
       PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
     );
-    return saved;
   }
 }

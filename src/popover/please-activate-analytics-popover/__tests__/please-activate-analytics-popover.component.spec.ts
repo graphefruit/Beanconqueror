@@ -5,11 +5,10 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FakeSettingsStore } from '../../../test-utils/fake-settings-store';
 import { PleaseActivateAnalyticsPopoverComponent } from '../please-activate-analytics-popover.component';
@@ -22,21 +21,15 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
   let enableTracking: jasmine.Spy;
   let disableTracking: jasmine.Spy;
   let showMessage: jasmine.Spy;
-  let steps: string[];
+  let translate: TranslateService;
 
   beforeEach(async () => {
-    jasmine.clock().install();
     hardwareBack = jasmine.createSpy('unsubscribe');
     dismiss = jasmine.createSpy('dismiss');
     store = new FakeSettingsStore();
-    steps = [];
-    enableTracking = jasmine
-      .createSpy('enableTracking')
-      .and.callFake(() => steps.push('track'));
+    enableTracking = jasmine.createSpy('enableTracking').and.resolveTo();
     disableTracking = jasmine.createSpy('disableTracking');
-    showMessage = jasmine
-      .createSpy('showMessage')
-      .and.callFake(() => steps.push('message'));
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [PleaseActivateAnalyticsPopoverComponent],
       providers: [
@@ -56,80 +49,72 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
           provide: UIAnalytics,
           useValue: { disableTracking, enableTracking },
         },
-        {
-          provide: UIAlert,
-          useValue: {
-            showLoadingSpinner: () => steps.push('spinner'),
-            hideLoadingSpinner: () => steps.push('spinner hidden'),
-            showMessage,
-          },
-        },
-        { provide: UIBeanStorage, useValue: { getRawEntries: () => [{}] } },
-        { provide: UIBrewStorage, useValue: { getRawEntries: () => [{}, {}] } },
+        { provide: UIAlert, useValue: { showMessage } },
       ],
     });
-    const translate = TestBed.inject(TranslateService);
+    translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
+    translate.setTranslation('de', de);
     translate.use('en');
     fixture = TestBed.createComponent(PleaseActivateAnalyticsPopoverComponent);
+    fixture.componentRef.setInput('beans', 1);
+    fixture.componentRef.setInput('brews', 4210);
     await fixture.whenStable();
   });
 
-  afterEach(() => {
-    jasmine.clock().uninstall();
+  function page(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  /** What a screen reader says for each tile. */
+  function tiles(): string[] {
+    return [...page().querySelectorAll('[role="list"] > li')].map(
+      (each) =>
+        each.querySelector('.visually-hidden')?.textContent.trim() ?? '',
+    );
+  }
+
+  it('lets the user decline right away, alike to activating', () => {
+    const buttons = [
+      ...page().querySelectorAll<HTMLElement & { disabled: boolean }>(
+        'ion-button',
+      ),
+    ];
+    expect(buttons.map((each) => each.textContent.trim())).toEqual([
+      en.DO_NOT_ACTIVE,
+      en.ACTIVATE,
+    ]);
+    for (const button of buttons) {
+      expect(button.disabled).toBeFalsy();
+      expect(button.getAttribute('fill')).toBe('outline');
+      expect(button.hasAttribute('color')).toBeFalse();
+    }
   });
 
-  function decline(): HTMLElement & { disabled: boolean } {
-    return Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<
-        HTMLElement & { disabled: boolean }
-      >('ion-button'),
-    ).find((button) => button.textContent.includes(en.DO_NOT_ACTIVE));
-  }
+  it('shows the journey, the beans and brews as a list, the text and where to change it', () => {
+    expect(page().querySelector('h1')?.textContent.trim()).toBe(
+      en.ANALYTICS.REMINDER_TITLE,
+    );
+    expect(tiles()).toEqual(['1 Bean', '4,210 Brews']);
+    const text = [...page().querySelectorAll('p')].map((each) =>
+      each.textContent.trim(),
+    );
+    expect(text).toEqual([
+      en.ANALYTICS.REMINDER_SHARE,
+      en.ANALYTICS.REMINDER_PRIVACY,
+      en.ANALYTICS.CHANGE_LATER,
+    ]);
+  });
 
-  function label(): string {
-    return decline().textContent.replace(/\s+/g, ' ').trim();
-  }
-
-  async function wait(seconds: number): Promise<void> {
-    jasmine.clock().tick(seconds * 1000);
+  it('writes the numbers with the grouping of the app language', async () => {
+    translate.use('de');
     await fixture.whenStable();
-  }
 
-  it('lets the user decline only after a countdown of ten seconds', async () => {
-    expect(label()).toBe(`${en.DO_NOT_ACTIVE} - 10`);
-    expect(decline().disabled).toBeTrue();
-
-    await wait(9);
-    expect(label()).toBe(`${en.DO_NOT_ACTIVE} - 1`);
-    expect(decline().disabled).toBeTrue();
-
-    await wait(1);
-    expect(label()).toBe(en.DO_NOT_ACTIVE);
-    expect(decline().disabled).toBeFalse();
-
-    // The countdown has ended and stays at zero.
-    await wait(5);
-    expect(fixture.componentInstance.delayCounter()).toBe(0);
-  });
-
-  it('ends the countdown and hardware back with the dialog', async () => {
-    await wait(3);
-    fixture.destroy();
-    expect(hardwareBack).toHaveBeenCalledTimes(1);
-
-    const counter = fixture.componentInstance.delayCounter();
-    jasmine.clock().tick(20000);
-    expect(fixture.componentInstance.delayCounter()).toBe(counter);
-  });
-
-  it('names the counted beans and brews', () => {
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('discovered 1 beans and brewed 2');
+    expect(tiles()).toEqual(['1 Bohne', '4.210 Brühungen']);
   });
 
   it('saves a no and when it was asked in one write, then closes', async () => {
-    await fixture.componentInstance.dontActivateAnalytics();
+    await fixture.componentInstance.answer(false);
     expect(disableTracking).toHaveBeenCalled();
     expect(store.writes).toEqual([
       {
@@ -145,26 +130,25 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
     );
   });
 
-  it('saves a yes in one write, tracks after that, then closes', async () => {
-    await fixture.componentInstance.understoodAnalytics();
+  it('saves a yes in one write and tracks after that, then closes', async () => {
+    await fixture.componentInstance.answer(true);
     expect(store.writes).toEqual([
       {
         matomo_analytics: true,
         matomo_analytics_last_question: jasmine.any(Number),
       },
     ]);
-    expect(steps).toEqual(['spinner', 'spinner hidden', 'track']);
+    expect(enableTracking).toHaveBeenCalled();
     expect(showMessage).not.toHaveBeenCalled();
     expect(dismiss).toHaveBeenCalled();
   });
 
-  it('does not track a yes that was not saved and tells so after the spinner', async () => {
+  it('does not track a yes that was not saved and tells so', async () => {
     store.fail = true;
 
-    await fixture.componentInstance.understoodAnalytics();
+    await fixture.componentInstance.answer(true);
 
     expect(enableTracking).not.toHaveBeenCalled();
-    expect(steps).toEqual(['spinner', 'spinner hidden', 'message']);
     expect(showMessage).toHaveBeenCalledOnceWith(
       'STORAGE_SAVE_FAILED',
       undefined,
@@ -172,5 +156,10 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
       true,
     );
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('ends hardware back with the dialog', () => {
+    fixture.destroy();
+    expect(hardwareBack).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,8 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -19,6 +21,7 @@ describe('AnalyticsPopoverComponent', () => {
   let enableTracking: jasmine.Spy;
   let disableTracking: jasmine.Spy;
   let showMessage: jasmine.Spy;
+  let translate: TranslateService;
 
   beforeEach(async () => {
     store = new FakeSettingsStore();
@@ -46,12 +49,51 @@ describe('AnalyticsPopoverComponent', () => {
         { provide: UIAlert, useValue: { showMessage } },
       ],
     });
+    translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.setTranslation('de', de);
+    translate.use('en');
     fixture = TestBed.createComponent(AnalyticsPopoverComponent);
     await fixture.whenStable();
   });
 
+  function page(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('shows the title as the heading of the page and the text in paragraphs', async () => {
+    expect(page().querySelector('h1')?.textContent.trim()).toBe(
+      en.ANALYTICS_INFORMATION_TITLE,
+    );
+    const paragraphs = [...page().querySelectorAll('p')].map((each) =>
+      each.textContent.trim(),
+    );
+    expect(paragraphs.length).toBe(6);
+    expect(paragraphs[0]).toBe(
+      'As you know, the security of your data and your privacy is our top priority.',
+    );
+    expect(page().innerHTML).not.toContain('<br');
+
+    translate.use('de');
+    await fixture.whenStable();
+    expect(page().querySelectorAll('p').length).toBe(7);
+  });
+
+  it('offers both answers alike, no first', () => {
+    const buttons = [...page().querySelectorAll('ion-button')];
+    expect(buttons.map((each) => each.textContent.trim())).toEqual([
+      en.DO_NOT_ACTIVE,
+      en.ACTIVATE,
+    ]);
+    for (const button of buttons) {
+      expect(button.getAttribute('fill')).toBe('outline');
+      expect(button.hasAttribute('color')).toBeFalse();
+      expect(button.className).toContain('bq-secondary');
+    }
+  });
+
   it('saves a yes and when it was asked, tracks, then closes', async () => {
-    await fixture.componentInstance.finish();
+    await fixture.componentInstance.answer(true);
 
     expect(store.writes).toEqual([
       {
@@ -69,7 +111,7 @@ describe('AnalyticsPopoverComponent', () => {
   });
 
   it('saves a no and stops tracking', async () => {
-    await fixture.componentInstance.dontActivate();
+    await fixture.componentInstance.answer(false);
 
     expect(store.writes).toEqual([
       {
@@ -84,7 +126,7 @@ describe('AnalyticsPopoverComponent', () => {
   it('does not track a yes that was not saved, tells so once and closes', async () => {
     store.fail = true;
 
-    await fixture.componentInstance.finish();
+    await fixture.componentInstance.answer(true);
 
     expect(enableTracking).not.toHaveBeenCalled();
     expect(showMessage).toHaveBeenCalledOnceWith(

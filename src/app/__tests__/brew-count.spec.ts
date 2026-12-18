@@ -1,16 +1,6 @@
-import { TestBed } from '@angular/core/testing';
-
-import { ModalController, Platform } from '@ionic/angular';
-
 import { Settings } from '../../classes/settings/settings';
 import TrackContentImpression from '../../data/tracking/trackContentImpression/trackContentImpression';
 import { PleaseActivateAnalyticsPopoverComponent } from '../../popover/please-activate-analytics-popover/please-activate-analytics-popover.component';
-import { UIAlert } from '../../services/uiAlert';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { SettingsStore } from '../../stores/settings/settings.store';
-import { FakeSettingsStore } from '../../test-utils/fake-settings-store';
 import { AppComponent } from '../app.component';
 
 /** Brews counted from the stored entries; building the instances fails. */
@@ -109,24 +99,18 @@ describe('Brew count at the start', () => {
     }
   });
 
-  it('shows the brew count in the analytics popover', () => {
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: UIBrewStorage, useValue: brewStorage(42) },
-        { provide: UIBeanStorage, useValue: { getRawEntries: () => [{}] } },
-        { provide: SettingsStore, useValue: new FakeSettingsStore() },
-        ...[ModalController, Platform, UIAnalytics, UIAlert].map((provide) => ({
-          provide,
-          useValue: {},
-        })),
-      ],
+  it('passes the counted brews to the analytics reminder', async () => {
+    const settings = new Settings();
+    settings.matomo_analytics = false;
+    settings.matomo_analytics_last_question = 0;
+    const { component, create } = appComponent(settings, 4210);
+
+    await component.__checkPleaseActivateAnalyticsPage();
+
+    expect(create).toHaveBeenCalledOnceWith({
+      component: PleaseActivateAnalyticsPopoverComponent,
+      id: PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
+      componentProps: { beans: 0, brews: 4210 },
     });
-
-    const popover = TestBed.runInInjectionContext(
-      () => new PleaseActivateAnalyticsPopoverComponent(),
-    );
-
-    expect(popover.brewsCount).toBe(42);
-    expect(popover.beansCount).toBe(1);
   });
 });

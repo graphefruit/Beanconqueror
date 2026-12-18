@@ -46,7 +46,9 @@ describe('AppComponent entry counts', () => {
 
     await component.__checkPleaseActivateAnalyticsPage();
 
-    expect(fakes.modalCtrl.create).toHaveBeenCalledTimes(1);
+    expect(fakes.modalCtrl.create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ componentProps: { beans: 0, brews: 100 } }),
+    );
     expect(fakes.uiBrewStorage.getAllEntries).not.toHaveBeenCalled();
     expect(fakes.uiBeanStorage.getAllEntries).not.toHaveBeenCalled();
   });

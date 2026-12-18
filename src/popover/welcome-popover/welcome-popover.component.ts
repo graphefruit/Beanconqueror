@@ -30,12 +30,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
-import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
-import { analyticsAnswer } from '../../stores/settings/analytics-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
+import { analyticsConsent } from '../analytics-popover/analytics-consent';
 
 @Component({
   selector: 'welcome-popover',
@@ -57,7 +56,6 @@ import { SettingsCommands } from '../../stores/settings/settings-commands';
 })
 export class WelcomePopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
@@ -67,6 +65,7 @@ export class WelcomePopoverComponent implements OnInit {
   private readonly themeService = inject(ThemeService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly consent = analyticsConsent();
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -95,16 +94,7 @@ export class WelcomePopoverComponent implements OnInit {
   }
 
   public async dontActivateAnalytics() {
-    this.uiAnalytics.disableTracking();
-    await this.answerAnalytics(false);
-    this.showNextStep();
-  }
-
-  /** Tracks only once the consent is stored. */
-  public async understoodAnalytics() {
-    if (await this.answerAnalytics(true)) {
-      this.uiAnalytics.enableTracking();
-    }
+    await this.consent(false);
     this.showNextStep();
   }
 
@@ -112,10 +102,9 @@ export class WelcomePopoverComponent implements OnInit {
    * When the answer could not be saved, the user is told and the welcome
    * leads on: the question is asked again at the next start.
    */
-  private answerAnalytics(consent: boolean): Promise<boolean> {
-    return storedOrReported(this.uiAlert, () =>
-      this.settingsCommands.change(analyticsAnswer(consent)),
-    );
+  public async understoodAnalytics() {
+    await this.consent(true);
+    this.showNextStep();
   }
 
   public async skip() {

@@ -1,0 +1,51 @@
+// A question about analytics as a page of its own: the title, the text and
+// both answers at its end; the whole page scrolls. On a tablet the column
+// stays in the middle. Without a header, the page keeps clear of the notch
+// and the home indicator itself.
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  max-width: calc(68ch + 2 * var(--bq-gutter));
+  margin-inline: auto;
+  padding: calc(var(--bq-space-2) + var(--ion-safe-area-top)) var(--bq-gutter)
+    calc(var(--bq-space-8) + var(--ion-safe-area-bottom));
+}
+
+.title {
+  margin: var(--bq-space-4) 0 var(--bq-space-3);
+  font-size: var(--bq-type-screen-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 0 0 var(--bq-space-3);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.hint {
+  margin: var(--bq-space-2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  text-align: center;
+}
+
+// Both answers alike, side by side; below each other at large text sizes.
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-3);
+  margin-block-start: auto;
+  padding-block-start: var(--bq-space-6);
+
+  ion-button {
+    flex: 1 1 8rem;
+    white-space: normal;
+  }
+}

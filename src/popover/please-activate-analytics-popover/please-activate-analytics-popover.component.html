@@ -1,29 +1,23 @@
-<ion-header>
-  <ion-title role="heading" aria-level="1" class="ion-text-center ion-margin-top">{{"ANALYTICS_INFORMATION_TITLE" | translate}}</ion-title>
-</ion-header>
 <ion-content>
-  <div class="ion-padding-top ion-margin-horizontal">
-    <div class="please-activate-analytics-content">
-      <div [innerHTML]="'ANALYTICS_INFORMATION' | translate:{BREWS_COUNT: brewsCount, BEANS_COUNT:beansCount}"></div>
-
+  <div class="column">
+    <h1 class="title" tabindex="-1">{{ 'ANALYTICS.REMINDER_TITLE' | translate }}</h1>
+    <!-- role list: Safari drops it from a list without bullets. Each tile is
+      said as one text, "23 beans", not as a number and a word apart. -->
+    <ul class="figures" role="list">
+      @for (figure of figures(); track $index) {
+        <li class="figure">
+          <span class="visually-hidden">{{ figure.number }} {{ figure.label }}</span>
+          <span class="number" aria-hidden="true">{{ figure.number }}</span>
+          <span class="label" aria-hidden="true">{{ figure.label }}</span>
+        </li>
+      }
+    </ul>
+    <p class="text bq-measure">{{ 'ANALYTICS.REMINDER_SHARE' | translate }}</p>
+    <p class="text bq-measure">{{ 'ANALYTICS.REMINDER_PRIVACY' | translate }}</p>
+    <div class="answers">
+      <ion-button class="bq-secondary" fill="outline" (click)="answer(false)">{{ 'DO_NOT_ACTIVE' | translate }}</ion-button>
+      <ion-button class="bq-secondary" fill="outline" (click)="answer(true)">{{ 'ACTIVATE' | translate }}</ion-button>
     </div>
+    <p class="hint">{{ 'ANALYTICS.CHANGE_LATER' | translate }}</p>
   </div>
 </ion-content>
-<ion-footer class="ion-no-border">
-
-  <ion-row class="ion-padding-top">
-
-    <ion-col size="6">
-      <ion-button [disabled]='finishButtonDisabled()' (click)="dontActivateAnalytics()" color="danger"  expand="block" tappable>{{"DO_NOT_ACTIVE" | translate}}@if (delayCounter() > 0) {
-        <span>&nbsp;-&nbsp;{{delayCounter()}}</span>
-      }</ion-button>
-    </ion-col>
-    <ion-col size="6">
-      <ion-button (click)="understoodAnalytics()" color="accent" tappable
-      expand="block">{{"ACTIVATE" | translate}}</ion-button>
-    </ion-col>
-
-  </ion-row>
-
-
-</ion-footer>
