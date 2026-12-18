@@ -324,7 +324,7 @@ export class RoastFormComponent {
       ? this.text('ROAST_STOCK_OVER', { grams: this.grams(free) })
       : '';
   });
-  /** "40 g of 120 g", "this portion only" of a frozen portion. */
+  /** "40 g of 120 g", "this portion only" of a frozen portion; the bag left open is no portion. */
   protected readonly portionPieces = computed(() => {
     const part = this.part();
     return part
@@ -333,7 +333,7 @@ export class RoastFormComponent {
             grams: this.grams(this.green()),
             total: this.grams(part.green),
           }),
-          this.text('ROAST_PORTION_ONLY'),
+          ...(part.part ? [this.text('ROAST_PORTION_ONLY')] : []),
         ]
       : [];
   });
@@ -738,7 +738,7 @@ export class RoastFormComponent {
     return {
       pieces: [
         bean?.name ?? '',
-        part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
+        part?.part ? this.text('ROAST_HEAD_PART', { ...part }) : '',
         day ? this.text('ROAST_HEAD_ROASTED', { date: day }) : '',
       ].filter((text) => text),
       rest:

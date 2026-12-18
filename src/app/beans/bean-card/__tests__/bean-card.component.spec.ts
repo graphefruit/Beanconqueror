@@ -579,6 +579,25 @@ describe('BeanCardComponent', () => {
       expect(element().querySelector('.portions .act')).toBeNull();
     });
 
+    it('numbers the portions as their whole bag does, thawed ones too', async () => {
+      // P0 was thawed and counts first; the list holds P2 before P1.
+      await show(portions[0], {
+        portions,
+        expanded: true,
+        portionNumbers: new Map([
+          ['P0', 1],
+          ['P2', 2],
+          ['P1', 3],
+        ]),
+      });
+
+      expect(
+        [...element().querySelectorAll('.portions button.choice')].map(
+          (row) => row.getAttribute('aria-label')?.split(',')[0],
+        ),
+      ).toEqual(['Portion 2', 'Portion 3']);
+    });
+
     it('says since when it is frozen in compact', async () => {
       await show(portions[0], { portions, level: 'compact' });
 

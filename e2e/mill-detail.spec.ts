@@ -215,12 +215,11 @@ test.describe('with the largest text on the smallest phone', () => {
   }) => {
     await startWithMills(page);
     await millBarAction(page, MILLS.hand, 'Details');
+    // The card behind the sliding page has an "Edit" and "…" of its own.
+    const detail = page.getByRole('banner');
     const boxes = await Promise.all(
       ['Edit', `More actions for ${MILLS.hand}`].map(async (name) => {
-        const button = page
-          .getByRole('button', { name, exact: true })
-          .filter({ visible: true })
-          .last();
+        const button = detail.getByRole('button', { name, exact: true });
         await expect(button).toBeVisible();
         return (await button.boundingBox())!;
       }),

@@ -54,6 +54,7 @@
       <app-bean-card
         [bean]="row.bean"
         [portions]="row.portions"
+        [portionNumbers]="portionNumbers()"
         [level]="cardLevel.level()"
         [stateInHead]="grouped()"
         [expanded]="open() === row.key"

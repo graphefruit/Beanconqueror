@@ -99,6 +99,7 @@ import {
   roastAmountText,
 } from '../../../stores/roasts/roast-history-rules';
 import { RoastIndexStore } from '../../../stores/roasts/roast-index.store';
+import { frozenPortions } from '../../../stores/roasts/roast-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { CuppingAromasSheetComponent } from '../../cupping/cupping-aromas-sheet/cupping-aromas-sheet.component';
 import {
@@ -283,15 +284,19 @@ export class BeansDetailComponent {
   private readonly portionRoast = computed(() =>
     portionRoastOf(this.roastIndex(), this.shown()),
   );
+  /** Its frozen portions, without the bag left open. */
+  private readonly portions = computed(() =>
+    frozenPortions(this.portionRoast()?.beans ?? []),
+  );
   private readonly head = computed(() => {
     const bean = this.shown();
-    const portion = this.portionRoast()?.beans.findIndex(
+    const portion = this.portions().findIndex(
       (one) => one.config.uuid === bean.config.uuid,
     );
     return beanDetailHead(
       bean,
       this.freezing(),
-      portion === undefined ? undefined : portion + 1,
+      portion < 0 ? undefined : portion + 1,
     );
   });
   /** "Archived", frozen or thawed, and the roaster. */
@@ -545,7 +550,7 @@ export class BeansDetailComponent {
       const language = this.language();
       const portions = countKey(
         'ROAST_ROW_PORTIONS',
-        roast.beans.length,
+        this.portions().length,
         language,
       );
       return this.cell('whole_roast', {

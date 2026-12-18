@@ -465,19 +465,23 @@ type Portion = Pick<
 };
 
 /**
- * The portions of a frozen bag numbered in the order they were made, so a
- * portion keeps its number whatever the list is sorted by.
+ * The portions of a frozen bag in the order of their numbers, so a portion
+ * keeps its number whatever the list is sorted by and once another portion
+ * of its bag is thawed. `numbers` are those of `portionNumbers`; without one,
+ * a portion is numbered by when it was made among `portions`.
  */
 export function portionLines<T extends Portion>(
   portions: readonly T[],
+  numbers: ReadonlyMap<string, number> = new Map(),
 ): PortionLine<T>[] {
   return [...portions]
     .sort((a, b) => a.config.unix_timestamp - b.config.unix_timestamp)
     .map((portion, index) => ({
       portion,
-      number: index + 1,
+      number: numbers.get(portion.config.uuid) ?? index + 1,
       grams: portion.weight > 0 ? portion.weight : 0,
-    }));
+    }))
+    .sort((a, b) => a.number - b.number);
 }
 
 /** The day the portions of a bag were frozen, named once above them; none when they differ. */
