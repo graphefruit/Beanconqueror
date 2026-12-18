@@ -1024,6 +1024,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A value of a brew or bean as shown and said (ratio, amount, time …)    | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …         | `src/stores/core/value-text.ts`                               |
 | Plural translation key                                                 | `pluralKey()`                                                          | `src/stores/core/plural-key.ts`                               |
 | Names as a list ("V60, Chemex and Kalita")                             | `listText()`                                                           | `src/stores/core/list-text.ts`                                |
+| Paragraphs of a translated text that breaks them with `<br>`           | `textParagraphs()`                                                     | `src/stores/core/text-paragraphs.ts`                          |
 | Views of a list card: list, sheet of a value, actions                  | `app-card-level-list`, `app-card-level-sheet`, `cardLevelActions()`    | `src/components/ui/`, `src/stores/core/card-level-actions.ts` |
 | Preview of a list card in a chosen view                                | `app-card-preview`                                                     | `src/components/ui/card-preview/`                             |
 | A list and its preview: segment on a phone, side by side on a tablet   | `app-fields-preview-split`                                             | `src/components/ui/fields-preview-split/`                     |
