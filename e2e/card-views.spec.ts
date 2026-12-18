@@ -121,7 +121,7 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await expect(follows).toBeVisible();
   await expect(
     view(page, 'Standard').getByRole('heading'),
-  ).toHaveAccessibleName('Standard, 3 of 4 values');
+  ).toHaveAccessibleName('Standard, 3 of 6 values');
 
   // The arrow keys only move the choice; Escape closes without a change.
   await row(page, 'Standard', 'Brew time').focus();
@@ -269,10 +269,11 @@ test('a lever machine with its four standard values switched off in the form cou
   await cardTab.focus();
   await page.keyboard.press('Enter');
 
-  // Standard names exactly its four rows, all grey; compact holds two of six.
+  // Standard names exactly its four rows, all grey, of its own six; compact
+  // has its own two.
   const standard = view(page, 'Standard');
   const head = standard.getByRole('heading');
-  await expect(head).toHaveAccessibleName('Standard, 4 of 4 values, full');
+  await expect(head).toHaveAccessibleName('Standard, 4 of 6 values');
   const rows = standard.getByRole('listitem');
   await expect(rows).toHaveCount(4);
   await expect(standard.getByText('Off in the form – not shown')).toHaveCount(
@@ -286,12 +287,12 @@ test('a lever machine with its four standard values switched off in the form cou
     .click();
   const moved = '4 values moved to Detailed';
   await expect(toast(page, moved)).toBeVisible();
-  await expect(head).toHaveAccessibleName('Standard, 0 of 4 values');
+  await expect(head).toHaveAccessibleName('Standard, 0 of 6 values');
   await expect(rows).toHaveCount(0);
   await expect(standard.getByText('No value yet.')).toBeVisible();
   await expect(row(page, 'Detailed', 'Grinder')).toBeVisible();
 
   await toastButton(page, moved, 'Undo').click();
   await expect(rows).toHaveCount(4);
-  await expect(head).toHaveAccessibleName('Standard, 4 of 4 values, full');
+  await expect(head).toHaveAccessibleName('Standard, 4 of 6 values');
 });

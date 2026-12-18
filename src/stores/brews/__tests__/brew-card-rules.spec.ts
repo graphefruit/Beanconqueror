@@ -74,7 +74,7 @@ function brewCardFields(
 }
 
 describe('brew-card-rules', () => {
-  it('shows the first six chosen values closed and four more open, in the order of the card', () => {
+  it('shows compact and six chosen values besides closed and four more open, in the order of the card', () => {
     expect(brewCardFields(all, all, form, false)).toEqual({
       // The ratio stands with dose and quantity, the yield with the TDS; neither is chosen itself.
       short: [
@@ -85,13 +85,15 @@ describe('brew-card-rules', () => {
         'brew_time',
         'grind_size',
         'brew_temperature',
-      ],
-      more: [
         'tds',
         'ey',
         'mill',
+      ],
+      more: [
         'coffee_first_drip_time',
         'coffee_blooming_time',
+        'other_quantity',
+        'bean_weight_in',
       ],
     });
   });
@@ -112,13 +114,15 @@ describe('brew-card-rules', () => {
       'brew_temperature',
       'mill',
       'coffee_first_drip_time',
+      'coffee_blooming_time',
+      'other_quantity',
     ]);
     // The extraction yield is switched with the TDS.
     expect(more).toEqual([
-      'coffee_blooming_time',
-      'other_quantity',
       'bean_weight_in',
       'mill_timer',
+      'water',
+      'pressure_profile',
     ]);
   });
 
@@ -134,6 +138,9 @@ describe('brew-card-rules', () => {
       'brew_time',
       'grind_size',
       'brew_temperature',
+      'tds',
+      'ey',
+      'mill',
     ]);
     const detailed = brewLevelFields(
       { ...form, visible_list_view_parameters: {} },
@@ -224,12 +231,14 @@ describe('brew-card-rules', () => {
       'brew_temperature',
       'tds',
       'mill',
-    ]);
-    expect(more).toEqual([
       'coffee_first_drip_time',
       'coffee_blooming_time',
+    ]);
+    expect(more).toEqual([
       'other_quantity',
       'bean_weight_in',
+      'mill_timer',
+      'water',
     ]);
   });
 
@@ -331,7 +340,10 @@ describe('brew-card-rules', () => {
       ...changes,
     });
 
-    /** Cases with what the card showed before the views, as it returned them. */
+    /**
+     * Cases of the card switches of before the views: standard shows compact
+     * and six values besides, the values out of the form taking no place.
+     */
     const TODAY: readonly {
       name: string;
       on: string[];
@@ -363,8 +375,10 @@ describe('brew-card-rules', () => {
             'brew_time',
             'grind_size',
             'brew_temperature',
+            'tds',
+            'ey',
           ],
-          more: ['tds', 'ey'],
+          more: [],
         },
       },
       {
@@ -422,8 +436,11 @@ describe('brew-card-rules', () => {
             'brew_time',
             'grind_size',
             'brew_temperature',
+            'tds',
+            'ey',
+            'mill',
           ],
-          more: ['mill', 'water', 'vessel', 'coffee_type'],
+          more: ['water', 'vessel', 'coffee_type'],
         },
       },
       {
@@ -450,8 +467,9 @@ describe('brew-card-rules', () => {
             'grind_size',
             'brew_temperature',
             'tds',
+            'water',
           ],
-          more: ['water'],
+          more: [],
         },
       },
       {
@@ -479,7 +497,7 @@ describe('brew-card-rules', () => {
     ];
 
     for (const { name, on, empty, off, espresso, shown } of TODAY) {
-      it(`shows in standard what the card showed before the views: ${name}`, () => {
+      it(`shows in standard the chosen values, compact and six besides: ${name}`, () => {
         const has = (field: BrewCardField) => !empty.includes(field);
         const inForm = formWithout(...off);
         expect(
@@ -599,21 +617,19 @@ describe('brew-card-rules', () => {
 
     it('opens standard with the values of detailed, as delivered all in the form', () => {
       expect(brewLevelFields(sets(), 'standard', all, false).more).toEqual([
-        'tds',
-        'ey',
         'mill',
         'coffee_first_drip_time',
         'coffee_blooming_time',
+        'other_quantity',
       ]);
       const noMill = sets({
         manage_parameters: formWithout('mill').manage_parameters,
       });
       expect(brewLevelFields(noMill, 'standard', all, false).more).toEqual([
-        'tds',
-        'ey',
         'coffee_first_drip_time',
         'coffee_blooming_time',
         'other_quantity',
+        'bean_weight_in',
       ]);
     });
 
@@ -641,6 +657,8 @@ describe('brew-card-rules', () => {
         'ratio',
         'grind_size',
         'brew_temperature',
+        'tds',
+        'ey',
       ]);
     });
 
@@ -661,10 +679,11 @@ describe('brew-card-rules', () => {
         inForm: false,
         placed: false,
       });
-      // Its five rows, beside the two of compact: over the four left.
+      // Its five rows; compact has its own room beside the six.
       expect(standard.count).toBe(standard.rows.length);
       expect(standard.count).toBe(5);
-      expect(standard.full).toBeTrue();
+      expect(standard.max).toBe(6);
+      expect(standard.full).toBeFalse();
     });
 
     it('needs the bean in the form for the bean age', () => {
@@ -1073,9 +1092,12 @@ describe('a card as shipped, as an existing user has it', () => {
           'standard',
           source.inForm,
         );
-        // Closed the first six, open the rest of them first.
-        expect(short).toEqual(shown.slice(0, 6));
-        expect(more.slice(0, shown.length - 6)).toEqual(shown.slice(6));
+        // Closed the two of compact and six besides, open the rest of them first.
+        const closed = 8;
+        expect(short).toEqual(shown.slice(0, closed));
+        expect(more.slice(0, Math.max(shown.length - closed, 0))).toEqual(
+          shown.slice(closed),
+        );
       });
 
       it('stops only adding to a view over its limit', () => {
@@ -1084,9 +1106,12 @@ describe('a card as shipped, as an existing user has it', () => {
         const [compact, standard] = cardLevelSections(source);
         const detailed = cardLevelSections(source)[2].rows[0].key;
         expect(setCardLevel(source, detailed, 'standard')).toBeUndefined();
-        // Within the views it already counts in, a value still moves.
         expect(
           setCardLevel(source, compact.rows[0].key, 'standard'),
+        ).toBeUndefined();
+        // Out of the full view and within it, a value still moves.
+        expect(
+          setCardLevel(source, standard.rows[0].key, 'detailed'),
         ).toBeDefined();
         expect(moveCardValue(source, standard.rows[1].key, -1)).toBeDefined();
         // "All one level down" and its "Undo" bring every value back.

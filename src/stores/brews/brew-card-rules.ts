@@ -24,8 +24,9 @@ import {
 import { EquipmentUsage, lastUseOf } from './brew-usage-rules';
 
 /**
- * The values of a brew card (V5 T1), as pure functions: the values the user
- * chose, at most six, on the closed card; the rest is in the detail.
+ * The values of a brew card, as pure functions: the values the user
+ * chose, those of compact and at most six besides, on the closed card; the
+ * rest is in the detail.
  */
 
 /**
@@ -60,7 +61,7 @@ export type BrewCardField =
 export type CardParam = keyof IListViewBrewParameter;
 
 /**
- * The values in the order of the card (V5 T1: "Kiambu AA", rating, dose,
+ * The values in the order of the card ("Kiambu AA", rating, dose,
  * quantity, ratio, time, grind size; open temperature, TDS, yield, grinder).
  * Quantities follow the method: of an espresso `quantity` is the beverage.
  */
@@ -92,7 +93,7 @@ const CARD_ORDER: readonly BrewCardField[] = [
 
 /**
  * Values worked out from others, with no switch of their own: they stand
- * beside the values they come from and take no place of the six.
+ * beside the values they come from and take no place of their own.
  */
 const DERIVED: Readonly<Record<'ratio' | 'ey', readonly BrewCardField[]>> = {
   ratio: ['grind_weight', 'quantity'],

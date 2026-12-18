@@ -471,6 +471,33 @@ describe('PreparationCustomParametersComponent', () => {
   });
 
   describe('tab "Card"', () => {
+    /** Off the card: standard as delivered holds more than its own six. */
+    const OFF = ['tds', 'mill', 'coffee_first_drip_time', 'pressure_profile'];
+    /** `stored` with room in standard for one more value. */
+    const withRoom = (
+      stored: DeepReadonly<IPreparation>,
+    ): DeepReadonly<IPreparation> => ({
+      ...stored,
+      visible_list_view_parameters: {
+        ...stored.visible_list_view_parameters,
+        ...Object.fromEntries(OFF.map((key) => [key, false])),
+      },
+    });
+    let templateCard: string;
+    beforeEach(() => {
+      templateCard = JSON.stringify(template.visible_list_view_parameters);
+      Object.assign(
+        template.visible_list_view_parameters,
+        Object.fromEntries(OFF.map((key) => [key, false])),
+      );
+    });
+    afterEach(() => {
+      Object.assign(
+        template.visible_list_view_parameters,
+        JSON.parse(templateCard) as object,
+      );
+    });
+
     it('opens at the card when asked, with the values of the card', async () => {
       const { fixture } = await render(storedMethod(true), undefined, 'card');
 
@@ -485,7 +512,11 @@ describe('PreparationCustomParametersComponent', () => {
     });
 
     it('writes a change of own fields only as views, into what is stored then', async () => {
-      const { fixture } = await render(storedMethod(true), undefined, 'card');
+      const { fixture } = await render(
+        withRoom(storedMethod(true)),
+        undefined,
+        'card',
+      );
 
       await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
 
@@ -527,7 +558,11 @@ describe('PreparationCustomParametersComponent', () => {
     });
 
     it('writes a switch of the form after a change of the card only as that switch', async () => {
-      const { fixture } = await render(storedMethod(true), undefined, 'card');
+      const { fixture } = await render(
+        withRoom(storedMethod(true)),
+        undefined,
+        'card',
+      );
       await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
       (
         fixture.debugElement.query(By.directive(BrewFieldsEditorComponent))

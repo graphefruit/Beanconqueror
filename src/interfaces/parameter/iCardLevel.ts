@@ -72,7 +72,7 @@ export interface CardLevelSection<K extends string> {
   readonly rows: readonly CardLevelRow<K>[];
   /** Its own values, as many as its rows. */
   readonly count: number;
-  /** The room for its own values: the limit less the values of the smaller views. */
+  /** The limit of its own values; the smaller views have their own. */
   readonly max: number | undefined;
   /** No other value can come into this view. */
   readonly full: boolean;

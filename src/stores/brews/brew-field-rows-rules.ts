@@ -1,5 +1,6 @@
 import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
 import { CardSwitch, cardSwitch } from '../core/card-field-rules';
+import { cardLevelSections } from '../core/card-level-rules';
 import { brewCardParams, brewCardSource } from './brew-card-rules';
 import {
   BrewOrderField,
@@ -166,7 +167,7 @@ export interface BrewFieldRow {
   readonly repeated: boolean;
   /** "Preset": only while presetting from the last brew is on. */
   readonly preset?: BrewFieldSwitch;
-  /** "Show on the card": the values the user chooses, at most six. */
+  /** "Show on the card": the values the user chooses, at most six in standard. */
   readonly card?: CardSwitch;
   /** Taken over when repeating a brew: only while that is on. */
   readonly repeat?: BrewFieldSwitch;
@@ -181,21 +182,24 @@ function presetSwitch(
     : { on: switchedOn(set, key) };
 }
 
-/** The note has a line of its own on the card, with no place of the six. */
+/** The note has a line of its own on the card, with no place in a view. */
 const OWN_CARD_LINE: readonly BrewOrderField[] = ['note'];
 
 /**
- * How many values are on the card, of those the user chooses; a field out of
- * the form keeps its place, as in the editor of the views, so switched on
- * again it never pushes the card over its limit.
+ * How many values standard holds of its own, where a value switched on goes;
+ * compact has its own room. A field out of the form keeps its place, as in
+ * the editor of the views, so switched on again it never pushes the card
+ * over its limit.
  */
 export function brewFieldCardCount(
   sets: BrewFieldListSets,
   espresso: boolean,
 ): number {
-  const card = brewCardSource(sets, espresso);
-  return card.keys.filter((key) => card.listed(key) && card.standard(key))
-    .length;
+  return (
+    cardLevelSections(brewCardSource(sets, espresso)).find(
+      (section) => section.group === 'standard',
+    )?.count ?? 0
+  );
 }
 
 function cardFieldSwitch(

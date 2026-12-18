@@ -244,7 +244,8 @@ describe('brew order', () => {
         expect(row(preparation, 'brew_quantity', true).card).toBeUndefined();
       });
 
-      it('locks the fields that are off once six are on the card', () => {
+      it('locks the fields that are off once standard holds six of its own, beside compact', () => {
+        // Dose and quantity are compact as delivered, with their own room.
         const preparation = withCard(
           'rating',
           'grind_weight',
@@ -252,6 +253,8 @@ describe('brew order', () => {
           'brew_time',
           'grind_size',
           'tds',
+          'mill',
+          'brew_temperature',
         );
         expect(brewFieldCardCount(preparation, false)).toBe(6);
         expect(row(preparation, 'water').card).toEqual({
@@ -264,14 +267,17 @@ describe('brew order', () => {
         });
       });
 
-      it('leaves room on the card with five on', () => {
+      it('leaves room on the card with five of its own in standard', () => {
         const preparation = withCard(
           'rating',
           'grind_weight',
           'brew_quantity',
           'brew_time',
           'grind_size',
+          'tds',
+          'mill',
         );
+        expect(brewFieldCardCount(preparation, false)).toBe(5);
         expect(row(preparation, 'water').card?.locked).toBeFalse();
       });
 
@@ -282,6 +288,8 @@ describe('brew order', () => {
           'brew_quantity',
           'brew_time',
           'grind_size',
+          'tds',
+          'mill',
           'bean_age_by_brew_date',
           'note',
         );
@@ -369,6 +377,8 @@ describe('brew order', () => {
             'brew_time',
             'grind_size',
             'coffee_blooming_time',
+            'tds',
+            'mill',
           ].includes(key);
         }
         expect(brewFieldCardCount(preparation, false)).toBe(6);

@@ -23,7 +23,7 @@ export interface BeanFieldPage {
   readonly title: string;
   /** The plural key of "9 fields", "6 values". */
   readonly count: string;
-  /** The card, of at most six values, not the form. */
+  /** The card, of its chosen values, not the form. */
   readonly card: boolean;
 }
 
