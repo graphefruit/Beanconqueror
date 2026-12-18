@@ -24,7 +24,6 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
 import { Chart, registerables } from 'chart.js';
 import { filter } from 'rxjs/operators';
-import { register } from 'swiper/element/bundle';
 
 import { Bean } from '../classes/bean/bean';
 import { BrewInstanceHelper } from '../classes/brew/brew';
@@ -121,8 +120,6 @@ import { preparationMachineLink } from './preparation/preparation-detail-page/pr
 
 declare var window;
 
-register();
-
 /** After this a start view that is still loading counts as failed. */
 const STARTUP_VIEW_TIMEOUT_MS = 15000;
 
@@ -183,6 +180,12 @@ export class AppComponent implements AfterViewInit {
   private readonly reducedMotion = inject(ReducedMotion);
   // Created at start so Ionic's own haptics follow the app's setting.
   private readonly haptics = inject(HapticService);
+  // Loaded beside the database instead of with the start bundle: the brew
+  // cards of the start page and the start dialogs need its elements.
+  private readonly swiperDefined = import('swiper/element/bundle').then(
+    ({ register }) => register(),
+    (ex: unknown) => this.uiLog.error('Swiper could not be loaded', ex),
+  );
 
   @ViewChild(IonRouterOutlet, { static: false })
   public routerOutlet: IonRouterOutlet;
@@ -405,6 +408,7 @@ export class AppComponent implements AfterViewInit {
   private async __finishStart(): Promise<void> {
     let failed = false;
     try {
+      await this.swiperDefined;
       this.uiLog.log('App finished loading');
       this.uiExportImportHelper.allCollectionsRead();
       // The data updates can show a message, which is then in the

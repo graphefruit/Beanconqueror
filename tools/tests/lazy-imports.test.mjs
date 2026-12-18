@@ -43,3 +43,9 @@ test('the geolocation plugin loads only on demand', () => {
 test('zip.js loads only on demand', () => {
   assert.deepEqual(staticImporters(files, '@zip\\.js\\/zip\\.js'), []);
 });
+
+// The app loads Swiper beside the database at its start (AppComponent), so the start bundle is
+// smaller; a static import would bring it back.
+test('Swiper loads only on demand', () => {
+  assert.deepEqual(staticImporters(files, 'swiper\\/element\\/bundle'), []);
+});

@@ -2,6 +2,7 @@ import { AppComponent } from '../app.component';
 
 interface Start {
   __finishStart: () => Promise<void>;
+  swiperDefined?: Promise<void>;
 }
 
 /** The start after every collection is read, `initApp` its last step. */
@@ -62,5 +63,24 @@ describe('AppComponent finishing the start', () => {
       'App could not finish starting',
       jasmine.objectContaining({ message: 'broken' }),
     );
+  });
+
+  it('waits for Swiper before the start view and its dialogs', async () => {
+    const { component, steps } = start(() => {
+      steps.push('dialogs');
+      return Promise.resolve();
+    });
+    let defineSwiper: () => void = () => undefined;
+    component.swiperDefined = new Promise<void>((resolve) => {
+      defineSwiper = resolve;
+    });
+
+    const started = component.__finishStart();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(steps).toEqual([]);
+
+    defineSwiper();
+    await started;
+    expect(steps).toEqual(['language', 'dialogs', 'ready 1', 'start view']);
   });
 });

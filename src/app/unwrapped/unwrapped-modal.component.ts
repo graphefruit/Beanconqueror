@@ -21,15 +21,13 @@ import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { register, type SwiperContainer } from 'swiper/element/bundle';
+import type { SwiperContainer } from 'swiper/element/bundle';
 
 import { CurrencyService } from '../../services/currencyService/currency.service';
 import {
   rankingBars,
   UnwrappedStats,
 } from '../../stores/brews/unwrapped-rules';
-
-register();
 
 @Component({
   selector: 'app-unwrapped-modal',
