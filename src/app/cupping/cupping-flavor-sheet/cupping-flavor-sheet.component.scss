@@ -12,7 +12,10 @@ ion-searchbar {
 
 // A row: stripe in the colour of the aroma, the box, the name; a group in a
 // light tint of its colour, with the count of ticks and the arrow. A thin
-// ring in the tone of the text keeps a light colour visible on the card.
+// ring in the tone of the text keeps a light colour visible on the card
+// (over 3:1 also on the tints, where the strong border falls to 2.4:1 in
+// dark mode); the stripe is wide enough that a near-white fill reads as a
+// colour, not as a double line.
 .row {
   position: relative;
   display: flex;
@@ -26,8 +29,8 @@ ion-searchbar {
     position: absolute;
     inset-block: 0;
     inset-inline-start: calc(var(--level) * var(--bq-space-4));
-    width: 4px;
-    border-radius: 2px;
+    width: 6px;
+    border-radius: 3px;
     background: var(--fc);
     box-shadow: 0 0 0 1px
       color-mix(in srgb, var(--bq-text-primary) 62%, transparent);
