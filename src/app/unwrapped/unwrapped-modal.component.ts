@@ -81,7 +81,7 @@ export class UnwrappedModalComponent implements AfterViewInit {
         index: '{{index}}',
       }),
     };
-    swiper.initialize();
+    swiper.initialize?.();
   }
 
   close() {
