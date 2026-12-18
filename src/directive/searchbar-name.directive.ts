@@ -91,13 +91,16 @@ export class SearchbarNameDirective {
     // Measured like the field draws it: the width follows screen and text size.
     effect((onCleanup) => {
       const name = this.searchName();
-      if (!this.namePlaceholder() || !this.rendered()) {
+      if (!this.namePlaceholder()) {
         return;
       }
       const measure = () => this.fits.set(fitsField(this.host, name));
+      // Observed at once; measured again once Ionic has rendered its field.
       const observer = new ResizeObserver(measure);
       observer.observe(this.host);
-      measure();
+      if (this.rendered()) {
+        measure();
+      }
       onCleanup(() => observer.disconnect());
     });
 

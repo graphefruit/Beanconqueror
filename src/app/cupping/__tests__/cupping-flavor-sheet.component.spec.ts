@@ -78,6 +78,24 @@ describe('CuppingFlavorSheetComponent', () => {
     expect(expand.textContent.trim()).toBe('1/51');
   });
 
+  it('lets a name wrap after its slashes, not inside a word', async () => {
+    fixture.componentRef.setInput('flavor', {
+      predefined_flavors: {},
+      custom_flavors: ['Apfel/Birne Johannisbeere'],
+    });
+    await settle();
+    // The boxes of the name, a break opportunity between them shown as "|".
+    const name = [...element().querySelector('ion-chip .name').childNodes]
+      .filter((node) => node.nodeType !== Node.COMMENT_NODE)
+      .map((node) => (node.nodeName === 'WBR' ? '|' : node.textContent))
+      .join('');
+    expect(name).toBe('Apfel/|Birne Johannisbeere');
+    expect(element().querySelectorAll('ion-chip .bq-word').length).toBe(3);
+    expect(element().querySelector('ion-chip').textContent).toContain(
+      'Apfel/Birne Johannisbeere',
+    );
+  });
+
   it('shows only the ticked count beside the arrow at large text', async () => {
     document.documentElement.style.fontSize = '200%';
     refreshTextScale(document);

@@ -30,6 +30,8 @@ import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { SlashPartsPipe } from '../../../pipes/slash-parts';
+import { WordsPipe } from '../../../pipes/words';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   flavorHits,
@@ -60,7 +62,11 @@ import { cuppingBigNow, FLAVOR_WHEEL } from '../cupping-texts';
     SheetHeadComponent,
     SearchbarNameDirective,
     ChipButtonDirective,
+    WordsPipe,
+    SlashPartsPipe,
   ],
+  // The shared rules of the redesigned screens: hyphens and word boxes.
+  host: { class: 'bq-page' },
   templateUrl: './cupping-flavor-sheet.component.html',
   styleUrl: './cupping-flavor-sheet.component.scss',
 })

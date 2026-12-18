@@ -159,6 +159,11 @@ button {
 
 .chips {
   padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-8);
+
+  // The name gives way to the ×, so a long one wraps inside the chip.
+  .name {
+    min-width: 0;
+  }
 }
 
 .add-typed {
