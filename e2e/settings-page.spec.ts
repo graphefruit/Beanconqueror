@@ -407,7 +407,10 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
   await expect(show).toHaveText('Show');
   await expect(show).not.toHaveAttribute('aria-pressed');
   await expect(key).toHaveAttribute('type', 'password');
-  await expect(key).toHaveAccessibleName('API key, hidden, ends in 7 Q x 2');
+  // The browser may set a space before the comma of the hidden words.
+  await expect(key).toHaveAccessibleName(
+    /^API key ?, hidden, ends in 7 Q x 2$/,
+  );
   await expect
     .poll(() => stored(page, ['cloud_ai_api_key']))
     .toEqual({ cloud_ai_api_key: 'sk-test-7Qx2' });
