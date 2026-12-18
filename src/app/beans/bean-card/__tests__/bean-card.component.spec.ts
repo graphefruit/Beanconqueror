@@ -499,7 +499,9 @@ describe('BeanCardComponent', () => {
       expect(said()).toContain('2 Portionen, 50 Gramm');
       expect(text('.frozen-on')).toMatch(/^Eingefroren am \d+\. /);
       const rows = [
-        ...element().querySelectorAll<HTMLButtonElement>('.portions button'),
+        ...element().querySelectorAll<HTMLButtonElement>(
+          '.portions button.choice',
+        ),
       ];
       expect(
         rows.map((row) =>
@@ -521,6 +523,60 @@ describe('BeanCardComponent', () => {
       expect(element().querySelector('app-card-actions')).toBeNull();
       rows[1].click();
       expect(opened).toEqual(['P1']);
+    });
+
+    it('brews with a frozen portion from the button after its row', async () => {
+      const brewed: string[] = [];
+      fixture.componentInstance.brew.subscribe((bean) =>
+        brewed.push(bean.config.uuid),
+      );
+      await show(portions[0], { portions, expanded: true });
+
+      const brews = [
+        ...element().querySelectorAll<HTMLButtonElement>('.portions .act'),
+      ];
+      expect(brews.map((brew) => brew.textContent?.trim())).toEqual([
+        de.BEAN_ACTION_BREW,
+        de.BEAN_ACTION_BREW,
+      ]);
+      expect(brews.map((brew) => brew.getAttribute('aria-label'))).toEqual([
+        `${de.BEAN_ACTION_BREW} Portion 1, P2`,
+        `${de.BEAN_ACTION_BREW} Portion 2, P1`,
+      ]);
+      // The row first, then its button.
+      expect(brews[0].previousElementSibling?.classList).toContain('choice');
+      brews[1].click();
+      expect(brewed).toEqual(['P1']);
+    });
+
+    it('counts thawed portions and says they are thawed', async () => {
+      const thawedAt = new Date(NOW).toISOString();
+      const thawed = portions.map((portion) => ({
+        ...portion,
+        unfrozenDate: thawedAt,
+      }));
+      await show(thawed[0], { portions: thawed, expanded: true });
+
+      expect(sub()).toBe('Aufgetaut · P1 · The Barn · City roast');
+      expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
+      expect(filled()).toEqual([]);
+      expect(text('.frozen-on')).toMatch(/^Aufgetaut · \S/);
+      expect(element().querySelectorAll('.portions .act').length).toBe(2);
+    });
+
+    it('offers no brew with archived portions', async () => {
+      const archived = portions.map((portion) => ({
+        ...portion,
+        finished: true,
+      }));
+      await show(archived[0], { portions: archived, expanded: true });
+
+      expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
+      expect(text('.frozen-on')).toMatch(/^Eingefroren am /);
+      expect(element().querySelectorAll('.portions button.choice').length).toBe(
+        2,
+      );
+      expect(element().querySelector('.portions .act')).toBeNull();
     });
 
     it('says since when it is frozen in compact', async () => {

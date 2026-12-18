@@ -45,8 +45,8 @@ export interface BeanRestInput {
   /** Compact: an empty bag says only that it is empty. */
   readonly compact: boolean;
   /**
-   * The portions of a frozen bag and their grams; one portion shows the
-   * segments of its `remaining` as well.
+   * The portions of a bag, frozen or not, and their grams; one frozen
+   * portion shows the segments of its `remaining` as well.
    */
   readonly frozen?: { readonly count: number; readonly grams: number };
   /** The brews the rest is enough for (`beanBrewsLeft`), in the details. */
@@ -62,10 +62,10 @@ function gramsSaid(grams: number, language: string, t: AppText): string {
 }
 
 /**
- * The portions of a frozen bag and their grams; one portion with the
- * segments of what is left of it. A bag of several has none: a portion is
- * thawed before it is brewed, so their sum would nearly always show a full
- * bar.
+ * The portions of a bag and their grams; one frozen portion with the
+ * segments of what is left of it. A bag of several has none: each portion
+ * is used on its own, so one bar for their sum would not say what is left
+ * of any of them.
  */
 function frozenRestLine(
   input: BeanRestInput,

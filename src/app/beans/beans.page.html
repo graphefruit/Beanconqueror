@@ -62,6 +62,7 @@
         (action)="act(row.bean, $event)"
         (more)="more(row.bean)"
         (portion)="more($event, true)"
+        (brew)="act($event, 'BREW')"
         (favourite)="act(row.bean, 'TOGGLE_FAVOURITE')"
       />
     </ng-template>

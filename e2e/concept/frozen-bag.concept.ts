@@ -47,7 +47,8 @@ test('open card of a frozen bag against the concept frame', async ({
   await head.click();
   await expect(head).toHaveAttribute('aria-expanded', 'true');
   const card = beanCard(page, BEANS.portion).first();
-  await expect(card.getByRole('list').getByRole('button')).toHaveCount(3);
+  // Unlike the frame, each portion has "Brew" after its row.
+  await expect(card.getByRole('list').getByRole('button')).toHaveCount(6);
   await waitForAnimations(page);
 
   const name = `frozen-bag/${testInfo.project.name}`;

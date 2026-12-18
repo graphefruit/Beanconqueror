@@ -221,7 +221,7 @@ describe('BeansPage', () => {
       expect(keys()).toEqual([
         'Alpha',
         'Beta',
-        'group-bag',
+        'group-bag-frozen',
         'Gamma Frozen',
         'Delta Archive',
       ]);
@@ -232,7 +232,7 @@ describe('BeansPage', () => {
           .map((row) => [row.key, row.head]),
       ).toEqual([
         ['Alpha', { state: 'open', count: 2 }],
-        ['group-bag', { state: 'frozen', count: 2 }],
+        ['group-bag-frozen', { state: 'frozen', count: 2 }],
         ['Delta Archive', { state: 'archive', count: 1 }],
       ]);
       expect(page().stateHeads().frozen).toEqual({
@@ -322,7 +322,7 @@ describe('BeansPage', () => {
   it('shows the stock again once the settings hide the only state chosen', async () => {
     sheet((state) => ({ ...state, show: ['frozen'] }));
     await page().openFilter();
-    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
 
     settings.update((value) => ({ ...value, freeze_coffee_beans: false }));
 
@@ -335,7 +335,12 @@ describe('BeansPage', () => {
 
     await page().openFilter();
 
-    expect(keys()).toEqual(['Alpha', 'Beta', 'group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual([
+      'Alpha',
+      'Beta',
+      'group-bag-frozen',
+      'Gamma Frozen',
+    ]);
     expect(page().rows().rows[0].head).toEqual({ state: 'open', count: 2 });
     expect(page().rows().rows[2].head).toEqual({ state: 'frozen', count: 2 });
     expect(page().chips()).toEqual([
@@ -344,7 +349,7 @@ describe('BeansPage', () => {
     ]);
 
     await page().removeChip('state:open');
-    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
     await page().removeChip('state:frozen');
     expect(keys()).toEqual(['Alpha', 'Beta']);
     expect(page().filters()).toBe(0);
@@ -456,7 +461,7 @@ describe('BeansPage', () => {
 
     await page().openFilter();
 
-    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
     expect(page().rows().rows[0].portions.length).toBe(2);
   });
 

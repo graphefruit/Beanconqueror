@@ -482,11 +482,32 @@ export function portionLines<T extends Portion>(
 
 /** The day the portions of a bag were frozen, named once above them; none when they differ. */
 export function bagFrozenDate(
-  portions: readonly Portion[],
+  portions: readonly Pick<DeepReadonly<IBean>, 'frozenDate'>[],
 ): string | undefined {
   const days = new Set(portions.map((portion) => portion.frozenDate));
   const [day] = days;
   return days.size === 1 && day ? day : undefined;
+}
+
+/**
+ * What stands once above the portions of a bag: the day frozen portions
+ * were frozen, or that thawed ones are thawed, with the day they were
+ * thawed where they share it; nothing for portions in different states or
+ * frozen on different days.
+ */
+export function bagDay(
+  portions: readonly Pick<DeepReadonly<IBean>, 'frozenDate' | 'unfrozenDate'>[],
+): { readonly thawed: boolean; readonly day?: string } | undefined {
+  if (portions.every(isFrozen)) {
+    const day = bagFrozenDate(portions);
+    return day ? { thawed: false, day } : undefined;
+  }
+  if (!portions.every((portion) => !!portion.unfrozenDate)) {
+    return undefined;
+  }
+  const days = new Set(portions.map((portion) => portion.unfrozenDate));
+  const [day] = days;
+  return days.size === 1 ? { thawed: true, day } : { thawed: true };
 }
 
 /** What a row of the bean chooser of a filter shows below the name of a bean. */

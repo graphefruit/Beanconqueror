@@ -4,6 +4,7 @@ import { BeanManageParameter } from '../../../classes/parameter/beanManageParame
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  bagDay,
   bagFrozenDate,
   beanBrewsLeft,
   beanCardValue,
@@ -769,6 +770,44 @@ describe('bagFrozenDate', () => {
       bagFrozenDate([day('2026-11-24'), day('2026-11-25')]),
     ).toBeUndefined();
     expect(bagFrozenDate([day(''), day('')])).toBeUndefined();
+  });
+});
+
+describe('bagDay', () => {
+  const portion = (frozenDate: string, unfrozenDate = '') => ({
+    frozenDate,
+    unfrozenDate,
+  });
+
+  it('names the day frozen portions share', () => {
+    expect(bagDay([portion('2026-11-24'), portion('2026-11-24')])).toEqual({
+      thawed: false,
+      day: '2026-11-24',
+    });
+    expect(
+      bagDay([portion('2026-11-24'), portion('2026-11-25')]),
+    ).toBeUndefined();
+  });
+
+  it('says thawed portions are thawed, with the day they share', () => {
+    expect(
+      bagDay([
+        portion('2026-11-24', '2026-12-01'),
+        portion('2026-11-24', '2026-12-01'),
+      ]),
+    ).toEqual({ thawed: true, day: '2026-12-01' });
+    expect(
+      bagDay([
+        portion('2026-11-24', '2026-12-01'),
+        portion('2026-11-24', '2026-12-02'),
+      ]),
+    ).toEqual({ thawed: true });
+  });
+
+  it('names nothing for archived portions partly thawed', () => {
+    expect(
+      bagDay([portion('2026-11-24'), portion('2026-11-24', '2026-12-01')]),
+    ).toBeUndefined();
   });
 });
 
