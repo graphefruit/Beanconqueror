@@ -309,18 +309,28 @@ export class BeanScanComponent {
     await this.lightOff();
     await this.pauseReading();
     await this.stopNfc();
+    // The iPhone's sheet ends without telling: its row reads as idle again.
+    this.nfcEvent.set('idle');
     await this.cameraStart;
     await this.stopCamera();
+    if (this.finished) {
+      // Closed while the camera stopped: the import does not start.
+      return;
+    }
     const outcome = await this.aiImportFlow.run().catch((error: unknown) => {
       this.uiLog.error('AI import could not be run', error);
       return undefined;
     });
     this.sheetOpen = false;
-    if (outcome !== undefined) {
-      await this.finish({ kind: 'ai', outcome });
+    if (this.finished) {
+      // Nobody takes the result any more; its photos go.
+      if (outcome !== undefined) {
+        await this.aiImportFlow.discard(outcome);
+      }
       return;
     }
-    if (this.finished) {
+    if (outcome !== undefined) {
+      await this.finish({ kind: 'ai', outcome });
       return;
     }
     this.focusAfterRender(() =>
@@ -426,7 +436,7 @@ export class BeanScanComponent {
 
   /** iPhone: "Read NFC" opens the system sheet; the camera and its hint pause meanwhile. */
   protected async readNfc(): Promise<void> {
-    if (this.nfcEvent() === 'reading') {
+    if (this.nfcEvent() === 'reading' || this.away()) {
       return;
     }
     clearTimeout(this.noCodeTimer);

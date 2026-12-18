@@ -143,6 +143,52 @@ describe('OnDeviceAIBeanImportService', () => {
     expect(nano.status).not.toHaveBeenCalled();
   });
 
+  describe('on iOS', () => {
+    beforeEach(() => {
+      platform = 'ios';
+    });
+
+    const cases: [string, string][] = [
+      [
+        'Apple Intelligence is not enabled',
+        'AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE',
+      ],
+      ['Model is not ready', 'AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE'],
+      ['Device not eligible', 'AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED'],
+    ];
+    for (const [readiness, reason] of cases) {
+      it(`takes "${readiness}" as ${reason}`, async () => {
+        spyOn(CapgoLLMWeb.prototype, 'getReadiness').and.resolveTo({
+          readiness,
+        });
+
+        expect(await service().checkReadiness()).toEqual({
+          ready: false,
+          reason,
+        });
+      });
+    }
+
+    it('is ready when Apple Intelligence is', async () => {
+      spyOn(CapgoLLMWeb.prototype, 'getReadiness').and.resolveTo({
+        readiness: 'ready',
+      });
+
+      expect(await service().checkReadiness()).toEqual({ ready: true });
+    });
+
+    it('takes a failed check as a device without Apple Intelligence', async () => {
+      spyOn(CapgoLLMWeb.prototype, 'getReadiness').and.rejectWith(
+        new Error('not implemented'),
+      );
+
+      expect(await service().checkReadiness()).toEqual({
+        ready: false,
+        reason: 'AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED',
+      });
+    });
+  });
+
   describe('the import', () => {
     it('reads one photo and extracts the bean in the label, English and app language', async () => {
       cameraOcr.ocrFromPhotoPaths.and.resolveTo({

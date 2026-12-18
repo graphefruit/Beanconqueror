@@ -2913,9 +2913,6 @@
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 2
     },
-    "eqeqeq": {
-      "count": 2
-    },
     "no-async-promise-executor": {
       "count": 2
     },

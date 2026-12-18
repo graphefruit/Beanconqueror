@@ -144,4 +144,20 @@ describe('CloudAIBeanImportService', () => {
       ],
     ]);
   });
+
+  it('logs nothing when the user cancelled', async () => {
+    const cancel = new AbortController();
+    cancel.abort();
+    extractAllFields.and.rejectWith(new DOMException('aborted', 'AbortError'));
+
+    await expectAsync(
+      service.extractBeanDataFromImages(
+        ['photo.jpg'],
+        undefined,
+        cancel.signal,
+      ),
+    ).toBeRejected();
+
+    expect(uiLog.error).not.toHaveBeenCalled();
+  });
 });

@@ -70,10 +70,7 @@ export function createMockUIAlert(): jasmine.SpyObj<any> {
  * Create a mock UIImage for testing.
  */
 export function createMockUIImage(): jasmine.SpyObj<any> {
-  return jasmine.createSpyObj('UIImage', [
-    'checkCameraPermission',
-    'showOptionChooser',
-  ]);
+  return jasmine.createSpyObj('UIImage', ['showOptionChooser']);
 }
 
 /**

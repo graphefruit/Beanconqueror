@@ -127,17 +127,4 @@ export class CameraOcrService {
       await this.textRecognition.detectText({ base64Image }),
     );
   }
-
-  /**
-   * Delete temporary photo files.
-   */
-  async cleanupPhotos(photoPaths: string[]): Promise<void> {
-    for (const path of photoPaths) {
-      try {
-        await this.uiFileHelper.deleteInternalFile(path);
-      } catch (e) {
-        this.uiLog.error('CameraOcr: Failed to delete temp photo: ' + e);
-      }
-    }
-  }
 }

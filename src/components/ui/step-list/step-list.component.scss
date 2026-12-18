@@ -1,0 +1,94 @@
+:host {
+  display: block;
+}
+
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Stacked: numbered, the state small below the name.
+:host(.look-stacked) {
+  ol {
+    padding-inline-start: var(--bq-space-6);
+    list-style: decimal;
+  }
+
+  li {
+    padding: var(--bq-space-2) 0;
+  }
+
+  .step,
+  .state {
+    display: block;
+  }
+
+  .state {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .state.failed {
+    font-weight: 600;
+    color: var(--bq-control-error);
+  }
+}
+
+// Icons: a symbol per state, rows apart by a hairline.
+:host(.look-icons) {
+  ol {
+    margin: 0 var(--bq-gutter);
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--bq-space-3);
+    min-height: var(--bq-space-8);
+    padding: var(--bq-space-2) 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--bq-border-card);
+  }
+
+  ion-icon,
+  ion-spinner {
+    flex: none;
+    width: var(--bq-space-4);
+    height: var(--bq-space-4);
+    color: var(--bq-text-primary);
+  }
+
+  b {
+    font-weight: 700;
+  }
+}
+
+// Row: the state at the end of the line, the running one in the accent.
+:host(.look-row) {
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--bq-space-2);
+    padding-block: var(--bq-space-3);
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+
+  .state {
+    color: var(--bq-text-secondary);
+  }
+
+  .state.running {
+    font-weight: 600;
+    color: var(--bq-text-accent);
+  }
+}

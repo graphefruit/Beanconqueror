@@ -45,31 +45,6 @@
     font-weight: 600;
   }
 
-  .steps {
-    margin: 0;
-    padding-inline-start: var(--bq-space-6);
-
-    li {
-      padding: var(--bq-space-2) 0;
-    }
-  }
-
-  .step,
-  .state {
-    display: block;
-  }
-
-  .state {
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-  }
-
-  .state.failed {
-    font-weight: 600;
-    color: var(--bq-control-error);
-  }
-
   .actions {
     margin-top: var(--bq-space-4);
   }

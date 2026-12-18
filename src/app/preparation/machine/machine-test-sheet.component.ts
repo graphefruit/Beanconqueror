@@ -7,17 +7,15 @@ import {
   signal,
 } from '@angular/core';
 
-import { IonContent, IonIcon, IonModalToken, IonSpinner } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import {
-  checkmarkOutline,
-  ellipseOutline,
-  warningOutline,
-} from 'ionicons/icons';
+import { IonContent, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import {
+  StepListComponent,
+  StepState,
+} from '../../../components/ui/step-list/step-list.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
@@ -29,7 +27,7 @@ import { closeMachineSheet } from './machine-sheet';
 /** What the second step of the test reads: values, profiles or the last shot. */
 export type TestReading = 'values' | 'profiles' | 'shot';
 
-export type TestStepState = 'waiting' | 'running' | 'done' | 'failed';
+export type TestStepState = Exclude<StepState, 'notRun'>;
 
 const READING_KEYS: Record<TestReading, string> = {
   values: 'PREPARATION_MACHINE_TEST_VALUES',
@@ -44,12 +42,6 @@ const STATE_KEYS: Record<TestStepState, string> = {
   failed: 'PREPARATION_MACHINE_STEP_FAILED',
 };
 
-const STATE_ICONS: Record<Exclude<TestStepState, 'running'>, string> = {
-  waiting: 'ellipse-outline',
-  done: 'checkmark-outline',
-  failed: 'warning-outline',
-};
-
 /**
  * "Test: {machine}": reads whether the machine answers and then what it
  * reports, sends it no command and stores nothing. Runs when it opens and
@@ -59,7 +51,7 @@ const STATE_ICONS: Record<Exclude<TestStepState, 'running'>, string> = {
   selector: 'app-machine-test-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [SheetHeadComponent, TranslatePipe, IonIcon, IonContent, IonSpinner],
+  imports: [SheetHeadComponent, TranslatePipe, IonContent, StepListComponent],
   styleUrl: './machine-test-sheet.component.scss',
   template: `
     <app-sheet-head
@@ -67,26 +59,11 @@ const STATE_ICONS: Record<Exclude<TestStepState, 'running'>, string> = {
       (closed)="close()"
     />
     <ion-content>
-      <ul [attr.aria-label]="'PREPARATION_MACHINE_TEST_STEPS' | translate">
-        @for (step of steps(); track step.key) {
-          <li>
-            @if (step.state === 'running') {
-              <ion-spinner name="crescent" aria-hidden="true" />
-            } @else {
-              <ion-icon [name]="step.icon" aria-hidden="true" />
-            }
-            <span>
-              {{ step.key | translate }}
-              @if (step.detail) {
-                · <b>{{ step.detail }}</b>
-              }
-              <span class="visually-hidden"
-                >, {{ step.stateKey | translate }}</span
-              >
-            </span>
-          </li>
-        }
-      </ul>
+      <app-step-list
+        look="icons"
+        [label]="'PREPARATION_MACHINE_TEST_STEPS' | translate"
+        [steps]="steps()"
+      />
       <p class="m-intro">
         {{ 'PREPARATION_MACHINE_TEST_READ_ONLY' | translate }}
       </p>
@@ -138,19 +115,10 @@ export class MachineTestSheetComponent {
         state: this.read(),
         detail: this.detail(),
       },
-    ].map((step) => ({
-      ...step,
-      stateKey: STATE_KEYS[step.state],
-      icon: step.state === 'running' ? '' : STATE_ICONS[step.state],
-    })),
+    ].map((step) => ({ ...step, stateKey: STATE_KEYS[step.state] })),
   );
 
   public constructor() {
-    addIcons({
-      checkmarkOutline,
-      ellipseOutline,
-      warningOutline,
-    });
     queueMicrotask(() => void this.run());
   }
 

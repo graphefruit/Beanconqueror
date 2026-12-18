@@ -17,6 +17,11 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--bq-space-3);
+}
+
+// The photos join the grid of the tile "Add photo"; the role keeps the list.
+.grid > ul {
+  display: contents;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -34,7 +39,7 @@
   }
 }
 
-.grid > li {
+.grid li {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -158,31 +163,13 @@
   padding-block-start: var(--bq-space-3);
 }
 
-.steps {
-  margin-block: 0;
+app-step-list.steps {
   padding-block: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--bq-space-2);
-    padding-block: var(--bq-space-3);
-  }
-
-  li + li {
-    border-top: 1px solid var(--bq-card-line);
-  }
 }
 
-.state {
-  color: var(--bq-text-secondary);
-}
-
-.state.running {
-  font-weight: 600;
-  color: var(--bq-text-accent);
+// Without a photo the main action looks off but stays reachable.
+ion-button.start.off {
+  opacity: 0.5;
 }
 
 .foot {

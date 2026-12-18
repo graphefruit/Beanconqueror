@@ -61,7 +61,22 @@ describe('bean AI import rules', () => {
       [
         'a failure of the provider (503)',
         failedAt('cloud_api', http(503)),
-        { kind: 'noAnswer', status: 503 },
+        { kind: 'providerDown', status: 503 },
+      ],
+      [
+        'a bad request (400)',
+        failedAt('cloud_api', http(400)),
+        { kind: 'rejected', status: 400 },
+      ],
+      [
+        'a payment required (402)',
+        failedAt('cloud_api', http(402)),
+        { kind: 'rejected', status: 402 },
+      ],
+      [
+        'a time-out of the provider (408)',
+        failedAt('cloud_api', http(408)),
+        { kind: 'noAnswer', status: 408 },
       ],
       [
         'a time-out',
@@ -153,19 +168,31 @@ describe('bean AI import rules', () => {
         { kind: 'key', status: 401 },
         'AI_IMPORT_KEY_TITLE',
         ['settings', 'close'],
-        { kept: true, status: 401, setting: 'ai.apiKey' },
+        { kept: false, status: 401, setting: 'ai.apiKey' },
       ],
       [
         { kind: 'model', status: 404 },
         'AI_IMPORT_MODEL_TITLE',
         ['settings', 'close'],
-        { kept: true, status: 404, setting: 'ai.model' },
+        { kept: false, status: 404, setting: 'ai.model' },
       ],
       [
         { kind: 'limit', status: 429 },
         'AI_IMPORT_LIMIT_TITLE',
         ['retry', 'close'],
         { kept: true, status: 429 },
+      ],
+      [
+        { kind: 'rejected', status: 400 },
+        'AI_IMPORT_REJECTED_TITLE',
+        ['settings', 'close'],
+        { kept: false, status: 400, setting: 'ai.apiKey' },
+      ],
+      [
+        { kind: 'providerDown', status: 503 },
+        'AI_IMPORT_PROVIDER_DOWN_TITLE',
+        ['retry', 'close'],
+        { kept: true, status: 503 },
       ],
       [
         { kind: 'noAnswer' },
@@ -235,15 +262,15 @@ describe('bean AI import rules', () => {
       expect(aiImportSteps(true, 'language')).toEqual([
         {
           key: 'AI_IMPORT_WAIT_READ',
-          state: 'AI_IMPORT_WAIT_DONE',
-          running: false,
+          state: 'done',
+          stateKey: 'AI_IMPORT_WAIT_DONE',
         },
         {
           key: 'AI_IMPORT_WAIT_LANGUAGE',
-          state: 'AI_IMPORT_WAIT_RUNNING',
-          running: true,
+          state: 'running',
+          stateKey: 'AI_IMPORT_WAIT_RUNNING',
         },
-        { key: 'AI_IMPORT_WAIT_ANALYSE', state: '', running: false },
+        { key: 'AI_IMPORT_WAIT_ANALYSE', state: 'waiting', stateKey: '' },
       ]);
     });
 
@@ -251,14 +278,14 @@ describe('bean AI import rules', () => {
       expect(aiImportSteps(false, 'read')).toEqual([
         {
           key: 'AI_IMPORT_WAIT_READ',
-          state: 'AI_IMPORT_WAIT_RUNNING',
-          running: true,
+          state: 'running',
+          stateKey: 'AI_IMPORT_WAIT_RUNNING',
         },
-        { key: 'AI_IMPORT_WAIT_ANALYSE', state: '', running: false },
+        { key: 'AI_IMPORT_WAIT_ANALYSE', state: 'waiting', stateKey: '' },
       ]);
       expect(aiImportSteps(false, 'analyse').map((one) => one.state)).toEqual([
-        'AI_IMPORT_WAIT_DONE',
-        'AI_IMPORT_WAIT_RUNNING',
+        'done',
+        'running',
       ]);
     });
   });

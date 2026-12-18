@@ -10,7 +10,6 @@ import { Bean } from '../../../../classes/bean/bean';
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { createAIBeanImportError } from '../../../../services/aiBeanImport/ai-bean-import-error';
-import { CameraOcrService } from '../../../../services/aiBeanImport/camera-ocr.service';
 import { CloudAIBeanImportService } from '../../../../services/aiBeanImport/cloud-ai-bean-import.service';
 import { OnDeviceAIBeanImportService } from '../../../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -52,7 +51,6 @@ describe('AiImportPage', () => {
   let announce: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let warn: jasmine.Spy;
-  let cleanupPhotos: jasmine.Spy;
   let cloudExtract: jasmine.Spy<Extract>;
   let deviceExtract: jasmine.Spy<Extract>;
   let showUndoToast: jasmine.Spy;
@@ -62,6 +60,7 @@ describe('AiImportPage', () => {
     choosePhoto: jasmine.Spy;
     pickPhotos: jasmine.Spy;
     reportPhotoNotAdded: jasmine.Spy;
+    deletePhoto: jasmine.Spy;
   };
   let back: (() => void) | undefined;
   const settings = signal({
@@ -77,7 +76,6 @@ describe('AiImportPage', () => {
     announce = jasmine.createSpy('announce').and.returnValue(true);
     trackEvent = jasmine.createSpy('trackEvent');
     warn = jasmine.createSpy('warn');
-    cleanupPhotos = jasmine.createSpy('cleanupPhotos').and.resolveTo();
     cloudExtract = jasmine.createSpy<Extract>('cloud').and.resolveTo(bean);
     deviceExtract = jasmine.createSpy<Extract>('device').and.resolveTo(bean);
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
@@ -87,6 +85,7 @@ describe('AiImportPage', () => {
       choosePhoto: jasmine.createSpy('choosePhoto').and.resolveTo(['lib.jpg']),
       pickPhotos: jasmine.createSpy('pickPhotos').and.resolveTo(['pick.jpg']),
       reportPhotoNotAdded: jasmine.createSpy('reportPhotoNotAdded'),
+      deletePhoto: jasmine.createSpy('deletePhoto').and.resolveTo(),
     };
     back = undefined;
     ask = spyOn(AiImportProblemSheetComponent, 'ask').and.resolveTo(undefined);
@@ -101,7 +100,6 @@ describe('AiImportPage', () => {
         { provide: UILog, useValue: { warn } },
         { provide: UIImage, useValue: uiImage },
         { provide: UIToast, useValue: { showUndoToast, announceUndone } },
-        { provide: CameraOcrService, useValue: { cleanupPhotos } },
         {
           provide: CloudAIBeanImportService,
           useValue: { extractBeanDataFromImages: cloudExtract },
@@ -135,6 +133,13 @@ describe('AiImportPage', () => {
   });
 
   afterEach(() => fixture?.destroy());
+
+  /** Lets the promises queued so far run. */
+  async function flush(): Promise<void> {
+    for (let i = 0; i < 20; i++) {
+      await Promise.resolve();
+    }
+  }
 
   async function settle(): Promise<void> {
     for (let i = 0; i < 20; i++) {
@@ -180,7 +185,7 @@ describe('AiImportPage', () => {
 
   function start(): void {
     element()
-      .querySelector('app-save-line ion-button')
+      .querySelector('.foot ion-button.start')
       ?.dispatchEvent(new Event('click'));
   }
 
@@ -189,6 +194,13 @@ describe('AiImportPage', () => {
     return (
       fixture.componentInstance as unknown as { shots: () => string[] }
     ).shots();
+  }
+
+  /** The photos given to the photo service to delete. */
+  function deleted(): unknown[] {
+    return uiImage.deletePhoto.calls
+      .allArgs()
+      .map((args: unknown[]) => args[1]);
   }
 
   function said(): unknown[] {
@@ -216,6 +228,14 @@ describe('AiImportPage', () => {
       ).toBeTrue();
     });
 
+    it('lists the photos only, "Add photo" after the list', async () => {
+      await open(['a.jpg', 'b.jpg']);
+
+      expect(element().querySelectorAll('ul li').length).toBe(2);
+      expect(element().querySelector('ul button.add')).toBeNull();
+      expect(element().querySelector('.grid > button.add')).not.toBeNull();
+    });
+
     it('adds photos through the choice of the form, up to four', async () => {
       uiImage.pickPhotos.and.resolveTo(['b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']);
       await open(['a.jpg']);
@@ -227,7 +247,7 @@ describe('AiImportPage', () => {
       expect(text('#ai-import-photos')).toBe('Photos · 4 of 4');
       expect(element().querySelector('button.add')).toBeNull();
       expect(text('.hint.full')).toBe('More than 4 photos are not possible.');
-      expect(cleanupPhotos).toHaveBeenCalledOnceWith(['e.jpg']);
+      expect(deleted()).toEqual(['e.jpg']);
       expect(said()).toContain('Photo 4 added');
     });
 
@@ -249,7 +269,7 @@ describe('AiImportPage', () => {
       ]);
       expect(shots()).toEqual(['a.jpg', 'b.jpg']);
       expect(announceUndone).toHaveBeenCalledTimes(1);
-      expect(cleanupPhotos).not.toHaveBeenCalled();
+      expect(deleted()).toEqual([]);
     });
 
     it('deletes a removed photo once Undo is gone and focuses its neighbour', async () => {
@@ -260,7 +280,7 @@ describe('AiImportPage', () => {
 
       expect(shots()).toEqual(['b.jpg']);
       expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
-      expect(cleanupPhotos).toHaveBeenCalledOnceWith(['a.jpg']);
+      expect(deleted()).toEqual(['a.jpg']);
       expect(document.activeElement).toBe(
         element().querySelector('button.remove'),
       );
@@ -271,13 +291,14 @@ describe('AiImportPage', () => {
 
       click('ion-buttons ion-button');
       fixture.destroy();
+      await flush();
 
       expect(dismiss).toHaveBeenCalledOnceWith(
         undefined,
         'cancel',
         AiImportPage.COMPONENT_ID,
       );
-      expect(cleanupPhotos).toHaveBeenCalledOnceWith(['a.jpg', 'b.jpg']);
+      expect(deleted()).toEqual(['a.jpg', 'b.jpg']);
     });
 
     it('closes with Android back', async () => {
@@ -300,12 +321,21 @@ describe('AiImportPage', () => {
       expect(text('app-empty-state')).toContain('No photo yet.');
       expect(text('app-empty-state ion-button')).toBe('Take photo');
       expect(text('.choose ion-button')).toBe('Choose from photos');
+      const start = element().querySelector('.foot ion-button.start');
+      // Ionic hands aria-disabled on to the button inside.
       expect(
-        element().querySelector<HTMLIonButtonElement>(
-          'app-save-line ion-button',
-        )?.disabled,
-      ).toBeTrue();
+        start?.shadowRoot
+          ?.querySelector('button')
+          ?.getAttribute('aria-disabled'),
+      ).toBe('true');
+      expect(start?.hasAttribute('disabled')).toBeFalse();
       expect(element().querySelector('#ai-import-photos')).toBeNull();
+
+      start?.dispatchEvent(new Event('click'));
+      await settle();
+
+      expect(said()).toContain('Take or choose a photo first.');
+      expect(cloudExtract).not.toHaveBeenCalled();
     });
 
     it('takes a photo with the camera', async () => {
@@ -318,6 +348,12 @@ describe('AiImportPage', () => {
 
       expect(uiImage.takePhoto).toHaveBeenCalledTimes(1);
       expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
+      expect(
+        element()
+          .querySelector('.foot ion-button.start')
+          ?.shadowRoot?.querySelector('button')
+          ?.getAttribute('aria-disabled'),
+      ).not.toBe('true');
       expect(said()).toContain('Photo 1 added');
     });
 
@@ -409,6 +445,7 @@ describe('AiImportPage', () => {
       start();
       await settle();
       fixture.destroy();
+      await flush();
 
       expect(cloudExtract).toHaveBeenCalledOnceWith(
         ['a.jpg', 'b.jpg'],
@@ -424,7 +461,7 @@ describe('AiImportPage', () => {
         'BEAN',
         'AI_IMPORT_CLOUD_SUCCESS',
       );
-      expect(cleanupPhotos).not.toHaveBeenCalled();
+      expect(deleted()).toEqual([]);
     });
 
     it('deletes the photos that are not to be attached', async () => {
@@ -436,13 +473,14 @@ describe('AiImportPage', () => {
       start();
       await settle();
       fixture.destroy();
+      await flush();
 
       expect(dismiss).toHaveBeenCalledOnceWith(
         { kind: 'bean', bean, photos: [], photoCount: 1 },
         'done',
         AiImportPage.COMPONENT_ID,
       );
-      expect(cleanupPhotos).toHaveBeenCalledOnceWith(['a.jpg']);
+      expect(deleted()).toEqual(['a.jpg']);
     });
 
     it('cancels back to the photos, which stay; the answer is dropped', async () => {
@@ -467,7 +505,33 @@ describe('AiImportPage', () => {
       expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
       expect(said()).toContain('Cancelled. Your photos are kept.');
       expect(dismiss).not.toHaveBeenCalled();
-      expect(cleanupPhotos).not.toHaveBeenCalled();
+      expect(deleted()).toEqual([]);
+    });
+
+    it('on the device starts no second analysis while the cancelled one runs', async () => {
+      provider = AI_PROVIDER_ENUM.GEMINI_NANO;
+      const first = later<Bean>();
+      deviceExtract.and.returnValues(first.promise, Promise.resolve(bean));
+      await open(['a.jpg']);
+      start();
+      await settle();
+      element()
+        .querySelector('.foot ion-button')
+        ?.dispatchEvent(new Event('click'));
+      await settle();
+
+      start();
+      await settle();
+      expect(deviceExtract).toHaveBeenCalledTimes(1);
+
+      first.resolve(bean);
+      await settle();
+      expect(deviceExtract).toHaveBeenCalledTimes(2);
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ kind: 'bean' }),
+        'done',
+        AiImportPage.COMPONENT_ID,
+      );
     });
 
     it('cancels with Android back while it waits', async () => {
@@ -513,7 +577,7 @@ describe('AiImportPage', () => {
       );
       expect(trackEvent).toHaveBeenCalledWith('BEAN', 'AI_IMPORT_CLOUD_FAILED');
       expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
-      expect(cleanupPhotos).not.toHaveBeenCalled();
+      expect(deleted()).toEqual([]);
       expect(dismiss).not.toHaveBeenCalled();
     });
 
@@ -556,13 +620,14 @@ describe('AiImportPage', () => {
       start();
       await settle();
       fixture.destroy();
+      await flush();
 
       expect(dismiss).toHaveBeenCalledOnceWith(
         { kind: 'settings', setting: 'ai.apiKey' },
         'done',
         AiImportPage.COMPONENT_ID,
       );
-      expect(cleanupPhotos).toHaveBeenCalledOnceWith(['a.jpg']);
+      expect(deleted()).toEqual(['a.jpg']);
     });
 
     it('fills in by hand with the photos to attach', async () => {
@@ -592,6 +657,23 @@ describe('AiImportPage', () => {
 
       expect(uiImage.takePhoto).toHaveBeenCalledTimes(1);
       expect(shots()).toEqual(['a.jpg', 'new.jpg']);
+    });
+
+    it('gives the focus back to "Start analysis" when the new photo was not taken', async () => {
+      cloudExtract.and.rejectWith(
+        createAIBeanImportError('[ocr] none', 'ocr', new Error('none')),
+      );
+      uiImage.takePhoto.and.rejectWith(new Error('User cancelled photos app'));
+      ask.and.resolveTo('camera');
+      await open(['a.jpg']);
+
+      start();
+      await settle();
+      await new Promise((done) => requestAnimationFrame(done));
+
+      expect(document.activeElement).toBe(
+        element().querySelector('.foot ion-button.start'),
+      );
     });
 
     it('takes no fifth photo', async () => {

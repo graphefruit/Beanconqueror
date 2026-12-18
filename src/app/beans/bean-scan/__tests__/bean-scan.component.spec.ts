@@ -94,6 +94,7 @@ describe('BeanScanComponent', () => {
   let loadRoasterBean: jasmine.Spy<(id: string | null) => Promise<BeanLoad>>;
   let openExternalWebpage: jasmine.Spy;
   let runAiImport: jasmine.Spy<() => Promise<AiImportOutcome | undefined>>;
+  let discardAiImport: jasmine.Spy;
   let fixture: ComponentFixture<BeanScanComponent>;
 
   beforeEach(() => {
@@ -109,6 +110,7 @@ describe('BeanScanComponent', () => {
       .and.resolveTo({ ok: true, bean: ROASTER_BEAN });
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     runAiImport = jasmine.createSpy('run').and.resolveTo(undefined);
+    discardAiImport = jasmine.createSpy('discard').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [BeanScanComponent],
       providers: [
@@ -134,7 +136,10 @@ describe('BeanScanComponent', () => {
           useValue: { loadRoasterBean },
         },
         { provide: UIHelper, useValue: { openExternalWebpage } },
-        { provide: AiImportFlow, useValue: { run: runAiImport } },
+        {
+          provide: AiImportFlow,
+          useValue: { run: runAiImport, discard: discardAiImport },
+        },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
         {
           provide: BeanStore,
@@ -1195,6 +1200,51 @@ describe('BeanScanComponent', () => {
 
       expect(seen.nfcReading).toBeFalse();
       expect(seen.stops).toBe(1);
+      // The adapter ends the sheet without telling: the row is not left reading.
+      expect(text('.nfc-text')).toBe('NFC: hold your phone to the tin');
+      expect(button('Read NFC')).toBeDefined();
+      expect(text('.aim')).toBe('Point the camera at the QR code on the pack.');
+    });
+
+    it('on the iPhone opens no NFC sheet while the import runs', async () => {
+      platform = 'ios';
+      let back: () => void = () => undefined;
+      runAiImport.and.callFake(
+        () =>
+          new Promise((resolve) => {
+            back = () => resolve(undefined);
+          }),
+      );
+      await open(true);
+      button('AI import').click();
+      await settle();
+
+      await (
+        fixture.componentInstance as unknown as { readNfc(): Promise<void> }
+      ).readNfc();
+
+      expect(nfc.prompts).toEqual([]);
+      back();
+      await settle();
+    });
+
+    it('starts no import when the page is closed while the camera stops', async () => {
+      const stopped = later<void>();
+      camera.stop.and.returnValue(stopped.promise);
+      await open(true);
+
+      button('AI import').click();
+      await settle();
+      button('Close').click();
+      stopped.resolve();
+      await settle();
+
+      expect(runAiImport).not.toHaveBeenCalled();
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        undefined,
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
     });
 
     it('turns the light off first', async () => {
@@ -1281,6 +1331,28 @@ describe('BeanScanComponent', () => {
       await settle();
 
       expect(camera.start).toHaveBeenCalledTimes(1);
+      expect(discardAiImport).not.toHaveBeenCalled();
+    });
+
+    it('deletes the photos of a result that comes after the page was closed', async () => {
+      const outcome: AiImportOutcome = { kind: 'manual', photos: ['a.jpg'] };
+      let back: () => void = () => undefined;
+      runAiImport.and.callFake(
+        () =>
+          new Promise((resolve) => {
+            back = () => resolve(outcome);
+          }),
+      );
+      await open(true);
+      button('AI import').click();
+      await settle();
+
+      fixture.destroy();
+      back();
+      await settle();
+
+      expect(discardAiImport).toHaveBeenCalledOnceWith(outcome);
+      expect(dismiss).not.toHaveBeenCalled();
     });
   });
 });

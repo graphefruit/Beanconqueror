@@ -33,16 +33,15 @@ import { errorSummary } from '../../../classes/log/logSummary';
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { StepListComponent } from '../../../components/ui/step-list/step-list.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
-import { CameraOcrService } from '../../../services/aiBeanImport/camera-ocr.service';
 import { CloudAIBeanImportService } from '../../../services/aiBeanImport/cloud-ai-bean-import.service';
 import { OnDeviceAIBeanImportService } from '../../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
-import { appText } from '../../../services/i18n/app-language';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIImage } from '../../../services/uiImage';
@@ -52,10 +51,12 @@ import {
   AI_IMPORT_MAX_PHOTOS,
   aiImportProblem,
   aiImportProblemView,
+  AiImportSetting,
   AiImportStage,
   aiImportSteps,
   aiProviderNameKey,
 } from '../../../stores/beans/bean-ai-import-rules';
+import { numberText } from '../../../stores/core/number-text';
 import { isCloudAiProvider } from '../../../stores/settings/ai-provider-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { AiImportProblemSheetComponent } from './ai-import-problem-sheet.component';
@@ -72,10 +73,10 @@ export type AiImportOutcome =
   /** "Fill in by hand": an empty form with the photos to attach. */
   | { readonly kind: 'manual'; readonly photos: readonly string[] }
   /** The settings of the import, at the setting to fix. */
-  | { readonly kind: 'settings'; readonly setting: string };
+  | { readonly kind: 'settings'; readonly setting: AiImportSetting };
 
 /**
- * The photos of an AI import (V8): the label in two columns, each photo with
+ * The photos of an AI import: the label in two columns, each photo with
  * its own "Remove", up to four; "Start analysis" waits on the page with its
  * steps and can be cancelled; a failure shows its cause in a sheet, and the
  * photos stay. Photos that leave with no bean are deleted when it closes.
@@ -97,7 +98,7 @@ export type AiImportOutcome =
     IonToggle,
     AsyncImageComponent,
     EmptyStateComponent,
-    SaveLineComponent,
+    StepListComponent,
   ],
   templateUrl: './ai-import.page.html',
   styleUrl: './ai-import.page.scss',
@@ -114,12 +115,12 @@ export class AiImportPage {
   private readonly settings = inject(SettingsStore).settings;
   private readonly cloudImport = inject(CloudAIBeanImportService);
   private readonly deviceImport = inject(OnDeviceAIBeanImportService);
-  private readonly cameraOcr = inject(CameraOcrService);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly text = appText();
+  private readonly language = appLanguage();
 
   /** The photo the camera took on the way in; none when it was closed. */
   public readonly photos = input<readonly string[]>([]);
@@ -134,11 +135,11 @@ export class AiImportPage {
     isCloudAiProvider(this.settings().ai_provider),
   );
   protected readonly tiles = computed(() => {
-    const count = this.shots().length;
+    const count = this.number(this.shots().length);
     return this.shots().map((path, index) => ({
       path,
       index,
-      params: { n: index + 1, count },
+      params: { n: this.number(index + 1), count },
     }));
   });
   protected readonly empty = computed(() => this.shots().length === 0);
@@ -146,8 +147,8 @@ export class AiImportPage {
     () => this.shots().length >= AI_IMPORT_MAX_PHOTOS,
   );
   protected readonly counted = computed(() => ({
-    n: this.shots().length,
-    max: AI_IMPORT_MAX_PHOTOS,
+    n: this.number(this.shots().length),
+    max: this.number(AI_IMPORT_MAX_PHOTOS),
   }));
   protected readonly steps = computed(() => {
     const stage = this.stage();
@@ -160,6 +161,8 @@ export class AiImportPage {
   /** Counts the analyses; one that is not the last one started was cancelled. */
   private runs = 0;
   private abort: AbortController | undefined;
+  /** The model on the device runs to its end; the next analysis waits for it. */
+  private deviceRun: Promise<unknown> = Promise.resolve();
   /** The photos handed on with the result; the others are deleted at the end. */
   private kept: readonly string[] = [];
   /** Android back cancels the analysis, else closes the page. */
@@ -176,9 +179,7 @@ export class AiImportPage {
       this.runs++;
       this.abort?.abort();
       const left = this.shots().filter((path) => !this.kept.includes(path));
-      if (left.length > 0) {
-        void this.cameraOcr.cleanupPhotos(left);
-      }
+      void this.deletePhotos(left);
     });
   }
 
@@ -213,12 +214,13 @@ export class AiImportPage {
     );
   }
 
-  /** "Take photo" of the empty page, and "New photo" of a sheet. */
-  protected async take(): Promise<void> {
+  /** "Take photo" of the empty page, and "New photo" of a sheet; whether one came. */
+  protected async take(): Promise<boolean> {
     try {
-      this.added([await this.uiImage.takePhoto()]);
+      return this.added([await this.uiImage.takePhoto()]);
     } catch (error) {
       this.uiImage.reportPhotoNotAdded(error);
+      return false;
     }
   }
 
@@ -262,13 +264,18 @@ export class AiImportPage {
       this.focus(() => this.removeButton(index));
       return;
     }
-    await this.cameraOcr.cleanupPhotos([path]);
+    await this.deletePhotos([path]);
   }
 
   /** "Start analysis": the page waits with its steps until the bean is read. */
   protected async analyse(): Promise<void> {
     const photos = this.shots();
-    if (photos.length === 0 || this.stage()) {
+    if (photos.length === 0) {
+      // The button is only marked off, so it can say why.
+      this.announcer.announce(this.text('AI_IMPORT_NEED_PHOTO'));
+      return;
+    }
+    if (this.stage()) {
       return;
     }
     const run = ++this.runs;
@@ -290,10 +297,7 @@ export class AiImportPage {
             progress,
             abort.signal,
           )
-        : await this.deviceImport.extractBeanDataFromImages(
-            [...photos],
-            progress,
-          );
+        : await this.onDevice(photos, progress, run);
       if (run !== this.runs) {
         // Cancelled: the answer of the device is dropped.
         return;
@@ -327,6 +331,27 @@ export class AiImportPage {
     }
   }
 
+  /**
+   * The model on the device cannot be stopped: a second analysis waits until
+   * the cancelled one has ended, so the two never run side by side.
+   */
+  private async onDevice(
+    photos: readonly string[],
+    progress: (stage: AiImportStage) => void,
+    run: number,
+  ): Promise<IBean> {
+    await this.deviceRun;
+    if (run !== this.runs) {
+      throw new Error('Cancelled while the model was busy');
+    }
+    const reading = this.deviceImport.extractBeanDataFromImages(
+      [...photos],
+      progress,
+    );
+    this.deviceRun = reading.catch(() => undefined);
+    return reading;
+  }
+
   /** "Cancel" while waiting: back to the photos, which stay. */
   protected cancelAnalysis(): void {
     this.runs++;
@@ -355,8 +380,7 @@ export class AiImportPage {
         await this.analyse();
         return;
       case 'camera':
-        if (!this.full()) {
-          await this.take();
+        if (!this.full() && (await this.take())) {
           return;
         }
         break;
@@ -380,22 +404,33 @@ export class AiImportPage {
     );
   }
 
-  /** New photos up to four; files beyond are deleted again. */
-  private added(paths: readonly string[]): void {
+  /** New photos up to four, whether any came; files beyond are deleted again. */
+  private added(paths: readonly string[]): boolean {
     const room = AI_IMPORT_MAX_PHOTOS - this.shots().length;
     const taken = paths.slice(0, Math.max(room, 0));
-    const over = paths.slice(taken.length);
-    if (over.length > 0) {
-      void this.cameraOcr.cleanupPhotos([...over]);
-    }
+    void this.deletePhotos(paths.slice(taken.length));
     if (taken.length === 0) {
-      return;
+      return false;
     }
     this.shots.update((shots) => [...shots, ...taken]);
     this.announcer.announce(
-      this.text('AI_IMPORT_PHOTO_ADDED', { n: this.shots().length }),
+      this.text('AI_IMPORT_PHOTO_ADDED', {
+        n: this.number(this.shots().length),
+      }),
     );
     this.focus('#ai-import-photos');
+    return true;
+  }
+
+  /** Through the photo service, which keeps a file a stored entry refers to. */
+  private async deletePhotos(paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      await this.uiImage.deletePhoto(this, path);
+    }
+  }
+
+  private number(value: number): string {
+    return numberText(value, this.language(), { max: 0 });
   }
 
   private track(action: string): void {
@@ -424,7 +459,7 @@ export class AiImportPage {
 
   private startButton(): HTMLElement | null {
     return this.host.nativeElement.querySelector<HTMLElement>(
-      'app-save-line ion-button',
+      'ion-footer ion-button.start',
     );
   }
 }

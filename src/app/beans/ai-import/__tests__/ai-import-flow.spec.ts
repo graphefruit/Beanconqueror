@@ -23,6 +23,7 @@ describe('AiImportFlow', () => {
   let deviceReady: jasmine.Spy;
   let takePhoto: jasmine.Spy;
   let reportPhotoNotAdded: jasmine.Spy;
+  let deletePhoto: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let ask: jasmine.Spy;
   let page: jasmine.Spy;
@@ -37,6 +38,7 @@ describe('AiImportFlow', () => {
       .and.resolveTo({ ready: true });
     takePhoto = jasmine.createSpy('takePhoto').and.resolveTo('front.jpg');
     reportPhotoNotAdded = jasmine.createSpy('reportPhotoNotAdded');
+    deletePhoto = jasmine.createSpy('deletePhoto').and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     ask = spyOn(AiImportProblemSheetComponent, 'ask').and.resolveTo(undefined);
     page = spyOn(AiImportPage, 'open').and.resolveTo(undefined);
@@ -53,7 +55,10 @@ describe('AiImportFlow', () => {
           provide: OnDeviceAIBeanImportService,
           useValue: { checkReadiness: deviceReady },
         },
-        { provide: UIImage, useValue: { takePhoto, reportPhotoNotAdded } },
+        {
+          provide: UIImage,
+          useValue: { takePhoto, reportPhotoNotAdded, deletePhoto },
+        },
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
       ],
@@ -141,6 +146,28 @@ describe('AiImportFlow', () => {
         'Gemini Nano is loading',
       );
       expect(takePhoto).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('discard', () => {
+    it('deletes the photos of a result nobody takes', async () => {
+      const outcome = { kind: 'manual' as const, photos: ['a.jpg', 'b.jpg'] };
+
+      await TestBed.inject(AiImportFlow).discard(outcome);
+
+      expect(deletePhoto.calls.allArgs()).toEqual([
+        [outcome, 'a.jpg'],
+        [outcome, 'b.jpg'],
+      ]);
+    });
+
+    it('has nothing to delete on the way to the settings', async () => {
+      await TestBed.inject(AiImportFlow).discard({
+        kind: 'settings',
+        setting: 'ai.apiKey',
+      });
+
+      expect(deletePhoto).not.toHaveBeenCalled();
     });
   });
 });

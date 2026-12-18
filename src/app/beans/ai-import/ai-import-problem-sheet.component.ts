@@ -15,28 +15,25 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import { appLanguage } from '../../../services/i18n/app-language';
 import type {
   AiImportAction,
   AiImportProblemView,
 } from '../../../stores/beans/bean-ai-import-rules';
+import { numberText } from '../../../stores/core/number-text';
 
 /** The role the sheet closes with when one of its ways on was chosen. */
 const CHOSEN = 'chosen';
 
 /**
- * Why the AI import stopped (V8): the cause as the title, one sentence and
- * the way on that fits; "Your photos are kept" once photos were taken. An
- * alert dialog, its title and sentence read together, focus on the title.
+ * Why the AI import stopped: the cause as the title, one sentence and the
+ * way on that fits; "Your photos are kept" where they are. An alert dialog
+ * named after its title, which takes the focus.
  */
 @Component({
   selector: 'app-ai-import-problem-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    class: 'bq-page',
-    role: 'alertdialog',
-    '[attr.aria-label]': 'title()',
-    'aria-describedby': 'ai-import-problem-text',
-  },
+  host: { class: 'bq-page' },
   imports: [TranslatePipe, IonButton, IonContent, SheetHeadComponent],
   styles: `
     ion-content {
@@ -124,12 +121,20 @@ export class AiImportProblemSheetComponent {
   public readonly view = input.required<AiImportProblemView>();
   /** The provider and model the sentence may name. */
   public readonly params = input<Readonly<Record<string, string>>>({});
-  /** The title, translated by the opener: it also names the dialog. */
+  /** The title, translated by the opener, who names the dialog with it. */
   public readonly title = input.required<string>();
 
+  private readonly language = appLanguage();
   protected readonly status = computed(() => {
     const status = this.view().status;
-    return status === undefined ? undefined : { status };
+    return status === undefined
+      ? undefined
+      : {
+          status: numberText(status, this.language(), {
+            max: 0,
+            grouping: false,
+          }),
+        };
   });
 
   public constructor() {
@@ -150,6 +155,8 @@ export class AiImportProblemSheetComponent {
       component: AiImportProblemSheetComponent,
       props: { view, params, title },
       tablet,
+      label: title,
+      alert: true,
     });
     return role === CHOSEN ? data : undefined;
   }

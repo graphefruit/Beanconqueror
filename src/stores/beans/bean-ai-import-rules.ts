@@ -10,7 +10,7 @@ export type AiImportStage = 'read' | 'language' | 'analyse';
 export type AiImportProblem =
   | { readonly kind: 'noText' }
   | {
-      readonly kind: 'key' | 'model' | 'limit';
+      readonly kind: 'key' | 'model' | 'limit' | 'rejected' | 'providerDown';
       /** The HTTP status the provider answered with. */
       readonly status: number;
     }
@@ -22,6 +22,9 @@ export type AiImportProblem =
   /** Not ready for another reason; `text` is the key of the sentence. */
   | { readonly kind: 'unavailable'; readonly text: string };
 
+/** The settings of the import a problem leads to. */
+export type AiImportSetting = 'ai.provider' | 'ai.apiKey' | 'ai.model';
+
 export type AiImportAction =
   'camera' | 'close' | 'settings' | 'retry' | 'manual';
 
@@ -32,7 +35,11 @@ export interface AiImportProblemView {
   readonly steps?: readonly string[];
   /** The HTTP status of the provider, shown small for the support. */
   readonly status?: number;
-  /** "Your photos are kept": the problem came after the photos were taken. */
+  /**
+   * "Your photos are kept": the photos were taken and every way on keeps
+   * them. Not where the leading way leaves for the settings, which ends the
+   * page and its photos.
+   */
   readonly kept: boolean;
   /** The ways on, the first one leading. */
   readonly actions: readonly {
@@ -40,7 +47,7 @@ export interface AiImportProblemView {
     readonly label: string;
   }[];
   /** The setting that "Settings" opens at. */
-  readonly setting?: string;
+  readonly setting?: AiImportSetting;
 }
 
 /** What an error of a step carries; the import wraps the error of its cause. */
@@ -69,8 +76,9 @@ const NO_ANSWER = /timed? ?out|network|failed to fetch|load failed|offline/i;
 
 /**
  * The cause of a failed import: the step that read no text, the HTTP status
- * of the provider (401/403 key, 404 model, 429 limit), a time-out or no
- * network; an answer that is not JSON, or anything else, is "not readable".
+ * of the provider (401/403 key, 404 model, 429 limit, 408 no answer, other
+ * 4xx rejected, 5xx disturbed), a time-out or no network; an answer that is
+ * not JSON, or anything else, is "not readable".
  */
 export function aiImportProblem(error: unknown): AiImportProblem {
   const chain = errorChain(error);
@@ -89,8 +97,11 @@ export function aiImportProblem(error: unknown): AiImportProblem {
   if (status === 429) {
     return { kind: 'limit', status };
   }
-  if (status !== undefined) {
+  if (status === 408) {
     return { kind: 'noAnswer', status };
+  }
+  if (status !== undefined) {
+    return { kind: status >= 500 ? 'providerDown' : 'rejected', status };
   }
   const noAnswer = chain.some(
     (one) =>
@@ -135,43 +146,6 @@ export function aiImportProblemView(
         kept: true,
         actions: [{ action: 'camera', label: 'AI_IMPORT_NEW_PHOTO' }, CLOSE],
       };
-    case 'key':
-      return {
-        title: 'AI_IMPORT_KEY_TITLE',
-        text: 'AI_IMPORT_KEY_TEXT',
-        status: problem.status,
-        kept: true,
-        actions: [{ action: 'settings', label: 'AI_IMPORT_CHECK_KEY' }, CLOSE],
-        setting: 'ai.apiKey',
-      };
-    case 'model':
-      return {
-        title: 'AI_IMPORT_MODEL_TITLE',
-        text: 'AI_IMPORT_MODEL_TEXT',
-        status: problem.status,
-        kept: true,
-        actions: [
-          { action: 'settings', label: 'AI_IMPORT_CHOOSE_MODEL' },
-          CLOSE,
-        ],
-        setting: 'ai.model',
-      };
-    case 'limit':
-      return {
-        title: 'AI_IMPORT_LIMIT_TITLE',
-        text: 'AI_IMPORT_LIMIT_TEXT',
-        status: problem.status,
-        kept: true,
-        actions: [RETRY, CLOSE],
-      };
-    case 'noAnswer':
-      return {
-        title: 'AI_IMPORT_NO_ANSWER_TITLE',
-        text: 'AI_IMPORT_NO_ANSWER_TEXT',
-        status: problem.status,
-        kept: true,
-        actions: [RETRY, CLOSE],
-      };
     case 'unreadable':
       return {
         title: 'AI_IMPORT_UNREADABLE_TITLE',
@@ -179,6 +153,71 @@ export function aiImportProblemView(
         kept: true,
         actions: [RETRY, { action: 'manual', label: 'AI_IMPORT_BY_HAND' }],
       };
+    default:
+      return answerView(problem);
+  }
+}
+
+/** A problem with the answer of the provider: its status is shown small. */
+function answered(
+  keys: readonly [title: string, text: string],
+  status: number | undefined,
+  actions: AiImportProblemView['actions'],
+  setting?: AiImportSetting,
+): AiImportProblemView {
+  return {
+    title: keys[0],
+    text: keys[1],
+    status,
+    // A way to the settings ends the page, and with it the photos.
+    kept: setting === undefined,
+    actions,
+    ...(setting ? { setting } : {}),
+  };
+}
+
+/** The problems with the answer of the provider. */
+function answerView(problem: AiImportProblem): AiImportProblemView {
+  switch (problem.kind) {
+    case 'key':
+      return answered(
+        ['AI_IMPORT_KEY_TITLE', 'AI_IMPORT_KEY_TEXT'],
+        problem.status,
+        [{ action: 'settings', label: 'AI_IMPORT_CHECK_KEY' }, CLOSE],
+        'ai.apiKey',
+      );
+    case 'model':
+      return answered(
+        ['AI_IMPORT_MODEL_TITLE', 'AI_IMPORT_MODEL_TEXT'],
+        problem.status,
+        [{ action: 'settings', label: 'AI_IMPORT_CHOOSE_MODEL' }, CLOSE],
+        'ai.model',
+      );
+    case 'rejected':
+      return answered(
+        ['AI_IMPORT_REJECTED_TITLE', 'AI_IMPORT_REJECTED_TEXT'],
+        problem.status,
+        [{ action: 'settings', label: 'AI_IMPORT_CHECK_SETTINGS' }, CLOSE],
+        'ai.apiKey',
+      );
+    case 'limit':
+      return answered(
+        ['AI_IMPORT_LIMIT_TITLE', 'AI_IMPORT_LIMIT_TEXT'],
+        problem.status,
+        [RETRY, CLOSE],
+      );
+    case 'providerDown':
+      return answered(
+        ['AI_IMPORT_PROVIDER_DOWN_TITLE', 'AI_IMPORT_PROVIDER_DOWN_TEXT'],
+        problem.status,
+        [RETRY, CLOSE],
+      );
+    case 'noAnswer':
+      return answered(
+        ['AI_IMPORT_NO_ANSWER_TITLE', 'AI_IMPORT_NO_ANSWER_TEXT'],
+        problem.status,
+        [RETRY, CLOSE],
+      );
     default:
       return notReadyView(problem);
   }
@@ -231,10 +270,16 @@ function notReadyView(problem: AiImportProblem): AiImportProblemView {
 /** A step as the waiting page lists it: its name and how far it is. */
 export interface AiImportStepRow {
   readonly key: string;
+  readonly state: 'done' | 'running' | 'waiting';
   /** The key of "Done" or "Running …"; empty while the step waits. */
-  readonly state: string;
-  readonly running: boolean;
+  readonly stateKey: string;
 }
+
+const STATE_KEYS: Readonly<Record<AiImportStepRow['state'], string>> = {
+  done: 'AI_IMPORT_WAIT_DONE',
+  running: 'AI_IMPORT_WAIT_RUNNING',
+  waiting: '',
+};
 
 const STAGE_KEYS: Readonly<Record<AiImportStage, string>> = {
   read: 'AI_IMPORT_WAIT_READ',
@@ -254,16 +299,10 @@ export function aiImportSteps(
     ? ['read', 'language', 'analyse']
     : ['read', 'analyse'];
   const at = stages.indexOf(current);
-  return stages.map((stage, index) => ({
-    key: STAGE_KEYS[stage],
-    state:
-      index < at
-        ? 'AI_IMPORT_WAIT_DONE'
-        : index === at
-          ? 'AI_IMPORT_WAIT_RUNNING'
-          : '',
-    running: index === at,
-  }));
+  return stages.map((stage, index) => {
+    const state = index < at ? 'done' : index === at ? 'running' : 'waiting';
+    return { key: STAGE_KEYS[stage], state, stateKey: STATE_KEYS[state] };
+  });
 }
 
 const PROVIDER_NAMES: Readonly<Partial<Record<AI_PROVIDER_ENUM, string>>> = {

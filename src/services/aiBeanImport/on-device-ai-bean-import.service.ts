@@ -11,6 +11,7 @@ import {
   AI_IMPORT_LANGUAGE_DETECTION_PROMPT,
   LANGUAGE_DETECTION_INSTRUCTIONS,
 } from '../../data/ai-import/ai-import-prompt';
+import { canRunAppleIntelligence } from '../../stores/settings/ai-provider-rules';
 import { describeError } from '../describe-error';
 import { UILog } from '../uiLog';
 import {
@@ -57,18 +58,20 @@ export class OnDeviceAIBeanImportService {
 
   private async checkAppleIntelligenceReadiness(): Promise<AIReadinessResult> {
     try {
-      const result = await CapgoLLM.getReadiness();
-      this.uiLog.log('AI Readiness check result: ' + JSON.stringify(result));
-
-      // Check if the readiness status indicates the LLM is ready
-      if (result.readiness === 'ready') {
+      const { readiness } = await CapgoLLM.getReadiness();
+      this.uiLog.log('AI Readiness check result: ' + readiness);
+      if (readiness === 'ready') {
         return { ready: true };
-      } else {
-        return this.notReady('AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE');
       }
+      // Switched off or still loading its model, or not on this device at all.
+      return this.notReady(
+        canRunAppleIntelligence(readiness)
+          ? 'AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE'
+          : 'AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED',
+      );
     } catch (error) {
       this.uiLog.error('Error checking AI readiness: ' + error);
-      return this.notReady('AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE');
+      return this.notReady('AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED');
     }
   }
 

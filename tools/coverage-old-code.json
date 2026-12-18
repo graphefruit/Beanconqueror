@@ -68,6 +68,5 @@
   "src/services/serverCommunication/server-communication.service.ts",
   "src/services/uiBaristamodeBrewStorage.ts",
   "src/services/uiGraphHelper.ts",
-  "src/services/uiHelper.ts",
-  "src/services/uiImage.ts"
+  "src/services/uiHelper.ts"
 ]

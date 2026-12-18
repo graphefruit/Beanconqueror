@@ -5,14 +5,9 @@ import { AlertController, ModalController, Platform } from '@ionic/angular';
 import {
   Camera,
   CameraDirection,
-  CameraPluginPermissions,
   CameraResultType,
   CameraSource,
 } from '@capacitor/camera';
-import {
-  CameraPermissionType,
-  PermissionStatus,
-} from '@capacitor/camera/dist/esm/definitions';
 import { Clipboard } from '@capacitor/clipboard';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslateService } from '@ngx-translate/core';
@@ -346,30 +341,5 @@ export class UIImage {
     // After Ionic has given the focus back, so the form can move it.
     const { data } = await modal.onDidDismiss<{ action?: PhotoAction }>();
     return data?.action;
-  }
-
-  public async checkCameraPermission() {
-    try {
-      const permissionGiven: PermissionStatus = await Camera.checkPermissions();
-      if (permissionGiven.camera == 'denied') {
-        const requestPermission: PermissionStatus =
-          await Camera.requestPermissions({ permissions: ['camera'] });
-        if (requestPermission.camera == 'denied') {
-          await this.uiAlert.showMessage(
-            'NO_CAMERA_PERMISSION',
-            null,
-            null,
-            true,
-          );
-          return false;
-        } else {
-          return true;
-        }
-      } else {
-        return true;
-      }
-    } catch (ex) {
-      return false;
-    }
   }
 }

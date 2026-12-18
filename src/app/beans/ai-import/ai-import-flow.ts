@@ -68,6 +68,19 @@ export class AiImportFlow {
     return AiImportPage.open(this.modalController, photos);
   }
 
+  /**
+   * An import whose page closed before it ended, e.g. "Scan pack" closed
+   * meanwhile: its photos go, as no form takes them any more.
+   */
+  public async discard(outcome: AiImportOutcome): Promise<void> {
+    if (outcome.kind === 'settings') {
+      return;
+    }
+    for (const path of outcome.photos) {
+      await this.uiImage.deletePhoto(outcome, path);
+    }
+  }
+
   private track(action: string): void {
     this.uiAnalytics.trackEvent(BEAN_TRACKING.TITLE, action);
   }

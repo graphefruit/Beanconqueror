@@ -2119,7 +2119,6 @@
     "STATISTICS_BEANS_BY_ROASTER": "Beans by Roaster",
     "STATISTICS_BEANS_AVG_RATING_BY_COUNTRY": "Average Bean Rating by Country",
     "PAGE_SETTINGS_LANGUAGE_GREEK": "Greek",
-    "NO_CAMERA_PERMISSION": "No camera permission given, please enable inside the OS-System",
     "UNWRAPPED": {
         "GO_TO_SLIDE": "Go to slide {{index}}",
         "BUTTON": {
@@ -2981,6 +2980,13 @@
     "AI_IMPORT_CHOOSE_MODEL": "Choose model",
     "AI_IMPORT_BY_HAND": "Fill in by hand",
     "AI_IMPORT_SET_UP": "Set up",
+    "AI_IMPORT_REJECTED_TITLE": "Request rejected",
+    "AI_IMPORT_REJECTED_TEXT": "{{provider}} rejects the request. Check key and model.",
+    "AI_IMPORT_PROVIDER_DOWN_TITLE": "Provider disturbed",
+    "AI_IMPORT_PROVIDER_DOWN_TEXT": "Try again later.",
+    "AI_IMPORT_CHECK_SETTINGS": "Check settings",
+    "AI_IMPORT_NEED_PHOTO": "Take or choose a photo first.",
+    "AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED": "This device does not support Apple Intelligence.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "AI-based import requires Apple Intelligence, which is available on iOS 18.1+ devices. To enable Apple Intelligence:\n\n1. Go to Settings\n2. Tap 'Apple Intelligence & Siri'\n3. Enable Apple Intelligence\n4. Wait for the download to complete\n\nAfter enabling, you can return here to use AI-based bean import.",
     "AI_IMPORT_REQUIRES_GEMINI_NANO": "AI-based import needs Gemini Nano, which is not available on this device. It runs on selected recent Android devices with an up-to-date system.",
     "AI_IMPORT_GEMINI_NANO_DOWNLOAD_STARTED": "Your device is now downloading the AI model Gemini Nano. This happens once and can take a few minutes. Please try again afterwards.",

@@ -28,7 +28,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { omit } from 'lodash';
 import moment from 'moment';
 
-import { Bean } from '../../classes/bean/bean';
 import { storedOrReported } from '../../classes/storedOrReported';
 import {
   CardViewSheet,
@@ -82,7 +81,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIFileHelper } from '../../services/uiFileHelper';
+import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
@@ -128,7 +127,11 @@ import { RecentSearches } from '../../stores/recent-searches';
 import { portionNumbers } from '../../stores/roasts/roast-rules';
 import { isAiImportOffered } from '../../stores/settings/ai-provider-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
-import { SETTINGS_PATH } from '../../stores/settings/settings-registry';
+import {
+  settingEntry,
+  settingPath,
+  SETTINGS_PATH,
+} from '../../stores/settings/settings-registry';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BEAN_CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { AiImportFlow } from './ai-import/ai-import-flow';
@@ -226,7 +229,7 @@ export class BeansPage {
   private readonly aiImportFlow = inject(AiImportFlow);
   private readonly router = inject(Router);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly uiImage = inject(UIImage);
   private readonly toast = inject(UIToast);
   private readonly menu = inject(BeanMenu);
   private readonly t = appText();
@@ -994,13 +997,15 @@ export class BeansPage {
    */
   private async aiImported(outcome: AiImportOutcome): Promise<void> {
     if (outcome.kind === 'settings') {
-      await this.router.navigateByUrl(
-        `${SETTINGS_PATH}/datenschutz?focus=${outcome.setting}`,
-      );
+      const entry = settingEntry(outcome.setting);
+      await this.router.navigate([entry ? settingPath(entry) : SETTINGS_PATH], {
+        queryParams: { focus: outcome.setting },
+      });
       return;
     }
     const photos = [...outcome.photos];
-    const template = outcome.kind === 'bean' ? outcome.bean : new Bean();
+    const template =
+      outcome.kind === 'bean' ? outcome.bean : { attachments: photos };
     if (photos.length > 0) {
       template.attachments = photos;
     }
@@ -1014,12 +1019,9 @@ export class BeansPage {
     if (role === 'saved') {
       return;
     }
+    // Through the photo service, which keeps a file a stored entry refers to.
     for (const path of photos) {
-      try {
-        await this.uiFileHelper.deleteInternalFile(path);
-      } catch {
-        // A file that cannot be deleted is left over.
-      }
+      await this.uiImage.deletePhoto(template, path);
     }
   }
 }

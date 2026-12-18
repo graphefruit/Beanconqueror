@@ -60,31 +60,41 @@ describe('AiImportProblemSheetComponent', () => {
     );
   }
 
-  it('says the cause, the sentence, the status and that the photos stay, as an alert', async () => {
+  it('says the cause, the sentence and the status, and is no dialog in the dialog', async () => {
     const element = await show(
       aiImportProblemView({ kind: 'key', status: 401 }),
       'API key rejected',
       { provider: 'OpenAI' },
     );
 
-    expect(element.getAttribute('role')).toBe('alertdialog');
-    expect(element.getAttribute('aria-label')).toBe('API key rejected');
-    expect(element.getAttribute('aria-describedby')).toBe(
-      'ai-import-problem-text',
-    );
+    expect(element.hasAttribute('role')).toBeFalse();
+    expect(element.hasAttribute('aria-label')).toBeFalse();
     expect(words(element, 'h1')).toEqual(['API key rejected']);
     expect(words(element, '#ai-import-problem-text')).toEqual([
       'OpenAI does not accept the key.',
     ]);
+    // "Check key" leaves the page, so the photos do not stay.
     expect(words(element, 'p.small')).toEqual([
       'Response from the provider: 401',
-      'Your photos are kept.',
     ]);
     expect(words(element, 'ion-button')).toEqual(['Check key', 'Close']);
     expect(element.querySelector('ion-button')?.classList).toContain(
       'bq-primary',
     );
     expect(document.activeElement).toBe(element.querySelector('h1'));
+  });
+
+  it('says that the photos stay where every way keeps them', async () => {
+    const element = await show(
+      aiImportProblemView({ kind: 'limit', status: 429 }),
+      'Limit reached',
+      { provider: 'OpenAI' },
+    );
+
+    expect(words(element, 'p.small')).toEqual([
+      'Response from the provider: 429',
+      'Your photos are kept.',
+    ]);
   });
 
   it('lists the steps to switch Apple Intelligence on, without photos to keep', async () => {
@@ -140,6 +150,10 @@ describe('AiImportProblemSheetComponent', () => {
         jasmine.objectContaining({
           component: AiImportProblemSheetComponent,
           componentProps: { view, params: {}, title: 'Set up AI import' },
+          htmlAttributes: {
+            'aria-label': 'Set up AI import',
+            role: 'alertdialog',
+          },
         }),
       ]);
     });

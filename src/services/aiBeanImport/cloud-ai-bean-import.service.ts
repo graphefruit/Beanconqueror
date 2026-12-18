@@ -76,11 +76,14 @@ export class CloudAIBeanImportService {
           : typeof error === 'string'
             ? error
             : 'Unknown error';
-      // The message can quote the answer of the provider.
-      this.uiLog.error(
-        `Cloud AI Multi-Photo Import error at step [${currentStep}]`,
-        errorSummary(error),
-      );
+      // Cancelled by the user: nothing went wrong.
+      if (!signal?.aborted) {
+        // The message can quote the answer of the provider.
+        this.uiLog.error(
+          `Cloud AI Multi-Photo Import error at step [${currentStep}]`,
+          errorSummary(error),
+        );
+      }
 
       throw createAIBeanImportError(
         `[${currentStep}] ${errorMessage}`,

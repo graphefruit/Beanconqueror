@@ -27,6 +27,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
+import { StepListComponent } from '../../../components/ui/step-list/step-list.component';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { describeError } from '../../../services/describe-error';
@@ -119,6 +120,7 @@ export const FAILURE_AFTER_FOCUS_MS = 600;
     IonIcon,
     IonTitle,
     IonContent,
+    StepListComponent,
   ],
 })
 export class ImportSheetComponent {
@@ -172,7 +174,7 @@ export class ImportSheetComponent {
     );
     const progress = this.progress();
     return this.stepIds().map((id, index) => ({
-      labelKey: STEP_KEYS[id],
+      key: STEP_KEYS[id],
       state: states[index],
       stateKey: STATE_KEYS[states[index]],
       count:

@@ -19,17 +19,7 @@
       <div class="wait">
         <ion-spinner aria-hidden="true" />
         <h2 id="ai-import-wait" tabindex="-1">{{ 'AI_IMPORT_WAIT_TITLE' | translate }}</h2>
-        <ol class="bq-card steps">
-          @for (step of steps(); track step.key) {
-            <li>
-              <!-- The space keeps step and state two words for screen readers. -->
-              <span>{{ step.key | translate }}</span>&ngsp;
-              @if (step.state) {
-                <span class="state" [class.running]="step.running">{{ step.state | translate }}</span>
-              }
-            </li>
-          }
-        </ol>
+        <app-step-list class="bq-card steps" look="row" [steps]="steps()" />
         <p class="hint">{{ waitHint() | translate }}</p>
       </div>
     } @else {
@@ -48,27 +38,28 @@
       } @else {
         <h2 id="ai-import-photos" class="bq-form-group-title" tabindex="-1">{{ 'AI_IMPORT_PHOTOS_COUNT' | translate: counted() }}</h2>
         <div class="photos">
-          <ul class="grid" aria-labelledby="ai-import-photos">
-            @for (tile of tiles(); track tile.path) {
-              <li class="tile">
-                <async-image class="picture" role="img" [attr.aria-label]="'AI_IMPORT_PHOTO_OF' | translate: tile.params" [filePath]="tile.path" />
-                <div class="bar">
-                  <span aria-hidden="true">{{ tile.params.n }}</span>
-                  <button type="button" class="remove" [attr.aria-label]="'AI_IMPORT_REMOVE_PHOTO_NUMBER' | translate: tile.params" (click)="remove(tile.index)">
-                    <ion-icon name="trash-outline" aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            }
+          <div class="grid">
+            <!-- The list holds the photos only; "Add photo" follows it in the same grid. -->
+            <ul role="list" aria-labelledby="ai-import-photos">
+              @for (tile of tiles(); track tile.path) {
+                <li class="tile">
+                  <async-image class="picture" role="img" [attr.aria-label]="'AI_IMPORT_PHOTO_OF' | translate: tile.params" [filePath]="tile.path" />
+                  <div class="bar">
+                    <span aria-hidden="true">{{ tile.params.n }}</span>
+                    <button type="button" class="remove" [attr.aria-label]="'AI_IMPORT_REMOVE_PHOTO_NUMBER' | translate: tile.params" (click)="remove(tile.index)">
+                      <ion-icon name="trash-outline" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
             @if (!full()) {
-              <li>
-                <button type="button" class="add" aria-haspopup="dialog" (click)="add()">
-                  <ion-icon name="camera-outline" aria-hidden="true" />
-                  <span>{{ 'ADD_PHOTO' | translate }}</span>
-                </button>
-              </li>
+              <button type="button" class="add" aria-haspopup="dialog" (click)="add()">
+                <ion-icon name="camera-outline" aria-hidden="true" />
+                <span>{{ 'ADD_PHOTO' | translate }}</span>
+              </button>
             }
-          </ul>
+          </div>
         </div>
         @if (full()) {
           <p class="hint full">{{ 'AI_IMPORT_MAX_PHOTOS' | translate: counted() }}</p>
@@ -94,6 +85,18 @@
       <ion-button class="bq-secondary" fill="outline" expand="block" (click)="cancelAnalysis()">{{ 'CANCEL' | translate }}</ion-button>
     </div>
   } @else {
-    <app-save-line label="AI_IMPORT_MULTI_START_ANALYSIS" [busy]="empty()" (save)="analyse()" />
+    <div class="foot">
+      <!-- Only marked off without a photo: it stays reachable and says why. Ionic reads
+           aria-disabled once, so each state has its own button. -->
+      @if (empty()) {
+        <ion-button class="bq-primary start off" color="accent" expand="block" aria-disabled="true" (click)="analyse()">{{
+          'AI_IMPORT_MULTI_START_ANALYSIS' | translate
+        }}</ion-button>
+      } @else {
+        <ion-button class="bq-primary start" color="accent" expand="block" (click)="analyse()">{{
+          'AI_IMPORT_MULTI_START_ANALYSIS' | translate
+        }}</ion-button>
+      }
+    </div>
   }
 </ion-footer>

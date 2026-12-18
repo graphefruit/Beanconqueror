@@ -2119,7 +2119,6 @@
     "STATISTICS_BEANS_BY_ROASTER": "Bohnen nach Röster",
     "STATISTICS_BEANS_AVG_RATING_BY_COUNTRY": "Durchschnittliche Bohnenbewertung nach Land",
     "PAGE_SETTINGS_LANGUAGE_GREEK": "Griechisch",
-    "NO_CAMERA_PERMISSION": "Es wurde keine Kameraberechtigung erteilt. Bitte aktiviere diese im Betriebssystem.",
     "UNWRAPPED": {
         "GO_TO_SLIDE": "Gehe zu Folie {{index}}",
         "BUTTON": {
@@ -2981,6 +2980,13 @@
     "AI_IMPORT_CHOOSE_MODEL": "Modell wählen",
     "AI_IMPORT_BY_HAND": "Von Hand ausfüllen",
     "AI_IMPORT_SET_UP": "Einrichten",
+    "AI_IMPORT_REJECTED_TITLE": "Anfrage abgelehnt",
+    "AI_IMPORT_REJECTED_TEXT": "{{provider}} lehnt die Anfrage ab. Prüfe Schlüssel und Modell.",
+    "AI_IMPORT_PROVIDER_DOWN_TITLE": "Anbieter gestört",
+    "AI_IMPORT_PROVIDER_DOWN_TEXT": "Versuch es später erneut.",
+    "AI_IMPORT_CHECK_SETTINGS": "Einstellungen prüfen",
+    "AI_IMPORT_NEED_PHOTO": "Nimm erst ein Foto auf oder wähle eins.",
+    "AI_IMPORT_APPLE_INTELLIGENCE_UNSUPPORTED": "Dieses Gerät unterstützt Apple Intelligence nicht.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "KI-basierter Import erfordert Apple Intelligence, die auf iOS 18.1+ Geräten verfügbar ist. Um Apple Intelligence zu aktivieren:\n\n1. Gehe zu Einstellungen\n2. Tippe auf 'Apple Intelligence & Siri'\n3. Aktiviere Apple Intelligence\n4. Warte, bis der Download abgeschlossen ist\n\nNach der Aktivierung kannst du hierher zurückkehren, um den KI-basierten Bohnenimport zu nutzen.",
     "AI_IMPORT_REQUIRES_GEMINI_NANO": "Der KI-basierte Import braucht Gemini Nano, das auf diesem Gerät nicht verfügbar ist. Gemini Nano läuft auf ausgewählten neueren Android-Geräten mit aktuellem System.",
     "AI_IMPORT_GEMINI_NANO_DOWNLOAD_STARTED": "Dein Gerät lädt jetzt das KI-Modell Gemini Nano herunter. Das geschieht einmalig und kann einige Minuten dauern. Bitte versuche es danach erneut.",

@@ -29,8 +29,8 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
+import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
@@ -169,9 +169,10 @@ describe('BeansPage', () => {
             error: () => undefined,
           },
         },
-        ...[ModalController, AiImportFlow, UIAlert, UIFileHelper].map(
-          (provide) => ({ provide, useValue: {} }),
-        ),
+        ...[ModalController, AiImportFlow, UIAlert, UIImage].map((provide) => ({
+          provide,
+          useValue: {},
+        })),
       ],
     });
     fixture = TestBed.createComponent(BeansPage);
