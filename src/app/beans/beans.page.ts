@@ -104,14 +104,13 @@ import {
   BeanRow,
   beansByName,
   BeanSegment,
+  beanSheetCounts,
+  BeanSheetCounts,
   offeredStates,
-  roasterCounts,
   segmentOf,
-  shownCount,
   START_STATES,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
-import { isSelfRoasted } from '../../stores/beans/bean-rules';
 import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
 import {
   extendedBeanSorts,
@@ -177,6 +176,14 @@ const ONLY = [
   { value: 'favourite', label: 'LIST_ONLY_FAVOURITES' },
   { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED' },
 ] as const;
+
+/** The counts of the boxes under "Only", by their values. */
+function onlyCounts(counts: BeanSheetCounts): Map<string, number> {
+  return new Map([
+    ['favourite', counts.favourite],
+    ['self_roasted', counts.selfRoasted],
+  ]);
+}
 
 /**
  * The beans: a head with title, search and "Sort and filter",
@@ -809,11 +816,7 @@ export class BeansPage {
 
   /** The beans each box under "Only" keeps, among those `view` shows. */
   private onlyCounts(view: BeanListView): Map<string, number> {
-    const entries = this.entries();
-    return new Map([
-      ['favourite', shownCount(entries, view, (bean) => !!bean.favourite)],
-      ['self_roasted', shownCount(entries, view, isSelfRoasted)],
-    ]);
+    return onlyCounts(beanSheetCounts(this.entries(), view));
   }
 
   /**
@@ -843,13 +846,15 @@ export class BeansPage {
       },
       counts: (chosen) => {
         const { states } = this.fromFilterState(chosen);
-        const view = { query: this.query(), states };
-        const counts = roasterCounts(this.entries(), view);
+        const counts = beanSheetCounts(this.entries(), {
+          query: this.query(),
+          states,
+        });
         return new Map([
-          ...[...counts].map(
+          ...[...counts.roasters].map(
             ([roaster, count]) => [ROASTER + roaster, count] as const,
           ),
-          ...this.onlyCounts(view),
+          ...onlyCounts(counts),
         ]);
       },
       // Nothing to show, but the archive holds matches: said so, as the list

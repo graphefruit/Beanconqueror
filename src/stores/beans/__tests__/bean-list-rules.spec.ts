@@ -6,16 +6,16 @@ import {
   beanFilterCount,
   beanFilterValues,
   beanListRows,
+  BeanListView,
   beanPickRows,
   beansByName,
   beanSearchTexts,
+  beanSheetCounts,
   countBySegment,
   isActiveBean,
   offeredStates,
   perSegment,
-  roasterCounts,
   segmentOf,
-  shownCount,
   withoutBeanFilterValue,
 } from '../bean-list-rules';
 
@@ -439,70 +439,117 @@ describe('bean list view', () => {
   });
 });
 
-describe('roaster counts', () => {
+describe('bean sheet counts', () => {
   const beans = [
-    entry('a', { roaster: 'Barn' }),
-    entry('b', { roaster: 'Barn', finished: true }),
+    entry('a', { roaster: 'Barn', favourite: true }),
+    entry('b', { roaster: 'Barn', finished: true, favourite: true }),
     entry('c', { roaster: 'Coffee Collective', finished: true }),
-    entry('d', { roaster: 'Barn', frozenDate: FROZEN_AT }),
+    entry('d', {
+      roaster: 'Barn',
+      frozenDate: FROZEN_AT,
+      favourite: true,
+      bean_roast_information: { bean_uuid: 'green' } as never,
+    }),
+  ];
+  const roasters = (view: BeanListView) => [
+    ...beanSheetCounts(beans, view).roasters,
   ];
 
   it('counts only the beans in stock by default, as the result does', () => {
-    expect([...roasterCounts(beans, { query: '', states: ['open'] })]).toEqual([
-      ['Barn', 1],
+    expect(roasters({ query: '', states: ['open'] })).toEqual([['Barn', 1]]);
+    expect(beanSheetCounts(beans, { query: '', states: ['open'] })).toEqual(
+      jasmine.objectContaining({ favourite: 1, selfRoasted: 0 }),
+    );
+  });
+
+  it('counts the states ticked, also together', () => {
+    expect(roasters({ query: '', states: ['open', 'frozen'] })).toEqual([
+      ['Barn', 2],
     ]);
-  });
-
-  it('counts the states ticked together', () => {
-    expect([
-      ...roasterCounts(beans, { query: '', states: ['open', 'frozen'] }),
-    ]).toEqual([['Barn', 2]]);
-  });
-
-  it('counts the states ticked', () => {
-    expect([
-      ...roasterCounts(beans, { query: '', states: ['archive'] }),
-    ]).toEqual([
+    expect(roasters({ query: '', states: ['archive'] })).toEqual([
       ['Barn', 1],
       ['Coffee Collective', 1],
     ]);
+    expect(
+      beanSheetCounts(beans, { query: '', states: ['open', 'frozen'] }),
+    ).toEqual(jasmine.objectContaining({ favourite: 2, selfRoasted: 1 }));
   });
 
   it('counts all states while searching', () => {
-    expect([...roasterCounts(beans, { query: 'x', states: ['open'] })]).toEqual(
-      [
-        ['Barn', 3],
-        ['Coffee Collective', 1],
-      ],
+    expect(roasters({ query: 'x', states: ['open'] })).toEqual([
+      ['Barn', 3],
+      ['Coffee Collective', 1],
+    ]);
+    expect(beanSheetCounts(beans, { query: 'x', states: ['open'] })).toEqual(
+      jasmine.objectContaining({ favourite: 3, selfRoasted: 1 }),
     );
   });
-});
 
-describe('shown count', () => {
-  const beans = [
-    entry('a', { favourite: true }),
-    entry('b', { favourite: true, finished: true }),
-    entry('c', { favourite: true, frozenDate: FROZEN_AT }),
-    entry('d', { finished: true }),
-  ];
-  const favourite = (bean: IBean) => bean.favourite;
-
-  it('counts the favourites of the states ticked, as the result does', () => {
-    expect(shownCount(beans, { query: '', states: ['open'] }, favourite)).toBe(
-      1,
+  it('counts as one filter per value would, for beans in every state', () => {
+    const states: Partial<IBean>[] = [
+      {},
+      { finished: true },
+      { frozenDate: FROZEN_AT },
+      { frozenDate: FROZEN_AT, unfrozenDate: THAWED_AT },
+      { finished: true, frozenDate: FROZEN_AT },
+      { frozenDate: FROZEN_AT, frozenGroupId: 'bag' },
+    ];
+    const many = Array.from({ length: 60 }, (_, at) =>
+      entry(`bean ${at}`, {
+        ...states[at % states.length],
+        roaster: ['Barn', 'Bonanza', '', 'barn'][at % 4],
+        favourite: at % 3 === 0,
+        ...(at % 5 === 0
+          ? { bean_roast_information: { bean_uuid: 'green' } as never }
+          : {}),
+      }),
     );
-    expect(
-      shownCount(beans, { query: '', states: ['archive'] }, favourite),
-    ).toBe(1);
-    expect(
-      shownCount(beans, { query: '', states: ['open', 'frozen'] }, favourite),
-    ).toBe(2);
+    const views: BeanListView[] = [
+      { query: '', states: ['open'] },
+      { query: '', states: [] },
+      { query: '', states: ['frozen'] },
+      { query: '', states: ['open', 'archive'] },
+      { query: '', states: ['open', 'frozen', 'archive'] },
+      { query: 'x', states: ['open'] },
+    ];
+    for (const view of views) {
+      const shown = many.filter((bean) =>
+        (view.query.trim() !== ''
+          ? ['open', 'frozen', 'archive']
+          : view.states.length > 0
+            ? view.states
+            : ['open']
+        ).includes(segmentOf(bean)),
+      );
+      const counts = beanSheetCounts(many, view);
+      expect(counts.favourite).toBe(shown.filter((b) => b.favourite).length);
+      expect(counts.selfRoasted).toBe(
+        shown.filter((b) => !!b.bean_roast_information?.bean_uuid).length,
+      );
+      for (const roaster of new Set(many.map((b) => b.roaster))) {
+        expect(counts.roasters.get(roaster) ?? 0).toBe(
+          shown.filter((b) => b.roaster === roaster).length,
+        );
+      }
+    }
   });
 
-  it('counts all states while searching', () => {
-    expect(shownCount(beans, { query: 'x', states: ['open'] }, favourite)).toBe(
-      3,
-    );
+  it('reads the state of each bean once for all its counts', () => {
+    let reads = 0;
+    const watched = beans.map((bean) => {
+      const copy = { ...bean };
+      Object.defineProperty(copy, 'finished', {
+        get: () => {
+          reads++;
+          return bean.finished;
+        },
+      });
+      return copy;
+    });
+
+    beanSheetCounts(watched, { query: '', states: ['open'] });
+
+    expect(reads).toBe(beans.length);
   });
 });
 
