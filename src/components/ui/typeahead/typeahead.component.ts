@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
@@ -39,6 +40,46 @@ export function typeaheadLimit(textScale: number): number {
   return textScale >= 2 ? SUGGESTION_LIMIT / 2 : SUGGESTION_LIMIT;
 }
 
+/** The top and bottom of a box on the screen. */
+export interface Span {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** Where the list opens, and how high it may grow there. */
+export interface ListPlace {
+  readonly above: boolean;
+  readonly room: number;
+}
+
+/**
+ * The list opens below the field, unless it is higher than the room left
+ * there and there is more room above: a field low on the screen, e.g. above
+ * the keyboard and the Save button, shows its list above itself.
+ */
+export function listPlace(field: Span, view: Span, height: number): ListPlace {
+  const below = view.bottom - field.bottom;
+  const above = field.top - view.top;
+  return height > below && above > below
+    ? { above: true, room: above }
+    : { above: false, room: below };
+}
+
+/**
+ * The part of the screen a list of `element` can show in: the content of
+ * its page between the bars, and not under the keyboard.
+ */
+export function visibleSpan(element: Element): Span {
+  const viewport = window.visualViewport;
+  const top = viewport?.offsetTop ?? 0;
+  const bottom = top + (viewport?.height ?? window.innerHeight);
+  const content = element.closest('ion-content')?.getBoundingClientRect();
+  return {
+    top: Math.max(content?.top ?? top, top),
+    bottom: Math.min(content?.bottom ?? bottom, bottom),
+  };
+}
+
 const NO_SUGGESTIONS: ISuggestionGroups = { own: [], known: [] };
 
 interface Option extends ISuggestion {
@@ -50,7 +91,8 @@ let nextListId = 0;
 
 /**
  * Suggests values for the first text field placed inside it, as a combobox
- * with a listbox that floats below the field: the user's own values with how
+ * with a listbox that floats below the field (above it where the room
+ * below is short, see `listPlace`): the user's own values with how
  * often they are used, then the values the app knows, each a group for
  * screen readers. Arrow keys move through the options, Enter picks one,
  * Escape closes the list. The page announces `countChange`.
@@ -79,6 +121,7 @@ export class TypeaheadComponent implements AfterViewInit {
 
   protected readonly listId = `typeahead-${nextListId++}`;
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly ionInput = contentChild(IonInput);
   private readonly field = signal<TextField | undefined>(undefined);
   /** What the field holds while the user types; undefined while the list is closed. */
@@ -106,8 +149,30 @@ export class TypeaheadComponent implements AfterViewInit {
     this.groups().flatMap((group) => group.options),
   );
   private shownCount = 0;
+  private readonly place = signal<ListPlace | null>(null);
+  protected readonly above = computed(() => this.place()?.above ?? false);
+  protected readonly room = computed(() => {
+    const place = this.place();
+    return place ? `${place.room}px` : null;
+  });
 
   constructor() {
+    // Measured once the options are shown, as they change with each letter.
+    afterRenderEffect({
+      earlyRead: () => {
+        this.groups();
+        const list = this.list()?.nativeElement;
+        const field = this.field();
+        return list && field
+          ? listPlace(
+              field.getBoundingClientRect(),
+              visibleSpan(field),
+              list.scrollHeight,
+            )
+          : null;
+      },
+      write: (place) => this.place.set(place()),
+    });
     effect(() => {
       const field = this.field();
       if (field) {

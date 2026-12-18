@@ -9,19 +9,29 @@
   display: contents;
 }
 
-// Floats over what follows, so the form does not jump while typing.
+// Floats over what follows, so the form does not jump while typing; it ends
+// a little before the edge of the room it has (set while it is shown).
 .list {
   position: absolute;
   inset-block-start: 100%;
   inset-inline: 0;
   z-index: 10;
-  max-block-size: 60vh;
+  max-block-size: min(
+    60vh,
+    calc(var(--typeahead-room, 100vh) - var(--bq-space-2))
+  );
   overflow-y: auto;
   border: 1px solid var(--bq-overlay-border);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-overlay);
   box-shadow: var(--bq-shadow-overlay);
   color: var(--bq-text-primary);
+}
+
+// Opens upward where the field is low on the screen.
+.list.above {
+  inset-block-start: auto;
+  inset-block-end: 100%;
 }
 
 .head {
