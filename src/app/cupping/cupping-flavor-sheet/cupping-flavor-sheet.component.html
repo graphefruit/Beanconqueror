@@ -1,7 +1,9 @@
 <app-sheet-head [title]="'ADD_FLAVORS_AROMAS_TITLE' | translate" (closed)="close($event)" />
 <ion-content>
-  <ion-searchbar [searchName]="'A11Y.SEARCH_FLAVORS' | translate" [ngModel]="search()"
+  <ion-searchbar class="bq-search" [searchName]="'A11Y.SEARCH_FLAVORS' | translate" namePlaceholder [ngModel]="search()"
                  (ngModelChange)="searchFor($event)" debounce="300" (ionClear)="search.set('')" />
+  <!-- A name wraps between its words and after a slash, each part a box of its own; a part is hyphenated only when it alone is wider than the line. -->
+  <ng-template #name let-text><span class="name">@for (word of text | words; track $index) {@if (!$first) {{{ ' ' }}}@for (part of word | slashParts; track $index) {@if (!$first) {<wbr />}<span class="bq-word">{{ part }}</span>}}</span></ng-template>
   <ng-template #box let-flavor let-path="path">
     <button type="button" class="tick" role="checkbox" [attr.aria-checked]="!!ticked()[flavor.value]"
             [attr.aria-label]="flavor.children.length ? ('CUPPING.GROUP_SAID' | translate: { name: flavor.translatedLabel }) : null"
@@ -11,7 +13,7 @@
           <ion-icon name="checkmark-outline" />
         }
       </span>
-      <span class="label">{{ flavor.translatedLabel }}@if (path) {<span class="path">{{ path }}</span>}</span>
+      <span class="label"><ng-container [ngTemplateOutlet]="name" [ngTemplateOutletContext]="{ $implicit: flavor.translatedLabel }" />@if (path) {<span class="path">{{ path }}</span>}</span>
     </button>
   </ng-template>
   @if (searching()) {
@@ -41,7 +43,7 @@
           @if (flavor.children.length > 0) {
             <button type="button" class="expand" [attr.aria-expanded]="open().has(flavor.value)" (click)="toggleOpen(flavor)"
                     [attr.aria-label]="'CUPPING.SUB_AROMAS' | translate: { name: flavor.translatedLabel, all: count.all, ticked: count.ticked }">
-              <span class="count" aria-hidden="true">@if (count.ticked) {{{ count.ticked }}/{{ count.all }}}</span>
+              <span class="count" aria-hidden="true">@if (count.ticked) {{{ count.ticked }}@if (!big()) {/{{ count.all }}}}</span>
               <ion-icon name="chevron-down-outline" aria-hidden="true" />
             </button>
           }
@@ -72,12 +74,12 @@
     <div class="chips">
       @for (own of custom(); track $index; let index = $index) {
         <ion-chip [chipButton]="'A11Y.REMOVE_AROMA' | translate: { aroma: own }" (click)="removeOwn(index)">
-          {{ own }} <ion-icon aria-hidden="true" name="close" />
+          <ng-container [ngTemplateOutlet]="name" [ngTemplateOutletContext]="{ $implicit: own }" /> <ion-icon aria-hidden="true" name="close" />
         </ion-chip>
       }
       @for (item of unknown(); track item.key; let index = $index) {
         <ion-chip [chipButton]="'A11Y.REMOVE_AROMA' | translate: { aroma: item.name }" (click)="removeUnknown(item.key, item.name, index)">
-          {{ item.name }} <ion-icon aria-hidden="true" name="close" />
+          <ng-container [ngTemplateOutlet]="name" [ngTemplateOutletContext]="{ $implicit: item.name }" /> <ion-icon aria-hidden="true" name="close" />
         </ion-chip>
       }
     </div>

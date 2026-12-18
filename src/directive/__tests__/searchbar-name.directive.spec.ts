@@ -14,9 +14,12 @@ import { SearchbarNameDirective } from '../searchbar-name.directive';
   imports: [SearchbarNameDirective],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `<test-searchbar [searchName]="name()">
-    <input class="searchbar-input" aria-label="search text" />
-    <button class="searchbar-clear-button" aria-label="reset"></button>
-  </test-searchbar>`,
+      <input class="searchbar-input" aria-label="search text" />
+      <button class="searchbar-clear-button" aria-label="reset"></button>
+    </test-searchbar>
+    <test-searchbar class="named" [searchName]="name()" namePlaceholder>
+      <input class="searchbar-input" />
+    </test-searchbar>`,
 })
 class HostComponent {
   public readonly name = signal('Bohnen durchsuchen');
@@ -25,7 +28,22 @@ class HostComponent {
 describe('SearchbarNameDirective', () => {
   let fixture: ComponentFixture<HostComponent>;
 
+  let resized: () => void;
+
   beforeEach(async () => {
+    spyOn(window, 'ResizeObserver').and.callFake(
+      class {
+        public constructor(callback: () => void) {
+          resized = callback;
+        }
+        public observe(): void {
+          // Resizes come from the test.
+        }
+        public disconnect(): void {
+          // Nothing to stop.
+        }
+      } as unknown as (callback: ResizeObserverCallback) => ResizeObserver,
+    );
     TestBed.configureTestingModule({
       providers: [provideTranslateService()],
       imports: [HostComponent],
@@ -34,7 +52,10 @@ describe('SearchbarNameDirective', () => {
       set: { selector: 'test-searchbar[searchName]' },
     });
     const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('de', { A11Y: { CLEAR_SEARCH: 'Suche leeren' } });
+    translate.setTranslation('de', {
+      A11Y: { CLEAR_SEARCH: 'Suche leeren' },
+      LIST_HEAD_SEARCH_SHORT: 'Suchen',
+    });
     translate.setTranslation('en', { A11Y: { CLEAR_SEARCH: 'Clear search' } });
     translate.use('de');
     fixture = TestBed.createComponent(HostComponent);
@@ -65,5 +86,33 @@ describe('SearchbarNameDirective', () => {
 
     expect(nameOf('input')).toBe('Search beans');
     expect(nameOf('button')).toBe('Clear search');
+  });
+
+  it('shows the name as the placeholder where it fits, else the short word', async () => {
+    const field = (fixture.nativeElement as HTMLElement).querySelector<
+      HTMLElement & { placeholder?: string }
+    >('.named');
+    field.style.display = 'block';
+    const input = field.querySelector('input');
+    input.style.font = '16px sans-serif';
+    input.style.padding = '0';
+    input.style.border = '0';
+
+    field.style.width = '400px';
+    resized();
+    await settle();
+    expect(field.placeholder).toBe('Bohnen durchsuchen');
+
+    field.style.width = '40px';
+    resized();
+    await settle();
+    expect(field.placeholder).toBe('Suchen');
+  });
+
+  it('leaves the placeholder of a field without the option alone', () => {
+    const field = (fixture.nativeElement as HTMLElement).querySelector<
+      HTMLElement & { placeholder?: string }
+    >('test-searchbar:not(.named)');
+    expect(field.placeholder).toBeUndefined();
   });
 });
