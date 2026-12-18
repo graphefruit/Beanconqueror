@@ -4,7 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { languageTag } from '../../stores/core/number-text';
 
-const RTL_LANGUAGES = new Set(['ar', 'he']);
+const RTL_LANGUAGES = new Set(['ar', 'fa', 'he']);
 
 /**
  * Keeps the `lang` and `dir` attributes of the document in sync with the app language,
@@ -21,7 +21,8 @@ export class DocumentLanguageService {
   }
 
   private apply(appLanguage: string): void {
-    const lang = languageTag(appLanguage);
+    // Without the format extensions: the document only names the language.
+    const lang = languageTag(appLanguage).split('-u-')[0];
     const root = this.document.documentElement;
     root.lang = lang;
     root.dir = RTL_LANGUAGES.has(lang.split('-')[0]) ? 'rtl' : 'ltr';

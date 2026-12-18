@@ -19,7 +19,7 @@ import {
 
 /**
  * The main screens on the smallest supported phone (320×568, iPhone SE 1st gen.) at 200 % text
- * size, in German for the longest texts and in Arabic for right to left (layout projects in
+ * size, in German for the longest texts and in Persian for right to left (layout projects in
  * playwright.config.ts). Known findings are test.fixme with the finding as reason; remove the
  * fixme together with the fix.
  */

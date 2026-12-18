@@ -6,6 +6,7 @@ describe('appLanguageOfSystem', () => {
     ['de', 'de'],
     ['pt-br', 'pt'],
     ['ja-jp', 'ja'],
+    ['fa-ir', 'fa'],
     ['zh-cn', 'zh'],
     ['zh-tw', 'zh_TW'],
     ['zh-hant-hk', 'zh_TW'],

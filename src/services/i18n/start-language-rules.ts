@@ -12,6 +12,7 @@ const SYSTEM_LANGUAGES = [
   'el',
   'cs',
   'ja',
+  'fa',
 ];
 
 /**

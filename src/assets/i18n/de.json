@@ -3154,6 +3154,7 @@
         }
     },
     "PAGE_SETTINGS_LANGUAGE_CHINESE_TRADITIONAL": "Traditionelles Chinesisch",
+    "PAGE_SETTINGS_LANGUAGE_PERSIAN": "Persisch",
     "CLOUD_AI_PROMPT_APPENDIX": "Benutzerdefinierter Prompt-Anhang",
     "CLOUD_AI_PROMPT_APPENDIX_PLACEHOLDER": "Zusätzliche Anweisungen, die an jeden Cloud-KI-Prompt zur Bohnenextraktion angehängt werden",
     "CANT_IMPORT_BREW_TITLE": "Hier fehlt etwas...",
