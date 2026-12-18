@@ -216,8 +216,8 @@ describe('barista statistics views', () => {
     expect(card.table).toEqual({
       head: [
         'Brew profile',
-        'Avg Water Intake (mL)',
-        'Avg Beverage Weight (g)',
+        'Avg water',
+        'Avg beverage',
         'Ratio (beverage : water)',
       ],
       rows: [

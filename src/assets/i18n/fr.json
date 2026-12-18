@@ -1596,8 +1596,6 @@
         "EXCELLENT": "Excellent (0,2 g - 0,5 g)",
         "GOOD": "Bon (0,5 g à 1,0 g)",
         "MISS": "Raté (>1,0 g)",
-        "AVG_WATER": "Volume d'eau moyen utilisé",
-        "AVG_BEVERAGE": "Poids moyen d'une boisson (g)",
         "DAILY": "Quotidien",
         "WEEKLY": "Hebdomadaire",
         "MONTHLY": "Mensuel"

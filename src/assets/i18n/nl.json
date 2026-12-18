@@ -1596,8 +1596,6 @@
         "EXCELLENT": "Uitstekend (0,2 g – 0,5 g)",
         "GOOD": "Goed (0,5 g – 1,0 g)",
         "MISS": "Afwijking (>1,0 g)",
-        "AVG_WATER": "Gemiddelde waterinname (mL)",
-        "AVG_BEVERAGE": "Gemiddeld gewicht van drankje (g)",
         "DAILY": "Dagelijks",
         "WEEKLY": "Wekelijks",
         "MONTHLY": "Maandelijks"

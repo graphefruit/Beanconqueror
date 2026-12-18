@@ -1596,8 +1596,6 @@
         "EXCELLENT": "Sangat baik (0.2g-0.5g)",
         "GOOD": "Bagus (0.5g-1.0g)",
         "MISS": "Lewat  (>1.0g)",
-        "AVG_WATER": "Rata-rata Asupan Air (ml)",
-        "AVG_BEVERAGE": "Berat Rata-Rata Minuman (g)",
         "DAILY": "Harian",
         "WEEKLY": "Mingguan",
         "MONTHLY": "Bulanan"

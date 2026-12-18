@@ -1596,8 +1596,6 @@
         "EXCELLENT": "Eccellente (0,2 g-0,5 g)",
         "GOOD": "Buono (0,5 g-1,0 g)",
         "MISS": "Mancato (>1,0 g)",
-        "AVG_WATER": "Volume acqua erogato (ml)",
-        "AVG_BEVERAGE": "Peso medio preparazione (g)",
         "DAILY": "Giornaliero",
         "WEEKLY": "Settimanale",
         "MONTHLY": "Mensile"

@@ -3082,8 +3082,6 @@
         "EXCELLENT": "Excellent (0.2g-0.5g)",
         "GOOD": "Good (0.5g-1.0g)",
         "MISS": "Miss (>1.0g)",
-        "AVG_WATER": "Avg Water Intake (mL)",
-        "AVG_BEVERAGE": "Avg Beverage Weight (g)",
         "DAILY": "Daily",
         "WEEKLY": "Weekly",
         "MONTHLY": "Monthly",
@@ -3114,7 +3112,9 @@
         "SAY_AVERAGES_PROFILES_MANY": "{{count}} brew profiles.",
         "SAY_AVERAGES_PROFILES_OTHER": "{{count}} brew profiles.",
         "WEEK_LABEL": "W{{week}}",
-        "COLUMN_RATIO": "Ratio (beverage : water)"
+        "COLUMN_RATIO": "Ratio (beverage : water)",
+        "COLUMN_WATER": "Avg water",
+        "COLUMN_BEVERAGE": "Avg beverage"
     },
     "PREPARATION_TYPE_MOVE2": "Profitec Move 2",
     "PAGE_SETTINGS_LANGUAGE_CZECH": "Czech",

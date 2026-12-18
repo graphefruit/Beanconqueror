@@ -1596,8 +1596,6 @@
         "EXCELLENT": "優秀 (0.2g-0.5g)",
         "GOOD": "良好 (0.5g-1.0g)",
         "MISS": "ミス (>1.0g)",
-        "AVG_WATER": "平均投入水量 (ml)",
-        "AVG_BEVERAGE": "平均飲料重量 (g)",
         "DAILY": "日別",
         "WEEKLY": "週別",
         "MONTHLY": "月別"

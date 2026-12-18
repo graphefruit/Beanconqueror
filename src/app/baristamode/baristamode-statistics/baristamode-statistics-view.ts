@@ -323,8 +323,8 @@ function averagesCard(
     table: {
       head: [
         texts.translate('BREW_DATA_PRESSURE_PROFILE'),
-        texts.translate('BARISTAMODE_STATISTICS.AVG_WATER'),
-        texts.translate('BARISTAMODE_STATISTICS.AVG_BEVERAGE'),
+        texts.translate('BARISTAMODE_STATISTICS.COLUMN_WATER'),
+        texts.translate('BARISTAMODE_STATISTICS.COLUMN_BEVERAGE'),
         texts.translate('BARISTAMODE_STATISTICS.COLUMN_RATIO'),
       ],
       rows: profiles.map((profile, index) => ({
