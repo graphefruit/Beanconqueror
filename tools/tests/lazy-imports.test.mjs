@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+/** App sources without their tests. */
+function sourceFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : sourceFiles(path);
+    }
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
+      ? [path]
+      : [];
+  });
+}
+
+/** Files with a value import or re-export of a module matching `specifier`. */
+function staticImporters(files, specifier) {
+  // `import type` leaves no code behind.
+  const pattern = new RegExp(
+    `^\\s*(?:import(?!\\s+type\\b)[^;]*?from\\s*|import\\s*|export[^;]*?from\\s*)['"]${specifier}['"]`,
+    'm',
+  );
+  return files.filter((file) => pattern.test(readFileSync(file, 'utf8')));
+}
+
+const files = sourceFiles('src');
+
+test('the app sources are found', () => {
+  assert.ok(files.length > 100);
+});
+
+// On import the plugin watches every change of the page on Android, which costs a large share of
+// the main thread while lists scroll. It may load only where the location is read.
+test('the geolocation plugin loads only on demand', () => {
+  assert.deepEqual(staticImporters(files, '@capacitor\\/geolocation'), []);
+});
+
+// A static import would put the library into the start bundle, compiled at every start, for the
+// few who import or export.
+test('zip.js loads only on demand', () => {
+  assert.deepEqual(staticImporters(files, '@zip\\.js\\/zip\\.js'), []);
+});
