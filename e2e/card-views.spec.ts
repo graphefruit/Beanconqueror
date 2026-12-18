@@ -231,7 +231,10 @@ test('a lever machine with its four standard values switched off in the form cou
             name: 'Flair',
             type: 'FLAIR',
             style_type: 'ESPRESSO',
-            manage_parameters: settings['manage_parameters'],
+            manage_parameters: {
+              ...settings['manage_parameters'],
+              ...Object.fromEntries(FLAIR_CARD.map((key) => [key, true])),
+            },
             visible_list_view_parameters: Object.fromEntries(
               [...new Set([...Object.keys(card), ...FLAIR_CARD])].map((key) => [
                 key,
@@ -246,8 +249,8 @@ test('a lever machine with its four standard values switched off in the form cou
   await openCardViews(page);
   await openMethod(page, 'Flair');
 
-  // As the user did: four fields out of the form in the tab "Fields".
-  const fields = page.getByRole('tab', { name: 'Fields', exact: true });
+  // As the user did: four fields out of the form in the tab "Form".
+  const fields = page.getByRole('tab', { name: 'Form', exact: true });
   await fields.focus();
   await page.keyboard.press('Enter');
   for (const name of [
