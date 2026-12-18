@@ -53,8 +53,11 @@ import { LongPressDirective } from '../../directive/long-press.directive';
     }
   `,
   styles: `
+    /* As high as its button, so the count sits on the button's corner and
+       not above it where the bar is taller (largest text). */
     :host {
       position: relative;
+      display: inline-flex;
     }
 
     /* A count at the top end of the symbol, e.g. the filters set; the name
@@ -68,7 +71,8 @@ import { LongPressDirective } from '../../directive/long-press.directive';
       border-radius: var(--bq-radius-pill);
       background: var(--bq-text-primary);
       color: var(--bq-surface-page);
-      font-size: var(--bq-type-micro);
+      /* Capped: at the largest text it would cover half the symbol. */
+      font-size: min(var(--bq-type-micro), 13px);
       font-weight: 600;
       line-height: var(--bq-leading-caption);
       text-align: center;

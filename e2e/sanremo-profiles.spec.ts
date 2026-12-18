@@ -150,3 +150,30 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
     ).length,
   ).toBe(2);
 });
+
+test.describe('with the largest text', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 700 } });
+
+  test('the sort symbol in the head grows like the symbols of a list bar', async ({
+    page,
+  }) => {
+    await connectYoumodMachine(page);
+    const { data, machine: uuid } = sanremoDataSet();
+    await openProfiles(page, data, uuid);
+
+    const sort = page.getByRole('button', { name: /^Sort, sorted by / });
+    await expect(sort).toBeVisible();
+    const sizes = await sort.evaluate((inner) => {
+      const host = (inner.getRootNode() as ShadowRoot).host;
+      const size = (element: Element) => {
+        const { width, height } = element.getBoundingClientRect();
+        return [Math.round(width), Math.round(height)];
+      };
+      return {
+        button: size(host),
+        icon: size(host.querySelector('ion-icon')!),
+      };
+    });
+    expect(sizes).toEqual({ button: [44, 44], icon: [36, 36] });
+  });
+});
