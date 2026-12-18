@@ -81,17 +81,17 @@
   font-size: 1.25rem;
 }
 
-// As high as a photo with its bar: the picture's 3 : 4 inside, the room of
-// the bar split above and below.
+// 3 : 4 on a line of its own; beside a photo it stretches to the photo's
+// height, bar included.
 .add {
   display: flex;
-  box-sizing: content-box;
   flex-direction: column;
+  align-self: stretch;
   align-items: center;
   justify-content: center;
   gap: var(--bq-space-2);
   aspect-ratio: 3 / 4;
-  padding: calc(var(--bq-touch-target) / 2) 0;
+  padding: var(--bq-space-2);
   border: 1.5px solid var(--bq-border-strong);
   border-radius: var(--bq-radius-card);
   background: transparent;
@@ -101,17 +101,23 @@
   text-align: center;
   overflow-wrap: anywhere;
 
+  // The size of the picture, not of the text: the tile stays small at large text.
   ion-icon {
-    font-size: 1.75rem;
+    width: 28px;
+    height: 28px;
   }
 }
 
 :host(.bq-large) .add {
-  box-sizing: border-box;
   aspect-ratio: auto;
   // In px: alone on its line at large text, it stays a tile, not a page.
   min-height: 96px;
-  padding: var(--bq-space-2);
+}
+
+// The head of other pages balances × with a fixed room; × of this page is
+// 12 wider, so the title keeps the middle.
+:host ion-toolbar.bq-head .bq-form-title.centred {
+  padding-inline-end: calc(var(--bq-space-12) + var(--bq-space-3));
 }
 
 .hint {
