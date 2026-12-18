@@ -30,14 +30,14 @@ export { CARD_LEVELS, cardLevelAllTo };
 
 /** Compact fits one line, also at the narrowest width. */
 const COMPACT_MAX = 2;
+/** An open card shows at most four more values. */
+const CARD_MORE = 4;
+
 /**
  * Each view has its own limit, and a card shows the values of the smaller
  * views besides: standard has room for six of its own beside the two of
  * compact.
  */
-/** An open card shows at most four more values. */
-const CARD_MORE = 4;
-
 const MAX: Readonly<Record<CardGroup, number | undefined>> = {
   compact: COMPACT_MAX,
   standard: CARD_FIELD_MAX,
@@ -45,7 +45,6 @@ const MAX: Readonly<Record<CardGroup, number | undefined>> = {
   none: undefined,
 };
 
-/** The view an open card takes its further values from. */
 /** How many values a closed card in `level` shows: its limit and those of the smaller views. */
 function shortMax(level: CardLevel): number | undefined {
   return level === 'detailed'
@@ -56,6 +55,7 @@ function shortMax(level: CardLevel): number | undefined {
       );
 }
 
+/** The view an open card takes its further values from. */
 const NEXT: Readonly<Record<CardLevel, CardLevel | undefined>> = {
   compact: 'standard',
   standard: 'detailed',
@@ -202,7 +202,7 @@ export function cardLevelSections<K extends string>(
 ): CardLevelSection<K>[] {
   const groups = cardGroups(source);
   const listed = cardOrder(source).filter(source.listed);
-  return CARD_GROUPS.map((group) => {
+  const sections = CARD_GROUPS.map((group): CardLevelSection<K> => {
     const rows = listed
       .filter((key) => groups.get(key) === group)
       .map((key) => ({
@@ -219,6 +219,48 @@ export function cardLevelSections<K extends string>(
       full: max !== undefined && rows.length >= max,
     };
   });
+  return sections.map((section) => {
+    const over = overNote(sections, section);
+    return over ? { ...section, over } : section;
+  });
+}
+
+/**
+ * The note under a view over its limit, from before the limit: how many
+ * stand in it and how many it has room for, and, where a closed card in this
+ * view shows fewer than are in the form, how many it shows; the rest appears
+ * open or in the details. Counted are the values of the form, as the card
+ * shows them.
+ */
+function overNote<K extends string>(
+  sections: readonly CardLevelSection<K>[],
+  section: CardLevelSection<K>,
+): CardLevelSection<K>['over'] {
+  const level = CARD_LEVELS.find((one) => one === section.group);
+  // Only compact and standard have a limit.
+  if (!level || section.max === undefined || section.count <= section.max) {
+    return undefined;
+  }
+  const inForm = sections
+    .filter((one) => rank(one.group) <= rank(level))
+    .reduce((sum, one) => sum + one.rows.filter((row) => row.inForm).length, 0);
+  const shown = Math.min(inForm, shortMax(level) ?? inForm);
+  const params = {
+    count: section.count,
+    max: section.max,
+    shown,
+    hidden: inForm - shown,
+  };
+  if (params.hidden === 0) {
+    return { key: 'CARD_LEVEL_OVER', params };
+  }
+  return {
+    key:
+      level === 'compact'
+        ? 'CARD_LEVEL_OVER_HIDDEN'
+        : 'CARD_LEVEL_OVER_HIDDEN_STANDARD',
+    params,
+  };
 }
 
 /**
@@ -433,19 +475,25 @@ export function cardLevelsBack<K extends string>(
   return changeTo(source, after);
 }
 
-/** The values "all" moves out of `from`: those listed that its target takes. */
+/**
+ * The values "all" moves out of `from`: those listed, in the order of the
+ * card, as far as its target has room; the others stay where they are.
+ */
 export function cardLevelMovedAll<K extends string>(
   source: CardLevelSource<K>,
   from: CardGroup,
 ): K[] {
   const groups = cardGroups(source);
   const to = cardLevelAllTo(from);
-  return source.keys.filter(
-    (key) =>
-      groups.get(key) === from &&
-      source.listed(key) &&
-      cardLevelAllowed(source, key, to),
-  );
+  const listedIn = (group: CardGroup) =>
+    source.keys.filter(
+      (key) => source.listed(key) && groups.get(key) === group,
+    );
+  const room = (MAX[to] ?? Infinity) - listedIn(to).length;
+  const leaving = listedIn(from);
+  return cardOrder(source)
+    .filter((key) => leaving.includes(key))
+    .slice(0, Math.max(0, room));
 }
 
 /** `{ [name]: value }` for a part of a change with something in it, else nothing. */

@@ -146,7 +146,9 @@ test('a fixed place has no handle but a view; the sheet works by keyboard and lo
     choices.getByRole('radio', { name: /^From standard/ }),
   ).toBeDisabled();
   await expect(
-    page.getByText('“Standard” is full (6 of 6). Take a value out first.'),
+    page.getByText(
+      '“Standard” is full (6 of 6). New values only once fewer than 6 are in it.',
+    ),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(varietyTitle).toBeHidden();
@@ -203,8 +205,25 @@ test('a stored card of more than six values in standard stays as it is and says 
     view(page, 'Standard').getByRole('heading'),
   ).toHaveAccessibleName('Standard, 7 of 6 values, full');
   await expect(
-    page.getByText(/From before the limit: 7 values\./),
+    page.getByText(
+      /^7 values are here, there is room for 6\. They were chosen before the limit and all stay\./,
+    ),
   ).toBeVisible();
+  // Compact all one level down: standard has no room, so nothing moves and
+  // a toast says why.
+  await view(page, 'Compact')
+    .getByRole('button', { name: 'All of Compact one level down, to Standard' })
+    .click();
+  await expect(
+    toast(
+      page,
+      '“Standard” is full (7 of 6). New values only once fewer than 6 are in it.',
+    ),
+  ).toBeVisible();
+  await expect(row(page, 'Compact', 'Bean age')).toBeVisible();
+  await expect(
+    view(page, 'Standard').getByRole('heading'),
+  ).toHaveAccessibleName('Standard, 7 of 6 values, full');
   // Showing the views and the preview stores nothing, also afterwards.
   const preview = page.getByRole('tab', { name: 'Preview', exact: true });
   await preview.focus();

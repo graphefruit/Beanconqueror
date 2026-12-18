@@ -94,6 +94,12 @@ export interface ReorderMove {
       min-height: 44px;
       margin: 0;
     }
+
+    /* The arrow takes the ink of its word, not the faint global icon tone,
+       so the button reads as one. */
+    :host(.labelled) ion-icon {
+      color: inherit;
+    }
   `,
   host: { '[class.labelled]': 'labelled()' },
 })

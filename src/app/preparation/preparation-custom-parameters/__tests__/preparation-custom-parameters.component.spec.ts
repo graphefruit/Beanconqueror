@@ -94,7 +94,14 @@ describe('PreparationCustomParametersComponent', () => {
         { provide: BrewMenu, useValue: {} },
         { provide: Announcer, useValue: { announce: () => undefined } },
         { provide: UIAlert, useValue: { showMessage } },
-        { provide: UIToast, useValue: { showUndoToast, announceUndone } },
+        {
+          provide: UIToast,
+          useValue: {
+            showUndoToast,
+            showInfoToast: () => Promise.resolve(),
+            announceUndone,
+          },
+        },
         { provide: UISettingsStorage, useValue: {} },
         { provide: SettingsStore, useValue: { settings: () => template } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },

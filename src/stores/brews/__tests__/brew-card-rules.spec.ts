@@ -767,8 +767,9 @@ describe('brew-card-rules', () => {
           ),
         },
       });
+      // Standard holds five of its own: room for one of compact.
       expect(brewCardPatch(cardLevelMoveAll(source, 'compact'))).toEqual({
-        card_view: { compact: [] },
+        card_view: { compact: ['brew_quantity'] },
       });
       expect(brewCardPatch(setCardLevel(source, 'tds', 'detailed'))).toEqual({
         visible_list_view_parameters: { tds: false },

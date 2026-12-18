@@ -119,7 +119,7 @@ describe('CardLevelSheetComponent', () => {
     expect(
       radios.map((radio) => radio.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      'Ab Kompakt „Kompakt“ ist voll (2 von 2). Erst einen Wert herausnehmen.',
+      'Ab Kompakt „Kompakt“ ist voll (2 von 2). Neue Werte erst, wenn weniger als 2 drin sind.',
       'Ab Standard auch in Ausführlich · Standard 3 von 4',
       'Nur in Ausführlich',
       'Nicht auf der Karte',
@@ -175,6 +175,16 @@ describe('CardLevelSheetComponent', () => {
       ?.click();
     await fixture.whenStable();
     expect(host.moved).toEqual([['b', 1]]);
+  });
+
+  it('says the count of a full view over its limit, not its limit twice', async () => {
+    host.sections.set([
+      { ...SECTIONS[0], rows: [row('b')], count: 3, full: true },
+    ]);
+    await render('d');
+    expect(
+      element.querySelector('ion-radio')?.textContent?.replace(/\s+/g, ' '),
+    ).toContain('„Kompakt“ ist voll (3 von 2).');
   });
 
   it('offers no place for a value with a fixed place or not on the card', async () => {

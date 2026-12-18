@@ -3,12 +3,14 @@ import {
   cardGroups,
   cardLevelAllowed,
   cardLevelAllTo,
+  CardLevelChange,
   cardLevelHint,
   cardLevelKeys,
   cardLevelMoveAll,
   cardLevelMovedAll,
   cardLevelOf,
   cardLevelsBack,
+  CardLevelSection,
   cardLevelSections,
   CardLevelSource,
   cardOrder,
@@ -618,6 +620,197 @@ describe('card level rules', () => {
     expect(cardLevelOf(null, 'standard')).toBe('standard');
     expect(cardLevelOf('none', 'standard')).toBe('standard');
     expect(cardLevelOf(null, 'compact')).toBe('compact');
+  });
+
+  describe('limits in every way', () => {
+    /** `card` with `change` stored. */
+    function applied(
+      card: CardLevelSource<Key>,
+      change: CardLevelChange<Key> | undefined,
+    ): CardLevelSource<Key> {
+      if (!change) {
+        return card;
+      }
+      return {
+        ...card,
+        standard: (key) => change.standard[key] ?? card.standard(key),
+        view: { ...card.view, ...change.view },
+      };
+    }
+    const counts = (card: CardLevelSource<Key>) =>
+      cardLevelSections(card).map((section) => section.count);
+
+    const STANDARD = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+    const cases: {
+      name: string;
+      compact: Key[];
+      standard: number;
+      off?: Key;
+      moved: Key[];
+      after: number[];
+    }[] = [
+      {
+        name: 'room for both',
+        compact: ['a', 'b'],
+        standard: 4,
+        moved: ['a', 'b'],
+        after: [0, 6, 4, 0],
+      },
+      {
+        name: 'room for one',
+        compact: ['a', 'b'],
+        standard: 5,
+        moved: ['a'],
+        after: [1, 6, 3, 0],
+      },
+      {
+        name: 'no room',
+        compact: ['a', 'b'],
+        standard: 6,
+        moved: [],
+        after: [2, 6, 2, 0],
+      },
+      {
+        name: 'a value out of the form takes its place',
+        compact: ['a', 'b'],
+        standard: 5,
+        off: 'c',
+        moved: ['a'],
+        after: [1, 6, 3, 0],
+      },
+      {
+        name: 'compact over its limit, from before the limit',
+        compact: ['a', 'b', 'c', 'd', 'e'],
+        standard: 1,
+        moved: ['a', 'b', 'c', 'd', 'e'],
+        after: [0, 6, 4, 0],
+      },
+      {
+        name: 'compact over its limit and standard near its own',
+        compact: ['a', 'b', 'c', 'd'],
+        standard: 3,
+        moved: ['a', 'b', 'c'],
+        after: [1, 6, 3, 0],
+      },
+    ];
+    for (const one of cases) {
+      it(`moves all of compact down only as far as standard has room: ${one.name}`, () => {
+        const on = STANDARD.slice(
+          0,
+          one.compact.length + one.standard,
+        ) as Key[];
+        const card = source(
+          on,
+          { compact: one.compact },
+          { inForm: (key) => key !== one.off },
+        );
+        expect(cardLevelMovedAll(card, 'compact')).toEqual(one.moved);
+        const after = applied(card, cardLevelMoveAll(card, 'compact'));
+        expect(counts(after)).toEqual(one.after);
+        // Undo gives every view its values of before.
+        const back = applied(
+          after,
+          cardLevelsBack(after, card, cardLevelMovedAll(card, 'compact')),
+        );
+        expect(counts(back)).toEqual(counts(card));
+      });
+    }
+
+    it('lets nothing into a view over its limit and keeps all its values', () => {
+      const card = source(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], {
+        compact: [],
+      });
+      const standard = cardLevelSections(card)[1];
+      expect([standard.count, standard.max, standard.full]).toEqual([
+        8,
+        6,
+        true,
+      ]);
+      expect(setCardLevel(card, 'i', 'standard')).toBeUndefined();
+      // One out still leaves it full.
+      const one = applied(card, setCardLevel(card, 'h', 'detailed'));
+      expect(cardLevelSections(one)[1].full).toBeTrue();
+      expect(setCardLevel(one, 'i', 'standard')).toBeUndefined();
+    });
+
+    const notes: {
+      name: string;
+      standard: Key[];
+      compact: Key[];
+      off?: readonly Key[];
+      group: 0 | 1;
+      over: CardLevelSection<Key>['over'];
+      /** How many a closed card in the view shows. */
+      shown: number;
+    }[] = [
+      {
+        name: 'standard over, all shown closed beside an empty compact',
+        standard: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+        compact: [],
+        group: 1,
+        over: {
+          key: 'CARD_LEVEL_OVER',
+          params: { count: 8, max: 6, shown: 8, hidden: 0 },
+        },
+        shown: 8,
+      },
+      {
+        name: 'standard over beside a full compact',
+        standard: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'],
+        compact: ['a', 'b'],
+        group: 1,
+        over: {
+          key: 'CARD_LEVEL_OVER_HIDDEN_STANDARD',
+          params: { count: 8, max: 6, shown: 8, hidden: 2 },
+        },
+        shown: 8,
+      },
+      {
+        name: 'values out of the form are not counted as shown',
+        standard: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'],
+        compact: ['a', 'b'],
+        off: ['c', 'd'],
+        group: 1,
+        over: {
+          key: 'CARD_LEVEL_OVER',
+          params: { count: 7, max: 6, shown: 7, hidden: 0 },
+        },
+        shown: 7,
+      },
+      {
+        name: 'compact over',
+        standard: ['a', 'b', 'c', 'd'],
+        compact: ['a', 'b', 'c', 'd'],
+        group: 0,
+        over: {
+          key: 'CARD_LEVEL_OVER_HIDDEN',
+          params: { count: 4, max: 2, shown: 2, hidden: 2 },
+        },
+        shown: 2,
+      },
+      {
+        name: 'a view at its limit',
+        standard: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+        compact: ['a', 'b'],
+        group: 1,
+        over: undefined,
+        shown: 8,
+      },
+    ];
+    for (const one of notes) {
+      it(`notes a view over its limit with the numbers the card shows: ${one.name}`, () => {
+        const card = source(
+          one.standard,
+          { compact: one.compact },
+          { inForm: (key) => !(one.off ?? []).includes(key) },
+        );
+        expect(cardLevelSections(card)[one.group].over).toEqual(one.over);
+        // The closed card shows as many as the note says.
+        const level = one.group === 0 ? 'compact' : 'standard';
+        const inForm = (key: Key) => !(one.off ?? []).includes(key);
+        expect(cardLevelKeys(card, level, inForm).short.length).toBe(one.shown);
+      });
+    }
   });
 
   describe('cardLevelHint', () => {

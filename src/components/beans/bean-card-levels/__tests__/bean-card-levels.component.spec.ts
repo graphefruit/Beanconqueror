@@ -128,7 +128,14 @@ describe('BeanCardLevelsComponent', () => {
           useValue: { showMessage: () => Promise.resolve() },
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        { provide: UIToast, useValue: { showUndoToast, announceUndone } },
+        {
+          provide: UIToast,
+          useValue: {
+            showUndoToast,
+            showInfoToast: () => Promise.resolve(),
+            announceUndone,
+          },
+        },
         { provide: Announcer, useValue: { announce } },
         {
           provide: TabletLayoutService,
@@ -231,7 +238,7 @@ describe('BeanCardLevelsComponent', () => {
 
     expect(heads(element)[1]).toBe('Standard 9 von 6 · voll');
     expect(words(element.querySelector('.over'))).toContain(
-      'Aus der Zeit vor der Grenze: 9 Werte.',
+      'Hier stehen 9 Werte, Platz ist für 6.',
     );
     expect(change).not.toHaveBeenCalled();
   });
@@ -450,10 +457,10 @@ describe('BeanCardLevelsComponent', () => {
     const { element } = await render();
 
     const sections = element.querySelectorAll('section');
-    expect(words(sections[0].querySelector('.note:last-of-type'))).toBe(
+    expect(words(sections[0].querySelector('.empty'))).toBe(
       de.CARD_LEVEL_EMPTY,
     );
-    expect(words(sections[2].querySelector('.note:last-of-type'))).toBe(
+    expect(words(sections[2].querySelector('.empty'))).toBe(
       de.CARD_LEVEL_EMPTY,
     );
     const none = [...sections[3].querySelectorAll('ion-item')];

@@ -295,4 +295,16 @@ test('a lever machine with its four standard values switched off in the form cou
   await toastButton(page, moved, 'Undo').click();
   await expect(rows).toHaveCount(4);
   await expect(head).toHaveAccessibleName('Standard, 4 of 6 values');
+
+  // Compact all one level down fills standard to its limit, not over it.
+  await view(page, 'Compact')
+    .getByRole('button', { name: 'All of Compact one level down, to Standard' })
+    .click();
+  const down = '2 values moved to Standard';
+  await expect(toast(page, down)).toBeVisible();
+  await expect(head).toHaveAccessibleName('Standard, 6 of 6 values, full');
+  await expect(view(page, 'Compact').getByText('No value yet.')).toBeVisible();
+  await toastButton(page, down, 'Undo').click();
+  await expect(head).toHaveAccessibleName('Standard, 4 of 6 values');
+  await expect(row(page, 'Compact', 'Dose')).toBeVisible();
 });

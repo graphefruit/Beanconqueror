@@ -127,17 +127,12 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
         @if (section.note) {
           <p class="note">{{ section.note | translate }}</p>
         }
-        @if (section.over) {
-          <p class="over">
-            {{
-              'CARD_LEVEL_OVER'
-                | translate
-                  : { count: section.over.count, max: section.over.max }
-            }}
-          </p>
+        @if (section.over; as over) {
+          <p class="over">{{ over.key | translate: over.params }}</p>
         }
         @if (section.rows.length === 0) {
-          <p class="note">{{ 'CARD_LEVEL_EMPTY' | translate }}</p>
+          <!-- An empty view keeps the place of a row, so it reads as a slot. -->
+          <p class="empty">{{ 'CARD_LEVEL_EMPTY' | translate }}</p>
         } @else {
           <ion-list
             class="bq-rows level-rows"
@@ -227,10 +222,7 @@ export class CardLevelListComponent<K extends string> {
           section.group === 'compact'
             ? this.compactNote()
             : GROUP_NOTES[section.group],
-        over:
-          section.max !== undefined && section.count > section.max
-            ? { count: section.count, max: section.max }
-            : undefined,
+        over: section.over,
         all:
           section.rows.length > 0
             ? {

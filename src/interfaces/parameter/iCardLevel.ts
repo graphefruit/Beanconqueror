@@ -76,4 +76,9 @@ export interface CardLevelSection<K extends string> {
   readonly max: number | undefined;
   /** No other value can come into this view. */
   readonly full: boolean;
+  /** The note of a view over its limit, from before the limit: a text key and its numbers. */
+  readonly over?: {
+    readonly key: string;
+    readonly params: Readonly<Record<string, number>>;
+  };
 }
