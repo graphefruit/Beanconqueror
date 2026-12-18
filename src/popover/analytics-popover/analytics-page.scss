@@ -1,16 +1,28 @@
 // A question about analytics as a page of its own: the title, the text and
-// both answers at its end; the whole page scrolls. On a tablet the column
-// stays in the middle. Without a header, the page keeps clear of the notch
-// and the home indicator itself. Its width is the reading measure
-// (bq-measure).
+// both answers at its end; the whole page scrolls. Its width is the reading
+// measure (bq-measure). The notch and the home indicator are kept clear by
+// the app and by .ion-page (app.scss), so they are not added here again.
 .column {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100%;
   margin-inline: auto;
-  padding: calc(var(--bq-space-2) + var(--ion-safe-area-top)) var(--bq-gutter)
-    calc(var(--bq-space-8) + var(--ion-safe-area-bottom));
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-8);
+}
+
+// On a tablet the column is narrower and in the middle of the screen, the
+// answers right below the text.
+:host-context(.bq-tablet) {
+  .column {
+    justify-content: center;
+    max-width: var(--bq-pane-max-width);
+  }
+
+  .answers {
+    margin-block-start: 0;
+    padding-block-start: var(--bq-space-8);
+  }
 }
 
 .title {

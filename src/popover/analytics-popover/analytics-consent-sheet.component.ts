@@ -46,6 +46,12 @@ const CONSENTED = 'consented';
       gap: var(--bq-space-3);
       padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
     }
+
+    /* Full width, also in the tablet dialog: a block button there keeps
+       a limited width in the middle (app.scss). */
+    .choices ion-button {
+      width: 100%;
+    }
   `,
   template: `
     <app-sheet-head
@@ -62,7 +68,6 @@ const CONSENTED = 'consented';
         <ion-button
           class="bq-primary"
           color="accent"
-          expand="block"
           (click)="close($event.target, true)"
         >
           {{ 'ACTIVATE' | translate }}
@@ -70,7 +75,6 @@ const CONSENTED = 'consented';
         <ion-button
           class="bq-secondary"
           fill="outline"
-          expand="block"
           (click)="close($event.target)"
         >
           {{ 'CANCEL' | translate }}

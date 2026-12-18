@@ -13,7 +13,7 @@
       }
     </ul>
     <p class="text">{{ 'ANALYTICS.REMINDER_SHARE' | translate }}</p>
-    <p class="text">{{ 'ANALYTICS.REMINDER_PRIVACY' | translate }}</p>
+    <p class="text">@for (part of privacy(); track $index) {@if (part.name) {<span class="name">{{ part.text }}</span>} @else {{{ part.text }}}}</p>
     <div class="answers">
       <ion-button class="bq-secondary" fill="outline" [disabled]="page.saving()" (click)="answer(false)">{{ 'DO_NOT_ACTIVE' | translate }}</ion-button>
       <ion-button class="bq-secondary" fill="outline" [disabled]="page.saving()" (click)="answer(true)">{{ 'ACTIVATE' | translate }}</ion-button>

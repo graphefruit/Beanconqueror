@@ -170,6 +170,54 @@ describe('AnalyticsPopoverComponent', () => {
     }
   });
 
+  describe('layout', () => {
+    /** The page on the screen with the tokens and safe areas of a phone. */
+    function shown(): { column: HTMLElement; answers: HTMLElement } {
+      const host = page();
+      host.style.cssText = [
+        '--bq-space-2: 8px',
+        '--bq-space-6: 24px',
+        '--bq-space-8: 32px',
+        '--bq-gutter: 16px',
+        '--bq-pane-max-width: 600px',
+        '--ion-safe-area-top: 47px',
+        '--ion-safe-area-bottom: 34px',
+      ].join(';');
+      document.body.appendChild(host);
+      return {
+        column: host.querySelector<HTMLElement>('.column'),
+        answers: host.querySelector<HTMLElement>('.answers'),
+      };
+    }
+
+    afterEach(() => {
+      page().remove();
+      document.documentElement.classList.remove('bq-tablet');
+    });
+
+    it('does not add the safe areas, which the app keeps clear already', () => {
+      const { column } = shown();
+      expect(getComputedStyle(column).paddingTop).toBe('8px');
+      expect(getComputedStyle(column).paddingBottom).toBe('32px');
+    });
+
+    it('puts the answers at the end on a phone', () => {
+      const { column, answers } = shown();
+      // Pushed down by an automatic margin, 24 below the text at least.
+      expect(getComputedStyle(column).justifyContent).toBe('normal');
+      expect(getComputedStyle(answers).paddingTop).toBe('24px');
+    });
+
+    it('centres a narrower column on a tablet, the answers below the text', () => {
+      document.documentElement.classList.add('bq-tablet');
+      const { column, answers } = shown();
+      expect(getComputedStyle(column).justifyContent).toBe('center');
+      expect(getComputedStyle(column).maxWidth).toBe('600px');
+      expect(getComputedStyle(answers).marginTop).toBe('0px');
+      expect(getComputedStyle(answers).paddingTop).toBe('32px');
+    });
+  });
+
   it('ends hardware back with the dialog', () => {
     fixture.destroy();
     expect(hardwareBack).toHaveBeenCalledTimes(1);

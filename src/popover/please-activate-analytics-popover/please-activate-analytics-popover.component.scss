@@ -32,3 +32,8 @@
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
+
+// The name of the app is not hyphenated.
+.name {
+  hyphens: manual;
+}

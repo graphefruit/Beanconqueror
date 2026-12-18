@@ -59,6 +59,14 @@ export class PleaseActivateAnalyticsPopoverComponent {
     ];
   });
 
+  /** The privacy text in parts; the name of the app is never hyphenated. */
+  protected readonly privacy = computed(() =>
+    this.text('ANALYTICS.REMINDER_PRIVACY')
+      .split(/(BeanConqueror)/)
+      .filter((part) => part !== '')
+      .map((part) => ({ text: part, name: part === 'BeanConqueror' })),
+  );
+
   public answer(consent: boolean): Promise<void> {
     return this.page.answer(consent);
   }

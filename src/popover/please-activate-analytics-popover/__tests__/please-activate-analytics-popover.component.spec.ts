@@ -106,6 +106,21 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
     ]);
   });
 
+  it('keeps the name of the app from being hyphenated', async () => {
+    for (const [language, text] of [
+      ['en', en.ANALYTICS.REMINDER_PRIVACY],
+      ['de', de.ANALYTICS.REMINDER_PRIVACY],
+    ] as const) {
+      translate.use(language);
+      await fixture.whenStable();
+      const privacy = [...page().querySelectorAll('p')][1];
+      expect(privacy.textContent).withContext(language).toBe(text);
+      const name = privacy.querySelector<HTMLElement>('.name');
+      expect(name?.textContent).toBe('BeanConqueror');
+      expect(getComputedStyle(name).hyphens).toBe('manual');
+    }
+  });
+
   it('writes the numbers with the grouping of the app language', async () => {
     translate.use('de');
     await fixture.whenStable();

@@ -35,6 +35,9 @@ describe('AnalyticsConsentSheetComponent', () => {
     expect(activate.textContent.trim()).toBe(en.ACTIVATE);
     expect(activate.className).toContain('bq-primary');
     expect(cancel.textContent.trim()).toBe(en.CANCEL);
+    // A block button keeps a limited width in the middle on a tablet.
+    expect(activate.hasAttribute('expand')).toBeFalse();
+    expect(cancel.hasAttribute('expand')).toBeFalse();
 
     cancel.click();
     expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
