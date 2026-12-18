@@ -21,7 +21,6 @@ import {
 } from '@ionic/angular';
 
 import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { Subscription } from 'rxjs';
@@ -384,6 +383,8 @@ export class BrewAddComponent implements OnDestroy {
       return;
     }
     try {
+      // Loaded only here: on import the plugin watches every change of the page.
+      const { Geolocation } = await import('@capacitor/geolocation');
       const resp = await Geolocation.getCurrentPosition({
         maximumAge: 3000,
         timeout: 5000,
