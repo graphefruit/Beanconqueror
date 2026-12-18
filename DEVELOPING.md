@@ -1091,6 +1091,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Say how many suggestions a field shows                                 | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
 | Count values across entries, without blanks                            | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 | Open a screen the start bundle leaves out, a message if it fails       | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
+| A task after the next frame (not before its paint), with `DestroyRef`  | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

@@ -24,6 +24,7 @@ import { Animation, StatusBar, Style } from '@capacitor/status-bar';
 import { Chart, registerables } from 'chart.js';
 import { filter } from 'rxjs/operators';
 
+import { afterFrame } from '../classes/angular/after-frame';
 import { Bean } from '../classes/bean/bean';
 import { BrewInstanceHelper } from '../classes/brew/brew';
 import {
@@ -425,7 +426,7 @@ export class AppComponent implements AfterViewInit {
     void this.__checkStartupView();
     // The frame of the start page comes first: nothing of this is shown.
     void this.startSplash.shown.then(() =>
-      requestAnimationFrame(() => setTimeout(() => this.__afterFirstFrame())),
+      afterFrame(() => this.__afterFirstFrame()),
     );
     if (failed) {
       await this.uiAlert.showAppShetItSelfMessage();
