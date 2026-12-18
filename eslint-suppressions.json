@@ -149,11 +149,6 @@
       "count": 1
     }
   },
-  "e2e/first-run-dialogs.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/fonts.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -307,7 +302,7 @@
   },
   "e2e/screens/info.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/screens/mill.screens.ts": {
@@ -2399,7 +2394,7 @@
   },
   "src/popover/welcome-popover/welcome-popover.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
       "count": 2

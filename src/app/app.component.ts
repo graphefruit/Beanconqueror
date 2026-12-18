@@ -23,7 +23,6 @@ import { Keyboard } from '@capacitor/keyboard';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
 import { Chart, registerables } from 'chart.js';
-import moment from 'moment';
 import { filter } from 'rxjs/operators';
 import { register } from 'swiper/element/bundle';
 
@@ -105,6 +104,7 @@ import {
 } from '../stores/baristamode/barista-rules';
 import { DeleteCommands } from '../stores/delete-commands';
 import { DeviceState } from '../stores/devices/device-state';
+import { remindsOfAnalytics } from '../stores/settings/analytics-rules';
 import {
   ConnectedDevice,
   recordConnected,
@@ -948,34 +948,25 @@ export class AppComponent implements AfterViewInit {
 
   private async __checkPleaseActivateAnalyticsPage() {
     const settings = this.uiSettingsStorage.getSettings();
-    if (settings.matomo_analytics === false) {
-      if (
-        this.uiBrewStorage.getRawEntries().length >= 100 ||
-        this.uiBeanStorage.getRawEntries().length >= 20
-      ) {
-        let pleaseAsk: boolean = false;
-        if (settings.matomo_analytics_last_question === 0) {
-          pleaseAsk = true;
-        } else {
-          if (
-            moment(new Date()).diff(
-              moment.unix(settings.matomo_analytics_last_question),
-              'days',
-            ) >= 30
-          ) {
-            pleaseAsk = true;
-          }
-        }
-
-        if (pleaseAsk) {
-          const modal = await this.modalCtrl.create({
-            component: PleaseActivateAnalyticsPopoverComponent,
-            id: PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
-          });
-          await modal.present();
-          await modal.onWillDismiss();
-        }
-      }
+    const beans = this.uiBeanStorage.getRawEntries().length;
+    const brews = this.uiBrewStorage.getRawEntries().length;
+    const remind = remindsOfAnalytics(
+      {
+        analytics: settings.matomo_analytics,
+        lastAskedAt: settings.matomo_analytics_last_question,
+        brews,
+        beans,
+      },
+      Date.now(),
+    );
+    if (remind) {
+      const modal = await this.modalCtrl.create({
+        component: PleaseActivateAnalyticsPopoverComponent,
+        id: PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
+        componentProps: { beans, brews },
+      });
+      await modal.present();
+      await modal.onWillDismiss();
     }
   }
 

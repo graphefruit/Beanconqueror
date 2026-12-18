@@ -336,7 +336,7 @@ for (const language of ['en', 'de'] as const) {
       await expect(openDialog(page)).toHaveCount(1);
     });
 
-    test('settings: only the choice in the analytics question is stored', async ({
+    test('settings: analytics is turned on only through the question, off at once', async ({
       page,
     }) => {
       await start(page, language);
@@ -393,20 +393,32 @@ for (const language of ['en', 'de'] as const) {
       }
 
       await control.click();
+      await expect(
+        question.getByRole('heading', {
+          level: 1,
+          name: t('ANALYTICS.TURN_ON_TITLE'),
+        }),
+      ).toBeVisible();
       await question
         .getByRole('button', { name: t('ACTIVATE'), exact: true })
         .click();
       await expect(dialog).toHaveCount(0);
       await expect(control).toBeChecked();
       await expect.poll(stored).toBe(true);
+      // The focus is back on the switch.
+      await expect(control).toBeFocused();
 
+      // Turning it off asks nothing and confirms it in a message.
       await control.click();
-      await question
-        .getByRole('button', { name: t('DO_NOT_ACTIVE'), exact: true })
-        .click();
-      await expect(dialog).toHaveCount(0);
       await expect(control).not.toBeChecked();
       await expect.poll(stored).toBe(false);
+      await expect(dialog).toHaveCount(0);
+      await expect(
+        page
+          .getByRole('status')
+          .filter({ hasText: t('ANALYTICS.OFF') })
+          .first(),
+      ).toBeVisible();
     });
   });
 }

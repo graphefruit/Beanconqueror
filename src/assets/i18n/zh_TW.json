@@ -1388,7 +1388,6 @@
     "NAV_BARISTAMODE_SECTION": "咖啡師模式",
     "PRESSURE_THRESHOLD_STOP_ACTIVE": "帶預設壓力的計時器停止功能",
     "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "此設置僅適用於“意式濃縮咖啡”類型的沖煮。沖煮過程僅在滿足以下條件後才會停止：至少經過10秒，且壓力至少達到1巴。當這些條件滿足後，將檢查在此處設置的最小壓力閾值，若達到該閾值，沖煮過程將停止。 注意：若連接了智能秤，此設置將不生效",
-    "ANALYTICS_INFORMATION": "<h1>與BeanConqueror共度的咖啡之旅<\/h1><p>哇！你已經發現了<b>{{BEANS_COUNT}}<\/b>咖啡豆和萃取的<b>{{BREWS_COUNT}}<\/b>從他們那裡品嘗到美味的咖啡。這讓你成為真正的咖啡探索者！<\/p><h2>攜手共創咖啡的未來<\/h2><p>想像一下：我們社區中只有4%的成員願意與我們分享他們的使用體驗。這就像試圖用一種原料來完善一道菜肴！你們的釀造資料就像是珍貴的寶藏，幫助我們把BeanConqueror打造成你們想要的工具。<\/p><h3>攜手，我們可以：<\/h3><ul><li>為每種咖啡豆品種確定理想的參數<\/li><li>制定基於科學研究的咖啡入門指南<\/li><li>繪製萃取變數與風味特徵之間的複雜關係圖<\/li><li>讓BeanConqueror成為您咖啡之旅中更加直觀的得力助手。<\/li><\/ul><h2>您的貢獻非常寶貴：<\/h2><p>現在或稍後在設置中啟用資料共用。每次共用的體驗都能豐富我們的咖啡知識庫，並為BeanConqueror的未來發展奠定基礎！<\/p><h2>您的隱私對我們至關重要<\/h2><p>作為歐洲心臟地帶的一支德國團隊，我們非常重視您的隱私。我們僅傳輸經過匿名處理的資料，這些資料無法用於推斷您的身份。您可以在BeanConqueror網站上找到所有詳細資訊。<\/p><h2>加入BeanConqueror的進化之旅！<\/h2>",
     "ANALYTICS_INFORMATION_ABOUT": "{{analyticsId}} - Analytics id 未與個人資料相關聯；無法進行個人身份識別。",
     "BEAN_DATA_AVERAGE_BREW_RATING": "平均萃取評分",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_PREPARATION": "準備",
