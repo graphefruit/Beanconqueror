@@ -56,7 +56,7 @@ function exportedRatio(brew: Brew): string {
 // Loaded on the first export or import: bundled at start it would push the
 // app past its start-up size budget for a feature few people open.
 let XLSX: typeof Xlsx;
-async function loadXlsx(): Promise<void> {
+export async function loadXlsx(): Promise<void> {
   XLSX ??= await import('xlsx');
 }
 
