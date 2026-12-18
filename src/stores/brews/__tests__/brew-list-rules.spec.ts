@@ -116,6 +116,25 @@ describe('toListRows', () => {
     expect(rows[0].hasFlow).toBeTrue();
   });
 
+  it('keeps a field the brew has, also as undefined or null, and gives a missing one its default', () => {
+    const [row] = toListRows([
+      {
+        config: { uuid: 'a', unix_timestamp: 5 },
+        bean: undefined,
+        mill: null,
+        rating: 0,
+        favourite: true,
+      },
+    ]);
+
+    expect(row.bean).toBeUndefined();
+    expect(row.mill).toBeNull();
+    expect(row.rating).toBe(0);
+    expect(row.favourite).toBeTrue();
+    expect(row.best_brew).toBe(BREW_FIELD_DEFAULTS.best_brew);
+    expect(row.water).toBe(BREW_FIELD_DEFAULTS.water);
+  });
+
   it('reads a graph stored as null as none', () => {
     const [row] = toListRows([stored('a', { flow_profile: null })]);
 

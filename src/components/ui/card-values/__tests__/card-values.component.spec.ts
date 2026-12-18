@@ -43,6 +43,19 @@ class HostComponent {
   ]);
 }
 
+/** Two cards, as in a list. */
+@Component({
+  imports: [CardValuesComponent],
+  template: `<div style="width: 326px">
+    <app-card-values [values]="first()" />
+    <app-card-values [values]="second()" />
+  </div>`,
+})
+class ListHostComponent {
+  public readonly first = signal<readonly CardValue[]>([]);
+  public readonly second = signal<readonly CardValue[]>([]);
+}
+
 describe('CardValuesComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
 
@@ -460,5 +473,86 @@ describe('CardValuesComponent', () => {
     window.dispatchEvent(new Event('resize'));
     await settle();
     expect(full('origin')).toBeFalse();
+  });
+
+  describe('in a list', () => {
+    const LONG = (key: string, label: string): CardValue => ({
+      key,
+      label,
+      shown: 'Ein sehr langer Name eines Gefäßes aus Glas',
+    });
+
+    /** Each `measuring` added to or taken from a grid, in their order. */
+    function measurings(): () => string[] {
+      const records: MutationRecord[] = [];
+      const observer = new MutationObserver((found) => records.push(...found));
+      observer.observe(document, {
+        subtree: true,
+        attributeFilter: ['class'],
+        attributeOldValue: true,
+      });
+      const measuring = (classes: string | null) =>
+        (classes ?? '').split(' ').includes('measuring');
+      return () => {
+        records.push(...observer.takeRecords());
+        observer.disconnect();
+        return records.flatMap((record, at) => {
+          const target = record.target as Element;
+          const next = records
+            .slice(at + 1)
+            .find((later) => later.target === target);
+          const before = measuring(record.oldValue);
+          const after = measuring(
+            next ? next.oldValue : target.getAttribute('class'),
+          );
+          return before === after ? [] : [after ? 'add' : 'remove'];
+        });
+      };
+    }
+
+    it('does not measure a card again whose values were measured before, and cuts the same cells', async () => {
+      const values = [DOSE, LONG('vessel', 'Gefäß beim Wiedersehen')];
+      fixture.componentInstance.values.set(values);
+      await settle();
+      expect(full('vessel')).toBeTrue();
+      expect(full('dose')).toBeTrue();
+      fixture.destroy();
+
+      // The same row scrolled into view again.
+      const steps = measurings();
+      fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.values.set(values);
+      await settle();
+      expect(steps()).toEqual([]);
+      expect(full('vessel')).toBeTrue();
+      expect(full('dose')).toBeTrue();
+      // Two short cells of another card share a row as before.
+      fixture.componentInstance.values.set([
+        DOSE,
+        { key: 'ratio', label: 'Verhältnis', shown: '1:16' },
+        LONG('vessel', 'Gefäß beim Wiedersehen'),
+      ]);
+      await settle();
+      expect(full('dose')).toBeFalse();
+      expect(full('vessel')).toBeTrue();
+    });
+
+    it('measures the cards of a list together, in one layout', async () => {
+      const steps = measurings();
+      const list = TestBed.createComponent(ListHostComponent);
+      list.componentInstance.first.set([LONG('vessel', 'Gefäß der ersten')]);
+      list.componentInstance.second.set([LONG('vessel', 'Gefäß der zweiten')]);
+      list.detectChanges();
+      await list.whenStable();
+      // Both grids measure at once, instead of one after the other.
+      expect(steps()).toEqual(['add', 'add', 'remove', 'remove']);
+      const cells = [
+        ...(list.nativeElement as HTMLElement).querySelectorAll('dl'),
+      ];
+      expect(
+        cells.every((grid) => !grid.classList.contains('measuring')),
+      ).toBeTrue();
+      list.destroy();
+    });
   });
 });
