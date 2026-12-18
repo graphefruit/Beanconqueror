@@ -399,6 +399,8 @@ $bq-font-stack-base:
 
 :root {
   --bq-font-family-brand: #{$bq-font-stack-base};
+  // Model names, keys and other text that is typed exactly as shown.
+  --bq-font-family-code: ui-monospace, Menlo, Consolas, monospace;
   // Disambiguation set: I with serifs, l with a tail, so I/l/1 never look
   // alike in codes, grind settings and bean names.
   font-feature-settings: 'ss04';

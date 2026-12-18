@@ -1,0 +1,40 @@
+// The provider below the title, quiet as the line of a row.
+.provider {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-content {
+  --padding-bottom: calc(var(--bq-space-4) + env(safe-area-inset-bottom, 0px));
+}
+
+.search + ion-list.bq-rows {
+  margin-top: var(--bq-space-3);
+}
+
+.state {
+  margin: var(--bq-space-3) var(--bq-gutter);
+  color: var(--bq-text-primary);
+}
+
+// Loading: the spinner of 40 in the accent, centred above its sentence.
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-3);
+  margin-block: var(--bq-space-6);
+  text-align: center;
+
+  ion-spinner {
+    width: calc(var(--bq-space-8) + var(--bq-space-2));
+    height: calc(var(--bq-space-8) + var(--bq-space-2));
+    color: var(--bq-text-accent);
+  }
+}
+
+.code {
+  font-family: var(--bq-font-family-code);
+}

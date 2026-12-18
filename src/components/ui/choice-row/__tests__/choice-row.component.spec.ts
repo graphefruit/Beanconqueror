@@ -12,6 +12,7 @@ import { ChoiceRowComponent } from '../choice-row.component';
       [description]="description()"
       [describedFrom]="warning()"
       [said]="said()"
+      [code]="code()"
       [action]="action()"
       actionName="Brew, Portion 2, K1-2"
       (opened)="opened = opened + 1"
@@ -24,6 +25,7 @@ class HostComponent {
   public readonly description = signal('');
   public readonly warning = signal<string | null>(null);
   public readonly said = signal('');
+  public readonly code = signal(false);
   public readonly action = signal('');
   public opened = 0;
   public acted = 0;
@@ -71,6 +73,17 @@ describe('ChoiceRowComponent', () => {
 
     expect(button().getAttribute('aria-label')).toBe('Date format, DD.MM.YYYY');
     expect(button().querySelector('.value')?.textContent).toBe('DD.MM.YYYY');
+  });
+
+  it('shows a value typed exactly as shown, such as a model name, in a monospace font', async () => {
+    const value = () => button().querySelector('.value');
+    expect(getComputedStyle(value()).fontFamily).not.toContain('monospace');
+
+    fixture.componentInstance.code.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(value().classList).toContain('code');
   });
 
   it('is named as said when the shown words read badly aloud', async () => {

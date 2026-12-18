@@ -86,25 +86,35 @@ export async function openTimeDialog(page: Page): Promise<void> {
 
 export const MODELS_URL = 'https://api.openai.com/v1/models';
 
-/** Starts with OpenAI as the provider of the bean import and opens the settings. */
+/**
+ * Starts with OpenAI as the provider of the bean import, with `model` stored,
+ * and opens the settings.
+ */
 export async function openSettingsWithOpenAi(
   page: Page,
   now: Date = new Date(),
+  model = '',
 ): Promise<void> {
   await startWithFirstBrew(page, now, (data: FirstBrewData) => {
     Object.assign(data.SETTINGS[0], {
       ai_provider: 'OPENAI',
       cloud_ai_api_key: 'sk-test',
+      cloud_ai_model: model,
     });
   });
   await openSettings(page, 'Privacy & connections');
 }
 
+/** The row of the settings that shows the model and opens its chooser. */
+export function modelRow(page: Page): Locator {
+  return page.getByRole('button', { name: /^Model, / });
+}
+
 /** Opens the cloud model chooser of the settings. */
 export async function openModelChooser(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Select Model' }).click();
+  await modelRow(page).click();
   await expect(
-    page.getByRole('dialog', { name: 'Select Model' }),
+    page.getByRole('dialog', { name: 'Select model' }),
   ).toBeVisible();
 }
 

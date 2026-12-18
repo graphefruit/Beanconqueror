@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, Type } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  Type,
+} from '@angular/core';
 
 import {
   IonContent,
@@ -15,12 +21,37 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../sheet/open-sheet';
 
-/** One value of a choice; `label` and `hint` are translated text keys or text. */
+/**
+ * One value of a choice; `label` and `hint` are translated text keys or text.
+ * `head` starts a group of values in a card of its own below that heading.
+ */
 export interface ChoiceOption<T> {
   readonly value: T;
   readonly label: string;
   readonly hint?: string;
+  readonly head?: string;
 }
+
+/** Values of a choice in one card, below a heading or not. */
+interface ChoiceSection<T> {
+  readonly head?: string;
+  readonly options: readonly ChoiceOption<T>[];
+}
+
+function sectioned<T>(
+  options: readonly ChoiceOption<T>[],
+): readonly ChoiceSection<T>[] {
+  const sections: { head?: string; options: ChoiceOption<T>[] }[] = [];
+  for (const option of options) {
+    if (option.head || sections.length === 0) {
+      sections.push({ head: option.head, options: [] });
+    }
+    sections[sections.length - 1].options.push(option);
+  }
+  return sections;
+}
+
+let sheets = 0;
 
 /**
  * Whether a change of a radio group chooses: Ionic checks the next radio on
@@ -103,33 +134,46 @@ export async function openChosen<T>(
       (closed)="close($event, undefined, 'cancel')"
     />
     <ion-content>
-      <ion-list class="bq-rows" inset>
-        <ion-radio-group
-          [value]="value()"
-          [attr.aria-label]="title()"
-          (ionChange)="choose($event)"
-          (keydown)="chooseByKey($event)"
-        >
-          @for (option of options(); track $index) {
-            <ion-item lines="none">
-              <ion-radio
-                [value]="option.value"
-                justify="start"
-                labelPlacement="end"
-              >
-                <span class="label">{{ option.label | translate }}</span>
-                @if (option.hint) {
-                  <span class="hint">{{ option.hint | translate }}</span>
-                }
-              </ion-radio>
-            </ion-item>
+      <ion-radio-group
+        [value]="value()"
+        [attr.aria-label]="title()"
+        (ionChange)="choose($event)"
+        (keydown)="chooseByKey($event)"
+      >
+        @for (section of sections(); track $index) {
+          @let headId = section.head ? headIds + $index : null;
+          @if (section.head) {
+            <h2 class="bq-section-title" [id]="headId">
+              {{ section.head | translate }}
+            </h2>
           }
-        </ion-radio-group>
-      </ion-list>
+          <div
+            [attr.role]="headId ? 'group' : null"
+            [attr.aria-labelledby]="headId"
+          >
+            <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+              @for (option of section.options; track $index) {
+                <ion-item lines="none">
+                  <ion-radio
+                    [value]="option.value"
+                    justify="start"
+                    labelPlacement="end"
+                  >
+                    <span class="label">{{ option.label | translate }}</span>
+                    @if (option.hint) {
+                      <span class="hint">{{ option.hint | translate }}</span>
+                    }
+                  </ion-radio>
+                </ion-item>
+              }
+            </ion-list>
+          </div>
+        }
+      </ion-radio-group>
       @if (link(); as link) {
         @let label = link.label | translate;
         @let hint = link.hint ? (link.hint | translate) : '';
-        <ion-list class="bq-rows link" inset>
+        <ion-list class="bq-rows bq-choice bq-choice-rows link" inset>
           <ion-item
             button
             detail
@@ -156,49 +200,18 @@ export async function openChosen<T>(
       );
     }
 
-    /* A sheet keeps its rows 12 below its head, a page 16. */
-    ion-content > ion-list.bq-rows:first-child {
-      margin-top: var(--bq-space-3);
-    }
-
-    /*
-     * A row of a choice: the circle first, 12 before the name, the name 17,
-     * a line across the card between rows, 4 above and below the text. Ionic
-     * adds the padding to the least height: 40 and 8 make the 48 of a row
-     * of one line.
-     */
-    ion-list.bq-rows ion-item {
-      --min-height: calc(48px - 2 * var(--bq-space-1));
-      --padding-top: var(--bq-space-1);
-      --padding-bottom: var(--bq-space-1);
-    }
-
-    ion-item + ion-item {
-      border-top: 1px solid var(--bq-border-subtle);
-    }
-
-    /* Ionic's label keeps 10 above and below and 16 off the circle. */
-    ion-radio::part(label) {
-      margin-block: 0;
-      margin-inline-start: var(--bq-space-3);
-      white-space: normal;
-    }
-
-    .label,
-    .hint {
+    ion-radio-group {
       display: block;
     }
 
-    /* 17 as the names of the sheet rows of the concept; the scale has no step for it. */
-    .label {
-      font-size: 1.0625rem;
-      line-height: var(--bq-leading-caption);
+    /* A sheet keeps its rows 12 below its head, a page 16. */
+    ion-radio-group > div:first-child > ion-list.bq-rows {
+      margin-top: var(--bq-space-3);
     }
 
-    .hint {
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
+    /* The values in a card of their own after a head, the link card after them. */
+    ion-radio-group + ion-list.bq-rows {
+      margin-top: var(--bq-space-3);
     }
 
     /*
@@ -224,6 +237,8 @@ export class ChoiceSheetComponent<T> {
   public readonly link = input<ChoiceLink>();
 
   protected readonly linkRole = LINK_ROLE;
+  protected readonly sections = computed(() => sectioned(this.options()));
+  protected readonly headIds = `choice-sheet-${++sheets}-head-`;
 
   protected choose(event: RadioGroupCustomEvent<T>): void {
     if (chosenByPointer(event)) {

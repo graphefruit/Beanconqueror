@@ -140,15 +140,44 @@ describe('cloud-model-list.service', () => {
     ];
 
     describe('error handling', () => {
-      it('should return empty array on network error', async () => {
+      it('rejects on a network error, so the model can be typed', async () => {
         fetchSpy.and.returnValue(
           Promise.reject(new TypeError('Failed to fetch')),
         );
-        const models = await fetchAvailableModels(
-          AI_PROVIDER_ENUM.OPENAI,
-          'test-key',
+        await expectAsync(
+          fetchAvailableModels(AI_PROVIDER_ENUM.OPENAI, 'test-key'),
+        ).toBeRejected();
+      });
+
+      it('stops the request when the caller no longer needs it', async () => {
+        fetchSpy.and.callFake(
+          (_url: string, options: RequestInit) =>
+            new Promise((_resolve, reject) =>
+              options.signal.addEventListener('abort', () =>
+                reject(new DOMException('Aborted', 'AbortError')),
+              ),
+            ),
         );
-        expect(models).toEqual([]);
+        const caller = new AbortController();
+        const listing = fetchAvailableModels(
+          AI_PROVIDER_ENUM.OPENAI,
+          'key',
+          undefined,
+          caller.signal,
+        );
+
+        caller.abort();
+
+        await expectAsync(listing).toBeRejected();
+      });
+
+      it('rejects when the provider refuses the key', async () => {
+        fetchSpy.and.resolveTo(
+          mockFetchResponse({ error: { code: 'invalid_api_key' } }, 401),
+        );
+        await expectAsync(
+          fetchAvailableModels(AI_PROVIDER_ENUM.OPENAI, 'wrong-key'),
+        ).toBeRejectedWithError(/401/);
       });
 
       it('should return empty array for unknown provider', async () => {

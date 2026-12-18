@@ -125,7 +125,7 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
     </ion-header>
     <ion-content class="bq-page">
       <ion-radio-group [value]="value()" (keydown)="chooseByKey($event)">
-        <ion-list class="bq-rows" inset>
+        <ion-list class="bq-rows bq-choice" inset>
           <ion-item>
             <ion-radio
               [value]="other"
@@ -142,7 +142,7 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
           </ion-item>
         </ion-list>
         @for (group of groups(); track group.maker) {
-          <ion-list class="bq-rows" inset>
+          <ion-list class="bq-rows bq-choice" inset>
             <ion-list-header>
               <h2>{{ group.maker }}</h2>
             </ion-list-header>
@@ -170,24 +170,11 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
     </ion-content>
   `,
   styles: `
-    ion-radio::part(label) {
-      white-space: normal;
-    }
-
-    .label,
-    .hint {
-      display: block;
-    }
-
-    .hint,
     .empty {
+      margin: var(--bq-space-4) var(--bq-content-gutter);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
-    }
-
-    .empty {
-      margin: var(--bq-space-4) var(--bq-content-gutter);
     }
 
     h2 {

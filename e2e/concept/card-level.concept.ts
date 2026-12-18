@@ -23,12 +23,12 @@ import { settledSheet } from './sheet';
 const APP: Targets = {
   button: 'ion-button.card-level',
   title: 'app-choice-sheet app-sheet-head h1',
-  radios: 'app-choice-sheet ion-list:first-of-type',
-  radioRow: 'app-choice-sheet ion-list:first-of-type ion-item',
+  radios: 'app-choice-sheet ion-radio-group ion-list',
+  radioRow: 'app-choice-sheet ion-radio-group ion-list ion-item',
   radioLabel: 'app-choice-sheet ion-radio .label',
   radioHint: 'app-choice-sheet ion-radio .hint',
-  editRows: 'app-choice-sheet ion-list:nth-of-type(2)',
-  editRow: 'app-choice-sheet ion-list:nth-of-type(2) ion-item',
+  editRows: 'app-choice-sheet ion-list.link',
+  editRow: 'app-choice-sheet ion-list.link ion-item',
 };
 const IN_FRAME: Targets = {
   button: '[data-bqlh="view"]',

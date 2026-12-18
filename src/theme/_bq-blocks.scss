@@ -800,6 +800,54 @@ $bq-page: ':where(.bq-page):is(html *)';
       --color-checked: var(--bq-text-primary);
     }
 
+    // A choice in a sheet: name and hint of each value wrap, the hint quiet
+    // below the name (choice, view, model, grinder and place sheets).
+    &.bq-choice {
+      ion-radio::part(label) {
+        white-space: normal;
+      }
+
+      .label,
+      .hint {
+        display: block;
+      }
+
+      .hint {
+        font-size: var(--bq-type-caption);
+        line-height: var(--bq-leading-caption);
+        color: var(--bq-text-secondary);
+      }
+    }
+
+    // The rows of a choice sheet: the circle first, 12 before the name, the
+    // name 17, a line across the card between rows, 4 above and below the
+    // text. Ionic adds the padding to the least height: 40 and 8 make the 48
+    // of a row of one line.
+    &.bq-choice-rows {
+      ion-item {
+        --min-height: calc(48px - 2 * var(--bq-space-1));
+        --padding-top: var(--bq-space-1);
+        --padding-bottom: var(--bq-space-1);
+      }
+
+      ion-item + ion-item {
+        border-top: 1px solid var(--bq-border-subtle);
+      }
+
+      // Ionic's label keeps 10 above and below and 16 off the circle.
+      ion-radio::part(label) {
+        margin-block: 0;
+        margin-inline-start: var(--bq-space-3);
+      }
+
+      // 17 as the names of the sheet rows of the concept; the scale has no
+      // step for it.
+      .label {
+        font-size: 1.0625rem;
+        line-height: var(--bq-leading-caption);
+      }
+    }
+
     // A slider on its own row under its label, in the accent of every
     // slider of the app (app.scss).
     ion-range {
@@ -1256,6 +1304,17 @@ $bq-page: ':where(.bq-page):is(html *)';
     --padding-top: var(--bq-space-2);
     --padding-bottom: var(--bq-space-2);
     margin: 0;
+  }
+
+  // A field whose hint is shown above it: Ionic's helper text below it only
+  // describes the field to screen readers (aria-describedby).
+  ion-textarea.bq-hint-said .textarea-bottom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   // The focused field: its frame turns into a 2px coral one.

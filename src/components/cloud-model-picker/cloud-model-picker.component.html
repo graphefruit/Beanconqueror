@@ -1,44 +1,82 @@
-<ion-header>
-  <ion-toolbar>
-    <ion-buttons slot="start">
-      <ion-button (click)="dismiss()"
-                  (keydown.enter)="dismiss()"
-                  [attr.aria-label]="'CLOSE' | translate">
-        <ion-icon aria-hidden="true" name="close" slot="icon-only" />
-      </ion-button>
-    </ion-buttons>
-    <ion-title role="heading" aria-level="1">{{ 'CLOUD_AI_SELECT_MODEL' | translate }}</ion-title>
-  </ion-toolbar>
-  <ion-toolbar>
-    <ion-searchbar [searchName]="'CLOUD_AI_SEARCH_MODELS' | translate" [(ngModel)]="searchTerm"
-      [placeholder]="'CLOUD_AI_SEARCH_MODELS' | translate" />
-  </ion-toolbar>
-</ion-header>
-
+<app-sheet-head
+  [title]="'CLOUD_AI_SELECT_MODEL' | translate"
+  (closed)="close()"
+>
+  <p class="provider">{{ providerName() }}</p>
+</app-sheet-head>
 <ion-content>
   @if (models.isLoading()) {
-    <div class="ion-text-center ion-padding">
-      <ion-spinner />
-      <p>{{ 'CLOUD_AI_MODELS_LOADING' | translate }}</p>
-    </div>
-  } @else if (models.error()) {
-    <div class="ion-text-center ion-padding">
-      <p>{{ 'CLOUD_AI_MODELS_LOAD_FAILED' | translate }}</p>
-    </div>
-  } @else if (filteredModels().length === 0) {
-    <div class="ion-text-center ion-padding">
-      <p>{{ 'CLOUD_AI_MODELS_NONE' | translate }}</p>
-    </div>
+    <p class="state loading" role="status">
+      <ion-spinner aria-hidden="true" />
+      {{ 'CLOUD_AI_MODELS_LOADING' | translate }}
+    </p>
+  } @else if (byHand()) {
+    @if (failed()) {
+      <p class="state" role="status">
+        {{ 'CLOUD_AI_MODELS_LOAD_FAILED' | translate }}
+      </p>
+    }
+    <ion-list class="bq-rows" inset>
+      <ion-item>
+        <ion-input
+          labelPlacement="stacked"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          [label]="'CLOUD_AI_MODEL_NAME' | translate"
+          [placeholder]="example()"
+          [value]="typed()"
+          (ionInput)="typed.set($event.detail.value ?? '')"
+          (keydown.enter)="apply()"
+        />
+      </ion-item>
+    </ion-list>
   } @else {
-    <ion-list>
-      @for (model of filteredModels(); track model.id) {
-        <ion-item button (click)="selectModel(model)" style="--padding-start: 16px; --inner-padding-top: 2px; --inner-padding-bottom: 2px">
-          <ion-label>
-            <div class="field-label">{{ model.name }}</div>
-            <p>{{ model.id }}</p>
-          </ion-label>
-        </ion-item>
-      }
+    <ion-searchbar
+      class="bq-field search"
+      [placeholder]="'CLOUD_AI_SEARCH_MODELS' | translate"
+      [searchName]="'CLOUD_AI_SEARCH_MODELS' | translate"
+      [value]="searchTerm()"
+      (ionInput)="searchTerm.set($event.detail.value ?? '')"
+    />
+    @if (filteredModels().length === 0) {
+      <p class="state" role="status">
+        {{ 'CLOUD_AI_MODELS_NONE' | translate }}
+      </p>
+    } @else {
+      <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+        <ion-radio-group
+          [value]="value()"
+          [attr.aria-label]="'CLOUD_AI_MODEL' | translate"
+          (ionChange)="choose($event)"
+          (keydown)="chooseByKey($event)"
+        >
+          @for (model of filteredModels(); track model.id) {
+            <ion-item lines="none">
+              <ion-radio
+                [value]="model.id"
+                justify="start"
+                labelPlacement="end"
+              >
+                <span class="label">{{ model.name }}</span>
+                @if (model.idLine) {
+                  <span class="hint code">{{ model.idLine }}</span>
+                }
+              </ion-radio>
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    }
+    <ion-list class="bq-rows" inset>
+      <ion-item button detail lines="none" (click)="typeByHand()">
+        {{ 'CLOUD_AI_MODEL_TYPE' | translate }}
+      </ion-item>
     </ion-list>
   }
 </ion-content>
+@if (byHand()) {
+  <ion-footer>
+    <app-save-line detail label="CLOUD_AI_MODEL_APPLY" (save)="apply()" />
+  </ion-footer>
+}
