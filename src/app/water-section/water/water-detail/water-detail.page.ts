@@ -1,19 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import {
-  IonBackButton,
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  ModalController,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
+import { IonContent, IonHeader, ModalController } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { HeaderComponent } from '../../../../components/header/header.component';
+import { DetailBarComponent } from '../../../../components/ui/detail/detail-bar.component';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
 import { IWater } from '../../../../interfaces/water/iWater';
 import { DeepReadonly } from '../../../../stores/core/read-only';
@@ -24,9 +15,9 @@ import { WaterMenu } from '../water-menu';
 import { WaterDetailComponent } from './water-detail.component';
 
 /**
- * The water detail as a page in the stack of the profile tab. The head has
- * Back, Edit and "…"; the name is the title below. Once the water is gone,
- * it closes.
+ * The water detail as a page in the stack of the profile tab, with the bar
+ * of the details: Back, the kind, Edit and "…"; the name below. Once the
+ * water is gone, it closes.
  */
 @Component({
   selector: 'app-water-detail-page',
@@ -34,53 +25,24 @@ import { WaterDetailComponent } from './water-detail.component';
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    HeaderComponent,
+    DetailBarComponent,
     WaterDetailComponent,
-    IonBackButton,
-    IonButton,
     IonContent,
     IonHeader,
-    IonIcon,
   ],
   template: `
     <ion-header>
-      <app-header class="bq-head-symbols" singleLine title="">
-        <ion-back-button
-          header-slot="start"
-          icon="beanconqueror-chevron-back"
-          [attr.aria-label]="'BACK' | translate"
-          defaultHref="/home/profile/water"
+      @if (water(); as shown) {
+        <app-detail-bar
+          [title]="'BREW_DATA_WATER' | translate"
+          [name]="shown.name"
+          [menuOpen]="menuOpen()"
+          editLabel="WATER_FORM_EDIT"
+          (back)="leave()"
+          (edit)="edit()"
+          (more)="more()"
         />
-        @if (water(); as shown) {
-          <ng-container ngProjectAs="[header-slot=end]">
-            <ion-button
-              class="edit"
-              [attr.aria-label]="'EDIT' | translate"
-              (click)="edit()"
-            >
-              <ion-icon
-                slot="icon-only"
-                name="pencil-outline"
-                aria-hidden="true"
-              />
-            </ion-button>
-            <ion-button
-              aria-haspopup="dialog"
-              [attr.aria-expanded]="menuOpen()"
-              [attr.aria-label]="
-                'A11Y.OPTIONS_FOR' | translate: { name: shown.name }
-              "
-              (click)="more()"
-            >
-              <ion-icon
-                slot="icon-only"
-                name="ellipsis-horizontal"
-                aria-hidden="true"
-              />
-            </ion-button>
-          </ng-container>
-        }
-      </app-header>
+      }
     </ion-header>
     <ion-content>
       @if (water(); as shown) {
@@ -97,11 +59,6 @@ export class WaterDetailPage extends EquipmentDetailPage<DeepReadonly<IWater>> {
   protected readonly listRoute = '/home/profile/water';
   protected override readonly tracking = WATER_TRACKING;
   protected readonly water = this.entry;
-
-  public constructor() {
-    super();
-    addIcons({ ellipsisHorizontal, pencilOutline });
-  }
 
   protected async edit(): Promise<void> {
     const water = this.water();

@@ -8,6 +8,7 @@ import {
   createBurrMillDataSet,
   millBarAction,
   millCardButton,
+  millDetailPage,
   MILLS,
   openMillMenu,
   startWithMills,
@@ -30,7 +31,7 @@ const HAND_CARD = /^Hand grinder ?, installed:\sSSP, 5\sbrews$/;
 async function showDetail(page: Page): Promise<void> {
   await millBarAction(page, MILLS.hand, 'Details');
   await expect(
-    page.getByRole('heading', { level: 1, name: MILLS.hand }),
+    millDetailPage(page).getByRole('heading', { level: 2, name: MILLS.hand }),
   ).toBeVisible();
 }
 

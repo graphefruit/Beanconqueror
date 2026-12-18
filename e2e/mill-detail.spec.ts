@@ -1,10 +1,22 @@
 import { expect, test } from './fixtures';
 import { expectNoAxeViolations } from './support/axe';
 import { BEANS } from './support/bean-data';
-import { associatedBrewCards } from './support/brew-list';
+import {
+  associatedBrewCards,
+  BREW_MILLS,
+  brewCardAction,
+  startWithBrews,
+} from './support/brew-list';
+import {
+  detailBarButton,
+  detailBarEditWord,
+  detailDefinition,
+  detailTitle,
+} from './support/details';
 import {
   createMillDataSet,
   millBarAction,
+  millDetailPage,
   MILLS,
   startWithMills,
 } from './support/mills';
@@ -48,7 +60,7 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
 
   await millBarAction(page, MILLS.hand, 'Details');
   await expect(
-    page.getByRole('heading', { level: 1, name: MILLS.hand }),
+    millDetailPage(page).getByRole('heading', { level: 2, name: MILLS.hand }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 2, name: 'Grind size per bean' }),
@@ -159,78 +171,82 @@ test('the rows of scale, speed and timer open the form at their field', async ({
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
 });
 
-test('the head shows Back and Edit as outlines at 24 with a stroke of 1.75 and "…" as filled dots (V5 T10)', async ({
+test('the bar is the one of every detail: Back, the kind, Edit as a word and "…"', async ({
   page,
 }) => {
   await startWithMills(page);
   await millBarAction(page, MILLS.hand, 'Details');
-  const [back, edit, more] = [
-    'Back',
-    'Edit',
-    `More actions for ${MILLS.hand}`,
-  ].map((name) =>
-    page
-      .getByRole('button', { name, exact: true })
-      .filter({ visible: true })
-      .last(),
-  );
-  await expect(edit).toBeVisible();
+  const detail = millDetailPage(page);
 
-  // The icons are drawn in shadow roots, once loaded. The button found by
-  // role can be the native one in the shadow root of its host, which gets
-  // the icon through a slot.
-  const drawn = (symbol: typeof edit) =>
-    symbol.evaluate((button) => {
-      const icon =
-        button.shadowRoot?.querySelector('ion-icon') ??
-        button.querySelector('ion-icon') ??
-        (button.getRootNode() as ShadowRoot).host?.querySelector('ion-icon');
-      const shape = icon?.shadowRoot?.querySelector('path, circle');
-      return shape
-        ? {
-            size: Math.round(icon!.getBoundingClientRect().width),
-            // 37 on the grid of 512 is 1.75 at 24.
-            stroke: getComputedStyle(shape).strokeWidth,
-            filled: getComputedStyle(shape).fill !== 'none',
-            shape: shape.localName,
-          }
-        : undefined;
-    });
-  for (const symbol of [back, edit]) {
-    await expect
-      .poll(() => drawn(symbol))
-      .toMatchObject({ size: 24, stroke: '37px', filled: false });
-  }
-  // The dots are filled as in the frame (V5 shared PATH.dots).
-  await expect
-    .poll(() => drawn(more))
-    .toMatchObject({ size: 24, filled: true, shape: 'circle' });
+  await expect(detailTitle(page, detail)).toHaveText('Grinder');
+  await expect(
+    detail.getByRole('heading', { level: 2, name: MILLS.hand }),
+  ).toBeVisible();
+  const edit = detailBarButton(page, 'Edit', detail);
+  await expect(edit).toHaveAccessibleName('Edit grinder');
+  // Where the bar has room, the word stands in place of the pencil.
+  await expect(detailBarEditWord(detail)).toBeVisible();
+  await expect(detailBarButton(page, 'More', detail)).toHaveAccessibleName(
+    `More actions for ${MILLS.hand}`,
+  );
+
+  await edit.click();
+  await expect(
+    page.getByRole('dialog', { name: 'Edit grinder' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await detailBarButton(page, 'Back', detail).click();
+  await expect(page).toHaveURL(/\/home\/profile\/mills$/);
+});
+
+test('opened from the details of a brew, the grinder is a dialog that Back closes', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await brewCardAction(page, 'favourite', 'Details');
+  await detailDefinition(page, 'Grinder').getByRole('button').click();
+
+  const detail = millDetailPage(page);
+  await expect(
+    detail.getByRole('heading', { level: 2, name: BREW_MILLS.hand }),
+  ).toBeVisible();
+  await expect(detailTitle(page, detail)).toHaveText('Grinder');
+  await expect(detailBarButton(page, 'Edit', detail)).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await detailBarButton(page, 'Back', detail).click();
+  await expect(detail).toHaveCount(0);
+  await expect(detailTitle(page)).toHaveText('Brew');
 });
 
 test.describe('with the largest text on the smallest phone', () => {
   test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
 
-  test('keeps Edit and "…" in targets of 44 side by side (V5 T10)', async ({
+  test('keeps Edit as the pencil and "…" in targets of 44 side by side', async ({
     page,
   }) => {
     await startWithMills(page);
     await millBarAction(page, MILLS.hand, 'Details');
-    const boxes = await Promise.all(
-      ['Edit', `More actions for ${MILLS.hand}`].map(async (name) => {
-        const button = page
-          .getByRole('button', { name, exact: true })
-          .filter({ visible: true })
-          .last();
-        await expect(button).toBeVisible();
-        return (await button.boundingBox())!;
-      }),
-    );
+    // The card behind the sliding page has an "Edit" and "…" of its own.
+    const detail = millDetailPage(page);
+    const edit = detailBarButton(page, 'Edit', detail);
+    const more = detailBarButton(page, 'More', detail);
+    await expect(more).toBeVisible();
+    await expect(detailBarEditWord(detail)).toBeAttached();
+    await expect(detailBarEditWord(detail)).toBeHidden();
+    await expect(edit).toHaveAccessibleName('Edit grinder');
 
-    for (const box of boxes) {
-      expect(Math.round(box.width)).toBe(44);
-      expect(Math.round(box.height)).toBe(44);
+    const [editBox, moreBox] = [
+      (await edit.boundingBox())!,
+      (await more.boundingBox())!,
+    ];
+    for (const box of [editBox, moreBox]) {
+      expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     }
-    // Ionic's 3rem doubled the targets at 200 %, the symbols stood 96 apart.
-    expect(Math.round(boxes[1].x - boxes[0].x)).toBe(44);
+    expect(Math.round(moreBox.x)).toBeGreaterThanOrEqual(
+      Math.round(editBox.x + editBox.width),
+    );
+    expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(320);
   });
 });

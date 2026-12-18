@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { detailBarButton, detailTitle } from './support/details';
 import { sheetEntryNames } from './support/list-cards';
 import {
   createWaterDataSet,
@@ -22,7 +23,7 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
   await waterBarAction(page, WATERS.tap, 'Details');
 
   await expect(
-    page.getByRole('heading', { level: 1, name: WATERS.tap }),
+    waterDetailPage(page).getByRole('heading', { level: 2, name: WATERS.tap }),
   ).toBeVisible();
   // "150 ppm" is in the opened card of the list in the stack, too.
   for (const value of ['8.5 °dH', '5 °dH']) {
@@ -43,10 +44,9 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
     page.getByText('Calcium, 40 milligrams per litre', { exact: true }),
   ).toBeAttached();
 
-  // The opened card of the list in the stack has an Edit, too.
-  await waterDetailPage(page)
-    .getByRole('button', { name: 'Edit', exact: true })
-    .click();
+  // The bar of all details: the kind as its title, Edit named with it.
+  await expect(detailTitle(page, waterDetailPage(page))).toHaveText('Water');
+  await detailBarButton(page, 'Edit', waterDetailPage(page)).click();
   await expect(page.getByRole('dialog', { name: 'Edit water' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
@@ -84,7 +84,10 @@ test('archiving from the page goes back to the list', async ({ page }) => {
   await startWithWaters(page);
   await waterBarAction(page, WATERS.spring, 'Details');
   await expect(
-    page.getByRole('heading', { level: 1, name: WATERS.spring }),
+    waterDetailPage(page).getByRole('heading', {
+      level: 2,
+      name: WATERS.spring,
+    }),
   ).toBeVisible();
 
   await page

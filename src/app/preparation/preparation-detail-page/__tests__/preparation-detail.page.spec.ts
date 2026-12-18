@@ -1,5 +1,10 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, NavController } from '@ionic/angular';
@@ -7,6 +12,7 @@ import { IonModalToken, NavController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { DetailBarComponent } from '../../../../components/ui/detail/detail-bar.component';
 import PREPARATION_TRACKING from '../../../../data/tracking/preparationTracking';
 import { PREPARATION_ACTION } from '../../../../enums/preparations/preparationAction';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
@@ -34,6 +40,19 @@ interface PageView {
   machineSettings(): Promise<void>;
   fields(): Promise<void>;
   leave(): Promise<void>;
+}
+
+/** The bar of the details the page renders. */
+function barOf(fixture: ComponentFixture<unknown>): DetailBarComponent {
+  return fixture.debugElement.query(By.directive(DetailBarComponent))
+    .componentInstance as DetailBarComponent;
+}
+
+/** A part of the bar of the details the page renders. */
+function bar(fixture: ComponentFixture<unknown>, part: string): HTMLElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+    `app-detail-bar ${part}`,
+  );
 }
 
 const SANREMO = {
@@ -91,11 +110,11 @@ describe('PreparationDetailPage', () => {
         ...(providers as never[]),
       ],
     });
-    // The detail itself is tested on its own.
+    // The detail itself is tested on its own; the page renders its bar.
     TestBed.overrideComponent(PreparationDetailPage, {
       remove: { imports: [PreparationDetailViewComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
-    TestBed.overrideTemplate(PreparationDetailPage, '');
   }
 
   const route = (uuid: string) => ({
@@ -263,6 +282,35 @@ describe('PreparationDetailPage', () => {
     expect(actions.pick.calls.count()).toBe(0);
     expect(actions.run.calls.count()).toBe(0);
     expect(actions.readPower.calls.count()).toBe(0);
+  });
+
+  it('has the bar of the details: the kind, Edit named with it, Back to the list', async () => {
+    configure([route('a')]);
+    const fixture = TestBed.createComponent(PreparationDetailPage);
+    await fixture.whenStable();
+
+    expect(bar(fixture, '.title').textContent).toBe(
+      'BREW_DATA_PREPARATION_METHOD',
+    );
+    expect(barOf(fixture).editLabel()).toBe('PREPARATION_FORM_EDIT_TITLE');
+    bar(fixture, '.edit').click();
+    bar(fixture, '.back').click();
+    await fixture.whenStable();
+    expect(actions.run.calls.mostRecent().args[1]).toBe('EDIT');
+    expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/preparations');
+  });
+
+  it('closes the modal over a brew by Back of its bar', async () => {
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    configure([{ provide: IonModalToken, useValue: { dismiss } }]);
+    const fixture = TestBed.createComponent(PreparationDetailPage);
+    fixture.componentRef.setInput('uuid', 'a');
+    await fixture.whenStable();
+
+    bar(fixture, '.back').click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+    expect(navigateBack).not.toHaveBeenCalled();
   });
 
   it('closes as a modal over a brew', async () => {

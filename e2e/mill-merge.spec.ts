@@ -5,6 +5,7 @@ import {
   archiveRow,
   millAction,
   millCardButton,
+  millDetailPage,
   millField,
   MILLS,
   openMillPage,
@@ -86,7 +87,7 @@ test('merging a grinder as burrs and splitting it off again keeps every brew', a
     toast(page, `Merged: “${MILLS.hand}” has 2 burrs.`),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 1, name: MILLS.hand }),
+    millDetailPage(page).getByRole('heading', { level: 2, name: MILLS.hand }),
   ).toBeVisible();
 
   // Nothing is lost: the brew of the merged grinder names it as burrs.

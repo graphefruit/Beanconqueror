@@ -223,7 +223,7 @@ for (const language of ['en', 'de'] as const) {
       });
     }
 
-    test('the detail page of a preparation method has its title as the one level-1 heading', async ({
+    test('the detail page of a preparation method has the kind in its bar as the one level-1 heading', async ({
       page,
     }) => {
       await start(page, language);
@@ -241,8 +241,16 @@ for (const language of ['en', 'de'] as const) {
       await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
       // The sheet slides out after its action started.
       await dialogsClosed(page);
+      // The bar names the kind, as on every detail; the name heads the page below it.
       await expect(
-        page.getByRole('heading', { level: 1, name, exact: true }),
+        page.getByRole('heading', { level: 2, name, exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', {
+          level: 1,
+          name: t('BREW_DATA_PREPARATION_METHOD'),
+          exact: true,
+        }),
       ).toBeVisible();
       await expectOutline(page, 'the preparation method detail page');
     });

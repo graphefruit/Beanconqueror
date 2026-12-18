@@ -16,6 +16,7 @@ import {
   openPreparationFilter,
   openPreparationMenu,
   preparationAction,
+  preparationDetailPage,
   preparationForm,
   PREPARATIONS,
   showPreparationArchive,
@@ -47,7 +48,10 @@ test('preparation page and dialogs', async ({ page }) => {
 
   await openPreparationDetail(page, PREPARATIONS.v60);
   await expect(
-    page.getByRole('heading', { level: 1, name: PREPARATIONS.v60 }),
+    preparationDetailPage(page).getByRole('heading', {
+      level: 2,
+      name: PREPARATIONS.v60,
+    }),
   ).toBeVisible();
   await shot(page, 'detail');
   await leavePreparationDetail(page);

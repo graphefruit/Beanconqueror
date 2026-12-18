@@ -1,5 +1,10 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, ModalController, NavController } from '@ionic/angular';
@@ -7,6 +12,7 @@ import { IonModalToken, ModalController, NavController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../../classes/mill/mill';
+import { DetailBarComponent } from '../../../../components/ui/detail/detail-bar.component';
 import MILL_TRACKING from '../../../../data/tracking/millTracking';
 import { IMill } from '../../../../interfaces/mill/iMill';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -38,6 +44,19 @@ function view(page: MillDetailPage): PageView {
   return page as unknown as PageView;
 }
 
+/** The bar of the details the page renders. */
+function barOf(fixture: ComponentFixture<unknown>): DetailBarComponent {
+  return fixture.debugElement.query(By.directive(DetailBarComponent))
+    .componentInstance as DetailBarComponent;
+}
+
+/** A part of the bar of the details the page renders. */
+function bar(fixture: ComponentFixture<unknown>, part: string): HTMLElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+    `app-detail-bar ${part}`,
+  );
+}
+
 describe('MillDetailPage', () => {
   const entries = signal<readonly DeepReadonly<IMill>[]>([]);
   let navigateBack: jasmine.Spy;
@@ -65,11 +84,11 @@ describe('MillDetailPage', () => {
         ...(providers as never[]),
       ],
     });
-    // The detail itself is tested on its own.
+    // The detail itself is tested on its own; the page renders its bar.
     TestBed.overrideComponent(MillDetailPage, {
       remove: { imports: [MillDetailComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
-    TestBed.overrideTemplate(MillDetailPage, '');
   }
 
   describe('as a page', () => {
@@ -116,6 +135,20 @@ describe('MillDetailPage', () => {
       expect(view(fixture.componentInstance).menuOpen()).toBeFalse();
     });
 
+    it('has the bar of the details: the kind, Edit named with it, Back to the list', async () => {
+      const fixture = TestBed.createComponent(MillDetailPage);
+      await fixture.whenStable();
+
+      expect(bar(fixture, '.title').textContent).toBe('BREW_DATA_MILL');
+      expect(barOf(fixture).editLabel()).toBe('EDIT_MILL');
+      expect(barOf(fixture).name()).toBe('Grinder b');
+      bar(fixture, '.edit').click();
+      bar(fixture, '.back').click();
+      await fixture.whenStable();
+      expect(open.calls.mostRecent().args[1]).toEqual({ mill: entries()[1] });
+      expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/mills');
+    });
+
     it('goes back when the grinder is deleted elsewhere', async () => {
       const fixture = TestBed.createComponent(MillDetailPage);
       await fixture.whenStable();
@@ -138,6 +171,17 @@ describe('MillDetailPage', () => {
       fixture.componentRef.setInput('uuid', 'a');
       expect(view(fixture.componentInstance).mill()?.name).toBe('Grinder a');
       await view(fixture.componentInstance).leave();
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+      expect(navigateBack).not.toHaveBeenCalled();
+    });
+
+    it('closes the modal by Back of its bar', async () => {
+      const fixture = TestBed.createComponent(MillDetailPage);
+      fixture.componentRef.setInput('uuid', 'a');
+      await fixture.whenStable();
+
+      bar(fixture, '.back').click();
+      await fixture.whenStable();
       expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
       expect(navigateBack).not.toHaveBeenCalled();
     });

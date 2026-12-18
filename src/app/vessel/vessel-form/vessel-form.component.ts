@@ -194,7 +194,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
           </ion-button>
         </ion-buttons>
         <!-- Not ion-title: the title grows with the text and may wrap (V5 3.2). -->
-        <div class="bq-form-title">
+        <div class="bq-form-title centred">
           <span
             id="vessel-form-title"
             role="heading"

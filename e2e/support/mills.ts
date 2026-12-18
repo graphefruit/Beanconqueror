@@ -125,6 +125,12 @@ export async function startWithMills(
   await openMillPage(page);
 }
 
+/** The detail page of a grinder, as a page or as a modal over a brew. */
+export function millDetailPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-mill-detail-page');
+}
+
 export async function openMillPage(page: Page): Promise<void> {
   await openFromProfile(page, 'Grinders');
   await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
