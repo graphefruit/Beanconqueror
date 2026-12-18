@@ -45,6 +45,7 @@ interface BarView {
   brewForm: () => unknown;
   brewBrewing: unknown;
   formShown: () => boolean;
+  barShown: () => boolean;
 }
 
 /** After the next frame and the task queued in it. */
@@ -201,6 +202,16 @@ describe('BrewAddComponent head, bar and machine events', () => {
     expect(view.formShown()).toBeTrue();
   });
 
+  it('builds the bar a frame after the form', async () => {
+    await afterFrame();
+    expect(view.formShown()).toBeTrue();
+    expect(view.barShown()).toBeFalse();
+
+    await afterFrame();
+
+    expect(view.barShown()).toBeTrue();
+  });
+
   it('builds no fields once the modal is gone', async () => {
     const injector = createEnvironmentInjector(
       [],
@@ -213,7 +224,9 @@ describe('BrewAddComponent head, bar and machine events', () => {
     injector.destroy();
 
     await afterFrame();
+    await afterFrame();
 
     expect(closed.formShown()).toBeFalse();
+    expect(closed.barShown()).toBeFalse();
   });
 });

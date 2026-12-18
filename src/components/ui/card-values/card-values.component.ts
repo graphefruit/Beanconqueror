@@ -28,7 +28,12 @@ import {
   FlavorListComponent,
   ListedFlavor,
 } from '../flavor-list/flavor-list.component';
-import { fullAmong, tooWide, valuesAsList } from './card-values-rules';
+import {
+  CellWidths,
+  fullAmong,
+  tooWide,
+  valuesAsList,
+} from './card-values-rules';
 
 /**
  * The forms of the grid by the card's width: two columns, two on a narrow
@@ -98,6 +103,39 @@ interface CardValueCell extends CardValue {
 }
 
 const NONE: ReadonlySet<string> = new Set();
+
+/** Cells to measure in a grid of columns `column` px wide. */
+interface FitMeasure {
+  readonly column: number;
+  /** What besides the value decides its width. */
+  readonly scope: string;
+}
+
+type FitPlan = { readonly cut: ReadonlySet<string> } | FitMeasure;
+
+/**
+ * Natural widths of cells measured before, by their value and the grid they
+ * were in: a card scrolled into view again, or another card with the same
+ * value, is not measured anew.
+ */
+const MEASURED = new Map<string, number>();
+/** More than the values of the cards on a few screens; cleared when full. */
+const MEASURED_MAX = 5000;
+
+/** Aromas lay themselves out in lines and are always measured. */
+function measuredKey(scope: string, value: CardValue): string | undefined {
+  return value.flavors ? undefined : scope + JSON.stringify(value);
+}
+
+function remember(key: string | undefined, natural: number | undefined): void {
+  if (key === undefined || natural === undefined) {
+    return;
+  }
+  if (MEASURED.size >= MEASURED_MAX) {
+    MEASURED.clear();
+  }
+  MEASURED.set(key, natural);
+}
 
 /**
  * The values of a brew or bean card as a term–value list in a grid. The
@@ -221,12 +259,34 @@ export class CardValuesComponent {
     addIcons({ chevronForwardOutline, informationCircleOutline, star });
     // Measured when the texts, the text size or the window change, not on
     // every render; the measure itself does not depend on what it decided
-    // before, so it settles in one step.
-    afterRenderEffect(() => {
-      this.values();
-      this.textScale();
-      this.windowSize();
-      untracked(() => this.fit());
+    // before, so it settles in one step. In phases, so that all cards of a
+    // list read, write and measure together in one layout instead of one
+    // layout per card.
+    afterRenderEffect({
+      earlyRead: () => {
+        this.values();
+        this.textScale();
+        this.windowSize();
+        return untracked(() => this.plan());
+      },
+      write: (plan) => {
+        if (!('cut' in plan())) {
+          this.grid().nativeElement.classList.add('measuring');
+        }
+        return plan();
+      },
+      mixedReadWrite: (plan) => {
+        const known = plan();
+        return 'cut' in known
+          ? { cut: known.cut, measured: false }
+          : { cut: this.measure(known), measured: true };
+      },
+      read: (fitted) => {
+        if (fitted().measured) {
+          this.grid().nativeElement.classList.remove('measuring');
+        }
+        this.apply(fitted().cut);
+      },
     });
     // A grid first drawn without its width, as in a dialog that still opens,
     // is measured again once it has one.
@@ -235,24 +295,66 @@ export class CardValuesComponent {
 
   /** Gives a cell whose label or value would be cut off the full width. */
   private fit(): void {
-    if (this.listed()) {
-      this.cut.set(NONE);
+    const plan = this.plan();
+    if ('cut' in plan) {
+      this.apply(plan.cut);
       return;
     }
     const grid = this.grid().nativeElement;
-    const column = parseFloat(getComputedStyle(grid).gridTemplateColumns);
-    const cells = [...grid.querySelectorAll<HTMLElement>('.bq-card-value')];
-    // Each part on one line at its natural width, read in one layout and
-    // undone before anything is drawn.
     grid.classList.add('measuring');
-    const widths = cells.map((cell) => ({
+    const cut = this.measure(plan);
+    grid.classList.remove('measuring');
+    this.apply(cut);
+  }
+
+  /** The cut cells from widths measured before, or what to measure. */
+  private plan(): FitPlan {
+    if (this.listed()) {
+      return { cut: NONE };
+    }
+    const style = getComputedStyle(this.grid().nativeElement);
+    const columns = style.gridTemplateColumns;
+    const column = parseFloat(columns);
+    // The columns and the text sizes of the card (its form, by `em`) and of
+    // the root (its texts, by `rem`) decide which cells show and how wide
+    // their texts are.
+    const scope = `${columns}|${style.fontSize}|${getComputedStyle(document.documentElement).fontSize}|`;
+    const widths: CellWidths[] = [];
+    for (const value of this.values()) {
+      const natural = MEASURED.get(measuredKey(scope, value) ?? '');
+      if (natural === undefined) {
+        return { column, scope };
+      }
+      widths.push({ key: value.key, natural });
+    }
+    return { cut: tooWide(widths, column) };
+  }
+
+  /**
+   * The cut cells, each part on one line at its natural width while the
+   * grid is `measuring`.
+   */
+  private measure({ column, scope }: FitMeasure): ReadonlySet<string> {
+    const grid = this.grid().nativeElement;
+    const widths = [
+      ...grid.querySelectorAll<HTMLElement>('.bq-card-value'),
+    ].map((cell) => ({
       key: cell.getAttribute('data-key') ?? '',
       natural: Math.max(
         ...[...cell.children].map((part) => part.getBoundingClientRect().width),
       ),
     }));
-    grid.classList.remove('measuring');
-    const cut = tooWide(widths, column);
+    // A font still loading would leave widths that are not the final ones.
+    if (document.fonts.status === 'loaded') {
+      const natural = new Map(widths.map((cell) => [cell.key, cell.natural]));
+      for (const value of this.values()) {
+        remember(measuredKey(scope, value), natural.get(value.key));
+      }
+    }
+    return tooWide(widths, column);
+  }
+
+  private apply(cut: ReadonlySet<string>): void {
     const before = this.cut();
     if (cut.size !== before.size || [...cut].some((key) => !before.has(key))) {
       this.cut.set(cut);

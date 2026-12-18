@@ -337,6 +337,38 @@ test('the sheet sorts and filters by roaster and stores both for the beans in st
     .toMatchObject({ bean_roaster: [ROASTER_NORTH] });
 });
 
+test('the sheet opens 90 % high without Ionic laying the page out to measure it', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const measure = Element.prototype.getBoundingClientRect;
+    const win = window as unknown as { wrapperMeasured: number };
+    win.wrapperMeasured = 0;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.classList.contains('modal-wrapper')) {
+        win.wrapperMeasured++;
+      }
+      return measure.call(this);
+    };
+  });
+  await startWithBeans(page);
+  await openBeanFilter(page);
+
+  const heights = await page.getByRole('dialog').evaluate((dialog: Element) => {
+    const modal =
+      dialog.closest('ion-modal') ??
+      ((dialog.getRootNode() as ShadowRoot).host as HTMLElement);
+    const wrapper = modal.shadowRoot?.querySelector('.modal-wrapper');
+    return { modal: modal.clientHeight, sheet: wrapper?.clientHeight ?? 0 };
+  });
+  expect(Math.abs(heights.sheet - heights.modal * 0.9)).toBeLessThan(1);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { wrapperMeasured: number }).wrapperMeasured,
+    ),
+  ).toBe(0);
+});
+
 test('many roasters are one row whose page finds and ticks them; the focus comes back to the row', async ({
   page,
 }) => {

@@ -116,6 +116,47 @@ describe('brew-search-rules', () => {
     expect(nakia.match).toEqual({ start: 1, end: 5 });
   });
 
+  it('folds plain names as a whole, the others character by character, to the same places', () => {
+    // Every printable ASCII character, and letters whose lower case another
+    // letter changes when folded as a whole (final sigma).
+    const plain = Array.from({ length: 95 }, (_, index) =>
+      String.fromCharCode(32 + index),
+    ).join('');
+    const folding = spyOn(String.prototype, 'normalize').and.callThrough();
+    const ascii = searchCandidates(rows(1, { bean: 'x' }), {
+      ...NAMES,
+      bean: names({ x: `Q${plain}` }),
+    });
+    const [found] = searchSuggestions(ascii, `q${plain}`.slice(0, 40));
+    expect(found.match).toEqual({ start: 0, end: 40 });
+    for (const char of ['!', '0', 'I', 'Z']) {
+      const start = `Q${plain}`.indexOf(char);
+      const [inside] = searchSuggestions(
+        ascii,
+        `Q${plain}`.slice(start, start + 3).toLocaleLowerCase(),
+      );
+      expect(inside.match)
+        .withContext(char)
+        .toEqual({ start, end: start + 3 });
+    }
+    expect(folding).not.toHaveBeenCalled();
+
+    const greek = searchCandidates(rows(1, { bean: 'x' }), {
+      ...NAMES,
+      bean: names({ x: 'ΟΔΟΣ Café' }),
+    });
+    // By character the final sigma folds like any other.
+    expect(searchSuggestions(greek, 'οδοσ')[0].match).toEqual({
+      start: 0,
+      end: 4,
+    });
+    expect(searchSuggestions(greek, 'cafe')[0].match).toEqual({
+      start: 5,
+      end: 9,
+    });
+    expect(folding).toHaveBeenCalled();
+  });
+
   it('suggests nothing for an empty search and at most three', () => {
     expect(searchSuggestions(candidates, '  ')).toEqual([]);
     expect(searchSuggestions(candidates, 'k').length).toBe(3);

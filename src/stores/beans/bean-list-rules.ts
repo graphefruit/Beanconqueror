@@ -10,7 +10,7 @@ import {
 } from '../core/list-states';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
-import { isFrozen } from './bean-rules';
+import { isFrozen, isSelfRoasted } from './bean-rules';
 
 /** The tabs of the bean list and of the bean chooser. */
 export type BeanSegment = 'open' | 'archive' | 'frozen';
@@ -243,40 +243,43 @@ export function beanPickRows<T extends ListBean & SearchedBean>(
   return underStateHeads(groups, BEAN_STATES);
 }
 
-/**
- * The beans that `keep` in the states the list shows with `view`, so "Only
- * favourites" and "Only self-roasted" count what the result counts.
- */
-export function shownCount<
-  T extends Pick<
-    DeepReadonly<IBean>,
-    'finished' | 'frozenDate' | 'unfrozenDate'
-  >,
->(beans: readonly T[], view: BeanListView, keep: (bean: T) => boolean): number {
-  const showing = shownSegments(view);
-  return beans.filter((bean) => keep(bean) && showing.has(segmentOf(bean)))
-    .length;
+/** What the boxes and chips of the sheet count among the beans shown. */
+export interface BeanSheetCounts {
+  readonly favourite: number;
+  readonly selfRoasted: number;
+  readonly roasters: ReadonlyMap<string, number>;
 }
 
 /**
- * The beans of each roaster in the states the list shows with `view`, so a
- * roaster counts what the result of the filter counts.
+ * The favourites, the self-roasted and the beans of each roaster in the
+ * states the list shows with `view`, so each counts what the result of the
+ * filter counts. One pass over the beans, as the sheet counts again on
+ * every tick.
  */
-export function roasterCounts(
+export function beanSheetCounts(
   beans: readonly Pick<
     DeepReadonly<IBean>,
-    'roaster' | 'finished' | 'frozenDate' | 'unfrozenDate'
+    | 'roaster'
+    | 'favourite'
+    | 'bean_roast_information'
+    | 'finished'
+    | 'frozenDate'
+    | 'unfrozenDate'
   >[],
   view: BeanListView,
-): ReadonlyMap<string, number> {
+): BeanSheetCounts {
   const showing = shownSegments(view);
-  const counts = new Map<string, number>();
+  const roasters = new Map<string, number>();
+  let favourite = 0;
+  let selfRoasted = 0;
   for (const bean of beans) {
     if (showing.has(segmentOf(bean))) {
-      counts.set(bean.roaster, (counts.get(bean.roaster) ?? 0) + 1);
+      roasters.set(bean.roaster, (roasters.get(bean.roaster) ?? 0) + 1);
+      favourite += bean.favourite ? 1 : 0;
+      selfRoasted += isSelfRoasted(bean) ? 1 : 0;
     }
   }
-  return counts;
+  return { favourite, selfRoasted, roasters };
 }
 
 /**

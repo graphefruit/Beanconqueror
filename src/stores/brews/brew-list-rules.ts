@@ -187,8 +187,13 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       continue;
     }
     const brew = entry as Record<string, unknown>;
+    // Read directly first: only a field that is undefined needs the slower
+    // check whether the brew has it. No prototype of a stored entry has
+    // these keys.
     const value = (key: keyof typeof BREW_FIELD_DEFAULTS) =>
-      field(brew, key, BREW_FIELD_DEFAULTS[key]);
+      brew[key] !== undefined
+        ? brew[key]
+        : field(brew, key, BREW_FIELD_DEFAULTS[key]);
     const config = value('config') as {
       uuid?: unknown;
       unix_timestamp?: unknown;

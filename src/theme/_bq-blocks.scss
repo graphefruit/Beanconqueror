@@ -980,9 +980,11 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // A sheet that scrolls, e.g. "Sort and filter": 90 % of the screen, with
-  // its fixed foot in view.
+  // its fixed foot in view. The 90 % comes from --max-height: with a height
+  // of 100 % Ionic takes the sheet as full screen and does not lay the page
+  // out once more to measure it while it opens.
   ion-modal.bq-sheet.bq-sheet--tall {
-    --height: 90%;
+    --height: 100%;
   }
 
   // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its

@@ -9,16 +9,20 @@ export function refitOnResize(
   element: Signal<ElementRef<HTMLElement>>,
   fit: () => void,
 ): void {
-  afterRenderEffect((onCleanup) => {
-    const target = element().nativeElement;
-    let width = target.getBoundingClientRect().width;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width !== width) {
-        width = entry.contentRect.width;
-        fit();
-      }
-    });
-    observer.observe(target);
-    onCleanup(() => observer.disconnect());
+  // Read before the writes of this render, so that many elements read
+  // their widths in one layout.
+  afterRenderEffect({
+    earlyRead: (onCleanup) => {
+      const target = element().nativeElement;
+      let width = target.getBoundingClientRect().width;
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width !== width) {
+          width = entry.contentRect.width;
+          fit();
+        }
+      });
+      observer.observe(target);
+      onCleanup(() => observer.disconnect());
+    },
   });
 }
