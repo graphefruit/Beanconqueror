@@ -52,6 +52,7 @@ import {
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
+import { ListFilterButtonComponent } from '../../components/ui/list-head/list-filter-button.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
@@ -67,7 +68,10 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { Announcer } from '../../services/a11y/announcer.service';
-import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import {
+  focusAfterRender,
+  focusWhenShown,
+} from '../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
@@ -187,6 +191,7 @@ const ROASTER = 'roaster:';
     HeaderButtonComponent,
     BarTitleComponent,
     ListHeadComponent,
+    ListFilterButtonComponent,
     GroupHeadComponent,
     ActiveChipsComponent,
     EmptyStateComponent,
@@ -530,7 +535,7 @@ export class BeansPage {
     }
     this.chosenStates.set(START_STATES);
     this.query.set('');
-    this.focusOn('app-list-head .filter');
+    this.focusOn('app-list-filter-button ion-button');
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -558,7 +563,7 @@ export class BeansPage {
     this.chosenStates.set(next.states);
     this.open.set(null);
     if (this.chips().length === 0) {
-      this.focusOn('app-list-head .filter');
+      this.focusOn('app-list-filter-button ion-button');
     }
   }
 
@@ -864,9 +869,11 @@ export class BeansPage {
             root.querySelector<HTMLElement>(
               `[data-bean="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>('app-list-head .filter') ||
+          root.querySelector<HTMLElement>(
+            'app-list-filter-button ion-button',
+          ) ||
           root.querySelector<HTMLElement>('app-add-button button');
-        target?.focus();
+        focusWhenShown(target);
       },
       { injector: this.injector },
     );

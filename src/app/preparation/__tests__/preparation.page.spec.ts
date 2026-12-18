@@ -629,9 +629,9 @@ describe('PreparationPage', () => {
         await settle();
 
         expect(cards()).toEqual([]);
-        expect(document.activeElement?.matches('app-list-head .filter')).toBe(
-          true,
-        );
+        expect(
+          document.activeElement?.matches('app-list-filter-button ion-button'),
+        ).toBe(true);
       });
 
       it('goes to the add button where no method is left', async () => {
@@ -707,9 +707,9 @@ describe('PreparationPage', () => {
         await settle();
 
         expect(cards()).toEqual(['Espresso', 'V60']);
-        expect(document.activeElement?.matches('app-list-head .filter')).toBe(
-          true,
-        );
+        expect(
+          document.activeElement?.matches('app-list-filter-button ion-button'),
+        ).toBe(true);
       });
 
       it('shows an empty archive where all methods are current', () => {
@@ -895,9 +895,9 @@ describe('PreparationPage', () => {
 
         expect(page().narrowed()).toBeFalse();
         expect(cards()).toEqual(['Espresso', 'V60']);
-        expect(document.activeElement?.matches('app-list-head .filter')).toBe(
-          true,
-        );
+        expect(
+          document.activeElement?.matches('app-list-filter-button ion-button'),
+        ).toBe(true);
       });
     });
 

@@ -27,6 +27,7 @@ import { ArchiveRowComponent } from '../../../components/ui/archive-row/archive-
 import { BarTitleComponent } from '../../../components/ui/bar-title/bar-title.component';
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../../components/ui/group-head/group-head.component';
+import { ListFilterButtonComponent } from '../../../components/ui/list-head/list-filter-button.component';
 import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
 import { SplitViewComponent } from '../../../components/ui/split-view/split-view.component';
 import {
@@ -84,6 +85,7 @@ type WaterEntry = DeepReadonly<IWater>;
     IonIcon,
     BarTitleComponent,
     ListHeadComponent,
+    ListFilterButtonComponent,
     AddButtonComponent,
     ActiveChipsComponent,
     EmptyStateComponent,

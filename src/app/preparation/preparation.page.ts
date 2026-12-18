@@ -38,6 +38,7 @@ import {
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
+import { ListFilterButtonComponent } from '../../components/ui/list-head/list-filter-button.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
@@ -49,6 +50,10 @@ import {
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../services/a11y/announcer.service';
+import {
+  focusAfterRender,
+  focusWhenShown,
+} from '../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
@@ -124,6 +129,7 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
     HeaderComponent,
     BarTitleComponent,
     ListHeadComponent,
+    ListFilterButtonComponent,
     ActiveChipsComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
@@ -378,7 +384,7 @@ export class PreparationPage {
     this.state.update((state) => withoutChip(state, key));
     this.open.set(new Set());
     if (this.chips().length === 0) {
-      this.focusAfterRender('app-list-head .filter');
+      this.focusAfterRender('app-list-filter-button ion-button');
     }
   }
 
@@ -389,7 +395,7 @@ export class PreparationPage {
   public resetFilters(): void {
     const before = this.state();
     this.state.set(DEFAULT_LIST_STATE);
-    this.focusAfterRender('app-list-head .filter');
+    this.focusAfterRender('app-list-filter-button ion-button');
     void this.toast
       .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
         until: this.destroyRef,
@@ -474,7 +480,7 @@ export class PreparationPage {
     }
     this.state.set(back);
     this.open.set(new Set());
-    this.focusAfterRender('app-list-head .filter');
+    this.focusAfterRender('app-list-filter-button ion-button');
     return false;
   }
 
@@ -536,19 +542,19 @@ export class PreparationPage {
             root.querySelector<HTMLElement>(
               `[data-preparation="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>('app-list-head .filter') ||
+          root.querySelector<HTMLElement>(
+            'app-list-filter-button ion-button',
+          ) ||
           root.querySelector<HTMLElement>('app-add-button button');
-        target?.focus();
+        focusWhenShown(target);
       },
       { injector: this.injector },
     );
   }
 
   private focusAfterRender(selector: string): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
     );
   }
 }

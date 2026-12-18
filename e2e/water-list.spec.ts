@@ -38,8 +38,9 @@ test('the water page lists the current waters used last first with hardness, alk
     WATERS.bottled,
     WATERS.spring,
   ]);
+  // In the bar, not beside the search.
   await expect(
-    page.getByRole('button', {
+    page.getByRole('banner').filter({ visible: true }).getByRole('button', {
       name: 'Sort and filter, sorted by Used last first',
     }),
   ).toBeVisible();

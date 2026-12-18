@@ -45,6 +45,7 @@ import {
   FilterStateOption,
   pickFacetValues,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
+import { ListFilterButtonComponent } from '../../components/ui/list-head/list-filter-button.component';
 import {
   HeadSuggestion,
   ListHeadComponent,
@@ -227,6 +228,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
     HeaderButtonComponent,
     BarTitleComponent,
     ListHeadComponent,
+    ListFilterButtonComponent,
     ActiveChipsComponent,
     EmptyStateComponent,
     ArchiveRowComponent,
@@ -632,7 +634,7 @@ export class BrewPage {
     }
     this.chosenStates.set(BREW_START);
     this.search('');
-    this.focusOn('app-list-head .filter');
+    this.focusOn('app-list-filter-button ion-button');
     const undone = await this.toast.showUndoToast(
       'LIST_FILTER_RESET_UNDO',
       undefined,
@@ -659,7 +661,7 @@ export class BrewPage {
     this.chosenStates.set(next.states);
     this.cards.open.set(null);
     if (this.chips().length === 0) {
-      this.focusOn('app-list-head .filter');
+      this.focusOn('app-list-filter-button ion-button');
     }
   }
 

@@ -34,6 +34,7 @@ import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
 import { Announcer } from '../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
@@ -270,11 +271,12 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       ? []
       : [{ key: 'show', label: this.translate.instant(SHOW_KEYS[segment]) }];
   });
+  private readonly entryCount = computed(
+    () => this.lists().open.length + this.lists().archive.length,
+  );
   /** The search is there as soon as there is an entry (V4 2.1), or from `searchFrom` on. */
   public readonly showSearch = computed(
-    () =>
-      this.lists().open.length + this.lists().archive.length >=
-      (this.kind.searchFrom ?? 1),
+    () => this.entryCount() >= (this.kind.searchFrom ?? 1),
   );
   public readonly searching = computed(
     () => this.showSearch() && this.query().trim() !== '',
@@ -290,10 +292,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   );
   /**
    * The name of the button "Sort and filter" with the sort ("…, sorted by
-   * A to Z"); none, and so no button, without an entry.
+   * A to Z"); none, and so no button, without an entry. It does not wait
+   * for the search: the button is in the bar.
    */
   public readonly filterSay = computed(() => {
-    if (!this.showSearch()) {
+    if (this.entryCount() === 0) {
       return '';
     }
     const { sort, reversed } = this.order();
@@ -484,13 +487,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     }
     this.open.set(new Set());
     this.list()?.scrollToTop();
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelector<HTMLElement>('app-list-head .filter')
-          ?.focus(),
-      { injector: this.injector },
-    );
+    this.focusFilter();
   }
 
   /** The sections of the sheet in the words of the list. */
@@ -554,12 +551,14 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   /** The chip "Archive ×": the current entries again, focus on the filter. */
   public removeChip(): void {
     this.toSegment('open');
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelector<HTMLElement>('app-list-head .filter')
-          ?.focus(),
-      { injector: this.injector },
+    this.focusFilter();
+  }
+
+  private focusFilter(): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(
+        'app-list-filter-button ion-button',
+      ),
     );
   }
 

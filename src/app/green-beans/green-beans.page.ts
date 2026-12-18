@@ -43,6 +43,7 @@ import {
   FilterSheetModel,
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
+import { ListFilterButtonComponent } from '../../components/ui/list-head/list-filter-button.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
@@ -124,6 +125,7 @@ const ARCHIVE = 'archive';
     HeaderComponent,
     BarTitleComponent,
     ListHeadComponent,
+    ListFilterButtonComponent,
     AddButtonComponent,
     ActiveChipsComponent,
     EmptyStateComponent,
@@ -330,7 +332,7 @@ export class GreenBeansPage {
     this.open.set(new Set());
     this.list()?.scrollToTop();
     if (!on) {
-      this.focusAfterRender('app-list-head .filter');
+      this.focusAfterRender('app-list-filter-button ion-button');
     }
   }
 
@@ -528,7 +530,7 @@ export class GreenBeansPage {
     this.archive.set(chosen.only.includes(ARCHIVE));
     this.open.set(new Set());
     this.list()?.scrollToTop();
-    this.focusAfterRender('app-list-head .filter');
+    this.focusAfterRender('app-list-filter-button ion-button');
   }
 
   private filterModel(): FilterSheetModel {

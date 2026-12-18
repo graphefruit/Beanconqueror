@@ -443,7 +443,10 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('app-header ion-button')).toBeNull();
+    // The bar has only the button to sort and filter.
+    const buttons = element.querySelectorAll('app-header ion-button');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].closest('app-list-filter-button')).not.toBeNull();
   });
 
   it('says that no grinder was added and offers to add the first', () => {
