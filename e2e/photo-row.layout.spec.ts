@@ -6,7 +6,7 @@ import { createMillDataSet, MILLS } from './support/mills';
 import { seedDatabase } from './support/seed';
 
 /**
- * The photo row of the forms on the smallest phone at 200 % text size, in German and in Arabic
+ * The photo row of the forms on the smallest phone at 200 % text size, in German and in Persian
  * (layout projects in playwright.config.ts): with many photos it wraps instead of scrolling
  * sideways, nothing overlaps, the photo opened in full keeps its buttons on the screen, and the
  * toast after deleting one keeps its message readable. The screens are found without their

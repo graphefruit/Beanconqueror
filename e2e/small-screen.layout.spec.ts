@@ -19,7 +19,7 @@ import {
 
 /**
  * The main screens on the smallest supported phone (320×568, iPhone SE 1st gen.) at 200 % text
- * size, in German for the longest texts and in Arabic for right to left (layout projects in
+ * size, in German for the longest texts and in Persian for right to left (layout projects in
  * playwright.config.ts). Known findings are test.fixme with the finding as reason; remove the
  * fixme together with the fix.
  */
@@ -211,8 +211,10 @@ const SCREENS: Screen[] = [
     name: 'hub with search hits',
     open: async (page) => {
       await tab('profile')(page);
+      // The English name, which the search reads in every language: a shortened word only hits
+      // texts of the app language.
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await page.locator('app-profile ion-searchbar input').fill('tara');
+      await page.locator('app-profile ion-searchbar input').fill('tare');
       await expect(
         // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
         page.locator('app-hub-search ion-toggle').first(),

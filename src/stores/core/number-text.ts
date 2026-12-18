@@ -16,11 +16,21 @@ export interface Digits {
 }
 
 /**
+ * Persian would get the Solar Hijri calendar and Persian digits from Intl, but
+ * the dates of moment are Gregorian and typed fields only read Latin digits:
+ * "36٫5" written into a field would be read back as 36.
+ */
+const FORMAT_TAGS: Readonly<Record<string, string>> = {
+  fa: 'fa-u-ca-gregory-nu-latn',
+};
+
+/**
  * The language tag Intl and toLocale* take for an app language: 'zh_TW'
  * becomes 'zh-TW', as Intl throws on the underscore.
  */
 export function languageTag(language: string): string {
-  return language.replace('_', '-');
+  const tag = language.replace('_', '-');
+  return FORMAT_TAGS[tag] ?? tag;
 }
 
 const formats = new Map<string, Intl.NumberFormat>();

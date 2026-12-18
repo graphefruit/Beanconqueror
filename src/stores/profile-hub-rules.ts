@@ -85,6 +85,7 @@ export const LANGUAGES: readonly { code: string; key: string }[] = [
   { code: 'el', key: 'PAGE_SETTINGS_LANGUAGE_GREEK' },
   { code: 'cs', key: 'PAGE_SETTINGS_LANGUAGE_CZECH' },
   { code: 'ja', key: 'PAGE_SETTINGS_LANGUAGE_JAPANESE' },
+  { code: 'fa', key: 'PAGE_SETTINGS_LANGUAGE_PERSIAN' },
 ];
 
 const START_KEYS: Readonly<Record<STARTUP_VIEW_ENUM, string>> = {

@@ -42,6 +42,7 @@ import {
   managedBrewParameters,
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
+import { languageTag } from '../stores/core/number-text';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
 import { VesselStore } from '../stores/vessels/vessel.store';
@@ -696,7 +697,7 @@ export class UIBrewHelper {
     const at = Number(_brew.config.unix_timestamp);
     const day = at
       ? new Date(at * 1000).toLocaleDateString(
-          document.documentElement.lang || 'en',
+          languageTag(this.translate.getCurrentLang() || 'en'),
           { day: 'numeric', month: 'short' },
         )
       : '';
