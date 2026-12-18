@@ -315,7 +315,8 @@ test('thawed portions of one bag share a card in stock, beside the bag they came
   await expect(
     card.getByRole('button', { name: /^Brew, Portion \d, ZP\d$/ }),
   ).toHaveCount(2);
+  // Number and unit are joined by a non-breaking space.
   await expect(
     card.getByRole('button', { name: /^Portion \d, 80 g, Frozen id ZP\d$/ }),
-  ).toHaveText([/^Portion 1 · 80 g/, /^Portion 2 · 80 g/]);
+  ).toHaveText([/^Portion 1\s·\s80\sg/, /^Portion 2\s·\s80\sg/]);
 });
