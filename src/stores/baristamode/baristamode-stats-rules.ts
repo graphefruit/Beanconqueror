@@ -17,6 +17,10 @@ export interface StatsShot {
 
 export type StatsSegment = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ALL_TIME';
 
+/** The charts of the barista statistics, each a card of the statistics. */
+export type BaristaCardId =
+  'barista.accuracy' | 'barista.timeline' | 'barista.averages';
+
 export interface ShotTotals {
   readonly count: number;
   /** Mean distance between the weight aimed at and the weight in the cup. */
