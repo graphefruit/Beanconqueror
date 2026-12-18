@@ -74,8 +74,10 @@ ol {
   li {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: var(--bq-space-2);
+    min-height: var(--bq-space-12);
     padding-block: var(--bq-space-3);
   }
 
@@ -84,6 +86,7 @@ ol {
   }
 
   .state {
+    font-weight: 600;
     color: var(--bq-text-secondary);
   }
 

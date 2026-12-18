@@ -10,7 +10,7 @@
 // narrow phone.
 .photos {
   container-type: inline-size;
-  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  margin: 0 var(--bq-gutter);
 }
 
 .grid {
@@ -81,21 +81,22 @@
   font-size: 1.25rem;
 }
 
+// As high as a photo with its bar: the picture's 3 : 4 inside, the room of
+// the bar split above and below.
 .add {
   display: flex;
-  flex: 1;
+  box-sizing: content-box;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--bq-space-2);
-  width: 100%;
-  min-height: 7.5rem;
   aspect-ratio: 3 / 4;
-  padding: var(--bq-space-2);
+  padding: calc(var(--bq-touch-target) / 2) 0;
   border: 1.5px solid var(--bq-border-strong);
   border-radius: var(--bq-radius-card);
   background: transparent;
   color: var(--bq-text-primary);
+  font: inherit;
   font-weight: 600;
   text-align: center;
   overflow-wrap: anywhere;
@@ -106,8 +107,11 @@
 }
 
 :host(.bq-large) .add {
+  box-sizing: border-box;
   aspect-ratio: auto;
-  min-height: 6rem;
+  // In px: alone on its line at large text, it stays a tile, not a page.
+  min-height: 96px;
+  padding: var(--bq-space-2);
 }
 
 .hint {
@@ -117,10 +121,25 @@
   color: var(--bq-text-secondary);
 }
 
+// Both buttons of the empty page alike, 20 wide at most, 12 apart, centred;
+// the empty state keeps no room for an add button here.
+app-empty-state,
 .choose {
-  max-width: 20rem;
-  margin: 0 auto;
+  max-width: calc(20rem + 2 * var(--bq-gutter));
+  margin-inline: auto;
+}
+
+app-empty-state {
+  padding-block-end: 0;
+}
+
+.choose {
+  margin-block-start: var(--bq-space-3);
   padding: 0 var(--bq-gutter);
+
+  ion-button {
+    margin: 0;
+  }
 }
 
 .group {
@@ -129,7 +148,9 @@
 }
 
 .toggle {
-  display: block;
+  // Label and switch in the middle of the row.
+  display: grid;
+  align-items: center;
   min-height: var(--bq-touch-target);
   padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
 }
@@ -149,8 +170,9 @@
   }
 
   h2 {
-    margin: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
-    font-size: var(--bq-type-title);
+    margin: var(--bq-space-2) var(--bq-gutter);
+    font-size: var(--bq-type-subhead);
+    font-weight: 700;
     text-align: center;
   }
 
@@ -174,4 +196,9 @@ ion-button.start.off {
 
 .foot {
   padding: var(--bq-space-2) var(--bq-space-3);
+}
+
+// × while it waits: its room is kept, it is not shown or reached.
+ion-button.hold {
+  visibility: hidden;
 }

@@ -408,7 +408,10 @@ describe('AiImportPage', () => {
         'Analysing',
       ]);
       expect(text('.wait .hint')).toBe('Usually under 30 seconds.');
-      expect(element().querySelector('ion-buttons')).toBeNull();
+      // × keeps its room, so the title stays centred, but it is not shown.
+      const hold = element().querySelector('ion-buttons ion-button.hold');
+      expect(hold).not.toBeNull();
+      expect(hold && getComputedStyle(hold).visibility).toBe('hidden');
       expect(text('.foot ion-button')).toBe('Cancel');
       expect(said()).toContain('Analysing');
       answer.resolve(bean);

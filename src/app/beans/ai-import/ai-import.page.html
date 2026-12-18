@@ -1,12 +1,11 @@
 <ion-header>
   <ion-toolbar class="bq-head">
-    @if (!stage()) {
-      <ion-buttons slot="start">
-        <ion-button [attr.aria-label]="'CANCEL' | translate" (click)="close()">
-          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-        </ion-button>
-      </ion-buttons>
-    }
+    <!-- While it waits × keeps its room, hidden, so the title stays in the middle. -->
+    <ion-buttons slot="start">
+      <ion-button [class.hold]="stage()" [attr.aria-label]="'CANCEL' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
     <!-- Not ion-title: the title grows with the text and may wrap. -->
     <div class="bq-form-title centred">
       <span id="ai-import-title" role="heading" aria-level="1" tabindex="-1">{{ 'BEAN_PAGE_AI_IMPORT' | translate }}</span>
@@ -36,7 +35,7 @@
           <ion-button class="bq-secondary" fill="outline" expand="block" (click)="choose()">{{ 'AI_IMPORT_CHOOSE_PHOTOS' | translate }}</ion-button>
         </div>
       } @else {
-        <h2 id="ai-import-photos" class="bq-form-group-title" tabindex="-1">{{ 'AI_IMPORT_PHOTOS_COUNT' | translate: counted() }}</h2>
+        <h2 id="ai-import-photos" class="bq-section-title" tabindex="-1">{{ 'AI_IMPORT_PHOTOS_COUNT' | translate: counted() }}</h2>
         <div class="photos">
           <div class="grid">
             <!-- The list holds the photos only; "Add photo" follows it in the same grid. -->

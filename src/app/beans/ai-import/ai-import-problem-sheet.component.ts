@@ -8,7 +8,12 @@ import {
   input,
 } from '@angular/core';
 
-import { IonButton, IonContent, ModalController } from '@ionic/angular';
+import {
+  IonButton,
+  IonContent,
+  IonFooter,
+  ModalController,
+} from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -34,7 +39,13 @@ const CHOSEN = 'chosen';
   selector: 'app-ai-import-problem-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [TranslatePipe, IonButton, IonContent, SheetHeadComponent],
+  imports: [
+    TranslatePipe,
+    IonButton,
+    IonContent,
+    IonFooter,
+    SheetHeadComponent,
+  ],
   styles: `
     ion-content {
       --padding-top: 0;
@@ -42,6 +53,12 @@ const CHOSEN = 'chosen';
 
     p {
       margin-block: 0 var(--bq-space-3);
+    }
+
+    /* A model ID is one word: it breaks only where it must, never hyphenated. */
+    #ai-import-problem-text {
+      hyphens: manual;
+      overflow-wrap: anywhere;
     }
 
     ol {
@@ -60,7 +77,6 @@ const CHOSEN = 'chosen';
       flex-direction: column;
       align-items: stretch;
       gap: var(--bq-space-2);
-      margin-block-start: var(--bq-space-4);
     }
 
     .answers ion-button {
@@ -87,7 +103,9 @@ const CHOSEN = 'chosen';
       @if (view().kept) {
         <p class="small">{{ 'AI_IMPORT_KEPT' | translate }}</p>
       }
-      <div class="answers">
+    </ion-content>
+    <ion-footer class="ion-no-border">
+      <div class="answers bq-sheet-foot">
         @for (
           answer of view().actions;
           track answer.action;
@@ -112,7 +130,7 @@ const CHOSEN = 'chosen';
           }
         }
       </div>
-    </ion-content>
+    </ion-footer>
   `,
 })
 export class AiImportProblemSheetComponent {

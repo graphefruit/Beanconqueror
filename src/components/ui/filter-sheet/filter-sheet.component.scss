@@ -293,11 +293,8 @@ ion-footer {
   margin-block-start: calc(var(--bq-space-1) - var(--bq-space-2));
 }
 
+// The foot itself is the sheet foot of _bq-blocks.
 .foot {
-  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
-  border-block-start: 1px solid var(--bq-border-card);
-  background: var(--bq-surface-sheet);
-
   ion-button {
     --border-radius: var(--bq-radius-pill);
     height: var(--bq-space-12);
