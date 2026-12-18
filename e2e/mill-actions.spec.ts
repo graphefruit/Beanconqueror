@@ -14,6 +14,7 @@ import {
   millAction,
   millBarAction,
   millCardButton,
+  millDetailPage,
   millNames,
   MILLS,
   openMillMenu,
@@ -131,7 +132,10 @@ test('"Details" in the bar opens the page of the grinder, and Back returns', asy
   await millBarAction(page, MILLS.electric, 'Details');
 
   await expect(
-    page.getByRole('heading', { level: 1, name: MILLS.electric }),
+    millDetailPage(page).getByRole('heading', {
+      level: 2,
+      name: MILLS.electric,
+    }),
   ).toBeVisible();
   // The list stays in the stack below the detail, with its own Back.
   await page

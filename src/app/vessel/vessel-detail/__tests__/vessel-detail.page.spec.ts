@@ -1,5 +1,10 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController, NavController } from '@ionic/angular';
@@ -7,6 +12,7 @@ import { ModalController, NavController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { Vessel } from '../../../../classes/vessel/vessel';
+import { DetailBarComponent } from '../../../../components/ui/detail/detail-bar.component';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
@@ -32,6 +38,19 @@ interface PageView {
 
 function view(page: VesselDetailPage): PageView {
   return page as unknown as PageView;
+}
+
+/** The bar of the details the page renders. */
+function barOf(fixture: ComponentFixture<unknown>): DetailBarComponent {
+  return fixture.debugElement.query(By.directive(DetailBarComponent))
+    .componentInstance as DetailBarComponent;
+}
+
+/** A part of the bar of the details the page renders. */
+function bar(fixture: ComponentFixture<unknown>, part: string): HTMLElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+    `app-detail-bar ${part}`,
+  );
 }
 
 describe('VesselDetailPage', () => {
@@ -71,11 +90,11 @@ describe('VesselDetailPage', () => {
         },
       ],
     });
-    // The detail itself is tested on its own.
+    // The detail itself is tested on its own; the page renders its bar.
     TestBed.overrideComponent(VesselDetailPage, {
       remove: { imports: [VesselDetailComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
-    TestBed.overrideTemplate(VesselDetailPage, '');
   });
 
   it('shows the vessel of its route', () => {
@@ -126,6 +145,19 @@ describe('VesselDetailPage', () => {
     expect(menu.run.calls.count()).toBe(1);
     expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/vessels');
     expect(view(fixture.componentInstance).menuOpen()).toBeFalse();
+  });
+
+  it('has the bar of the details: the kind, Edit named with it, Back to the list', async () => {
+    const fixture = TestBed.createComponent(VesselDetailPage);
+    await fixture.whenStable();
+
+    expect(bar(fixture, '.title').textContent).toBe('BREW_DATA_VESSEL');
+    expect(barOf(fixture).editLabel()).toBe('VESSEL.FORM_EDIT');
+    bar(fixture, '.edit').click();
+    bar(fixture, '.back').click();
+    await fixture.whenStable();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/vessels');
   });
 
   it('goes back when the vessel is deleted elsewhere', async () => {

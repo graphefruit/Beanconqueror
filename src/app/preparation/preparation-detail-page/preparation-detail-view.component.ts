@@ -115,13 +115,9 @@ interface UseText {
         }
       </span>
       <div class="titles">
-        @if (level() === 1) {
-          <h1 class="title" tabindex="-1">{{ preparation().name }}</h1>
-        } @else {
-          <h2 class="title" tabindex="-1" [id]="titleId()">
-            {{ preparation().name }}
-          </h2>
-        }
+        <h2 class="title" tabindex="-1" [attr.id]="titleId() ?? null">
+          {{ preparation().name }}
+        </h2>
         <p class="type">
           <span aria-hidden="true">{{ typeLine() }}</span>
           <span class="visually-hidden">{{ typeSaid() }}</span>
@@ -318,8 +314,6 @@ export class PreparationDetailViewComponent {
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** What the app learned of the machine; "checking" until it answered. */
   public readonly power = input<MachinePower>('checking');
-  /** The title is the heading of a page (1) or of a column beside a list (2). */
-  public readonly level = input<1 | 2>(1);
   /** Id of the title in a column, which names the region of the column. */
   public readonly titleId = input<string | undefined>(undefined);
 
