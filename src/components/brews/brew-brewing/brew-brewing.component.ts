@@ -74,6 +74,7 @@ import {
   brewFieldGroups,
   brewFieldLayout,
   EMPTY_BREW_FIELD_LAYOUT,
+  firstFields,
 } from '../../../brew-session/rules/brewFieldLayout';
 import { storedBrewTexts } from '../../../brew-session/rules/brewSuggestions';
 import {
@@ -263,6 +264,8 @@ const TIMER_BAR_ACTIONS: Partial<
   tare: (_timer) => _timer.__tareScale(),
 };
 
+/** Fields built per frame when the form opens, see buildNextFields. */
+const FIELDS_PER_FRAME = 2;
 /** Shared by every brew form without a stored method; it is only read. */
 let noPreparation: Preparation | undefined;
 
@@ -597,10 +600,22 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly beverageInput = viewChild('beverageInput', {
     read: ElementRef,
   });
-  /** The cards of fields before and after the blocks of machine and graph. */
-  protected readonly groups = computed(() =>
+  /**
+   * How many fields after the blocks are built. Building the whole form at
+   * once took one long frame when it opened; the fields below the blocks
+   * follow a few per frame (buildNextFields).
+   */
+  private readonly fieldsAfterBlocks = signal(0);
+  /** Resolves once every field of the form is built. */
+  private readonly allFieldsBuilt: Promise<void>;
+  private readonly cards = computed(() =>
     aroundBlockGroups(brewFieldGroups(this.brewFields())),
   );
+  /** The cards of fields before and after the blocks of machine and graph. */
+  protected readonly groups = computed(() => ({
+    before: this.cards().before,
+    after: firstFields(this.cards().after, this.fieldsAfterBlocks()),
+  }));
 
   private readonly brewTimer = viewChild('timer', { read: BrewTimerComponent });
   private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
@@ -759,6 +774,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       addCircleOutline,
     });
     effect(() => this.followScale());
+    this.allFieldsBuilt = new Promise((resolve) =>
+      this.buildNextFields(resolve),
+    );
+    this.destroyRef.onDestroy(() => {
+      cancelAnimationFrame(this.nextFieldsFrame);
+      clearTimeout(this.nextFieldsTask);
+    });
     // After rendering, so a graph shown for the new method exists.
     afterRenderEffect(() =>
       this.followGraphDevices({
@@ -766,6 +788,34 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         espresso: this.espresso(),
       }),
     );
+  }
+
+  private nextFieldsFrame: number | undefined;
+  private nextFieldsTask: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Builds the next fields in a task after the next frame: each step and the
+   * Ionic components it creates, which render in the frame after it, get a
+   * frame of their own. The values are in the brew, so a field shows and
+   * saves what was loaded whenever it is built.
+   */
+  private buildNextFields(_done: () => void): void {
+    this.nextFieldsFrame = requestAnimationFrame(() => {
+      this.nextFieldsTask = setTimeout(() => {
+        const built = this.fieldsAfterBlocks() + FIELDS_PER_FRAME;
+        const all =
+          built >=
+          this.cards().after.reduce((sum, card) => sum + card.keys.length, 0);
+        // Infinity: fields a new layout brings later are built at once.
+        this.fieldsAfterBlocks.set(all ? Infinity : built);
+        this.changeDetectorRef.detectChanges();
+        if (all) {
+          _done();
+        } else {
+          this.buildNextFields(_done);
+        }
+      });
+    });
   }
 
   /** Lets the graph's devices follow the method, however it was set. */
@@ -957,6 +1007,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         // Trigger change rating
         this.changedRating();
       } finally {
+        // The form's start state counts fields built after loading too.
+        await this.allFieldsBuilt;
         // Loading filled the brew in after awaits.
         this.changeDetectorRef.markForCheck();
         this.loaded.emit();
@@ -2236,20 +2288,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       }
     }
 
-    if (this.brewMillTimer) {
-      if (takes('mill_timer')) {
-        this.data.mill_timer = brew.mill_timer;
-        if (this.settings.brew_milliseconds) {
-          this.data.mill_timer_milliseconds = brew.mill_timer_milliseconds;
-        }
-        // The field can be gone by then, e.g. for a grinder without timer; a new one starts with the data.
-        setTimeout(() => {
-          this.brewMillTimer?.setTime(
-            this.data.mill_timer,
-            this.data.mill_timer_milliseconds,
-          );
-        }, 250);
+    // A timer field that is not built yet starts with the value in the brew.
+    if (takes('mill_timer')) {
+      this.data.mill_timer = brew.mill_timer;
+      if (this.settings.brew_milliseconds) {
+        this.data.mill_timer_milliseconds = brew.mill_timer_milliseconds;
       }
+      // The field can be gone by then, e.g. for a grinder without timer; a new one starts with the data.
+      setTimeout(() => {
+        this.brewMillTimer?.setTime(
+          this.data.mill_timer,
+          this.data.mill_timer_milliseconds,
+        );
+      }, 250);
     }
 
     if (takes('mill_speed')) {
@@ -2262,35 +2313,31 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.data.brew_temperature = brew.brew_temperature;
     }
 
-    if (this.brewTemperatureTime) {
-      if (takes('brew_temperature_time')) {
-        this.data.brew_temperature_time = brew.brew_temperature_time;
-        if (this.settings.brew_milliseconds) {
-          this.data.brew_temperature_time_milliseconds =
-            brew.brew_temperature_time_milliseconds;
-        }
-        setTimeout(() => {
-          this.brewTemperatureTime?.setTime(
-            this.data.brew_temperature_time,
-            this.data.brew_temperature_time_milliseconds,
-          );
-        }, 250);
+    if (takes('brew_temperature_time')) {
+      this.data.brew_temperature_time = brew.brew_temperature_time;
+      if (this.settings.brew_milliseconds) {
+        this.data.brew_temperature_time_milliseconds =
+          brew.brew_temperature_time_milliseconds;
       }
+      setTimeout(() => {
+        this.brewTemperatureTime?.setTime(
+          this.data.brew_temperature_time,
+          this.data.brew_temperature_time_milliseconds,
+        );
+      }, 250);
     }
 
-    if (this.timer) {
-      if (takes('brew_time')) {
-        this.data.brew_time = brew.brew_time;
-        if (this.settings.brew_milliseconds) {
-          this.data.brew_time_milliseconds = brew.brew_time_milliseconds;
-        }
-        setTimeout(() => {
-          this.timer?.setTime(
-            this.data.brew_time,
-            this.data.brew_time_milliseconds,
-          );
-        }, 250);
+    if (takes('brew_time')) {
+      this.data.brew_time = brew.brew_time;
+      if (this.settings.brew_milliseconds) {
+        this.data.brew_time_milliseconds = brew.brew_time_milliseconds;
       }
+      setTimeout(() => {
+        this.timer?.setTime(
+          this.data.brew_time,
+          this.data.brew_time_milliseconds,
+        );
+      }, 250);
     }
 
     if (takes('brew_quantity')) {
