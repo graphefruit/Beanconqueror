@@ -1,7 +1,14 @@
 // A question about analytics as a page of its own: the title, the text and
 // both answers at its end; the whole page scrolls. Its width is the reading
-// measure (bq-measure). The notch and the home indicator are kept clear by
-// the app and by .ion-page (app.scss), so they are not added here again.
+// measure (bq-measure). The notch is kept clear by the app.
+//
+// The home indicator is kept clear by .ion-page (app.scss) and, in a
+// full-screen modal without a footer, by Ionic in the scrolling content: on
+// these pages it would count twice. A sheet is no such modal and keeps it.
+:host(.analytics-page) {
+  padding-bottom: 0;
+}
+
 .column {
   display: flex;
   flex-direction: column;

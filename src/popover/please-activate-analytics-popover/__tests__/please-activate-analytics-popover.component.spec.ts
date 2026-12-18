@@ -205,6 +205,10 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
     }
   });
 
+  it('lays out as the page of the question, the home indicator counted once', () => {
+    expect(page().classList).toContain('analytics-page');
+  });
+
   it('ends hardware back with the dialog', () => {
     fixture.destroy();
     expect(hardwareBack).toHaveBeenCalledTimes(1);

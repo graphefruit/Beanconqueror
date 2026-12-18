@@ -195,10 +195,20 @@ describe('AnalyticsPopoverComponent', () => {
       document.documentElement.classList.remove('bq-tablet');
     });
 
-    it('does not add the safe areas, which the app keeps clear already', () => {
-      const { column } = shown();
-      expect(getComputedStyle(column).paddingTop).toBe('8px');
-      expect(getComputedStyle(column).paddingBottom).toBe('32px');
+    it('counts the home indicator once: not in the column, nor in the page', () => {
+      // The rule of every page in app.scss, which is not loaded in tests.
+      const appRule = document.createElement('style');
+      appRule.textContent = '.ion-page { padding-bottom: 34px; }';
+      document.head.appendChild(appRule);
+      try {
+        const { column } = shown();
+        page().classList.add('ion-page');
+        expect(getComputedStyle(page()).paddingBottom).toBe('0px');
+        expect(getComputedStyle(column).paddingTop).toBe('8px');
+        expect(getComputedStyle(column).paddingBottom).toBe('32px');
+      } finally {
+        appRule.remove();
+      }
     });
 
     it('puts the answers at the end on a phone', () => {

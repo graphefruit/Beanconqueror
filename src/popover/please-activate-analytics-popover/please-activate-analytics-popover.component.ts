@@ -27,7 +27,7 @@ import { analyticsPage } from '../analytics-popover/analytics-page';
     './please-activate-analytics-popover.component.scss',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page analytics-page' },
   imports: [TranslatePipe, IonContent, IonButton],
 })
 export class PleaseActivateAnalyticsPopoverComponent {

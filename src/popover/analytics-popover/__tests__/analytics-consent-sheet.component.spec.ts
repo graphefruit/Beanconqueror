@@ -45,6 +45,23 @@ describe('AnalyticsConsentSheetComponent', () => {
     expect(dismiss).toHaveBeenCalledWith(undefined, 'consented');
   });
 
+  it('keeps the home indicator clear through the page, as a sheet has nothing else', async () => {
+    const appRule = document.createElement('style');
+    appRule.textContent = '.ion-page { padding-bottom: 34px; }';
+    document.head.appendChild(appRule);
+    const fixture = TestBed.createComponent(AnalyticsConsentSheetComponent);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.classList.add('ion-page');
+    document.body.appendChild(element);
+    try {
+      expect(getComputedStyle(element).paddingBottom).toBe('34px');
+    } finally {
+      element.remove();
+      appRule.remove();
+    }
+  });
+
   it('resolves true only for "Activate"', async () => {
     const onWillDismiss = jasmine.createSpy('onWillDismiss');
     const modal = {
