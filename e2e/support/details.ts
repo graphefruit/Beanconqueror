@@ -19,8 +19,11 @@ export function detailHead(page: Page): Locator {
 }
 
 /** The title of the bar of the details: the kind of the entry. */
-export function detailTitle(page: Page): Locator {
-  return details(page).getByRole('heading', { level: 1 });
+export function detailTitle(
+  page: Page,
+  scope: Locator = details(page),
+): Locator {
+  return scope.getByRole('heading', { level: 1 });
 }
 
 /** The name of the entry in the head of the details. */
@@ -93,20 +96,37 @@ export async function detailTerms(group: Locator): Promise<string[]> {
     );
 }
 
-/** A button of the bar of the details: Back, Edit or "…". */
+/**
+ * A button of the bar of the details: Back, Edit or "…"; `scope` is the
+ * page of another kind with the same bar (a grinder, a method).
+ */
 export function detailBarButton(
   page: Page,
   name: 'Back' | 'Edit' | 'More',
+  scope: Locator = details(page),
 ): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
-  const bar = details(page).locator('app-detail-bar');
+  const bar = scope.locator('app-detail-bar');
   if (name === 'More') {
     return bar.getByRole('button', { name: /^More actions for / });
   }
   // Edit is named with its object: "Edit brew".
   return name === 'Edit'
-    ? bar.getByRole('button', { name: /^Edit (brew|bean)$/ })
+    ? bar.getByRole('button', {
+        name: /^Edit (brew|bean|grinder|preparation|water|vessel)$/,
+      })
     : bar.getByRole('button', { name, exact: true });
+}
+
+/**
+ * The word "Edit" in the bar of `scope`, shown where the bar has room; the
+ * pencil stands in for it where it has not.
+ */
+export function detailBarEditWord(scope: Locator): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return scope.locator('app-detail-bar .edit').getByText('Edit', {
+    exact: true,
+  });
 }
 
 /** The main button in the footer of the details. */

@@ -107,7 +107,7 @@
             "main": "src/test.ts",
             "tsConfig": "src/tsconfig.spec.json",
             "karmaConfig": "src/karma.conf.js",
-            "styles": [],
+            "styles": ["src/theme/_outline-pill.scss"],
             "scripts": [],
             "assets": [
               {

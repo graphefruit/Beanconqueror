@@ -311,21 +311,63 @@ describe('CardValuesComponent', () => {
     });
   });
 
-  it('makes a linked value the button that opens it, named by the value with its term before it', async () => {
+  it('makes a linked value the button that opens it, named by its term and value', async () => {
     fixture.componentInstance.values.set([
       DOSE,
-      { key: 'mill', label: 'Mühle', shown: 'Comandante', link: true },
+      {
+        key: 'mill',
+        label: 'Mühle',
+        shown: 'Comandante',
+        link: true,
+        wide: true,
+      },
+      {
+        key: 'ey',
+        label: 'Extraktion',
+        shown: '20 %',
+        spoken: '20 Prozent',
+        labelSaid: 'Extraktionsausbeute',
+        link: true,
+      },
     ]);
     await settle();
     expect(cell('dose').querySelector('button')).toBeNull();
     const button = cell('mill').querySelector<HTMLButtonElement>('dd button');
     expect(button.textContent.trim()).toBe('Comandante');
+    expect(button.getAttribute('aria-label')).toBe('Mühle, Comandante');
+    expect(
+      cell('ey').querySelector('dd button').getAttribute('aria-label'),
+    ).toBe('Extraktionsausbeute, 20 Prozent');
     expect(button.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
       'true',
     );
     expect(cell('mill').querySelector('dt').textContent).toBe('Mühle');
     button.click();
     expect(fixture.componentInstance.opened).toEqual(['mill']);
+  });
+
+  it('makes the whole cell of a link its target, its arrow at the end of the cell', async () => {
+    fixture.componentInstance.values.set([
+      DOSE,
+      { key: 'mill', label: 'Mühle', shown: 'Comandante', link: true },
+    ]);
+    // The token of the app, which unit tests do not load.
+    host().style.setProperty('--bq-touch-target', '44px');
+    await settle();
+    const mill = cell('mill');
+    const button = mill.querySelector<HTMLButtonElement>('dd button');
+    const box = mill.getBoundingClientRect();
+    const chevron = button.querySelector('ion-icon').getBoundingClientRect();
+    expect(Math.abs(chevron.right - box.right)).toBeLessThan(1);
+    // A tap on the term lands on the button, as does one at the start.
+    const label = mill.querySelector('dt').getBoundingClientRect();
+    const at = (x: number, y: number) =>
+      document.elementFromPoint(x, y)?.closest('button');
+    expect(at(label.left + 2, label.top + label.height / 2)).toBe(button);
+    expect(at(box.left + 2, box.bottom - 2)).toBe(button);
+    // At least 44 high.
+    const target = getComputedStyle(button, '::after');
+    expect(parseFloat(target.height)).toBeGreaterThanOrEqual(44);
   });
 
   it('gives a value that does not fit its cell the full width', async () => {

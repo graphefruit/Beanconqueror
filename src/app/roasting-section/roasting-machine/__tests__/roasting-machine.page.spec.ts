@@ -122,9 +122,12 @@ describe('RoastingMachinePage', () => {
     expect(shown.status()).toBe('1 roasting machine in the archive');
   });
 
-  it('offers the search only from nine machines on', () => {
+  it('offers the search only from nine machines on, sort and filter from the first', () => {
     const shown = page();
     expect(shown.showSearch()).toBeFalse();
+    expect(shown.filterSay()).toMatch(/^Sort and filter, /);
+
+    stores.machines.set([]);
     expect(shown.filterSay()).toBe('');
 
     stores.machines.set(

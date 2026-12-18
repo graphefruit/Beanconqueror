@@ -97,10 +97,10 @@ interface FieldRow {
         ><ion-icon [name]="illustration()"
       /></span>
     }
-    @if (titleId()) {
-      <h2 class="title" tabindex="-1" [id]="titleId()">{{ heading() }}</h2>
-    } @else if (heading()) {
-      <h1 class="title">{{ heading() }}</h1>
+    @if (heading()) {
+      <h2 class="title" tabindex="-1" [attr.id]="titleId() || null">
+        {{ heading() }}
+      </h2>
     }
     @if (meta()) {
       <p class="meta">{{ meta() }}</p>
@@ -169,9 +169,9 @@ export class MillDetailComponent {
   private readonly uiImage = inject(UIImage);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
-  /** The name as the page title below the photo, where the head has none. */
+  /** The name below the photo; the bar above names the kind (h1). */
   public readonly heading = input('');
-  /** Beside the list: the name is the title of the column (h2) by this id. */
+  /** Beside the list: the name is the title of the column by this id. */
   public readonly titleId = input('');
   /** A value asks to open the form at its field. */
   public readonly edit = output<MillFormFocus>();

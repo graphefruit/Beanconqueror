@@ -140,6 +140,22 @@ export function cuppingScore(page: Page): Locator {
   return cuppingPage(page).locator('.score .number');
 }
 
+/** The dots of the set features in the small net beside the score. */
+export function cuppingNetDots(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return cuppingPage(page).locator('app-cupping-net .dot');
+}
+
+/** An aroma row of the aroma sheet, by the start of its name. */
+export function flavorRow(page: Page, name: string): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return flavorSheet(page)
+    .locator('.row')
+    .filter({
+      has: page.getByRole('checkbox', { name: new RegExp(`^${name}\\b`) }),
+    });
+}
+
 /** The aromas listed on the cupping page. */
 export function cuppingAromas(page: Page): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)

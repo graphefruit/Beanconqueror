@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 
 import {
+  IonButton,
   IonContent,
   IonHeader,
   IonIcon,
@@ -91,6 +92,7 @@ interface Row {
     ListHeadComponent,
     IonContent,
     IonHeader,
+    IonButton,
     IonIcon,
     IonItem,
     IonLabel,

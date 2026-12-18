@@ -12,7 +12,7 @@ import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { beanSearchTexts } from '../../stores/beans/bean-list-rules';
-import { beanAgeInDays } from '../../stores/beans/bean-rules';
+import { beanAgeInDays, isSelfRoasted } from '../../stores/beans/bean-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
 import { asText } from '../../stores/core/stored-entry-fields';
 import { UIBeanHelper } from '../uiBeanHelper';
@@ -83,6 +83,8 @@ export class BeanSortFilterHelperService {
     );
 
     filterBeans = this.manageFavourites(_filter, filterBeans);
+
+    filterBeans = this.manageSelfRoasted(_filter, filterBeans);
 
     // Rating filter is always active
     filterBeans = this.manageRating(filterBeans, _filter);
@@ -397,5 +399,14 @@ export class BeanSortFilterHelperService {
       return filterBeans.filter((e) => e.favourite === true);
     }
     return filterBeans;
+  }
+
+  private manageSelfRoasted(
+    filter: IBeanPageFilter,
+    filterBeans: Bean[],
+  ): Bean[] {
+    return filter.self_roasted
+      ? filterBeans.filter((bean) => isSelfRoasted(bean))
+      : filterBeans;
   }
 }

@@ -10,12 +10,12 @@ import {
   beansByName,
   beanSearchTexts,
   countBySegment,
-  favouriteCount,
   isActiveBean,
   offeredStates,
   perSegment,
   roasterCounts,
   segmentOf,
+  shownCount,
   withoutBeanFilterValue,
 } from '../bean-list-rules';
 
@@ -198,7 +198,7 @@ describe('bean list view', () => {
 
     expect(heads(result)).toEqual([
       ['stock', 'open', 1],
-      ['group-bag', 'frozen', 2],
+      ['group-bag-frozen', 'frozen', 2],
       ['f2', undefined, undefined],
     ]);
     // The states are counted as the heads count them, also those not shown.
@@ -241,34 +241,72 @@ describe('bean list view', () => {
     const result = beanListRows(portions, { query: '', states: ['frozen'] });
 
     expect(result.rows.map((row) => [row.key, row.portions.length])).toEqual([
-      ['group-bag', 2],
+      ['group-bag-frozen', 2],
       ['single', 0],
     ]);
     expect(result.rows[0].bean.config.uuid).toBe('p1');
     expect(result.shown).toBe(3);
   });
 
-  it('keeps the bag the portions came from, and archived portions, on cards of their own', () => {
+  it('keeps the bag the portions came from on a card of its own and groups the portions per state', () => {
     // Freezing gives the original bag the group id of its portions.
+    const thawed = { frozenDate: FROZEN, unfrozenDate: FROZEN };
     const beans = [
       bean('original', { frozenGroupId: 'bag' }),
-      bean('used', {
-        finished: true,
+      bean('used', { ...thawed, finished: true, frozenGroupId: 'bag' }),
+      bean('t1', { ...thawed, frozenGroupId: 'bag' }),
+      bean('p1', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
+      bean('t2', { ...thawed, frozenGroupId: 'bag' }),
+      bean('p2', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
+      bean('used2', {
         frozenDate: FROZEN,
+        finished: true,
+        frozenGroupId: 'bag',
+      }),
+    ];
+    const result = beanListRows(beans, { query: 'x', states: ['open'] });
+
+    expect(
+      result.rows.map((row) => [
+        row.key,
+        row.bean.config.uuid,
+        row.portions.map((portion) => portion.config.uuid),
+      ]),
+    ).toEqual([
+      ['original', 'original', []],
+      ['group-bag-open', 't1', ['t1', 't2']],
+      ['group-bag-frozen', 'p1', ['p1', 'p2']],
+      ['group-bag-archive', 'used', ['used', 'used2']],
+    ]);
+    expect(result.rows[0].head).toEqual({ state: 'open', count: 2 });
+    expect(result.rows[2].head).toEqual({ state: 'frozen', count: 1 });
+    expect(result.counts).toEqual({ open: 2, frozen: 1, archive: 1 });
+    expect(result.shown).toBe(7);
+    // The note under an empty list names archived beans, not cards.
+    expect(beanListRows(beans, { query: '', states: ['open'] }).archived).toBe(
+      2,
+    );
+  });
+
+  it('shows a single portion of a state on a card of its own', () => {
+    const beans = [
+      bean('t1', {
+        frozenDate: FROZEN,
+        unfrozenDate: FROZEN,
         frozenGroupId: 'bag',
       }),
       bean('p1', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
       bean('p2', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
     ];
-    const result = beanListRows(beans, { query: 'x', states: ['open'] });
+    const result = beanListRows(beans, {
+      query: '',
+      states: ['open', 'frozen'],
+    });
 
     expect(result.rows.map((row) => [row.key, row.portions.length])).toEqual([
-      ['original', 0],
-      ['group-bag', 2],
-      ['used', 0],
+      ['t1', 0],
+      ['group-bag-frozen', 2],
     ]);
-    expect(result.rows[1].bean.config.uuid).toBe('p1');
-    expect(result.rows[1].head).toEqual({ state: 'frozen', count: 1 });
   });
 
   it('counts the filters set: favourites, states and each property', () => {
@@ -317,6 +355,7 @@ describe('bean list view', () => {
     const set = {
       ...none,
       favourite: true,
+      self_roasted: true,
       rating: { upper: 5, lower: 3 },
       roast_range: { upper: 4, lower: 1 },
       bean_roasting_type: ['FILTER', 'OMNI'],
@@ -337,6 +376,7 @@ describe('bean list view', () => {
         beanFilterValues(set, none, ['frozen']).map((one) => one.key),
       ).toEqual([
         'favourite',
+        'self_roasted',
         'state:frozen',
         'type:FILTER',
         'type:OMNI',
@@ -363,6 +403,8 @@ describe('bean list view', () => {
         states: ['archive'],
       });
       expect(without('favourite').filter.favourite).toBeFalse();
+      expect(without('self_roasted').filter.self_roasted).toBeFalse();
+      expect(without('self_roasted').filter.favourite).toBeTrue();
       expect(without('rating').filter.rating).toEqual(none.rating);
       expect(without('roast').filter.roast_range).toEqual(none.roast_range);
       expect(without('from:2026-01-01').filter.roastingDateStart).toBe('');
@@ -436,24 +478,31 @@ describe('roaster counts', () => {
   });
 });
 
-describe('favourite count', () => {
+describe('shown count', () => {
   const beans = [
     entry('a', { favourite: true }),
     entry('b', { favourite: true, finished: true }),
     entry('c', { favourite: true, frozenDate: FROZEN_AT }),
     entry('d', { finished: true }),
   ];
+  const favourite = (bean: IBean) => bean.favourite;
 
   it('counts the favourites of the states ticked, as the result does', () => {
-    expect(favouriteCount(beans, { query: '', states: ['open'] })).toBe(1);
-    expect(favouriteCount(beans, { query: '', states: ['archive'] })).toBe(1);
+    expect(shownCount(beans, { query: '', states: ['open'] }, favourite)).toBe(
+      1,
+    );
     expect(
-      favouriteCount(beans, { query: '', states: ['open', 'frozen'] }),
+      shownCount(beans, { query: '', states: ['archive'] }, favourite),
+    ).toBe(1);
+    expect(
+      shownCount(beans, { query: '', states: ['open', 'frozen'] }, favourite),
     ).toBe(2);
   });
 
   it('counts all states while searching', () => {
-    expect(favouriteCount(beans, { query: 'x', states: ['open'] })).toBe(3);
+    expect(shownCount(beans, { query: 'x', states: ['open'] }, favourite)).toBe(
+      3,
+    );
   });
 });
 

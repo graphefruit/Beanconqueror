@@ -1,14 +1,18 @@
 import { expect, test } from './fixtures';
+import { setDarkTheme } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { brewAction } from './support/brew-form';
+import { contrast, type Rgb } from './support/colour';
 import {
   CUPPING_VALUES,
   cuppingAromas,
   cuppingField,
+  cuppingNetDots,
   cuppingPage,
   cuppingScore,
   cuppingSheet,
   cuppingStep,
+  flavorRow,
   flavorSheet,
   openBeanCupping,
   openBrewCupping,
@@ -67,8 +71,11 @@ test('a brew never cupped shows no values; − and + start at 5, a typed value c
 
   await expect(cuppingField(page, 'Body')).toHaveValue('');
   await expect(cuppingScore(page)).toHaveText('–');
+  await expect(cuppingNetDots(page)).toHaveCount(0);
   await cuppingStep(page, 'Body', 'decrease').click();
   await expect(cuppingField(page, 'Body')).toHaveValue('5.0');
+  // The net beside the score answers from the first value on.
+  await expect(cuppingNetDots(page)).toHaveCount(1);
   await cuppingStep(page, 'Body', 'increase').click();
   await expect(cuppingField(page, 'Body')).toHaveValue('5.5');
   await cuppingField(page, 'Finish').fill('7.5');
@@ -78,6 +85,7 @@ test('a brew never cupped shows no values; − and + start at 5, a typed value c
   await expect(
     cuppingPage(page).getByText('2 of 10 features', { exact: true }),
   ).toBeVisible();
+  await expect(cuppingNetDots(page)).toHaveCount(2);
 
   await cuppingPage(page).getByRole('button', { name: 'Save' }).click();
   await expect(toast(page, 'Cupping saved')).toBeVisible();
@@ -144,6 +152,59 @@ test('aromas ticked in the sheet count on the page and are saved once', async ({
   const stored = await storedBrewCupping(page);
   expect(stored.cupped_flavor.predefined_flavors).toEqual({ '4': true });
   expect(stored.cupped_flavor.custom_flavors).toEqual(['Malt']);
+});
+
+test('the stripe of every aroma, also a near-white one, stands out from its row', async ({
+  page,
+}) => {
+  await startForCupping(page);
+  await openBrewCupping(page);
+  await cuppingPage(page)
+    .getByRole('button', { name: 'Add aromas/flavors' })
+    .click();
+  const sheet = flavorSheet(page);
+  // Cream is the palest colour of the wheel; Sweet & Sugary a pale group, tinted in its colour.
+  for (const name of ['Sweet & Roasting Notes', 'Sweet & Sugary']) {
+    await sheet.getByRole('button', { name: new RegExp(`^${name}: `) }).click();
+  }
+  for (const dark of [false, true]) {
+    await setDarkTheme(page, dark);
+    for (const name of ['Cream', 'Sweet & Sugary']) {
+      const { ring, row, width } = await flavorRow(page, name).evaluate(
+        (element) => {
+          // Lays the colours over each other as drawn and reads the result.
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 1;
+          const context = canvas.getContext('2d', {
+            willReadFrequently: true,
+          }) as CanvasRenderingContext2D;
+          const paint = (...colours: string[]): number[] => {
+            for (const colour of colours) {
+              context.fillStyle = colour;
+              context.fillRect(0, 0, 1, 1);
+            }
+            return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+          };
+          const surface = getComputedStyle(
+            element.closest('ion-content') as Element,
+          ).getPropertyValue('--background');
+          const rowBackground = getComputedStyle(element).backgroundColor;
+          const stripe = getComputedStyle(element, '::before');
+          return {
+            row: paint(surface, rowBackground),
+            ring: paint(
+              surface,
+              rowBackground,
+              stripe.boxShadow.split(' 0px')[0],
+            ),
+            width: parseFloat(stripe.width),
+          };
+        },
+      );
+      expect(contrast(ring as Rgb, row as Rgb)).toBeGreaterThanOrEqual(3);
+      expect(width).toBeGreaterThanOrEqual(6);
+    }
+  }
 });
 
 test('the brew details show the cupping to read and open it for editing', async ({

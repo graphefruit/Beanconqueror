@@ -122,7 +122,10 @@ describe('WaterDetailComponent', () => {
       'no value',
       '150 parts per million',
     ]);
-    expect(element().querySelector('h1.title')?.textContent).toBe('Tap water');
+    expect(element().querySelector('h1')).toBeNull();
+    expect(element().querySelector('h2.title')?.textContent?.trim()).toBe(
+      'Tap water',
+    );
     // A custom water names no profile.
     expect(element().querySelector('.meta')).toBeNull();
   });

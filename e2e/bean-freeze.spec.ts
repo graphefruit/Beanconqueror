@@ -1,5 +1,9 @@
 import { expect, test } from './fixtures';
-import { BEANS, PORTION_GROUP_ID } from './support/bean-data';
+import {
+  BEANS,
+  createBeanDataSet,
+  PORTION_GROUP_ID,
+} from './support/bean-data';
 import {
   BEAN_TEST_NOW,
   beanAction,
@@ -21,6 +25,9 @@ import {
   storedBeans,
   storedBeansNamed,
 } from './support/beans';
+import { brewField, saveBrew } from './support/brew-form';
+import { storedBrews } from './support/brew-list';
+import { seedDatabase } from './support/seed';
 import { toast } from './support/toast';
 
 /**
@@ -243,4 +250,74 @@ test('thawing a part of a frozen bean splits it', async ({ page }) => {
   await showBeanSegment(page, 'Available');
   await searchBeans(page, 'Zeta');
   await expect(beanCards(page)).toHaveCount(3);
+});
+
+test('a frozen portion is brewed from its row and stays frozen', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await showBeanSegment(page, 'Frozen');
+  const head = beanCardHead(page, BEANS.portion);
+  await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  const card = beanCard(page, BEANS.portion).first();
+
+  // The row first, then its button, which names the portion it brews with.
+  await card.getByRole('button', { name: /^Portion 2, / }).focus();
+  await page.keyboard.press('Tab');
+  const brew = card.getByRole('button', { name: 'Brew, Portion 2, ZP2' });
+  await expect(brew).toBeFocused();
+  const target = (await brew.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(40);
+  await page.keyboard.press('Enter');
+  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await saveBrew(page);
+
+  const portion = (await storedBeansNamed(page, BEANS.portion)).find(
+    (bean) => bean.frozenId === 'ZP2',
+  )!;
+  expect(portion.unfrozenDate).toBeFalsy();
+  await expect
+    .poll(async () =>
+      (await storedBrews(page)).filter(
+        (one) => one.bean === portion.config.uuid,
+      ),
+    )
+    .toHaveLength(1);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
+});
+
+test('thawed portions of one bag share a card in stock, beside the bag they came from', async ({
+  page,
+}) => {
+  const data = createBeanDataSet({ now: BEAN_TEST_NOW });
+  const portions = data.BEANS.filter((bean) => bean.name === BEANS.portion);
+  // Two of the three portions thawed, one still frozen.
+  for (const portion of portions.slice(0, 2)) {
+    portion.unfrozenDate = portion.frozenDate;
+  }
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+  await openBeansTab(page);
+  await searchBeans(page, 'Zeta');
+
+  // The bag they came from, the thawed pair and the frozen one.
+  await expect(beanCards(page)).toHaveCount(3);
+  const head = beanCardHead(page, BEANS.portion).first();
+  await expect(head).toHaveAccessibleName(
+    // The card stands for both portions: it names neither id.
+    new RegExp(`^${BEANS.portion} ?, Thawed, (?!.*ZP).*2 portions, 160 grams`),
+  );
+  await head.click();
+  const card = beanCard(page, BEANS.portion).first();
+  // Compact names the state below the name only; the portions keep the
+  // numbers of their whole bag.
+  await expect(
+    card.getByRole('button', { name: /^Brew, Portion \d, ZP\d$/ }),
+  ).toHaveCount(2);
+  // Number and unit are joined by a non-breaking space.
+  await expect(
+    card.getByRole('button', { name: /^Portion \d, 80 g, Frozen id ZP\d$/ }),
+  ).toHaveText([/^Portion 1\s·\s80\sg/, /^Portion 2\s·\s80\sg/]);
 });

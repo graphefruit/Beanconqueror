@@ -360,3 +360,59 @@ test('the bean filter is a page of the sheet that lists every bean with its fact
   );
   await expect(brewPropertyRow(page, 'Bean Type')).toBeFocused();
 });
+
+test.describe('with the largest text 320 wide', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 700 } });
+
+  test('the count of the filters set leaves the symbol of the button readable', async ({
+    page,
+  }) => {
+    const data = createBrewListDataSet();
+    data.SETTINGS[0].brew_filter = brewFilters(FILTERS[0].filter(data));
+    await startWithBrews(page, data);
+    const button = brewFilterButton(page);
+    await expect(button).toHaveAccessibleName(/, 1 filter set$/);
+
+    const boxes = await button.evaluate((inner) => {
+      const host = (inner.getRootNode() as ShadowRoot).host.closest(
+        'app-header-button',
+      )!;
+      const box = (element: Element) => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return { left, top, right, bottom };
+      };
+      return {
+        button: box(host.querySelector('ion-button')!),
+        icon: box(host.querySelector('ion-icon')!),
+        badge: box(host.querySelector('.badge')!),
+      };
+    });
+    const { button: outer, icon, badge } = boxes;
+    // The button keeps its 44, the symbol has grown to 36.
+    expect(Math.round(outer.right - outer.left)).toBe(44);
+    expect(Math.round(outer.bottom - outer.top)).toBe(44);
+    expect(Math.round(icon.right - icon.left)).toBe(36);
+    // The count stays in the top end corner: it covers at most a fifth of
+    // the symbol and none of its lower half.
+    const covered =
+      Math.max(
+        0,
+        Math.min(icon.right, badge.right) - Math.max(icon.left, badge.left),
+      ) *
+      Math.max(
+        0,
+        Math.min(icon.bottom, badge.bottom) - Math.max(icon.top, badge.top),
+      );
+    const area = (icon.right - icon.left) * (icon.bottom - icon.top);
+    expect(covered / area).toBeLessThanOrEqual(0.2);
+    expect(badge.bottom).toBeLessThanOrEqual((icon.top + icon.bottom) / 2);
+    expect(badge.top).toBeGreaterThanOrEqual(outer.top);
+    expect(badge.right).toBeLessThanOrEqual(outer.right + 0.5);
+    // In line with the other symbol of the bar.
+    const view = await page
+      .getByRole('button', { name: /^View/ })
+      .filter({ visible: true })
+      .boundingBox();
+    expect(Math.round(view!.y)).toBe(Math.round(outer.top));
+  });
+});

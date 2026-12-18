@@ -10,6 +10,9 @@
       />
       <app-bar-title [title]="'PROFILE_HUB.GREEN_BEANS' | translate" titleId="green-bean-list-title" />
     </ng-container>
+    @if (searchable()) {
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="archive() ? 1 : 0" (clicked)="openFilter()" />
+    }
   </app-header>
 </ion-header>
 
@@ -106,13 +109,10 @@
     [recent]="recent.terms()"
     [searchable]="searchable()"
     [query]="query()"
-    [filterSay]="filterSay()"
-    [filterCount]="archive() ? 1 : 0"
     (searched)="search($event)"
     (typing)="typing.set($event)"
     (committed)="recent.remember($event)"
     (recentCleared)="recent.clear()"
-    (filter)="openFilter()"
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list. -->
     <app-add-button [label]="'A11Y.ADD_GREEN_BEAN' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />

@@ -149,7 +149,11 @@ export async function showBeanSegment(
   if ((await wanted.count()) > 0 && !(await wanted.isChecked())) {
     await wanted.click();
   }
-  for (const label of ['Only favourites', ...Object.values(SHOW_BOXES)]) {
+  for (const label of [
+    'Only favourites',
+    'Only self-roasted',
+    ...Object.values(SHOW_BOXES),
+  ]) {
     const checkbox = box(label);
     if (
       label !== SHOW_BOXES[name] &&
@@ -236,6 +240,24 @@ export async function openFirstBeanCard(page: Page): Promise<Locator> {
   return beanCards(page)
     .first()
     .getByRole('button', { name: /^More actions for / });
+}
+
+/** The icons of the signs in the head of a bean card: "snow-outline", "flame-outline". */
+export function beanCardSigns(card: Locator): Promise<string[]> {
+  return card.evaluate((element) =>
+    [...element.querySelectorAll('app-card-sign ion-icon')].map(
+      (icon) => icon.getAttribute('name') ?? '',
+    ),
+  );
+}
+
+/** How full each segment of the rest of the bag below the head of a bean card is drawn, 0–1. */
+export function beanRestFills(card: Locator): Promise<number[]> {
+  return card.evaluate((element) =>
+    [...element.querySelectorAll<HTMLElement>('app-bean-rest .bars b')].map(
+      (bar) => Number(bar.style.getPropertyValue('--fill')),
+    ),
+  );
 }
 
 /** The head of the card of `name`, which opens and closes it. */

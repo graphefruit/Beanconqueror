@@ -13,6 +13,9 @@
       }
       <app-bar-title [title]="kind.title | translate" titleId="mill-list-title" />
     </ng-container>
+    @if (filterSay()) {
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" (clicked)="openFilter()" />
+    }
   </app-header>
 </ion-header>
 
@@ -129,8 +132,6 @@
     [recent]="recent.terms()"
     [searchable]="showSearch()"
     [query]="query()"
-    [filterSay]="filterSay()"
-    (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
     (committed)="recent.remember($event)"

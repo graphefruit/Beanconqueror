@@ -51,6 +51,15 @@ test('the profile leads to the machines, used last first, and Details to the roa
   await expect(machineArchiveRow(page)).toHaveAccessibleName(
     'Archive, 1 roasting machine',
   );
+  // Few machines have no search yet, but sorting and filtering in the bar.
+  await expect(
+    page.getByRole('searchbox', { name: 'Search roasting machines' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('banner').filter({ visible: true }).getByRole('button', {
+      name: 'Sort and filter, sorted by Used last first',
+    }),
+  ).toBeVisible();
 
   await openMachineCard(page, MACHINES.aillio);
   // The green bean weight of both roasts counts: 300 g and 1,200 g.

@@ -279,15 +279,24 @@ const SCREENS: Screen[] = [
       // Its head opens it and shows the "…".
       await card.getByRole('button').first().click();
       // eslint-disable-next-line playwright/no-raw-locators -- the "…" of the card by its place, not its text
-      await page.locator('app-card-actions button.more').first().click();
-      const cupping =
-        '[role=menuitem]:has(ion-icon[name="beanconqueror-cupping"])';
-      await page.locator(cupping).click();
+      const more = card.locator('app-card-actions button.more');
+      // eslint-disable-next-line playwright/no-raw-locators -- the entry by its symbol, whatever its language
+      const cupping = page.locator(
+        '[role=menuitem]:has(ion-icon[name="beanconqueror-cupping"])',
+      );
+      // A tap while the card still opens can miss the sheet; tap again then.
+      for (let tries = 0; tries < 5 && !(await cupping.isVisible()); tries++) {
+        await more.click();
+        await cupping
+          .waitFor({ state: 'visible', timeout: 2000 })
+          .catch(() => undefined);
+      }
+      await cupping.click();
       // eslint-disable-next-line playwright/no-raw-locators -- the row to the aromas by its place, not its text
       await page.locator('app-cupping-page section.aromas button.link').click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       const sheet = page.locator('app-cupping-flavor-sheet');
-      await expect(sheet).toBeVisible();
+      await sheet.waitFor();
       // eslint-disable-next-line playwright/no-raw-locators -- the arrow of the first group, whatever its language
       await sheet.locator('.expand').first().click();
     },

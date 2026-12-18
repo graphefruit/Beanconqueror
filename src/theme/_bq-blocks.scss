@@ -203,9 +203,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     --min-height: var(--bq-touch-target);
   }
 
-  // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44
-  // (V4 2.1); a symbol alone grows with the text, at most to 36.
-  app-header.bq-list-bar ion-toolbar.bq-head ion-button {
+  // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44;
+  // a symbol alone grows with the text, at most to 36. The head of the
+  // Sanremo pages has the same symbols.
+  app-header.bq-list-bar ion-toolbar.bq-head ion-button,
+  app-sr-page-head ion-button {
     --padding-start: 0;
     --padding-end: 0;
     --padding-top: 0;
