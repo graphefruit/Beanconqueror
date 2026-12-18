@@ -215,19 +215,11 @@ test.describe('with the largest text on the smallest phone', () => {
   }) => {
     await startWithMills(page);
     await millBarAction(page, MILLS.hand, 'Details');
-    // Until the page has slid in, the last visible "Edit" is the one of the card.
-    await expect(
-      page.getByRole('button', {
-        name: `More actions for ${MILLS.hand}`,
-        exact: true,
-      }),
-    ).toBeVisible();
+    // The card behind the sliding page has an "Edit" and "…" of its own.
+    const detail = page.locator('app-mill-detail-page');
     const boxes = await Promise.all(
       ['Edit', `More actions for ${MILLS.hand}`].map(async (name) => {
-        const button = page
-          .getByRole('button', { name, exact: true })
-          .filter({ visible: true })
-          .last();
+        const button = detail.getByRole('button', { name, exact: true });
         await expect(button).toBeVisible();
         return (await button.boundingBox())!;
       }),
