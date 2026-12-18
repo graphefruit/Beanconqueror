@@ -153,9 +153,15 @@ describe('brewDetailGroups', () => {
     const shown = brewDetailGroups(layout, facts({ graph: true })).flatMap(
       (group) => group.keys,
     );
-    // Without a parameter of their own: the graph, the aromas and the
+    // Shown without their switch: the bean, the graph, the aromas and the
     // cupping of the brew. The ratio needs dose and water.
-    expect(shown).toEqual(['graph', 'flavors', 'cupping', 'cupping_note']);
+    expect(shown).toEqual([
+      'bean_type',
+      'graph',
+      'flavors',
+      'cupping',
+      'cupping_note',
+    ]);
   });
 
   it('follows the parameters of a preparation that brings its own', () => {
@@ -192,9 +198,12 @@ describe('brewDetailGroups', () => {
     expect(keysOf(allOn(), 'beans')).toEqual(['bean_type']);
   });
 
-  it('lists no beans of a brew without one or whose bean field is switched off', () => {
+  it('lists the bean even where its field is switched off: it names the brew', () => {
     const layout = allOn().filter((key) => key !== 'bean_type');
-    expect(ids(layout)).not.toContain('beans');
+    expect(keysOf(layout, 'beans')).toEqual(['bean_type']);
+  });
+
+  it('lists no beans of a brew without one', () => {
     expect(
       ids(allOn(), facts({ has: (key) => key !== 'bean_type' })),
     ).not.toContain('beans');

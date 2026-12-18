@@ -197,15 +197,23 @@
   }
 
   &:focus-visible {
-    outline: none;
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
   }
 }
 
-// The ring goes round the whole cell, the target of the button.
-.bq-card-value.linked:has(.link:focus-visible) {
-  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-  outline-offset: var(--bq-focus-ring-offset);
-  border-radius: var(--bq-radius-control);
+// Where the WebView knows :has(), the ring goes round the whole cell, the
+// target of the button; older ones keep the ring on the button.
+@supports selector(:has(*)) {
+  .bq-card-value.linked:has(.link:focus-visible) {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+    border-radius: var(--bq-radius-control);
+  }
+
+  .link:focus-visible {
+    outline: none;
+  }
 }
 
 // A text in a cell of its own wraps, a score with its text too.

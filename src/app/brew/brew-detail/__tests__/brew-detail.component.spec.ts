@@ -409,7 +409,11 @@ describe('BrewDetailComponent', () => {
     ).set([preparation]);
     await fixture.whenStable();
 
-    expect(headings()).toEqual(['BREW_DETAIL_GROUP_RESULT']);
+    // The bean stays: it names the brew.
+    expect(headings()).toEqual([
+      'BREW_DETAIL_GROUP_BEANS',
+      'BREW_DETAIL_GROUP_RESULT',
+    ]);
   });
 
   it('heads the details with the bean, its roaster and age, day and time, rating and heart', async () => {

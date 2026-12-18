@@ -97,8 +97,8 @@ const GROUPS: readonly (readonly [
  * value at a fixed place; the order the user set applies to the form only.
  * A value is shown when the layout shows its field (`brewFieldLayout`, the
  * switches of the settings or of the preparation) and the brew has it. The
- * ratio needs the dose and a quantity, the burrs the grind size. Aromas and
- * cupping have no switch and show when the brew has them; the machine shows
+ * ratio needs the dose and a quantity, the burrs the grind size. The bean,
+ * aromas and cupping show whenever the brew has them; the machine shows
  * even without values, as the brew ran on it.
  */
 export function brewDetailGroups(
@@ -118,6 +118,8 @@ export function brewDetailGroups(
         return fields.has('grind_weight') && quantity;
       case 'burr':
         return fields.has('grind_size');
+      // The bean names the brew, its field switched on or not.
+      case 'bean_type':
       case 'flavors':
       case 'cupping':
       case 'cupping_note':
