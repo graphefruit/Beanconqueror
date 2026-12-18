@@ -84,7 +84,10 @@ export interface RunningApp {
   pid: number;
   /** Device clock (ms since 1970) right before `am start`. */
   launchedAt: number;
-  /** `TotalTime` of `am start -W`: until the activity drew its first frame (splash screen). */
+  /**
+   * `TotalTime` of `am start -W`: until the activity drew its first frame. The splash screen holds
+   * that frame back until the app hides it, so this includes the start of the web app.
+   */
   activityTotalTime: Promise<number | undefined>;
 }
 
