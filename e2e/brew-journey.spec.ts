@@ -21,6 +21,7 @@ import {
   detailName,
   details,
   detailTerms,
+  detailTitle,
   detailValue,
 } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
@@ -88,15 +89,12 @@ test('a new brew shows its entered values in the list and in the details', async
 
   await brewAction(page, 'Details');
   // The values stand in topical groups, whatever order the form has; the
-  // bean names the head and opens its details.
+  // bean names the head and has a row of its own that opens it.
   await expect(detailName(page)).toHaveText('Ethiopia Yirgacheffe Natural');
-  await expect(
-    detailName(page).getByRole('button', {
-      name: 'Ethiopia Yirgacheffe Natural',
-    }),
-  ).toBeVisible();
+  await expect(detailName(page).getByRole('button')).toHaveCount(0);
   // The rating stands in the head; the result leads to cupping the brew.
   expect(await detailGroupNames(page)).toEqual([
+    'Beans',
     'Recipe',
     'Grinding',
     'Result',
@@ -114,10 +112,17 @@ test('a new brew shows its entered values in the list and in the details', async
     'Grinder',
     'Grind Setting',
   ]);
-  // Grinder and method are buttons that open them.
-  for (const name of ['Comandante C40', 'V60']) {
+  // Bean, grinder and method are buttons named by term and value that open
+  // them.
+  for (const name of [
+    'Bean Type, Ethiopia Yirgacheffe Natural',
+    'Grinder, Comandante C40',
+    'Preparation, V60',
+  ]) {
     await expect(
-      details(page).getByRole('definition').getByRole('button', { name }),
+      details(page)
+        .getByRole('definition')
+        .getByRole('button', { name, exact: true }),
     ).toBeVisible();
   }
   // Written as the card writes them; a value not recorded is left out.
@@ -133,6 +138,19 @@ test('a new brew shows its entered values in the list and in the details', async
   const head = detailHead(page);
   await expect(head).toContainText(day);
   await expect(head).toContainText(time);
+
+  // The row of the bean, its term included, opens the bean: a tap on the
+  // term lands on the button over the whole row.
+  const beanTerm = await details(page)
+    .getByRole('term')
+    .filter({ hasText: 'Bean Type' })
+    .boundingBox();
+  expect(beanTerm).not.toBeNull();
+  await page.mouse.click(beanTerm!.x + 4, beanTerm!.y + beanTerm!.height / 2);
+  await expect(detailTitle(page)).toHaveText('Bean');
+  await expect(detailName(page)).toHaveText('Ethiopia Yirgacheffe Natural');
+  await detailBarButton(page, 'Back').click();
+  await expect(detailTitle(page)).toHaveText('Brew');
 });
 
 test('editing a brew opens it with its values and saves the change', async ({

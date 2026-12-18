@@ -181,7 +181,6 @@ export function cuppingCell(
     shown,
     ...(figure ? { figure } : {}),
     link: true,
-    edge: true,
     wide: true,
     ...(info ? { info } : {}),
   };

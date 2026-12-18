@@ -12,12 +12,7 @@
 <ion-content>
   @if (loaded()) {
     <div class="detail">
-      <app-detail-head
-        [name]="name()"
-        [lines]="lines()"
-        [link]="beanLinked()"
-        (opened)="detailBean()"
-      >
+      <app-detail-head [name]="name()" [lines]="lines()">
         <app-thumb bqLead [icon]="picture().icon" [image]="picture().image" />
         @if (best()) {
           <span bqMarks class="best">
