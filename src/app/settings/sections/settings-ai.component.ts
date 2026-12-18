@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,8 +21,8 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import {
   aiProviderChoices,
   aiProviderLabel,
+  apiKeyEnd,
   isCloudAiProvider,
-  maskedApiKey,
   promptAppendixText,
 } from '../../../stores/settings/ai-provider-rules';
 import { aiProviderChange } from '../../../stores/settings/settings-rules';
@@ -68,15 +69,31 @@ export class SettingsAiComponent {
 
   /** "Show" pressed: the key in full. */
   protected readonly keyShown = signal(false);
-  /** The key field has focus: hidden, the key is typed as a password. */
+  /** The key field has focus. */
   protected readonly keyEditing = signal(false);
-  protected readonly keyType = computed(() =>
-    this.keyShown() || !this.keyEditing() ? 'text' : 'password',
-  );
-  protected readonly keyText = computed(() => {
-    const key = this.settings().cloud_ai_api_key;
-    return this.keyShown() || this.keyEditing() ? key : maskedApiKey(key);
+  /**
+   * The key in the field: while it is typed in, a settings change arriving
+   * meanwhile does not replace what is being typed.
+   */
+  protected readonly keyValue = linkedSignal<
+    { key: string; editing: boolean },
+    string
+  >({
+    source: () => ({
+      key: this.settings().cloud_ai_api_key,
+      editing: this.keyEditing(),
+    }),
+    computation: ({ key, editing }, previous) =>
+      editing && previous ? previous.value : key,
   });
+  /** The end shown beside the hidden key, while it is not typed in. */
+  protected readonly keyEnd = computed(() =>
+    this.keyShown() || this.keyEditing()
+      ? ''
+      : apiKeyEnd(this.settings().cloud_ai_api_key),
+  );
+  /** The end said character by character: "7 Q x 2". */
+  protected readonly keyEndSaid = computed(() => [...this.keyEnd()].join(' '));
 
   protected async chooseProvider(): Promise<void> {
     const current = this.settings().ai_provider;

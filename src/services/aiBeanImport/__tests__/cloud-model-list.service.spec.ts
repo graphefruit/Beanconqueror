@@ -149,6 +149,28 @@ describe('cloud-model-list.service', () => {
         ).toBeRejected();
       });
 
+      it('stops the request when the caller no longer needs it', async () => {
+        fetchSpy.and.callFake(
+          (_url: string, options: RequestInit) =>
+            new Promise((_resolve, reject) =>
+              options.signal.addEventListener('abort', () =>
+                reject(new DOMException('Aborted', 'AbortError')),
+              ),
+            ),
+        );
+        const caller = new AbortController();
+        const listing = fetchAvailableModels(
+          AI_PROVIDER_ENUM.OPENAI,
+          'key',
+          undefined,
+          caller.signal,
+        );
+
+        caller.abort();
+
+        await expectAsync(listing).toBeRejected();
+      });
+
       it('rejects when the provider refuses the key', async () => {
         fetchSpy.and.resolveTo(
           mockFetchResponse({ error: { code: 'invalid_api_key' } }, 401),

@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+
 import { CapgoLLM } from '@capgo/capacitor-llm';
 import { CapgoLLMWeb } from '@capgo/capacitor-llm/dist/esm/web';
 
@@ -7,6 +9,7 @@ import {
   GEMINI_NANO,
   GeminiNano,
 } from '../../../../services/aiBeanImport/gemini-nano';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import {
   nameOf,
   SectionHarness,
@@ -47,7 +50,9 @@ describe('SettingsAiComponent', () => {
   }
 
   function keyToggle(): HTMLButtonElement {
-    return harness.element.querySelector<HTMLButtonElement>('.key-toggle');
+    return harness.element.querySelector<HTMLButtonElement>(
+      'ion-item.api-key > button',
+    );
   }
 
   function rowName(label: string): string {
@@ -190,51 +195,90 @@ describe('SettingsAiComponent', () => {
   });
 
   describe('the API key', () => {
-    it('shows only its last four characters while hidden', async () => {
+    function keyEnd(): string | undefined {
+      return harness.element.querySelector('.key-end')?.textContent.trim();
+    }
+
+    function keySaid(): string {
+      return harness.element
+        .querySelector('ion-input [slot="label"]')
+        .textContent.replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    async function focusKey(): Promise<void> {
+      keyField().dispatchEvent(new CustomEvent('ionFocus'));
+      await harness.settle();
+    }
+
+    it('is hidden as a password, its last four characters beside it', async () => {
       await harness.render();
 
-      expect(keyField().value).toBe('••••••••7Qx2');
-      expect(keyField().type).toBe('text');
-      expect(keyToggle().textContent.trim()).toBe('Show');
-      expect(keyToggle().getAttribute('aria-pressed')).toBe('false');
+      expect(keyField().type).toBe('password');
+      expect(keyField().value).toBe('sk-ant-4fTq9xV27Qx2');
+      expect(keyEnd()).toBe('7Qx2');
+      expect(keySaid()).toBe('API key, hidden, ends in 7 Q x 2');
     });
 
-    it('shows the whole key while "Show" is pressed', async () => {
+    it('keeps what is typed on the first key press: the field is not emptied', async () => {
       await harness.render();
+
+      expect(keyField().clearOnEdit).toBeFalse();
+    });
+
+    it('stays a password field while it is typed in, without the end beside it', async () => {
+      await harness.render();
+
+      await focusKey();
+
+      expect(keyField().type).toBe('password');
+      expect(keyField().value).toBe('sk-ant-4fTq9xV27Qx2');
+      expect(keyEnd()).toBeUndefined();
+      expect(keySaid()).toBe('API key');
+    });
+
+    it('is shown whole with "Show", which says what it shows', async () => {
+      await harness.render();
+      expect(keyToggle().textContent.trim()).toBe('Show');
+      expect(keyToggle().getAttribute('aria-label')).toBe('Show API key');
+      expect(keyToggle().hasAttribute('aria-pressed')).toBeFalse();
 
       keyToggle().click();
       await harness.settle();
 
-      expect(keyField().value).toBe('sk-ant-4fTq9xV27Qx2');
+      expect(keyField().type).toBe('text');
+      expect(keyEnd()).toBeUndefined();
       expect(keyToggle().textContent.trim()).toBe('Hide');
-      expect(keyToggle().getAttribute('aria-pressed')).toBe('true');
+      expect(keyToggle().getAttribute('aria-label')).toBe('Hide API key');
     });
 
-    it('is typed as a password while hidden', async () => {
+    it('keeps what is being typed when other settings arrive meanwhile', async () => {
       await harness.render();
+      await focusKey();
 
-      keyField().dispatchEvent(new CustomEvent('ionFocus'));
+      await TestBed.inject(SettingsCommands).change({
+        cloud_ai_api_key: 'sk-from-elsewhere',
+      });
       await harness.settle();
-
-      expect(keyField().type).toBe('password');
       expect(keyField().value).toBe('sk-ant-4fTq9xV27Qx2');
 
       keyField().dispatchEvent(new CustomEvent('ionBlur'));
       await harness.settle();
-
-      expect(keyField().value).toBe('••••••••7Qx2');
+      expect(keyField().value).toBe('sk-from-elsewhere');
     });
 
     it('stores the key typed once the field is left', async () => {
       await harness.render();
+      await focusKey();
 
       keyField().dispatchEvent(
-        new CustomEvent('ionChange', { detail: { value: 'sk-new' } }),
+        new CustomEvent('ionChange', { detail: { value: 'sk-new-key' } }),
       );
+      keyField().dispatchEvent(new CustomEvent('ionBlur'));
       await harness.settle();
 
-      expect(harness.stored().cloud_ai_api_key).toBe('sk-new');
-      expect(keyField().value).toBe('••••••••-new');
+      expect(harness.stored().cloud_ai_api_key).toBe('sk-new-key');
+      expect(keyEnd()).toBe('-key');
     });
   });
 
@@ -389,7 +433,8 @@ describe('AiPromptSheetComponent', () => {
     await harness.render();
 
     expect(field().value).toBe('Old');
-    expect(harness.element.textContent).toContain(
+    // Ionic gives the field its helper text as its description.
+    expect(field().helperText).toBe(
       'Added to every request that reads a bean label.',
     );
   });

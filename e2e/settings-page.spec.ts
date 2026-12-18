@@ -396,25 +396,38 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
   page,
 }) => {
   await startOnSettings(page, undefined, 'Privacy & connections');
-  await expect(textField(page, 'API key')).toHaveCount(0);
+  await expect(textField(page, /^API key/)).toHaveCount(0);
   await choose(page, 'Provider', 'OpenAI');
-  await textField(page, 'API key').fill('sk-test-7Qx2');
-  // Saved once the field is left; then only its last four characters show.
+  const key = textField(page, /^API key/);
+  await key.fill('sk-test-7Qx2');
+  // Saved once the field is left; hidden, it is said by its last characters.
   await page.keyboard.press('Tab');
-  const show = page.getByRole('button', { name: 'Show', exact: true });
+  const show = page.getByRole('button', { name: 'Show API key', exact: true });
   await expect(show).toBeFocused();
-  await expect(textField(page, 'API key')).toHaveValue('••••••••7Qx2');
+  await expect(show).toHaveText('Show');
+  await expect(show).not.toHaveAttribute('aria-pressed');
+  await expect(key).toHaveAttribute('type', 'password');
+  await expect(key).toHaveAccessibleName('API key, hidden, ends in 7 Q x 2');
   await expect
     .poll(() => stored(page, ['cloud_ai_api_key']))
     .toEqual({ cloud_ai_api_key: 'sk-test-7Qx2' });
 
-  await expect(show).toHaveAttribute('aria-pressed', 'false');
   await show.click();
-  const hide = page.getByRole('button', { name: 'Hide', exact: true });
-  await expect(hide).toHaveAttribute('aria-pressed', 'true');
-  await expect(textField(page, 'API key')).toHaveValue('sk-test-7Qx2');
+  const hide = page.getByRole('button', { name: 'Hide API key', exact: true });
+  await expect(hide).toHaveText('Hide');
+  await expect(key).toHaveAttribute('type', 'text');
+  await expect(key).toHaveValue('sk-test-7Qx2');
   await hide.click();
-  await expect(textField(page, 'API key')).toHaveValue('••••••••7Qx2');
+  await expect(key).toHaveAttribute('type', 'password');
+
+  // Typing on in the hidden field keeps the key: it is not emptied.
+  await key.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('9');
+  await page.keyboard.press('Tab');
+  await expect
+    .poll(() => stored(page, ['cloud_ai_api_key']))
+    .toEqual({ cloud_ai_api_key: 'sk-test-7Qx29' });
 
   await expect(
     page.getByRole('button', { name: 'Model, Not chosen', exact: true }),
@@ -430,10 +443,10 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
   await expect(
     page.getByRole('button', { name: 'Provider, OpenAI', exact: true }),
   ).toBeVisible();
-  await expect(textField(page, 'API key')).toHaveValue('••••••••7Qx2');
+  await expect(textField(page, /^API key/)).toHaveValue('sk-test-7Qx29');
 
   await choose(page, 'Provider', 'Disabled');
-  await expect(textField(page, 'API key')).toHaveCount(0);
+  await expect(textField(page, /^API key/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Advanced' })).toHaveCount(0);
   // The key of a provider is not kept once no provider is used.
   await expect
@@ -484,12 +497,11 @@ test('the prompt appendix is typed in its sheet and shown by its start', async (
     .getByRole('button', { name: 'Prompt appendix, Empty', exact: true })
     .click();
   const sheet = page.getByRole('dialog', { name: 'Prompt appendix' });
-  await expect(
-    page.getByText('Added to every request that reads a bean label.'),
-  ).toBeVisible();
-  await page
-    .getByRole('textbox', { name: 'Instructions' })
-    .fill('The roast date is written as day, month and year');
+  const field = page.getByRole('textbox', { name: 'Instructions' });
+  await expect(field).toHaveAccessibleDescription(
+    'Added to every request that reads a bean label.',
+  );
+  await field.fill('The roast date is written as day, month and year');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(sheet).toHaveCount(0);
 

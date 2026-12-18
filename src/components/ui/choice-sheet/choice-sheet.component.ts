@@ -91,8 +91,9 @@ export interface ChoiceLink {
 /**
  * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
  * phone, a centred dialog on a tablet. `label` names the dialog when its
- * title alone does not. Resolves the chosen value, or undefined when the
- * sheet was closed without one.
+ * title alone does not; `tall` keeps a sheet with a search 90 % high.
+ * Resolves the chosen value, or undefined when the sheet was closed without
+ * one.
  */
 export async function openChosen<T>(
   modalController: ModalController,
@@ -100,12 +101,14 @@ export async function openChosen<T>(
   component: Type<unknown>,
   componentProps: Record<string, unknown>,
   label?: string,
+  tall = false,
 ): Promise<T | undefined> {
   const { data, role } = await openSheet<T>(modalController, {
     component,
     props: componentProps,
     tablet,
     label,
+    tall,
   });
   return role === CHOSEN_ROLE ? data : undefined;
 }
@@ -151,7 +154,7 @@ export async function openChosen<T>(
             [attr.role]="headId ? 'group' : null"
             [attr.aria-labelledby]="headId"
           >
-            <ion-list class="bq-rows" inset>
+            <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
               @for (option of section.options; track $index) {
                 <ion-item lines="none">
                   <ion-radio
@@ -173,7 +176,7 @@ export async function openChosen<T>(
       @if (link(); as link) {
         @let label = link.label | translate;
         @let hint = link.hint ? (link.hint | translate) : '';
-        <ion-list class="bq-rows link" inset>
+        <ion-list class="bq-rows bq-choice bq-choice-rows link" inset>
           <ion-item
             button
             detail
@@ -209,44 +212,9 @@ export async function openChosen<T>(
       margin-top: var(--bq-space-3);
     }
 
-    /*
-     * A row of a choice: the circle first, 12 before the name, the name 17,
-     * a line across the card between rows, 4 above and below the text. Ionic
-     * adds the padding to the least height: 40 and 8 make the 48 of a row
-     * of one line.
-     */
-    ion-list.bq-rows ion-item {
-      --min-height: calc(48px - 2 * var(--bq-space-1));
-      --padding-top: var(--bq-space-1);
-      --padding-bottom: var(--bq-space-1);
-    }
-
-    ion-item + ion-item {
-      border-top: 1px solid var(--bq-border-subtle);
-    }
-
-    /* Ionic's label keeps 10 above and below and 16 off the circle. */
-    ion-radio::part(label) {
-      margin-block: 0;
-      margin-inline-start: var(--bq-space-3);
-      white-space: normal;
-    }
-
-    .label,
-    .hint {
-      display: block;
-    }
-
-    /* 17 as the names of the sheet rows of the concept; the scale has no step for it. */
-    .label {
-      font-size: 1.0625rem;
-      line-height: var(--bq-leading-caption);
-    }
-
-    .hint {
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
+    /* The values in a card of their own after a head, the link card after them. */
+    ion-radio-group + ion-list.bq-rows {
+      margin-top: var(--bq-space-3);
     }
 
     /*

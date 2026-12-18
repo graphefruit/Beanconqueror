@@ -66,23 +66,13 @@
   }
 }
 
-// "Show" / "Hide" of the API key: words at the end of the field, a target of
-// 44, in the accent as the text buttons of the concept.
+// "Show" / "Hide" of the API key at the end of its field, a target of 44.
 .key-toggle {
   min-width: var(--bq-touch-target);
-  min-height: var(--bq-touch-target);
-  margin: 0;
-  padding: 0 var(--bq-space-2);
-  border: 0;
-  border-radius: var(--bq-radius-pill);
-  background: none;
-  color: var(--bq-text-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+}
 
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: calc(-1 * var(--bq-focus-ring-width));
-  }
+// The end of the hidden key beside its dots, as typed.
+.key-end {
+  font-family: var(--bq-font-family-code);
+  color: var(--bq-text-secondary);
 }

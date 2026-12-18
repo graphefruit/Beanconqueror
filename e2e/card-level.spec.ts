@@ -51,6 +51,16 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   await expect(
     viewSheet(page).getByRole('button', { name: /^Edit views/ }),
   ).toHaveAccessibleName('Edit views, per method · values above: template');
+  // The card that leads to editing keeps 12 off the card of the views.
+  const views = await viewSheet(page)
+    .getByRole('radiogroup', { name: 'View' })
+    .boundingBox();
+  const edit = await viewSheet(page)
+    .getByRole('button', { name: /^Edit views/ })
+    .boundingBox();
+  expect(
+    Math.round((edit?.y ?? 0) - ((views?.y ?? 0) + (views?.height ?? 0))),
+  ).toBe(12);
   await viewChoice(page, 'Compact').click();
   await expect(viewSheet(page)).toBeHidden();
   await expect(button).toHaveAccessibleName('View: Compact');

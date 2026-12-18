@@ -112,7 +112,7 @@ describe('CloudModelPickerComponent', () => {
     );
   });
 
-  it('shows the models whose name or id holds the search', async () => {
+  it('shows the models with a word of name or id starting with the search', async () => {
     answer([{ id: 'gpt-5' }, { id: 'gpt-4o-mini' }]);
     const fixture = await render();
 
@@ -160,6 +160,47 @@ describe('CloudModelPickerComponent', () => {
     expect(modal.dismiss).toHaveBeenCalledOnceWith('gpt-5', CHOSEN_ROLE);
   });
 
+  describe('typing the name by hand', () => {
+    function typeRow(element: HTMLElement): HTMLElement | undefined {
+      return [
+        ...element.querySelectorAll<HTMLElement>('ion-item[button]'),
+      ].find((item) => item.textContent.trim() === 'CLOUD_AI_MODEL_TYPE');
+    }
+
+    it('is offered below the list, starting with what was searched', async () => {
+      answer([{ id: 'gpt-5' }]);
+      const fixture = await render('gpt-5');
+      const element = fixture.nativeElement as HTMLElement;
+      element
+        .querySelector('ion-searchbar')
+        .dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value: 'ft:gpt-4o:own ' } }),
+        );
+      await fixture.whenStable();
+      expect(element.querySelector('ion-input')).toBeNull();
+
+      typeRow(element).click();
+      await fixture.whenStable();
+
+      expect(element.querySelector('ion-input').value).toBe('ft:gpt-4o:own');
+      expect(element.querySelector('ion-searchbar')).toBeNull();
+      expect(element.querySelector('app-save-line')).not.toBeNull();
+      expect(element.textContent).not.toContain('CLOUD_AI_MODELS_LOAD_FAILED');
+    });
+
+    it('is offered when the provider lists no model, starting with the stored one', async () => {
+      answer([]);
+      const fixture = await render('own-model');
+      const element = fixture.nativeElement as HTMLElement;
+
+      typeRow(element).click();
+      await fixture.whenStable();
+      element.querySelector<HTMLElement>('app-save-line ion-button').click();
+
+      expect(modal.dismiss).toHaveBeenCalledOnceWith('own-model', CHOSEN_ROLE);
+    });
+  });
+
   describe('when the models cannot be loaded', () => {
     let element: HTMLElement;
 
@@ -177,8 +218,10 @@ describe('CloudModelPickerComponent', () => {
         );
     }
 
-    it('asks for the model name, starting with the stored one', () => {
-      expect(element.textContent).toContain('CLOUD_AI_MODELS_LOAD_FAILED');
+    it('says so and asks for the model name, starting with the stored one', () => {
+      expect(element.querySelector('[role="status"]').textContent).toContain(
+        'CLOUD_AI_MODELS_LOAD_FAILED',
+      );
       expect(element.querySelector('ion-searchbar')).toBeNull();
       const field = element.querySelector('ion-input');
       expect(field.value).toBe('gpt-4o');

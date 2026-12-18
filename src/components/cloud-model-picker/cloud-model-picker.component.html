@@ -10,8 +10,12 @@
       <ion-spinner aria-hidden="true" />
       {{ 'CLOUD_AI_MODELS_LOADING' | translate }}
     </p>
-  } @else if (models.error()) {
-    <p class="state">{{ 'CLOUD_AI_MODELS_LOAD_FAILED' | translate }}</p>
+  } @else if (byHand()) {
+    @if (failed()) {
+      <p class="state" role="status">
+        {{ 'CLOUD_AI_MODELS_LOAD_FAILED' | translate }}
+      </p>
+    }
     <ion-list class="bq-rows" inset>
       <ion-item>
         <ion-input
@@ -40,7 +44,7 @@
         {{ 'CLOUD_AI_MODELS_NONE' | translate }}
       </p>
     } @else {
-      <ion-list class="bq-rows" inset>
+      <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
         <ion-radio-group
           [value]="value()"
           [attr.aria-label]="'CLOUD_AI_MODEL' | translate"
@@ -64,14 +68,15 @@
         </ion-radio-group>
       </ion-list>
     }
+    <ion-list class="bq-rows" inset>
+      <ion-item button detail lines="none" (click)="typeByHand()">
+        {{ 'CLOUD_AI_MODEL_TYPE' | translate }}
+      </ion-item>
+    </ion-list>
   }
 </ion-content>
-@if (models.error()) {
+@if (byHand()) {
   <ion-footer>
-    <app-save-line
-      label="CLOUD_AI_MODEL_APPLY"
-      [busy]="typedBlank()"
-      (save)="apply()"
-    />
+    <app-save-line label="CLOUD_AI_MODEL_APPLY" (save)="apply()" />
   </ion-footer>
 }

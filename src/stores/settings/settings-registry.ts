@@ -1018,7 +1018,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'ai.model',
-      kind: 'text',
+      kind: 'select',
       field: 'cloud_ai_model',
       labelKey: 'CLOUD_AI_MODEL',
       visible: cloudAi,
@@ -1026,7 +1026,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'ai.promptAppendix',
-      kind: 'text',
+      kind: 'select',
       field: 'cloud_ai_prompt_appendix',
       labelKey: 'CLOUD_AI_PROMPT_APPENDIX',
       visible: cloudAi,

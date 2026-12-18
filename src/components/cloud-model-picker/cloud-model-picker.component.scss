@@ -25,41 +25,6 @@ ion-content {
   gap: var(--bq-space-3);
 }
 
-// The rows as in a choice sheet: the circle first, the name 17, the id below
-// it, a line across the card between rows.
-ion-list.bq-rows ion-item {
-  --min-height: calc(48px - 2 * var(--bq-space-1));
-  --padding-top: var(--bq-space-1);
-  --padding-bottom: var(--bq-space-1);
-}
-
-ion-item + ion-item {
-  border-top: 1px solid var(--bq-border-subtle);
-}
-
-ion-radio::part(label) {
-  margin-block: 0;
-  margin-inline-start: var(--bq-space-3);
-  white-space: normal;
-}
-
-.label,
-.hint {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.label {
-  font-size: 1.0625rem;
-  line-height: var(--bq-leading-caption);
-}
-
-.hint {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
 .code {
   font-family: var(--bq-font-family-code);
 }

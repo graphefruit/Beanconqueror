@@ -96,31 +96,30 @@ export function aiProviderLabel(provider: AI_PROVIDER_ENUM): string {
 }
 
 const KEY_SHOWN_CHARS = 4;
-const KEY_MASK = '••••••••';
 
 /**
- * A stored API key as shown while hidden: the last four characters, so one
- * can tell which key it is; a key that short is not shown at all.
+ * The end of a stored API key shown while it is hidden, so one can tell
+ * which key it is; a key that short is not shown at all.
  */
-export function maskedApiKey(key: string): string {
-  if (!key) {
-    return '';
-  }
-  return key.length > KEY_SHOWN_CHARS
-    ? KEY_MASK + key.slice(-KEY_SHOWN_CHARS)
-    : KEY_MASK;
+export function apiKeyEnd(key: string | null | undefined): string {
+  return key && key.length > KEY_SHOWN_CHARS ? key.slice(-KEY_SHOWN_CHARS) : '';
 }
 
 const APPENDIX_SHOWN_CHARS = 30;
 
+/** The characters as one sees them: an emoji of several code points is one. */
+function graphemes(text: string): string[] {
+  return [...new Intl.Segmenter().segment(text)].map(({ segment }) => segment);
+}
+
 /** The start of the prompt appendix as the value of its row; empty without text. */
-export function promptAppendixText(text: string): string {
-  const lines = text.trim().split('\n');
-  const first = lines[0].trim();
+export function promptAppendixText(text: string | null | undefined): string {
+  const lines = (text ?? '').trim().split('\n');
+  const first = graphemes(lines[0].trim());
   if (first.length > APPENDIX_SHOWN_CHARS) {
-    return `${first.slice(0, APPENDIX_SHOWN_CHARS).trimEnd()}…`;
+    return `${first.slice(0, APPENDIX_SHOWN_CHARS).join('').trimEnd()}…`;
   }
-  return lines.length > 1 ? `${first}…` : first;
+  return lines.length > 1 ? `${first.join('')}…` : first.join('');
 }
 
 /** An on-device model only where the device has it; switching off and the cloud services everywhere. */

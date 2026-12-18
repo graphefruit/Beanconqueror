@@ -4,6 +4,7 @@ import {
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   resource,
@@ -28,16 +29,19 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { fetchAvailableModels } from '../../services/aiBeanImport/cloud-model-list.service';
+import { nameMatches } from '../../stores/core/name-match';
 import { modelPlaceholder } from '../../stores/settings/settings-rules';
 import {
   CHOSEN_ROLE,
   chosenByPointer,
+  openChosen,
   radioChosenByKey,
 } from '../ui/choice-sheet/choice-sheet.component';
 import { SaveLineComponent } from '../ui/save-line/save-line.component';
 import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
-import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
+import { closeSheet } from '../ui/sheet/open-sheet';
 
 /** What the sheet needs to list the models of a provider. */
 export interface ModelSheetProps {
@@ -52,9 +56,10 @@ export interface ModelSheetProps {
 
 /**
  * "Select model": the models the provider offers with the user's key, to
- * search and choose by name and id. While they load it says so; when they
- * cannot be loaded, the model name is typed and taken with "Apply". Closes
- * with the model id (role `choose`), or without one.
+ * search and choose by name and id. While they load it says so. The name
+ * can always be typed instead, from the row below the list, and is asked for
+ * when the list cannot be loaded; "Apply" takes it. Closes with the model id
+ * (role `choose`), or without one.
  */
 @Component({
   selector: 'app-cloud-model-picker',
@@ -85,6 +90,7 @@ export class CloudModelPickerComponent {
   public readonly value = input('');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly models = resource({
     params: () => ({
@@ -92,42 +98,52 @@ export class CloudModelPickerComponent {
       apiKey: this.apiKey(),
       baseUrl: this.baseUrl(),
     }),
-    loader: ({ params }) =>
-      fetchAvailableModels(params.provider, params.apiKey, params.baseUrl),
+    loader: ({ params, abortSignal }) =>
+      fetchAvailableModels(
+        params.provider,
+        params.apiKey,
+        params.baseUrl,
+        abortSignal,
+      ),
   });
   protected readonly searchTerm = signal('');
   /** Name and id; the id only once where the provider names a model by it. */
   protected readonly filteredModels = computed(() => {
-    const term = this.searchTerm().toLowerCase();
+    const term = this.searchTerm();
     return (this.models.hasValue() ? this.models.value() : [])
-      .filter(
-        (m) =>
-          m.id.toLowerCase().includes(term) ||
-          m.name.toLowerCase().includes(term),
-      )
+      .filter((m) => nameMatches(m.id, term) || nameMatches(m.name, term))
       .map((m) => ({ ...m, idLine: m.name === m.id ? '' : m.id }));
   });
-  /** The model name typed when the list cannot be loaded. */
+  /**
+   * The name is typed: chosen below the list, which leaves out models it
+   * cannot tell apart (e.g. of an own endpoint), or when it cannot be loaded.
+   */
+  private readonly typing = signal(false);
+  protected readonly byHand = computed(
+    () => this.typing() || !!this.models.error(),
+  );
+  protected readonly failed = computed(() => !!this.models.error());
+  /** The model name typed by hand. */
   protected readonly typed = linkedSignal(() => this.value());
-  protected readonly typedBlank = computed(() => !this.typed().trim());
   /** A model name of the provider, as an example in the empty field. */
   protected readonly example = computed(() =>
     modelPlaceholder(this.provider()),
   );
 
   /** Opens the sheet; resolves the chosen model id, or undefined. */
-  public static async choose(
+  public static choose(
     modalController: ModalController,
     tablet: boolean,
     props: ModelSheetProps,
   ): Promise<string | undefined> {
-    const { data, role } = await openSheet<string>(modalController, {
-      component: CloudModelPickerComponent,
-      props: { ...props },
+    return openChosen<string>(
+      modalController,
       tablet,
-      tall: true,
-    });
-    return role === CHOSEN_ROLE ? data : undefined;
+      CloudModelPickerComponent,
+      { ...props },
+      undefined,
+      true,
+    );
   }
 
   protected choose(event: RadioGroupCustomEvent<string>): void {
@@ -143,14 +159,30 @@ export class CloudModelPickerComponent {
     }
   }
 
+  /** Switches to typing the name, starting with what was searched. */
+  protected typeByHand(): void {
+    this.typed.set(this.searchTerm().trim() || this.value());
+    this.typing.set(true);
+    this.focusField();
+  }
+
+  /** Takes the typed name; without one the field takes the focus again. */
   protected apply(): void {
     const name = this.typed().trim();
     if (name) {
       this.close(name, CHOSEN_ROLE);
+    } else {
+      this.focusField();
     }
   }
 
   protected close(modelId?: string, role = 'cancel'): void {
     void closeSheet(this.host.nativeElement, modelId, role);
+  }
+
+  private focusField(): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>('ion-input input'),
+    );
   }
 }

@@ -203,6 +203,33 @@ test.describe('the cloud model chooser', () => {
     await expect(page.getByRole('radio', { name: 'gpt-5' })).not.toBeChecked();
   });
 
+  test('takes a name typed below the list, for a model it leaves out', async ({
+    page,
+  }) => {
+    await page.route(MODELS_URL, (route) =>
+      route.fulfill({ json: { data: [{ id: 'gpt-5' }] } }),
+    );
+    await openSettingsWithOpenAi(page);
+
+    await openModelChooser(page);
+    await page
+      .getByRole('searchbox', { name: 'Search models' })
+      .fill('ft:gpt-4o-mini:own');
+    await expect(page.getByText('No models found.')).toBeVisible();
+    await page.getByRole('button', { name: 'Enter model name' }).click();
+    const name = page.getByRole('textbox', { name: 'Model name' });
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue('ft:gpt-4o-mini:own');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await dialogsClosed(page);
+    await expect(modelRow(page)).toHaveAccessibleName(
+      'Model, ft:gpt-4o-mini:own',
+    );
+    await expect
+      .poll(async () => (await storedSettings(page)).cloud_ai_model)
+      .toBe('ft:gpt-4o-mini:own');
+  });
+
   test('says when the provider offers no model', async ({ page }) => {
     await page.route(MODELS_URL, (route) =>
       route.fulfill({ json: { data: [] } }),

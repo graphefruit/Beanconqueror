@@ -83,7 +83,7 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
       <p class="bq-section-title" aria-hidden="true">
         {{ 'PREPARATION_FIELD_ON_CARD' | translate }}
       </p>
-      <ion-list class="bq-rows" inset>
+      <ion-list class="bq-rows bq-choice" inset>
         <ion-radio-group
           name="card-level"
           [value]="group()"
@@ -143,23 +143,10 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
     </ion-content>
   `,
   styles: `
-    ion-radio::part(label) {
-      white-space: normal;
-    }
-
-    .label,
-    .hint {
-      display: block;
-    }
-
-    .hint,
     .sub {
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
-    }
-
-    .sub {
       margin: var(--bq-space-1) 0 0;
     }
   `,

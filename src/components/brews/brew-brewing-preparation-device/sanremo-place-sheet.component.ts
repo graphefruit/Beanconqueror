@@ -92,7 +92,7 @@ import {
             <p class="legend" [id]="group.id">
               {{ group.titleKey | translate }}
             </p>
-            <ion-list class="bq-rows" inset>
+            <ion-list class="bq-rows bq-choice" inset>
               @for (row of group.rows; track row.place) {
                 <ion-item lines="full">
                   <ion-radio
@@ -148,22 +148,13 @@ import {
     }
 
     ion-radio::part(label) {
-      white-space: normal;
       margin-block: var(--bq-space-1);
       margin-inline-start: var(--bq-space-3);
     }
 
-    /* Name and hint as tight as in the frame: both lines at 1.4. */
-    .label,
-    .hint {
-      display: block;
+    /* The name as tight as in the frame: at 1.4, as its hint. */
+    .label {
       line-height: var(--bq-leading-caption);
-    }
-
-    .hint {
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
     }
   `,
 })

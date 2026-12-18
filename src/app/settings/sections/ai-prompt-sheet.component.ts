@@ -24,7 +24,7 @@ import { SettingsEditor } from '../settings-editor';
 
 /**
  * "Prompt appendix": the instructions added to every request that reads a
- * bean label. What is typed is saved once the sheet closes, however it is
+ * bean label, said with the field as its description. What is typed is saved once the sheet closes, however it is
  * closed, so a swipe does not lose it.
  */
 @Component({
@@ -41,13 +41,6 @@ import { SettingsEditor } from '../settings-editor';
     IonTextarea,
   ],
   styles: `
-    .hint {
-      margin: var(--bq-space-1) var(--bq-gutter) 0;
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
-    }
-
     ion-list.bq-rows {
       margin-top: var(--bq-space-3);
     }
@@ -58,7 +51,6 @@ import { SettingsEditor } from '../settings-editor';
       (closed)="close()"
     />
     <ion-content>
-      <p class="hint">{{ 'CLOUD_AI_PROMPT_APPENDIX_HINT' | translate }}</p>
       <ion-list class="bq-rows" inset>
         <ion-item>
           <ion-textarea
@@ -67,6 +59,7 @@ import { SettingsEditor } from '../settings-editor';
             [autoGrow]="true"
             [label]="'CLOUD_AI_PROMPT_APPENDIX_FIELD' | translate"
             [placeholder]="'CLOUD_AI_PROMPT_APPENDIX_EXAMPLE' | translate"
+            [helperText]="'CLOUD_AI_PROMPT_APPENDIX_HINT' | translate"
             [value]="draft()"
             (ionInput)="draft.set($event.detail.value ?? '')"
           />

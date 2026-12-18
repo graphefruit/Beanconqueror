@@ -2,12 +2,12 @@ import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import {
   aiProviderChoices,
   aiProviderLabel,
+  apiKeyEnd,
   canRunAppleIntelligence,
   canRunGeminiNano,
   isAiImportOffered,
   isAiProviderOffered,
   isCloudAiProvider,
-  maskedApiKey,
   promptAppendixText,
 } from '../ai-provider-rules';
 
@@ -216,18 +216,20 @@ describe('aiProviderLabel', () => {
   });
 });
 
-describe('maskedApiKey', () => {
-  it('shows only the last four characters', () => {
-    expect(maskedApiKey('sk-proj-4fTq9xV27Qx2')).toBe('••••••••7Qx2');
+describe('apiKeyEnd', () => {
+  it('is the last four characters, by which one tells a key', () => {
+    expect(apiKeyEnd('sk-proj-4fTq9xV27Qx2')).toBe('7Qx2');
   });
 
-  it('hides a key of four characters or fewer entirely', () => {
-    expect(maskedApiKey('abcd')).toBe('••••••••');
-    expect(maskedApiKey('ab')).toBe('••••••••');
+  it('is nothing for a key of four characters or fewer, so it is never shown whole', () => {
+    expect(apiKeyEnd('abcd')).toBe('');
+    expect(apiKeyEnd('ab')).toBe('');
+    expect(apiKeyEnd('')).toBe('');
   });
 
-  it('leaves no key empty', () => {
-    expect(maskedApiKey('')).toBe('');
+  it('is nothing for a missing key of old data', () => {
+    expect(apiKeyEnd(null)).toBe('');
+    expect(apiKeyEnd(undefined)).toBe('');
   });
 });
 
@@ -235,6 +237,21 @@ describe('promptAppendixText', () => {
   it('is empty without text, also of blanks only', () => {
     expect(promptAppendixText('')).toBe('');
     expect(promptAppendixText(' \n  ')).toBe('');
+  });
+
+  it('is empty for a text missing in old or imported data', () => {
+    expect(promptAppendixText(null)).toBe('');
+    expect(promptAppendixText(undefined)).toBe('');
+  });
+
+  it('never cuts a character or emoji in two', () => {
+    const family = '👨‍👩‍👧';
+    const text = `${'a'.repeat(29)}${family} and more`;
+
+    expect(promptAppendixText(text)).toBe(`${'a'.repeat(29)}${family}…`);
+    expect(promptAppendixText(`${'😀'.repeat(31)}`)).toBe(
+      `${'😀'.repeat(30)}…`,
+    );
   });
 
   it('shows a short text as it is', () => {
