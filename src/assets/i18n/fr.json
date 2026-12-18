@@ -1598,7 +1598,6 @@
         "MISS": "Raté (>1,0 g)",
         "AVG_WATER": "Volume d'eau moyen utilisé",
         "AVG_BEVERAGE": "Poids moyen d'une boisson (g)",
-        "RATIO": "Rapport (eau \/ liquide)",
         "DAILY": "Quotidien",
         "WEEKLY": "Hebdomadaire",
         "MONTHLY": "Mensuel"

@@ -1598,7 +1598,6 @@
         "MISS": "Błąd (>1,0 g)",
         "AVG_WATER": "Średnie zużycie wody (ml)",
         "AVG_BEVERAGE": "Średnia waga napoju (g)",
-        "RATIO": "Stosunek (woda \/ ciecz)",
         "DAILY": "Codziennie",
         "WEEKLY": "Cotygodniowy",
         "MONTHLY": "Miesięcznie"

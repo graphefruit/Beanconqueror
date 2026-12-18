@@ -1598,7 +1598,6 @@
         "MISS": "Bom (>1,0 g)",
         "AVG_WATER": "Gjennomsnittlig vanninntak (ml)",
         "AVG_BEVERAGE": "Gjennomsnittlig bryggvekt (g)",
-        "RATIO": "Forhold (vann\/væske)",
         "DAILY": "Daglig",
         "WEEKLY": "Ukentlig",
         "MONTHLY": "Månedlig"

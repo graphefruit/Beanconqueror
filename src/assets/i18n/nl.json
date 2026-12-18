@@ -1598,7 +1598,6 @@
         "MISS": "Afwijking (>1,0 g)",
         "AVG_WATER": "Gemiddelde waterinname (mL)",
         "AVG_BEVERAGE": "Gemiddeld gewicht van drankje (g)",
-        "RATIO": "Verhouding (water \/ vloeistof)",
         "DAILY": "Dagelijks",
         "WEEKLY": "Wekelijks",
         "MONTHLY": "Maandelijks"

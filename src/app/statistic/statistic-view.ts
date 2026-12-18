@@ -1,13 +1,13 @@
 import moment from 'moment';
 
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
-import type { BaristaCardId } from '../../stores/baristamode/baristamode-stats-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { monthText } from '../../stores/core/value-text';
 import { TranslatedText } from '../../stores/delete-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
+  barLength,
   CategoryKind,
   CHART_SCALES,
   ChartRow,
@@ -95,8 +95,8 @@ export interface AxisLabel {
 }
 
 /** A chart card: title, sentence, picture and table, all as text. */
-export interface CardView {
-  readonly id: ChartCardId | BaristaCardId;
+export interface CardView<Id extends string = ChartCardId> {
+  readonly id: Id;
   readonly title: string;
   readonly say: string;
   readonly bars?: { readonly rows: readonly BarView[]; readonly rest?: string };
@@ -270,7 +270,7 @@ export interface ViewContext {
  * The months of a chart: within one year named without it, the year said
  * once with the total ("175 brews of 2026") and in the head of the table.
  */
-function monthsOf(texts: StatisticTexts, times: readonly number[]) {
+export function monthsOf(texts: StatisticTexts, times: readonly number[]) {
   const year = oneYear(times);
   return {
     label: (at: number) =>
@@ -285,7 +285,7 @@ function monthsOf(texts: StatisticTexts, times: readonly number[]) {
   };
 }
 
-function dayLabel(texts: StatisticTexts, at: number): string {
+export function dayLabel(texts: StatisticTexts, at: number): string {
   return moment.unix(at).format(texts.dateFormat);
 }
 
@@ -376,10 +376,7 @@ function barRows(
       shown: number(texts, row.value, 1) + (rating && !star ? `/${scale}` : ''),
       star,
       say: `, ${said(row.value)}`,
-      width: Math.max(
-        2,
-        Math.round((row.value / (rating ? context.ratingMax : max)) * 100),
-      ),
+      width: barLength(row.value, rating ? context.ratingMax : max),
     })),
     rest:
       rest &&
@@ -461,9 +458,7 @@ export function columnsOf(
   ],
 ): ColumnView[] {
   const highest = values.indexOf(Math.max(...values));
-  const heights = values.map((value) =>
-    max > 0 && value > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0,
-  );
+  const heights = values.map((value) => barLength(value, max));
   const marks = new Map(
     [highest, values.length - 1].map((index) => [index, mark(values[index])]),
   );
@@ -531,7 +526,10 @@ function axisWith(
  * the month where it changes; months across years show the year where it
  * changes.
  */
-function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
+export function axisOf(
+  unit: 'month' | 'day',
+  times: readonly number[],
+): AxisLabel[] {
   const years = !oneYear(times);
   const [short, whole] =
     unit === 'day' ? ['D', 'D MMM'] : ['MMM', years ? 'MMM YYYY' : 'MMM'];

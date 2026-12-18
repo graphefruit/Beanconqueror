@@ -1598,7 +1598,6 @@
         "MISS": "Chyba (>1,0 g)",
         "AVG_WATER": "Průměrný příjem vody (ml)",
         "AVG_BEVERAGE": "Průměrná hmotnost nápoje (g)",
-        "RATIO": "Poměr (voda \/ kapalina)",
         "DAILY": "Denně",
         "WEEKLY": "Týdně",
         "MONTHLY": "Měsíčně"

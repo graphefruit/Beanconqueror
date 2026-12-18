@@ -1598,7 +1598,6 @@
         "MISS": "Eksik (>1.0g)",
         "AVG_WATER": "Ort. Su Tüketimi (mL)",
         "AVG_BEVERAGE": "Ortalama İçecek Ağırlığı (g)",
-        "RATIO": "Oran (Su \/ Sıvı)",
         "DAILY": "Günlük",
         "WEEKLY": "Haftalık",
         "MONTHLY": "Aylık"

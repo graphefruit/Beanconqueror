@@ -14,6 +14,7 @@ import {
   ingestShot,
 } from '../../../../stores/baristamode/baristamode-brew.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { monthText } from '../../../../stores/core/value-text';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BaristamodeStatisticsPage } from '../baristamode-statistics.page';
 
@@ -61,6 +62,13 @@ describe('BaristamodeStatisticsPage', () => {
     await fixture.whenStable();
   }
 
+  let locale = 'en';
+  beforeAll(() => {
+    locale = moment.locale();
+    moment.locale('en');
+  });
+  afterAll(() => moment.locale(locale));
+
   beforeEach(async () => {
     entries.set([shot(moment()), shot(moment().subtract(18, 'months'), 'M')]);
     TestBed.configureTestingModule({
@@ -100,11 +108,11 @@ describe('BaristamodeStatisticsPage', () => {
       ],
       [
         'Brews by brew profile',
-        `1 brew with one brew profile from ${moment().subtract(13, 'days').format('DD.MM')} to ${moment().format('DD.MM')}.`,
+        `1 brew with one brew profile from ${moment().subtract(13, 'days').format('DD.MM.YYYY')} to ${moment().format('DD.MM.YYYY')}.`,
       ],
       [
         'Average Water vs Liquid Output',
-        'P1: on average 36 grams from 50\u00a0ml of water, ratio 1.39.',
+        'P1: on average water 50\u00a0ml, beverage 36\u00a0g, ratio 1 to 1.39.',
       ],
     ]);
     const headings = (fixture.nativeElement as HTMLElement).querySelectorAll(
@@ -125,7 +133,7 @@ describe('BaristamodeStatisticsPage', () => {
     const timeline = page.cards()[1];
     expect(timeline.axis?.length).toBe(19);
     expect(timeline.table?.rows[0].label).toBe(
-      moment().subtract(18, 'months').format('MMM YY'),
+      monthText(moment().subtract(18, 'months').startOf('month').unix()),
     );
     expect(timeline.series?.map((one) => one.name)).toEqual(['P1', 'M']);
     expect(timeline.table?.rows[0].cells.map((cell) => cell.shown)).toEqual([
@@ -168,6 +176,15 @@ describe('BaristamodeStatisticsPage', () => {
       'Genauigkeit Aufteilung',
       '1 Brühung: 1 perfekt, 0 exzellent, 0 gut, 0 daneben.',
     ]);
+  });
+
+  it('writes the numbers of the tiles in the app language', async () => {
+    TestBed.inject(TranslateService).use('de');
+    await render();
+
+    expect(text()).toContain('0,10 L');
+    expect(text()).toContain('25,0s');
+    expect(text()).toContain('100,0%');
   });
 
   it('opens the table of a chart', async () => {

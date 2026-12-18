@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { IStatisticDateRange } from '../../../services/statistic/statistic-date-range';
 import {
+  barLength,
   beanStock,
   CHART_SCALES,
   chartSummary,
@@ -60,6 +61,16 @@ describe('statistic chart rules', () => {
           (values) => values,
         ),
       ).toEqual({ rows: [{ label: 'Kenya', value: 1 }], without: 1 });
+    });
+  });
+
+  describe('barLength', () => {
+    it('is the share of the largest in percent, a value over 0 at least 2 so it shows', () => {
+      expect(barLength(11, 11)).toBe(100);
+      expect(barLength(1, 4)).toBe(25);
+      expect(barLength(1, 1000)).toBe(2);
+      expect(barLength(0, 4)).toBe(0);
+      expect(barLength(3, 0)).toBe(0);
     });
   });
 

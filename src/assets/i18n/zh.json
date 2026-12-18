@@ -1598,7 +1598,6 @@
         "MISS": "失误(>1.0g)",
         "AVG_WATER": "平均注水量 (mL)",
         "AVG_BEVERAGE": "平均饮料重量（克）",
-        "RATIO": "比例（水\/液体）",
         "DAILY": "每日",
         "WEEKLY": "每周",
         "MONTHLY": "每月"

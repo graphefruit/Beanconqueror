@@ -14,7 +14,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ totals().count }}
+              {{ allTiles().count }}
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.TOTAL_BREWS" | translate }}
@@ -27,7 +27,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ totals().averageOffset | number : '1.2-2' }}g
+              {{ allTiles().averageOffset }}
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.AVG_OFFSET" | translate }}
@@ -40,7 +40,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ totals().hitRate | number : '1.1-1' }}%
+              {{ allTiles().hitRate }}
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.HIT_RATE" | translate }}
@@ -53,7 +53,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ totals().averageTime | number : '1.1-1' }}s
+              {{ allTiles().averageTime }}
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.AVG_TIME" | translate }}
@@ -66,7 +66,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ (totals().waterIntake / 1000) | number : '1.2-2' }} L
+              {{ allTiles().water }}
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.ALL_TIME_WATER" | translate }}
@@ -79,7 +79,7 @@
         <ion-card class="dashboard-stats-card ion-no-margin">
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text stat-value">
-              {{ (totals().liquidProduced / 1000) | number : '1.2-2' }} kg
+              {{ allTiles().liquid }}
             </div>
             <div class="card-subtitle-text stat-label">
               {{ "BARISTAMODE_STATISTICS.ALL_TIME_LIQUID" | translate }}
@@ -110,7 +110,7 @@
     <!-- Active Time Window Metrics -->
     <div appTabPanel>
     @if (totals().count > 0) {
-      @let active = window().totals;
+      @let active = windowTiles();
       <div>
         <ion-row>
           <ion-col size="6" class="ion-text-center">
@@ -130,7 +130,7 @@
             <ion-card class="dashboard-stats-card ion-no-margin">
               <ion-card-header class="ion-no-padding ion-no-margin">
                 <div class="card-title-text stat-value">
-                  {{ active.averageTime | number : '1.1-1' }}s
+                  {{ active.averageTime }}
                 </div>
                 <div class="card-subtitle-text stat-label">
                   {{ "BARISTAMODE_STATISTICS.AVG_TIME" | translate }}
@@ -143,7 +143,7 @@
             <ion-card class="dashboard-stats-card ion-no-margin">
               <ion-card-header class="ion-no-padding ion-no-margin">
                 <div class="card-title-text stat-value">
-                  {{ active.averageOffset | number : '1.2-2' }}g
+                  {{ active.averageOffset }}
                 </div>
                 <div class="card-subtitle-text stat-label">
                   {{ "BARISTAMODE_STATISTICS.AVG_OFFSET" | translate }}
@@ -156,7 +156,7 @@
             <ion-card class="dashboard-stats-card ion-no-margin">
               <ion-card-header class="ion-no-padding ion-no-margin">
                 <div class="card-title-text stat-value">
-                  {{ active.hitRate | number : '1.1-1' }}%
+                  {{ active.hitRate }}
                 </div>
                 <div class="card-subtitle-text stat-label">
                   {{ "BARISTAMODE_STATISTICS.HIT_RATE" | translate }}

@@ -16,7 +16,7 @@ import { WordsPipe } from '../../../pipes/words';
 import { CardView } from '../statistic-view';
 
 /**
- * A chart of the statistics as text first (V5 T11): its title, a sentence
+ * A chart of the statistics as text first: its title, a sentence
  * that says the whole and is its text alternative, the picture hidden from
  * screen readers, and "As a table" that opens every value in a real table.
  * Bars say their value in words; columns are one colour, with values on the
@@ -30,7 +30,7 @@ import { CardView } from '../statistic-view';
   styleUrl: './statistic-card.component.scss',
 })
 export class StatisticCardComponent {
-  public readonly view = input.required<CardView>();
+  public readonly view = input.required<CardView<string>>();
   /** Level of the title: 2 under the page title, 3 beside the overview. */
   public readonly level = input(2);
   /** In the preview the table stays closed and cannot be opened. */

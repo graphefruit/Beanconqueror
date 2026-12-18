@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -35,7 +34,7 @@ import {
 import { AppClock } from '../../../stores/core/app-clock';
 import { StatisticCardComponent } from '../../statistic/cards/statistic-card.component';
 import { injectStatisticTexts } from '../../statistic/statistic-texts';
-import { baristaCards } from './baristamode-statistics-view';
+import { baristaCards, shotTiles } from './baristamode-statistics-view';
 
 @Component({
   selector: 'app-baristamode-statistics',
@@ -45,7 +44,6 @@ import { baristaCards } from './baristamode-statistics-view';
   imports: [
     TabPanelDirective,
     FormsModule,
-    DecimalPipe,
     TranslatePipe,
     HeaderComponent,
     IonHeader,
@@ -82,6 +80,13 @@ export class BaristamodeStatisticsPage {
   /** The shots of the time window chosen. */
   public readonly window = computed(() =>
     windowStats(this.store.entries(), this.segment(), this.now()),
+  );
+  /** The numbers of all shots and of the window, in the app's language. */
+  public readonly allTiles = computed(() =>
+    shotTiles(this.texts().language, this.totals()),
+  );
+  public readonly windowTiles = computed(() =>
+    shotTiles(this.texts().language, this.window().totals),
   );
   /** The charts of the time window, in the app's language. */
   public readonly cards = computed(() =>

@@ -1598,7 +1598,6 @@
         "MISS": "ミス (>1.0g)",
         "AVG_WATER": "平均投入水量 (ml)",
         "AVG_BEVERAGE": "平均飲料重量 (g)",
-        "RATIO": "比率 (水 \/ 抽出液)",
         "DAILY": "日別",
         "WEEKLY": "週別",
         "MONTHLY": "月別"
