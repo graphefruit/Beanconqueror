@@ -61,6 +61,8 @@ export function roasted(
     weight: weights.roasted,
     roastingDate: `2026-12-${String(day).padStart(2, '0')}T10:00:00`,
     frozenGroupId,
+    // Grouped here only as a frozen portion, which always has an id.
+    frozenId: frozenGroupId ? `F${stamp}` : '',
     config: { uuid: `bean-${stamp}`, unix_timestamp: stamp },
     bean_roast_information: {
       bean_uuid: green,

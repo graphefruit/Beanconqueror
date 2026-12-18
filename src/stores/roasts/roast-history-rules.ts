@@ -3,6 +3,7 @@ import { IBeanRoastInformation } from '../../interfaces/bean/iBeanRoastInformati
 import { IConfig } from '../../interfaces/objectConfig/iObjectConfig';
 import { numberText } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
+import { frozenPortions } from './roast-rules';
 
 /**
  * The roasts of green beans and roasting machines, as pure functions of the
@@ -18,7 +19,9 @@ export type RoastedBean = DeepReadonly<
       'bean_uuid' | 'roaster_machine' | 'green_bean_weight'
     > | null;
     config?: Pick<IConfig, 'uuid' | 'unix_timestamp'>;
-  } & Partial<Pick<IBean, 'weight' | 'roastingDate' | 'frozenGroupId'>>
+  } & Partial<
+    Pick<IBean, 'weight' | 'roastingDate' | 'frozenGroupId' | 'frozenId'>
+  >
 >;
 
 /** One roast: a roasted bean, or the frozen portions of one bag together. */
@@ -201,9 +204,9 @@ export interface RoastRow<B extends RoastedBean = RoastedBean> {
   readonly loss: number | null;
   readonly greenBean: string;
   readonly machine: string;
-  /** The frozen portions of the roast; 1 for a roast not frozen in portions. */
+  /** The frozen portions of the roast, without the bag left open; 1 for a roast not frozen. */
   readonly portions: number;
-  /** The bean a tap opens: the first portion. */
+  /** The bean a tap opens: the first portion, else the roasted bean. */
   readonly bean: B;
 }
 
@@ -213,19 +216,22 @@ export function roastHistory<B extends RoastedBean>(
   max = 5,
 ): { readonly rows: RoastRow<B>[]; readonly total: number } {
   return {
-    rows: roasts.slice(0, max).map((roast) => ({
-      date: roast.date,
-      green: roast.green || null,
-      roasted: roast.roasted || null,
-      loss:
-        roast.green && roast.roasted && roast.roasted < roast.green
-          ? ((roast.green - roast.roasted) / roast.green) * 100
-          : null,
-      greenBean: roast.greenBean,
-      machine: roast.machine,
-      portions: roast.beans.length,
-      bean: roast.beans[0],
-    })),
+    rows: roasts.slice(0, max).map((roast) => {
+      const portions = frozenPortions(roast.beans);
+      return {
+        date: roast.date,
+        green: roast.green || null,
+        roasted: roast.roasted || null,
+        loss:
+          roast.green && roast.roasted && roast.roasted < roast.green
+            ? ((roast.green - roast.roasted) / roast.green) * 100
+            : null,
+        greenBean: roast.greenBean,
+        machine: roast.machine,
+        portions: Math.max(portions.length, 1),
+        bean: portions[0] ?? roast.beans[0],
+      };
+    }),
     total: roasts.length,
   };
 }

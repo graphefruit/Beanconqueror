@@ -119,6 +119,7 @@ import { stateHeadWords } from '../../stores/core/list-states';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
+import { portionNumbers } from '../../stores/roasts/roast-rules';
 import {
   isAiImportOffered,
   isCloudAiProvider,
@@ -304,6 +305,10 @@ export class BeansPage {
 
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
+  );
+  /** Counted over all stored beans, so thawed portions keep their place. */
+  public readonly portionNumbers = computed(() =>
+    portionNumbers(this.beanStore.entries()),
   );
   /** The cards go by state, each under a head that names it. */
   public readonly grouped = computed(
