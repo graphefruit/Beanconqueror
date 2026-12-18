@@ -31,7 +31,7 @@ import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { toast } from './support/toast';
-import { isUncovered, scrollToEnd } from './support/virtual-list';
+import { isUncovered, scrollToEnd, tallScreen } from './support/virtual-list';
 
 /**
  * The brew list (V5 T1–T3): the current brews newest first, the archive as
@@ -79,6 +79,8 @@ test('the current brews come newest first, the archive row adds the archived one
   page,
 }) => {
   await startWithBrews(page);
+  // All its brews at once: a list renders only those near the screen.
+  await tallScreen(page);
   await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
   await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
 
@@ -128,6 +130,8 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
   page,
 }) => {
   const data = createBrewListDataSet();
+  // All its brews at once: a list renders only those near the screen.
+  await tallScreen(page);
   const electric = data.MILL.find((mill) => mill.name === BREW_MILLS.electric)!;
   const [template] = data.BREWS;
   const odd = 'brew-0000-4000-8000-list00000009';
