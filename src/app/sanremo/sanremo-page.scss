@@ -7,19 +7,6 @@ ion-content {
   --padding-bottom: var(--bq-space-4);
 }
 
-// The buttons at the end of the head: 44 each, the icon 20.
-app-sr-page-head ion-button {
-  width: var(--bq-touch-target);
-  height: var(--bq-touch-target);
-  margin: 0;
-  --padding-start: 0;
-  --padding-end: 0;
-
-  ion-icon {
-    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
-  }
-}
-
 // 28/700 under the bar of the head, then 16 to what follows.
 .sr-h1 {
   margin: 0;

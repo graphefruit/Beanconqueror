@@ -13,12 +13,9 @@ import { HeadSuggestion, ListHeadComponent } from '../list-head.component';
     searchName="Mühlen durchsuchen"
     [recent]="recent()"
     [query]="query()"
-    [filterSay]="say()"
     [searchable]="searchable()"
-    [filterCount]="filters()"
     (searched)="searches.push($event)"
     (typing)="typing.push($event)"
-    (filter)="opened = opened + 1"
     (committed)="committed.push($event)"
     (recentCleared)="cleared = cleared + 1"
     [suggestions]="suggestions()"
@@ -29,11 +26,7 @@ import { HeadSuggestion, ListHeadComponent } from '../list-head.component';
 })
 class HostComponent {
   public readonly query = signal('');
-  public readonly filters = signal(0);
   public readonly searchable = signal(true);
-  public readonly say = signal(
-    'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
-  );
   public readonly recent = signal<readonly string[]>(['kenia', 'natural']);
   public readonly searches: string[] = [];
   public readonly committed: string[] = [];
@@ -41,7 +34,6 @@ class HostComponent {
   public readonly suggested: string[] = [];
   public cleared = 0;
   public readonly typing: boolean[] = [];
-  public opened = 0;
 }
 
 describe('ListHeadComponent', () => {
@@ -49,10 +41,6 @@ describe('ListHeadComponent', () => {
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
-  }
-
-  function filterButton(): HTMLButtonElement {
-    return element().querySelector('button.filter');
   }
 
   async function settle(): Promise<void> {
@@ -109,33 +97,12 @@ describe('ListHeadComponent', () => {
     expect(search.placeholder).toBe('Mühlen durchsuchen');
   });
 
-  it('has one button to sort and filter, named with the sorting', async () => {
-    const buttons = element().querySelectorAll('.search-row > button');
-    expect(buttons.length).toBe(1);
-    expect(filterButton().getAttribute('aria-label')).toBe(
-      'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
-    );
-    expect(filterButton().getAttribute('aria-haspopup')).toBe('dialog');
-    expect(filterButton().querySelector('.badge')).toBeNull();
-
-    filterButton().click();
-    expect(fixture.componentInstance.opened).toBe(1);
-
-    fixture.componentInstance.filters.set(2);
-    await settle();
-    const badge = filterButton().querySelector('.badge');
-    expect(badge.textContent.trim()).toBe('2');
-    expect(badge.getAttribute('aria-hidden')).toBe('true');
+  it('leaves the button to sort and filter to the bar', () => {
+    expect(element().querySelector('.filter, ion-button')).toBeNull();
+    expect(element().querySelector('[aria-haspopup]')).toBeNull();
   });
 
-  it('has no button to sort and filter where the list has no sort', async () => {
-    fixture.componentInstance.say.set('');
-    await settle();
-    expect(filterButton()).toBeNull();
-    expect(element().querySelector('ion-searchbar')).not.toBeNull();
-  });
-
-  it('leaves the search and the button out without entries', async () => {
+  it('leaves the search out without entries', async () => {
     fixture.componentInstance.searchable.set(false);
     await settle();
     expect(element().querySelector('.search-row')).toBeNull();
@@ -243,7 +210,9 @@ describe('ListHeadComponent', () => {
       await settle();
       const head = element().querySelector('app-list-head');
       head.dispatchEvent(
-        new FocusEvent('focusout', { relatedTarget: filterButton() }),
+        new FocusEvent('focusout', {
+          relatedTarget: element().querySelector('.recent .clear'),
+        }),
       );
       await settle();
       expect(recentTerms().length).toBe(2);
