@@ -277,7 +277,7 @@ export class BeanOriginsComponent {
     const origins = [...this.shown()];
     origins[index] = {
       ...(origins[index] ?? ({} as IBeanInformation)),
-      [key]: number ? positiveDecimal(text) : text,
+      [key]: number ? positiveDecimal(text, this.language()) : text,
     };
     this.originsChange.emit(origins);
   }

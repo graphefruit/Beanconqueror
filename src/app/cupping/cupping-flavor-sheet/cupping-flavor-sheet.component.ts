@@ -30,6 +30,8 @@ import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { SlashPartsPipe } from '../../../pipes/slash-parts';
+import { WordsPipe } from '../../../pipes/words';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   flavorHits,
@@ -37,7 +39,7 @@ import {
   ShownFlavor,
   translatedFlavors,
 } from '../../../stores/cupping/cupping-rules';
-import { FLAVOR_WHEEL } from '../cupping-texts';
+import { cuppingBigNow, FLAVOR_WHEEL } from '../cupping-texts';
 
 /**
  * Chooses the aromas of a cupping from the aroma wheel and own ones. A tick
@@ -60,7 +62,11 @@ import { FLAVOR_WHEEL } from '../cupping-texts';
     SheetHeadComponent,
     SearchbarNameDirective,
     ChipButtonDirective,
+    WordsPipe,
+    SlashPartsPipe,
   ],
+  // The shared rules of the redesigned screens: hyphens and word boxes.
+  host: { class: 'bq-page' },
   templateUrl: './cupping-flavor-sheet.component.html',
   styleUrl: './cupping-flavor-sheet.component.scss',
 })
@@ -82,6 +88,8 @@ export class CuppingFlavorSheetComponent {
   ]);
   protected readonly typed = signal('');
   protected readonly search = signal('');
+  /** Large text: only the ticked count beside the arrow, the name keeps its room. */
+  protected readonly big = cuppingBigNow();
   /** Groups opened by hand. */
   protected readonly open = signal<ReadonlySet<number>>(new Set());
   /** The aromas removed since the sheet opened, to bring back at once. */

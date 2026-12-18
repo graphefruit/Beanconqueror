@@ -53,17 +53,21 @@ button {
   cursor: pointer;
 }
 
+// A name without a break (Gemüsig/herzhaft/würzig) wraps at large text
+// rather than pushing the row past the screen.
 .tick {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   gap: var(--bq-space-3);
+  min-width: 0;
   min-height: 48px;
   padding: 0 var(--bq-space-2) 0 var(--bq-space-4);
   text-align: start;
   font-size: var(--bq-type-body);
 
   .label {
+    min-width: 0;
     overflow-wrap: break-word;
     hyphens: auto;
   }
@@ -107,8 +111,8 @@ button {
   align-items: center;
   justify-content: flex-end;
   gap: var(--bq-space-1);
-  // A fixed column for count and arrow, wide enough to hit.
-  width: 64px;
+  // A column for count and arrow, wide enough to hit; it grows with the text.
+  min-width: 64px;
   padding-inline: var(--bq-space-2);
   color: var(--bq-text-secondary);
 
@@ -128,8 +132,10 @@ button {
   gap: var(--bq-space-2);
   padding-inline: var(--bq-gutter);
 
+  // An input keeps its default width as its least; it gives way to the +.
   input {
     flex: 1 1 auto;
+    min-width: 0;
     min-height: var(--bq-touch-target);
     padding-inline: var(--bq-space-3);
     border: 1px solid var(--bq-border-strong);
@@ -156,6 +162,11 @@ button {
 
 .chips {
   padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-8);
+
+  // The name gives way to the ×, so a long one wraps inside the chip.
+  .name {
+    min-width: 0;
+  }
 }
 
 .add-typed {

@@ -848,6 +848,20 @@ describe('RoastFormComponent', () => {
       ).toEqual(['ROAST_PORTION_OF', 'ROAST_PORTION_ONLY']);
     });
 
+    it('tells the bag left open that the times go to all portions, but names no place', async () => {
+      const openBag = fullBean('rest', { frozenGroupId: 'bag' });
+      openBag.bean_roast_information.green_bean_weight = 20;
+      await open({ beanUuid: 'rest' }, [openBag, ...portions()]);
+
+      expect(text()).not.toContain('ROAST_HEAD_PART');
+      expect(text()).toContain('ROAST_FOR_ALL_PARTS_OTHER');
+      expect(
+        [...element().querySelectorAll('p.note app-pieces .piece')].map(
+          (piece) => piece.textContent,
+        ),
+      ).toEqual(['ROAST_PORTION_OF']);
+    });
+
     it('changes nothing of the other portions when saved without changes', async () => {
       const beans = portions();
       beans[0].bean_roast_information.roast_length = 600;

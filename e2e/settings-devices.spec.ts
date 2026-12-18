@@ -291,7 +291,10 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   // 12 below the card above, a line under the open head (concept frame).
   expect(scale.foldGap).toBeCloseTo(12, 0);
   expect(scale.foldDivider).toBe(1);
-  expect(scale.slidersInAccent).toBe(true);
+  // The knob takes the accent after its colour transition; poll until it settled.
+  await expect
+    .poll(async () => (await devicePageLayout(page)).slidersInAccent)
+    .toBe(true);
   const [edge] = Object.values(scale.labelStarts);
   expect(edge).toBeGreaterThanOrEqual(12);
   for (const [row, start] of Object.entries(scale.labelStarts)) {
@@ -306,7 +309,9 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   await openDevicePage(page, 'Live graph');
   const graph = await devicePageLayout(page);
   expect(Math.abs(graph.titleOffset)).toBeLessThanOrEqual(1);
-  expect(graph.slidersInAccent).toBe(true);
+  await expect
+    .poll(async () => (await devicePageLayout(page)).slidersInAccent)
+    .toBe(true);
   for (const [row, each] of Object.entries(graph.labelSizes)) {
     expect(each, row).toBe(size);
   }

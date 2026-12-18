@@ -267,6 +267,38 @@ const SCREENS: Screen[] = [
     rows: true,
   },
   {
+    // A name of the wheel without a break, an own aroma and the count beside
+    // the arrow of an opened group.
+    name: 'aroma sheet',
+    open: async (page) => {
+      await tab('brews')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the card by its tag, whatever its language
+      const card = page.locator('app-brew-card').first();
+      // Its head opens it and shows the "…".
+      await card.getByRole('button').first().click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the "…" of the card by its place, not its text
+      await page.locator('app-card-actions button.more').first().click();
+      const cupping =
+        '[role=menuitem]:has(ion-icon[name="beanconqueror-cupping"])';
+      await page.locator(cupping).click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the row to the aromas by its place, not its text
+      await page.locator('app-cupping-page section.aromas button.link').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      const sheet = page.locator('app-cupping-flavor-sheet');
+      await expect(sheet).toBeVisible();
+      // eslint-disable-next-line playwright/no-raw-locators -- the arrow of the first group, whatever its language
+      await sheet.locator('.expand').first().click();
+    },
+    seed: (data) => {
+      Object.assign(data.BREWS[0], {
+        cupped_flavor: {
+          predefined_flavors: { '4': true },
+          custom_flavors: ['Schwarze Johannisbeere'],
+        },
+      });
+    },
+  },
+  {
     name: 'privacy with AI fields',
     open: fromProfile('settings/datenschutz', 'app-settings-group-page'),
     rows: true,
