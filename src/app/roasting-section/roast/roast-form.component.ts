@@ -297,7 +297,7 @@ export class RoastFormComponent {
   protected readonly parts = computed(() => this.part()?.parts ?? 0);
 
   private readonly green = computed(() =>
-    positiveDecimal(this.draft().green_bean_weight),
+    positiveDecimal(this.draft().green_bean_weight, this.language()),
   );
   /** The green bean this roast may use, its own stored weight counted as free. */
   private readonly free = computed(() => {
@@ -406,14 +406,18 @@ export class RoastFormComponent {
       : '';
   });
   protected readonly lossText = computed(() => {
-    const loss = weightLoss(this.green(), positiveDecimal(this.draft().weight));
+    const loss = weightLoss(
+      this.green(),
+      positiveDecimal(this.draft().weight, this.language()),
+    );
     return loss === null
       ? ''
       : `${numberText(loss, this.language(), { max: 1 })}${NBSP}%`;
   });
   protected readonly overGreen = computed(
     () =>
-      this.green() > 0 && positiveDecimal(this.draft().weight) > this.green(),
+      this.green() > 0 &&
+      positiveDecimal(this.draft().weight, this.language()) > this.green(),
   );
   /** "More than the green bean weight (120 g) – please check." */
   protected readonly overGreenText = computed(() =>
@@ -455,7 +459,9 @@ export class RoastFormComponent {
 
   private readonly newBean = computed(() => {
     const greenBean = this.greenBean();
-    return greenBean ? roastedBean(greenBean, this.draft()) : undefined;
+    return greenBean
+      ? roastedBean(greenBean, this.draft(), this.language())
+      : undefined;
   });
   protected readonly copyRows = computed(() => {
     const bean = this.newBean();
@@ -688,7 +694,7 @@ export class RoastFormComponent {
     const saved = await storedOrReported(this.uiAlert, async () => {
       changes = await this.commands.editRoast(
         bean.config.uuid,
-        roastEditOf(this.draft(), start),
+        roastEditOf(this.draft(), start, this.language()),
       );
       return changes !== undefined;
     });

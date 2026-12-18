@@ -642,6 +642,24 @@ describe('BeanFormComponent', () => {
       ]);
     });
 
+    it('reads typed weight and cost with the grouping of the app language', async () => {
+      const { page, element, render } = await harness.open({});
+      const type = (id: string, text: string) => {
+        const field = element.querySelector<HTMLInputElement>(`#${id} input`);
+        field.value = text;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      type('bean-form-name', 'Kenya');
+      type('bean-form-weight', '18,234');
+      type('bean-form-cost', '1,234.50');
+      await render();
+
+      await page.save();
+
+      const stored = harness.db.entry<IBean>('BEANS');
+      expect([stored.weight, stored.cost]).toEqual([18234, 1234.5]);
+    });
+
     it('opens the roast mask for the roast data of a self-roasted bean', async () => {
       const bean = ingestBean(JSON.stringify(fullBean()));
       const { element } = await harness.open({ bean });

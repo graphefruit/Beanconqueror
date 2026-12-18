@@ -5,6 +5,7 @@ import { cellNumberText } from '../beans/bean-form-layout-rules';
 import {
   languageTag,
   positiveDecimal,
+  typedDecimal,
   typedNumberText,
 } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
@@ -99,8 +100,8 @@ function fieldText(
 }
 
 /** A typed decimal that may be below zero; 0 for none. */
-function signedDecimal(typed: string): number {
-  const number = parseFloat(typed.replace(/,/g, '.'));
+function signedDecimal(typed: string, language?: string): number {
+  const number = typedDecimal(typed, language);
   return Number.isFinite(number) ? number : 0;
 }
 
@@ -164,21 +165,31 @@ export function roastDraftOf(bean: RoastedBean, language: string): RoastDraft {
   };
 }
 
-/** A typed value as stored: a time in seconds, a number, 0 for none. */
-export function parsedValue(field: RoastValueField, typed: string): number {
+/**
+ * A typed value as stored: a time in seconds, a number read with the
+ * grouping of `language`, 0 for none.
+ */
+export function parsedValue(
+  field: RoastValueField,
+  typed: string,
+  language?: string,
+): number {
   if (isTime(field)) {
     return parseRoastTime(typed) ?? 0;
   }
   return field === 'outside_temperature'
-    ? signedDecimal(typed)
-    : positiveDecimal(typed);
+    ? signedDecimal(typed, language)
+    : positiveDecimal(typed, language);
 }
 
 /** The shared fields of a recorded roast as typed. */
-export function typedSharedRoast(draft: RoastDraft): SharedRoast {
+export function typedSharedRoast(
+  draft: RoastDraft,
+  language?: string,
+): SharedRoast {
   const roast = { roaster_machine: draft.roaster_machine } as SharedRoast;
   for (const field of MEASURED_FIELDS) {
-    roast[field] = parsedValue(field, draft[field]);
+    roast[field] = parsedValue(field, draft[field], language);
   }
   return roast;
 }
@@ -368,8 +379,9 @@ type CopiedGreenFields =
 export function roastedBean(
   greenBean: Pick<DeepReadonly<IGreenBean>, CopiedGreenFields | 'config'>,
   draft: RoastDraft,
+  language?: string,
 ): Partial<IBean> {
-  const green = positiveDecimal(draft.green_bean_weight);
+  const green = positiveDecimal(draft.green_bean_weight, language);
   return {
     name: greenBean.name,
     bean_information: structuredClone(
@@ -383,7 +395,7 @@ export function roastedBean(
     beanMix: 'SINGLE_ORIGIN' as IBean['beanMix'],
     roaster: '',
     roastingDate: draft.roastingDate,
-    weight: positiveDecimal(draft.weight),
+    weight: positiveDecimal(draft.weight, language),
     bean_roasting_type: (draft.bean_roasting_type ||
       'UNKNOWN') as IBean['bean_roasting_type'],
     roast_range: draft.roast_range,
@@ -391,7 +403,7 @@ export function roastedBean(
     roast_custom: draft.roast === 'CUSTOM_ROAST' ? draft.roast_custom : '',
     note: draft.note,
     bean_roast_information: {
-      ...typedSharedRoast(draft),
+      ...typedSharedRoast(draft, language),
       green_bean_weight: green,
       bean_uuid: greenBean.config.uuid,
     },
