@@ -46,11 +46,13 @@ export class CloudFieldExtractionService {
    * @param ocrText Layout-enriched OCR text from the label
    * @param config  Optional cloud LLM config; defaults to current settings
    * @param logger  Optional logger; defaults to injected UILog
+   * @param signal  Cancels the request to the provider
    */
   public async extractAllFields(
     ocrText: string,
     config?: CloudLLMConfig,
     logger?: { log(msg: string): void },
+    signal?: AbortSignal,
   ): Promise<Bean> {
     const log = logger ?? this.uiLog ?? { log: () => {} };
     const settings = this.uiSettingsStorage?.getSettings();
@@ -85,6 +87,7 @@ export class CloudFieldExtractionService {
         { role: 'user', content: userPrompt },
       ],
       this.createDiagnosticHandler(log),
+      signal,
     );
 
     log.log('[Cloud LLM] response: ' + textSummary(response.content));

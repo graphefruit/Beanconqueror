@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   IonContent,
@@ -27,9 +28,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { omit } from 'lodash';
 import moment from 'moment';
 
-import { errorSummary } from '../../classes/log/logSummary';
+import { Bean } from '../../classes/bean/bean';
 import { storedOrReported } from '../../classes/storedOrReported';
-import { AiImportPhotoGalleryComponent } from '../../components/ai-import-photo-gallery/ai-import-photo-gallery.component';
 import {
   CardViewSheet,
   injectCardViewSheet,
@@ -73,8 +73,6 @@ import {
 } from '../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
-import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
-import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { OnDeviceAiCapability } from '../../services/aiBeanImport/on-device-ai-capability';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
@@ -128,13 +126,13 @@ import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
 import { portionNumbers } from '../../stores/roasts/roast-rules';
-import {
-  isAiImportOffered,
-  isCloudAiProvider,
-} from '../../stores/settings/ai-provider-rules';
+import { isAiImportOffered } from '../../stores/settings/ai-provider-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
+import { SETTINGS_PATH } from '../../stores/settings/settings-registry';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BEAN_CARD_VIEWS_LINK } from '../fields/card-views-link';
+import { AiImportFlow } from './ai-import/ai-import-flow';
+import type { AiImportOutcome } from './ai-import/ai-import.page';
 import { BeanCardComponent } from './bean-card/bean-card.component';
 import {
   BEAN_FORM_AI_ROLE,
@@ -224,9 +222,9 @@ export class BeansPage {
   private readonly platform = inject(Platform);
   private readonly modalController = inject(ModalController);
   private readonly beanSortFilterHelper = inject(BeanSortFilterHelperService);
-  private readonly onDeviceImportService = inject(OnDeviceAIBeanImportService);
   private readonly onDeviceAi = inject(OnDeviceAiCapability);
-  private readonly cloudAiBeanImportService = inject(CloudAIBeanImportService);
+  private readonly aiImportFlow = inject(AiImportFlow);
+  private readonly router = inject(Router);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly toast = inject(UIToast);
@@ -603,7 +601,7 @@ export class BeansPage {
     if (role === BEAN_FORM_SCAN_ROLE) {
       await this.scan();
     } else if (role === BEAN_FORM_AI_ROLE) {
-      await this.aiImportBeanMulti();
+      await this.aiImport();
     }
   }
 
@@ -941,10 +939,7 @@ export class BeansPage {
   private async carryOn(result: BeanScanResult): Promise<void> {
     switch (result.kind) {
       case 'ai':
-        await this.aiImportBean();
-        return;
-      case 'aiMulti':
-        await this.aiImportBeanMulti();
+        await this.aiImported(result.outcome);
         return;
       case 'manual':
         await this.uiBeanHelper.addBean();
@@ -985,363 +980,47 @@ export class BeansPage {
     );
   }
 
-  public async aiImportBean() {
-    if (!this.platform.is('capacitor')) {
+  /** The AI import from a new bean: camera, photo page, then the form. */
+  public async aiImport(): Promise<void> {
+    const outcome = await this.aiImportFlow.run();
+    if (outcome !== undefined) {
+      await this.aiImported(outcome);
+    }
+  }
+
+  /**
+   * The bean read from the photos, or an empty one to fill in by hand, in
+   * the form with the photos to attach; left without saving, their files go.
+   */
+  private async aiImported(outcome: AiImportOutcome): Promise<void> {
+    if (outcome.kind === 'settings') {
+      await this.router.navigateByUrl(
+        `${SETTINGS_PATH}/datenschutz?focus=${outcome.setting}`,
+      );
       return;
     }
-
-    if (this.isCloudProvider()) {
-      await this.aiImportBeanCloud();
-    } else {
-      await this.aiImportBeanLocal();
+    const photos = [...outcome.photos];
+    const template = outcome.kind === 'bean' ? outcome.bean : new Bean();
+    if (photos.length > 0) {
+      template.attachments = photos;
     }
-  }
-
-  private async aiImportBeanLocal() {
-    try {
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_START,
-      );
-
-      const readiness = await this.onDeviceImportService.checkReadiness();
-      if (!readiness.ready) {
-        this.uiAnalytics.trackEvent(
-          BEAN_TRACKING.TITLE,
-          BEAN_TRACKING.ACTIONS.AI_IMPORT_NOT_AVAILABLE,
-        );
-        await this.uiAlert.showMessage(
-          readiness.message,
-          'AI_IMPORT_NOT_AVAILABLE',
-          undefined,
-          true,
-        );
-        return;
-      }
-
-      const bean = await this.onDeviceImportService.captureAndExtractBeanData();
-
-      if (bean !== null) {
-        this.uiAnalytics.trackEvent(
-          BEAN_TRACKING.TITLE,
-          BEAN_TRACKING.ACTIONS.AI_IMPORT_SUCCESS,
-        );
-
-        // Read from a photo that is not kept: nothing to copy.
-        await this.uiBeanHelper.openBeanForm({
-          template: bean,
-          reuseAttachments: true,
-          recognised: true,
-        });
-      }
-    } catch (error: any) {
-      const errorMessage =
-        error?.message || error?.toString() || 'Unknown error';
-      this.uiLog.warn('AI bean import error: ' + errorMessage);
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_FAILED,
-      );
-      await this.uiAlert.showMessage(
-        errorMessage,
-        'ERROR_OCCURED',
-        undefined,
-        true,
-      );
-    }
-  }
-
-  private async aiImportBeanCloud() {
-    try {
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_START,
-      );
-
-      const readiness = this.cloudAiBeanImportService.checkReadiness();
-      if (!readiness.ready) {
-        this.uiAnalytics.trackEvent(
-          BEAN_TRACKING.TITLE,
-          BEAN_TRACKING.ACTIONS.AI_IMPORT_NOT_AVAILABLE,
-        );
-        await this.uiAlert.showMessage(
-          readiness.message,
-          'AI_IMPORT_NOT_AVAILABLE',
-          undefined,
-          true,
-        );
-        return;
-      }
-
-      const bean =
-        await this.cloudAiBeanImportService.captureAndExtractBeanData();
-
-      if (bean !== null) {
-        this.uiAnalytics.trackEvent(
-          BEAN_TRACKING.TITLE,
-          BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_SUCCESS,
-        );
-
-        // Read from a photo that is not kept: nothing to copy.
-        await this.uiBeanHelper.openBeanForm({
-          template: bean,
-          reuseAttachments: true,
-          recognised: true,
-        });
-      }
-    } catch (error: any) {
-      const errorMessage =
-        error?.message || error?.toString() || 'Unknown error';
-      // The message can quote the answer of the provider.
-      this.uiLog.warn(
-        'Cloud AI bean import error',
-        errorSummary(error?.originalError ?? error),
-      );
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_FAILED,
-      );
-      await this.uiAlert.showMessage(
-        errorMessage,
-        'ERROR_OCCURED',
-        undefined,
-        true,
-      );
-    }
-  }
-
-  public async aiImportBeanMulti() {
-    if (!this.platform.is('capacitor')) {
+    const role = await this.uiBeanHelper.openBeanForm({
+      template,
+      reuseAttachments: photos.length > 0,
+      ...(outcome.kind === 'bean'
+        ? { recognised: true, photoCount: outcome.photoCount }
+        : {}),
+    });
+    if (role === 'saved') {
       return;
     }
-
-    if (this.isCloudProvider()) {
-      await this.aiImportBeanMultiCloud();
-    } else {
-      await this.aiImportBeanMultiLocal();
-    }
-  }
-
-  private async aiImportBeanMultiLocal() {
-    try {
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_START,
-      );
-
-      const readiness = await this.onDeviceImportService.checkReadiness();
-      if (!readiness.ready) {
-        this.uiAnalytics.trackEvent(
-          BEAN_TRACKING.TITLE,
-          BEAN_TRACKING.ACTIONS.AI_IMPORT_NOT_AVAILABLE,
-        );
-        await this.uiAlert.showMessage(
-          readiness.message,
-          'AI_IMPORT_NOT_AVAILABLE',
-          undefined,
-          true,
-        );
-        return;
-      }
-
-      const modal = await this.modalController.create({
-        component: AiImportPhotoGalleryComponent,
-        id: AiImportPhotoGalleryComponent.COMPONENT_ID,
-      });
-      await modal.present();
-
-      const { data, role } = await modal.onDidDismiss();
-
-      if (
-        role === 'cancel' ||
-        !data?.photoPaths ||
-        data.photoPaths.length === 0
-      ) {
-        return;
-      }
-
-      await this.uiAlert.showLoadingSpinner('AI_IMPORT_STEP_EXTRACTING', true);
+    for (const path of photos) {
       try {
-        const result =
-          await this.onDeviceImportService.extractBeanDataFromImages(
-            data.photoPaths,
-            data.attachPhotos,
-          );
-        await this.uiAlert.hideLoadingSpinner();
-
-        if (result && result.bean) {
-          this.uiAnalytics.trackEvent(
-            BEAN_TRACKING.TITLE,
-            BEAN_TRACKING.ACTIONS.AI_IMPORT_SUCCESS,
-          );
-
-          if (result.attachmentPaths) {
-            result.bean.attachments = result.attachmentPaths;
-          }
-
-          const addRole = await this.uiBeanHelper.openBeanForm({
-            template: result.bean,
-            reuseAttachments: !!result.attachmentPaths?.length,
-            recognised: true,
-            photoCount: data.photoPaths.length,
-          });
-
-          // If user cancelled the add modal and photos were attached, clean them up
-          if (addRole !== 'saved' && result.attachmentPaths?.length) {
-            for (const path of result.attachmentPaths) {
-              try {
-                await this.uiFileHelper.deleteInternalFile(path);
-              } catch (e) {
-                // Ignore cleanup errors
-              }
-            }
-          }
-        }
-      } catch (error: any) {
-        await this.uiAlert.hideLoadingSpinner();
-
-        if (!data.attachPhotos) {
-          for (const path of data.photoPaths) {
-            try {
-              await this.uiFileHelper.deleteInternalFile(path);
-            } catch (e) {
-              // Ignore cleanup errors
-            }
-          }
-        }
-
-        throw error;
+        await this.uiFileHelper.deleteInternalFile(path);
+      } catch {
+        // A file that cannot be deleted is left over.
       }
-    } catch (error: any) {
-      const errorMessage =
-        error?.message || error?.toString() || 'Unknown error';
-      this.uiLog.warn('AI bean import (multi) error: ' + errorMessage);
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_FAILED,
-      );
-      await this.uiAlert.showMessage(
-        errorMessage,
-        'ERROR_OCCURED',
-        undefined,
-        true,
-      );
     }
-  }
-
-  private async aiImportBeanMultiCloud() {
-    try {
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_START,
-      );
-
-      const readiness = this.cloudAiBeanImportService.checkReadiness();
-      if (!readiness.ready) {
-        this.uiAnalytics.trackEvent(
-          BEAN_TRACKING.TITLE,
-          BEAN_TRACKING.ACTIONS.AI_IMPORT_NOT_AVAILABLE,
-        );
-        await this.uiAlert.showMessage(
-          readiness.message,
-          'AI_IMPORT_NOT_AVAILABLE',
-          undefined,
-          true,
-        );
-        return;
-      }
-
-      const modal = await this.modalController.create({
-        component: AiImportPhotoGalleryComponent,
-        id: AiImportPhotoGalleryComponent.COMPONENT_ID,
-      });
-      await modal.present();
-
-      const { data, role } = await modal.onDidDismiss();
-
-      if (
-        role === 'cancel' ||
-        !data?.photoPaths ||
-        data.photoPaths.length === 0
-      ) {
-        return;
-      }
-
-      await this.uiAlert.showLoadingSpinner('AI_IMPORT_STEP_EXTRACTING', true);
-      try {
-        const result =
-          await this.cloudAiBeanImportService.extractBeanDataFromImages(
-            data.photoPaths,
-            data.attachPhotos,
-          );
-        await this.uiAlert.hideLoadingSpinner();
-
-        if (result && result.bean) {
-          this.uiAnalytics.trackEvent(
-            BEAN_TRACKING.TITLE,
-            BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_SUCCESS,
-          );
-
-          if (result.attachmentPaths) {
-            result.bean.attachments = result.attachmentPaths;
-          }
-
-          const addRole = await this.uiBeanHelper.openBeanForm({
-            template: result.bean,
-            reuseAttachments: !!result.attachmentPaths?.length,
-            recognised: true,
-            photoCount: data.photoPaths.length,
-          });
-
-          // If user cancelled the add modal and photos were attached, clean them up
-          if (addRole !== 'saved' && result.attachmentPaths?.length) {
-            for (const path of result.attachmentPaths) {
-              try {
-                await this.uiFileHelper.deleteInternalFile(path);
-              } catch (e) {
-                // Ignore cleanup errors
-              }
-            }
-          }
-        }
-      } catch (error: any) {
-        await this.uiAlert.hideLoadingSpinner();
-
-        if (!data.attachPhotos) {
-          for (const path of data.photoPaths) {
-            try {
-              await this.uiFileHelper.deleteInternalFile(path);
-            } catch (e) {
-              // Ignore cleanup errors
-            }
-          }
-        }
-
-        throw error;
-      }
-    } catch (error: any) {
-      const errorMessage =
-        error?.message || error?.toString() || 'Unknown error';
-      // The message can quote the answer of the provider.
-      this.uiLog.warn(
-        'Cloud AI bean import (multi) error',
-        errorSummary(error?.originalError ?? error),
-      );
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_FAILED,
-      );
-      await this.uiAlert.showMessage(
-        errorMessage,
-        'ERROR_OCCURED',
-        undefined,
-        true,
-      );
-    }
-  }
-
-  private isCloudProvider(): boolean {
-    return isCloudAiProvider(this.settings().ai_provider);
   }
 }
 

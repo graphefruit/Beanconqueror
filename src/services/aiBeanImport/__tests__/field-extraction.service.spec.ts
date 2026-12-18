@@ -1,13 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateService } from '@ngx-translate/core';
-
 import {
   BLEND_ORIGINS_PROMPT_TEMPLATE,
   FIELD_PROMPTS,
 } from '../../../data/ai-import/ai-field-prompts';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
-import { UIAlert } from '../../uiAlert';
 import { UILog } from '../../uiLog';
 import { UISettingsStorage } from '../../uiSettingsStorage';
 import { AIImportExamplesService } from '../ai-import-examples.service';
@@ -60,15 +57,12 @@ describe('FieldExtractionService', () => {
   let params: IBeanParameter;
   let answers: Record<string, string | Error>;
   let asked: string[];
-  let spinner: jasmine.Spy;
   let logError: jasmine.Spy;
-  let translations: Record<string, string>;
   let service: FieldExtractionService;
 
   beforeEach(() => {
     params = shown();
     asked = [];
-    translations = {};
     answers = {
       name_and_roaster: '{"name": "SUNRISE", "roaster": "KAFFEE ROESTEREI"}',
       weight: '250g',
@@ -86,14 +80,9 @@ describe('FieldExtractionService', () => {
       farm: 'NOT_FOUND',
       farmer: '',
     };
-    spinner = jasmine.createSpy('setLoadingSpinnerMessage');
     logError = jasmine.createSpy('error');
     TestBed.configureTestingModule({
       providers: [
-        {
-          provide: TranslateService,
-          useValue: { instant: (key: string) => translations[key] ?? key },
-        },
         {
           provide: UILog,
           useValue: {
@@ -102,7 +91,6 @@ describe('FieldExtractionService', () => {
             error: logError,
           },
         },
-        { provide: UIAlert, useValue: { setLoadingSpinnerMessage: spinner } },
         {
           provide: UISettingsStorage,
           useValue: {
@@ -287,40 +275,6 @@ describe('FieldExtractionService', () => {
         expect(bean.bean_information[0].country).toBe('');
       });
     }
-  });
-
-  describe('the progress in the spinner', () => {
-    it('names the step and the field by their translations', async () => {
-      translations = {
-        AI_IMPORT_STEP_ANALYZING: 'Analysing',
-        AI_IMPORT_STEP_NAME_AND_ROASTER: 'name and roaster',
-        AI_IMPORT_FIELD_WEIGHT: 'weight',
-      };
-
-      await service.extractAllFields(LABEL, ['en']);
-
-      expect(spinner).toHaveBeenCalledWith('Analysing - name and roaster');
-      expect(spinner).toHaveBeenCalledWith('Analysing - weight');
-    });
-
-    it('spells out a step and a field without a translation', async () => {
-      await service.extractAllFields(LABEL, ['en']);
-
-      expect(spinner).toHaveBeenCalledWith(
-        'AI_IMPORT_STEP_ANALYZING - NAME AND ROASTER',
-      );
-      expect(spinner).toHaveBeenCalledWith(
-        'AI_IMPORT_STEP_ANALYZING - Bean Roasting Type',
-      );
-    });
-
-    it('never stops the import when the spinner fails', async () => {
-      spinner.and.throwError('gone');
-
-      const bean = await service.extractAllFields(LABEL, ['en']);
-
-      expect(bean.name).toBe('Sunrise');
-    });
   });
 
   it('hands back an empty bean when the import fails as a whole', async () => {

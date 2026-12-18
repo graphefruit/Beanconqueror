@@ -1029,5 +1029,54 @@ describe('cloud-llm-communication.service', () => {
       await expectAsync(request).toBeRejectedWith(jasmine.any(TypeError));
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
+
+    describe('cancelled by the user', () => {
+      /** fetch as it rejects when its signal aborts. */
+      function abortableFetch(): void {
+        fetchSpy.and.callFake(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              const aborted = () =>
+                reject(new DOMException('The user aborted', 'AbortError'));
+              if (init.signal?.aborted) {
+                aborted();
+              }
+              init.signal?.addEventListener('abort', aborted);
+            }),
+        );
+      }
+
+      it('stops the request and is no time-out', async () => {
+        abortableFetch();
+        const cancel = new AbortController();
+
+        const request = sendCloudLLMPrompt(
+          createConfig(),
+          messages,
+          undefined,
+          cancel.signal,
+        );
+        cancel.abort();
+
+        await expectAsync(request).toBeRejectedWith(
+          jasmine.objectContaining({ name: 'AbortError' }),
+        );
+      });
+
+      it('does not even start once cancelled', async () => {
+        abortableFetch();
+        const cancel = new AbortController();
+        cancel.abort();
+
+        await expectAsync(
+          sendCloudLLMPrompt(
+            createConfig(),
+            messages,
+            undefined,
+            cancel.signal,
+          ),
+        ).toBeRejectedWith(jasmine.objectContaining({ name: 'AbortError' }));
+      });
+    });
   });
 });

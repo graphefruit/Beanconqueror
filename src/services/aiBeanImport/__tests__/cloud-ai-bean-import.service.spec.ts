@@ -1,8 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateService } from '@ngx-translate/core';
-
-import { UIAlert } from '../../uiAlert';
+import { Bean } from '../../../classes/bean/bean';
+import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { UILog } from '../../uiLog';
 import { UISettingsStorage } from '../../uiSettingsStorage';
 import { CameraOcrService } from '../camera-ocr.service';
@@ -17,26 +16,35 @@ const PROVIDER_ANSWER =
 describe('CloudAIBeanImportService', () => {
   let service: CloudAIBeanImportService;
   let uiLog: { error: jasmine.Spy };
+  let extractAllFields: jasmine.Spy;
+  let ocrFromPhotoPaths: jasmine.Spy;
+  let settings: {
+    ai_provider: AI_PROVIDER_ENUM;
+    cloud_ai_api_key: string;
+    cloud_ai_model: string;
+  };
 
   beforeEach(() => {
     uiLog = { error: jasmine.createSpy('error') };
-    const providerError = Object.assign(
-      new Error(`Cloud LLM API error (401): ${PROVIDER_ANSWER}`),
-      { status: 401 },
-    );
+    extractAllFields = jasmine
+      .createSpy('extractAllFields')
+      .and.resolveTo(new Bean());
+    ocrFromPhotoPaths = jasmine
+      .createSpy('ocrFromPhotoPaths')
+      .and.resolveTo({ ocrResults: [{}] });
+    settings = {
+      ai_provider: AI_PROVIDER_ENUM.OPENAI,
+      cloud_ai_api_key: 'sk-abc123',
+      cloud_ai_model: 'gpt-4o-mini',
+    };
     TestBed.configureTestingModule({
       providers: [
         CloudAIBeanImportService,
         { provide: UILog, useValue: uiLog },
         {
-          provide: UIAlert,
-          useValue: jasmine.createSpyObj('UIAlert', {
-            hideLoadingSpinner: Promise.resolve(),
-            setLoadingSpinnerMessage: undefined,
-          }),
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings },
         },
-        { provide: TranslateService, useValue: { instant: (k: string) => k } },
-        { provide: UISettingsStorage, useValue: {} },
         {
           provide: OcrMetadataService,
           useValue: {
@@ -45,37 +53,86 @@ describe('CloudAIBeanImportService', () => {
         },
         {
           provide: CloudFieldExtractionService,
-          useValue: {
-            extractAllFields: () => Promise.reject(providerError),
-          },
+          useValue: { extractAllFields },
         },
-        {
-          provide: CameraOcrService,
-          useValue: {
-            captureAndOcr: () => Promise.resolve({ ocrResult: {} }),
-            ocrFromPhotoPaths: () => Promise.resolve({ ocrResults: [{}] }),
-          },
-        },
+        { provide: CameraOcrService, useValue: { ocrFromPhotoPaths } },
       ],
     });
     service = TestBed.inject(CloudAIBeanImportService);
   });
 
-  it('logs a failure of the provider with its status, not its answer', async () => {
-    await expectAsync(
-      service.captureAndExtractBeanData(),
-    ).toBeRejectedWithError(
-      `[cloud_api] Cloud LLM API error (401): ${PROVIDER_ANSWER}`,
-    );
+  describe('is ready', () => {
+    it('with a provider, a key and a model', () => {
+      expect(service.checkReadiness()).toEqual({ ready: true });
+    });
 
-    expect(uiLog.error.calls.allArgs()).toEqual([
-      ['Cloud AI Bean Import error at step [cloud_api]', 'Error (status 401)'],
-    ]);
+    it('not without a key or a model', () => {
+      settings.cloud_ai_model = '';
+
+      expect(service.checkReadiness()).toEqual({
+        ready: false,
+        reason: 'CLOUD_AI_NOT_CONFIGURED',
+      });
+    });
+
+    it('not without a provider', () => {
+      settings.ai_provider = AI_PROVIDER_ENUM.NO_PROVIDER;
+
+      expect(service.checkReadiness()).toEqual({
+        ready: false,
+        reason: 'CLOUD_AI_NOT_CONFIGURED',
+      });
+    });
+
+    it('not for Apple Intelligence, which runs on the device', () => {
+      settings.ai_provider = AI_PROVIDER_ENUM.APPLE_INTELLIGENCE;
+
+      expect(service.checkReadiness()).toEqual({
+        ready: false,
+        reason: 'APPLE_INTELLIGENCE_USE_ON_DEVICE',
+      });
+    });
   });
 
-  it('logs a failure with several photos the same way', async () => {
+  it('reads the text, then hands it to the provider with the signal to cancel', async () => {
+    const stages: string[] = [];
+    const signal = new AbortController().signal;
+
+    const bean = await service.extractBeanDataFromImages(
+      ['photo.jpg'],
+      (stage) => stages.push(stage),
+      signal,
+    );
+
+    expect(bean).toEqual(jasmine.any(Bean));
+    expect(stages).toEqual(['read', 'analyse']);
+    expect(extractAllFields).toHaveBeenCalledOnceWith(
+      'label',
+      undefined,
+      undefined,
+      signal,
+    );
+  });
+
+  it('fails at reading when the photos hold no text', async () => {
+    ocrFromPhotoPaths.and.resolveTo({ ocrResults: [] });
+
     await expectAsync(
-      service.extractBeanDataFromImages(['photo.jpg'], true),
+      service.extractBeanDataFromImages(['photo.jpg']),
+    ).toBeRejectedWith(jasmine.objectContaining({ step: 'ocr' }));
+    expect(extractAllFields).not.toHaveBeenCalled();
+  });
+
+  it('logs a failure of the provider with its status, not its answer', async () => {
+    extractAllFields.and.rejectWith(
+      Object.assign(
+        new Error(`Cloud LLM API error (401): ${PROVIDER_ANSWER}`),
+        { status: 401 },
+      ),
+    );
+
+    await expectAsync(
+      service.extractBeanDataFromImages(['photo.jpg']),
     ).toBeRejectedWithError(
       `[cloud_api] Cloud LLM API error (401): ${PROVIDER_ANSWER}`,
     );

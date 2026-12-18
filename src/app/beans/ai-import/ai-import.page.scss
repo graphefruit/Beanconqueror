@@ -1,0 +1,190 @@
+// The page keeps to the column of the content on a tablet.
+.column {
+  max-width: var(--bq-content-max-width);
+  margin-inline: auto;
+  padding-block-end: var(--bq-space-8);
+}
+
+// Photos in two columns, large enough to read the label (no gallery: the
+// photos are collected here); four on a tablet, one at large text on a
+// narrow phone.
+.photos {
+  container-type: inline-size;
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bq-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 40rem) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 17rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.grid > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tile {
+  overflow: hidden;
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+}
+
+.picture {
+  display: flex;
+  aspect-ratio: 3 / 4;
+  background: var(--bq-surface-icon);
+}
+
+// Remove under the photo, not on the label.
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding-inline-start: var(--bq-space-3);
+  font-size: var(--bq-type-caption);
+  color: var(--bq-text-secondary);
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-secondary);
+  font-size: 1.25rem;
+}
+
+.add {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-2);
+  width: 100%;
+  min-height: 7.5rem;
+  aspect-ratio: 3 / 4;
+  padding: var(--bq-space-2);
+  border: 1.5px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-card);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  ion-icon {
+    font-size: 1.75rem;
+  }
+}
+
+:host(.bq-large) .add {
+  aspect-ratio: auto;
+  min-height: 6rem;
+}
+
+.hint {
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.choose {
+  max-width: 20rem;
+  margin: 0 auto;
+  padding: 0 var(--bq-gutter);
+}
+
+.group {
+  margin-block-start: var(--bq-space-4);
+  padding: 0;
+}
+
+.toggle {
+  display: block;
+  min-height: var(--bq-touch-target);
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+}
+
+// Waiting: the steps as in the import sheet, the one running in the accent.
+.wait {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-block-start: var(--bq-space-8);
+
+  ion-spinner {
+    align-self: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--bq-action-primary);
+  }
+
+  h2 {
+    margin: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
+    font-size: var(--bq-type-title);
+    text-align: center;
+  }
+
+  .hint {
+    text-align: center;
+  }
+}
+
+:host(.bq-large) .wait {
+  padding-block-start: var(--bq-space-3);
+}
+
+.steps {
+  margin-block: 0;
+  padding-block: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--bq-space-2);
+    padding-block: var(--bq-space-3);
+  }
+
+  li + li {
+    border-top: 1px solid var(--bq-card-line);
+  }
+}
+
+.state {
+  color: var(--bq-text-secondary);
+}
+
+.state.running {
+  font-weight: 600;
+  color: var(--bq-text-accent);
+}
+
+.foot {
+  padding: var(--bq-space-2) var(--bq-space-3);
+}

@@ -23,8 +23,6 @@ import { ISettings } from '../../../interfaces/settings/iSettings';
 import type { ServerBean } from '../../../models/bean/serverBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
-import { CloudAIBeanImportService } from '../../../services/aiBeanImport/cloud-ai-bean-import.service';
-import { OnDeviceAIBeanImportService } from '../../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { IntentHandlerService } from '../../../services/intentHandler/intent-handler.service';
 import { NFC_PORT } from '../../../services/ports/nfc-port';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -40,6 +38,7 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FakeNfcPort } from '../../../test-utils/fake-nfc-port';
+import { AiImportFlow } from '../ai-import/ai-import-flow';
 import { BeanMenu } from '../bean-menu';
 import {
   BeanScanComponent,
@@ -170,13 +169,9 @@ describe('BeansPage', () => {
             error: () => undefined,
           },
         },
-        ...[
-          ModalController,
-          OnDeviceAIBeanImportService,
-          CloudAIBeanImportService,
-          UIAlert,
-          UIFileHelper,
-        ].map((provide) => ({ provide, useValue: {} })),
+        ...[ModalController, AiImportFlow, UIAlert, UIFileHelper].map(
+          (provide) => ({ provide, useValue: {} }),
+        ),
       ],
     });
     fixture = TestBed.createComponent(BeansPage);
@@ -859,7 +854,7 @@ describe('BeansPage', () => {
 
   it('hands over from the new bean to the scan or the import from photos', async () => {
     const scan = spyOn(BeansPage.prototype, 'scan').and.resolveTo();
-    const ai = spyOn(BeansPage.prototype, 'aiImportBeanMulti').and.resolveTo();
+    const ai = spyOn(BeansPage.prototype, 'aiImport').and.resolveTo();
 
     helper.openBeanForm.and.resolveTo('scan');
     await page().add();
@@ -958,23 +953,24 @@ describe('BeansPage', () => {
       expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
     });
 
-    it('starts the AI import with one photo', async () => {
-      const single = spyOn(BeansPage.prototype, 'aiImportBean').and.resolveTo();
+    it('opens the form with the bean the AI import read', async () => {
+      const bean = new Bean();
 
-      await scanEnding({ kind: 'ai' });
+      await scanEnding({
+        kind: 'ai',
+        outcome: { kind: 'bean', bean, photos: [], photoCount: 2 },
+      });
 
-      expect(single).toHaveBeenCalledTimes(1);
-    });
-
-    it('starts the AI import with several photos', async () => {
-      const multi = spyOn(
-        BeansPage.prototype,
-        'aiImportBeanMulti',
-      ).and.resolveTo();
-
-      await scanEnding({ kind: 'aiMulti' });
-
-      expect(multi).toHaveBeenCalledTimes(1);
+      expect(helper.openBeanForm.calls.allArgs()).toEqual([
+        [
+          {
+            template: bean,
+            reuseAttachments: false,
+            recognised: true,
+            photoCount: 2,
+          },
+        ],
+      ]);
     });
 
     it('does nothing after Close', async () => {

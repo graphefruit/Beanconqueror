@@ -287,10 +287,16 @@ async function sendOnce(
   model: string,
   messages: CloudLLMMessage[],
   options: BuildOptions,
+  signal?: AbortSignal,
 ): Promise<CloudLLMResponse> {
   const requestBody = protocol.buildRequestBody(model, messages, options);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel);
+  if (signal?.aborted) {
+    controller.abort();
+  }
 
   try {
     const response = await fetch(protocol.url, {
@@ -308,6 +314,10 @@ async function sendOnce(
     const body: unknown = await response.json();
     return protocol.parseResponse(body);
   } catch (error: unknown) {
+    if (signal?.aborted) {
+      // Cancelled by the user: no time-out to report.
+      throw error;
+    }
     if (error instanceof Error && error.name === 'AbortError') {
       const timeoutError = new Error(
         'Cloud LLM request timed out after 30 seconds',
@@ -320,6 +330,7 @@ async function sendOnce(
     throw error;
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener('abort', cancel);
   }
 }
 
@@ -340,6 +351,7 @@ export async function sendCloudLLMPrompt(
   config: CloudLLMConfig,
   messages: CloudLLMMessage[],
   onDiagnosticEvent?: CloudLLMDiagnosticHandler,
+  signal?: AbortSignal,
 ): Promise<CloudLLMResponse> {
   const protocol = createProtocol(config);
   const identity = providerEndpointModelIdentity(
@@ -356,9 +368,13 @@ export async function sendCloudLLMPrompt(
   });
 
   try {
-    return await sendOnce(protocol, config.model, messages, {
-      includeTemperature,
-    });
+    return await sendOnce(
+      protocol,
+      config.model,
+      messages,
+      { includeTemperature },
+      signal,
+    );
   } catch (error: unknown) {
     if (!includeTemperature || !isTemperatureRejection(error)) {
       throw error;
@@ -370,8 +386,12 @@ export async function sendCloudLLMPrompt(
       provider: config.provider,
       model: config.model,
     });
-    return sendOnce(protocol, config.model, messages, {
-      includeTemperature: false,
-    });
+    return sendOnce(
+      protocol,
+      config.model,
+      messages,
+      { includeTemperature: false },
+      signal,
+    );
   }
 }

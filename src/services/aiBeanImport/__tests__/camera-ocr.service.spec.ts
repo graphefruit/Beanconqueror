@@ -4,7 +4,6 @@ import type {
   DetectTextOptions,
   TextRecognitionPlugin,
 } from '@beanconqueror/text-recognition';
-import { CameraWeb } from '@capacitor/camera/dist/esm/web';
 
 import { OCR_MAX_IMAGE_EDGE } from '../../../data/ai-import/ai-import-constants';
 import { CameraOcrService } from '../camera-ocr.service';
@@ -34,36 +33,6 @@ function imageSize(base64: string): Promise<[number, number]> {
 const box = { left: 0, top: 0, right: 10, bottom: 10 };
 
 describe('CameraOcrService', () => {
-  it('logs only the start of the text read from a label', async () => {
-    const label = 'Roastery Example, Ethiopia Guji, washed. '.repeat(10);
-    const log = jasmine.createSpy('log');
-    spyOn(CameraWeb.prototype, 'getPhoto').and.resolveTo({
-      base64String: 'aW1hZ2U=',
-      format: 'jpeg',
-      saved: false,
-    });
-    const service = Object.assign(Object.create(CameraOcrService.prototype), {
-      uiLog: { log },
-      uiAlert: {
-        showLoadingSpinner: () => Promise.resolve(),
-        setLoadingSpinnerMessage: () => undefined,
-      },
-      uiImage: { checkCameraPermission: () => Promise.resolve(true) },
-      translate: { instant: (key: string) => key },
-      ocrWithRotations: () =>
-        Promise.resolve({ primary: { text: label }, rotated: [] }),
-    }) as CameraOcrService;
-
-    const result = await service.captureAndOcr();
-
-    expect(result.rawText).toBe(label);
-    expect(log.calls.allArgs()).toEqual([
-      [
-        `CameraOcr: OCR extracted text: ${label.slice(0, 100)}… (${label.length} chars)`,
-      ],
-    ]);
-  });
-
   describe('ocrFromPhotoPaths', () => {
     let detectText: jasmine.Spy<TextRecognitionPlugin['detectText']>;
     let error: jasmine.Spy;
@@ -75,8 +44,6 @@ describe('CameraOcrService', () => {
       error = jasmine.createSpy('error');
       service = Object.assign(Object.create(CameraOcrService.prototype), {
         uiLog: { log: () => undefined, error },
-        uiAlert: { setLoadingSpinnerMessage: () => undefined },
-        translate: { instant: (key: string) => key },
         uiFileHelper: {
           readInternalFileAsBase64: () => Promise.resolve(photo),
         },

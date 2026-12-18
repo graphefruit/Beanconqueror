@@ -1,0 +1,99 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    @if (!stage()) {
+      <ion-buttons slot="start">
+        <ion-button [attr.aria-label]="'CANCEL' | translate" (click)="close()">
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      </ion-buttons>
+    }
+    <!-- Not ion-title: the title grows with the text and may wrap. -->
+    <div class="bq-form-title centred">
+      <span id="ai-import-title" role="heading" aria-level="1" tabindex="-1">{{ 'BEAN_PAGE_AI_IMPORT' | translate }}</span>
+    </div>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <div class="column">
+    @if (stage()) {
+      <div class="wait">
+        <ion-spinner aria-hidden="true" />
+        <h2 id="ai-import-wait" tabindex="-1">{{ 'AI_IMPORT_WAIT_TITLE' | translate }}</h2>
+        <ol class="bq-card steps">
+          @for (step of steps(); track step.key) {
+            <li>
+              <!-- The space keeps step and state two words for screen readers. -->
+              <span>{{ step.key | translate }}</span>&ngsp;
+              @if (step.state) {
+                <span class="state" [class.running]="step.running">{{ step.state | translate }}</span>
+              }
+            </li>
+          }
+        </ol>
+        <p class="hint">{{ waitHint() | translate }}</p>
+      </div>
+    } @else {
+      <p class="bq-lead">{{ 'AI_IMPORT_LEAD' | translate }}</p>
+      @if (empty()) {
+        <app-empty-state
+          icon="camera-outline"
+          [text]="'AI_IMPORT_NO_PHOTO' | translate"
+          [action]="'AI_IMPORT_TAKE_PHOTO' | translate"
+          [main]="true"
+          (acted)="take()"
+        />
+        <div class="choose">
+          <ion-button class="bq-secondary" fill="outline" expand="block" (click)="choose()">{{ 'AI_IMPORT_CHOOSE_PHOTOS' | translate }}</ion-button>
+        </div>
+      } @else {
+        <h2 id="ai-import-photos" class="bq-form-group-title" tabindex="-1">{{ 'AI_IMPORT_PHOTOS_COUNT' | translate: counted() }}</h2>
+        <div class="photos">
+          <ul class="grid" aria-labelledby="ai-import-photos">
+            @for (tile of tiles(); track tile.path) {
+              <li class="tile">
+                <async-image class="picture" role="img" [attr.aria-label]="'AI_IMPORT_PHOTO_OF' | translate: tile.params" [filePath]="tile.path" />
+                <div class="bar">
+                  <span aria-hidden="true">{{ tile.params.n }}</span>
+                  <button type="button" class="remove" [attr.aria-label]="'AI_IMPORT_REMOVE_PHOTO_NUMBER' | translate: tile.params" (click)="remove(tile.index)">
+                    <ion-icon name="trash-outline" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            }
+            @if (!full()) {
+              <li>
+                <button type="button" class="add" aria-haspopup="dialog" (click)="add()">
+                  <ion-icon name="camera-outline" aria-hidden="true" />
+                  <span>{{ 'ADD_PHOTO' | translate }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+        @if (full()) {
+          <p class="hint full">{{ 'AI_IMPORT_MAX_PHOTOS' | translate: counted() }}</p>
+        }
+      }
+      <div class="bq-card group">
+        <ion-toggle
+          class="toggle bq-form-toggle"
+          justify="space-between"
+          [labelPlacement]="large() ? 'stacked' : 'start'"
+          [attr.alignment]="large() ? 'start' : 'center'"
+          [checked]="attach()"
+          (ionChange)="attach.set($event.detail.checked)"
+          >{{ 'AI_IMPORT_MULTI_ATTACH_PHOTOS' | translate }}</ion-toggle
+        >
+      </div>
+    }
+  </div>
+</ion-content>
+<ion-footer class="ion-no-border">
+  @if (stage()) {
+    <div class="foot">
+      <ion-button class="bq-secondary" fill="outline" expand="block" (click)="cancelAnalysis()">{{ 'CANCEL' | translate }}</ion-button>
+    </div>
+  } @else {
+    <app-save-line label="AI_IMPORT_MULTI_START_ANALYSIS" [busy]="empty()" (save)="analyse()" />
+  }
+</ion-footer>
