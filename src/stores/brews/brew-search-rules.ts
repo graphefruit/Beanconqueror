@@ -48,17 +48,26 @@ export interface SearchRow {
 const INSIDE_FROM = 3;
 
 /**
+ * Printable ASCII has no accents and no letter whose lower case depends on
+ * its neighbours (as the Greek sigma): it folds as a whole, without the slow
+ * look at each character.
+ */
+const PLAIN = /^[ -~]*$/;
+
+/**
  * Lower case without accents, one piece per character of `text`, so a match
  * in the folded text has its place in the text: "José" finds "jose".
  */
 function folded(text: string): string[] {
-  return [...text].map((char) =>
-    char.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(),
-  );
+  return PLAIN.test(text)
+    ? [...text.toLocaleLowerCase()]
+    : [...text].map((char) =>
+        char.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(),
+      );
 }
 
 function foldedText(text: string): string {
-  return folded(text).join('');
+  return PLAIN.test(text) ? text.toLocaleLowerCase() : folded(text).join('');
 }
 
 interface Use {
@@ -98,8 +107,13 @@ export function searchCandidates(
   };
   for (const row of rows) {
     const at = typeof row.at === 'number' ? row.at : 0;
-    for (const bean of row.beans ?? [row.bean]) {
-      add('bean', bean, at);
+    // Without an array per brew for its one bean.
+    if (row.beans) {
+      for (const bean of row.beans) {
+        add('bean', bean, at);
+      }
+    } else {
+      add('bean', row.bean, at);
     }
     add('method_of_preparation', row.method_of_preparation, at);
     add('mill', row.mill, at);

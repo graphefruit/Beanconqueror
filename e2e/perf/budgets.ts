@@ -63,6 +63,10 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * suggestions were counted when the field gets the focus. Three runs of the commit before took
  * 117 to 193 ms (longest task 110 to 184 ms, 180 ms at 30,000 brews); now 75 to 93 ms (longest
  * task 67 to 84 ms).
+ *
+ * `searchClear` is from three runs (2026-12-18, machine 8 to 29 % busy), by the rule above, after
+ * clearing the search showed the rows built before it again instead of building them for all
+ * brews; three runs of the commit before took 46 to 65 ms (longest task up to 59 ms).
  */
 export interface Budget {
   /** Navigation start until the home screen shows the brew count. */
@@ -76,6 +80,8 @@ export interface Budget {
   brewListScrollLongestFrame: number;
   /** Search in the brew list until the list shows the matches, after the field's debounce. */
   search: number;
+  /** Clearing that search until the list shows the newest brews again, after the debounce. */
+  searchClear: number;
   /** "New brew" on Home until the form's fields are shown and the main thread is quiet. */
   brewFormOpen: number;
   brewFormOpenLongestFrame: number;
@@ -144,6 +150,8 @@ export interface Budget {
 export const FIXED_DELAYS = {
   /** `BrewPage.searchDebounce`: the brew list searches after a pause in typing. */
   search: 300,
+  /** The same debounce, as the field is emptied by typing. */
+  searchClear: 300,
   /** `setTimeout(…, 250)` in `UIFileHelper.exportFileInBrowser()`. */
   export: 250,
 } as const satisfies Partial<Record<keyof Budget, number>>;
@@ -156,6 +164,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScroll: 24, // 17.8 / 18.1
     brewListScrollLongestFrame: 140, // 83 / 86
     search: 150, // 78 / 93
+    searchClear: 110, // 51 / 54
     brewFormOpen: 410, // 220 / 314
     brewFormOpenLongestFrame: 190, // 117 / 133
     beanListOpen: 640, // 414 / 488
@@ -180,6 +189,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScroll: 24, // 19.0 / 20.0
     brewListScrollLongestFrame: 140, // 78 / 88
     search: 150, // 83 / 86
+    searchClear: 110, // 55 / 57
     brewFormOpen: 410, // 222 / 224
     brewFormOpenLongestFrame: 190, // 100 / 117
     beanListOpen: 640, // 414 / 432
@@ -204,6 +214,7 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListScroll: 24, // 19.2 / 22.5
     brewListScrollLongestFrame: 150, // 93 / 94
     search: 150, // 92 / 93
+    searchClear: 120, // 54 / 61
     brewFormOpen: 720, // 521 / 548
     brewFormOpenLongestFrame: 190, // 117 / 117
     beanListOpen: 680, // 459 / 519
