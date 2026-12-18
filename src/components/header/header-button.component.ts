@@ -48,6 +48,37 @@ import { LongPressDirective } from '../../directive/long-press.directive';
         />
       </ion-button>
     }
+    @if (count() > 0) {
+      <span class="badge" aria-hidden="true">{{ count() }}</span>
+    }
+  `,
+  styles: `
+    /* As high as its button, so the count sits on the button's corner and
+       not above it where the bar is taller (largest text). */
+    :host {
+      position: relative;
+      display: inline-flex;
+    }
+
+    /* A count at the top end of the symbol, e.g. the filters set; the name
+       of the button says it, and a tap on it still reaches the button. */
+    .badge {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+      min-width: calc(var(--bq-space-4) + var(--bq-space-1));
+      padding-inline: var(--bq-space-1);
+      border-radius: var(--bq-radius-pill);
+      background: var(--bq-text-primary);
+      color: var(--bq-surface-page);
+      /* Capped: at the largest text it would cover half the symbol. */
+      font-size: min(var(--bq-type-micro), 13px);
+      font-weight: 600;
+      line-height: var(--bq-leading-caption);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
   `,
 })
 export class HeaderButtonComponent {
@@ -57,6 +88,8 @@ export class HeaderButtonComponent {
   public readonly hasPopup = input<'dialog' | 'menu'>();
   public readonly buttonClass = input('big-add-icon');
   public readonly longPressEnabled = input(false);
+  /** Shown on the symbol when above 0, e.g. the filters set. */
+  public readonly count = input(0);
   public readonly clicked = output<Event>();
   public readonly longPressed = output<Event>();
 }

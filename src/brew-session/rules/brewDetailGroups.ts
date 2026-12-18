@@ -29,7 +29,6 @@ export type BrewDetailKey =
 
 /** What the brew details know of the brew. */
 export interface BrewDetailFacts {
-  readonly severalBeans: boolean;
   /** A Sanremo YOU ran the brew: the block of the machine is shown. */
   readonly machine: boolean;
   readonly graph: boolean;
@@ -93,15 +92,14 @@ const GROUPS: readonly (readonly [
 ];
 
 /**
- * The groups of the brew details: recipe, the machine of a Sanremo brew and
- * the graph, grinding, result, equipment, note and photos, each value at a
- * fixed place; the order the user set applies to the form only. A value is
- * shown when the layout shows its field (`brewFieldLayout`, the switches of
- * the settings or of the preparation) and the brew has it. The ratio needs
- * the dose and a quantity, the burrs the grind size; the beans are a group
- * only for several, one bean names the head. Aromas and cupping have no
- * switch and show when the brew has them; the machine shows even without
- * values, as the brew ran on it.
+ * The groups of the brew details: beans, recipe, the machine of a Sanremo
+ * brew and the graph, grinding, result, equipment, note and photos, each
+ * value at a fixed place; the order the user set applies to the form only.
+ * A value is shown when the layout shows its field (`brewFieldLayout`, the
+ * switches of the settings or of the preparation) and the brew has it. The
+ * ratio needs the dose and a quantity, the burrs the grind size. The bean,
+ * aromas and cupping show whenever the brew has them; the machine shows
+ * even without values, as the brew ran on it.
  */
 export function brewDetailGroups(
   layout: BrewFieldLayout,
@@ -116,12 +114,12 @@ export function brewDetailGroups(
         return brew.machine;
       case 'graph':
         return brew.graph;
-      case 'bean_type':
-        return brew.severalBeans && fields.has(key);
       case 'brew_ratio':
         return fields.has('grind_weight') && quantity;
       case 'burr':
         return fields.has('grind_size');
+      // The bean names the brew, its field switched on or not.
+      case 'bean_type':
       case 'flavors':
       case 'cupping':
       case 'cupping_note':

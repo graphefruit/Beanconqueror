@@ -385,8 +385,19 @@ describe('BrewBrewingComponent field order', () => {
       () => otherMethods[brew.method_of_preparation] ?? preparation,
     );
     component.data = brew;
+    // The fields after the blocks follow a few per frame (see their test);
+    // here they are all built at once.
+    (
+      component as unknown as { fieldsAfterBlocks: WritableSignal<number> }
+    ).fieldsAfterBlocks.set(Infinity);
     fixture.detectChanges();
   });
+
+  /** After the next frame and the task queued in it, a step of the form. */
+  async function nextFrame(): Promise<void> {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve));
+  }
 
   /** The cards of the form: the fields and the blocks between them. */
   function cards(): HTMLElement[] {
@@ -673,6 +684,31 @@ describe('BrewBrewingComponent field order', () => {
     expect(rowsAround().before.map(labelOf)).toEqual([
       'BREW_DATA_BREW_TEMPERATURE',
     ]);
+  });
+
+  it('builds the blocks with the form and the fields after them a few per frame, in their order', async () => {
+    fixture = TestBed.createComponent(BrewBrewingComponent);
+    component = fixture.componentInstance;
+    spyOn(component, 'setUIParams').and.stub();
+    component.data = brew;
+    fixture.detectChanges();
+
+    expect(graph()).toBeDefined();
+    expect(labels()).toEqual([]);
+
+    await nextFrame();
+    expect(labels()).toEqual(['BREW_DATA_TEMPERATURE_TIME', 'BREW_DATA_TIME']);
+
+    await nextFrame();
+    expect(labels()).toEqual([
+      'BREW_DATA_TEMPERATURE_TIME',
+      'BREW_DATA_TIME',
+      'BREW_DATA_COFFEE_BLOOMING_TIME',
+    ]);
+    // A field the layout brings later is there at once.
+    settings.manage_parameters.tds = true;
+    sendSettings();
+    expect(labels()).toContain('BREW_DATA_TDS');
   });
 
   it('hides the blocks while they show nothing, and offers the maximized controls at the timer', () => {

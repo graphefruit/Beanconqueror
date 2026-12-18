@@ -63,9 +63,9 @@ describe('CardActionsComponent', () => {
       '',
     ]);
     expect(buttons().map((button) => button.className)).toEqual([
-      'pill',
-      'pill',
-      'more',
+      'pill bq-outline-pill bq-outline-pill-words',
+      'pill bq-outline-pill bq-outline-pill-words',
+      'more bq-outline-pill',
     ]);
     const more = buttons()[2];
     expect(more.getAttribute('aria-label')).toBe(
@@ -242,7 +242,7 @@ describe('CardActionsComponent with the heart', () => {
 
   it('puts the heart first, left of "Edit", as a toggle named for the entry', () => {
     const [heart, edit] = buttons();
-    expect(heart.className).toBe('heart');
+    expect(heart.className).toBe('heart bq-outline-pill');
     expect(heart.getAttribute('aria-label')).toBe('Favorit, Kiambu AA');
     expect(heart.getAttribute('aria-pressed')).toBe('false');
     expect(icon(heart)).toBe('heart-outline');

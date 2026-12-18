@@ -74,13 +74,11 @@ export interface CardValue {
    */
   readonly flavors?: readonly ListedFlavor[];
   readonly flavorsAll?: boolean;
-  /** A link over the whole cell, its arrow at the end. */
-  readonly edge?: boolean;
   /** An (i) after the label that explains the value. */
   readonly info?: { readonly text: string; readonly topic: string };
   /**
-   * The value is a button with "›" that opens what it names (the bean, the
-   * grinder, a chart); `opened` reports its key.
+   * The cell is a button that opens what it names (the bean, the grinder, a
+   * chart), with "›" at its end; `opened` reports its key.
    */
   readonly link?: boolean;
 }
@@ -88,6 +86,8 @@ export interface CardValue {
 interface CardValueCell extends CardValue {
   /** Said instead of what is shown, where the two differ. */
   readonly said?: string;
+  /** The name of a link: its term and its value. */
+  readonly named?: string;
   /** Over the full width of two columns, of a narrow card and of three. */
   readonly full2: boolean;
   readonly fullNarrow: boolean;
@@ -103,7 +103,7 @@ const NONE: ReadonlySet<string> = new Set();
  * The values of a brew or bean card as a term–value list in a grid. The
  * card's own width decides the columns in CSS (two, three from 520 px), so
  * a new card is drawn right at once; at 200 % text the values become a
- * list. A value can be a button that opens what it names, marked "›". A
+ * list. A cell can be a button that opens what it names, "›" at its end. A
  * cell can hold two values (the recipe) and be left out of some
  * forms of the grid, where its parts stand as cells of their own. A label or value that does not fit its column on one line takes the
  * full width, as does a single cell left over in a row. Numbers 17/600 with
@@ -128,6 +128,7 @@ const NONE: ReadonlySet<string> = new Set();
           [class.hide-three]="cell.hidden.three"
           [class.hide-list]="cell.hidden.list"
           [class.clamp]="!!cell.clamp"
+          [class.linked]="!!cell.link"
           [attr.data-key]="cell.key"
         >
           <!-- prettier-ignore -->
@@ -140,7 +141,7 @@ const NONE: ReadonlySet<string> = new Set();
               <button
                 type="button"
                 class="link"
-                [class.edge]="!!cell.edge"
+                [attr.aria-label]="cell.named"
                 (click)="opened.emit(cell.key)"
               >
                 <ng-container
@@ -201,6 +202,9 @@ export class CardValuesComponent {
     return values.map((value, index) => ({
       ...value,
       said: value.spoken !== value.shown ? value.spoken : undefined,
+      named: value.link
+        ? `${value.labelSaid ?? value.label}, ${value.spoken ?? value.shown}`
+        : undefined,
       full2: two[index],
       fullNarrow: narrow[index],
       full3: three[index],

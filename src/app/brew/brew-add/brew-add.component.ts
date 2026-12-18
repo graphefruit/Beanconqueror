@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
@@ -200,6 +201,11 @@ export class BrewAddComponent implements OnDestroy {
     close: () => this.dismiss(),
     discarded: () => this.uiImage.deleteAddedPhotos(this.data),
   });
+  /**
+   * The form is built a frame after the modal, so choosing the beans and
+   * the method above and building the fields do not fall into one frame.
+   */
+  protected readonly formShown = signal(false);
   public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;
 
@@ -217,6 +223,15 @@ export class BrewAddComponent implements OnDestroy {
     )?.config.uuid;
     this.data.mill = millLists(this.millStore.entries()).open[0]?.config.uuid;
 
+    // A task after the frame: a timeout alone may run before it is painted.
+    let showForm: ReturnType<typeof setTimeout>;
+    const frame = requestAnimationFrame(() => {
+      showForm = setTimeout(() => this.formShown.set(true));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      cancelAnimationFrame(frame);
+      clearTimeout(showForm);
+    });
     const eventSubs = this.eventQueue.on(AppEventType.BREW_AUTOMATIC_SAVE);
     this.automaticSaveSubscription = eventSubs.subscribe((event) => {
       this.finish(true);

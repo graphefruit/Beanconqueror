@@ -413,8 +413,10 @@ statistics, start-up or backups.
   info, so the start includes the migration check but no migration. The import writes entries
   that already have their change info as well. The import test goes through Settings > Import with the generated ZIP.
 - Measured: start until the home screen is interactive, opening the brew list and scrolling it
-  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
-  (also sorted by last use),
+  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list,
+  opening the brew form from Home (until its fields show and the main thread is quiet, and the
+  longest frame from the tap), opening the bean list
+  (also sorted by last use), opening its sheet "Sort and filter" (also its longest frame),
   deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, the bean page of the statistics (in the period and the available beans) and the table of the brews per day over all time, export (from the tap until the app hands the ZIP to the
   browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
 - Saving a new and an edited brew (from the tap on Save until the toast and a quiet main thread)
@@ -423,7 +425,7 @@ statistics, start-up or backups.
   50 ms before it stores.
 - `e2e/perf/transitions.perf.ts` measures transitions between screens with 30,000 brews: from the
   tap until the next screen is shown and quiet, and the frames in between (longest frame, frames
-  over 50 ms; `recordFrames` in `perf.ts`). Today one case, switching between the tabs after each
+  over 50 ms; `recordFrames` in `perf.ts`; the first frame runs from the tap itself). Today one case, switching between the tabs after each
   was built once. No budgets yet; they follow from the first runs on an idle machine.
 - The production build fails when the initial bundle (main script and styles) grows more than
   20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
@@ -511,7 +513,8 @@ Measure the same flows there:
      splash screen); stop when the home screen shows the brew count. For the native cold start,
      `adb shell am force-stop com.beanconqueror.app` followed by
      `adb shell am start -W -n com.beanconqueror.app/com.beanconqueror.MainActivity` prints
-     `TotalTime`.
+     `TotalTime`. It ends with the app's first frame, which the splash screen holds back until
+     the app hides it, so the value includes the web start up to then.
    - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
    - Beans tab; Profile > Statistics, then the page Brews.
@@ -1035,10 +1038,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Day and month of a time on this device; a stored time made safe        | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
-| Rating and heart (a toggle) in the head of a brew or bean card         | `app-card-rating`, `app-card-heart`                                    | `src/components/ui/card-marks/`                               |
+| Rating, heart (a toggle), snowflake and flame in the head of a card    | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
 | Compact line of a brew card                                            | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said             | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |
-| Four segments of a bag, red from a quarter; frozen portions            | `beanRemaining()`, `portionsRest()`                                    | `src/stores/beans/bean-card-rules.ts`                         |
+| Four segments of a bag filled in proportion, red from a quarter        | `beanRemaining()`, `portionsRest()`                                    | `src/stores/beans/bean-card-rules.ts`                         |
 | Line below a bean name (what yields, age or since); origin as one text | `beanLine()`, `beanOrigin()`                                           | `src/stores/beans/bean-card-rules.ts`                         |
 | A number stored as text ("250", "12,50") read as a number              | `storedNumber()`, `numberField()`                                      | `src/classes/storedFields.ts`, `stored-entry-fields.ts`       |
 | A missing value at its place ("–"); a note as a cell                   | `heldEmpty()`, `noteCells()`                                           | `src/stores/core/value-text.ts`                               |
@@ -1067,6 +1070,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Order of a sheet "More actions": head, main action and by use, end     | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | Full-width Save in a form footer, off while it saves                   | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |
+| A row that opens a choice or sheet, one button at its end ("Brew")     | `app-choice-row` (`action`, `actionName`, `act`)                       | `src/components/ui/choice-row/`                               |
 | Pick a bean, grinder, preparation … in a form                          | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
 | Ticks, chosen row and result of an equipment chooser                   | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
 | Rows, chips, empty state, list head, split view                        | the building blocks                                                    | `src/components/ui/`                                          |

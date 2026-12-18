@@ -19,7 +19,7 @@ import {
 
 /**
  * The main screens on the smallest supported phone (320×568, iPhone SE 1st gen.) at 200 % text
- * size, in German for the longest texts and in Arabic for right to left (layout projects in
+ * size, in German for the longest texts and in Persian for right to left (layout projects in
  * playwright.config.ts). Known findings are test.fixme with the finding as reason; remove the
  * fixme together with the fix.
  */
@@ -211,8 +211,10 @@ const SCREENS: Screen[] = [
     name: 'hub with search hits',
     open: async (page) => {
       await tab('profile')(page);
+      // The English name, which the search reads in every language: a shortened word only hits
+      // texts of the app language.
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await page.locator('app-profile ion-searchbar input').fill('tara');
+      await page.locator('app-profile ion-searchbar input').fill('tare');
       await expect(
         // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
         page.locator('app-hub-search ion-toggle').first(),
@@ -277,15 +279,24 @@ const SCREENS: Screen[] = [
       // Its head opens it and shows the "…".
       await card.getByRole('button').first().click();
       // eslint-disable-next-line playwright/no-raw-locators -- the "…" of the card by its place, not its text
-      await page.locator('app-card-actions button.more').first().click();
-      const cupping =
-        '[role=menuitem]:has(ion-icon[name="beanconqueror-cupping"])';
-      await page.locator(cupping).click();
+      const more = card.locator('app-card-actions button.more');
+      // eslint-disable-next-line playwright/no-raw-locators -- the entry by its symbol, whatever its language
+      const cupping = page.locator(
+        '[role=menuitem]:has(ion-icon[name="beanconqueror-cupping"])',
+      );
+      // A tap while the card still opens can miss the sheet; tap again then.
+      for (let tries = 0; tries < 5 && !(await cupping.isVisible()); tries++) {
+        await more.click();
+        await cupping
+          .waitFor({ state: 'visible', timeout: 2000 })
+          .catch(() => undefined);
+      }
+      await cupping.click();
       // eslint-disable-next-line playwright/no-raw-locators -- the row to the aromas by its place, not its text
       await page.locator('app-cupping-page section.aromas button.link').click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       const sheet = page.locator('app-cupping-flavor-sheet');
-      await expect(sheet).toBeVisible();
+      await sheet.waitFor();
       // eslint-disable-next-line playwright/no-raw-locators -- the arrow of the first group, whatever its language
       await sheet.locator('.expand').first().click();
     },

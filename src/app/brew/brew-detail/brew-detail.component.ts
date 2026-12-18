@@ -188,7 +188,7 @@ type ShownText = Partial<ValueText> & { readonly shown: string };
 
 /**
  * The details of a brew, over the list it was opened from: the head as the
- * card of the brew (bean, roaster and age, day and time, trophy, rating,
+ * card of the brew (beans, roaster and age, day and time, trophy, rating,
  * heart), then its values in topical groups (`brewDetailGroups`): recipe,
  * the machine of a Sanremo brew, the graph, grinding, result, equipment,
  * note and photos. Bean, grinder, method, extraction yield and cupping are
@@ -342,13 +342,6 @@ export class BrewDetailComponent {
   protected readonly name = computed(
     () => this.beans().name || this.t('BREW_CARD_NO_BEAN'),
   );
-  /** One bean names the head and opens its details. */
-  protected readonly beanLinked = computed(
-    () =>
-      this.beans().shares.length === 0 &&
-      !!this.data().bean &&
-      !!this.data().getBean()?.config?.uuid,
-  );
   /** Roaster and age of the bean, or the count of beans; day and time. */
   protected readonly lines = computed((): string[][] => {
     const brew = this.data();
@@ -453,7 +446,6 @@ export class BrewDetailComponent {
   protected readonly groups = computed((): ShownGroup[] => {
     const brew = this.data();
     const groups = brewDetailGroups(this.layout(), {
-      severalBeans: this.beans().shares.length > 0,
       machine: this.machineShown(),
       graph: !!brew.flow_profile,
       has: (key) => {
@@ -765,9 +757,21 @@ export class BrewDetailComponent {
     ];
   }
 
-  /** One line per bean, "Kiambu AA · 9 g", each opening its bean. */
+  /**
+   * The bean, or one line per bean, "Kiambu AA · 9 g", each opening its
+   * bean; a bean that is gone opens nothing.
+   */
   private beanShares(): CardValue[] {
-    return this.beans().shares.map((share, index) => {
+    const { name, shares } = this.beans();
+    if (shares.length === 0) {
+      return this.cell(
+        'bean',
+        'BREW_DATA_BEAN_TYPE',
+        { shown: name },
+        { wide: true, link: !!this.data().getBean()?.config?.uuid },
+      );
+    }
+    return shares.map((share, index) => {
       const grams = amountText(share.grindWeight, 'g', this.language(), 1);
       return {
         key: `bean-${index}`,
@@ -811,6 +815,8 @@ export class BrewDetailComponent {
       return;
     }
     switch (key) {
+      case 'bean':
+        return this.detailBean();
       case 'mill':
         return this.uiMillHelper.detailMill(this.data().getMill());
       case 'method_of_preparation':

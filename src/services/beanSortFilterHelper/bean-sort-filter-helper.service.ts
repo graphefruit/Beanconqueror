@@ -12,7 +12,7 @@ import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { beanSearchTexts } from '../../stores/beans/bean-list-rules';
-import { beanAgeInDays } from '../../stores/beans/bean-rules';
+import { beanAgeInDays, isSelfRoasted } from '../../stores/beans/bean-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
 import { asText } from '../../stores/core/stored-entry-fields';
 import { UIBeanHelper } from '../uiBeanHelper';
@@ -70,19 +70,22 @@ export class BeanSortFilterHelperService {
     }
   }
 
+  /**
+   * The beans given that pass, sorted, as a new list of the same beans: the
+   * filters and sorts only read them, so the stored beans need no copy.
+   */
   public initializeBeansView(
     _type: string,
-    _beans: Array<Bean>,
+    _beans: readonly Bean[],
     _searchText: string,
     _sort: IBeanPageSort,
     _filter: IBeanPageFilter,
   ) {
-    let filterBeans: Array<Bean> = this.manageFilterBeans(
-      _type,
-      this.uiHelper.cloneData(_beans),
-    );
+    let filterBeans: Array<Bean> = this.manageFilterBeans(_type, [..._beans]);
 
     filterBeans = this.manageFavourites(_filter, filterBeans);
+
+    filterBeans = this.manageSelfRoasted(_filter, filterBeans);
 
     // Rating filter is always active
     filterBeans = this.manageRating(filterBeans, _filter);
@@ -397,5 +400,14 @@ export class BeanSortFilterHelperService {
       return filterBeans.filter((e) => e.favourite === true);
     }
     return filterBeans;
+  }
+
+  private manageSelfRoasted(
+    filter: IBeanPageFilter,
+    filterBeans: Bean[],
+  ): Bean[] {
+    return filter.self_roasted
+      ? filterBeans.filter((bean) => isSelfRoasted(bean))
+      : filterBeans;
   }
 }

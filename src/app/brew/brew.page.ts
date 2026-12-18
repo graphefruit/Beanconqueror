@@ -568,6 +568,14 @@ export class BrewPage {
     }
   }
 
+  /**
+   * Counts the suggestions as the search gets the focus, so the first letter
+   * typed does not wait for a pass over all brews.
+   */
+  public prepareSearch(): void {
+    this.candidates();
+  }
+
   public search(query: string): void {
     this.query.set(query);
     this.cards.open.set(null);
@@ -632,7 +640,7 @@ export class BrewPage {
     }
     this.chosenStates.set(BREW_START);
     this.search('');
-    this.focusOn('app-list-head .filter');
+    this.focusOn('ion-header ion-button.filter');
     const undone = await this.toast.showUndoToast(
       'LIST_FILTER_RESET_UNDO',
       undefined,
@@ -659,7 +667,7 @@ export class BrewPage {
     this.chosenStates.set(next.states);
     this.cards.open.set(null);
     if (this.chips().length === 0) {
-      this.focusOn('app-list-head .filter');
+      this.focusOn('ion-header ion-button.filter');
     }
   }
 

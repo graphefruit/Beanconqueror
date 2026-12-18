@@ -1,3 +1,4 @@
+import type { CardSignIcon } from '../../components/ui/card-marks/card-marks.component';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
@@ -25,11 +26,16 @@ export const DECAF_SHORT_KEY = 'BEAN_CARD_DECAF_SHORT';
 export type Part =
   { readonly key: string; readonly short?: string } | { readonly text: string };
 
-/** The bar of the rest of a bag: 0–4 of four segments, undefined unknown. */
+/** The rest of a bag in quarters: 0 empty, 4 not yet opened, undefined unknown. */
 export type RemainingLevel = 0 | 1 | 2 | 3 | 4;
 
 export interface BeanRemaining {
   readonly level: RemainingLevel | undefined;
+  /**
+   * How full each of the four segments of the bar is, 0–1 from the first:
+   * 232 g of 250 g fill three and 71 % of the fourth. None without a weight.
+   */
+  readonly fills: readonly number[];
   /** Grams left, never below 0. */
   readonly grams: number;
   /** A quarter of the bag or less left: the bar turns red. */
@@ -39,11 +45,16 @@ export interface BeanRemaining {
 /** The share of the bag at or below which it is nearly empty. */
 const LOW_SHARE = 0.25;
 
+const SEGMENTS = [0, 1, 2, 3] as const;
+/** The least part of the first segment a rest fills. */
+const MIN_FILL = 0.1;
+
 /**
- * What is left of the bag of `bean` after the `grams` of its brews: four
- * segments, rounded to the nearest quarter. Only a bag not yet opened shows
- * all four, and any rest at least one, so only an empty bag shows none. A
- * bean without a weight has no bar.
+ * What is left of the bag of `bean` after the `grams` of its brews. The
+ * four segments fill in proportion to the rest, each a quarter of the bag;
+ * any rest fills at least a tenth of the first. `level` rounds it to the
+ * nearest quarter, where only a bag not yet opened is 4 and any rest at
+ * least 1, so only an empty bag is 0. A bean without a weight has no bar.
  */
 export function beanRemaining(
   bean: { readonly weight: number },
@@ -51,12 +62,12 @@ export function beanRemaining(
 ): BeanRemaining {
   const weight = bean.weight;
   if (!(weight > 0) || !Number.isFinite(weight)) {
-    return { level: undefined, grams: 0, low: false };
+    return { level: undefined, fills: [], grams: 0, low: false };
   }
   // To a tenth of a gram, as it is shown: a sum of doses in floating point
   // leaves a trace of a gram in a bag that is empty.
   const grams = Math.max(0, Math.round((weight - usage.grams) * 10) / 10);
-  const share = grams / weight;
+  const share = Math.min(1, grams / weight);
   let level: RemainingLevel;
   if (grams === 0) {
     level = 0;
@@ -65,7 +76,13 @@ export function beanRemaining(
   } else {
     level = Math.min(3, Math.max(1, Math.round(share * 4))) as RemainingLevel;
   }
-  return { level, grams, low: share <= LOW_SHARE };
+  const fills = SEGMENTS.map((index) => {
+    const fill = Math.min(1, Math.max(0, share * 4 - index));
+    // A sliver for any rest, so that only an empty bag reads as empty.
+    const shown = index === 0 && grams > 0 ? Math.max(fill, MIN_FILL) : fill;
+    return Math.round(shown * 100) / 100;
+  });
+  return { level, fills, grams, low: share <= LOW_SHARE };
 }
 
 /**
@@ -136,6 +153,31 @@ function roasterPart(bean: SublineFields): Part | undefined {
     return { key: SELF_ROASTED_KEY };
   }
   return bean.roaster ? { text: bean.roaster } : undefined;
+}
+
+/** A sign at the end of the head of a bean card or detail: its icon and name. */
+export interface BeanSign {
+  readonly icon: CardSignIcon;
+  readonly key: string;
+}
+
+/**
+ * The signs of a bean in the head of its card and its details: a snowflake
+ * while it is frozen, a flame for one roasted from own green beans.
+ */
+export function beanSigns(
+  bean: Pick<SublineFields, 'frozenDate' | 'unfrozenDate'> & {
+    readonly bean_roast_information?: { readonly bean_uuid?: string };
+  },
+): BeanSign[] {
+  return [
+    ...(isFrozen(bean)
+      ? [{ icon: 'snow-outline' as const, key: 'FROZEN_BEANS' }]
+      : []),
+    ...(isSelfRoasted(bean)
+      ? [{ icon: 'flame-outline' as const, key: SELF_ROASTED_KEY }]
+      : []),
+  ];
 }
 
 /** The line below the name: facts that are never cut, then the others. */
@@ -232,14 +274,22 @@ export type LinePart = Part & { readonly yields?: boolean };
  * The line below the name in the order shown: the facts, then the others,
  * of which only a roaster yields, and only with something after it. Compact
  * (`compact`) names a frozen bag only frozen and since when (`since`),
- * other beans with their `age` after the facts.
+ * other beans with their `age` after the facts. The card of several
+ * portions (`group`) names none of their ids, as it stands for all of them.
  */
 export function beanLine(
   bean: SublineFields,
   inLine: ReadonlySet<BeanCardKey>,
   compact?: { readonly age?: string; readonly since?: string },
+  group = false,
 ): LinePart[] {
-  const { facts, others } = beanSubline(bean, inLine, true);
+  const line = beanSubline(bean, inLine, true);
+  const facts = group
+    ? line.facts.filter(
+        (part) => !('text' in part) || part.text !== bean.frozenId,
+      )
+    : line.facts;
+  const others = line.others;
   const roaster =
     inLine.has('roaster') && !isFrozen(bean) && roasterPart(bean) !== undefined;
   const rest = others.map((part, index): LinePart =>
@@ -426,29 +476,52 @@ type Portion = Pick<
  * The portions of a frozen bag in the order of their numbers, so a portion
  * keeps its number whatever the list is sorted by and once another portion
  * of its bag is thawed. `numbers` are those of `portionNumbers`; without one,
- * a portion is numbered by when it was made among `portions`.
+ * a portion is numbered by when it was made among `portions`. Each has the
+ * grams its brews (`used`) left of it, as the rest of the bag counts them.
  */
 export function portionLines<T extends Portion>(
   portions: readonly T[],
   numbers: ReadonlyMap<string, number> = new Map(),
+  used: (portion: T) => number = () => 0,
 ): PortionLine<T>[] {
   return [...portions]
     .sort((a, b) => a.config.unix_timestamp - b.config.unix_timestamp)
     .map((portion, index) => ({
       portion,
       number: numbers.get(portion.config.uuid) ?? index + 1,
-      grams: portion.weight > 0 ? portion.weight : 0,
+      grams: beanRemaining(portion, { grams: used(portion) }).grams,
     }))
     .sort((a, b) => a.number - b.number);
 }
 
 /** The day the portions of a bag were frozen, named once above them; none when they differ. */
 export function bagFrozenDate(
-  portions: readonly Portion[],
+  portions: readonly Pick<DeepReadonly<IBean>, 'frozenDate'>[],
 ): string | undefined {
   const days = new Set(portions.map((portion) => portion.frozenDate));
   const [day] = days;
   return days.size === 1 && day ? day : undefined;
+}
+
+/**
+ * What stands once above the portions of a bag: the day frozen portions
+ * were frozen, or that thawed ones are thawed, with the day they were
+ * thawed where they share it; nothing for portions in different states or
+ * frozen on different days.
+ */
+export function bagDay(
+  portions: readonly Pick<DeepReadonly<IBean>, 'frozenDate' | 'unfrozenDate'>[],
+): { readonly thawed: boolean; readonly day?: string } | undefined {
+  if (portions.every(isFrozen)) {
+    const day = bagFrozenDate(portions);
+    return day ? { thawed: false, day } : undefined;
+  }
+  if (!portions.every((portion) => !!portion.unfrozenDate)) {
+    return undefined;
+  }
+  const days = new Set(portions.map((portion) => portion.unfrozenDate));
+  const [day] = days;
+  return days.size === 1 ? { thawed: true, day } : { thawed: true };
 }
 
 /** What a row of the bean chooser of a filter shows below the name of a bean. */

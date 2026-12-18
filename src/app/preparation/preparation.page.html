@@ -13,6 +13,9 @@
       }
       <app-bar-title [title]="'PREPARATION_LIST_TITLE' | translate" titleId="preparation-list-title" />
     </ng-container>
+    @if (searchable()) {
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="filters()" (clicked)="openFilter()" />
+    }
   </app-header>
 </ion-header>
 
@@ -25,13 +28,10 @@
     [recent]="recent.terms()"
     [searchable]="searchable()"
     [query]="query()"
-    [filterSay]="filterSay()"
-    [filterCount]="filters()"
     (searched)="search($event)"
     (typing)="typing.set($event)"
     (committed)="recent.remember($event)"
     (recentCleared)="recent.clear()"
-    (filter)="openFilter()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
     <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />

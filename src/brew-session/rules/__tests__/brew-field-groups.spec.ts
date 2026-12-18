@@ -8,6 +8,7 @@ import {
   brewFieldGroups,
   BrewFieldKey,
   brewFieldLayout,
+  firstFields,
 } from '../brewFieldLayout';
 
 function pourOver(): Preparation {
@@ -142,5 +143,31 @@ describe('brewFieldGroups', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('firstFields', () => {
+  const grid = {
+    kind: 'grid',
+    keys: ['grind_weight', 'brew_quantity', 'brew_ratio'],
+  } as const;
+  const rows = { kind: 'rows', keys: ['note', 'tds'] } as const;
+
+  it('takes the fields in their order and a card with its first field', () => {
+    expect(firstFields([grid, rows], 0)).toEqual([]);
+    expect(firstFields([grid, rows], 2)).toEqual([
+      { kind: 'grid', keys: ['grind_weight', 'brew_quantity'] },
+    ]);
+    expect(firstFields([grid, rows], 4)).toEqual([
+      grid,
+      { kind: 'rows', keys: ['note'] },
+    ]);
+  });
+
+  it('keeps whole cards as they are, also with more than there is', () => {
+    const shown = firstFields([grid, rows], Infinity);
+    expect(shown).toEqual([grid, rows]);
+    expect(shown[0]).toBe(grid);
+    expect(shown[1]).toBe(rows);
   });
 });

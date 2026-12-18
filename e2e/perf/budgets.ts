@@ -32,6 +32,18 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * 1,801 / 3,875 / 7,814 brews, which are saved once without it. While the sort by last use went
  * through all brews for both beans of every comparison, one run took 3,150 / 5,448 / 9,372 ms.
  *
+ * `beanFilterOpen` and `beanFilterOpenLongestFrame` are from three runs (2026-12-18, machine 21 to
+ * 86 % busy), by the same rule; "(7,000)" marks a budget raised to the one for fewer brews.
+ * Provisional until runs on an idle machine. While every opening of the sheet copied all beans
+ * deeply for each count, two runs took 244 to 281 ms with a longest frame of 150 to 167 ms.
+ *
+ * `brewFormOpen` and `brewFormOpenLongestFrame` are from four runs (2026-12-18, machine 9 to
+ * 28 % busy, three or four values per budget), by the rule above; with 15,000 and 30,000 brews
+ * they keep the larger budget of fewer brews. The longest frame runs from the tap. Before the
+ * form was built in steps (one frame for the bean and method, one for the fields down to the
+ * graph, two fields per frame after it) it was 217 / 233 / 250 ms (median) and its budget
+ * 340 ms, whatever the number of brews.
+ *
  * `brewListScroll` and `brewListScrollLongestFrame` are from scrolling 300 screen heights from the
  * top, four to five values per budget from two runs (2026-12-03, machine 14 to 28 % busy).
  * `brewListScrollLongestFrame` follows the rule above. `brewListScroll` is the time per screen
@@ -40,6 +52,12 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * 22.5 ms at 28 % busy), so they keep the 24 ms set from scrolling to the end (2026-11-23), which
  * every value stayed within. Before, the test scrolled to the end of the list: 24.5 / 52.2 /
  * 108.2 s and longest frames up to 224 ms, as more frames give the longest one more chances.
+ *
+ * `search` is from three runs (2026-12-18, machine 12 to 95 % busy, so by the maximum of all
+ * three), after the search looked at each bean once per search instead of once per brew and the
+ * suggestions were counted when the field gets the focus. Three runs of the commit before took
+ * 117 to 193 ms (longest task 110 to 184 ms, 180 ms at 30,000 brews); now 75 to 93 ms (longest
+ * task 67 to 84 ms).
  */
 export interface Budget {
   /** Navigation start until the home screen shows the brew count. */
@@ -53,9 +71,18 @@ export interface Budget {
   brewListScrollLongestFrame: number;
   /** Search in the brew list until the list shows the matches, after the field's debounce. */
   search: number;
+  /** "New brew" on Home until the form's fields are shown and the main thread is quiet. */
+  brewFormOpen: number;
+  brewFormOpenLongestFrame: number;
   beanListOpen: number;
   /** The same with the current beans sorted by "recently used", newest first. */
   beanListOpenByLastUse: number;
+  /**
+   * The sheet "Sort and filter" of the bean list, from the tap until it shows and the main thread
+   * is quiet, and the longest frame meanwhile.
+   */
+  beanFilterOpen: number;
+  beanFilterOpenLongestFrame: number;
   /**
    * Profile > Green beans with 500 green beans and every bean roasted from one, until the cards
    * show and the main thread is quiet. Provisional (the bean list's) until the first runs on an
@@ -123,9 +150,13 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListOpen: 510, // 376 / 389
     brewListScroll: 24, // 17.8 / 18.1
     brewListScrollLongestFrame: 190, // 124 / 132
-    search: 170, // 90 / 112
+    search: 150, // 78 / 93
+    brewFormOpen: 410, // 220 / 314
+    brewFormOpenLongestFrame: 190, // 117 / 133
     beanListOpen: 640, // 414 / 488
     beanListOpenByLastUse: 540, // 399 / 414
+    beanFilterOpen: 250, // 177 / 187
+    beanFilterOpenLongestFrame: 140, // 67 / 83
     greenBeanListOpen: 640, // provisional
     beanDeleteWithBrews: 600, // 438 / 458
     millDeleteWithBrews: 540, // 408 / 410
@@ -143,9 +174,13 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListOpen: 810, // 555 / 622
     brewListScroll: 24, // 19.0 / 20.0
     brewListScrollLongestFrame: 210, // 146 / 156
-    search: 200, // 118 / 146
+    search: 150, // 83 / 86
+    brewFormOpen: 410, // 222 / 224
+    brewFormOpenLongestFrame: 190, // 100 / 117
     beanListOpen: 640, // 414 / 432
     beanListOpenByLastUse: 540, // 403 / 411
+    beanFilterOpen: 250, // 146 / 147 (7,000)
+    beanFilterOpenLongestFrame: 140, // 50 / 50 (7,000)
     greenBeanListOpen: 640, // provisional
     beanDeleteWithBrews: 740, // 562 / 565
     millDeleteWithBrews: 660, // 500 / 503
@@ -163,9 +198,13 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     brewListOpen: 810, // 272 / 306
     brewListScroll: 24, // 19.2 / 22.5
     brewListScrollLongestFrame: 220, // 123 / 167
-    search: 200, // 111 / 116
+    search: 150, // 92 / 93
+    brewFormOpen: 720, // 521 / 548
+    brewFormOpenLongestFrame: 190, // 117 / 117
     beanListOpen: 680, // 459 / 519
     beanListOpenByLastUse: 550, // 406 / 418
+    beanFilterOpen: 250, // 145 / 162 (7,000)
+    beanFilterOpenLongestFrame: 140, // 50 / 50 (7,000)
     greenBeanListOpen: 680, // provisional
     beanDeleteWithBrews: 1_300, // 853 / 954
     millDeleteWithBrews: 970, // 726 / 741

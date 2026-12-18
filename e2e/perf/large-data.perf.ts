@@ -5,8 +5,13 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
-import { beanAction } from '../support/beans';
-import { brewField, brewList, fillBrewField } from '../support/brew-form';
+import { beanAction, beanFilterButton } from '../support/beans';
+import {
+  brewField,
+  brewList,
+  fillBrewField,
+  tapAddBrew,
+} from '../support/brew-form';
 import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
 import { importSheet } from '../support/import-sheet';
@@ -29,6 +34,8 @@ import {
   installPerfObserver,
   markFileChange,
   measureMachineLoad,
+  recordedFrames,
+  recordFrames,
   report,
   scrollListBy,
   spinnerGoneAfterInput,
@@ -356,9 +363,7 @@ for (const tier of TIERS) {
         .map((list) => list.length.toLocaleString('en-US'))
         .join('|');
       await expect(
-        brewList(page).getByRole('button', {
-          name: new RegExp(`^(${hits}) of `),
-        }),
+        brewList(page).getByText(new RegExp(`^(${hits}) of `)),
       ).toBeVisible();
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'search', {
@@ -367,6 +372,35 @@ for (const tier of TIERS) {
       });
       if (checkBudgets) {
         checkBudget('search', search.settled, budget, testInfo);
+      }
+    });
+
+    // The first form after the start also reads the beans, methods and grinders for its first
+    // choice; the longest frame is how long the tap stays unanswered.
+    test('brew form opens', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await recordFrames(page);
+      await tapAddBrew(page);
+      const form = await waitUntilSettled(
+        page,
+        { selector: 'brew-add brew-brewing ion-input' },
+        'input',
+      );
+      const frames = await recordedFrames(page, form);
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew form open', {
+        ...form,
+        longestFrame: frames.longestFrame,
+        slowFrames: frames.slowFrames,
+      });
+      if (checkBudgets) {
+        checkBudget('brewFormOpen', form.settled, budget, testInfo);
+        checkBudget(
+          'brewFormOpenLongestFrame',
+          frames.longestFrame,
+          budget,
+          testInfo,
+        );
       }
     });
 
@@ -441,6 +475,40 @@ for (const tier of TIERS) {
       report(testInfo, tier, 'bean list', { ...beans });
       if (checkBudgets) {
         checkBudget('beanListOpen', beans.settled, budget, testInfo);
+      }
+    });
+
+    test('bean filter sheet opens', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
+      await waitUntilSettled(
+        page,
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
+        'input',
+      );
+
+      await recordFrames(page);
+      await beanFilterButton(page).click();
+      const sheet = await waitUntilSettled(
+        page,
+        { selector: 'app-filter-sheet h1.title', text: 'Sort and filter' },
+        'input',
+      );
+      const frames = await recordedFrames(page, sheet);
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'bean filter sheet', {
+        ...sheet,
+        longestFrame: frames.longestFrame,
+        slowFrames: frames.slowFrames,
+      });
+      if (checkBudgets) {
+        checkBudget('beanFilterOpen', sheet.settled, budget, testInfo);
+        checkBudget(
+          'beanFilterOpenLongestFrame',
+          frames.longestFrame,
+          budget,
+          testInfo,
+        );
       }
     });
 

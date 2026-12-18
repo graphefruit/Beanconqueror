@@ -21,9 +21,3 @@
     font-size: calc(var(--bq-space-4) + var(--bq-space-1));
   }
 }
-
-// The icons of the head are 20, as in the frames; their buttons stay 44.
-ion-header ion-button ion-icon {
-  width: 20px;
-  height: 20px;
-}

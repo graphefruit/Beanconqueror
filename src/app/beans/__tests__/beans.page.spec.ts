@@ -37,7 +37,11 @@ import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
-import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
+import {
+  DeepReadonly,
+  freezeInDev,
+  toPlainData,
+} from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FakeNfcPort } from '../../../test-utils/fake-nfc-port';
 import { BeanMenu } from '../bean-menu';
@@ -58,7 +62,10 @@ function storedBean(name: string, fields: Partial<IBean> = {}): IBean {
 
 const BEANS: IBean[] = [
   storedBean('Alpha', { favourite: true, roaster: 'The Barn' }),
-  storedBean('Beta', { roaster: 'Coffee Collective' }),
+  storedBean('Beta', {
+    roaster: 'Coffee Collective',
+    bean_roast_information: { bean_uuid: 'green' } as never,
+  }),
   storedBean('Gamma Frozen', { frozenDate: FROZEN, frozenId: 'G1' }),
   ...['P1', 'P2'].map((frozenId) =>
     storedBean(`Bag ${frozenId}`, {
@@ -94,6 +101,7 @@ describe('BeansPage', () => {
     settings.set({
       ...toPlainData<ISettings>(new Settings()),
       freeze_coffee_beans: true,
+      show_roasting_section: true,
       show_archived_beans: true,
     });
     update = jasmine
@@ -217,7 +225,7 @@ describe('BeansPage', () => {
       expect(keys()).toEqual([
         'Alpha',
         'Beta',
-        'group-bag',
+        'group-bag-frozen',
         'Gamma Frozen',
         'Delta Archive',
       ]);
@@ -228,7 +236,7 @@ describe('BeansPage', () => {
           .map((row) => [row.key, row.head]),
       ).toEqual([
         ['Alpha', { state: 'open', count: 2 }],
-        ['group-bag', { state: 'frozen', count: 2 }],
+        ['group-bag-frozen', { state: 'frozen', count: 2 }],
         ['Delta Archive', { state: 'archive', count: 1 }],
       ]);
       expect(page().stateHeads().frozen).toEqual({
@@ -269,6 +277,7 @@ describe('BeansPage', () => {
     const { model, state } = opened();
     expect(model.only).toEqual([
       { value: 'favourite', label: 'LIST_ONLY_FAVOURITES', count: 1 },
+      { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED', count: 1 },
     ]);
     expect(model.show).toEqual({
       options: [
@@ -317,7 +326,7 @@ describe('BeansPage', () => {
   it('shows the stock again once the settings hide the only state chosen', async () => {
     sheet((state) => ({ ...state, show: ['frozen'] }));
     await page().openFilter();
-    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
 
     settings.update((value) => ({ ...value, freeze_coffee_beans: false }));
 
@@ -330,7 +339,12 @@ describe('BeansPage', () => {
 
     await page().openFilter();
 
-    expect(keys()).toEqual(['Alpha', 'Beta', 'group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual([
+      'Alpha',
+      'Beta',
+      'group-bag-frozen',
+      'Gamma Frozen',
+    ]);
     expect(page().rows().rows[0].head).toEqual({ state: 'open', count: 2 });
     expect(page().rows().rows[2].head).toEqual({ state: 'frozen', count: 2 });
     expect(page().chips()).toEqual([
@@ -339,7 +353,7 @@ describe('BeansPage', () => {
     ]);
 
     await page().removeChip('state:open');
-    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
     await page().removeChip('state:frozen');
     expect(keys()).toEqual(['Alpha', 'Beta']);
     expect(page().filters()).toBe(0);
@@ -412,6 +426,7 @@ describe('BeansPage', () => {
     expect(counts(['archive'])).toEqual({
       'roaster:The Barn': 1,
       favourite: 0,
+      self_roasted: 0,
     });
   });
 
@@ -450,7 +465,7 @@ describe('BeansPage', () => {
 
     await page().openFilter();
 
-    expect(keys()).toEqual(['group-bag', 'Gamma Frozen']);
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
     expect(page().rows().rows[0].portions.length).toBe(2);
   });
 
@@ -468,6 +483,72 @@ describe('BeansPage', () => {
         show: ['archive'],
       }),
     ).toBe('BEAN_LIST_COUNT_ONE');
+  });
+
+  it('offers "Only self-roasted" only while roasting is switched on', async () => {
+    settings.update((value) => ({ ...value, show_roasting_section: false }));
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    expect(opened().model.only.map((one) => one.value)).toEqual(['favourite']);
+  });
+
+  it('keeps to the self-roasted beans, with a chip that takes the filter away', async () => {
+    const opened = sheet((state) => ({ ...state, only: ['self_roasted'] }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual(['Beta']);
+    expect(settings().bean_filter.OPEN.self_roasted).toBeTrue();
+    expect(settings().bean_filter.OPEN.favourite).toBeFalse();
+    expect(
+      page()
+        .chips()
+        .map((chip) => chip.key),
+    ).toEqual(['self_roasted']);
+    expect(page().chips()[0].label).toBe('A11Y.SELF_ROASTED');
+    expect(
+      opened()
+        .model.counts?.({ ...opened().state, show: ['open'] })
+        .get('self_roasted'),
+    ).toBe(1);
+
+    await page().removeChip('self_roasted');
+    expect(settings().bean_filter.OPEN.self_roasted).toBeFalse();
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('counts in the sheet from the beans the list built, and a cancelled sheet changes no bean or setting', async () => {
+    // Frozen as the stores freeze their entries in dev: a write would throw.
+    entries.set(freezeInDev(structuredClone(BEANS)));
+    settings.set(freezeInDev(structuredClone(settings())));
+    const stored = { beans: entries(), settings: settings() };
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    const built = spyOn(Bean.prototype, 'initializeByObject').and.callThrough();
+    const opened = sheet((state) => {
+      const { model } = opened();
+      const edited: FilterState = {
+        ...state,
+        sort: BEAN_SORT_AFTER.ROASTER,
+        reversed: true,
+        only: ['favourite'],
+        show: ['open', 'frozen', 'archive'],
+        picked: ['roaster:The Barn'],
+      };
+      model.result(edited);
+      model.counts?.(edited);
+      model.note?.(edited);
+      return undefined;
+    });
+
+    await page().openFilter();
+
+    expect(built).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(entries()).toBe(stored.beans);
+    expect(settings()).toBe(stored.settings);
+    expect(keys()).toEqual(['Alpha', 'Beta']);
   });
 
   it('counts the favourites within the states ticked, as the result', async () => {
@@ -546,7 +627,7 @@ describe('BeansPage', () => {
       expect(settings().bean_filter.OPEN.bean_roaster).toBeUndefined();
       expect(page().filters()).toBe(0);
       expect(
-        document.activeElement?.matches('app-list-head .filter'),
+        document.activeElement?.matches('ion-header ion-button.filter'),
       ).toBeTrue();
     } finally {
       fixture.nativeElement.remove();

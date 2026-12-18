@@ -25,6 +25,7 @@ import {
   CardHeartComponent,
   CardRating,
   CardRatingComponent,
+  CardSignComponent,
 } from '../../../components/ui/card-marks/card-marks.component';
 import {
   CardValue,
@@ -50,7 +51,7 @@ import {
   beanBrewsLeft,
   beanCardValue,
   beanRemaining,
-  Part,
+  beanSigns,
   portionsRest,
 } from '../../../stores/beans/bean-card-rules';
 import {
@@ -209,6 +210,7 @@ interface ShownGroup {
     CardValuesComponent,
     CardRatingComponent,
     CardHeartComponent,
+    CardSignComponent,
     DetailBarComponent,
     DetailGroupComponent,
     DetailHeadComponent,
@@ -302,6 +304,17 @@ export class BeansDetailComponent {
     const parts = this.head().parts.map((part) => this.part(part));
     return parts.length > 0 ? [parts] : [];
   });
+  /**
+   * Snowflake and flame in the head as on the card, said where the lines do
+   * not name them: a portion names its id instead of "Frozen".
+   */
+  protected readonly signs = computed(() => {
+    const lines = this.lines().flat();
+    return beanSigns(this.shown()).map((sign) => {
+      const text = this.t(sign.key);
+      return { icon: sign.icon, said: lines.includes(text) ? '' : text };
+    });
+  });
   /** "★ 4" in the head, where the rating is switched on and given. */
   protected readonly rating = computed((): CardRating | undefined => {
     const bean = this.shown();
@@ -330,7 +343,7 @@ export class BeansDetailComponent {
       remaining,
       compact: false,
       brewsLeft: beanBrewsLeft(remaining.grams, this.usage()),
-      frozen: isFrozen(bean)
+      portions: isFrozen(bean)
         ? portionsRest(
             [bean],
             (portion) => (usage.get(portion.config.uuid) ?? NO_USAGE).grams,

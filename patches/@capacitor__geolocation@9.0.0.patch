@@ -1,0 +1,107 @@
+diff --git a/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt b/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt
+index cacdee5b1ede92b9e47f4dbe505ae65bc416b981..2e1d206a17d17efa81ff47fd501ba6e56dbc3fe0 100644
+--- a/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt
++++ b/android/src/main/kotlin/com/capacitorjs/plugins/geolocation/GeolocationPlugin.kt
+@@ -3,7 +3,6 @@ package com.capacitorjs.plugins.geolocation
+ import android.Manifest
+ import android.os.Build
+ import androidx.activity.result.contract.ActivityResultContracts
+-import androidx.lifecycle.Lifecycle
+ import com.getcapacitor.JSObject
+ import com.getcapacitor.PermissionState
+ import com.getcapacitor.Plugin
+@@ -18,7 +17,6 @@ import io.ionic.libs.iongeolocationlib.model.IONGLOCLocationOptions
+ import io.ionic.libs.iongeolocationlib.model.IONGLOCLocationResult
+ import io.ionic.libs.iongeolocationlib.view.IONGLOCLocationButtonRegistry
+ import io.ionic.libs.ionnativeislandslib.NativeIslandsController
+-import io.ionic.libs.ionnativeislandslib.NativeIslandsScrollChannel
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.cancel
+@@ -62,27 +60,6 @@ class GeolocationPlugin : Plugin() {
+         }
+ 
+         this.controller = IONGLOCController(context, activityLauncher)
+-        IONGLOCLocationButtonRegistry.register(
+-            controller,
+-            ::mapButtonErrorCode,
+-            ::mapButtonPosition,
+-        )
+-        nativeIslandsController.bind(bridge.webView, activity)
+-        activity.runOnUiThread {
+-            NativeIslandsScrollChannel.install(
+-                bridge.webView,
+-                "Geolocation",
+-                bridge.allowedOriginRules,
+-                nativeIslandsController::receiveScrollOffsets,
+-                nativeIslandsController::receiveDirect,
+-            )
+-            nativeIslandsController.ensureContainer()
+-            if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+-                nativeIslandsController.onHostResume()
+-            } else {
+-                nativeIslandsController.onHostPause()
+-            }
+-        }
+     }
+ 
+     @PluginMethod
+@@ -122,19 +99,7 @@ class GeolocationPlugin : Plugin() {
+ 
+     override fun handleOnDestroy() {
+         super.handleOnDestroy()
+-        IONGLOCLocationButtonRegistry.unregister(controller)
+         coroutineScope.cancel()
+-        nativeIslandsController.dispose()
+-    }
+-
+-    override fun handleOnResume() {
+-        super.handleOnResume()
+-        nativeIslandsController.onHostResume()
+-    }
+-
+-    override fun handleOnPause() {
+-        super.handleOnPause()
+-        nativeIslandsController.onHostPause()
+     }
+ 
+     @PluginMethod
+diff --git a/dist/esm/index.js b/dist/esm/index.js
+index a361ee9a17a316bf1deb44a88dc432821e85723a..8331054897fc647bd93071c574b351794e774dfa 100644
+--- a/dist/esm/index.js
++++ b/dist/esm/index.js
+@@ -1,10 +1,8 @@
+ import { registerPlugin } from '@capacitor/core';
+ import { exposeSynapse } from '@capacitor/synapse';
+-import { registerLocationButtonElement } from './location-button.js';
+ const Geolocation = registerPlugin('Geolocation', {
+     web: () => import('./web').then((m) => new m.GeolocationWeb()),
+ });
+-registerLocationButtonElement(Geolocation);
+ exposeSynapse();
+ export * from './definitions';
+ export { Geolocation };
+diff --git a/dist/plugin.cjs.js b/dist/plugin.cjs.js
+index 5d6bc383b56da86c94e0b7dc0266ec1c2fccc8c4..224d1221ac9826f4ae11fb04210d5f72c610b9c8 100644
+--- a/dist/plugin.cjs.js
++++ b/dist/plugin.cjs.js
+@@ -12691,7 +12691,6 @@ function registerLocationButtonElement(geolocationPlugin) {
+ const Geolocation = core.registerPlugin('Geolocation', {
+     web: () => Promise.resolve().then(function () { return web; }).then((m) => new m.GeolocationWeb()),
+ });
+-registerLocationButtonElement(Geolocation);
+ synapse.exposeSynapse();
+ 
+ class GeolocationWeb extends core.WebPlugin {
+diff --git a/dist/plugin.js b/dist/plugin.js
+index 3cb88188291f0b41307e987477dc52df5e94f874..2bc30d05a1478f86926ab1f75373593bd36a3925 100644
+--- a/dist/plugin.js
++++ b/dist/plugin.js
+@@ -12689,7 +12689,6 @@ var capacitorGeolocationPluginCapacitor = (function (exports, core, synapse) {
+     const Geolocation = core.registerPlugin('Geolocation', {
+         web: () => Promise.resolve().then(function () { return web; }).then((m) => new m.GeolocationWeb()),
+     });
+-    registerLocationButtonElement(Geolocation);
+     synapse.exposeSynapse();
+ 
+     class GeolocationWeb extends core.WebPlugin {

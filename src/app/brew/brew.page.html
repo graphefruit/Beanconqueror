@@ -1,6 +1,9 @@
 <ion-header>
   <app-header class="bq-list-bar" singleLine title="">
     <app-bar-title header-slot="start" [title]="'NAV_BREWS' | translate" titleId="brew-list-title" />
+    @if (searchable()) {
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="filters()" (clicked)="openFilter()" />
+    }
     <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" hasPopup="dialog" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
   </app-header>
 </ion-header>
@@ -16,14 +19,12 @@
     [searchable]="searchable()"
     [query]="query()"
     [debounce]="searchDebounce"
-    [filterSay]="filterSay()"
-    [filterCount]="filters()"
     (searched)="search($event)"
     (typing)="typing.set($event)"
     (committed)="recent.remember($event)"
     (recentCleared)="recent.clear()"
     (suggested)="suggest($event)"
-    (filter)="openFilter()"
+    (focusin)="prepareSearch()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
     <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" (long-press)="longPressAdd($event)" />

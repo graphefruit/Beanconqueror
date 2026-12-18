@@ -129,16 +129,15 @@ describe('PreparationDetailViewComponent', () => {
 
   async function render(
     preparation: ReturnType<typeof v60>,
-    inputs: { power?: MachinePower; level?: 1 | 2 } = {},
+    inputs: { power?: MachinePower; titleId?: string } = {},
   ): Promise<ComponentFixture<PreparationDetailViewComponent>> {
     const fixture = TestBed.createComponent(PreparationDetailViewComponent);
     fixture.componentRef.setInput('preparation', preparation);
     if (inputs.power) {
       fixture.componentRef.setInput('power', inputs.power);
     }
-    if (inputs.level) {
-      fixture.componentRef.setInput('level', inputs.level);
-      fixture.componentRef.setInput('titleId', 'pane-title');
+    if (inputs.titleId) {
+      fixture.componentRef.setInput('titleId', inputs.titleId);
     }
     await fixture.whenStable();
     return fixture;
@@ -149,10 +148,13 @@ describe('PreparationDetailViewComponent', () => {
   const all = (root: HTMLElement, selector: string) =>
     [...root.querySelectorAll(selector)].map(text);
 
-  it('heads the page with the name, the type and the line of use', async () => {
+  it('heads the page with the name below the bar, the type and the line of use', async () => {
     const root = (await render(v60())).nativeElement as HTMLElement;
 
-    expect(text(root.querySelector('h1'))).toBe('V60 02');
+    // The bar of the page names the kind as the level-1 heading.
+    expect(root.querySelector('h1')).toBeNull();
+    expect(text(root.querySelector('h2.title'))).toBe('V60 02');
+    expect(root.querySelector('h2.title')?.hasAttribute('id')).toBeFalse();
     expect(text(root.querySelector('.type [aria-hidden]'))).toBe(
       'Type: V60 · Pourover',
     );
@@ -232,7 +234,7 @@ describe('PreparationDetailViewComponent', () => {
     );
     expect(text(photo?.querySelector('.count') ?? null)).toBe('1 / 2');
     expect(
-      photo?.compareDocumentPosition(root.querySelector('h1') as Node),
+      photo?.compareDocumentPosition(root.querySelector('h2.title') as Node),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     photo?.click();
     expect(viewPhotos).toHaveBeenCalledTimes(1);
@@ -311,7 +313,7 @@ describe('PreparationDetailViewComponent', () => {
     brews = [];
     const root = (
       await render(v60({ note: ' ', tools: [], use_custom_parameters: true }), {
-        level: 2,
+        titleId: 'pane-title',
       })
     ).nativeElement as HTMLElement;
 

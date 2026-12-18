@@ -105,8 +105,8 @@ export default defineConfig<HarnessOptions>({
       testMatch: WEBKIT_SPECS,
     },
     // 200 % text as the user's text size sets it (the app does not zoom), German for the longest
-    // texts, Arabic for right to left. Named without a browser suffix: CI runs them in a step of
-    // their own, outside the shards.
+    // texts, Persian for right to left, as the app offers it to choose. Named without a browser
+    // suffix: CI runs them in a step of their own, outside the shards.
     {
       name: 'layout-320-de',
       use: { ...SMALLEST_PHONE, textSize: '200%', appLanguage: 'de' },
@@ -114,7 +114,7 @@ export default defineConfig<HarnessOptions>({
     },
     {
       name: 'layout-320-rtl',
-      use: { ...SMALLEST_PHONE, textSize: '200%', appLanguage: 'ar' },
+      use: { ...SMALLEST_PHONE, textSize: '200%', appLanguage: 'fa' },
       testMatch: LAYOUT_SPECS,
     },
   ],

@@ -91,7 +91,10 @@ describe('VesselDetailComponent', () => {
   it('shows the empty weight, no brews and no use of a new vessel', async () => {
     await show(carafe(0));
 
-    expect(element().querySelector('h1').textContent).toBe('Carafe');
+    expect(element().querySelector('h1')).toBeNull();
+    expect(element().querySelector('h2.title').textContent.trim()).toBe(
+      'Carafe',
+    );
     expect(values()).toEqual([
       'VESSEL.EMPTY_WEIGHT: –',
       'NAV_BREWS: 0',
@@ -103,14 +106,18 @@ describe('VesselDetailComponent', () => {
   it('is titled by the weight a vessel is named by, in the language', async () => {
     await show({ ...carafe(), name: '238 g' });
 
-    expect(element().querySelector('h1').textContent).toBe('238\u00a0g');
+    expect(element().querySelector('h2.title').textContent.trim()).toBe(
+      '238\u00a0g',
+    );
   });
 
   it('lists the methods of its brews and opens its brews', async () => {
     usage.set(new Map([['v1', { brews: 3, lastBrew: BREWS[2] }]]));
     await show(carafe(), 'pane-title');
 
-    expect(element().querySelector('h2#pane-title').textContent).toBe('Carafe');
+    expect(element().querySelector('h2#pane-title').textContent.trim()).toBe(
+      'Carafe',
+    );
     expect(values().slice(0, 2)).toEqual([
       'VESSEL.EMPTY_WEIGHT: 238 g',
       'NAV_BREWS: 3',

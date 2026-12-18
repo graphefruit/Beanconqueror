@@ -18,12 +18,7 @@ import { DetailHeadComponent } from '../detail-head.component';
       (edit)="edits = edits + 1"
     />
     <div [style.width.px]="width()">
-      <app-detail-head
-        [name]="name()"
-        [lines]="[['The Barn', 'Day 16']]"
-        [link]="true"
-        (opened)="opened = opened + 1"
-      >
+      <app-detail-head [name]="name()" [lines]="[['The Barn', 'Day 16']]">
         <span bqLead class="tile" style="display: block; width: 40px"></span>
       </app-detail-head>
     </div>
@@ -34,7 +29,6 @@ class HostComponent {
   public readonly width = signal(360);
   public readonly name = signal('Kiambu AA');
   public edits = 0;
-  public opened = 0;
 }
 
 @Component({
@@ -125,18 +119,15 @@ describe('detail building blocks', () => {
     translate.use('en');
   });
 
-  it('makes the name a heading that opens what it names, its lines in parts', async () => {
+  it('makes the name a heading, its lines in parts', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     await fixture.whenStable();
     const head = (fixture.nativeElement as HTMLElement).querySelector(
       'app-detail-head',
     );
 
-    const button = head.querySelector<HTMLButtonElement>('h2 button');
-    // Exactly the name: the arrow adds nothing to read or to find it by.
-    expect(button.textContent).toBe('Kiambu AA');
-    button.click();
-    expect(fixture.componentInstance.opened).toBe(1);
+    expect(head.querySelector('h2').textContent.trim()).toBe('Kiambu AA');
+    expect(head.querySelector('h2 button')).toBeNull();
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
     expect(head.classList).not.toContain('bare');
   });
@@ -153,45 +144,6 @@ describe('detail building blocks', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-detail-head')
         .classList,
     ).toContain('bare');
-  });
-
-  it('keeps the arrow of a linked name with its last word, the picture going where both do not fit beside it', async () => {
-    const fixture = TestBed.createComponent(HostComponent);
-    fixture.componentInstance.name.set('Daterra Sweet Collection');
-    await fixture.whenStable();
-    const root = fixture.nativeElement as HTMLElement;
-    const head = root.querySelector('app-detail-head');
-    const name = () => head.querySelector<HTMLElement>('h2');
-    const words = () => [...head.querySelectorAll<HTMLElement>('.word')];
-    // The head is measured again once its new width is observed, after
-    // the layout of the next frame.
-    const settle = async () => {
-      for (let frame = 0; frame < 2; frame++) {
-        await fixture.whenStable();
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      }
-      await fixture.whenStable();
-    };
-    // The last word alone just fits its column beside the picture, the
-    // arrow after it does not.
-    const text = document.createRange();
-    text.selectNodeContents(words().at(-1).firstChild);
-    const lastWord = text.getBoundingClientRect().width;
-    const around =
-      head.getBoundingClientRect().width - name().getBoundingClientRect().width;
-    fixture.componentInstance.width.set(Math.ceil(lastWord + around + 2));
-    await settle();
-
-    // The arrow is drawn at the end of the last word, in its one line.
-    const last = words().at(-1);
-    text.selectNodeContents(last.firstChild);
-    const word = text.getBoundingClientRect();
-    for (const box of last.getClientRects()) {
-      expect(box.top).toBeCloseTo(word.top, 0);
-    }
-    expect(last.getBoundingClientRect().right).toBeGreaterThan(word.right + 5);
-    expect(last.textContent).toBe('Collection');
-    expect(head.classList).toContain('bare');
   });
 
   it('names a group by its heading', async () => {

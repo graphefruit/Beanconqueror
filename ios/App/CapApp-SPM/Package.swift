@@ -21,7 +21,7 @@ let package = Package(
         .package(name: "CapacitorClipboard", path: "../../../node_modules/.pnpm/@capacitor+clipboard@9.0.2_@capacitor+core@9.1.0/node_modules/@capacitor/clipboard"),
         .package(name: "CapacitorDevice", path: "../../../node_modules/.pnpm/@capacitor+device@9.0.2_@capacitor+core@9.1.0/node_modules/@capacitor/device"),
         .package(name: "CapacitorFilesystem", path: "../../../node_modules/.pnpm/@capacitor+filesystem@9.0.0_@capacitor+core@9.1.0/node_modules/@capacitor/filesystem"),
-        .package(name: "CapacitorGeolocation", path: "../../../node_modules/.pnpm/@capacitor+geolocation@9.0.0_@capacitor+core@9.1.0/node_modules/@capacitor/geolocation"),
+        .package(name: "CapacitorGeolocation", path: "../../../node_modules/.pnpm/@capacitor+geolocation@9.0.0_patch_hash=b0469cbbf2ef84b7ce4649cfddebea7a8a027b9ace94ec4_9db699a9635ed15510c9736c665c3061/node_modules/@capacitor/geolocation"),
         .package(name: "CapacitorHaptics", path: "../../../node_modules/.pnpm/@capacitor+haptics@9.0.0_@capacitor+core@9.1.0/node_modules/@capacitor/haptics"),
         .package(name: "CapacitorKeyboard", path: "../../../node_modules/.pnpm/@capacitor+keyboard@9.0.0_@capacitor+core@9.1.0/node_modules/@capacitor/keyboard"),
         .package(name: "CapacitorScreenReader", path: "../../../node_modules/.pnpm/@capacitor+screen-reader@9.0.2_@capacitor+core@9.1.0/node_modules/@capacitor/screen-reader"),

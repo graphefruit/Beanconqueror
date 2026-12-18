@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   CardHeartComponent,
   CardRatingComponent,
+  CardSignComponent,
 } from '../card-marks.component';
 
 @Component({
@@ -61,5 +62,26 @@ describe('card marks', () => {
 
     expect(heart.getAttribute('aria-pressed')).toBe('true');
     expect(icon()).toBe('heart');
+  });
+});
+
+describe('card sign', () => {
+  it('shows its icon only to the eye and says `said` where given', async () => {
+    const fixture = TestBed.createComponent(CardSignComponent);
+    fixture.componentRef.setInput('icon', 'snow-outline');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const icon = host.querySelector('ion-icon');
+    expect(icon.getAttribute('name')).toBe('snow-outline');
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(host.querySelector('.visually-hidden')).toBeNull();
+
+    fixture.componentRef.setInput('said', 'Gefroren');
+    fixture.detectChanges();
+    expect(host.querySelector('.visually-hidden')?.textContent).toBe(
+      'Gefroren',
+    );
   });
 });

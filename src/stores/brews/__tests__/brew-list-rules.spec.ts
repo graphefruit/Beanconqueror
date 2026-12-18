@@ -438,6 +438,80 @@ describe('search', () => {
   it('lists all rows without a text', () => {
     expect(search(rows, '', references)).toBe(rows);
   });
+
+  it('finds the same brews as a look at each brew and its references', () => {
+    const many = toListRows(
+      Array.from({ length: 300 }, (_, index) =>
+        stored(`b${index}`, {
+          note: ['Very JUICY', 'café crème', '', 'kenya-like'][index % 4],
+          coffee_type: index % 5 === 0 ? 'Espresso' : '',
+          bean: ['bean', 'other', 'done', 'gone', '', 7][index % 6],
+          bean_parts:
+            index % 7 === 0
+              ? [{ bean: 'other' }, { bean: index % 2 ? 'bean' : 'gone' }]
+              : undefined,
+          method_of_preparation: ['prep', 'prep2', 'gone', null][index % 4],
+        }),
+      ),
+    );
+    const oneByOne = (text: string) =>
+      many.filter((entry) => {
+        const texts = (
+          byUuid: ReadonlyMap<string, { search: readonly string[] }>,
+          uuid: unknown,
+        ) =>
+          byUuid
+            .get(uuid as string)
+            ?.search.some((value) => value.includes(text)) ?? false;
+        return (
+          entry.note.includes(text) ||
+          entry.coffeeType.includes(text) ||
+          texts(references.preparations, entry.method_of_preparation) ||
+          (entry.beans ?? [entry.bean]).some((bean) =>
+            texts(references.beans, bean),
+          )
+        );
+      });
+    for (const text of [
+      'e',
+      'ke',
+      'kenya',
+      'café',
+      'aero',
+      'v60',
+      'done',
+      'x',
+    ]) {
+      expect(uuids(search(many, text, references)))
+        .withContext(text)
+        .toEqual(uuids(oneByOne(text)));
+    }
+  });
+
+  it('reads the texts of each bean once per search, not once per brew', () => {
+    let reads = 0;
+    const counted = {
+      ...references,
+      beans: new Map(
+        [...references.beans].map(([uuid, reference]) => [
+          uuid,
+          {
+            ...reference,
+            get search() {
+              reads++;
+              return reference.search;
+            },
+          },
+        ]),
+      ),
+    };
+    search(
+      toListRows(Array.from({ length: 50 }, (_, index) => stored(`b${index}`))),
+      'kenia',
+      counted,
+    );
+    expect(reads).toBe(references.beans.size);
+  });
 });
 
 describe('isFilterActive', () => {

@@ -4,6 +4,7 @@ import { BeanManageParameter } from '../../../classes/parameter/beanManageParame
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  bagDay,
   bagFrozenDate,
   beanBrewsLeft,
   beanCardValue,
@@ -13,6 +14,7 @@ import {
   beanOrigin,
   beanPickRow,
   beanRemaining,
+  beanSigns,
   beanSubline,
   DECAF_SHORT_KEY,
   portionLines,
@@ -61,10 +63,24 @@ describe('bean-card-rules', () => {
       ['with a weight that is no number', Number.NaN, 0, undefined],
     ];
     for (const [name, weight, grams, level] of cases) {
-      it(`gives the bar of a ${name} ${level ?? 'unknown'}`, () => {
+      it(`rounds the rest of a ${name} to ${level ?? 'unknown'}`, () => {
         expect(beanRemaining({ weight }, { grams }).level).toBe(level);
       });
     }
+
+    it('fills the four segments in proportion to the rest, a quarter of the bag each', () => {
+      const fills = (weight: number, grams: number) =>
+        beanRemaining({ weight }, { grams }).fills;
+      // 232 g of 250 g: three full and 71 % of the fourth.
+      expect(fills(250, 18)).toEqual([1, 1, 1, 0.71]);
+      expect(fills(250, 0)).toEqual([1, 1, 1, 1]);
+      expect(fills(250, 125)).toEqual([1, 1, 0, 0]);
+      expect(fills(250, 200)).toEqual([0.8, 0, 0, 0]);
+      expect(fills(250, 240)).toEqual([0.16, 0, 0, 0]);
+      // A rest of a gram still shows.
+      expect(fills(250, 249)).toEqual([0.1, 0, 0, 0]);
+      expect(fills(250, 300)).toEqual([0, 0, 0, 0]);
+    });
 
     it('marks a bag with a quarter or less left as low, an empty one too', () => {
       const low = (grams: number) =>
@@ -80,6 +96,7 @@ describe('bean-card-rules', () => {
     it('gives the grams left, never below 0', () => {
       expect(beanRemaining({ weight: 250 }, { grams: 36 })).toEqual({
         level: 3,
+        fills: [1, 1, 1, 0.42],
         grams: 214,
         low: false,
       });
@@ -92,6 +109,7 @@ describe('bean-card-rules', () => {
       const grams = doses.reduce((sum, dose) => sum + dose, 0);
       expect(beanRemaining({ weight: 250 }, { grams })).toEqual({
         level: 0,
+        fills: [0, 0, 0, 0],
         grams: 0,
         low: true,
       });
@@ -107,9 +125,42 @@ describe('bean-card-rules', () => {
     it('knows nothing of a bean without a weight', () => {
       expect(beanRemaining({ weight: 0 }, { grams: 36 })).toEqual({
         level: undefined,
+        fills: [],
         grams: 0,
         low: false,
       });
+    });
+  });
+
+  describe('beanSigns', () => {
+    const roasted = { bean_roast_information: { bean_uuid: 'green-1' } };
+
+    it('signs a frozen bean with a snowflake and a self-roasted one with a flame', () => {
+      expect(beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '' })).toEqual(
+        [{ icon: 'snow-outline', key: 'FROZEN_BEANS' }],
+      );
+      expect(
+        beanSigns({ frozenDate: '', unfrozenDate: '', ...roasted }),
+      ).toEqual([{ icon: 'flame-outline', key: SELF_ROASTED_KEY }]);
+      expect(
+        beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '', ...roasted }),
+      ).toEqual([
+        { icon: 'snow-outline', key: 'FROZEN_BEANS' },
+        { icon: 'flame-outline', key: SELF_ROASTED_KEY },
+      ]);
+    });
+
+    it('gives a thawed bean and one bought roasted no sign', () => {
+      expect(
+        beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '2026-12-01' }),
+      ).toEqual([]);
+      expect(
+        beanSigns({
+          frozenDate: '',
+          unfrozenDate: '',
+          bean_roast_information: { bean_uuid: '' },
+        }),
+      ).toEqual([]);
     });
   });
 
@@ -330,6 +381,31 @@ describe('bean-card-rules', () => {
         { key: 'FROZEN_BEANS' },
         { text: 'KO1' },
         { text: '7 Tage alt' },
+      ]);
+    });
+
+    it('names no id of one portion on the card of a bag of several', () => {
+      const thawed = bean({
+        frozenDate: '2026-10-09T10:00:00.000Z',
+        unfrozenDate: '2026-12-01T10:00:00.000Z',
+        frozenId: 'ZP1',
+      });
+      expect(beanLine(thawed, new Set(), { age: '40 Tage alt' }, true)).toEqual(
+        [{ key: 'BEAN_CARD_THAWED' }, { text: '40 Tage alt' }],
+      );
+      const frozen = bean({
+        frozenDate: '2026-10-09T10:00:00.000Z',
+        frozenId: 'ZP1',
+      });
+      expect(beanLine(frozen, new Set(['roast']), undefined, true)).toEqual([
+        { key: 'FROZEN_BEANS' },
+        { text: 'City roast' },
+      ]);
+      // A single portion keeps its id.
+      expect(beanLine(thawed, new Set(), { age: '40 Tage alt' })).toEqual([
+        { key: 'BEAN_CARD_THAWED' },
+        { text: 'ZP1' },
+        { text: '40 Tage alt' },
       ]);
     });
   });
@@ -713,6 +789,17 @@ describe('portionLines', () => {
   it('gives no grams to a portion without a weight', () => {
     expect(portionLines([portion('A', 1, 0)])[0].grams).toBe(0);
   });
+
+  it('gives each portion what its brews left of it', () => {
+    const used = new Map([['u-A', 18]]);
+    const lines = portionLines(
+      [portion('A', 10, 60), portion('B', 20, 60)],
+      new Map(),
+      (one) => used.get(one.config.uuid) ?? 0,
+    );
+
+    expect(lines.map((line) => line.grams)).toEqual([42, 60]);
+  });
 });
 
 describe('bagFrozenDate', () => {
@@ -734,6 +821,44 @@ describe('bagFrozenDate', () => {
       bagFrozenDate([day('2026-11-24'), day('2026-11-25')]),
     ).toBeUndefined();
     expect(bagFrozenDate([day(''), day('')])).toBeUndefined();
+  });
+});
+
+describe('bagDay', () => {
+  const portion = (frozenDate: string, unfrozenDate = '') => ({
+    frozenDate,
+    unfrozenDate,
+  });
+
+  it('names the day frozen portions share', () => {
+    expect(bagDay([portion('2026-11-24'), portion('2026-11-24')])).toEqual({
+      thawed: false,
+      day: '2026-11-24',
+    });
+    expect(
+      bagDay([portion('2026-11-24'), portion('2026-11-25')]),
+    ).toBeUndefined();
+  });
+
+  it('says thawed portions are thawed, with the day they share', () => {
+    expect(
+      bagDay([
+        portion('2026-11-24', '2026-12-01'),
+        portion('2026-11-24', '2026-12-01'),
+      ]),
+    ).toEqual({ thawed: true, day: '2026-12-01' });
+    expect(
+      bagDay([
+        portion('2026-11-24', '2026-12-01'),
+        portion('2026-11-24', '2026-12-02'),
+      ]),
+    ).toEqual({ thawed: true });
+  });
+
+  it('names nothing for archived portions partly thawed', () => {
+    expect(
+      bagDay([portion('2026-11-24'), portion('2026-11-24', '2026-12-01')]),
+    ).toBeUndefined();
   });
 });
 

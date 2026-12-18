@@ -51,6 +51,19 @@ describe('languageTag', () => {
     expect(languageTag('de')).toBe('de');
     expect(() => new Intl.DateTimeFormat(languageTag('zh_TW'))).not.toThrow();
   });
+
+  it('gives Persian the Gregorian calendar and Latin digits', () => {
+    const day = new Date(2026, 11, 18);
+    const year = new Intl.DateTimeFormat(languageTag('fa'), {
+      year: 'numeric',
+    });
+    expect(year.format(day)).toBe('2026');
+    expect(numberText(1234.5, 'fa', { max: 1 })).toBe('1,234.5');
+  });
+
+  it('reads a Persian number back as it was written into a field', () => {
+    expect(typedDecimal(typedNumberText(36.5, 'fa'), 'fa')).toBe(36.5);
+  });
 });
 
 describe('stepDecimals', () => {

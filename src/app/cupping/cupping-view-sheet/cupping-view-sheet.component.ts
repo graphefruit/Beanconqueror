@@ -134,11 +134,7 @@ export type CuppingViewRole = 'edit' | 'cancel';
           {{ 'CUPPING.FEATURES_SET' | translate: { count: setCount() } }}
         </p>
       }
-      <app-cupping-net
-        [values]="netValues()"
-        [labels]="labels()"
-        [dots]="true"
-      />
+      <app-cupping-net [values]="netValues()" [labels]="labels()" />
       <dl>
         @for (row of rows(); track row.key) {
           <dt>{{ row.label }}</dt>

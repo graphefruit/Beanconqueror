@@ -32,10 +32,10 @@ export interface HeadSuggestion {
 }
 
 /**
- * The head of a list (V4 2.1): its title, the search and beside it the one
- * button to sort and filter, named with the sorting (`filterSay`) and
- * counting the filters set. While the field has the focus and is empty, the
- * terms searched last in this list (`recent`) show below it (V5 T3).
+ * The head of a list: its title and the search. The button to sort and
+ * filter is in the bar, so it stays when a page leaves the search out.
+ * While the field has the focus and is empty, the terms searched last in
+ * this list (`recent`) show below it.
  * What the page adds, e.g. its "+" button, follows right after the search,
  * so it comes next when tabbing.
  */
@@ -68,20 +68,6 @@ export interface HeadSuggestion {
           (ionFocus)="focused.set(true); recentOpen.set(true)"
           (ionBlur)="focused.set(false)"
         />
-        @if (filterSay()) {
-          <button
-            type="button"
-            class="filter"
-            aria-haspopup="dialog"
-            [attr.aria-label]="filterSay()"
-            (click)="filter.emit()"
-          >
-            <ion-icon name="options-outline" aria-hidden="true" />
-            @if (filterCount() > 0) {
-              <span class="badge" aria-hidden="true">{{ filterCount() }}</span>
-            }
-          </button>
-        }
       </div>
       @if (showsSuggestions()) {
         <!-- A tap keeps the focus in the field until the value is chosen. -->
@@ -141,25 +127,16 @@ export class ListHeadComponent {
   public readonly query = input('');
   /** The terms searched last in this list, newest first. */
   public readonly recent = input<readonly string[]>([]);
-  /** Without entries there is nothing to search or sort. */
+  /** Without entries there is nothing to search. */
   public readonly searchable = input(true);
   /** Milliseconds the field waits after a keystroke before it reports the text. */
   public readonly debounce = input(0);
-  /**
-   * Name of the button: "Sort and filter, sorted by …, 2 filters set". A
-   * list without a sort leaves it empty and has no button.
-   */
-  public readonly filterSay = input('');
-  /** The filters set, not the sorting. */
-  public readonly filterCount = input(0);
   public readonly searched = output<string>();
   /**
    * Whether the search is being used: it has the focus and the keyboard or a
    * text. Emitted when it changes.
    */
   public readonly typing = output<boolean>();
-  /** The button to sort and filter was chosen. */
-  public readonly filter = output<void>();
   /** A search to keep: committed with Enter or by leaving the field, or a term chosen. */
   public readonly committed = output<string>();
   /** "Clear history" was chosen. */
@@ -191,6 +168,8 @@ export class ListHeadComponent {
   );
 
   public constructor() {
+    // Also the symbol of the button to sort and filter in the bar of each
+    // page with this head.
     addIcons({ optionsOutline, timeOutline });
     let used = false;
     effect(() => {
