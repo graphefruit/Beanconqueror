@@ -2,6 +2,8 @@ import { AppComponent } from '../app.component';
 
 interface Start {
   __finishStart: () => Promise<void>;
+  startSplash: { shown: Promise<void> };
+  swiperDefined?: Promise<void>;
 }
 
 /** The start after every collection is read, `initApp` its last step. */
@@ -19,7 +21,9 @@ function start(initApp: () => Promise<void>) {
     __checkUpdate: jasmine
       .createSpy('__checkUpdate')
       .and.returnValue(Promise.resolve(undefined)),
-    brewReferences: { logMissingReferences: () => undefined },
+    brewReferences: {
+      logMissingReferences: () => steps.push('missing references'),
+    },
     deleteCommands: jasmine.createSpyObj('DeleteCommands', {
       finishInterrupted: Promise.resolve(),
     }),
@@ -29,7 +33,19 @@ function start(initApp: () => Promise<void>) {
       steps.push('start view');
       return Promise.resolve();
     },
-    attachmentManifest: { start: () => Promise.resolve() },
+    attachmentManifest: {
+      start: () => {
+        steps.push('attachment manifest');
+        return Promise.resolve();
+      },
+    },
+    startSplash: { shown: new Promise<void>(() => undefined) },
+    uiBrewHelper: {
+      loadBrewForm: () => {
+        steps.push('brew form');
+        return Promise.resolve();
+      },
+    },
     uiAlert: {
       showAppShetItSelfMessage: () => {
         steps.push('message');
@@ -62,5 +78,50 @@ describe('AppComponent finishing the start', () => {
       'App could not finish starting',
       jasmine.objectContaining({ message: 'broken' }),
     );
+  });
+
+  it('waits for Swiper before the start view and its dialogs', async () => {
+    const { component, steps } = start(() => {
+      steps.push('dialogs');
+      return Promise.resolve();
+    });
+    let defineSwiper: () => void = () => undefined;
+    component.swiperDefined = new Promise<void>((resolve) => {
+      defineSwiper = resolve;
+    });
+
+    const started = component.__finishStart();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(steps).toEqual([]);
+
+    defineSwiper();
+    await started;
+    expect(steps).toEqual(['language', 'dialogs', 'ready 1', 'start view']);
+  });
+
+  it('logs and starts background work only after the first frame', async () => {
+    const { component, steps } = start(() => Promise.resolve());
+    let splashGone: () => void = () => undefined;
+    component.startSplash = {
+      shown: new Promise<void>((resolve) => {
+        splashGone = resolve;
+      }),
+    };
+
+    await component.__finishStart();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(steps).toEqual(['language', 'ready 1', 'start view']);
+
+    splashGone();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(steps).toEqual([
+      'language',
+      'ready 1',
+      'start view',
+      'missing references',
+      'brew form',
+      'attachment manifest',
+    ]);
   });
 });

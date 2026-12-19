@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+/** App sources without their tests. */
+function sourceFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : sourceFiles(path);
+    }
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
+      ? [path]
+      : [];
+  });
+}
+
+/** Files with a value import or re-export of a module matching `specifier`. */
+function staticImporters(files, specifier) {
+  // `import type` leaves no code behind.
+  const pattern = new RegExp(
+    `^\\s*(?:import(?!\\s+type\\b)[^;]*?from\\s*|import\\s*|export[^;]*?from\\s*)['"]${specifier}['"]`,
+    'm',
+  );
+  return files.filter((file) => pattern.test(readFileSync(file, 'utf8')));
+}
+
+const files = sourceFiles('src');
+
+test('the app sources are found', () => {
+  assert.ok(files.length > 100);
+});
+
+// On import the plugin watches every change of the page on Android, which costs a large share of
+// the main thread while lists scroll. It may load only where the location is read.
+test('the geolocation plugin loads only on demand', () => {
+  assert.deepEqual(staticImporters(files, '@capacitor\\/geolocation'), []);
+});
+
+// A static import would put the library into the start bundle, compiled at every start, for the
+// few who import or export.
+test('zip.js loads only on demand', () => {
+  assert.deepEqual(staticImporters(files, '@zip\\.js\\/zip\\.js'), []);
+});
+
+// The app loads Swiper beside the database at its start (AppComponent), so the start bundle is
+// smaller; a static import would bring it back.
+test('Swiper loads only on demand', () => {
+  assert.deepEqual(staticImporters(files, 'swiper\\/element\\/bundle'), []);
+});
+
+// The brew form, edit and detail with their graphs are a fifth of the start bundle; they load when
+// first opened, and the app loads the form after its first frame (UIBrewHelper.loadBrewForm).
+test('the brew form, edit and detail load only on demand', () => {
+  assert.deepEqual(
+    staticImporters(
+      files,
+      '[^\'"]*\\/brew-(?:add\\/brew-add|edit\\/brew-edit|detail\\/brew-detail)\\.component',
+    ),
+    [],
+  );
+});
+
+// Opened through the helpers from every tab; the pages that show the form beside their list are
+// lazy routes of their own and may import it.
+test('the helpers load the bean form and detail only on demand', () => {
+  assert.deepEqual(
+    staticImporters(
+      files.filter((file) => file.startsWith(join('src', 'services'))),
+      '[^\'"]*\\/(?:bean-form\\/bean-form|beans-detail\\/beans-detail)\\.component',
+    ),
+    [],
+  );
+});

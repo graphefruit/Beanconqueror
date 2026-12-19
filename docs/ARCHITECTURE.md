@@ -76,18 +76,27 @@ sequenceDiagram
     App->>App: (native only) UIExportImportHelper.checkBackup()
     App->>Storage: initializeStorage() for all 11 collections
     App->>Storage: Promise.all(storageReady())
+    App->>App: __finishStart(): await Swiper (loaded since the component was created)
     App->>App: __setDeviceLanguage(), so messages of the migrations are in the app language
     App->>Update: __checkUpdate() → UIUpdate.checkUpdate() (migrations)
     App->>Storage: DeleteCommands.finishInterrupted()
     App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s), startup view
     App->>Helper: setAppReady(1)
-    App->>App: AttachmentManifestService.start() (background, native only)
+    App->>App: after the first frame: BrewReferencesService.logMissingReferences(),<br/>UIBrewHelper.loadBrewForm(), AttachmentManifestService.start() (background, native only)
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,
 which resolves once `UIHelper.isBeanconqurorAppReady()` sees the ready flag
 (`src/app/app.routes.ts`, `src/services/uiHelper.ts`). Code that runs outside a
 route (services, quick actions) waits on the same promise.
+
+The native splash screen stays until the first page is rendered, so no empty
+screen shows between the two: `StartSplashService` hides it after the render
+that follows the first `NavigationEnd`, earlier when an Ionic overlay is about
+to present (`willPresent`: the database dialog, the backup restore, the welcome
+and update screens, error messages), and at the latest after 10 s, so a start
+that hangs is not hidden behind it. A failed bootstrap hides it in
+`showStartFailure()`.
 
 If one collection fails to load, the app shows a blocking error message
 (`UIAlert.showAppShetItSelfMessage()` in `__appReady`). A collection that

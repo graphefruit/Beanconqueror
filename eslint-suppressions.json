@@ -499,7 +499,7 @@
       "count": 3
     },
     "no-empty": {
-      "count": 8
+      "count": 7
     },
     "no-var": {
       "count": 1
@@ -2792,23 +2792,14 @@
     }
   },
   "src/services/uiBrewHelper.ts": {
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     },
     "complexity": {
       "count": 2
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-async-promise-executor": {
-      "count": 1
     },
     "no-extra-boolean-cast": {
       "count": 2

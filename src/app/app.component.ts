@@ -20,11 +20,10 @@ import { App } from '@capacitor/app';
 import { SystemBars } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { Keyboard } from '@capacitor/keyboard';
-import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
 import { filter } from 'rxjs/operators';
-import { register } from 'swiper/element/bundle';
 
+import { afterFrame } from '../classes/angular/after-frame';
 import { Bean } from '../classes/bean/bean';
 import { BrewInstanceHelper } from '../classes/brew/brew';
 import {
@@ -72,6 +71,7 @@ import {
   isQuickActionType,
   QuickActionService,
 } from '../services/quickAction/quick-action.service';
+import { StartSplashService } from '../services/startSplash/start-splash.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
 import { OverlayBackdrop } from '../services/theme/overlay-backdrop.service';
 import { ThemeService } from '../services/theme/theme.service';
@@ -118,8 +118,6 @@ import { SettingsStore } from '../stores/settings/settings.store';
 import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
 declare var window;
-
-register();
 
 /** After this a start view that is still loading counts as failed. */
 const STARTUP_VIEW_TIMEOUT_MS = 15000;
@@ -180,11 +178,19 @@ export class AppComponent implements AfterViewInit {
   private readonly reducedMotion = inject(ReducedMotion);
   // Created at start so Ionic's own haptics follow the app's setting.
   private readonly haptics = inject(HapticService);
+  private readonly startSplash = inject(StartSplashService);
+  // Loaded beside the database instead of with the start bundle: the brew
+  // cards of the start page and the start dialogs need its elements.
+  private readonly swiperDefined = import('swiper/element/bundle').then(
+    ({ register }) => register(),
+    (ex: unknown) => this.uiLog.error('Swiper could not be loaded', ex),
+  );
 
   @ViewChild(IonRouterOutlet, { static: false })
   public routerOutlet: IonRouterOutlet;
 
   constructor() {
+    this.startSplash.start();
     this.documentLanguage.start();
     this.tabletLayout.start();
     this.overlayBackdrop.start();
@@ -230,10 +236,6 @@ export class AppComponent implements AfterViewInit {
   private __appReady(): void {
     this.uiLog.log(`App Ready, wait for Platform ready`);
     this.platform.ready().then(async () => {
-      try {
-        await SplashScreen.hide();
-      } catch (ex) {}
-
       await this.uiStorage.init();
       if (this.platform.is('capacitor')) {
         // Before anything else reads the database, which would wait in the
@@ -400,13 +402,13 @@ export class AppComponent implements AfterViewInit {
   private async __finishStart(): Promise<void> {
     let failed = false;
     try {
+      await this.swiperDefined;
       this.uiLog.log('App finished loading');
       this.uiExportImportHelper.allCollectionsRead();
       // The data updates can show a message, which is then in the
       // language of the app.
       await this.startLanguage.useDeviceLanguage();
       const dataUpdate = await this.__checkUpdate();
-      this.brewReferences.logMissingReferences();
       // After the data updates, which can still change uuids.
       await this.deleteCommands.finishInterrupted();
       await this.__initApp(dataUpdate);
@@ -417,14 +419,25 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setAppReady(1);
     }
     void this.__checkStartupView();
+    // The frame of the start page comes first: nothing of this is shown.
+    void this.startSplash.shown.then(() =>
+      afterFrame(() => this.__afterFirstFrame()),
+    );
+    if (failed) {
+      await this.uiAlert.showAppShetItSelfMessage();
+    }
+  }
+
+  /** Logs and background work of the start, after its first frame. */
+  private __afterFirstFrame(): void {
+    this.brewReferences.logMissingReferences();
+    // Only so the first tap finds it loaded; opening the form loads it itself.
+    this.uiBrewHelper.loadBrewForm().catch(() => undefined);
     try {
-      // Not awaited: builds in the background after the app is ready.
+      // Not awaited: builds in the background.
       void this.attachmentManifest.start();
     } catch {
       this.uiLog.info('Attachment manifest could not be started');
-    }
-    if (failed) {
-      await this.uiAlert.showAppShetItSelfMessage();
     }
   }
 

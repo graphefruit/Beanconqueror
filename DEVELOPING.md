@@ -426,7 +426,7 @@ statistics, start-up or backups.
   over 50 ms; `recordFrames` in `perf.ts`; the first frame runs from the tap itself). Today one case, switching between the tabs after each
   was built once. No budgets yet; they follow from the first runs on an idle machine.
 - The production build fails when the initial bundle (main script and styles) grows more than
-  20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
+  20 % over 3,701,650 bytes, measured on 2026-12-18, and warns at 10 % (`budgets` in
   `angular.json`). Set both again from a new measurement when the bundle shrinks.
 - `e2e/perf/live-graph.perf.ts` measures the live graph while a brew runs, in the brew form and
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
@@ -510,7 +510,9 @@ Measure the same flows there:
      `adb shell am force-stop com.beanconqueror.app` followed by
      `adb shell am start -W -n com.beanconqueror.app/com.beanconqueror.MainActivity` prints
      `TotalTime`. It ends with the app's first frame, which the splash screen holds back until
-     the app hides it, so the value includes the web start up to then.
+     the app hides it: once the start page is rendered (or a dialog of the start opens, at the
+     latest after 10 s, `StartSplashService`), so the value includes the web start up to the
+     start page.
    - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
    - Beans tab; Profile > Statistics, then the page Brews.
@@ -1084,6 +1086,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Suggestions while typing in a field (combobox, keys, ARIA)             | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                 | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
 | Count values across entries, without blanks                            | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
+| Open a screen the start bundle leaves out, a message if it fails       | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
+| A task after the next frame (not before its paint), with `DestroyRef`  | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

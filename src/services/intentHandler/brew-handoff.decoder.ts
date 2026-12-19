@@ -3,7 +3,6 @@
  * gzip JSON and must be rejected before it can reach permanent brew records.
  */
 
-import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import type { FileEntry } from '@zip.js/zip.js';
 
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
@@ -233,6 +232,9 @@ async function gunzipWithZipJs(
     throw new Error(`Inflated payload exceeds ${cap} bytes`);
   }
 
+  // Only for WebViews without DecompressionStream: loaded when needed.
+  const { BlobReader, Uint8ArrayWriter, ZipReader } =
+    await import('@zip.js/zip.js');
   const zipReader = new ZipReader(new BlobReader(zipAroundDeflate(member)));
   try {
     const entry = (await zipReader.getEntries()).shift();

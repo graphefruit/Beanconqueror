@@ -7,12 +7,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 import { BeanArchivePopoverComponent } from '../app/beans/bean-archive-popover/bean-archive-popover.component';
-import { BeanFormComponent } from '../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverFreezeComponent } from '../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { BeanPopoverListComponent } from '../app/beans/bean-popover-list/bean-popover-list.component';
 import { BeanPopoverUnfreezeComponent } from '../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
-import { BeansDetailComponent } from '../app/beans/beans-detail/beans-detail.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { openFormModal } from '../app/equipment/equipment-form';
 import { Bean } from '../classes/bean/bean';
@@ -31,6 +29,7 @@ import { QrCodeScannerPopoverComponent } from '../popover/qr-code-scanner-popove
 import { newFrozenId } from '../stores/beans/bean-form-rules';
 import { BeanUsageStore } from '../stores/beans/bean-usage.store';
 import { BrewUsageStore } from '../stores/brews/brew-usage.store';
+import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBeanStorage } from './uiBeanStorage';
@@ -51,6 +50,7 @@ export class UIBeanHelper {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
+  private readonly screens = inject(ScreenLoader);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -174,9 +174,16 @@ export class UIBeanHelper {
   public async openBeanForm(
     props: Record<string, unknown> = {},
   ): Promise<string | undefined> {
+    // Loaded when first opened, so the start bundle leaves it out.
+    const loaded = await this.screens.load(
+      () => import('../app/beans/bean-form/bean-form.component'),
+    );
+    if (!loaded) {
+      return undefined;
+    }
     const closed = await openFormModal(
       this.modalController,
-      BeanFormComponent,
+      loaded.BeanFormComponent,
       props,
     );
     return closed?.role;
@@ -428,6 +435,13 @@ export class UIBeanHelper {
   }
 
   public async detailBean(_bean: Bean) {
+    const loaded = await this.screens.load(
+      () => import('../app/beans/beans-detail/beans-detail.component'),
+    );
+    if (!loaded) {
+      return;
+    }
+    const { BeansDetailComponent } = loaded;
     const modal = await this.modalController.create({
       component: BeansDetailComponent,
       id: BeansDetailComponent.COMPONENT_ID,

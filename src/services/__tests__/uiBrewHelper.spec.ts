@@ -19,6 +19,7 @@ import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewHelper } from '../uiBrewHelper';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UIHelper } from '../uiHelper';
+import { UILog } from '../uiLog';
 import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -147,18 +148,27 @@ describe('UIBrewHelper opening the brew form', () => {
         },
         {
           provide: UIAlert,
-          useValue: jasmine.createSpyObj('UIAlert', ['presentCustomPopover']),
+          useValue: jasmine.createSpyObj('UIAlert', {
+            presentCustomPopover: Promise.resolve(),
+            showMessageWithDetails: Promise.resolve(),
+          }),
         },
         {
           provide: UIAnalytics,
           useValue: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
         },
         { provide: TranslateService, useValue: {} },
+        {
+          provide: UILog,
+          useValue: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),
+        },
         { provide: UIHelper, useValue: {} },
         { provide: CoffeeBluetoothDevicesService, useValue: {} },
       ],
     });
     helper = TestBed.inject(UIBrewHelper);
+    // Already loaded here; a real load would outlast settle().
+    spyOn(helper, 'loadBrewForm').and.resolveTo({ BrewAddComponent });
   });
 
   it('opens the brew form with the preset of each entry point', async () => {
@@ -216,6 +226,24 @@ describe('UIBrewHelper opening the brew form', () => {
 
     modalController.brewForms()[0].dismiss();
     await expectAsync(first).toBeResolvedTo(true);
+  });
+
+  it('says so and frees the form when its code cannot be loaded', async () => {
+    const failure = new TypeError(
+      'Failed to fetch dynamically imported module',
+    );
+    (helper.loadBrewForm as jasmine.Spy).and.rejectWith(failure);
+
+    await expectAsync(helper.addBrew()).toBeResolvedTo(false);
+
+    const uiAlert = TestBed.inject(UIAlert) as jasmine.SpyObj<UIAlert>;
+    expect(uiAlert.showMessageWithDetails.calls.allArgs()).toEqual([
+      ['ERROR_OCCURED', failure],
+    ]);
+    (helper.loadBrewForm as jasmine.Spy).and.resolveTo({ BrewAddComponent });
+    void helper.addBrew();
+    await settle();
+    expect(modalController.brewForms().length).toBe(1);
   });
 
   it('tells the user that a brew form is already open', async () => {

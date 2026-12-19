@@ -80,8 +80,8 @@ export class WelcomePopoverComponent implements OnInit {
           /** Somehow on android device, the swiper scrolled to the latest tile, and didn't show the first one.
                     This was repeatable on google pixel 4a5g, but not on pixel 2XL, and more funny,
                      this was just repeatable on a production build app **/
-          this.welcomeSlider()?.nativeElement.swiper.slideTo(0);
-          this.welcomeSlider()?.nativeElement.swiper.pagination.update(true);
+          this.welcomeSlider()?.nativeElement.swiper?.slideTo(0);
+          this.welcomeSlider()?.nativeElement.swiper?.pagination.update(true);
         } catch (ex) {}
       }, 500);
       // Hardware back must not close the first start before it is finished.
@@ -130,7 +130,7 @@ export class WelcomePopoverComponent implements OnInit {
    */
   private showNextStep(): void {
     this.slide.update((slide) => slide + 1);
-    this.welcomeSlider()?.nativeElement.swiper.slideNext();
+    this.welcomeSlider()?.nativeElement.swiper?.slideNext();
     afterNextRender(
       () =>
         this.host

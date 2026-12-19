@@ -113,7 +113,7 @@ export class PhotoPopoverComponent {
             index: '{{index}}',
           }) as string,
         };
-        slides.initialize();
+        slides.initialize?.();
       }
     });
   }

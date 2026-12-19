@@ -8,15 +8,7 @@ import { TranslateService } from '@ngx-translate/core';
  * Handles every helping functionalities
  */
 
-import {
-  BlobReader,
-  BlobWriter,
-  TextReader,
-  TextWriter,
-  ZipReader,
-  ZipWriter,
-} from '@zip.js/zip.js';
-import * as zip from '@zip.js/zip.js';
+import type { Entry, FileEntry } from '@zip.js/zip.js';
 import moment from 'moment';
 import { firstValueFrom } from 'rxjs';
 
@@ -67,6 +59,9 @@ const INTERNAL_BACKUP_PART = 'Beanconqueror.zip.part';
 const INTERNAL_BACKUP_SUMMARY = 'Beanconqueror.zip.meta.json';
 const INTERNAL_BACKUP_SUMMARY_PART = 'Beanconqueror.zip.meta.json.part';
 const INTERNAL_BACKUP_SUMMARY_VERSION = 1;
+// Loaded on first use: only backups, imports and exports read or write a
+// ZIP, and bundled it would be compiled at every start.
+const loadZip = () => import('@zip.js/zip.js');
 /** The counted collections of a backup file. */
 export type BackupEntries = Partial<
   Record<keyof BackupCounts, readonly unknown[]>
@@ -407,9 +402,10 @@ export class UIExportImportHelper {
 
     const { main, parts } = exportFiles(_data);
 
+    const { BlobWriter, configure, TextReader, ZipWriter } = await loadZip();
     if (this.platform.is('ios')) {
       // iOS got corrupt zip file, when compression is used, removing this, results into a bigger zip file, but leads into a working zip file again.
-      zip.configure({ useCompressionStream: false });
+      configure({ useCompressionStream: false });
     }
     const zipWriter = new ZipWriter(new BlobWriter());
 
@@ -432,13 +428,14 @@ export class UIExportImportHelper {
   public async getJSONFromZIPArrayBufferContent(
     _arrayBuffer: Uint8Array<ArrayBuffer> | ArrayBuffer,
   ): Promise<any> {
+    const { BlobReader, TextWriter, ZipReader } = await loadZip();
     const readBlob = new Blob([_arrayBuffer], {
       type: 'application/zip',
     });
     const zipFileReader = new BlobReader(readBlob);
     const zipReader = new ZipReader(zipFileReader);
 
-    let entries: zip.Entry[];
+    let entries: Entry[];
     try {
       entries = await zipReader.getEntries();
     } catch (ex) {
@@ -480,7 +477,7 @@ export class UIExportImportHelper {
    * Beanconqueror.json. Rejects when a part is missing.
    */
   private async __joinSplitParts(
-    entries: zip.Entry[],
+    entries: Entry[],
     _main: Record<string, unknown[]>,
   ): Promise<void> {
     const joinProblem = splitExportJoinProblem(
@@ -492,11 +489,12 @@ export class UIExportImportHelper {
     if (joinProblem !== null) {
       throw new IncompleteExportError(joinProblem);
     }
+    const { TextWriter } = await loadZip();
     // handle chunked import data
     for (const c of EXPORT_CHUNKING_CONFIG) {
       // start at index 1 because chunk 0 is always in the main file
       let i = 1;
-      let entry: zip.Entry;
+      let entry: Entry;
       while (
         (entry = entries.find(
           (e) => e.filename === chunkFileName(c.fileName, i),
@@ -513,7 +511,7 @@ export class UIExportImportHelper {
     }
   }
 
-  private isFileEntry(entry: zip.Entry): entry is zip.FileEntry {
+  private isFileEntry(entry: Entry): entry is FileEntry {
     return !entry.directory;
   }
 
