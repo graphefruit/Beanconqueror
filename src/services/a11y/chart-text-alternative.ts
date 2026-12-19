@@ -1,12 +1,7 @@
-import { inject, Service } from '@angular/core';
-
-import { TranslateService } from '@ngx-translate/core';
-import { Chart, type Plugin } from 'chart.js';
-
 import { languageTag, numberText } from '../../stores/core/number-text';
 import { pluralKey } from '../../stores/core/plural-key';
 
-/** The part of a Chart.js data set a text alternative needs. */
+/** A series of a chart as its text alternative reads it. */
 export interface ChartSeries {
   label?: string;
   data: readonly unknown[];
@@ -109,41 +104,4 @@ export function describeChart(
     parts.push(t('A11Y.CHART_NO_DATA'));
   }
   return `${title || t('A11Y.CHART')}. ${parts.join('. ')}`;
-}
-
-/**
- * Gives every Chart.js chart of the app a text alternative: the canvas is an
- * image named by `describeChart`, updated whenever the chart is. The title is
- * the heading of the card the chart is in.
- */
-@Service()
-export class ChartTextAlternative {
-  private readonly translate = inject(TranslateService);
-
-  private readonly plugin: Plugin = {
-    id: 'textAlternative',
-    afterUpdate: (chart) => this.describe(chart),
-  };
-
-  public start(): void {
-    Chart.register(this.plugin);
-  }
-
-  private describe(chart: Chart): void {
-    const canvas = chart.canvas;
-    const heading = canvas
-      .closest('ion-card')
-      ?.querySelector('[role="heading"], h1, h2, h3');
-    const text = describeChart(
-      heading?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-      chart.data.labels ?? [],
-      chart.data.datasets,
-      this.translate.getCurrentLang() ?? 'en',
-      (key, params) => String(this.translate.instant(key, params)),
-    );
-    canvas.setAttribute('role', 'img');
-    if (canvas.getAttribute('aria-label') !== text) {
-      canvas.setAttribute('aria-label', text);
-    }
-  }
 }

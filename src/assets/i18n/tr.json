@@ -1596,9 +1596,6 @@
         "EXCELLENT": "Mükemmel (0,2g-0,5g)",
         "GOOD": "İyi (0,5g-1,0g)",
         "MISS": "Eksik (>1.0g)",
-        "AVG_WATER": "Ort. Su Tüketimi (mL)",
-        "AVG_BEVERAGE": "Ortalama İçecek Ağırlığı (g)",
-        "RATIO": "Oran (Su \/ Sıvı)",
         "DAILY": "Günlük",
         "WEEKLY": "Haftalık",
         "MONTHLY": "Aylık"

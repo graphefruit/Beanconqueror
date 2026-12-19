@@ -1583,9 +1583,6 @@
         "EXCELLENT": "",
         "GOOD": "",
         "MISS": "",
-        "AVG_WATER": "",
-        "AVG_BEVERAGE": "Pes mitjà de la preparació (g)",
-        "RATIO": "Ràtio (Aigua \/ Líquid)",
         "DAILY": "Diari",
         "WEEKLY": "Setmanal",
         "MONTHLY": "Mensual"

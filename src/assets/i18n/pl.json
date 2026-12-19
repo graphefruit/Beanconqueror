@@ -1596,9 +1596,6 @@
         "EXCELLENT": "Doskonała (0,2 g–0,5 g)",
         "GOOD": "Dobrze (0,5 g–1,0 g)",
         "MISS": "Błąd (>1,0 g)",
-        "AVG_WATER": "Średnie zużycie wody (ml)",
-        "AVG_BEVERAGE": "Średnia waga napoju (g)",
-        "RATIO": "Stosunek (woda \/ ciecz)",
         "DAILY": "Codziennie",
         "WEEKLY": "Cotygodniowy",
         "MONTHLY": "Miesięcznie"

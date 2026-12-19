@@ -1,4 +1,4 @@
-import { describeChart } from '../../../services/a11y/chart-text-alternative.service';
+import { describeChart } from '../../../services/a11y/chart-text-alternative';
 import { numberText } from '../../../stores/core/number-text';
 import type { ChartAnnotation } from './brew-chart-port';
 import type { FlowSeriesBuffer } from './flow-series-buffer';

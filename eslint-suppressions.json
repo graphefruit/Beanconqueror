@@ -45,7 +45,7 @@
   },
   "e2e/baristamode.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/bean-edit.spec.ts": {
@@ -523,11 +523,6 @@
     },
     "prefer-const": {
       "count": 2
-    }
-  },
-  "src/app/baristamode/baristamode-statistics/baristamode-statistics.page.ts": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/app/beans/bean-popover-freeze/__tests__/bean-popover-freeze.component.spec.ts": {

@@ -399,9 +399,7 @@ SCREENS_DIR=/tmp/screens pnpm e2e:screens                      # after it: fails
 budgets. `e2e/perf/baristamode.perf.ts` measures the barista mode's start, shot list and
 statistics only when `PERF_SHOTS` is set, so a plain run and the nightly run leave it out until
 its budgets are confirmed: `PERF_SHOTS=10000,30000 pnpm e2e:perf` checks 10,000 and 30,000 shots
-against their budgets, other numbers (`PERF_SHOTS=50000`) only measure. Its `PERF` line carries
-`dailyChartsFirstDraw`; below `CHART_DELAY` (150 ms) the charts were drawn before the fixed wait.
-A run takes several minutes,
+against their budgets, other numbers (`PERF_SHOTS=50000`) only measure. A run takes several minutes,
 so it is not part of `pnpm e2e` or CI; run it before and after changes to storage, lists,
 statistics, start-up or backups.
 
@@ -434,10 +432,8 @@ statistics, start-up or backups.
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
   30 s windows record frame times, long tasks and how long the graph showed old values
   (`LIVE_GRAPH_BUDGETS`). Run it alone with `pnpm e2e:perf e2e/perf/live-graph.perf.ts`.
-- The brew charts count as drawn when every chart canvas of the segment has been painted on and
-  nothing has painted on them for one second: the empty canvases are in the document long before
-  their charts. The run records the painting calls on canvases for this (`brewChartsFirstDraw`,
-  `brewChartsLastDraw` in the `PERF` line).
+- The charts of the statistics and of the barista statistics are cards of text and CSS: they count
+  as drawn when their cards are shown and the main thread is quiet.
 - Fixed waits of the app (the search field's 750 ms debounce and 250 ms before the export
   download) are taken off before a value is compared with its budget
   (`FIXED_DELAYS` in `budgets.ts`), so budgets and their reserve cover the app's work. The
@@ -445,7 +441,7 @@ statistics, start-up or backups.
 - Times come from the page's own clock: from navigation start, the tap or the file input's
   `change` event until the page itself sees the result, checked every frame, so Playwright's
   round trips and polling are not part of them. "Settled" means the content is on screen and the
-  main thread had no long task for one second (for the brew charts also no painting). Every value is printed as a `PERF {…}` line.
+  main thread had no long task for one second. Every value is printed as a `PERF {…}` line.
 - Times depend on the machine and on what else runs on it. The budgets are set on an Apple M2 Max
   (see `budgets.ts`). Run on an otherwise idle machine: no other test runs (also not `pnpm e2e` or
   `pnpm test` in another worktree), builds, emulators or indexing, and a laptop on power. Other
@@ -693,7 +689,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
   redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
   Info & help, `src/app/mill/**` and `src/app/statistic/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
-  `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
+  `@angular/animations`, no `new EventEmitter`, `Camera.getPhoto` or
   `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
   collection for all UI folders once its last screen has moved: done for the grinders
   (`UIMillStorage`; only the app start still opens the storage).

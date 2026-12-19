@@ -1596,9 +1596,6 @@
         "EXCELLENT": "Excelente (0,2g-0,5g)",
         "GOOD": "Bom (0,5g-1,0g)",
         "MISS": "Erro (>1,0g)",
-        "AVG_WATER": "Ingestão média de água (ml)",
-        "AVG_BEVERAGE": "Peso médio da bebida (g)",
-        "RATIO": "Proporção (Água \/ Líquido)",
         "DAILY": "Diário",
         "WEEKLY": "Semanal",
         "MONTHLY": "Mensal"

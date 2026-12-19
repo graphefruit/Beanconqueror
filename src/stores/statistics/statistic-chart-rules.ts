@@ -72,6 +72,16 @@ export interface TopRows {
   readonly max: number;
 }
 
+/**
+ * The length of a bar or the height of a column in percent of `max`; a value
+ * over 0 at least 2, so it shows.
+ */
+export function barLength(value: number, max: number): number {
+  return value > 0 && max > 0
+    ? Math.max(2, Math.round((value / max) * 100))
+    : 0;
+}
+
 /** The first `count` rows as bars and the rest as one line. */
 export function topRows(rows: readonly ChartRow[], count = 5): TopRows {
   const top = rows.slice(0, count);

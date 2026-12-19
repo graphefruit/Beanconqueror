@@ -398,7 +398,19 @@ test.describe('the statistics', () => {
       .poll(() => statisticValues(page))
       .toEqual([...allTime, ...window('6', '28.5s', '5.67g', '33.3%')]);
 
-    await expect(statistics.locator('canvas')).toHaveCount(3);
+    // The charts are cards of the statistics: a sentence first, and a table that opens by key.
+    await expect(
+      statistics.getByText(
+        '6 brews: 1 perfect, 1 excellent, 2 good, 2 missed.',
+      ),
+    ).toBeVisible();
+    await statistics
+      .getByRole('button', { name: 'Accuracy Breakdown as a table' })
+      .focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      statistics.getByRole('table', { name: 'Accuracy Breakdown' }),
+    ).toBeVisible();
   });
 
   test('show zeros and a message without shots', async ({ page }) => {
@@ -408,7 +420,10 @@ test.describe('the statistics', () => {
     await expect(
       statisticsPage(page).getByText('No brews found'),
     ).toBeVisible();
-    await expect(statisticsPage(page).locator('canvas')).toHaveCount(0);
+    expect(await headings(statisticsPage(page))).toEqual([
+      [1, 'Barista Mode Statistics'],
+      [2, 'General'],
+    ]);
     expect(await statisticValues(page)).toEqual([
       ['0', 'Total Brews'],
       ['0.00g', 'Avg Offset'],

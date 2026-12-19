@@ -7,6 +7,7 @@ import { monthText } from '../../stores/core/value-text';
 import { TranslatedText } from '../../stores/delete-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
+  barLength,
   CategoryKind,
   CHART_SCALES,
   ChartRow,
@@ -94,8 +95,8 @@ export interface AxisLabel {
 }
 
 /** A chart card: title, sentence, picture and table, all as text. */
-export interface CardView {
-  readonly id: ChartCardId;
+export interface CardView<Id extends string = ChartCardId> {
+  readonly id: Id;
   readonly title: string;
   readonly say: string;
   readonly bars?: { readonly rows: readonly BarView[]; readonly rest?: string };
@@ -269,7 +270,7 @@ export interface ViewContext {
  * The months of a chart: within one year named without it, the year said
  * once with the total ("175 brews of 2026") and in the head of the table.
  */
-function monthsOf(texts: StatisticTexts, times: readonly number[]) {
+export function monthsOf(texts: StatisticTexts, times: readonly number[]) {
   const year = oneYear(times);
   return {
     label: (at: number) =>
@@ -284,7 +285,7 @@ function monthsOf(texts: StatisticTexts, times: readonly number[]) {
   };
 }
 
-function dayLabel(texts: StatisticTexts, at: number): string {
+export function dayLabel(texts: StatisticTexts, at: number): string {
   return moment.unix(at).format(texts.dateFormat);
 }
 
@@ -375,10 +376,7 @@ function barRows(
       shown: number(texts, row.value, 1) + (rating && !star ? `/${scale}` : ''),
       star,
       say: `, ${said(row.value)}`,
-      width: Math.max(
-        2,
-        Math.round((row.value / (rating ? context.ratingMax : max)) * 100),
-      ),
+      width: barLength(row.value, rating ? context.ratingMax : max),
     })),
     rest:
       rest &&
@@ -450,7 +448,7 @@ function barsView(
  * The columns of a series: heights, a value over 0 at least 2 high so it
  * shows, and values on the highest and the last.
  */
-function columnsOf(
+export function columnsOf(
   values: readonly number[],
   mark: (value: number) => string,
   max = Math.max(0, ...values),
@@ -460,9 +458,7 @@ function columnsOf(
   ],
 ): ColumnView[] {
   const highest = values.indexOf(Math.max(...values));
-  const heights = values.map((value) =>
-    max > 0 && value > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0,
-  );
+  const heights = values.map((value) => barLength(value, max));
   const marks = new Map(
     [highest, values.length - 1].map((index) => [index, mark(values[index])]),
   );
@@ -490,17 +486,16 @@ function columnsOf(
 const DENSE_COLUMNS = 60;
 
 /**
- * At most about five labels below the columns, as far apart as their length
+ * At most about five labels below the columns, as far apart as the longest
  * needs and none past the end; at large text every other one and those that
- * would run past the end are spare. Days show their number, with the month
- * where it changes; months across years show the year where it changes.
+ * would run past the end are spare. `label` gives the text of a column and
+ * whether it is its first of a new month or year.
  */
-function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
-  const count = times.length;
-  const years = !oneYear(times);
-  const [short, whole] =
-    unit === 'day' ? ['D', 'D MMM'] : ['MMM', years ? 'MMM YYYY' : 'MMM'];
-  const longest = moment.unix(times[0]).format(whole).length + 1;
+function axisWith(
+  count: number,
+  longest: number,
+  label: (index: number, last: string) => { text: string; changes: string },
+): AxisLabel[] {
   const step = Math.max(
     1,
     Math.ceil(count / 5),
@@ -508,13 +503,11 @@ function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
   );
   let shown = 0;
   let last = '';
-  return times.map((at, index) => {
+  return Array.from({ length: count }, (_, index) => {
     if (index % step !== 0) {
       return { text: '', spare: false };
     }
-    const date = moment.unix(at);
-    const changes = date.format(unit === 'day' ? 'MMM' : 'YYYY');
-    const text = date.format(changes === last ? short : whole);
+    const { text, changes } = label(index, last);
     if (!labelFits(index, text.length, count, CHART_SCALES.normal)) {
       return { text: '', spare: false };
     }
@@ -526,6 +519,38 @@ function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
         !labelFits(index, text.length, count, CHART_SCALES.large),
     };
   });
+}
+
+/**
+ * The labels below columns of days or months: days show their number, with
+ * the month where it changes; months across years show the year where it
+ * changes.
+ */
+export function axisOf(
+  unit: 'month' | 'day',
+  times: readonly number[],
+): AxisLabel[] {
+  const years = !oneYear(times);
+  const [short, whole] =
+    unit === 'day' ? ['D', 'D MMM'] : ['MMM', years ? 'MMM YYYY' : 'MMM'];
+  return axisWith(
+    times.length,
+    moment.unix(times[0]).format(whole).length + 1,
+    (index, last) => {
+      const date = moment.unix(times[index]);
+      const changes = date.format(unit === 'day' ? 'MMM' : 'YYYY');
+      return { text: date.format(changes === last ? short : whole), changes };
+    },
+  );
+}
+
+/** Labels below columns as they are given, thinned out as those of days and months. */
+export function labelAxis(labels: readonly string[]): AxisLabel[] {
+  return axisWith(
+    labels.length,
+    Math.max(0, ...labels.map((text) => text.length)) + 1,
+    (index) => ({ text: labels[index], changes: '' }),
+  );
 }
 
 /** Grams from one kilogram on in kilograms, as General says them. */

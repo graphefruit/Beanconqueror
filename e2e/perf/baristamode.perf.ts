@@ -12,6 +12,7 @@ import {
   seedDatabase,
   throttleCpu,
   waitUntilSettled,
+  type Expected,
 } from './perf';
 
 /**
@@ -22,14 +23,40 @@ import {
  * The machine's screen is left out: it connects to the Sanremo YOU first.
  */
 
+/**
+ * The chart of the brews per profile once it has `count` columns, the buckets of one time
+ * window: 14 days, 8 weeks, 6 months or every month since the oldest shot. The cards are
+ * rendered in one go, so then every chart of that window is shown. It stands below the screen.
+ */
+function chartsOf(count: number): Expected {
+  return {
+    selector: `app-baristamode-statistics app-statistic-card .series li:first-child .column:nth-child(${count}):last-child`,
+    anywhere: true,
+  };
+}
+
+/** The months from the oldest shot's to the current one, as the all time window has them. */
+function monthsSinceOldest(json: string): number {
+  const { BARISTAMODE_BREWS: shots } = JSON.parse(json) as {
+    BARISTAMODE_BREWS: { config: { unix_timestamp: number } }[];
+  };
+  const oldest = new Date(
+    Math.min(...shots.map((shot) => shot.config.unix_timestamp)) * 1000,
+  );
+  const now = new Date();
+  return (
+    (now.getFullYear() - oldest.getFullYear()) * 12 +
+    now.getMonth() -
+    oldest.getMonth() +
+    1
+  );
+}
+
 const SHOT_TIERS =
   process.env.PERF_SHOTS?.split(',').map(Number).filter(Boolean) ?? [];
 
 /** Brews next to the shots, as a home user of the app has them. */
 const BREWS = 1_000;
-
-/** `CHART_DELAY` in `BaristamodeStatisticsPage`. */
-const CHART_DELAY = 150;
 
 // As in large-data.perf.ts: the newest shots are from yesterday, so every time window has some.
 const END_DATE = new Date(new Date().setUTCHours(0, 0, 0, 0));
@@ -46,24 +73,19 @@ function dataSet(shots: number): string {
   return json;
 }
 
-/** Compares a value with its budget; the charts' fixed wait is taken off first. */
+/** Compares a value with its budget. */
 function checkBudget(
   name: keyof ShotBudget,
   value: number,
   budget: ShotBudget | undefined,
   testInfo: TestInfo,
-  delay = 0,
 ) {
   // The budgets are set for 4x throttling; other values only produce measurements.
   if (CPU_THROTTLING !== 4 || budget === undefined) {
     return;
   }
-  const without = delay > 0 ? ` without the fixed ${delay} ms` : '';
   expect
-    .soft(
-      value - delay,
-      `${name}${without} (budget ${budget[name]} ms${busyNote(testInfo)})`,
-    )
+    .soft(value, `${name} (budget ${budget[name]} ms${busyNote(testInfo)})`)
     .toBeLessThanOrEqual(budget[name]);
 }
 
@@ -131,61 +153,45 @@ for (const shots of SHOT_TIERS) {
       await showMarked(page, '/baristamode/statistics', 'statistics');
       const general = await waitUntilSettled(
         page,
-        { selector: '.stat-value', text: String(shots) },
+        { selector: '.stat-value', text: shots.toLocaleString('en-US') },
         { mark: 'statistics' },
       );
-      const daily = await waitUntilSettled(
-        page,
-        { selector: 'app-baristamode-statistics canvas', drawn: true },
-        { mark: 'statistics' },
-      );
+      const daily = await waitUntilSettled(page, chartsOf(14), {
+        mark: 'statistics',
+      });
       const values: Record<string, number> = {
         shots,
-        // Below CHART_DELAY, the charts were drawn before the fixed wait was over, and the
-        // budgets of the charts take off too much.
-        dailyChartsFirstDraw: daily.firstDraw ?? 0,
         open: general.settled,
         openVisible: general.visible,
         openLongestTask: general.longestTask,
         dailyCharts: daily.settled,
         dailyChartsLongestTask: daily.longestTask,
       };
-      for (const [segment, key] of [
-        ['WEEKLY', 'weekly'],
-        ['MONTHLY', 'monthly'],
-        ['ALL_TIME', 'allTime'],
+      for (const [segment, key, columns] of [
+        ['WEEKLY', 'weekly', 8],
+        ['MONTHLY', 'monthly', 6],
+        ['ALL_TIME', 'allTime', monthsSinceOldest(dataSet(shots))],
       ] as const) {
         await page
           .locator(
             `app-baristamode-statistics ion-segment-button[value="${segment}"]`,
           )
           .click();
-        // The canvases stay and are drawn again after the delay, so only `settled` counts.
-        const charts = await waitUntilSettled(
-          page,
-          { selector: 'app-baristamode-statistics canvas', drawn: true },
-          'input',
-        );
+        // The cards stay and change their content in place, so only `settled` counts.
+        const charts = await waitUntilSettled(page, chartsOf(columns), 'input');
         values[`${key}Charts`] = charts.settled;
         values[`${key}ChartsLongestTask`] = charts.longestTask;
       }
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, BREWS, 'barista statistics', values);
       checkBudget('shotStatisticsOpen', general.settled, budget, testInfo);
-      checkBudget(
-        'shotDailyCharts',
-        daily.settled,
-        budget,
-        testInfo,
-        CHART_DELAY,
-      );
+      checkBudget('shotDailyCharts', daily.settled, budget, testInfo);
       for (const key of ['weekly', 'monthly', 'allTime']) {
         checkBudget(
           'shotWindowCharts',
           values[`${key}Charts`],
           budget,
           testInfo,
-          CHART_DELAY,
         );
       }
     });

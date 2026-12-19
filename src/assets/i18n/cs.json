@@ -1596,9 +1596,6 @@
         "EXCELLENT": "Vynikající (0,2 g–0,5 g)",
         "GOOD": "Dobré (0,5 g–1,0 g)",
         "MISS": "Chyba (>1,0 g)",
-        "AVG_WATER": "Průměrný příjem vody (ml)",
-        "AVG_BEVERAGE": "Průměrná hmotnost nápoje (g)",
-        "RATIO": "Poměr (voda \/ kapalina)",
         "DAILY": "Denně",
         "WEEKLY": "Týdně",
         "MONTHLY": "Měsíčně"

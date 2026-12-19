@@ -1596,9 +1596,6 @@
         "EXCELLENT": "Utmerket (0,2 g–0,5 g)",
         "GOOD": "Bra (0,5 g–1,0 g)",
         "MISS": "Bom (>1,0 g)",
-        "AVG_WATER": "Gjennomsnittlig vanninntak (ml)",
-        "AVG_BEVERAGE": "Gjennomsnittlig bryggvekt (g)",
-        "RATIO": "Forhold (vann\/væske)",
         "DAILY": "Daglig",
         "WEEKLY": "Ukentlig",
         "MONTHLY": "Månedlig"

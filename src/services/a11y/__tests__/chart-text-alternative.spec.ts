@@ -1,12 +1,4 @@
-import { TestBed } from '@angular/core/testing';
-
-import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { Chart, registerables } from 'chart.js';
-
-import {
-  ChartTextAlternative,
-  describeChart,
-} from '../chart-text-alternative.service';
+import { describeChart } from '../chart-text-alternative';
 
 const texts: Record<string, string> = {
   'A11Y.CHART': 'Diagramm',
@@ -73,42 +65,5 @@ describe('describeChart', () => {
     expect(describeChart('Profile', [], [{ data: [] }], 'en', t)).toBe(
       'Profile. Keine Daten',
     );
-  });
-});
-
-describe('ChartTextAlternative', () => {
-  let card: HTMLElement;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('de', { A11Y: { CHART: 'Diagramm' } });
-    translate.use('de');
-    Chart.register(...registerables);
-    TestBed.inject(ChartTextAlternative).start();
-    card = document.createElement('ion-card');
-    card.innerHTML =
-      '<ion-card-header role="heading" aria-level="2">Bohnen nach Land</ion-card-header><canvas></canvas>';
-    document.body.appendChild(card);
-  });
-
-  afterEach(() => card.remove());
-
-  it('names every chart after its card and its data, also after an update', () => {
-    const chart = new Chart(card.querySelector('canvas'), {
-      type: 'pie',
-      data: { labels: ['Kenia'], datasets: [{ data: [3] }] },
-      options: { animation: false },
-    });
-    const canvas = card.querySelector('canvas');
-
-    expect(canvas.getAttribute('role')).toBe('img');
-    expect(canvas.getAttribute('aria-label')).toBe('Bohnen nach Land. Kenia 3');
-
-    chart.data.datasets[0].data = [4];
-    chart.update();
-
-    expect(canvas.getAttribute('aria-label')).toBe('Bohnen nach Land. Kenia 4');
-    chart.destroy();
   });
 });

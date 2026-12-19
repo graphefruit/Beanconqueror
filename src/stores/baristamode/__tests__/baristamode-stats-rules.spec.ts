@@ -3,6 +3,7 @@ import moment from 'moment';
 import {
   accuracyCounts,
   profileAverages,
+  ratioSpan,
   shotTotals,
   StatsShot,
   windowStats,
@@ -105,7 +106,37 @@ describe('profileAverages', () => {
       water: [50.5, 40],
       beverage: [35.5, 0],
       ratio: [1.42, 0],
+      span: { kind: 'none' },
     });
+  });
+});
+
+describe('ratioSpan', () => {
+  it('names the profiles with the lowest and the highest ratio, the first of equal ones', () => {
+    expect(ratioSpan([1.39, 1.09, 1.5, 1.09, 1.5])).toEqual({
+      kind: 'span',
+      low: 1,
+      high: 2,
+    });
+  });
+
+  it('leaves profiles without a ratio out of the span', () => {
+    expect(ratioSpan([0, 1.39, 1.09])).toEqual({
+      kind: 'span',
+      low: 2,
+      high: 1,
+    });
+  });
+
+  it('says when every profile has the same ratio', () => {
+    expect(ratioSpan([1.39, 1.39])).toEqual({ kind: 'same', ratio: 1.39 });
+  });
+
+  it('has no span with fewer than two different ratios among profiles that lack one', () => {
+    expect(ratioSpan([0, 0])).toEqual({ kind: 'none' });
+    expect(ratioSpan([1.39, 0])).toEqual({ kind: 'none' });
+    expect(ratioSpan([1.39, 0, 1.39])).toEqual({ kind: 'none' });
+    expect(ratioSpan([])).toEqual({ kind: 'none' });
   });
 });
 
@@ -114,7 +145,7 @@ describe('windowStats', () => {
     const stats = windowStats([], 'ALL_TIME', NOW.valueOf());
     expect(stats.totals.count).toBe(0);
     expect(stats.accuracy).toEqual([0, 0, 0, 0]);
-    expect(stats.timeline).toEqual({ labels: [], profiles: [] });
+    expect(stats.timeline).toEqual({ at: [], profiles: [], total: 0 });
     expect(stats.averages.profiles).toEqual([]);
   });
 
@@ -131,12 +162,23 @@ describe('windowStats', () => {
 
     expect(stats.totals.count).toBe(1);
     expect(stats.accuracy).toEqual([1, 0, 0, 0]);
-    expect(stats.timeline.labels.length).toBe(14);
-    expect(stats.timeline.labels[0]).toBe('27.02');
-    expect(stats.timeline.labels[13]).toBe('12.03');
+    expect(stats.timeline.at.length).toBe(14);
+    expect(stats.timeline.at[0]).toBe(moment('2026-02-27').unix());
+    expect(stats.timeline.at[13]).toBe(moment('2026-03-12').unix());
+    expect(stats.timeline.total).toBe(3);
     expect(stats.timeline.profiles).toEqual([
-      { profile: 'P1', counts: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] },
-      { profile: 'M', counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] },
+      {
+        profile: 'P1',
+        counts: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        total: 2,
+        top: 0,
+      },
+      {
+        profile: 'M',
+        counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        total: 1,
+        top: 12,
+      },
     ]);
     expect(stats.averages.profiles).toEqual(['P1', 'M']);
   });
@@ -154,16 +196,9 @@ describe('windowStats', () => {
     );
 
     expect(stats.totals.count).toBe(1);
-    expect(stats.timeline.labels).toEqual([
-      'W04',
-      'W05',
-      'W06',
-      'W07',
-      'W08',
-      'W09',
-      'W10',
-      'W11',
-    ]);
+    expect(stats.timeline.at.map((at) => moment.unix(at).format('WW'))).toEqual(
+      ['04', '05', '06', '07', '08', '09', '10', '11'],
+    );
     expect(stats.timeline.profiles[0].counts).toEqual([1, 0, 0, 0, 0, 0, 1, 1]);
   });
 
@@ -177,7 +212,7 @@ describe('windowStats', () => {
       'WEEKLY',
       moment('2027-01-03T12:00:00').valueOf(),
     );
-    expect(stats.timeline.labels.at(-1)).toBe('W53');
+    expect(moment.unix(stats.timeline.at.at(-1) ?? 0).format('WW')).toBe('53');
     expect(stats.timeline.profiles[0].counts.at(-1)).toBe(2);
     expect(stats.totals.count).toBe(2);
   });
@@ -194,9 +229,9 @@ describe('windowStats', () => {
     );
 
     expect(stats.totals.count).toBe(1);
-    expect(stats.timeline.labels.length).toBe(6);
-    expect(stats.timeline.labels[0]).toBe(
-      moment(NOW).subtract(5, 'months').format('MMM YY'),
+    expect(stats.timeline.at.length).toBe(6);
+    expect(stats.timeline.at[0]).toBe(
+      moment(NOW).subtract(5, 'months').startOf('month').unix(),
     );
     expect(stats.timeline.profiles[0].counts).toEqual([1, 0, 0, 0, 0, 1]);
     expect(stats.averages.profiles).toEqual(['P1']);
@@ -210,9 +245,9 @@ describe('windowStats', () => {
     const stats = windowStats(shots, 'ALL_TIME', NOW.valueOf());
 
     expect(stats.totals.count).toBe(2);
-    expect(stats.timeline.labels.length).toBe(19);
-    expect(stats.timeline.labels[0]).toBe(
-      moment(NOW).subtract(18, 'months').format('MMM YY'),
+    expect(stats.timeline.at.length).toBe(19);
+    expect(stats.timeline.at[0]).toBe(
+      moment(NOW).subtract(18, 'months').startOf('month').unix(),
     );
     expect(stats.timeline.profiles.map((row) => row.profile)).toEqual([
       'P1',
@@ -222,19 +257,18 @@ describe('windowStats', () => {
     expect(stats.timeline.profiles[1].counts[0]).toBe(1);
   });
 
-  it('leaves a shot dated after now out of the timeline but not out of the numbers', () => {
+  it('leaves a shot dated after now and its profile out of the timeline but not out of the numbers', () => {
     const later = moment(NOW).add(1, 'day');
     const stats = windowStats(
-      [shot(later, { pressure_profile: 'M' })],
+      [shot(later, { pressure_profile: 'M' }), shot(NOW)],
       'DAILY',
       NOW.valueOf(),
     );
 
-    expect(stats.totals.count).toBe(1);
-    expect(stats.timeline.profiles).toEqual([
-      { profile: 'M', counts: Array<number>(14).fill(0) },
-    ]);
-    expect(stats.averages.profiles).toEqual(['M']);
+    expect(stats.totals.count).toBe(2);
+    expect(stats.timeline.profiles.map((row) => row.profile)).toEqual(['P1']);
+    expect(stats.timeline.total).toBe(1);
+    expect(stats.averages.profiles).toEqual(['P1', 'M']);
   });
 
   it('has no months when every shot is dated after this month', () => {
@@ -243,7 +277,6 @@ describe('windowStats', () => {
       'ALL_TIME',
       NOW.valueOf(),
     );
-    expect(stats.timeline.labels).toEqual([]);
-    expect(stats.timeline.profiles).toEqual([{ profile: 'P1', counts: [] }]);
+    expect(stats.timeline).toEqual({ at: [], profiles: [], total: 0 });
   });
 });
