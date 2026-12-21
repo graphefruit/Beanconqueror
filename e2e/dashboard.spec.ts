@@ -108,7 +108,7 @@ test('the blocks of Home: repeat, the three newest brews, almost empty and the f
     '/home/dashboard/statistic',
   );
   await expect(
-    page.getByRole('button', { name: 'Customize Home', exact: true }),
+    page.getByRole('link', { name: 'Customize Home', exact: true }),
   ).toBeVisible();
 });
 
@@ -118,9 +118,7 @@ test('without archived brews in Customize Home the last brews fill up with older
   await startOnDashboard(page);
   await expect.poll(() => dashboardBrewUuids(page)).toEqual(NEWEST_THREE);
 
-  await page
-    .getByRole('button', { name: 'Customize Home', exact: true })
-    .click();
+  await page.getByRole('link', { name: 'Customize Home', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/dashboard\/customize$/);
   const archived = page.getByRole('switch', { name: 'Show archived brews' });
   await expect(archived).toBeChecked();

@@ -279,7 +279,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await tab('brews')(page);
       // eslint-disable-next-line playwright/no-raw-locators -- the card by its tag, whatever its language
-      const card = page.locator('app-brew-card').first();
+      const card = page.locator('brew app-brew-card').first();
       // Its head opens it and shows the "…".
       await card.getByRole('button').first().click();
       // eslint-disable-next-line playwright/no-raw-locators -- the "…" of the card by its place, not its text
