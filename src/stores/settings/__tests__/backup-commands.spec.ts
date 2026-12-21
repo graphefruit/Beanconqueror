@@ -51,6 +51,7 @@ function commandsWith(_options: {
       _options.reinitializeStorage?.(_path) ?? Promise.resolve(),
     storageReady: () => Promise.resolve(),
     getAllEntries: () => [],
+    getRawEntries: () => [],
   });
   const uiExportImportHelper = {
     savesBackupBeforeImport: () => true,
@@ -1170,5 +1171,57 @@ describe('BackupCommands importing a backup of an older version', () => {
         .withContext(`UPDATE_${i}`)
         .toContain(`UPDATE_${i}`);
     }
+  });
+});
+
+describe('BackupCommands avoiding legacy class-instance caches during import', () => {
+  it('reads raw entries instead of getAllEntries in deviceSummary and importFiles', async () => {
+    const makeStorage = (path: string, entries: unknown[]) => ({
+      getDBPath: () => path,
+      getRawEntries: jasmine
+        .createSpy(`${path}.getRawEntries`)
+        .and.returnValue(entries),
+      getAllEntries: jasmine
+        .createSpy(`${path}.getAllEntries`)
+        .and.returnValue(entries),
+    });
+    const brewStorage = makeStorage('BREWS', [
+      { config: { uuid: 'b1', unix_timestamp: 100 } },
+    ]);
+    const beanStorage = makeStorage('BEANS', [
+      { name: 'Ethiopia', config: { uuid: 'bean1', unix_timestamp: 100 } },
+    ]);
+    const empty = (path: string) => makeStorage(path, []);
+    const commands = Object.assign(
+      Object.create(BackupCommands.prototype) as Record<string, unknown>,
+      {
+        platform: { is: (name: string) => name === 'capacitor' },
+        uiBrewStorage: brewStorage,
+        uiBeanStorage: beanStorage,
+        uiPreparationStorage: empty('PREPARATION'),
+        uiMillStorage: empty('MILL'),
+        uiGreenBeanStorage: empty('GREEN_BEANS'),
+        uiRoastingMachineStorage: empty('ROASTING_MACHINES'),
+        uiWaterStorage: empty('WATER'),
+        uiVesselStorage: empty('VESSEL'),
+        uiGraphStorage: empty('GRAPH'),
+        uiBaristamodeBrewStorage: empty('BARISTAMODE_BREWS'),
+      },
+    ) as unknown as BackupCommands;
+
+    const summary = commands.deviceSummary();
+    expect(summary.counts.BREWS).toBe(1);
+    expect(summary.counts.BEANS).toBe(1);
+
+    const missing = await (
+      commands as unknown as {
+        importFiles(folder: string): Promise<unknown[]>;
+      }
+    ).importFiles('backup-dir');
+    expect(missing).toEqual([]);
+    expect(brewStorage.getAllEntries).not.toHaveBeenCalled();
+    expect(beanStorage.getAllEntries).not.toHaveBeenCalled();
+    expect(brewStorage.getRawEntries).toHaveBeenCalled();
+    expect(beanStorage.getRawEntries).toHaveBeenCalled();
   });
 });

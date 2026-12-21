@@ -220,10 +220,10 @@ export class BackupCommands {
   /** What the device holds, compared with a file before an import. */
   public deviceSummary(): DataSummary {
     return summarize({
-      BREWS: this.uiBrewStorage.getAllEntries(),
-      BEANS: this.uiBeanStorage.getAllEntries(),
-      PREPARATION: this.uiPreparationStorage.getAllEntries(),
-      MILL: this.uiMillStorage.getAllEntries(),
+      BREWS: this.uiBrewStorage.getRawEntries(),
+      BEANS: this.uiBeanStorage.getRawEntries(),
+      PREPARATION: this.uiPreparationStorage.getRawEntries(),
+      MILL: this.uiMillStorage.getRawEntries(),
     });
   }
 
@@ -691,8 +691,12 @@ export class BackupCommands {
     }[] = [];
     for (const storage of this.attachmentStorages()) {
       const collection = storage.getDBPath();
-      const entries: { name?: unknown; config: { unix_timestamp: number } }[] =
-        storage.getAllEntries();
+      // Raw entries avoid hydrating every legacy class instance into memory
+      // right after a large import.
+      const entries = storage.getRawEntries() as readonly {
+        name?: unknown;
+        config: { unix_timestamp: number };
+      }[];
       for (const entry of entries) {
         for (const file of backupAttachments(collection, entry)) {
           files.push({ collection, entry, file });
