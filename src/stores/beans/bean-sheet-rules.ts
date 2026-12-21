@@ -96,17 +96,57 @@ export function chooseSortOrder(
 export function filterRoasters(
   beans: readonly BeanFields<'name' | 'roaster'>[],
 ): string[] {
-  const byName = [...beans].sort((a, b) => a.name.localeCompare(b.name));
-  return [...new Set(byName.map((bean) => bean.roaster))]
-    .filter((roaster) => roaster !== '')
-    .sort((a, b) => {
-      const upperA = a.toUpperCase();
-      const upperB = b.toUpperCase();
-      if (upperA < upperB) {
-        return -1;
+  const byUpper = new Map<string, Set<string>>();
+  let hasCaseCollision = false;
+  for (const bean of beans) {
+    const roaster = bean.roaster;
+    if (roaster === '') {
+      continue;
+    }
+    const upper = roaster.toUpperCase();
+    let group = byUpper.get(upper);
+    if (!group) {
+      group = new Set([roaster]);
+      byUpper.set(upper, group);
+    } else if (!group.has(roaster)) {
+      group.add(roaster);
+      hasCaseCollision = true;
+    }
+  }
+  const uppers = [...byUpper.keys()].sort((a, b) => (a < b ? -1 : 1));
+  if (!hasCaseCollision) {
+    return uppers.map((upper) => [...byUpper.get(upper)][0]);
+  }
+  // Only compute earliest bean name when two roasters differ solely in case.
+  const colliding = new Set<string>();
+  for (const group of byUpper.values()) {
+    if (group.size > 1) {
+      for (const roaster of group) {
+        colliding.add(roaster);
       }
-      return upperA > upperB ? 1 : 0;
-    });
+    }
+  }
+  const earliestName = new Map<string, string>();
+  for (const bean of beans) {
+    if (!colliding.has(bean.roaster)) {
+      continue;
+    }
+    const prev = earliestName.get(bean.roaster);
+    if (prev === undefined || bean.name.localeCompare(prev) < 0) {
+      earliestName.set(bean.roaster, bean.name);
+    }
+  }
+  const result: string[] = [];
+  for (const upper of uppers) {
+    const group = [...byUpper.get(upper)];
+    if (group.length > 1) {
+      group.sort((a, b) =>
+        earliestName.get(a).localeCompare(earliestName.get(b)),
+      );
+    }
+    result.push(...group);
+  }
+  return result;
 }
 
 /**

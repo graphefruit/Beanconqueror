@@ -829,6 +829,7 @@ export class BeansPage {
     // The result and the note below it ask for the same state in turn.
     let last:
       { chosen: FilterState; list: BeanListResult<BeanEntry> } | undefined;
+    let lastCounts: { statesKey: string; map: Map<string, number> } | undefined;
     const listFor = (chosen: FilterState) => {
       if (last?.chosen !== chosen) {
         const { filter, sort, states } = this.fromFilterState(chosen);
@@ -847,16 +848,22 @@ export class BeansPage {
       },
       counts: (chosen) => {
         const { states } = this.fromFilterState(chosen);
+        const statesKey = `${this.query()}\u0000${states.join(',')}`;
+        if (lastCounts?.statesKey === statesKey) {
+          return lastCounts.map;
+        }
         const counts = beanSheetCounts(this.entries(), {
           query: this.query(),
           states,
         });
-        return new Map([
+        const map = new Map([
           ...[...counts.roasters].map(
             ([roaster, count]) => [ROASTER + roaster, count] as const,
           ),
           ...onlyCounts(counts),
         ]);
+        lastCounts = { statesKey, map };
+        return map;
       },
       // Nothing to show, but the archive holds matches: said so, as the list
       // does once the sheet is closed.

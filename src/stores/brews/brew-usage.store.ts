@@ -104,16 +104,18 @@ export function buildBrewsByRef(
   key: BrewRefKey,
 ): ReadonlyMap<unknown, readonly unknown[]> {
   const byRef = new Map<unknown, unknown[]>();
+  const isBean = key === 'bean';
   for (const brew of storedBrews) {
     if (!isStoredObject(brew)) {
       continue;
     }
-    if (key === 'bean' && hasBeanParts(brew)) {
+    if (isBean && hasBeanParts(brew)) {
       for (const bean of beanUuidsOfBrew(brew)) {
         addTo(byRef, bean, brew);
       }
     } else {
-      addTo(byRef, field(brew, key, ''), brew);
+      const ref = Object.hasOwn(brew, key) ? brew[key] : '';
+      addTo(byRef, ref, brew);
     }
   }
   return byRef;

@@ -77,6 +77,24 @@ interface Use {
   last: number;
 }
 
+function recordUse(
+  map: Map<unknown, Use>,
+  order: Use[],
+  facet: SearchFacet,
+  uuid: unknown,
+  at: number,
+): void {
+  let use = map.get(uuid);
+  if (!use) {
+    use = { facet, uuid: uuid as string, count: 1, last: at };
+    map.set(uuid, use);
+    order.push(use);
+  } else {
+    use.count++;
+    use.last = Math.max(use.last, at);
+  }
+}
+
 /**
  * The values of the brews by facet and spelling, with their brews and the
  * time of the newest. Different entries of one spelling ("Kiambu AA",
@@ -90,42 +108,44 @@ export function searchCandidates(
   // Counted by value first and checked against the names once per value: a
   // key built per brew made this the slowest step of the first keystroke.
   const order: Use[] = [];
-  const seen: Record<SearchFacet, Map<unknown, Use>> = {
-    bean: new Map(),
-    method_of_preparation: new Map(),
-    mill: new Map(),
-  };
-  const add = (facet: SearchFacet, uuid: unknown, at: number) => {
-    let use = seen[facet].get(uuid);
-    if (!use) {
-      use = { facet, uuid: uuid as string, count: 0, last: at };
-      seen[facet].set(uuid, use);
-      order.push(use);
-    }
-    use.count++;
-    use.last = Math.max(use.last, at);
-  };
+  const beanSeen = new Map<unknown, Use>();
+  const methodSeen = new Map<unknown, Use>();
+  const millSeen = new Map<unknown, Use>();
   for (const row of rows) {
     const at = typeof row.at === 'number' ? row.at : 0;
     // Without an array per brew for its one bean.
     if (row.beans) {
       for (const bean of row.beans) {
-        add('bean', bean, at);
+        recordUse(beanSeen, order, 'bean', bean, at);
       }
     } else {
-      add('bean', row.bean, at);
+      recordUse(beanSeen, order, 'bean', row.bean, at);
     }
-    add('method_of_preparation', row.method_of_preparation, at);
-    add('mill', row.mill, at);
+    recordUse(
+      methodSeen,
+      order,
+      'method_of_preparation',
+      row.method_of_preparation,
+      at,
+    );
+    recordUse(millSeen, order, 'mill', row.mill, at);
   }
   const bySpelling = new Map<string, Use[]>();
   for (const use of order) {
-    if (typeof use.uuid !== 'string' || !names[use.facet].has(use.uuid)) {
+    if (typeof use.uuid !== 'string') {
       continue;
     }
-    const label = names[use.facet].get(use.uuid) ?? '';
+    const label = names[use.facet].get(use.uuid);
+    if (label === undefined) {
+      continue;
+    }
     const spelling = `${use.facet}\u0000${foldedText(label.trim())}`;
-    bySpelling.set(spelling, [...(bySpelling.get(spelling) ?? []), use]);
+    const group = bySpelling.get(spelling);
+    if (group) {
+      group.push(use);
+    } else {
+      bySpelling.set(spelling, [use]);
+    }
   }
   return [...bySpelling.values()].map((same) => {
     const [most] = [...same].sort((a, b) => b.count - a.count);
