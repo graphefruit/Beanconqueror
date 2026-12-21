@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,25 +8,39 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
+  output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 
-import { IonBadge, IonChip, IonItem, IonLabel, IonRange } from '@ionic/angular';
+import { IonButton, IonIcon, IonRange } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { addOutline, closeOutline, removeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { appTextScale } from '../../../../classes/angular/text-scale';
 import type { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { ChipButtonDirective } from '../../../../directive/chip-button.directive';
 import { RangeNameDirective } from '../../../../directive/range-name.directive';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { pluralKey } from '../../../../stores/core/plural-key';
+import type { LiveCurve } from '../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
+import {
+  cursorClock,
+  cursorStep,
+  lineEndNames,
+  readoutAt,
+  steppedCursor,
+} from '../graph-readout';
+import { graphFontPx } from '../graph-text';
 import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
-import { CursorLabelsPlugin } from '../overlays/cursor-labels';
+import { CursorLinePlugin } from '../overlays/cursor-line';
 import {
   initiallyVisible,
   isCustomId,
@@ -39,18 +52,10 @@ import {
 } from '../series-def';
 import { UplotRenderer } from '../uplot-renderer';
 
-/** Seconds PageUp and PageDown move the time slider; an arrow key moves it 0.1 s. */
-export const PAGE_STEP_SEC = 5;
 /** Bitmap pixels per CSS pixel of a shared graph, sharp on any screen. */
 const EXPORT_SCALE = 3;
-
-export interface SeriesChip {
-  id: SeriesId;
-  label: string;
-  colour: string;
-  visible: boolean;
-  custom: boolean;
-}
+/** Height of a name at a line end, in multiples of the graph's text size. */
+const NAME_LINE = 1.35;
 
 /** The series of a saved brew, or null when it has nothing to draw. */
 function bufferOf(flow: BrewFlow | null): FlowSeriesBuffer | null {
@@ -64,40 +69,37 @@ function tenths(sec: number): number {
 
 /**
  * The graph of a saved brew: every series with data on fitted axes, a
- * reference brew underneath, a chip per series to show or hide it with its
- * reference and, when maximized, a time slider whose values the graph labels
- * at the cursor and the slider says to a screen reader. Content given to it sits at the end
- * of the chip row, e.g. a close button.
+ * reference brew underneath. Interactive, as the large graph, it names its
+ * lines at their ends; with its values shown (a drag on the graph shows them
+ * too) a cursor and a bar below with the time, the value of each line and
+ * its reference there, and a time slider with a step back and forward, which
+ * says the values to a screen reader. Which lines show is chosen through
+ * `curves` and `toggleCurve`, e.g. in the sheet "View".
  */
 @Component({
   selector: 'app-brew-graph-view',
   templateUrl: './brew-graph-view.component.html',
   styleUrls: ['./brew-graph-view.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    DecimalPipe,
-    TranslatePipe,
-    IonBadge,
-    IonChip,
-    IonItem,
-    IonLabel,
-    IonRange,
-    ChipButtonDirective,
-    RangeNameDirective,
-  ],
+  imports: [TranslatePipe, IonButton, IonIcon, IonRange, RangeNameDirective],
 })
 export class BrewGraphViewComponent {
   private readonly translate = inject(TranslateService);
   private readonly theme = inject(ThemeService);
   private readonly uiLog = inject(UILog);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly textScale = appTextScale();
 
   public readonly flow = input<BrewFlow | null>(null);
   public readonly reference = input<BrewFlow | null>(null);
-  /** The time slider and the cursor it moves, only in the maximized graph. */
-  public readonly timeSlider = input(false);
+  /** The large graph: names at the line ends, a drag sets the cursor. */
+  public readonly interactive = input(false);
+  /** The cursor with the values bar and time slider, in the large graph. */
+  public readonly values = model(false);
   /** Blooming, first drip and stop weight of the brew (brewMarks). */
   public readonly marks = input<readonly ChartAnnotation[]>([]);
+  /** The values were hidden with the × of their bar. */
+  public readonly valuesHidden = output<void>();
 
   private readonly chart = viewChild.required<ElementRef<HTMLElement>>('chart');
 
@@ -126,15 +128,16 @@ export class BrewGraphViewComponent {
     return this.defs().filter((d) => d.kind === 'live' && !hidden.has(d.id));
   });
 
-  protected readonly chips = computed<SeriesChip[]>(() => {
+  /** Each line of the brew in its colour and whether it shows. */
+  public readonly curves = computed<LiveCurve[]>(() => {
     const dark = this.theme.dark();
     const hidden = this.hidden();
     return this.defs()
       .filter((d) => d.kind === 'live')
       .map((d) => ({
-        id: d.id,
-        label: d.label,
-        colour: seriesColour(d, dark),
+        key: d.id,
+        name: d.label,
+        color: seriesColour(d, dark),
         visible: !hidden.has(d.id),
         custom: isCustomId(d.id),
       }));
@@ -142,9 +145,62 @@ export class BrewGraphViewComponent {
   protected readonly end = computed(() =>
     tenths(Math.max(this.live()?.endTime() ?? 0, this.ref()?.endTime() ?? 0)),
   );
+  protected readonly step = computed(() => cursorStep(this.end()));
+  /** Starts at the end of the brew, where its values are final. */
   protected readonly cursor = linkedSignal({
     source: this.live,
-    computation: () => 0,
+    computation: (live) => tenths(live?.endTime() ?? 0),
+  });
+  protected readonly shown = computed(
+    () => this.interactive() && this.values() && !!this.live(),
+  );
+  protected readonly clock = computed(() =>
+    cursorClock(this.cursor(), this.end(), this.language()),
+  );
+  protected readonly readout = computed(() => {
+    const live = this.live();
+    return live && this.shown()
+      ? readoutAt(
+          this.cursor(),
+          live,
+          this.ref(),
+          this.shownLive(),
+          this.theme.dark(),
+          this.language(),
+        )
+      : [];
+  });
+  /** "1 second back", "5 seconds forward". */
+  protected readonly stepLabels = computed(() => {
+    const count = this.step();
+    const say = (prefix: string): string =>
+      String(
+        this.translate.instant(pluralKey(prefix, count, this.language()), {
+          count,
+        }),
+      );
+    return {
+      back: say('GRAPH_CURSOR_BACK'),
+      forward: say('GRAPH_CURSOR_FORWARD'),
+    };
+  });
+  private readonly fontPx = computed(() => graphFontPx(this.textScale()));
+  /** The names and values follow the size of the texts on the canvas. */
+  protected readonly fontSize = computed(() => `${this.fontPx()}px`);
+  /** Where the shown lines end, from the drawn chart. */
+  private readonly ends = signal<ReadonlyMap<SeriesId, number>>(new Map());
+  protected readonly names = computed(() => {
+    if (!this.interactive() || this.values()) {
+      return [];
+    }
+    const curves = this.curves().filter((curve) => curve.visible);
+    const colours = new Map(curves.map((c) => [c.key, c.color]));
+    return lineEndNames(
+      curves.map((c) => ({ id: c.key as SeriesId, label: c.name })),
+      this.ends(),
+      this.size().height,
+      Math.ceil(this.fontPx() * NAME_LINE),
+    ).map((name) => ({ ...name, colour: colours.get(name.id) }));
   });
   protected readonly description = computed(() => {
     const live = this.live();
@@ -177,6 +233,7 @@ export class BrewGraphViewComponent {
   private renderer: UplotRenderer | null = null;
 
   constructor() {
+    addIcons({ addOutline, closeOutline, removeOutline });
     const destroyRef = inject(DestroyRef);
     effect((onCleanup) => {
       const el = this.chart().nativeElement;
@@ -219,7 +276,10 @@ export class BrewGraphViewComponent {
       }
     });
     this.follow(this.marks, (r, marks) => r.setAnnotations(marks));
-    this.follow(this.cursor, (r, cursor) => r.setCursor(cursor));
+    this.follow(
+      () => (this.shown() ? this.cursor() : null),
+      (r, cursor) => r.setCursor(cursor),
+    );
     this.follow(this.theme.dark, (r, dark) => r.setDark(dark));
     this.follow(this.size, (r, { width, height }) => r.resize(width, height));
   }
@@ -237,9 +297,11 @@ export class BrewGraphViewComponent {
     });
   }
 
-  protected toggle(id: SeriesId): void {
+  /** Shows the line `key` of `curves` and its reference, or hides them. */
+  public toggleCurve(key: string): void {
     this.hidden.update((hidden) => {
       const next = new Set(hidden);
+      const id = key as SeriesId;
       if (!next.delete(id)) {
         next.add(id);
       }
@@ -272,11 +334,16 @@ export class BrewGraphViewComponent {
     }
   }
 
-  /** PageUp and PageDown move the slider by whole steps of PAGE_STEP_SEC. */
-  protected onPage(event: Event, direction: 1 | -1): void {
-    event.preventDefault();
-    const next = this.cursor() + direction * PAGE_STEP_SEC;
-    this.cursor.set(tenths(Math.min(this.end(), Math.max(0, next))));
+  /** The − and + beside the slider. */
+  protected stepBy(direction: 1 | -1): void {
+    this.cursor.set(
+      steppedCursor(this.cursor(), direction, this.step(), this.end()),
+    );
+  }
+
+  protected hideValues(): void {
+    this.values.set(false);
+    this.valuesHidden.emit();
   }
 
   private language(): string {
@@ -285,11 +352,15 @@ export class BrewGraphViewComponent {
 
   private async mount(): Promise<void> {
     const renderer = new UplotRenderer(
-      this.timeSlider()
+      this.interactive()
         ? [
-            new CursorLabelsPlugin({
-              // A drag on the graph moves the slider too, in its steps.
-              onCursorDrag: (t) => this.cursor.set(tenths(t)),
+            new CursorLinePlugin({
+              // A drag on the graph shows the values and moves the slider too.
+              onCursorDrag: (t) => {
+                this.cursor.set(tenths(t));
+                this.values.set(true);
+              },
+              onLineEnds: (ends) => this.ends.set(ends),
             }),
           ]
         : [],

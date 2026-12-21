@@ -2,7 +2,7 @@ import { describeChart } from '../../../services/a11y/chart-text-alternative';
 import { numberText } from '../../../stores/core/number-text';
 import type { ChartAnnotation } from './brew-chart-port';
 import type { FlowSeriesBuffer } from './flow-series-buffer';
-import { nearestSample } from './overlays/cursor-labels';
+import { nearestSample } from './overlays/cursor-line';
 import type { SeriesDef } from './series-def';
 import { formatSeconds } from './uplot-renderer';
 

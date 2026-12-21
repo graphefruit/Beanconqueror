@@ -1,22 +1,57 @@
-<ng-template #close>
-  <ion-button class="close" (click)="dismiss()" [attr.aria-label]="'CLOSE' | translate" fill="clear">
-    <ion-icon aria-hidden="true" name="close-outline" slot="icon-only" />
-  </ion-button>
-</ng-template>
 <ion-content [scrollY]="false">
-  @if (loading()) {
-    <div class="loading">
-      <ion-spinner name="dots" />
-      <ng-container *ngTemplateOutlet="close" />
-    </div>
-  } @else {
-    <div class="detail">
-      <app-brew-graph-view [flow]="flow()" [reference]="reference()" [marks]="marks()" [timeSlider]="true">
-        <ng-container *ngTemplateOutlet="close" />
-      </app-brew-graph-view>
-      @if (referenceMissing()) {
-        <p class="hint">{{ 'GRAPH_REFERENCE_CANNOT_BE_SHOWN' | translate }}</p>
+  <div class="detail">
+    <header class="head">
+      <ion-button class="close" fill="clear" [attr.aria-label]="'CLOSE' | translate" (click)="dismiss()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+      <div class="titles">
+        <h1 tabindex="-1">{{ head().title }}</h1>
+        @if (head().parts.length > 0) {
+          <p class="sub">
+            @for (part of head().parts; track $index; let first = $first) {
+              @if (!first) {
+                <span aria-hidden="true"> · </span><span class="visually-hidden">, </span>
+              }
+              <span>{{ part }}</span>
+            }
+          </p>
+        }
+      </div>
+      @if (!loading() && flow()) {
+        <div class="actions">
+          <button type="button" class="values-toggle bq-outline-pill bq-outline-pill-words" [attr.aria-pressed]="values()" (click)="toggleValues()">
+            {{ 'GRAPH_VALUES' | translate }}
+          </button>
+          <ion-button class="view" fill="clear" aria-haspopup="dialog" [attr.aria-label]="'LIVE.VIEW' | translate" (click)="openView()">
+            <ion-icon slot="icon-only" name="options-outline" aria-hidden="true" />
+          </ion-button>
+          @if (shareable()) {
+            <ion-button class="share" fill="clear" aria-haspopup="dialog" [attr.aria-label]="'SHARE' | translate" (click)="share()">
+              <ion-icon slot="icon-only" name="share-social-outline" aria-hidden="true" />
+            </ion-button>
+          }
+        </div>
       }
-    </div>
-  }
+    </header>
+    @if (loading()) {
+      <div class="loading">
+        <ion-spinner name="dots" />
+      </div>
+    } @else {
+      @if (referenceMissing()) {
+        <p class="hint">
+          <ion-icon name="warning-outline" aria-hidden="true" />
+          <span>{{ 'GRAPH_REFERENCE_CANNOT_BE_SHOWN' | translate }}</span>
+        </p>
+      }
+      <app-brew-graph-view
+        [flow]="flow()"
+        [reference]="reference()"
+        [marks]="marks()"
+        [interactive]="true"
+        [(values)]="values"
+        (valuesHidden)="valuesHidden()"
+      />
+    }
+  </div>
 </ion-content>

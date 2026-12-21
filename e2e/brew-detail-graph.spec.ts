@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { brewField, fillBrewField } from './support/brew-form';
 import { graphBrewAction } from './support/brew-list';
 import { detailBarButton, detailGroup, detailValue } from './support/details';
+import { cursorTime, drawnChart, largeGraph } from './support/graphs';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -39,14 +40,14 @@ function graphOf(page: Page) {
     .getByRole('img', { name: /^Flow profile graph\./ });
 }
 
-test('the brew details draw the graph, hide a line by its chip and maximize it', async ({
+test('the brew details draw the graph as the button that shows it large', async ({
   page,
 }) => {
   await openDetailsOfBrewWithGraph(page);
 
   const graph = graphOf(page);
   await graph.scrollIntoViewIfNeeded();
-  await expect(graph.locator('.uplot canvas')).toBeVisible();
+  await expect(drawnChart(graph)).toBeVisible();
   // Average and peak flow below the graph.
   const curve = detailGroup(page, 'Graph');
   await expect(detailValue(page, 'Average flow', curve)).toHaveText(
@@ -55,46 +56,40 @@ test('the brew details draw the graph, hide a line by its chip and maximize it',
   await expect(detailValue(page, 'Peak flow', curve)).toHaveText(
     /^[\d.]+\sg\/s$/,
   );
-
-  const weight = curve
-    .locator('app-brew-graph-view')
-    .getByRole('button', { name: 'Weight', exact: true });
-  await expect(weight).toHaveAttribute('aria-pressed', 'true');
-  await weight.click();
-  await expect(weight).toHaveAttribute('aria-pressed', 'false');
-  await expect(graph).not.toHaveAccessibleName(/Weight \(g\)/);
-  // The time slider belongs to the maximized graph only.
+  // The embedded graph has neither chips nor a slider.
   await expect(
-    curve.locator('app-brew-graph-view').getByRole('slider'),
+    curve.locator('app-brew-graph-view').getByRole('button'),
   ).toHaveCount(0);
+  await expect(curve.getByRole('slider')).toHaveCount(0);
 
-  const maximize = curve.getByRole('button', { name: 'Enlarge graph' });
+  const maximize = curve.getByRole('button', { name: /^Enlarge graph: / });
   await maximize.click();
-  const large = page.locator('app-graph-detail');
+  const large = largeGraph(page);
   await expect(
-    large
-      .getByRole('img', { name: /^Flow profile graph\./ })
-      .locator('.uplot canvas'),
+    drawnChart(large.getByRole('img', { name: /^Flow profile graph\./ })),
   ).toBeVisible();
+  await large.getByRole('button', { name: 'Values', exact: true }).click();
   const slider = large.getByRole('slider', { name: 'Time slider' });
-  await slider.focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('PageUp');
-  await expect(large.locator('ion-badge')).toHaveText('5.1s');
-  await expect(slider).toHaveAttribute('aria-valuetext', /^5\.1 s, /);
+  await expect(slider).toBeFocused();
+  // The values start at the end of the brew; with the bundled reference of
+  // three minutes a key moves the cursor by five seconds.
+  await expect(cursorTime(large)).toHaveText('0:17');
+  await page.keyboard.press('ArrowLeft');
+  await expect(cursorTime(large)).toHaveText('0:12');
+  await expect(slider).toHaveAttribute('aria-valuetext', /^12\.\d s, /);
 
   await large.getByRole('button', { name: 'Close' }).click();
   await expect(large).toHaveCount(0);
   // Keyboard and screen reader users go on where they left the details.
   await expect(maximize).toBeFocused();
-  await expect(graph.locator('.uplot canvas')).toBeVisible();
+  await expect(drawnChart(graph)).toBeVisible();
 });
 
 test('the brew details still draw the graph after the brew is edited', async ({
   page,
 }) => {
   await openDetailsOfBrewWithGraph(page);
-  await expect(graphOf(page).locator('.uplot canvas')).toBeAttached();
+  await expect(drawnChart(graphOf(page))).toBeAttached();
 
   await detailBarButton(page, 'Edit').click();
   const edit = page.locator('brew-edit');
@@ -109,8 +104,10 @@ test('the brew details still draw the graph after the brew is edited', async ({
   ).toHaveText(/^21\sg\s→/);
   const graph = graphOf(page);
   await graph.scrollIntoViewIfNeeded();
-  await expect(graph.locator('.uplot canvas')).toBeVisible();
+  await expect(drawnChart(graph)).toBeVisible();
   await expect(
-    detailGroup(page, 'Graph').getByRole('button', { name: 'Enlarge graph' }),
+    detailGroup(page, 'Graph').getByRole('button', {
+      name: /^Enlarge graph: /,
+    }),
   ).toBeVisible();
 });

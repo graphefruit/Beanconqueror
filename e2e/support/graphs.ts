@@ -182,3 +182,27 @@ export async function storedGraph(
 ): Promise<StoredGraph | undefined> {
   return (await storedGraphs(page)).find((graph) => graph.name === name);
 }
+
+/** The large graph of a brew, a stored graph or a profile not stored yet. */
+export function largeGraph(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-graph-detail');
+}
+
+/** The chart drawn in a graph picture (role img). */
+export function drawnChart(picture: Locator): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return picture.locator('.uplot canvas');
+}
+
+/** The time at the cursor in the values bar of the large graph. */
+export function cursorTime(large: Locator): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return large.locator('.values .time');
+}
+
+/** The sheet "View" of the live view and the large graph. */
+export function viewSheet(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-live-view-sheet');
+}

@@ -603,17 +603,19 @@ describe('BrewDetailComponent', () => {
     );
   });
 
-  it('shows the graph with its flows and enlarges it', async () => {
+  it('shows the graph with its flows as the button that enlarges it', async () => {
     const brew = fullBrew();
     brew.flow_profile = 'brews/brew_flow_profile.json';
     await show(brew);
 
-    expect(root().querySelector('app-brew-graph-view')).not.toBeNull();
+    const graph = button('.graph');
+    expect(graph.querySelector('app-brew-graph-view')).not.toBeNull();
+    expect(graph.getAttribute('aria-label')).toBe('GRAPH_ENLARGE');
     expect(labelsOf('graph')).toEqual([
       'BREW_DETAIL_FLOW_AVERAGE',
       'BREW_DETAIL_FLOW_PEAK',
     ]);
-    button('.enlarge').click();
+    graph.click();
     expect(
       (
         TestBed.inject(UIGraphHelper) as jasmine.SpyObj<UIGraphHelper>
