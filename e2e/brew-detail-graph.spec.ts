@@ -71,10 +71,12 @@ test('the brew details draw the graph as the button that shows it large', async 
   await large.getByRole('button', { name: 'Values', exact: true }).click();
   const slider = large.getByRole('slider', { name: 'Time slider' });
   await expect(slider).toBeFocused();
-  await page.keyboard.press('Home');
-  await page.keyboard.press('ArrowRight');
-  await expect(cursorTime(large)).toHaveText('0:01.0');
-  await expect(slider).toHaveAttribute('aria-valuetext', /^1\.0 s, /);
+  // The values start at the end of the brew; with the bundled reference of
+  // three minutes a key moves the cursor by five seconds.
+  await expect(cursorTime(large)).toHaveText('0:17');
+  await page.keyboard.press('ArrowLeft');
+  await expect(cursorTime(large)).toHaveText('0:12');
+  await expect(slider).toHaveAttribute('aria-valuetext', /^12\.\d s, /);
 
   await large.getByRole('button', { name: 'Close' }).click();
   await expect(large).toHaveCount(0);

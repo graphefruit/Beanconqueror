@@ -110,6 +110,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+// A number never leaves its unit.
+.value,
+.reference {
+  white-space: nowrap;
+}
+
 .reference {
   color: var(--bq-text-secondary);
 }

@@ -81,17 +81,19 @@ test('the graph of a brew opens calm; "View" hides a line, "Values" shows the sl
   await expect(values).toHaveAttribute('aria-pressed', 'true');
   const slider = detail.getByRole('slider', { name: 'Time slider' });
   await expect(slider).toBeFocused();
-  await page.keyboard.press('Home');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(cursorTime(detail)).toHaveText('0:02.0');
+  // The values start at the end of the brew; with the bundled reference of
+  // three minutes a key moves the cursor by five seconds.
+  await expect(cursorTime(detail)).toHaveText('0:17');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(cursorTime(detail)).toHaveText('0:07');
   await expect(slider).toHaveAttribute(
     'aria-valuetext',
-    /^2\.0 s, Flow \(smoothed\): [\d.]+ g\/s/,
+    /^7\.\d s, Flow \(smoothed\): [\d.]+ g\/s/,
   );
   await expect(slider).not.toHaveAttribute('aria-valuetext', /Weight:/);
-  await detail.getByRole('button', { name: 'Forward 1 second' }).click();
-  await expect(cursorTime(detail)).toHaveText('0:03.0');
+  await detail.getByRole('button', { name: 'Forward 5 seconds' }).click();
+  await expect(cursorTime(detail)).toHaveText('0:12');
 
   await detail.getByRole('button', { name: 'Hide values' }).click();
   await expect(values).toBeFocused();
