@@ -296,6 +296,13 @@ export class BeanFreezeSheetComponent {
       !this.date() ||
       (this.portions() && (this.totals().left < 0 || !this.totals().count)),
   );
+  /** What the held button is described by: the line of the foot, or the empty date. */
+  protected readonly blockedBy = computed(() => {
+    if (!this.blocked()) {
+      return null;
+    }
+    return this.date() ? 'bean-freeze-line' : 'bean-freeze-date';
+  });
   protected readonly saveText = computed(() =>
     this.portions()
       ? this.text(
