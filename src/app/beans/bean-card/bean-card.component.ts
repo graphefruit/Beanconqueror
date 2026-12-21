@@ -64,6 +64,7 @@ import {
   isFrozen,
 } from '../../../stores/beans/bean-rules';
 import {
+  BeanUsage,
   BeanUsageStore,
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
@@ -528,14 +529,16 @@ export class BeanCardComponent {
    * "Portion 1 · 25 g" with the frozen id at the end of each row, which
    * opens the sheet of that portion; said "Portion 1, 25 g, Frozen ID KO1".
    * "Brew" at its end, where the sheet of the portion offers it, is said
-   * "Brew, Portion 1, KO1". Each chosen value the portions hold differently
-   * follows with its name as a quiet line, "Open date: 3 Dec · Cost: 2.50 €",
-   * which is said after the row.
+   * "Brew, Portion 1, KO1". Each chosen value the portions hold differently,
+   * then the portion's own brews and last use, follow with their names as a
+   * quiet line, "Open date: 3 Dec · Brews: 2 · Last used: yesterday", which
+   * is said after the row.
    */
   protected readonly portionRows = computed(() => {
     const idLabel = this.t('BEAN_DATA_FROZEN_ID');
     const brew = this.t('BEAN_ACTION_BREW');
     const differing = [...this.differing()];
+    const usage = this.usageStore.usage();
     const notes =
       this.noteOn() &&
       this.level() === 'detailed' &&
@@ -556,6 +559,7 @@ export class BeanCardComponent {
         description: [
           ...differing.map((key) => this.portionValue(portion, key)),
           note ? `${this.t('NOTES')}: ${note}` : '',
+          ...this.portionBrews(usage.get(portion.config.uuid) ?? NO_USAGE),
         ]
           .filter((part) => !!part)
           .join(' · '),
@@ -594,6 +598,22 @@ export class BeanCardComponent {
         ),
       );
     }
+  }
+
+  /** "Brews: 2 · Last used: yesterday" of a portion brewed with; none before. */
+  private portionBrews(usage: BeanUsage): string[] {
+    if (usage.brews <= 0) {
+      return [];
+    }
+    const brews = numberText(usage.brews, this.language(), { max: 0 });
+    const last =
+      usage.lastBrewAt !== undefined
+        ? this.lastUsed(usage.lastBrewAt, this.dateFormats())
+        : '';
+    return [
+      `${this.t('BEAN_CARD_BREWS')}: ${brews}`,
+      last ? `${this.t('LAST_USE')}: ${last}` : '',
+    ];
   }
 
   /** "Open date: 3 Dec": a value of one portion with its name; '' without one. */

@@ -632,14 +632,14 @@ describe('BeanCardComponent', () => {
         shown.some((cell) => cell.startsWith(`${de.BEAN_DATA_OPEN_DATE}:`)),
       ).toBeFalse();
       expect(element().querySelector('.marks app-card-rating')).toBeNull();
-      // The brews of the bag stand once on the card, not in a row.
+      // The brews of the bag stand once on the card, those of a portion in its row.
       expect(shown).toContain(`${de.BEAN_CARD_BREWS}: 2`);
       const notes = portionNotes();
       expect(notes.map((note) => note.describedBy)).toEqual([true, true]);
       // Rating, open date (its own day each) and cost, each with its name.
       expect(notes[0].shown).toMatch(
         new RegExp(
-          `^${de.BREW_DATA_RATING}: ★ 4 · ${de.BEAN_DATA_OPEN_DATE}: 25\\. \\S+ · ${de.BEAN_DATA_COST}: 2,50 €$`,
+          `^${de.BREW_DATA_RATING}: ★ 4 · ${de.BEAN_DATA_OPEN_DATE}: 25\\. \\S+ · ${de.BEAN_DATA_COST}: 2,50 € · ${de.BEAN_CARD_BREWS}: 2 · ${de.LAST_USE}: ${de.PREPARATION_LIST_YESTERDAY}$`,
         ),
       );
       expect(notes[1].shown).toMatch(
@@ -649,7 +649,7 @@ describe('BeanCardComponent', () => {
       );
     });
 
-    it('keeps the rows quiet where the differing values are not chosen for the list', async () => {
+    it('names in a row only the brews of its portion where the differing values are not chosen for the list', async () => {
       chooseForList({ cost: false, openDate: false });
       const two = bag(2, (index) => ({
         cost: index === 0 ? 2.5 : 3.5,
@@ -662,7 +662,14 @@ describe('BeanCardComponent', () => {
       );
       await show(two[0], { portions: two, expanded: true });
 
-      expect(portionNotes().map((note) => note.shown)).toEqual(['', '']);
+      // Only its own brews: the portion that was brewed with names them.
+      expect(portionNotes()).toEqual([
+        {
+          shown: `${de.BEAN_CARD_BREWS}: 2 · ${de.LAST_USE}: ${de.PREPARATION_LIST_YESTERDAY}`,
+          describedBy: true,
+        },
+        { shown: '', describedBy: false },
+      ]);
     });
 
     it('lists five portions in full and folds a sixth behind "All portions"', async () => {
