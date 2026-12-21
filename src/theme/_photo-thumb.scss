@@ -1,0 +1,51 @@
+// The small picture of a photo in a row of photos (forms and details): it
+// grows with the text, and a symbol behind it shows when its file cannot be
+// read.
+@mixin row {
+  --photo-size: max(56px, 3.5rem);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+}
+
+@mixin thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--photo-size);
+  height: var(--photo-size);
+  min-width: var(--photo-size);
+  min-height: var(--photo-size);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--bq-border-subtle);
+  border-radius: var(--bq-radius-field);
+  background: var(--bq-surface-icon);
+  color: var(--bq-text-primary);
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  > .placeholder,
+  > async-image {
+    grid-area: 1 / 1;
+  }
+
+  // Positioned: ion-icon paints like a positioned element (contain: strict)
+  // and would otherwise lie over the picture.
+  > async-image {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  > .placeholder {
+    font-size: 1.5rem;
+    color: var(--bq-text-secondary);
+  }
+}

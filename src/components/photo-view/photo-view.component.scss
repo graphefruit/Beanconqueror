@@ -1,11 +1,11 @@
-:host {
-  ion-item {
-    --border-width: 0px;
-    margin-left: 16px;
-    margin-right: 16px;
-  }
-  .swiper-pagination.swiper-pagination-bullets {
-    position: relative;
-    bottom: 0px;
-  }
+@use '../../theme/photo-thumb' as photo;
+
+// The photos of a detail as small pictures under the heading "Photos" of
+// their group, which names them; each opens the gallery at itself.
+.row {
+  @include photo.row;
+}
+
+.thumb {
+  @include photo.thumb;
 }

@@ -5,6 +5,9 @@ import { AlertController, ModalController, Platform } from '@ionic/angular';
 import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
 import { TranslateService } from '@ngx-translate/core';
 
+import { Bean } from '../../classes/bean/bean';
+import { ActionSheetComponent } from '../../components/ui/action-sheet/action-sheet.component';
+import { NoticeSheetComponent } from '../../components/ui/notice-sheet/notice-sheet.component';
 import { PhotoPopoverComponent } from '../../popover/photo-popover/photo-popover.component';
 import {
   createMockUIAlert,
@@ -244,7 +247,10 @@ describe('UIImage telling why a photo was not added', () => {
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: {} },
         { provide: Platform, useValue: {} },
-        { provide: TranslateService, useValue: {} },
+        {
+          provide: TranslateService,
+          useValue: { instant: (key: string) => key },
+        },
         { provide: UIAlert, useValue: uiAlert },
         { provide: UILog, useValue: uiLog },
         { provide: UISettingsStorage, useValue: {} },
@@ -265,17 +271,19 @@ describe('UIImage telling why a photo was not added', () => {
     ]);
   });
 
-  it('tells when the camera or the photos may not be used', () => {
+  it('tells in a sheet when the camera or the photos may not be used, and where to allow it', () => {
     const cause = new Error('User denied access to camera');
+    const show = spyOn(NoticeSheetComponent, 'show').and.resolveTo();
 
     uiImage.reportPhotoNotAdded(cause);
 
-    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+    expect(show).toHaveBeenCalledOnceWith(
+      jasmine.anything(),
+      jasmine.any(Boolean),
+      'PHOTO_ACCESS_DENIED_TITLE',
       'PHOTO_ACCESS_DENIED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
     );
+    expect(uiAlert.showMessage).not.toHaveBeenCalled();
     expect(uiLog.warn).toHaveBeenCalledOnceWith(
       'Photo could not be added',
       cause,
@@ -434,14 +442,19 @@ describe('UIImage choosing a photo on iOS', () => {
   });
 });
 
-describe('UIImage opening a photo of a form', () => {
+describe('UIImage opening photos in full', () => {
   let uiImage: UIImage;
   let create: jasmine.Spy;
+  let title: HTMLElement;
   let closed: (detail: { data?: unknown }) => void;
 
   beforeEach(() => {
+    title = document.createElement('h1');
+    title.tabIndex = -1;
+    document.body.append(title);
     const modal = {
       present: jasmine.createSpy('present').and.resolveTo(),
+      querySelector: () => title,
       onDidDismiss: () =>
         new Promise<{ data?: unknown }>((resolve) => (closed = resolve)),
     };
@@ -453,7 +466,10 @@ describe('UIImage opening a photo of a form', () => {
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: { create } },
         { provide: Platform, useValue: {} },
-        { provide: TranslateService, useValue: {} },
+        {
+          provide: TranslateService,
+          useValue: { instant: (key: string) => key },
+        },
         { provide: UIAlert, useValue: {} },
         { provide: UILog, useValue: createMockUILog() },
         { provide: UISettingsStorage, useValue: {} },
@@ -462,15 +478,66 @@ describe('UIImage opening a photo of a form', () => {
     uiImage = TestBed.inject(UIImage);
   });
 
-  it('shows that photo in full and tells what the user chose', async () => {
-    const chosen = uiImage.openPhoto(['a.jpg', 'b.jpg'], 1);
-    await Promise.resolve();
-    await Promise.resolve();
+  afterEach(() => title.remove());
+
+  /** Until the modal is shown and waits to be closed. */
+  async function settled(): Promise<void> {
+    for (let turn = 0; turn < 5; turn++) {
+      await Promise.resolve();
+    }
+  }
+
+  it('shows the photos of an entry from the one tapped, dark and named after the entry, the focus on its name', async () => {
+    const bean = new Bean();
+    bean.name = 'Kiambu AA';
+    bean.attachments = ['a.jpg', 'b.jpg', 'c.jpg'];
+
+    const shown = uiImage.viewPhotos(bean, 2);
+    await settled();
 
     expect(create).toHaveBeenCalledOnceWith(
       jasmine.objectContaining({
         id: PhotoPopoverComponent.COMPONENT_ID,
-        componentProps: { photos: ['a.jpg', 'b.jpg'], index: 1 },
+        cssClass: 'bq-always-dark',
+        componentProps: {
+          photos: bean.attachments,
+          index: 2,
+          title: 'Kiambu AA',
+        },
+        htmlAttributes: { 'aria-label': 'Kiambu AA' },
+      }),
+    );
+    expect(document.activeElement).toBe(title);
+    closed({});
+    await shown;
+  });
+
+  it('names the photos without a name of the entry by "Photos"', async () => {
+    void uiImage.viewPhotos(new Bean());
+    await settled();
+
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        componentProps: { photos: [], index: 0, title: '' },
+        htmlAttributes: { 'aria-label': 'PHOTOS' },
+      }),
+    );
+  });
+
+  it('shows that photo of a form in full and tells what the user chose', async () => {
+    const chosen = uiImage.openPhoto(['a.jpg', 'b.jpg'], 1, 'Kiambu AA');
+    await settled();
+
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        id: PhotoPopoverComponent.COMPONENT_ID,
+        cssClass: 'bq-always-dark',
+        componentProps: {
+          photos: ['a.jpg', 'b.jpg'],
+          index: 1,
+          title: 'Kiambu AA',
+          single: true,
+        },
       }),
     );
     closed({ data: { dismissed: true, action: 'delete' } });
@@ -479,8 +546,7 @@ describe('UIImage opening a photo of a form', () => {
 
   it('tells nothing when the photo is closed with Back', async () => {
     const chosen = uiImage.openPhoto(['a.jpg'], 0);
-    await Promise.resolve();
-    await Promise.resolve();
+    await settled();
 
     closed({ data: { dismissed: true } });
     expect(await chosen).toBeUndefined();
@@ -488,8 +554,7 @@ describe('UIImage opening a photo of a form', () => {
 
   it('tells nothing when the photo is closed by the system', async () => {
     const chosen = uiImage.openPhoto(['a.jpg'], 0);
-    await Promise.resolve();
-    await Promise.resolve();
+    await settled();
 
     closed({});
     expect(await chosen).toBeUndefined();
@@ -524,7 +589,11 @@ describe('UIImage picking photos', () => {
       ],
     });
     uiImage = TestBed.inject(UIImage);
-    chooser = spyOn(uiImage, 'showOptionChooser');
+    // The sheet is private: the tests below choose its answer.
+    chooser = spyOn(
+      uiImage as unknown as { chooseSource(): Promise<string | undefined> },
+      'chooseSource',
+    );
     takePhoto = spyOn(uiImage, 'takePhoto');
     choosePhoto = spyOn(uiImage, 'choosePhoto');
     reportPhotoNotAdded = spyOn(uiImage, 'reportPhotoNotAdded');
@@ -536,6 +605,36 @@ describe('UIImage picking photos', () => {
     spyOn(navigator.clipboard, 'read').and.rejectWith(new Error('no item'));
     spyOn(navigator.clipboard, 'readText').and.resolveTo(text);
   }
+
+  it('gives none and asks nothing more when the sheet is closed', async () => {
+    chooser.and.resolveTo(undefined);
+
+    expect(await uiImage.pickPhotos()).toEqual([]);
+    expect(takePhoto).not.toHaveBeenCalled();
+    expect(choosePhoto).not.toHaveBeenCalled();
+    expect(reportPhotoNotAdded).not.toHaveBeenCalled();
+  });
+
+  it('asks in a sheet "Add Photo" for the camera, the library or the clipboard', async () => {
+    chooser.and.callThrough();
+    const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo(undefined);
+
+    await uiImage.pickPhotos();
+
+    const options = pick.calls.mostRecent().args[1];
+    expect(options.title).toBe('ADD_PHOTO');
+    expect(
+      options
+        .groups()
+        .flatMap((group) =>
+          group.actions.map((entry) => [entry.role, entry.translationKey]),
+        ),
+    ).toEqual([
+      ['TAKE', 'RECORD'],
+      ['CHOOSE', 'CHOOSE'],
+      ['CLIPBOARD', 'CLIPBOARD'],
+    ]);
+  });
 
   it('gives the photo taken with the camera', async () => {
     chooser.and.resolveTo('TAKE');

@@ -144,6 +144,18 @@ export async function startWithBeanPhotos(
   return { card: await findBean(page, BEANS.blend), data };
 }
 
-/** The photos of the gallery: one slide per photo, named "1 / 2", "2 / 2", … */
-export const photoSlides = (page: Page): Locator =>
-  page.getByRole('group', { name: /^\d+ \/ \d+$/ });
+/** The gallery of an entry, a dialog named after it. */
+export const photoGallery = (page: Page, name: string): Locator =>
+  page.getByRole('dialog', { name });
+
+/** Photo `index` (from 1) of `count` in a gallery or a photo of a form, named after its entry. */
+export const galleryPhoto = (
+  gallery: Locator,
+  name: string,
+  index: number,
+  count: number,
+): Locator =>
+  gallery.getByRole('img', {
+    name: `${name}, photo ${index} of ${count}`,
+    exact: true,
+  });

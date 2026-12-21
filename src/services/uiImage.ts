@@ -1,6 +1,8 @@
-import { inject, Service } from '@angular/core';
+import { inject, Service, signal } from '@angular/core';
 
-import { AlertController, ModalController, Platform } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { cameraOutline, clipboardOutline, imageOutline } from 'ionicons/icons';
 
 import {
   Camera,
@@ -20,11 +22,15 @@ import { Preparation } from '../classes/preparation/preparation';
 import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
 import { Settings } from '../classes/settings/settings';
 import { Water } from '../classes/water/water';
+import { ActionSheetComponent } from '../components/ui/action-sheet/action-sheet.component';
+import { NoticeSheetComponent } from '../components/ui/notice-sheet/notice-sheet.component';
 import {
   PhotoAction,
   PhotoPopoverComponent,
 } from '../popover/photo-popover/photo-popover.component';
+import { photoTitle } from '../stores/photo-rules';
 import { PHOTO_REFERENCES } from './attachmentManifest/photo-references';
+import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UIHelper } from './uiHelper';
@@ -33,7 +39,6 @@ import { UISettingsStorage } from './uiSettingsStorage';
 
 @Service()
 export class UIImage {
-  private readonly alertController = inject(AlertController);
   private readonly platform = inject(Platform);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly translate = inject(TranslateService);
@@ -41,6 +46,7 @@ export class UIImage {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
+  private readonly tabletLayout = inject(TabletLayoutService);
   private readonly photoReferences = inject(PHOTO_REFERENCES, {
     optional: true,
   });
@@ -165,9 +171,17 @@ export class UIImage {
     }
     this.uiLog.warn('Photo could not be added', _error);
     // The camera plugin rejects with "User denied access to camera/photos".
-    const denied = typeof message === 'string' && /denied/i.test(message);
+    if (typeof message === 'string' && /denied/i.test(message)) {
+      void NoticeSheetComponent.show(
+        this.modalCtrl,
+        this.tabletLayout.tablet(),
+        this.translate.instant('PHOTO_ACCESS_DENIED_TITLE'),
+        this.translate.instant('PHOTO_ACCESS_DENIED'),
+      );
+      return;
+    }
     void this.uiAlert.showMessage(
-      denied ? 'PHOTO_ACCESS_DENIED' : 'PHOTO_COULD_NOT_BE_ADDED',
+      'PHOTO_COULD_NOT_BE_ADDED',
       'ERROR_OCCURED',
       undefined,
       true,
@@ -238,37 +252,30 @@ export class UIImage {
     return promise;
   }
 
-  public async showOptionChooser(): Promise<any> {
-    const promise = new Promise(async (resolve, reject) => {
-      const alert = await this.alertController.create({
-        header: this.translate.instant('CHOOSE'),
-        subHeader: this.translate.instant('CHOOSE_PHOTO_OR_LIBRARY'),
-        buttons: [
-          {
-            text: this.translate.instant('RECORD'),
-            handler: () => {
-              resolve('TAKE');
+  /**
+   * Where the photo comes from: a sheet "Add Photo" with the camera, the
+   * library and the clipboard, which closes with "×" too (undefined).
+   */
+  private chooseSource(): Promise<string | undefined> {
+    addIcons({ cameraOutline, clipboardOutline, imageOutline });
+    return ActionSheetComponent.pick(this.modalCtrl, {
+      id: 'photo-source',
+      title: this.translate.instant('ADD_PHOTO'),
+      groups: signal([
+        {
+          actions: [
+            { role: 'TAKE', translationKey: 'RECORD', icon: 'camera-outline' },
+            { role: 'CHOOSE', translationKey: 'CHOOSE', icon: 'image-outline' },
+            {
+              role: 'CLIPBOARD',
+              translationKey: 'CLIPBOARD',
+              icon: 'clipboard-outline',
             },
-          },
-          {
-            text: this.translate.instant('CHOOSE'),
-            handler: () => {
-              resolve('CHOOSE');
-            },
-          },
-          {
-            text: this.translate.instant('CLIPBOARD'),
-            handler: () => {
-              resolve('CLIPBOARD');
-            },
-          },
-        ],
-      });
-
-      await alert.present();
+          ],
+        },
+      ]),
+      tablet: this.tabletLayout.tablet(),
     });
-
-    return promise;
   }
 
   /**
@@ -278,7 +285,10 @@ export class UIImage {
    * nothing was chosen, it resolves no paths.
    */
   public async pickPhotos(): Promise<string[]> {
-    const option: unknown = await this.showOptionChooser();
+    const option = await this.chooseSource();
+    if (option === undefined) {
+      return [];
+    }
     try {
       if (option === 'CLIPBOARD') {
         return await this.photoFromClipboard();
@@ -314,32 +324,59 @@ export class UIImage {
     return [fileUri.path];
   }
 
+  /**
+   * Shows the photos of an entry in full, from photo `index` on, named after
+   * the entry.
+   */
   public async viewPhotos(
     _data:
       Bean | GreenBean | Brew | RoastingMachine | Water | Mill | Preparation,
-  ) {
-    const modal = await this.modalCtrl.create({
-      component: PhotoPopoverComponent,
-      id: PhotoPopoverComponent.COMPONENT_ID,
-      componentProps: { data: _data },
+    index = 0,
+  ): Promise<void> {
+    const modal = await this.presentPhotos({
+      photos: _data.attachments ?? [],
+      index,
+      title: photoTitle(_data),
     });
-    await modal.present();
-    await modal.onWillDismiss();
+    // After Ionic has given the focus back, so the caller can move it.
+    await modal.onDidDismiss();
   }
 
   /** Shows photo `index` of a form in full; resolves what the user chose. */
   public async openPhoto(
     photos: readonly string[],
     index: number,
+    title = '',
   ): Promise<PhotoAction | undefined> {
-    const modal = await this.modalCtrl.create({
-      component: PhotoPopoverComponent,
-      id: PhotoPopoverComponent.COMPONENT_ID,
-      componentProps: { photos, index },
+    const modal = await this.presentPhotos({
+      photos,
+      index,
+      title,
+      single: true,
     });
-    await modal.present();
     // After Ionic has given the focus back, so the form can move it.
     const { data } = await modal.onDidDismiss<{ action?: PhotoAction }>();
     return data?.action;
+  }
+
+  /** Dark in both modes, named after the entry; the focus on its name. */
+  private async presentPhotos(props: {
+    photos: readonly string[];
+    index: number;
+    title: string;
+    single?: boolean;
+  }): Promise<HTMLIonModalElement> {
+    const modal = await this.modalCtrl.create({
+      component: PhotoPopoverComponent,
+      id: PhotoPopoverComponent.COMPONENT_ID,
+      cssClass: 'bq-always-dark',
+      componentProps: props,
+      htmlAttributes: {
+        'aria-label': props.title || this.translate.instant('PHOTOS'),
+      },
+    });
+    await modal.present();
+    modal.querySelector<HTMLElement>('h1')?.focus();
+    return modal;
   }
 }

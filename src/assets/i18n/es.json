@@ -180,7 +180,6 @@
     "CSV_FILE_DOWNLOADED_SUCCESSFULLY": "¡El archivo CSV '{{fileName}}' se descargó correctamente en la carpeta de descargas!",
     "ADD_BREW": "Añadir preparación",
     "CHOOSE": "Escoger",
-    "CHOOSE_PHOTO_OR_LIBRARY": "Tomar foto o elegir de entre la galería de fotos",
     "RECORD": "Grabar",
     "PAGE_BEAN_INFORMATION": "Información del café",
     "PAGE_BEAN_INFORMATION_GOOD_BREWS": "Buenas",

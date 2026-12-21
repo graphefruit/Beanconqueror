@@ -1,35 +1,79 @@
-<ion-header>
-  <app-header [title]="heading().key | translate: heading().params">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
-  </app-header>
+<ion-header class="ion-no-border">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <app-header-button
+        icon="close-outline"
+        buttonClass="big-icon-only"
+        [ariaLabel]="'CLOSE' | translate"
+        (clicked)="dismiss()"
+      />
+    </ion-buttons>
+    <ion-title>
+      <h1 class="title" tabindex="-1">{{ heading() }}</h1>
+    </ion-title>
+  </ion-toolbar>
 </ion-header>
-<ion-content>
-  @if (photo(); as photo) {
-    <div class="photo">
-      <ion-icon class="placeholder" aria-hidden="true" name="image-outline" />
-      <async-image class="whole" aria-hidden="true" [filePath]="photo.path" />
-    </div>
-  } @else if (attachments().length > 0) {
-    <div>
-      <swiper-container #slides class="swiper" init="false" [pagination]="{ clickable: true, dragable: true }" pager="true">
-        @for (attachment of attachments(); track attachment; let i = $index) {
-          <swiper-slide>
-            <async-image class="brew-image" filePath="{{attachment}}" />
-          </swiper-slide>
-        }
-      </swiper-container>
-    </div>
+<ion-content [scrollY]="false">
+  @if (single()) {
+    @if (slide(); as slide) {
+      <div class="stage">
+        <ng-container *ngTemplateOutlet="frame; context: { $implicit: slide }" />
+      </div>
+    }
+  } @else {
+    <swiper-container #swiper class="stage" init="false" (swiperslidechange)="changed()">
+      @for (slide of slides(); track slide.index) {
+        <swiper-slide [inert]="!slide.shown">
+          <div class="swiper-zoom-container">
+            @if (slide.near) {
+              <ng-container *ngTemplateOutlet="frame; context: { $implicit: slide }" />
+            }
+          </div>
+        </swiper-slide>
+      }
+    </swiper-container>
   }
 </ion-content>
-<ion-footer>
-  @if (photo(); as photo) {
+@if (single()) {
+  <ion-footer class="ion-no-border">
+    <p class="position">{{ position() }}</p>
     <div class="bq-btnline actions">
-      @if (photo.cover) {
+      @if (slide()?.index === 0) {
         <span class="cover"><ion-icon aria-hidden="true" name="star" />{{ 'COVER_PHOTO' | translate }}</span>
-      } @else {
+      } @else if (!slide()?.gone) {
         <ion-button class="bq-secondary" fill="outline" (click)="dismiss('cover')">{{ 'MAKE_COVER_PHOTO' | translate }}</ion-button>
       }
       <ion-button class="delete" fill="clear" color="danger" (click)="dismiss('delete')">{{ 'A11Y.DELETE_PHOTO' | translate }}</ion-button>
     </div>
-  }
-</ion-footer>
+  </ion-footer>
+} @else if (photos().length > 1) {
+  <ion-footer class="ion-no-border">
+    <div class="bar" [class.stacked]="stackedBar()">
+      <button type="button" class="step" [attr.aria-label]="'PHOTO_PREVIOUS' | translate" [attr.aria-disabled]="atStart() || null" (click)="step(-1)">
+        <ion-icon aria-hidden="true" name="chevron-back-outline" />
+      </button>
+      <span class="position">{{ position() }}</span>
+      <button type="button" class="step" [attr.aria-label]="'PHOTO_NEXT' | translate" [attr.aria-disabled]="atEnd() || null" (click)="step(1)">
+        <ion-icon aria-hidden="true" name="chevron-forward-outline" />
+      </button>
+    </div>
+  </ion-footer>
+}
+
+<!-- A photo with its name; a placeholder that says how to delete it when its file is missing. -->
+<ng-template #frame let-slide>
+  <div class="frame" role="img" [attr.aria-label]="slide.alt">
+    <async-image class="whole" aria-hidden="true" [filePath]="slide.path" />
+    @if (slide.gone) {
+      <div class="missing" aria-hidden="true">
+        @if (!largeText()) {
+          <ion-icon name="image-outline" />
+        }
+        <p class="missing-title">{{ 'PHOTO_NOT_FOUND' | translate }}</p>
+        @if (!single()) {
+          <p class="missing-way">{{ 'PHOTO_NOT_FOUND_WAY' | translate }}</p>
+        }
+      </div>
+    }
+  </div>
+</ng-template>

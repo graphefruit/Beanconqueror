@@ -180,7 +180,6 @@
     "CSV_FILE_DOWNLOADED_SUCCESSFULLY": "CSV ファイル「{{fileName}}」のダウンロードが完了しました！",
     "ADD_BREW": "抽出を追加",
     "CHOOSE": "選択",
-    "CHOOSE_PHOTO_OR_LIBRARY": "写真を撮影するか、ライブラリから選択してください。",
     "RECORD": "撮影",
     "PAGE_BEAN_INFORMATION": "豆情報",
     "PAGE_BEAN_INFORMATION_GOOD_BREWS": "良い",

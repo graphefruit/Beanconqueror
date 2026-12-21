@@ -18,7 +18,11 @@ import {
 } from './support/beans';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { NativeError } from './support/native';
-import { photoSlides, startWithBeanPhotos } from './support/overlays';
+import {
+  galleryPhoto,
+  photoGallery,
+  startWithBeanPhotos,
+} from './support/overlays';
 import { toast } from './support/toast';
 
 test('a user is told when the camera refuses to take a bean photo', async ({
@@ -38,16 +42,22 @@ test('a user is told when the camera refuses to take a bean photo', async ({
   // A new bean has its photos in "More fields".
   await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Take photo' }).click();
+  await page.getByRole('menuitem', { name: 'Take photo' }).click();
 
-  await expect(page.getByText('An error occurred')).toBeVisible();
+  // A sheet with the way to allow it, instead of an error.
+  const denied = page.getByRole('alertdialog', {
+    name: 'No access to camera and photos',
+  });
   await expect(
-    page.getByText(
-      'Beanconqueror is not allowed to use the camera or your photos. You can allow access in the settings of your device.',
+    denied.getByText(
+      'BeanConqueror is not allowed to use the camera or your photos. You can allow access in the settings of your device.',
     ),
   ).toBeVisible();
+  await expect(page.getByText('An error occurred')).toHaveCount(0);
   // The technical cause is for the log only.
   await expect(page.getByText(/User denied access to camera/)).toHaveCount(0);
+  await denied.getByRole('button', { name: 'Ok', exact: true }).click();
+  await expect(denied).toHaveCount(0);
   expect(await native.calls()).toContainEqual({
     plugin: 'Camera',
     method: 'getPhoto',
@@ -72,14 +82,16 @@ test('closing the camera without a photo shows no error', async ({
   // A new bean has its photos in "More fields".
   await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Take photo' }).click();
+  await page.getByRole('menuitem', { name: 'Take photo' }).click();
   await expect
     .poll(() => native.calls())
     .toContainEqual({ plugin: 'Camera', method: 'getPhoto', mocked: true });
   // Open the choice again: an error shown for the closed camera is up by then.
   await page.getByRole('button', { name: 'Add Photo' }).click();
 
-  await expect(page.getByRole('button', { name: 'Take photo' })).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: 'Take photo' }),
+  ).toBeVisible();
   await expect(page.getByText('An error occurred')).toHaveCount(0);
   await expect(page.getByText('The photo could not be added.')).toHaveCount(0);
 });
@@ -101,7 +113,7 @@ test('closing the photo picker without a photo shows no error', async ({
   // A new bean has its photos in "More fields".
   await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Choose', exact: true }).click();
   await expect
     .poll(() => native.calls())
     .toContainEqual({
@@ -113,7 +125,7 @@ test('closing the photo picker without a photo shows no error', async ({
   await page.getByRole('button', { name: 'Add Photo' }).click();
 
   await expect(
-    page.getByRole('button', { name: 'Choose', exact: true }),
+    page.getByRole('menuitem', { name: 'Choose', exact: true }),
   ).toBeVisible();
   await expect(page.getByText('An error occurred')).toHaveCount(0);
   await expect(page.getByText('The photo could not be added.')).toHaveCount(0);
@@ -132,7 +144,7 @@ test('a user is told when the photo picker fails', async ({ page, native }) => {
   // A new bean has its photos in "More fields".
   await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Choose', exact: true }).click();
 
   await expect(page.getByText('An error occurred')).toBeVisible();
   await expect(page.getByText('The photo could not be added.')).toBeVisible();
@@ -194,12 +206,20 @@ test.describe('a bean with a photo', () => {
     await expect(
       thumbnail.getByRole('img', { includeHidden: true }),
     ).toBeVisible();
-    // The gallery opens from the sheet "More actions" (V5 T2).
+    // The gallery opens from the sheet "More actions", named after the bean.
     await beanAction(page, BEANS.blend, 'Photo Gallery');
-    await expect(photoSlides(page)).toHaveCount(1);
+    const gallery = photoGallery(page, BEANS.blend);
+    await expect(
+      gallery.getByRole('heading', { name: BEANS.blend, exact: true }),
+    ).toBeFocused();
+    await expect(galleryPhoto(gallery, BEANS.blend, 1, 1)).toBeVisible();
+    // One photo: no way to the next one.
+    await expect(
+      gallery.getByRole('button', { name: 'Next photo' }),
+    ).toHaveCount(0);
   });
 
-  test('the gallery shows every photo of the bean and closes with Back', async ({
+  test('the gallery goes through the photos of the bean without swiping and closes with ×', async ({
     page,
     baseURL,
   }) => {
@@ -210,16 +230,31 @@ test.describe('a bean with a photo', () => {
     const { data } = await startWithBeanPhotos(page, photos);
 
     await beanAction(page, BEANS.blend, 'Photo Gallery');
-    await expect(photoSlides(page)).toHaveCount(2);
-    await expect(photoSlides(page).nth(0)).toHaveAccessibleName('1 / 2');
-    await expect(photoSlides(page).nth(1)).toHaveAccessibleName('2 / 2');
-    for (const [index, photo] of photos.entries()) {
-      await expect(
-        photoSlides(page).nth(index).getByRole('img', { includeHidden: true }),
-      ).toHaveAttribute('src', photo);
-    }
+    const gallery = photoGallery(page, BEANS.blend);
+    const position = (index: number) =>
+      gallery.getByText(`Photo ${index} of 2`, { exact: true });
+    await expect(position(1)).toBeVisible();
+    await expect(
+      galleryPhoto(gallery, BEANS.blend, 1, 2).getByRole('img', {
+        includeHidden: true,
+      }),
+    ).toHaveAttribute('src', photos[0]);
 
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    // Without swiping: "Next photo", then the arrow keys.
+    const next = gallery.getByRole('button', { name: 'Next photo' });
+    await next.click();
+    await expect(position(2)).toBeVisible();
+    await expect(
+      galleryPhoto(gallery, BEANS.blend, 2, 2).getByRole('img', {
+        includeHidden: true,
+      }),
+    ).toHaveAttribute('src', photos[1]);
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await expect(next).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(position(1)).toBeVisible();
+
+    await gallery.getByRole('button', { name: 'Close', exact: true }).click();
     await dialogsClosed(page);
     expect(await storedBeans(page)).toEqual(data.BEANS);
   });
@@ -304,4 +339,75 @@ test('the photo made the cover photo in the form comes first once saved', async 
     photos[1],
     photos[0],
   ]);
+});
+
+test('a photo whose file is missing says how to delete it, in the gallery and the form', async ({
+  page,
+  baseURL,
+}) => {
+  // The web build reads no photo files: a stored path stands for a file
+  // missing on this device, as after restoring a backup without photos.
+  await startWithBeanPhotos(page, [
+    `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
+    'photo_missing.jpg',
+  ]);
+
+  await beanAction(page, BEANS.blend, 'Photo Gallery');
+  const gallery = photoGallery(page, BEANS.blend);
+  await gallery.getByRole('button', { name: 'Next photo' }).click();
+  await expect(
+    gallery.getByRole('img', {
+      name: `${BEANS.blend}, photo 2 of 2, not found`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(gallery.getByText('Photo not found')).toBeVisible();
+  await expect(
+    gallery.getByText(
+      'The file is missing on this device. Delete it via “Edit”.',
+    ),
+  ).toBeVisible();
+  await gallery.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialogsClosed(page);
+
+  // In the form it can only be deleted, not made the cover photo.
+  await beanAction(page, BEANS.blend, 'Edit');
+  await page
+    .getByRole('button', { name: 'Photo 2 of 2, open', exact: true })
+    .click();
+  const photo = photoGallery(page, BEANS.blend);
+  await expect(
+    photo.getByRole('button', { name: 'Delete photo' }),
+  ).toBeVisible();
+  await expect(
+    photo.getByRole('button', { name: 'Make cover photo' }),
+  ).toHaveCount(0);
+});
+
+test('the photos in the bean details open the gallery at the photo tapped', async ({
+  page,
+  baseURL,
+}) => {
+  const photos = [
+    'water-presets/empirical-water-spring',
+    'water-presets/empirical-water-glacial',
+  ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
+  await startWithBeanPhotos(page, photos);
+  await beanAction(page, BEANS.blend, 'Details');
+
+  const group = page.getByRole('region', { name: 'Photos', exact: true });
+  const second = group.getByRole('button', {
+    name: 'Photo 2 of 2, open',
+    exact: true,
+  });
+  await second.click();
+  const gallery = photoGallery(page, BEANS.blend);
+  await expect(
+    gallery.getByText('Photo 2 of 2', { exact: true }),
+  ).toBeVisible();
+  await expect(galleryPhoto(gallery, BEANS.blend, 2, 2)).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(gallery).toHaveCount(0);
+  await expect(second).toBeFocused();
 });

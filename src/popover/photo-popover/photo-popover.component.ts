@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -7,40 +8,55 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import {
   IonButton,
+  IonButtons,
   IonContent,
   IonFooter,
   IonHeader,
   IonIcon,
+  IonTitle,
+  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { imageOutline, star } from 'ionicons/icons';
+import {
+  chevronBackOutline,
+  chevronForwardOutline,
+  closeOutline,
+  imageOutline,
+  star,
+} from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import type { SwiperContainer } from 'swiper/element/bundle';
 
-import { Bean } from '../../classes/bean/bean';
-import { Brew } from '../../classes/brew/brew';
-import { GreenBean } from '../../classes/green-bean/green-bean';
-import { Mill } from '../../classes/mill/mill';
-import { Preparation } from '../../classes/preparation/preparation';
-import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
-import { Water } from '../../classes/water/water';
+import { appTextScale } from '../../classes/angular/text-scale';
 import { AsyncImageComponent } from '../../components/async-image/async-image.component';
-import { HeaderDismissButtonComponent } from '../../components/header/header-dismiss-button.component';
-import { HeaderComponent } from '../../components/header/header.component';
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
+import { Announcer } from '../../services/a11y/announcer.service';
+import { appText } from '../../services/i18n/app-language';
+import { photoAlt, photoLoaded, photoStep } from '../../stores/photo-rules';
 
 /** What the user chose for a photo of a form. */
 export type PhotoAction = 'cover' | 'delete';
 
+const STEPS: Readonly<Record<string, number>> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+};
+
 /**
- * Shows the photos of an entry (`data`), or one photo of a form (`photos` and
- * `index`) with what can be done to it.
+ * The photos of an entry in full, dark in both modes: the name of the entry
+ * on top, the photo, and "‹ Photo 2 of 3 ›" below it, so the photos can be
+ * gone through without swiping. Swiping changes the photo, a double tap and
+ * two fingers zoom; only the photo shown and its neighbours are loaded.
+ * `single` shows photo `index` of a form alone, with what can be done to it.
  */
 @Component({
   selector: 'photo-popover',
@@ -48,74 +64,139 @@ export type PhotoAction = 'cover' | 'delete';
   styleUrls: ['./photo-popover.component.scss'],
   imports: [
     AsyncImageComponent,
+    HeaderButtonComponent,
+    NgTemplateOutlet,
     TranslatePipe,
-    IonHeader,
-    IonContent,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonFooter,
     IonButton,
+    IonButtons,
+    IonContent,
+    IonFooter,
+    IonHeader,
     IonIcon,
+    IonTitle,
+    IonToolbar,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '(keydown)': 'key($event)' },
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class PhotoPopoverComponent {
   private readonly modalController = inject(ModalController);
-  private readonly translate = inject(TranslateService);
-  private readonly slides = viewChild<ElementRef<SwiperContainer>>('slides');
+  private readonly announcer = inject(Announcer);
+  private readonly t = appText();
+  private readonly swiper = viewChild<ElementRef<SwiperContainer>>('swiper');
+  private readonly images = viewChildren(AsyncImageComponent);
 
   public static COMPONENT_ID = 'photo-popover';
 
   // Set by UIImage.viewPhotos and UIImage.openPhoto through componentProps.
-  public readonly data = input<
-    | Bean
-    | GreenBean
-    | Brew
-    | RoastingMachine
-    | Water
-    | Mill
-    | Preparation
-    | undefined
-  >();
-  public readonly photos = input<readonly string[]>();
-  public readonly index = input<number>();
+  public readonly photos = input<readonly string[]>([]);
+  /** The photo shown first. */
+  public readonly index = input(0);
+  /** The name of the entry. */
+  public readonly title = input('');
+  /** One photo of a form, which can be made the cover photo or deleted. */
+  public readonly single = input(false);
 
-  protected readonly attachments = computed(
-    () => this.photos() ?? this.data()?.attachments ?? [],
+  protected readonly active = linkedSignal(() => this.index());
+  protected readonly heading = computed(() => this.title() || this.t('PHOTOS'));
+  private readonly missing = computed(
+    () =>
+      new Set(
+        this.images()
+          .filter((image) => image.missing())
+          .map((image) => image.filePath()),
+      ),
   );
-  /** The photo of a form; none while the photos of an entry are shown. */
-  protected readonly photo = computed(() => {
-    const index = this.index();
-    return index === undefined
-      ? undefined
-      : { path: this.attachments()[index], cover: index === 0 };
+  protected readonly slides = computed(() => {
+    const photos = this.photos();
+    const missing = this.missing();
+    return photos.map((path, index) => {
+      const gone = missing.has(path);
+      const alt = photoAlt(this.title(), index, photos.length, gone);
+      return {
+        path,
+        index,
+        gone,
+        alt: this.t(alt.key, alt.params),
+        near: photoLoaded(index, this.active()),
+        shown: index === this.active(),
+      };
+    });
   });
-  protected readonly heading = computed(() => {
-    const index = this.index();
-    return index === undefined
-      ? { key: 'PHOTOS', params: {} }
-      : {
-          key: 'PHOTO_OF',
-          params: { index: index + 1, count: this.attachments().length },
-        };
-  });
+  /** The slide of a form's photo, alone. */
+  protected readonly slide = computed(() => this.slides()[this.index()]);
+  protected readonly position = computed(() =>
+    this.t('PHOTO_OF', {
+      index: this.active() + 1,
+      count: this.photos().length,
+    }),
+  );
+  private readonly textScale = appTextScale();
+  /** From 130 % text the placeholder leaves out its symbol, so the way to delete the photo stays in sight. */
+  protected readonly largeText = computed(() => this.textScale() >= 1.3);
+  /** At 200 % text on a small phone the position takes a line of its own above the arrows. */
+  protected readonly stackedBar = computed(() => this.textScale() >= 1.75);
+  protected readonly atStart = computed(() => this.active() === 0);
+  protected readonly atEnd = computed(
+    () => this.active() >= this.photos().length - 1,
+  );
 
   constructor() {
-    addIcons({ imageOutline, star });
-    // Swiper names its dots in English; it starts here with the app's text.
+    addIcons({
+      chevronBackOutline,
+      chevronForwardOutline,
+      closeOutline,
+      imageOutline,
+      star,
+    });
     afterRenderEffect(() => {
-      const slides = this.slides()?.nativeElement;
-      if (slides && !slides.swiper) {
-        slides.a11y = {
-          paginationBulletMessage: this.translate.instant('PHOTO_GO_TO', {
-            index: '{{index}}',
-          }) as string,
-        };
-        slides.initialize();
+      const element = this.swiper()?.nativeElement;
+      if (element && !element.swiper) {
+        // Its own names ("slide 1 / 3") and dots would speak English beside
+        // the bar; the bar and the names of the photos say it instead.
+        Object.assign(element, {
+          initialSlide: this.index(),
+          zoom: { maxRatio: 3 },
+          a11y: { enabled: false },
+          keyboard: { enabled: false },
+        });
+        element.initialize();
       }
     });
+  }
+
+  /** Previous and next photo; at both ends the button stays where it is. */
+  protected step(delta: number): void {
+    const next = photoStep(this.active(), this.photos().length, delta);
+    if (next === this.active()) {
+      return;
+    }
+    const swiper = this.swiper()?.nativeElement.swiper;
+    if (swiper) {
+      swiper.slideTo(next);
+    } else {
+      this.show(next);
+    }
+  }
+
+  /** A swipe or a step moved Swiper on. */
+  protected changed(): void {
+    const index = this.swiper()?.nativeElement.swiper?.activeIndex;
+    if (index !== undefined && index !== this.active()) {
+      this.show(index);
+    }
+  }
+
+  /** The arrow keys go through the photos, wherever the focus is. */
+  protected key(event: KeyboardEvent): void {
+    const delta = STEPS[event.key];
+    if (delta === undefined || this.single() || this.photos().length < 2) {
+      return;
+    }
+    event.preventDefault();
+    const rtl = getComputedStyle(event.currentTarget as Element).direction;
+    this.step(rtl === 'rtl' ? -delta : delta);
   }
 
   public dismiss(action?: PhotoAction): void {
@@ -123,6 +204,17 @@ export class PhotoPopoverComponent {
       action ? { dismissed: true, action } : { dismissed: true },
       undefined,
       PhotoPopoverComponent.COMPONENT_ID,
+    );
+  }
+
+  private show(index: number): void {
+    this.active.set(index);
+    const gone = this.slides()[index]?.gone ?? false;
+    this.announcer.announce(
+      this.t(gone ? 'PHOTO_OF_MISSING' : 'PHOTO_OF', {
+        index: index + 1,
+        count: this.photos().length,
+      }),
     );
   }
 }

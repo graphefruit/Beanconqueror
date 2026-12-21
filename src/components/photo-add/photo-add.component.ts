@@ -31,7 +31,12 @@ import { Announcer } from '../../services/a11y/announcer.service';
 import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
-import { withCover, withoutPhoto, withPhotoAt } from '../../stores/photo-rules';
+import {
+  photoTitle,
+  withCover,
+  withoutPhoto,
+  withPhotoAt,
+} from '../../stores/photo-rules';
 import { AsyncImageComponent } from '../async-image/async-image.component';
 
 export type PhotoEntry =
@@ -118,7 +123,11 @@ export class PhotoAddComponent implements DoCheck {
     const path = photos[index];
     let action: PhotoAction | undefined;
     try {
-      action = await this.uiImage.openPhoto(photos, index);
+      action = await this.uiImage.openPhoto(
+        photos,
+        index,
+        photoTitle(this.data()),
+      );
     } catch (error) {
       this.uiLog.warn('Photo could not be opened', error);
       return;

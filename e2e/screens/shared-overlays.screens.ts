@@ -6,12 +6,13 @@ import { BREW_TEST_START, openAddBrew } from '../support/brew-form';
 import { detailName } from '../support/details';
 import { startWithFirstBrew } from '../support/first-brew';
 import {
+  galleryPhoto,
   MODELS_URL,
   openAutomaticBackups,
   openModelChooser,
   openSettingsWithOpenAi,
   openTimeDialog,
-  photoSlides,
+  photoGallery,
   showDataCorruption,
   showStartError,
   startWithBeanPhotos,
@@ -105,8 +106,9 @@ test('photo gallery', async ({ page, baseURL }) => {
     `${baseURL}/assets/img/water-presets/empirical-water-glacial.png`,
   ]);
   await card.locator('async-image').click();
-  await expect(photoSlides(page)).toHaveCount(2);
-  await expect(photoSlides(page).first().getByRole('img')).toBeVisible();
+  await expect(
+    galleryPhoto(photoGallery(page, BEANS.blend), BEANS.blend, 1, 2),
+  ).toBeVisible();
   await shot(page, 'photo-gallery');
 });
 
@@ -117,10 +119,9 @@ test('photos in the bean details', async ({ page, baseURL }) => {
   ]);
   await card.getByText(BEANS.blend).click();
   await expect(detailName(page)).toHaveText(BEANS.blend);
-  const photos = page.locator('photo-view');
+  const photos = page.getByRole('region', { name: 'Photos', exact: true });
   await photos.scrollIntoViewIfNeeded();
-  await expect(photoSlides(page)).toHaveCount(2);
-  await expect(photoSlides(page).first().getByRole('img')).toBeVisible();
+  await expect(photos.getByRole('button')).toHaveCount(2);
   await shot(page, 'bean-details-photos');
 });
 

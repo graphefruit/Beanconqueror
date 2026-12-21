@@ -19,6 +19,7 @@ import { IBean } from '../../../../interfaces/bean/iBean';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UIImage } from '../../../../services/uiImage';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -112,6 +113,7 @@ describe('BeansDetailComponent', () => {
           },
         },
         { provide: BeanMenu, useValue: menu },
+        { provide: UIImage, useValue: { viewPhotos: () => Promise.resolve() } },
         { provide: RoastIndexStore, useValue: { index: roastsIndex } },
         { provide: AppClock, useValue: { today: signal(NOW) } },
         { provide: BeanStore, useValue: { byUuid: stored } },
