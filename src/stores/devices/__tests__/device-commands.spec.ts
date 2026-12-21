@@ -246,10 +246,11 @@ describe('DeviceCommands', () => {
       harness.bluetooth.getScale.and.returnValue({
         device_id: E,
       } as BluetoothScale);
-      const before = devices.scaleState();
+      const before = devices.inUseState(BluetoothTypes.SCALE);
       const entry = devices.known(BluetoothTypes.SCALE, F);
 
       expect(await devices.forget(BluetoothTypes.SCALE, F)).toBeTrue();
+      const after = devices.inUseState(BluetoothTypes.SCALE);
 
       expect(steps).toEqual([`disconnectById ${F} (scale_id ${E})`]);
       expect(harness.stored().scale_setups).toEqual([{ id: E, role: 'all' }]);
@@ -257,7 +258,7 @@ describe('DeviceCommands', () => {
         harness.stored().known_bluetooth_devices.map((each) => each.id),
       ).toEqual([E]);
 
-      await devices.restore(entry, before);
+      await devices.restore(entry, before, after);
       expect(harness.stored().scale_setups).toEqual(
         TWO_SCALES.scale_setups as never,
       );
@@ -334,6 +335,65 @@ describe('DeviceCommands', () => {
       devices.connectScaleNow(F);
 
       expect(steps).toEqual([`connectScale ${F} LUNAR (scale_id ${E})`]);
+    });
+  });
+
+  describe('undoing forgetting the device in use', () => {
+    const POPSICLE = {
+      kind: BluetoothTypes.PRESSURE,
+      type: 'POPSICLE',
+      id: 'P1',
+      name: 'Popsicle',
+      label: '',
+      last_connected: 100,
+      platform: 'android' as const,
+    };
+
+    beforeEach(() =>
+      given({
+        pressure_id: 'P1',
+        pressure_type: 'POPSICLE',
+        known_bluetooth_devices: [POPSICLE],
+      } as Partial<ISettings>),
+    );
+
+    async function forgetPopsicle() {
+      const before = devices.inUseState(BluetoothTypes.PRESSURE);
+      const entry = devices.known(BluetoothTypes.PRESSURE, 'P1');
+      expect(await devices.forget(BluetoothTypes.PRESSURE, 'P1')).toBeTrue();
+      expect(harness.stored().pressure_id).toBe('');
+      return {
+        before,
+        entry,
+        after: devices.inUseState(BluetoothTypes.PRESSURE),
+      };
+    }
+
+    it('makes it the device in use again, so that it connects on the next start', async () => {
+      const { before, entry, after } = await forgetPopsicle();
+
+      expect(await devices.restore(entry, before, after)).toBeTrue();
+
+      expect(harness.stored().pressure_id).toBe('P1');
+      expect(harness.stored().pressure_type).toBe('POPSICLE');
+      expect(harness.stored().known_bluetooth_devices).toEqual([
+        POPSICLE,
+      ] as never);
+      // It stays disconnected until then.
+      expect(harness.bluetooth.disconnectById.calls.count()).toBe(1);
+    });
+
+    it('keeps a device connected in the meantime in use', async () => {
+      const { before, entry, after } = await forgetPopsicle();
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+      await editor.change({ pressure_id: 'P2' });
+
+      await devices.restore(entry, before, after);
+
+      expect(harness.stored().pressure_id).toBe('P2');
+      expect(
+        harness.stored().known_bluetooth_devices.map((each) => each.id),
+      ).toEqual(['P1']);
     });
   });
 

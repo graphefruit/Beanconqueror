@@ -62,10 +62,9 @@ interface Screen {
   uncut?: string;
 }
 
-// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
+// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test);
+// it wraps, the end of its id stays a line of its own.
 const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
-const DEVICE_NAMES =
-  '.bq-status .bq-oneline, .scale-status .bq-oneline, .known-name';
 
 const withLongScaleName = (data: FirstBrewData) => {
   const settings: StoredSettings = data.SETTINGS[0];
@@ -258,14 +257,12 @@ const SCREENS: Screen[] = [
         'the head title, the name of the scale as one long word, reaches past the screen edge; Ionic ends it in "…"',
     },
     seed: withLongScaleName,
-    oneLine: DEVICE_NAMES,
   },
   {
     name: 'known devices',
     open: fromDevices('bekannte-geraete'),
     rows: true,
     seed: withLongScaleName,
-    oneLine: DEVICE_NAMES,
   },
   {
     name: 'data',

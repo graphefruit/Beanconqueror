@@ -1307,7 +1307,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Exportujte všechna data (včetně všech obrázků a průtokových profilů) do vybraného adresáře.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} již v vybraném adresáři existuje. Prosím, vyčistěte adresář a zkuste to znovu.",
     "EXPORT_COMPLETED": "Export byl dokončen.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth není aktivován, prosím aktivujte ho, aby správně fungoval",
     "SEARCH_BLUETOOTH_DEVICES": "Vyhledat zařízení Bluetooth",
     "CONNECT_SCALE": "Připojit váhu",
     "CONNECT_PRESSURE": "Připojit tlakoměr",

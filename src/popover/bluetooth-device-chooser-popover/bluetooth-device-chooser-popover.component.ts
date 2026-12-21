@@ -34,6 +34,7 @@ import {
 import { addIcons } from 'ionicons';
 import { refreshOutline } from 'ionicons/icons';
 
+import { Device } from '@capacitor/device';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, Subscription, tap } from 'rxjs';
 
@@ -44,22 +45,25 @@ import { HeaderComponent } from '../../components/header/header.component';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
-import { FormatDatePipe } from '../../pipes/formatDate';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
+import { pluralKey } from '../../stores/core/plural-key';
 import { DeviceState } from '../../stores/devices/device-state';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import {
   activeId,
   afterPickedSearch,
   ConnectProblem,
+  deviceLine,
   knownDeviceRows,
+  KnownDeviceStatus,
   phonePlatform,
   PickedSearchEvent,
   sameDevice,
+  shortId,
 } from '../../stores/settings/known-device-rules';
 import {
   brandCommandDelay,
@@ -92,6 +96,8 @@ export interface PickedDevice {
   type: string;
   name: string;
   title: string;
+  /** The end of its id, which tells it from another of the same name (shortId). */
+  short: string;
   found: boolean;
 }
 
@@ -99,6 +105,7 @@ export type ChooserStep = 'waiting-start' | 'searching' | 'connecting';
 
 export interface ChooserBusy {
   step: ChooserStep;
+  /** The device with the end of its id, "Office · 5E08"; '' for none. */
   title: string;
 }
 
@@ -116,15 +123,44 @@ export const PICKED_CONNECT_MS = 30_000;
 /** Android answers GATT 133 when connecting right after the scan stopped. */
 export const ANDROID_SCAN_SETTLE_MS = 500;
 
-const PERMISSION_MISSING = 'BLUETOOTH_DEVICE_CHOOSER_HINT.PERMISSION_MISSING';
+/** Why the search cannot find devices: a finding and, where it helps, what to do. */
+export interface SearchHint {
+  readonly reason: 'bluetooth-off' | 'permission';
+  readonly title: string;
+  readonly text?: string;
+}
 
-const STATUS_KEYS = {
+/** iOS does not tell Bluetooth off from not allowed for the app. */
+const IOS_BLUETOOTH_OFF: SearchHint = {
+  reason: 'bluetooth-off',
+  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_OR_NOT_ALLOWED',
+  text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON_OR_ALLOW',
+};
+const ANDROID_BLUETOOTH_OFF: SearchHint = {
+  reason: 'bluetooth-off',
+  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF',
+};
+/** Android from 12 asks for nearby devices, up to 11 for the location. */
+const NO_NEARBY_DEVICES: SearchHint = {
+  reason: 'permission',
+  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.NO_NEARBY_DEVICES',
+  text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW',
+};
+const NO_LOCATION: SearchHint = {
+  reason: 'permission',
+  title: 'BLUETOOTH_DEVICE_CHOOSER_HINT.NO_LOCATION',
+  text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW',
+};
+
+/** Android up to 11 finds Bluetooth devices only with the location on. */
+const LAST_SDK_WITH_LOCATION = 30;
+
+/** A known device gets a word only where it differs from not being seen. */
+const STATUS_KEYS: Partial<Record<KnownDeviceStatus, string>> = {
   connected: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
   'in-range': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.IN_RANGE',
-  searching: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.SEARCHING',
-  'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
   'other-phone': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.OTHER_PHONE',
-} as const;
+};
 
 const STEP_KEYS: Record<ChooserStep, string> = {
   'waiting-start': 'BLUETOOTH_DEVICE_CHOOSER.STEP.WAITING_START',
@@ -180,6 +216,11 @@ function inUsePatch(kind: KnownDeviceKind, device: FoundDevice): SettingsPatch {
   }
 }
 
+/** A device in a sentence: its name and the end of its id, "Office · 5E08". */
+export function named(device: Pick<PickedDevice, 'title' | 'short'>): string {
+  return device.short ? `${device.title} · ${device.short}` : device.title;
+}
+
 function isKnownKind(
   type: BluetoothTypes | undefined,
 ): type is KnownDeviceKind {
@@ -199,7 +240,6 @@ function isKnownKind(
   imports: [
     FormsModule,
     TranslatePipe,
-    FormatDatePipe,
     IonHeader,
     IonContent,
     IonButton,
@@ -250,13 +290,13 @@ export class BluetoothDeviceChooserPopoverComponent
   public readonly foundDevices = signal<FoundDevice[]>([]);
   /** Undefined until the first search starts. */
   public readonly searchRunning = signal<boolean | undefined>(undefined);
-  /** Text key of why the search cannot find devices; the next search that passes the checks clears it. */
-  public readonly searchHint = signal<string | undefined>(undefined);
+  /** Why the search cannot find devices; the next search that passes the checks clears it. */
+  public readonly searchHint = signal<SearchHint | undefined>(undefined);
+  /** Android up to 11: the location must be on to find devices. */
+  public readonly locationNeeded = signal(false);
   /** While the chooser waits for, searches or connects a picked device. */
   public readonly busy = signal<ChooserBusy | undefined>(undefined);
   public readonly problem = signal<ChooserProblem | undefined>(undefined);
-
-  protected readonly dateFormat = computed(() => this.settings().date_format);
 
   private readonly kind = computed(() => {
     const type = this.bluetoothTypeSearch();
@@ -285,24 +325,62 @@ export class BluetoothDeviceChooserPopoverComponent
         searching: this.searchRunning() === true,
         platform: phonePlatform(this.platform),
       },
-    ).map((row) => ({ ...row, statusKey: STATUS_KEYS[row.status] }));
+    ).map((row) => {
+      const key = STATUS_KEYS[row.status];
+      return {
+        ...row,
+        ...deviceLine(row.title, row.short, [
+          key && (this.translate.instant(key) as string),
+        ]),
+      };
+    });
   });
 
-  /** Found devices the chooser does not know yet. */
+  /** Found devices the chooser does not know yet, with the end of their id. */
   public readonly newDevices = computed(() => {
     const kind = this.kind();
     const known = this.knownDevices();
-    return this.foundDevices().filter(
-      (device) =>
-        kind === undefined ||
-        !known.some((row) =>
-          sameDevice({ kind, id: row.id }, { kind, id: device.id }),
-        ),
-    );
+    const found = this.foundDevices();
+    const ids = found.map((device) => device.id);
+    return found
+      .filter(
+        (device) =>
+          kind === undefined ||
+          !known.some((row) =>
+            sameDevice({ kind, id: row.id }, { kind, id: device.id }),
+          ),
+      )
+      .map((device) => {
+        const title = device.name || device.type;
+        return {
+          ...device,
+          title,
+          ...deviceLine(title, shortId(device.id, ids)),
+        };
+      });
   });
 
+  /** A search ran its time without a new device; not when it could not search. */
   public readonly nothingFound = computed(
-    () => this.newDevices().length === 0 && this.searchRunning() === false,
+    () =>
+      this.newDevices().length === 0 &&
+      this.searchRunning() === false &&
+      this.searchHint() === undefined,
+  );
+
+  /** "Searching …" stands while a search runs that can find something. */
+  public readonly searching = computed(
+    () =>
+      this.searchRunning() === true &&
+      this.searchHint() === undefined &&
+      this.busy()?.step !== 'waiting-start',
+  );
+
+  /** Where the search found nothing or could not search, the foot offers to search again. */
+  public readonly offersSearch = computed(
+    () =>
+      (this.nothingFound() || this.searchHint() !== undefined) &&
+      this.deviceSelection() === '',
   );
 
   private readonly activeRow = computed(() => {
@@ -351,6 +429,17 @@ export class BluetoothDeviceChooserPopoverComponent
     return busy ? STEP_KEYS[busy.step] : '';
   });
 
+  /** Device and previous device of the problem as named in its sentences. */
+  public readonly problemNames = computed(() => {
+    const problem = this.problem();
+    return problem
+      ? {
+          device: named(problem.device),
+          previous: problem.previous && named(problem.previous),
+        }
+      : undefined;
+  });
+
   public readonly problemKey = computed(() => {
     const problem = this.problem();
     return problem ? PROBLEM_KEYS[problem.reason] : '';
@@ -383,10 +472,11 @@ export class BluetoothDeviceChooserPopoverComponent
   }
 
   public async ngOnInit() {
+    void this.readLocationNeeded();
     // The start connection scans and connects the saved devices; a search of the chooser would take its scan.
     if (this.deviceState.startConnectionRunning()) {
       const attempt = this.attempt;
-      this.setBusy('waiting-start', '');
+      this.setBusy('waiting-start', undefined);
       await this.deviceState.startConnectionDone();
       if (attempt !== this.attempt) {
         return;
@@ -396,17 +486,35 @@ export class BluetoothDeviceChooserPopoverComponent
     await this.searchDevices();
   }
 
+  private async readLocationNeeded(): Promise<void> {
+    if (!this.platform.is('android')) {
+      return;
+    }
+    try {
+      const { androidSDKVersion } = await Device.getInfo();
+      this.locationNeeded.set(
+        androidSDKVersion !== undefined &&
+          androidSDKVersion <= LAST_SDK_WITH_LOCATION,
+      );
+    } catch {
+      // Without the version the hint about the location is left out.
+    }
+  }
+
   public research() {
     this.deviceSelection.set('');
     this.foundDevices.set([]);
     void this.searchDevices();
   }
 
-  /** Asks for what is missing and returns the text key of what is still missing then. */
-  private async checkPermissions(
-    tellBluetoothOff = true,
-  ): Promise<string | undefined> {
-    if (this.platform.is('ios')) {
+  /**
+   * Asks for what is missing and returns why the search cannot find devices
+   * then. The Android question is explained first; Bluetooth off shows only
+   * in the chooser, without a message of its own.
+   */
+  private async checkPermissions(): Promise<SearchHint | undefined> {
+    const ios = this.platform.is('ios');
+    if (ios) {
       await this.uiAlert.showLoadingSpinner();
       await this.bleManager.enableIOSBluetooth();
       await this.uiAlert.hideLoadingSpinner();
@@ -437,21 +545,16 @@ export class BluetoothDeviceChooserPopoverComponent
       hasBluetoothPermission =
         await this.bleManager.requestBluetoothPermissions();
     }
-    if (!hasLocationPermission || !hasBluetoothPermission) {
-      return PERMISSION_MISSING;
+    if (!hasBluetoothPermission) {
+      return NO_NEARBY_DEVICES;
+    }
+    if (!hasLocationPermission) {
+      return NO_LOCATION;
     }
 
     const bleEnabled: boolean = await this.bleManager.isBleEnabled();
     if (bleEnabled === false) {
-      if (tellBluetoothOff) {
-        await this.uiAlert.showMessage(
-          'BLUETOOTH_NOT_ENABLED',
-          undefined,
-          undefined,
-          true,
-        );
-      }
-      return 'BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF';
+      return ios ? IOS_BLUETOOTH_OFF : ANDROID_BLUETOOTH_OFF;
     }
     return undefined;
   }
@@ -460,14 +563,60 @@ export class BluetoothDeviceChooserPopoverComponent
     this.announcer.announce(this.translate.instant(key, params));
   }
 
+  private announceHint(hint: SearchHint) {
+    this.announcer.announce(
+      [hint.title, hint.text]
+        .filter((key): key is string => !!key)
+        .map((key) => this.translate.instant(key) as string)
+        .join(' '),
+    );
+  }
+
+  /** "Search finished, 2 new devices"; with none, what to check. */
+  private announceSearchDone() {
+    const count = this.newDevices().length;
+    if (count > 0) {
+      this.announce(
+        pluralKey(
+          'BLUETOOTH_DEVICE_CHOOSER.SEARCH_DONE',
+          count,
+          this.translate.getCurrentLang() ?? 'en',
+        ),
+        { count: String(count) },
+      );
+      return;
+    }
+    const { title, tips } = this.nothingFoundTips();
+    this.announcer.announce(
+      [title, ...tips]
+        .map((key) => this.translate.instant(key) as string)
+        .join(' '),
+    );
+  }
+
+  /** What to check when nothing was found, in the order shown. */
+  public readonly nothingFoundTips = computed(() => ({
+    title: 'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND',
+    tips: [
+      'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND_NEARBY',
+      'BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND_OTHER_APP',
+      ...(this.locationNeeded()
+        ? ['BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND_LOCATION']
+        : []),
+    ],
+  }));
+
   private async searchDevices() {
     const hint = await this.checkPermissions();
     this.searchHint.set(hint);
     if (hint) {
-      this.announce(hint);
+      this.announceHint(hint);
+    } else {
+      this.announce('BLUETOOTH_DEVICE_CHOOSER.SEARCHING');
     }
     this.destroySearchSubscription();
 
+    // Searched even so: a device that is found still shows.
     this.searchRunning.set(true);
     this.subscriptionToSearchDevices = this.bleManager
       .scanForDevicesAndReport(this.bluetoothTypeSearch())
@@ -475,8 +624,8 @@ export class BluetoothDeviceChooserPopoverComponent
         // complete comes only when a search ran to its end, not when it is stopped by closing or searching again.
         tap({
           complete: () => {
-            if (this.newDevices().length === 0) {
-              this.announce('BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT');
+            if (this.searchHint() === undefined) {
+              this.announceSearchDone();
             }
           },
         }),
@@ -565,11 +714,14 @@ export class BluetoothDeviceChooserPopoverComponent
   public async reconnectPrevious() {
     const previous = this.problem()?.previous;
     const kind = this.kind();
-    // The device in use is never searched again: connected, it no longer advertises.
+    // A connected device is never searched again: it no longer advertises.
+    // The one stored as in use may be disconnected (two scales keep their roles).
+    const connected = this.connectedId();
     if (
       previous &&
       kind !== undefined &&
-      previous.id !== activeId(this.settings(), kind)
+      (connected === '' ||
+        !sameDevice({ kind, id: previous.id }, { kind, id: connected }))
     ) {
       this.deviceSelection.set(previous.id);
       await this.connectPicked({ ...previous, found: false }, undefined);
@@ -594,8 +746,20 @@ export class BluetoothDeviceChooserPopoverComponent
       type: found?.type ?? known?.type ?? '',
       name,
       title: known?.title || name || found?.type || '',
+      short: this.shortIdOf(id),
       found: !!found,
     };
+  }
+
+  /** As the rows show it; a found device among the others found. */
+  private shortIdOf(id: string): string {
+    return (
+      this.knownDevices().find((row) => row.id === id)?.short ??
+      shortId(
+        id,
+        this.foundDevices().map((device) => device.id),
+      )
+    );
   }
 
   private pickedActive(): PickedDevice | undefined {
@@ -606,12 +770,14 @@ export class BluetoothDeviceChooserPopoverComponent
           type: active.type,
           name: '',
           title: active.title,
+          short: active.short,
           found: false,
         }
       : undefined;
   }
 
-  private setBusy(step: ChooserStep, title: string) {
+  private setBusy(step: ChooserStep, device: PickedDevice | undefined) {
+    const title = device ? named(device) : '';
     this.busy.set({ step, title });
     this.announce(STEP_KEYS[step], { name: title });
   }
@@ -623,7 +789,7 @@ export class BluetoothDeviceChooserPopoverComponent
   ) {
     this.busy.set(undefined);
     this.problem.set({ reason, device, previous });
-    this.announce(PROBLEM_KEYS[reason], { name: device.title });
+    this.announce(PROBLEM_KEYS[reason], { name: named(device) });
     // The message first, so that a screen reader reads it before the buttons; Tab goes on to "Try again".
     focusAfterRender(this.injector, () => this.problemText()?.nativeElement);
   }
@@ -663,25 +829,21 @@ export class BluetoothDeviceChooserPopoverComponent
     let hit: FoundDevice | undefined = device.found ? device : undefined;
     if (!hit) {
       if (this.deviceState.startConnectionRunning()) {
-        this.setBusy('waiting-start', device.title);
+        this.setBusy('waiting-start', device);
         await this.deviceState.startConnectionDone();
         if (stale()) {
           return;
         }
       }
-      const hint = await this.checkPermissions(false);
+      const hint = await this.checkPermissions();
       if (stale()) {
         return;
       }
       if (hint) {
-        this.showProblem(
-          hint === PERMISSION_MISSING ? 'permission' : 'bluetooth-off',
-          device,
-          previous,
-        );
+        this.showProblem(hint.reason, device, previous);
         return;
       }
-      this.setBusy('searching', device.title);
+      this.setBusy('searching', device);
       const result = await this.searchPicked(kind, device.id);
       if (stale()) {
         return;
@@ -693,7 +855,7 @@ export class BluetoothDeviceChooserPopoverComponent
       hit = result;
     }
 
-    this.setBusy('connecting', device.title);
+    this.setBusy('connecting', device);
     if (this.platform.is('android')) {
       await sleep(ANDROID_SCAN_SETTLE_MS);
       if (stale()) {

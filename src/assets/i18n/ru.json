@@ -1292,7 +1292,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "",
     "EXPORT_COMPLETED": "",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth не включен, включите для корректной работы",
     "SEARCH_BLUETOOTH_DEVICES": "",
     "CONNECT_SCALE": "Подключить весы",
     "CONNECT_PRESSURE": "Подключить устройство для давления",

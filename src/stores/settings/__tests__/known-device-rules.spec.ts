@@ -6,16 +6,20 @@ import {
   afterPickedSearch,
   CONNECTED_REFRESH_SECONDS,
   ConnectedDevice,
+  deviceLine,
   DeviceSighting,
   deviceTitle,
+  inUseFields,
   knownDeviceRows,
   knownOfKind,
+  knownRowWord,
   MAX_KNOWN_DEVICES_PER_KIND,
   mergedOnImport,
   phonePlatform,
   recordConnected,
   sanitizeKnownDevices,
   seedKnownDevices,
+  shortId,
   withConnected,
   withDeviceKnownDevices,
   withLabel,
@@ -733,6 +737,7 @@ describe('known Bluetooth devices', () => {
         title: 'new',
         name: 'new',
         label: '',
+        short: 'A2',
         status: 'in-range',
         lastConnected: NOW - 60,
         active: false,
@@ -801,6 +806,137 @@ describe('known Bluetooth devices', () => {
         sighting({ platform: 'ios' }),
       );
       expect(onIos[0].status).toBe('not-found');
+    });
+  });
+
+  describe('shortId', () => {
+    it('is the last four characters of a MAC or iOS id, in capitals', () => {
+      expect(shortId('c4:5e:21:08:3f:2a')).toBe('3F2A');
+      expect(shortId('7C1E9A52-0B4D-4F3A-8E21-5D9B6A0C91c0')).toBe('91C0');
+    });
+
+    it('takes six when another device of the list ends the same', () => {
+      const ids = [
+        'AA:BB:CC:11:3F:2A',
+        'AA:BB:CC:22:3F:2A',
+        'AA:BB:CC:33:00:01',
+      ];
+
+      expect(shortId(ids[0], ids)).toBe('113F2A');
+      expect(shortId(ids[1], ids)).toBe('223F2A');
+      expect(shortId(ids[2], ids)).toBe('0001');
+    });
+
+    it('does not count the device itself, also in another case', () => {
+      expect(shortId('AA:BB:CC:DD:3F:2A', ['aa:bb:cc:dd:3f:2a'])).toBe('3F2A');
+    });
+  });
+
+  describe('the rows give the short id', () => {
+    it('with six characters for two devices that end the same', () => {
+      const rows = knownDeviceRows(
+        [
+          known({ id: 'AA:BB:CC:11:3F:2A' }),
+          known({ id: 'AA:BB:CC:22:3F:2A' }),
+        ],
+        BluetoothTypes.SCALE,
+        NO_ACTIVE,
+        {
+          connectedId: '',
+          foundIds: [],
+          searching: false,
+          platform: 'android',
+        },
+      );
+
+      expect(rows.map((row) => row.short)).toEqual(['113F2A', '223F2A']);
+    });
+  });
+
+  describe('deviceLine', () => {
+    it('puts the short id first and leaves out what does not apply', () => {
+      expect(
+        deviceLine('BOOKOO_SC', '3F2A', ['for filter', undefined, 'connected']),
+      ).toEqual({
+        line: '3F2A · for filter · connected',
+        said: 'BOOKOO_SC, 3F2A, for filter, connected',
+      });
+      expect(deviceLine('MEATER', 'EE11')).toEqual({
+        line: 'EE11',
+        said: 'MEATER, EE11',
+      });
+    });
+  });
+
+  describe('knownRowWord', () => {
+    it('says connected, in use or from another phone; nothing for the rest', () => {
+      expect(knownRowWord({ status: 'connected', active: true })).toBe(
+        'connected',
+      );
+      expect(knownRowWord({ status: 'not-found', active: true })).toBe(
+        'in-use',
+      );
+      expect(knownRowWord({ status: 'other-phone', active: false })).toBe(
+        'other-phone',
+      );
+      expect(knownRowWord({ status: 'not-found', active: false })).toBe(
+        undefined,
+      );
+    });
+
+    it('leaves in use out where a role or the status card says it', () => {
+      const row = { status: 'not-found', active: true } as const;
+
+      expect(knownRowWord(row, { roleShown: true })).toBe(undefined);
+      expect(knownRowWord(row, { quiet: true })).toBe(undefined);
+      expect(
+        knownRowWord({ status: 'connected', active: true }, { quiet: true }),
+      ).toBe(undefined);
+      expect(
+        knownRowWord(
+          { status: 'connected', active: false },
+          { roleShown: true },
+        ),
+      ).toBe('connected');
+    });
+  });
+
+  describe('inUseFields', () => {
+    it('are the id and type of the device in use of the kind', () => {
+      const settings = {
+        ...NO_ACTIVE,
+        pressure_id: 'P1',
+        pressure_type: 'POPSICLE',
+        scale_id: 'S1',
+      } as typeof NO_ACTIVE;
+
+      expect(inUseFields(settings, BluetoothTypes.PRESSURE)).toEqual({
+        pressure_id: 'P1',
+        pressure_type: settings.pressure_type,
+      });
+      expect(settings.pressure_type as string).toBe('POPSICLE');
+      expect(inUseFields(settings, BluetoothTypes.TDS)).toEqual({
+        refractometer_id: '',
+        refractometer_type: null,
+      });
+    });
+
+    it('take the roles of the scales along', () => {
+      const setups = [
+        { id: 'S1', role: 'filter' as const },
+        { id: 'S2', role: 'espresso' as const },
+      ];
+
+      expect(
+        inUseFields(
+          { ...NO_ACTIVE, scale_id: 'S1', scale_setups: setups },
+          BluetoothTypes.SCALE,
+        ),
+      ).toEqual({
+        scale_id: 'S1',
+        scale_type: null,
+        scale_setups: setups,
+      });
     });
   });
 

@@ -141,6 +141,7 @@ describe('profile hub rules', () => {
       kind: BluetoothTypes.SCALE,
       connection,
       name,
+      short: '',
       count: connection === 'none' ? 0 : 1,
     });
     expect(devicesState({ bluetooth: [], machines: [] }, 'en')).toEqual([
@@ -169,6 +170,7 @@ describe('profile hub rules', () => {
               kind: BluetoothTypes.PRESSURE,
               connection: 'connected',
               name: 'P',
+              short: '',
               count: 1,
             },
             scale('saved', 'Decent'),

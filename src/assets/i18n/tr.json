@@ -1307,7 +1307,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Tüm verileri (tüm resimler ve Flow profilleri dahil) seçilen dizine aktarın.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} seçilen dizinde zaten mevcut. Lütfen dizini temizleyin ve tekrar deneyin.",
     "EXPORT_COMPLETED": "Dışa aktarma tamamlandı.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth etkin değil, düzgün çalışması için lütfen etkinleştirin",
     "SEARCH_BLUETOOTH_DEVICES": "Bluetooth Cihazlarını Ara",
     "CONNECT_SCALE": "Tartı bağlantısı",
     "CONNECT_PRESSURE": "Basınç Bağlantısı",

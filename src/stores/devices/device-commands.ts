@@ -6,7 +6,7 @@ import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
-import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
+import { ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import {
   AddedScale,
@@ -16,8 +16,10 @@ import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDev
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
+import { undoUnchanged } from '../settings/device-rules';
 import {
   activeId,
+  inUseFields,
   knownOfKind,
   sameDevice,
   withLabel,
@@ -214,15 +216,8 @@ export class DeviceCommands {
   }
 
   /** What a scale role change or forgetting may change, to undo it. */
-  public scaleState(): SettingsPatch {
-    const settings = this.settings();
-    return {
-      scale_setups: Array.isArray(settings.scale_setups)
-        ? (settings.scale_setups as IScaleSetup[])
-        : undefined,
-      scale_id: settings.scale_id,
-      scale_type: settings.scale_type,
-    };
+  public inUseState(type: DeviceType): SettingsPatch {
+    return inUseFields(this.settings(), type);
   }
 
   /**
@@ -257,13 +252,19 @@ export class DeviceCommands {
     return knownIn(this.settings(), type, id);
   }
 
-  /** Lists a forgotten device again, as it was stored, with the scale roles of before (`scaleState`). */
+  /**
+   * Lists a forgotten device again, as it was stored, with the device in use
+   * and the scale roles of `before` (`inUseState`). A field is only written
+   * back while it still holds what forgetting left (`after`): a device
+   * connected in the meantime stays in use.
+   */
   public restore(
     entry: IKnownBluetoothDevice,
-    scales: SettingsPatch = {},
+    before: SettingsPatch = {},
+    after: SettingsPatch = {},
   ): Promise<boolean> {
     return this.change((current) => ({
-      ...scales,
+      ...undoUnchanged(before, after, current),
       known_bluetooth_devices: [
         ...withoutDevice(current.known_bluetooth_devices ?? [], entry),
         entry,

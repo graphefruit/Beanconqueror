@@ -1307,7 +1307,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Exporte todos os dados (incluindo todas as imagens e perfis de fluxo) para o diretório selecionado.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} já existe no diretório selecionado. Por favor, limpe o diretório e tente novamente.",
     "EXPORT_COMPLETED": "A exportação foi concluída.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth não ativado, ative para funcionar corretamente",
     "SEARCH_BLUETOOTH_DEVICES": "Pesquisar dispositivos Bluetooth",
     "CONNECT_SCALE": "Conectar a balança",
     "CONNECT_PRESSURE": "Conectar sensor de pressão",

@@ -18,6 +18,7 @@ import {
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { FakeScale } from '../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
@@ -298,9 +299,13 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
 
       expect(scans[0].observed).toBeFalse();
       expect(scans.length).toBe(2);
-      expect(chooser.busy()).toEqual({ step: 'searching', title: 'LUNAR-2' });
+      // Named with the end of its id, which tells it from another of the same name.
+      expect(chooser.busy()).toEqual({
+        step: 'searching',
+        title: 'LUNAR-2 · EE02',
+      });
       expect(announce).toHaveBeenCalledWith(
-        'BLUETOOTH_DEVICE_CHOOSER.STEP.SEARCHING(LUNAR-2)',
+        'BLUETOOTH_DEVICE_CHOOSER.STEP.SEARCHING(LUNAR-2 · EE02)',
       );
 
       lastScan().next({ id: 'ff', type: ScaleType.DECENT });
@@ -357,7 +362,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       expect(chooser.busy()).toBeUndefined();
       expect(lastScan().observed).toBeFalse();
       expect(announce).toHaveBeenCalledWith(
-        'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.OFFLINE(LUNAR-2)',
+        'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.OFFLINE(LUNAR-2 · EE02)',
       );
       expect(fake.connectPickedDevice).not.toHaveBeenCalled();
       expect(change).not.toHaveBeenCalled();
@@ -746,17 +751,26 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       }),
     );
 
-    it('never searches again for the scale in use', async () => {
+    it('never searches again for the scale connected', async () => {
+      TestBed.inject(DeviceState).setScale(new FakeScale(OLD_ID));
       const chooser = await openChooser();
       const searches = scans.length;
       chooser.problem.set({
         reason: 'offline',
-        device: { id: NEW_ID, type: '', name: '', title: 'new', found: false },
+        device: {
+          id: NEW_ID,
+          type: '',
+          name: '',
+          title: 'new',
+          short: 'EE02',
+          found: false,
+        },
         previous: {
           id: OLD_ID,
           type: '',
           name: '',
           title: 'old',
+          short: 'EE01',
           found: false,
         },
       });
@@ -768,6 +782,47 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       expect(chooser.deviceSelection()).not.toBe(OLD_ID);
       chooser.ngOnDestroy();
     });
+  });
+
+  it('connects the previous scale again after a failed switch, also while scale roles are stored', async () => {
+    withActiveScale();
+    settings.update((current) => ({
+      ...current,
+      scale_setups: [{ id: OLD_ID, role: 'all' }],
+    }));
+    const chooser = await openChooser();
+    chooser.problem.set({
+      reason: 'timeout',
+      device: {
+        id: NEW_ID,
+        type: ScaleType.LUNAR,
+        name: '',
+        title: 'LUNAR-2',
+        short: 'EE02',
+        found: false,
+      },
+      previous: {
+        id: OLD_ID,
+        type: ScaleType.LUNAR,
+        name: '',
+        title: 'LUNAR-1',
+        short: 'EE01',
+        found: false,
+      },
+    });
+    const searches = scans.length;
+
+    void chooser.reconnectPrevious();
+    await drainMicrotasks();
+
+    // The scale stored as in use was left for the switch: it is searched again.
+    expect(scans.length).toBe(searches + 1);
+    expect(chooser.deviceSelection()).toBe(OLD_ID);
+    expect(chooser.busy()).toEqual({
+      step: 'searching',
+      title: 'LUNAR-1 · EE01',
+    });
+    chooser.ngOnDestroy();
   });
 
   describe('two scales', () => {
@@ -877,7 +932,14 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         scans[0].next(machine);
 
         expect(chooser.knownDevices()).toEqual([]);
-        expect(chooser.newDevices()).toEqual([machine]);
+        expect(chooser.newDevices()).toEqual([
+          {
+            ...machine,
+            title: 'Meticulous',
+            line: 'CC',
+            said: 'Meticulous, CC',
+          },
+        ]);
         expect(chooser.switching()).toBeFalse();
 
         chooser.deviceSelection.set('cc');

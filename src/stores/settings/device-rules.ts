@@ -7,7 +7,12 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { TypePicture } from '../core/list-picture';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { preparationPicture } from '../preparations/preparation-rules';
-import { activeId, deviceTitle, knownOfKind } from './known-device-rules';
+import {
+  activeId,
+  deviceTitle,
+  knownOfKind,
+  shortId,
+} from './known-device-rules';
 import {
   readSetups,
   scaleTitle,
@@ -34,6 +39,8 @@ export interface BluetoothDeviceRow {
    * scales the connected one, else the one for everything.
    */
   readonly name: string;
+  /** The end of its id beside the name, '' for none (shortId). */
+  readonly short: string;
   /** How many are set up: two with two scales, else one or none. */
   readonly count: number;
 }
@@ -51,7 +58,6 @@ export interface MachineRow {
 export interface DevicesOverview {
   readonly bluetooth: readonly BluetoothDeviceRow[];
   readonly machines: readonly MachineRow[];
-  readonly knownCount: number;
 }
 
 type Preparation = Pick<
@@ -88,22 +94,6 @@ export function activeDeviceName(
   return deviceTitle(active);
 }
 
-/** When the device in use of a kind last connected, in Unix seconds; 0 when not known. */
-export function activeDeviceLastConnected(
-  settings: DeepReadonly<ISettings>,
-  kind: KnownDeviceKind,
-): number {
-  if (activeId(settings, kind) === '') {
-    return 0;
-  }
-  const [active] = knownOfKind(
-    settings.known_bluetooth_devices ?? [],
-    kind,
-    settings,
-  );
-  return active.last_connected;
-}
-
 /**
  * The devices group: the Bluetooth devices of the settings, the machines
  * connected to a method in use (they are connected there, as before) and how
@@ -124,6 +114,10 @@ export function devicesOverview(
       const connectedSetup = setups?.find(
         (setup) => id !== '' && setup.id.toLowerCase() === id.toLowerCase(),
       );
+      const shown =
+        setups && setups.length > 1 && connectedSetup
+          ? connectedSetup.id
+          : activeId(settings, kind);
       return {
         kind,
         connection: deviceConnection(settings, kind, id !== ''),
@@ -131,6 +125,7 @@ export function devicesOverview(
           setups && setups.length > 1 && connectedSetup
             ? scaleTitle(settings, connectedSetup.id)
             : activeDeviceName(settings, kind),
+        short: shown === '' ? '' : shortId(shown),
         count: setups?.length ?? (activeId(settings, kind) === '' ? 0 : 1),
       };
     }),
@@ -151,13 +146,6 @@ export function devicesOverview(
           preparation.connectedPreparationDevice.type ===
           PreparationDeviceType.MOVE2,
       })),
-    knownCount: DEVICE_KINDS.reduce(
-      (count, kind) =>
-        count +
-        knownOfKind(settings.known_bluetooth_devices ?? [], kind, settings)
-          .length,
-      0,
-    ),
   };
 }
 

@@ -1307,7 +1307,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Eksportuj wszystkie dane (w tym wszystkie zdjęcia i profile przepływu) do wybranego katalogu.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} już istnieje w wybranym katalogu. Wyczyść katalog i spróbuj ponownie.",
     "EXPORT_COMPLETED": "Eksport został zakończony.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth nie jest aktywowany, należy go aktywować, aby działał prawidłowo",
     "SEARCH_BLUETOOTH_DEVICES": "Wyszukiwanie urządzeń Bluetooth",
     "CONNECT_SCALE": "Podłącz wagę",
     "CONNECT_PRESSURE": "Podłącz ciśnieniomierz",

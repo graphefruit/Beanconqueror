@@ -1307,7 +1307,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Eksporter alle data (inkludert alle bilder og strømmeprofiler) til den valgte katalogen.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} finnes allerede i den valgte katalogen. Rydd opp i katalogen og prøv igjen.",
     "EXPORT_COMPLETED": "Eksporten ble fullført.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth ikke aktivert. Vennligst aktiver for at det skal fungere.",
     "SEARCH_BLUETOOTH_DEVICES": "Søk etter Bluetooth-enheter",
     "CONNECT_SCALE": "Koble til vekt",
     "CONNECT_PRESSURE": "Koble til trykk",

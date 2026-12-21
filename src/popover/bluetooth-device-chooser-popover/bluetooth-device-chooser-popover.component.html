@@ -9,7 +9,7 @@
     <ion-card class="chooser-busy">
       <ion-card-content>
         <div class="field-label ion-padding-bottom">
-          <ion-spinner name="dots" aria-hidden="true" />
+          <ion-spinner name="crescent" aria-hidden="true" />
           <span>{{ busyKey() | translate: { name: busy.title } }}</span>
         </div>
         <ion-button (click)="cancel()" fill="outline" color="accent" size="small" tappable>{{ "CANCEL" | translate }}</ion-button>
@@ -17,13 +17,13 @@
     </ion-card>
   }
 
-  @if (problem(); as problem) {
+  @if (problemNames(); as names) {
     <ion-card class="chooser-problem" role="alertdialog" aria-labelledby="chooser-problem-text">
       <ion-card-content>
-        <div #problemText id="chooser-problem-text" tabindex="-1" class="field-label ion-padding-bottom">{{ problemKey() | translate: { name: problem.device.title } }}</div>
+        <div #problemText id="chooser-problem-text" tabindex="-1" class="field-label ion-padding-bottom">{{ problemKey() | translate: { name: names.device } }}</div>
         <ion-button (click)="retry()" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN" | translate }}</ion-button>
-        @if (problem.previous; as previous) {
-          <ion-button (click)="reconnectPrevious()" fill="outline" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.RECONNECT_PREVIOUS" | translate: { name: previous.title } }}</ion-button>
+        @if (names.previous; as previous) {
+          <ion-button (click)="reconnectPrevious()" fill="outline" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.RECONNECT_PREVIOUS" | translate: { name: previous } }}</ion-button>
         }
         <ion-button (click)="cancel()" fill="clear" color="accent" size="small" tappable>{{ "CANCEL" | translate }}</ion-button>
       </ion-card-content>
@@ -38,18 +38,9 @@
         <ion-radio-group [attr.aria-label]="'BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES' | translate" [(ngModel)]="deviceSelection">
         @for (device of knownDevices(); track device.id) {
           <ion-item lines="none" tappable [class.chooser-other-phone]="device.status === 'other-phone'">
-            <ion-radio justify="start" label-placement="end" [value]="device.id">
-              <span>{{ device.title }}</span>
-              @if (device.title !== device.type && device.type) {
-                <span>, {{ device.type }}</span>
-              }
-              <span>, {{ device.statusKey | translate }}</span>
-              @if (device.lastConnected > 0) {
-                <span>, {{ "BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED" | translate: { date: (device.lastConnected | formatDate: [dateFormat()]) } }}</span>
-              } @else {
-                <span>, {{ "BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED_UNKNOWN" | translate }}</span>
-              }
-              <i aria-hidden="true">&nbsp;{{ device.id }}</i>
+            <!-- Name, then the end of the id and a word only where the device is not just unseen. -->
+            <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
+              <span class="chooser-name">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.line }}</span>
             </ion-radio>
           </ion-item>
         }
@@ -63,31 +54,41 @@
       @if (knownDevices().length > 0) {
         <h2 class="field-label">{{ "BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES" | translate }}</h2>
       }
-      @if(searchHint()) {
-        <div class="field-label ion-padding-bottom">{{ searchHint() | translate }}</div>
+      <!-- Bluetooth off or not allowed: only the finding, no "Searching" and no "nothing found". -->
+      @if (searchHint(); as hint) {
+        <div class="chooser-hint field-label ion-padding-bottom">
+          <strong>{{ hint.title | translate }}</strong>
+          @if (hint.text) {
+            <span>{{ hint.text | translate }}</span>
+          }
+        </div>
       }
-      @if(nothingFound()) {
-        <div class="field-label">{{'BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT' |translate}}</div>
+      @if (nothingFound()) {
+        <div class="chooser-hint chooser-nothing field-label">
+          <strong>{{ nothingFoundTips().title | translate }}</strong>
+          <ul>
+            @for (tip of nothingFoundTips().tips; track tip) {
+              <li>{{ tip | translate }}</li>
+            }
+          </ul>
+        </div>
       }
-      @if(newDevices().length > 0) {
+      @if (newDevices().length > 0) {
         <ion-radio-group class="chooser-new-devices" [attr.aria-label]="knownDevices().length > 0 ? ('BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES' | translate) : null" [(ngModel)]="deviceSelection">
-        @for(device of newDevices(); track device.id) {
-          <ion-item lines='none' tappable>
-            <ion-radio justify='start' label-placement='end' value='{{device.id}}'>
-              @if(device.name) {
-                <span>{{device.name}}</span>
-              }
-              @else {
-                <span>?&nbsp;&nbsp;{{device.type}}</span>
-              }
-              <i aria-hidden="true">&nbsp;{{device.id}}</i>
+        @for (device of newDevices(); track device.id) {
+          <ion-item lines="none" tappable>
+            <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
+              <span class="chooser-name">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.line }}</span>
             </ion-radio>
           </ion-item>
         }
         </ion-radio-group>
       }
-      @if(searchRunning() === true) {
-        <ion-spinner name="dots" />
+      @if (searching()) {
+        <p class="chooser-searching">
+          <ion-spinner name="crescent" aria-hidden="true" />
+          <span>{{ "BLUETOOTH_DEVICE_CHOOSER.SEARCHING" | translate }}</span>
+        </p>
       }
     </ion-card-content>
   </ion-card>
@@ -100,7 +101,13 @@
       <ion-button (click)="close()" fill="outline" color="accent" expand="block" tappable>{{"CLOSE" | translate}}</ion-button>
     </ion-col>
     <ion-col size="6">
-      <ion-button (click)="connect()" [disabled]="connectDisabled()" color="accent" expand="block" tappable>{{ (switching() ? "BLUETOOTH_DEVICE_CHOOSER.SWITCH_DEVICE_BUTTON" : "CONNECT") | translate }}</ion-button>
+      <!-- Where the search found nothing or could not search, searching again replaces the locked Connect. -->
+      @if (offersSearch()) {
+        <ion-button class="chooser-research" (click)="research()" color="accent" expand="block" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN" | translate }}</ion-button>
+      } @else {
+        <!-- While the problem card shows, its "Try again" is the one filled button. -->
+        <ion-button (click)="connect()" [disabled]="connectDisabled()" color="accent" expand="block" [fill]="problem() ? 'outline' : 'solid'" tappable>{{ (switching() ? "BLUETOOTH_DEVICE_CHOOSER.SWITCH_DEVICE_BUTTON" : "CONNECT") | translate }}</ion-button>
+      }
     </ion-col>
   </ion-row>
 

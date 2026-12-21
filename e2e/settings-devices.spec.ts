@@ -31,6 +31,7 @@ import {
   rowPictureSizes,
 } from './support/small-screen';
 import { mainTabName } from './support/texts';
+import { toast } from './support/toast';
 
 /**
  * The devices group of the settings, its page per device, and the device menu of the brew form
@@ -57,9 +58,7 @@ function withScaleAndPressureDevice(settings: StoredSettings): void {
 async function startConnectionOver(page: Page): Promise<void> {
   const chooser = page.locator('app-bluetooth-device-chooser-popover');
   await expect(chooser).toBeVisible();
-  const waiting = chooser.getByText(
-    'The saved devices are being connected after the start …',
-  );
+  const waiting = chooser.getByText('Connecting saved devices …');
   await expect
     .poll(
       async () => {
@@ -76,25 +75,25 @@ async function startConnectionOver(page: Page): Promise<void> {
 /** Answers the Bluetooth question and closes the search dialog that finds nothing. */
 async function searchFindsNothing(page: Page): Promise<void> {
   await startConnectionOver(page);
-  const notOn = page.getByRole('alertdialog').filter({
-    hasText: 'Bluetooth not activated, please activate to work properly',
-  });
-  await expect(notOn).toBeVisible();
-  await notOn.getByRole('button', { name: 'Ok' }).click();
+  // No message of its own before: the finding stands in the search.
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   // Only the dialog on top is in the accessibility tree, so its controls are found on the page.
   await expect(
-    page.getByRole('dialog', { name: 'Search Bluetooth Devices' }),
+    page.getByRole('dialog', { name: 'Search Bluetooth devices' }),
   ).toBeVisible();
   const chooser = page.locator('app-bluetooth-device-chooser-popover');
   await expect(
-    chooser.getByText(
-      /^Bluetooth is turned off or BeanConqueror may not use it\./,
-    ),
+    chooser.getByText('Bluetooth is off.', { exact: true }),
+  ).toBeVisible();
+  await expect(chooser.getByText('Searching …')).toHaveCount(0);
+  // Searching again takes the place of the locked Connect.
+  await expect(
+    page.getByRole('button', { name: 'Search again', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Connect', exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Close' }).click();
 }
 
@@ -122,7 +121,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   ]);
   await expect(
     group.getByRole('button', { name: /^Scale/ }),
-  ).toHaveAccessibleName(/saved, not connected/);
+  ).toHaveAccessibleName(/DECENT · EE01 · not connected/);
   await expect(
     group.getByRole('button', { name: /^Thermometer/ }),
   ).toHaveAccessibleName(/Not set up/);
@@ -135,7 +134,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   // The scale is listed; saved, not connected, its page offers only to connect it.
   await openDevicePage(page, 'Scale');
   await devicePage(page)
-    .getByRole('button', { name: 'DECENT, for everything, not connected' })
+    .getByRole('button', { name: 'DECENT, EE01', exact: true })
     .click();
   await expect(
     devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
@@ -176,11 +175,10 @@ test('the device pages store their switches and sliders and keep them after a re
   await startOnSettings(page, undefined, 'Devices');
 
   await openDevicePage(page, 'Scale');
-  await switchOn(
-    page.getByRole('switch', {
-      name: 'Keep scale connected even when app is in the background',
-    }),
-  );
+  // Keeping it connected shows only once a scale is set up, on its page.
+  await expect(
+    page.getByRole('switch', { name: /^Stay connected in the background/ }),
+  ).toHaveCount(0);
   const startWeight = page.getByRole('textbox', {
     name: 'Start timer from, grams',
   });
@@ -229,7 +227,6 @@ test('the device pages store their switches and sliders and keep them after a re
   ).toBeVisible();
 
   const expected = {
-    bluetooth_scale_stay_connected: true,
     bluetooth_scale_listening_threshold_active: true,
     bluetooth_scale_first_drip_threshold: 0.2,
     pressure_threshold_active: true,
@@ -249,11 +246,6 @@ test('the device pages store their switches and sliders and keep them after a re
 
   await page.reload();
   await openDevicePage(page, 'Scale');
-  await expect(
-    page.getByRole('switch', {
-      name: 'Keep scale connected even when app is in the background',
-    }),
-  ).toBeChecked();
   await expect(startWeight).toHaveValue('0.1');
   await expect(firstDrip).toHaveAttribute('aria-valuenow', '0.2');
   await openDevicePage(page, 'Thermometer');
@@ -408,13 +400,13 @@ test('connecting a scale in the browser ends in a search that finds nothing', as
   ).toBeVisible();
 });
 
-test('a saved scale offers Connect, not Disconnect, and is forgotten on its page, the pressure device stays', async ({
+test('a saved scale offers Connect, not Disconnect, and is forgotten from the sheet of its page at once, the pressure device stays', async ({
   page,
 }) => {
   await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
   await openDevicePage(page, 'Scale');
   await devicePage(page)
-    .getByRole('button', { name: 'DECENT, for everything, not connected' })
+    .getByRole('button', { name: 'DECENT, EE01', exact: true })
     .click();
   const scale = devicePage(page);
   await expect(
@@ -424,12 +416,21 @@ test('a saved scale offers Connect, not Disconnect, and is forgotten on its page
     scale.getByRole('button', { name: 'Disconnect', exact: true }),
   ).toHaveCount(0);
 
-  await scale.getByRole('button', { name: 'Forget DECENT' }).click();
-  await page
-    .getByRole('alertdialog', { name: 'Forget device?' })
-    .getByRole('button', { name: 'Yes' })
+  await scale
+    .getByRole('button', {
+      name: 'DECENT, EE01, not connected, Rename · Forget',
+    })
     .click();
+  const sheet = page.getByRole('dialog', { name: 'DECENT' });
+  await expect(sheet).toBeVisible();
+  // The whole id only here.
+  await expect(
+    page.getByText('AA:BB:CC:DD:EE:01', { exact: true }),
+  ).toBeVisible();
+  // Not connected: forgotten without a question; the brews stay.
+  await page.getByRole('menuitem', { name: 'Forget Brews stay' }).click();
   await dialogsClosed(page);
+  await expect(toast(page, 'DECENT · EE01 forgotten')).toBeVisible();
   // Back on the scale page, which offers to connect a scale again, with focus on it.
   await expect(page).toHaveURL(/\/geraete\/waage(\?|$)/);
   await expect(devicePage(page)).toHaveCount(1);
@@ -585,24 +586,25 @@ test('the known scales come first, picking one only selects it, and one not foun
   await openDevicePage(page, 'Scale');
   // The chooser opens from the page of the scale in use, to switch it.
   await devicePage(page)
-    .getByRole('button', { name: /^Decent Scale, for everything/ })
+    .getByRole('button', { name: 'Decent Scale, EE01', exact: true })
     .click();
   await devicePage(page)
     .getByRole('button', { name: 'Switch device', exact: true })
     .click();
 
   const chooser = page.getByRole('dialog', {
-    name: 'Search Bluetooth Devices',
+    name: 'Search Bluetooth devices',
   });
   await expect(chooser).toBeVisible();
   const known = page.getByRole('radiogroup', { name: 'Known devices' });
   const scales = known.getByRole('radio');
   await expect(scales).toHaveCount(2);
-  // The scale in use first, then the others by their last connection.
-  await expect(scales.first()).toHaveAccessibleName(/^Decent Scale, DECENT/);
-  await expect(scales.nth(1)).toHaveAccessibleName(/^LUNAR-123, LUNAR/);
-  await expect(known).toContainText('last connected: unknown');
-  await expect(known).toContainText('last connected on');
+  // The scale in use first, then the others by their last connection: name and
+  // the end of the id, no type, no date and no whole id.
+  await expect(scales.first()).toHaveAccessibleName('Decent Scale, EE01');
+  await expect(scales.nth(1)).toHaveAccessibleName('LUNAR-123, EE03');
+  await expect(known).not.toContainText('last connected');
+  await expect(known).not.toContainText('AA:BB');
   // Ionic cuts a radio label off at one line; each entry stays readable in full.
   for (const scale of await scales.all()) {
     expect(await labelCutOff(scale)).toBe(false);
@@ -628,12 +630,12 @@ test('the known scales come first, picking one only selects it, and one not foun
   await expect(
     page
       .locator('app-bluetooth-device-chooser-popover')
-      .getByText('Searching for LUNAR-123 …'),
+      .getByText('Searching for LUNAR-123 · EE03 …'),
   ).toBeVisible();
   await page.clock.fastForward(20_000);
 
   const offline = page.getByRole('alertdialog', {
-    name: 'LUNAR-123 is offline. Please move within range or switch it on.',
+    name: 'LUNAR-123 · EE03 not found. On and nearby?',
   });
   await expect(offline).toBeVisible();
   await expect(
@@ -689,7 +691,7 @@ async function knownIds(page: Page): Promise<unknown[]> {
   ).map(({ id, label }) => [id, label]);
 }
 
-test('the known thermometers are renamed and forgotten with the keyboard, the one in use is disconnected', async ({
+test('the known thermometers are renamed and forgotten in their sheet with the keyboard, the one in use is disconnected', async ({
   page,
 }) => {
   await bluetoothOnFindingNothing(page);
@@ -701,25 +703,23 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
   const known = page.getByRole('list', { name: 'Known devices' });
   const devices = known.getByRole('listitem');
   await expect(devices).toHaveCount(2);
-  await expect(devices.first()).toContainText('MEATER 1, MEATER');
-  await expect(devices.first()).toContainText('not connected');
-  await expect(devices.first()).toContainText('last connected: unknown');
-  await expect(devices.nth(1)).toContainText('Kitchen, MEATER');
-  await expect(devices.nth(1)).toContainText('last connected on');
+  // The status card above names the state of the one in use.
+  await expect(devices.first()).toHaveText(/^\s*MEATER 1\s*EE11\s*$/);
+  await expect(devices.nth(1)).toHaveText(/^\s*Kitchen\s*EE12\s*$/);
   const results = await axe(page).include('app-known-devices').analyze();
   expect(results.violations.map(({ id }) => id)).toEqual([]);
 
-  // Renaming with the keyboard: the dialog has a named field.
-  const rename = page.getByRole('button', { name: 'Rename MEATER 1' });
-  await rename.focus();
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('alertdialog', { name: 'Rename device' });
-  await opened(dialog);
-  const field = dialog.getByRole('textbox', { name: 'Name of the device' });
+  // Renaming with the keyboard: the row opens its sheet, which has a named field.
+  await page.getByRole('button', { name: 'MEATER 1, EE11' }).press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'MEATER 1' });
+  await opened(sheet);
+  await page.getByRole('menuitem', { name: 'Rename' }).press('Enter');
+  const field = page.getByRole('textbox', { name: 'Name' });
+  await expect(field).toBeFocused();
   await field.fill('Grill');
-  await dialog.getByRole('button', { name: 'Save' }).press('Enter');
+  await field.press('Enter');
   await dialogsClosed(page);
-  await expect(devices.first()).toContainText('Grill, MEATER');
+  await expect(devices.first()).toContainText('Grill');
   await expect
     .poll(() => knownIds(page))
     .toEqual([
@@ -727,36 +727,25 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
       ['AA:BB:CC:DD:EE:12', 'Kitchen'],
     ]);
 
-  // Tab goes from Rename to Forget of the same device.
-  await page.getByRole('button', { name: 'Rename Kitchen' }).focus();
-  await page.keyboard.press('Tab');
-  const forgetKitchen = page.getByRole('button', { name: 'Forget Kitchen' });
-  await expect(forgetKitchen).toBeFocused();
-  await page.keyboard.press('Enter');
-  const question = page.getByRole('alertdialog', { name: 'Forget device?' });
-  await opened(question);
-  await question.getByRole('button', { name: 'No' }).press('Enter');
-  await dialogsClosed(page);
-  await expect(devices).toHaveCount(2);
-
-  await forgetKitchen.press('Enter');
-  await opened(question);
-  await question.getByRole('button', { name: 'Yes' }).press('Enter');
+  // Forgetting a device that is not connected asks nothing; Undo is offered.
+  await page.getByRole('button', { name: 'Kitchen, EE12' }).press('Enter');
+  await opened(page.getByRole('dialog', { name: 'Kitchen' }));
+  await page
+    .getByRole('menuitem', { name: 'Forget Brews stay' })
+    .press('Enter');
   await dialogsClosed(page);
   await expect(devices).toHaveCount(1);
+  await expect(toast(page, 'Kitchen · EE12 forgotten')).toBeVisible();
   // Focus goes to the device now at its place.
-  await expect(
-    page.getByRole('button', { name: 'Rename Grill' }),
-  ).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Grill, EE11' })).toBeFocused();
 
-  // The thermometer in use is offline: the question says nothing of disconnecting,
+  // The thermometer in use is offline: forgotten at once as well, and
   // forgetting still stops its connecting by its id.
-  await page.getByRole('button', { name: 'Forget Grill' }).press('Enter');
-  await opened(question);
-  await expect(question).toContainText(
-    'Grill is removed from the known devices.',
-  );
-  await question.getByRole('button', { name: 'Yes' }).press('Enter');
+  await page.getByRole('button', { name: 'Grill, EE11' }).press('Enter');
+  await opened(page.getByRole('dialog', { name: 'Grill' }));
+  await page
+    .getByRole('menuitem', { name: 'Forget Brews stay' })
+    .press('Enter');
   await dialogsClosed(page);
   await expect(known).toHaveCount(0);
   const connect = devicePage(page).getByRole('button', {

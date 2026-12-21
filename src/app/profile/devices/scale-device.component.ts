@@ -41,6 +41,10 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
+  deviceLine,
+  shortId,
+} from '../../../stores/settings/known-device-rules';
+import {
   readSetups,
   ROLE_NAME_KEYS,
   scaleTitle,
@@ -149,38 +153,36 @@ export class ScaleDeviceComponent {
       (this.timerOnOpen() === 'mixed' ? 2 : 0),
   );
   /**
-   * The scales set up, each with its role and state as words, and the name a
-   * screen reader hears: "Bookoo Themis, for espresso, connected, Battery 80%";
-   * the battery only of the connected scale once it reported it.
+   * The scales set up, each with the end of its id, its role only beside a
+   * second one and "connected" only for the connected one; a screen reader
+   * hears "BOOKOO_SC, 3 F 2 A, for filter, connected".
    */
   protected readonly scaleRows = computed(() => {
     const settings = this.settings();
-    const connected = this.deviceState.scale();
-    const connectedId = connected?.device_id?.toLowerCase();
-    const percent = connected?.battery();
-    const battery: string | undefined =
-      percent === undefined
-        ? undefined
-        : this.translate.instant('DEVICES.STATE.BATTERY', { percent });
-    return readSetups(settings).map((setup, index) => {
+    const connectedId = this.deviceState.scale()?.device_id?.toLowerCase();
+    const setups = readSetups(settings);
+    const ids = (settings.known_bluetooth_devices ?? []).map(
+      (entry) => entry.id,
+    );
+    return setups.map((setup, index) => {
       const name = scaleTitle(settings, setup.id);
-      const role: string = this.translate.instant(
-        setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
-        { role: this.translate.instant(ROLE_NAME_KEYS[setup.role]) },
-      );
-      const isConnected = connectedId === setup.id.toLowerCase();
-      const state: string = this.translate.instant(
-        isConnected
-          ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
-          : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
-      );
-      const shown = isConnected ? battery : undefined;
+      const role =
+        setups.length > 1
+          ? (this.translate.instant(
+              setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
+              { role: this.translate.instant(ROLE_NAME_KEYS[setup.role]) },
+            ) as string)
+          : undefined;
+      const state =
+        connectedId === setup.id.toLowerCase()
+          ? (this.translate.instant(
+              'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+            ) as string)
+          : undefined;
       return {
         id: setup.id,
         name,
-        role,
-        state: shown ? `${state} ·\u00a0${shown}` : state,
-        said: `${name}, ${role}, ${state}${shown ? `, ${shown}` : ''}`,
+        ...deviceLine(name, shortId(setup.id, ids), [role, state]),
         page: SCALE_SETUP_PAGES[index],
         link: `${DEVICES_PATH}/${SCALE_SETUP_PAGES[index]}`,
       };

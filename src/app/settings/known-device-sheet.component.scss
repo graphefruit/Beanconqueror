@@ -1,0 +1,48 @@
+// The whole id below the head; an iOS id has no space to wrap at.
+.device-id {
+  margin: 0;
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.id {
+  font-variant-numeric: tabular-nums;
+}
+
+// "Brews stay" below "Forget", quieter, not in the accent.
+.note {
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.body {
+  padding: 0 var(--bq-gutter)
+    calc(var(--bq-space-6) + var(--ion-safe-area-bottom));
+}
+
+.question {
+  margin-block-start: 0;
+}
+
+// Save and Cancel below each other, as in every question.
+.answers {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--bq-space-2);
+  margin-block-start: var(--bq-space-4);
+
+  ion-button {
+    min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
+    margin: 0;
+  }
+
+  ion-button.cancel {
+    --color: var(--bq-text-primary);
+  }
+}

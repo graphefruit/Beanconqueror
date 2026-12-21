@@ -4,7 +4,7 @@ import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import { isCloudAiProvider } from './ai-provider-rules';
-import { globalScaleValueShown } from './scale-role-rules';
+import { globalScaleValueShown, readSetups } from './scale-role-rules';
 import { scaleTimerOnOpen } from './settings-view-rules';
 
 /** The groups of the settings in the profile hub. */
@@ -120,7 +120,9 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.stayConnected',
       kind: 'toggle',
-      visible: (s) => globalScaleValueShown(s, false),
+      // Shown once a scale is set up, on the page of that scale.
+      visible: (s) =>
+        readSetups(s).length > 0 && globalScaleValueShown(s, false),
       parent: 'devices.scale',
       field: 'bluetooth_scale_stay_connected',
       labelKey: 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE',
@@ -253,6 +255,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'pressure.stayConnected',
       kind: 'toggle',
+      visible: (s) => s.pressure_id !== '',
+      parent: 'devices.pressure',
       field: 'pressure_stay_connected',
       labelKey: 'PRESSURE.STAY_CONNECTED_ON_APP_MINIMIZE',
     },
@@ -291,6 +295,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'temperature.stayConnected',
       kind: 'toggle',
+      visible: (s) => s.temperature_id !== '',
+      parent: 'devices.temperature',
       field: 'temperature_stay_connected',
       labelKey: 'TEMPERATURE.STAY_CONNECTED_ON_APP_MINIMIZE',
     },
@@ -313,6 +319,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'refractometer.stayConnected',
       kind: 'toggle',
+      visible: (s) => s.refractometer_id !== '',
+      parent: 'devices.refractometer',
       field: 'refractometer_stay_connected',
       labelKey: 'REFRACTOMETER.STAY_CONNECTED_ON_APP_MINIMIZE',
     },
