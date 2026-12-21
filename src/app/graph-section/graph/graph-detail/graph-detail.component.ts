@@ -1,12 +1,15 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   input,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -15,25 +18,51 @@ import {
   IonIcon,
   IonSpinner,
   ModalController,
+  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import {
+  closeOutline,
+  optionsOutline,
+  shareSocialOutline,
+  warningOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Brew } from '../../../../classes/brew/brew';
 import type { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { BrewShareComponent } from '../../../../components/brew-share/brew-share.component';
 import { BrewGraphViewComponent } from '../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { brewMarksIn } from '../../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { openSheet } from '../../../../components/ui/sheet/open-sheet';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import type { IGraph } from '../../../../interfaces/graph/iGraph';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../../services/a11y/focus-when-shown';
+import { BrewBeanNames } from '../../../../services/brewBeanNames/brew-bean-names';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { settingsDay, timeText } from '../../../../stores/core/value-text';
+import {
+  LiveViewSheetComponent,
+  type LiveViewControls,
+} from '../../../brew/brew-flow/live-view-sheet.component';
+
+/** Title and the parts of the line below it. */
+interface GraphHead {
+  readonly title: string;
+  readonly parts: readonly string[];
+}
 
 /**
  * The large graph of a stored graph, of a brew with its reference brew, or of
- * flow data not stored yet. A missing or broken file shows a hint.
+ * flow data not stored yet. It opens calm, with the names at the line ends;
+ * "Values" shows the cursor with the values bar, "View" the sheet of the
+ * lines, "Share" (only for a brew) the share sheet of the brew. A missing or
+ * broken file shows a hint.
  */
 @Component({
   selector: 'app-graph-detail',
@@ -41,7 +70,6 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
   styleUrls: ['./graph-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    NgTemplateOutlet,
     TranslatePipe,
     IonButton,
     IonContent,
@@ -55,6 +83,12 @@ export class GraphDetailComponent implements OnInit {
   private readonly reader = inject(FlowProfileReader);
   private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
+  private readonly announcer = inject(Announcer);
+  private readonly beanNames = inject(BrewBeanNames);
+  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly platform = inject(Platform);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public static COMPONENT_ID = 'graph-detail';
 
@@ -66,14 +100,60 @@ export class GraphDetailComponent implements OnInit {
   protected readonly flow = signal<BrewFlow | null>(null);
   protected readonly reference = signal<BrewFlow | null>(null);
   protected readonly referenceMissing = signal(false);
+  protected readonly values = signal(false);
+  private readonly view = viewChild(BrewGraphViewComponent);
+  /** Closed while a file was still read. */
+  private closed = false;
+
+  /** A brew the app opened; its marks, title and share sheet come from it. */
+  private readonly appBrew = computed(() => {
+    const brew = this.brew();
+    return brew instanceof Brew ? brew : undefined;
+  });
   /** The marks of a brew the app opened; a stored graph has none. */
   protected readonly marks = computed(() => {
-    const brew = this.brew();
-    return brew instanceof Brew ? brewMarksIn(this.translate, brew) : [];
+    const brew = this.appBrew();
+    return brew ? brewMarksIn(this.translate, brew) : [];
   });
+  protected readonly head = computed((): GraphHead => {
+    const brew = this.appBrew();
+    const graph = this.graph();
+    if (brew) {
+      return {
+        title: this.beanNames.view(brew).name || this.t('BREW_CARD_NO_BEAN'),
+        parts: [
+          this.when(brew.config.unix_timestamp, true),
+          brew.getPreparation()?.name ?? '',
+        ].filter((part) => !!part),
+      };
+    }
+    if (graph) {
+      return {
+        title: graph.name,
+        parts: [
+          this.t('GRAPH_REFERENCE_CURVE'),
+          this.when(graph.config?.unix_timestamp, false),
+        ].filter((part) => !!part),
+      };
+    }
+    return { title: this.t('A11Y.FLOW_PROFILE_GRAPH'), parts: [] };
+  });
+  /** Only a brew is shared, never a stored graph or a shot of the barista mode. */
+  protected readonly shareable = computed(
+    () => !!this.appBrew() && !!this.flow(),
+  );
 
   constructor() {
-    addIcons({ closeOutline });
+    addIcons({
+      closeOutline,
+      optionsOutline,
+      shareSocialOutline,
+      warningOutline,
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.closed = true;
+      this.announcer.announce(this.t('GRAPH_FULLSCREEN_CLOSED'));
+    });
   }
 
   public ngOnInit(): void {
@@ -81,6 +161,7 @@ export class GraphDetailComponent implements OnInit {
       GRAPH_TRACKING.TITLE,
       GRAPH_TRACKING.ACTIONS.DETAIL,
     );
+    this.announcer.announce(this.t('GRAPH_FULLSCREEN_OPENED'));
     void this.load();
   }
 
@@ -90,6 +171,75 @@ export class GraphDetailComponent implements OnInit {
       undefined,
       GraphDetailComponent.COMPONENT_ID,
     );
+  }
+
+  /** "Values": shown, the slider takes the focus. */
+  protected toggleValues(): void {
+    this.values.update((shown) => !shown);
+    if (this.values()) {
+      this.focus('app-brew-graph-view ion-range');
+    }
+  }
+
+  /** The × of the values bar: back on "Values". */
+  protected valuesHidden(): void {
+    this.announcer.announce(this.t('GRAPH_VALUES_HIDDEN'));
+    this.focus('.head .values-toggle');
+  }
+
+  /** The sheet "View" with the lines of the graph as boxes. */
+  protected async openView(): Promise<void> {
+    const view = this.view();
+    if (!view) {
+      return;
+    }
+    const controls: LiveViewControls = {
+      curves: view.curves,
+      toggleCurve: (key) => view.toggleCurve(key),
+    };
+    await openSheet(this.modalController, {
+      component: LiveViewSheetComponent,
+      props: { controls },
+      tablet: this.platform.is('tablet'),
+      label: this.t('LIVE.VIEW'),
+    });
+  }
+
+  protected async share(): Promise<void> {
+    const brew = this.appBrew();
+    if (brew) {
+      await BrewShareComponent.open(this.modalController, brew);
+    }
+  }
+
+  private focus(selector: string): void {
+    if (this.closed) {
+      return;
+    }
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
+    );
+  }
+
+  /** Day and, for a brew, time of day as the settings write them. */
+  private when(at: number | undefined, withTime: boolean): string {
+    if (!at) {
+      return '';
+    }
+    const day = settingsDay(
+      at,
+      this.uiSettingsStorage.getSettings().date_format,
+    );
+    const time = withTime ? timeText(at, this.language()) : '';
+    return [day, time].filter((part) => !!part).join(' ');
+  }
+
+  private language(): string {
+    return this.translate.getCurrentLang() ?? 'en';
+  }
+
+  private t(key: string): string {
+    return String(this.translate.instant(key));
   }
 
   private async load(): Promise<void> {
@@ -106,5 +256,6 @@ export class GraphDetailComponent implements OnInit {
       this.flow.set(this.flowProfileData() ?? null);
     }
     this.loading.set(false);
+    this.focus('.head h1');
   }
 }

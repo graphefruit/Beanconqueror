@@ -342,6 +342,17 @@ export class BrewDetailComponent {
   protected readonly name = computed(
     () => this.beans().name || this.t('BREW_CARD_NO_BEAN'),
   );
+  /** "Enlarge graph: Kiambu AA, 17.12.2026". */
+  protected readonly enlargeLabel = computed(() =>
+    this.t('GRAPH_ENLARGE', {
+      name: [
+        this.name(),
+        settingsDay(this.data().config.unix_timestamp, this.dateFormat()),
+      ]
+        .filter((part) => !!part)
+        .join(', '),
+    }),
+  );
   /** Roaster and age of the bean, or the count of beans; day and time. */
   protected readonly lines = computed((): string[][] => {
     const brew = this.data();
@@ -897,7 +908,7 @@ export class BrewDetailComponent {
     }
   }
 
-  /** Shows the graph large, with its chips and the time slider. */
+  /** Shows the graph large, with the names of its lines and its values. */
   public async maximizeFlowGraph() {
     await this.uiGraphHelper.detailBrewGraph(this.data());
   }

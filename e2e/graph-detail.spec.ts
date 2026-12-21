@@ -2,6 +2,12 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { graphBrewAction } from './support/brew-list';
+import {
+  cursorTime,
+  drawnChart,
+  largeGraph,
+  viewSheet,
+} from './support/graphs';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -42,7 +48,7 @@ async function show(page: Page, route: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`${route}$`));
 }
 
-test('the graph of a brew: a chip hides a line, the slider moves by keyboard and says the values', async ({
+test('the graph of a brew opens calm; "View" hides a line, "Values" shows the slider, which says the values', async ({
   page,
 }) => {
   await start(page);
@@ -50,27 +56,46 @@ test('the graph of a brew: a chip hides a line, the slider moves by keyboard and
 
   await graphBrewAction(page, 'Show graph');
 
-  const detail = page.locator('app-graph-detail');
+  const detail = largeGraph(page);
+  await expect(detail.getByRole('heading', { level: 1 })).toBeFocused();
   const graph = detail.getByRole('img', { name: /^Flow profile graph\./ });
-  await expect(graph.locator('.uplot canvas')).toBeVisible();
+  await expect(drawnChart(graph)).toBeVisible();
+  // Calm: no cursor and no slider until the values are asked for.
+  const values = detail.getByRole('button', { name: 'Values', exact: true });
+  await expect(values).toHaveAttribute('aria-pressed', 'false');
+  await expect(detail.getByRole('slider')).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Share' })).toBeVisible();
 
-  const weight = detail.getByRole('button', { name: 'Weight', exact: true });
-  await expect(weight).toHaveAttribute('aria-pressed', 'true');
+  await detail.getByRole('button', { name: 'View' }).click();
+  const sheet = viewSheet(page);
+  const weight = sheet.getByRole('checkbox', { name: 'Weight', exact: true });
+  await expect(weight).toBeChecked();
   await weight.click();
-  await expect(weight).toHaveAttribute('aria-pressed', 'false');
+  await expect(weight).not.toBeChecked();
+  await expect(sheet.getByText('Graph only')).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(graph).not.toHaveAccessibleName(/Weight \(g\)/);
 
+  await values.click();
+  await expect(values).toHaveAttribute('aria-pressed', 'true');
   const slider = detail.getByRole('slider', { name: 'Time slider' });
-  await slider.focus();
+  await expect(slider).toBeFocused();
+  await page.keyboard.press('Home');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('PageUp');
-  await expect(detail.locator('ion-badge')).toHaveText('5.2s');
+  await expect(cursorTime(detail)).toHaveText('0:02.0');
   await expect(slider).toHaveAttribute(
     'aria-valuetext',
-    /^5\.2 s, Flow \(smoothed\): [\d.]+ g\/s/,
+    /^2\.0 s, Flow \(smoothed\): [\d.]+ g\/s/,
   );
   await expect(slider).not.toHaveAttribute('aria-valuetext', /Weight:/);
+  await detail.getByRole('button', { name: 'Forward 1 second' }).click();
+  await expect(cursorTime(detail)).toHaveText('0:03.0');
+
+  await detail.getByRole('button', { name: 'Hide values' }).click();
+  await expect(values).toBeFocused();
+  await expect(detail.getByRole('slider')).toHaveCount(0);
 
   await detail.getByRole('button', { name: 'Close' }).click();
   await expect(detail).toHaveCount(0);
@@ -85,12 +110,14 @@ test('the graph library opens a stored graph large', async ({ page }) => {
     .filter({ visible: true })
     .click();
 
-  const detail = page.locator('app-graph-detail');
+  const detail = largeGraph(page);
   await expect(
-    detail
-      .getByRole('img', { name: /^Flow profile graph\./ })
-      .locator('.uplot canvas'),
+    drawnChart(detail.getByRole('img', { name: /^Flow profile graph\./ })),
   ).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Turbo' })).toBeVisible();
+  // A stored graph is not shared from here.
+  await expect(detail.getByRole('button', { name: 'Share' })).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Values', exact: true }).click();
   await expect(
     detail.getByRole('slider', { name: 'Time slider' }),
   ).toBeVisible();

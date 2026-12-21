@@ -88,7 +88,7 @@
   },
   "e2e/brew-detail-graph.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 11
+      "count": 3
     }
   },
   "e2e/brew-form-graph.spec.ts": {
@@ -171,7 +171,7 @@
   },
   "e2e/graph-detail.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 1
     }
   },
   "e2e/graph-library.spec.ts": {
@@ -2161,11 +2161,6 @@
     }
   },
   "src/components/brews/graph/inset-axes.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/brews/graph/overlays/cursor-labels.ts": {
     "max-lines-per-function": {
       "count": 1
     }

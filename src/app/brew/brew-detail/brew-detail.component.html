@@ -39,26 +39,17 @@
               }
             }
             @case ('graph') {
-              <div class="graph">
-                <!-- The graph is an image with its values as text, and chips that hide its lines. -->
-                <div class="curve">
-                  @if (flow() !== undefined) {
-                    <app-brew-graph-view
-                      [flow]="flow()"
-                      [reference]="reference()"
-                      [marks]="graphMarks()"
-                    />
-                  }
-                </div>
-                <ion-button
-                  class="enlarge"
-                  fill="clear"
-                  [attr.aria-label]="'BREW_DETAIL_ENLARGE_GRAPH' | translate"
-                  (click)="maximizeFlowGraph()"
-                >
-                  <ion-icon slot="icon-only" name="expand-outline" aria-hidden="true" />
-                </ion-button>
-              </div>
+              <!-- The graph is the button that shows it large; its lines are named there. -->
+              <button type="button" class="graph" [attr.aria-label]="enlargeLabel()" (click)="maximizeFlowGraph()">
+                @if (flow() !== undefined) {
+                  <app-brew-graph-view
+                    [flow]="flow()"
+                    [reference]="reference()"
+                    [marks]="graphMarks()"
+                  />
+                }
+                <span class="enlarge" aria-hidden="true"><ion-icon name="expand-outline" /></span>
+              </button>
               <app-card-values class="flows" [values]="flowValues()" />
             }
             @case ('note') {

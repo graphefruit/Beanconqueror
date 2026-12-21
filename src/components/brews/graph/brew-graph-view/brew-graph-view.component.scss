@@ -4,50 +4,135 @@
   height: 100%;
 }
 
-.chips {
+// The plot and, in the large graph, the names at the line ends to its right;
+// the names take at most 30 % of the width.
+.plot {
   display: flex;
-  align-items: flex-start;
-}
-
-// Maximized, the chips are the header strip; embedded they sit on the card.
-.chips.header {
-  background-color: var(--ion-header-background-color);
-}
-
-.chip-list {
   flex: 1 1 auto;
+  min-height: 0;
 }
 
 .chart {
   flex: 1 1 auto;
+  min-width: 0;
   // Embedded in a page that grows with its content it keeps this height.
   min-height: 150px;
   overflow: hidden;
 }
 
-.slider {
+// All names share one grid cell, so the column is as wide as the longest,
+// and each moves down to the end of its line.
+.names {
+  display: grid;
   flex: none;
-  min-height: 72px;
-  background: var(--ion-color-light);
+  align-content: start;
+  max-inline-size: 30%;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--bq-space-2);
+  list-style: none;
+  color: var(--bq-text-primary);
+  font-size: var(--graph-font);
+  line-height: 1.35;
 
-  ion-item:last-child {
-    top: -10px;
+  li {
+    position: relative;
+    grid-area: 1 / 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
-ion-label {
-  display: block;
-  position: relative;
-  top: 5px;
+// A short line in the colour of the series before its name or value.
+.names li::before,
+.list li::before,
+.reference::before {
+  content: '';
+  display: inline-block;
+  inline-size: 1em;
+  margin-inline-end: var(--bq-space-1);
+  border-block-start: 3px solid var(--line);
+  vertical-align: middle;
 }
 
-ion-badge {
-  vertical-align: top;
-  --color: black;
-  color: black;
+.reference::before {
+  border-block-start-style: dashed;
+}
+
+// The values bar under the graph: never more than a third of its height,
+// the values scroll inside it.
+.values {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-block-size: 33%;
+  padding-block: var(--bq-space-2) 0;
+  padding-inline: var(--bq-gutter);
+  border-block-start: 1px solid var(--bq-border-subtle);
+  background: var(--bq-surface-card);
+  font-size: var(--graph-font);
+}
+
+.readout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-3);
+  min-height: 0;
+}
+
+.time {
+  margin: 0;
+  font-size: 1.125em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
+  gap: var(--bq-space-1) var(--bq-space-3);
+  align-self: stretch;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  color: var(--bq-text-primary);
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  }
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+}
+
+.reference {
+  color: var(--bq-text-secondary);
+}
+
+// Slider, − and + in ink: the accent is kept for the one main action.
+.slider {
+  display: flex;
+  align-items: center;
+
+  ion-range {
+    flex: 1 1 auto;
+    --bar-background-active: var(--bq-text-primary);
+    --knob-background: var(--bq-text-primary);
+  }
+}
+
+ion-button {
+  flex: none;
+  margin: 0;
+  --color: var(--bq-text-primary);
 }
 
 .hint {
   flex: 1 1 auto;
-  padding: 16px;
+  padding: var(--bq-space-4);
 }

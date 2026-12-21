@@ -1,0 +1,154 @@
+import { FlowSeriesBuffer } from '../flow-series-buffer';
+import {
+  cursorClock,
+  cursorStep,
+  layoutLabels,
+  lineEndNames,
+  readoutAt,
+  steppedCursor,
+} from '../graph-readout';
+import type { SeriesDef } from '../series-def';
+
+function def(
+  id: SeriesDef['id'],
+  unit: string,
+  kind: SeriesDef['kind'] = 'live',
+): SeriesDef {
+  return {
+    id,
+    kind,
+    label: `name of ${id}`,
+    unit,
+    axisId: 'weight',
+    colour: { light: '#111111', dark: '#eeeeee' },
+  };
+}
+
+describe('graph readout', () => {
+  describe('cursorStep', () => {
+    it('moves a short brew by a second and a long one by five', () => {
+      expect(cursorStep(30)).toBe(1);
+      expect(cursorStep(90)).toBe(1);
+      expect(cursorStep(90.1)).toBe(5);
+      expect(cursorStep(275)).toBe(5);
+    });
+  });
+
+  describe('steppedCursor', () => {
+    it('steps within the brew, in tenths', () => {
+      expect(steppedCursor(19.3, 1, 1, 30)).toBe(20.3);
+      expect(steppedCursor(0.4, -1, 1, 30)).toBe(0);
+      expect(steppedCursor(28, 1, 5, 30)).toBe(30);
+      expect(steppedCursor(0.1 + 0.2, 1, 1, 30)).toBe(1.3);
+    });
+  });
+
+  describe('cursorClock', () => {
+    it('writes tenths on a short graph in the app language', () => {
+      expect(cursorClock(19.34, 30, 'de')).toBe('0:19,3');
+      expect(cursorClock(5.2, 30, 'en')).toBe('0:05.2');
+      expect(cursorClock(59.96, 59, 'en')).toBe('1:00.0');
+      expect(cursorClock(-2, 30, 'en')).toBe('0:00.0');
+    });
+
+    it('writes whole seconds from a graph of a minute on', () => {
+      expect(cursorClock(275.4, 275, 'de')).toBe('4:35');
+      expect(cursorClock(9, 60, 'en')).toBe('0:09');
+    });
+  });
+
+  describe('readoutAt', () => {
+    it('gives each live series its value at the cursor and that of its reference', () => {
+      const live = new FlowSeriesBuffer();
+      const ref = new FlowSeriesBuffer();
+      for (let s = 0; s <= 10; s++) {
+        live.append('weight', s, s * 2);
+        live.append('pressure', s, 9);
+        ref.append('weight', s, s);
+      }
+      const shown = [def('weight', 'g'), def('pressure', 'bar')];
+
+      expect(readoutAt(4.2, live, ref, shown, false, 'de')).toEqual([
+        {
+          id: 'weight',
+          label: 'name of weight',
+          colour: '#111111',
+          value: '8,0 g',
+          reference: '4,0 g',
+        },
+        {
+          id: 'pressure',
+          label: 'name of pressure',
+          colour: '#111111',
+          value: '9,0 bar',
+          reference: undefined,
+        },
+      ]);
+    });
+
+    it('leaves out references, series without a sample and the reference while hidden', () => {
+      const live = new FlowSeriesBuffer();
+      live.append('weight', 0, 1);
+      const shown = [def('weight', ''), def('weight', 'g', 'reference')];
+
+      expect(readoutAt(0, live, null, shown, true, 'en')).toEqual([
+        {
+          id: 'weight',
+          label: 'name of weight',
+          colour: '#eeeeee',
+          value: '1.0',
+          reference: undefined,
+        },
+      ]);
+      expect(readoutAt(0, live, null, [def('pressure', 'bar')], false, 'en'))
+        .withContext('no data')
+        .toEqual([]);
+    });
+  });
+
+  describe('layoutLabels', () => {
+    it('keeps far-apart labels at their targets', () => {
+      expect(layoutLabels([200, 50], 0, 400)).toEqual([200, 50]);
+    });
+
+    it('pushes overlapping labels down by the minimum gap, in input order', () => {
+      expect(layoutLabels([110, 100, 105], 0, 400)).toEqual([156, 100, 128]);
+    });
+
+    it('packs labels upwards from the bottom edge', () => {
+      expect(layoutLabels([390, 395], 0, 380)).toEqual([352, 380]);
+    });
+
+    it('moves labels closer together when the plot is too small for the gap', () => {
+      expect(layoutLabels([10, 10, 10], 15, 50)).toEqual([15, 32.5, 50]);
+    });
+
+    it('handles no labels', () => {
+      expect(layoutLabels([], 0, 100)).toEqual([]);
+    });
+  });
+
+  describe('lineEndNames', () => {
+    it('sets each name at the end of its line, apart and inside the plot', () => {
+      const ends = new Map([
+        ['weight', 30],
+        ['pressure', 32],
+      ]);
+      expect(
+        lineEndNames(
+          [
+            { id: 'weight', label: 'Weight' },
+            { id: 'pressure', label: 'Pressure' },
+            { id: 'temperature', label: 'Temperature' },
+          ],
+          ends,
+          200,
+          20,
+        ),
+      ).toEqual([
+        { id: 'weight', label: 'Weight', top: 20 },
+        { id: 'pressure', label: 'Pressure', top: 40 },
+      ]);
+    });
+  });
+});

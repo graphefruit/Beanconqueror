@@ -9,16 +9,14 @@ import { ThemeService } from '../../../../../services/theme/theme.service';
 import { UILog } from '../../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../../services/uiSettingsStorage';
 import { UplotRenderer } from '../../uplot-renderer';
-import {
-  BrewGraphViewComponent,
-  PAGE_STEP_SEC,
-} from '../brew-graph-view.component';
+import { BrewGraphViewComponent } from '../brew-graph-view.component';
 
 /** A brew of `seconds` seconds: weight 2 g/s and a pH metric of its own. */
 function flow(seconds = 20, withMetric = true): BrewFlow {
   const brew = new BrewFlow();
   for (let s = 0; s <= seconds; s++) {
-    const timestamp = `10:00:${String(s).padStart(2, '0')}.000`;
+    const minutes = String(Math.floor(s / 60)).padStart(2, '0');
+    const timestamp = `10:${minutes}:${String(s % 60).padStart(2, '0')}.000`;
     brew.weight.push({
       timestamp,
       brew_time: String(s),
@@ -60,17 +58,19 @@ function flow(seconds = 20, withMetric = true): BrewFlow {
     <app-brew-graph-view
       [flow]="flow()"
       [reference]="reference()"
-      [timeSlider]="timeSlider()"
-    >
-      <button type="button" class="projected">Close</button>
-    </app-brew-graph-view>
+      [interactive]="interactive()"
+      [(values)]="values"
+      (valuesHidden)="hidden = hidden + 1"
+    />
   </div>`,
   imports: [BrewGraphViewComponent],
 })
 class HostComponent {
   public readonly flow = signal<BrewFlow | null>(flow());
   public readonly reference = signal<BrewFlow | null>(null);
-  public readonly timeSlider = signal(true);
+  public readonly interactive = signal(true);
+  public readonly values = signal(true);
+  public hidden = 0;
 }
 
 describe('BrewGraphViewComponent', () => {
@@ -91,12 +91,40 @@ describe('BrewGraphViewComponent', () => {
     return chart().querySelector('.uplot canvas');
   }
 
-  function chips(): HTMLElement[] {
-    return [...element().querySelectorAll<HTMLElement>('ion-chip')];
+  function curves(): {
+    key: string;
+    name: string;
+    color: string;
+    visible: boolean;
+  }[] {
+    return view()
+      .curves()
+      .map(({ key, name, color, visible }) => ({ key, name, color, visible }));
   }
 
-  function chip(label: string): HTMLElement {
-    return chips().find((each) => each.textContent.trim() === label);
+  function texts(selector: string): string[] {
+    return [...element().querySelectorAll(selector)].map((each) =>
+      each.textContent.replace(/\s+/g, ' ').trim(),
+    );
+  }
+
+  function valueText(): (t: number) => string {
+    return (
+      view() as unknown as { valueText: () => (t: number) => string }
+    ).valueText();
+  }
+
+  /** Ionic hands the name of a button on to the button in its shadow root. */
+  function nameOf(button: HTMLElement): string | null {
+    return (
+      button.getAttribute('aria-label') ??
+      button.shadowRoot?.querySelector('button')?.getAttribute('aria-label') ??
+      null
+    );
+  }
+
+  function cursor(): number {
+    return (view() as unknown as { cursor: () => number }).cursor();
   }
 
   function range(): HTMLElement {
@@ -154,7 +182,7 @@ describe('BrewGraphViewComponent', () => {
     fixture.destroy();
   });
 
-  it('draws the brew in a named picture with the content given next to the chips', async () => {
+  it('draws the brew in a named picture', async () => {
     create();
     await until(() => !!drawn());
 
@@ -165,7 +193,7 @@ describe('BrewGraphViewComponent', () => {
     expect(chart().querySelector('.uplot').getAttribute('aria-hidden')).toBe(
       'true',
     );
-    expect(element().querySelector('.chips .projected')).not.toBeNull();
+    expect(element().querySelector('ion-chip')).toBeNull();
   });
 
   it('draws the reference underneath the brew', async () => {
@@ -191,23 +219,23 @@ describe('BrewGraphViewComponent', () => {
     expect((range() as HTMLElement & { max: number }).max).toBe(30);
   });
 
-  it('offers a chip per series with data, its own metrics included, in the series colour', async () => {
+  it('offers each series with data as a curve, its own metrics included, in the series colour', async () => {
     create();
     await settle();
 
-    expect(chips().map((each) => each.textContent.trim())).toEqual([
-      'BREW_FLOW_WEIGHT',
-      'pH',
+    expect(curves()).toEqual([
+      {
+        key: 'weight',
+        name: 'BREW_FLOW_WEIGHT',
+        color: jasmine.any(String),
+        visible: true,
+      },
+      { key: 'custom:ph', name: 'pH', color: '#123456', visible: true },
     ]);
-    const ph = chip('pH');
-    expect(ph.getAttribute('style')).toContain('--chip-color: #123456');
-    expect(ph.classList).toContain('custom-trace-chip');
-    expect(ph.classList).toContain('trace-active');
-    expect(ph.getAttribute('role')).toBe('button');
-    expect(ph.getAttribute('aria-pressed')).toBe('true');
+    expect(view().curves()[1].custom).toBeTrue();
   });
 
-  it('hides a series and its reference twin with its chip, and shows them again', async () => {
+  it('hides a series and its reference twin, and shows them again', async () => {
     const setVisible = spyOn(
       UplotRenderer.prototype,
       'setVisible',
@@ -216,17 +244,16 @@ describe('BrewGraphViewComponent', () => {
     await until(() => !!drawn());
     setVisible.calls.reset();
 
-    chip('BREW_FLOW_WEIGHT').click();
+    view().toggleCurve('weight');
     await settle();
 
     expect(setVisible).toHaveBeenCalledWith('weight', false);
-    expect(chip('BREW_FLOW_WEIGHT').getAttribute('aria-pressed')).toBe('false');
-    expect(chip('BREW_FLOW_WEIGHT').classList).not.toContain('trace-active');
+    expect(curves()[0].visible).toBeFalse();
     expect(chart().getAttribute('aria-label')).not.toContain(
       'BREW_FLOW_WEIGHT',
     );
 
-    chip('BREW_FLOW_WEIGHT').click();
+    view().toggleCurve('weight');
     await settle();
     expect(setVisible).toHaveBeenCalledWith('weight', true);
   });
@@ -237,10 +264,10 @@ describe('BrewGraphViewComponent', () => {
     create((h) => h.flow.set(brew));
     await settle();
 
-    expect(chip('pH').getAttribute('aria-pressed')).toBe('false');
+    expect(curves()[1].visible).toBeFalse();
   });
 
-  it('moves the cursor with the slider and says the values at it', async () => {
+  it('shows the values at the cursor with the slider and says them', async () => {
     const setCursor = spyOn(
       UplotRenderer.prototype,
       'setCursor',
@@ -248,6 +275,8 @@ describe('BrewGraphViewComponent', () => {
     create();
     await until(() => !!drawn());
 
+    // The values start at the end of the brew.
+    expect(texts('.time')).toEqual(['0:20.0']);
     const slider = range() as HTMLElement & { max: number; step: number };
     expect(slider.max).toBe(20);
     expect(slider.step).toBe(0.1);
@@ -257,24 +286,61 @@ describe('BrewGraphViewComponent', () => {
     await settle();
 
     expect(setCursor).toHaveBeenCalledWith(10);
-    expect(element().querySelector('ion-badge').textContent.trim()).toBe(
-      '10.0s',
+    expect(texts('.time')).toEqual(['0:10.0']);
+    expect(texts('.list li')).toEqual(['BREW_FLOW_WEIGHT 20.0 g', 'pH 6.1 pH']);
+    expect(valueText()(10)).toBe(
+      '10.0 s, BREW_FLOW_WEIGHT: 20.0 g, pH: 6.1 pH',
     );
-    const words = (
-      view() as unknown as { valueText: () => (t: number) => string }
-    ).valueText();
-    expect(words(10)).toBe('10.0 s, BREW_FLOW_WEIGHT: 20.0 g, pH: 6.1 pH');
 
-    chip('pH').click();
+    view().toggleCurve('custom:ph');
     await settle();
-    expect(
-      (
-        view() as unknown as { valueText: () => (t: number) => string }
-      ).valueText()(10),
-    ).toBe('10.0 s, BREW_FLOW_WEIGHT: 20.0 g');
+    expect(valueText()(10)).toBe('10.0 s, BREW_FLOW_WEIGHT: 20.0 g');
+    expect(texts('.list li')).toEqual(['BREW_FLOW_WEIGHT 20.0 g']);
   });
 
-  it('moves the slider by pages with PageUp and PageDown, within the brew', async () => {
+  it('names the value of the reference next to that of the brew', async () => {
+    create((h) => h.reference.set(flow(30, false)));
+    await until(() => !!drawn());
+
+    expect(texts('.list li')[0]).toBe(
+      'BREW_FLOW_WEIGHT 40.0 g GRAPH_VALUES_REFERENCE 40.0 g',
+    );
+    expect(
+      element().querySelector('.reference .visually-hidden'),
+    ).not.toBeNull();
+  });
+
+  it('steps the cursor back and forward by a second, within the brew', async () => {
+    create();
+    await until(() => !!drawn());
+    const [back, forward] = [
+      ...element().querySelectorAll<HTMLElement>('.slider ion-button'),
+    ];
+    expect(nameOf(back)).toBe('GRAPH_CURSOR_BACK_ONE');
+    expect(nameOf(forward)).toBe('GRAPH_CURSOR_FORWARD_ONE');
+    forward.click();
+    await settle();
+    expect(cursor()).toBe(20);
+    back.click();
+    back.click();
+    await settle();
+    expect(cursor()).toBe(18);
+  });
+
+  it('steps a long brew by five seconds', async () => {
+    create((h) => h.flow.set(flow(100, false)));
+    await until(() => !!drawn());
+    const back = element().querySelector<HTMLElement>('.slider ion-button');
+
+    back.click();
+    await settle();
+
+    expect(cursor()).toBe(95);
+    expect(nameOf(back)).toBe('GRAPH_CURSOR_BACK_OTHER');
+    expect(texts('.time')).toEqual(['1:35']);
+  });
+
+  it('hides the values with the × of their bar and says so to its host', async () => {
     const setCursor = spyOn(
       UplotRenderer.prototype,
       'setCursor',
@@ -282,30 +348,39 @@ describe('BrewGraphViewComponent', () => {
     create();
     await until(() => !!drawn());
 
-    const press = (key: string): KeyboardEvent => {
-      const event = new KeyboardEvent('keydown', { key, cancelable: true });
-      range().dispatchEvent(event);
-      return event;
-    };
-    const event = press('PageUp');
+    element().querySelector<HTMLElement>('.values .hide').click();
     await settle();
-    expect(event.defaultPrevented).toBe(true);
-    expect(setCursor).toHaveBeenCalledWith(PAGE_STEP_SEC);
 
-    for (let i = 0; i < 6; i++) {
-      press('PageUp');
-    }
-    await settle();
-    expect(setCursor).toHaveBeenCalledWith(20);
-
-    for (let i = 0; i < 6; i++) {
-      press('PageDown');
-    }
-    await settle();
-    expect(setCursor.calls.mostRecent().args[0]).toBe(0);
+    expect(host.values()).toBeFalse();
+    expect(host.hidden).toBe(1);
+    expect(element().querySelector('.values')).toBeNull();
+    expect(setCursor.calls.mostRecent().args[0]).toBeNull();
   });
 
-  it('follows the theme with the graph and the chip colours', async () => {
+  it('names the lines at their ends while the values are hidden', async () => {
+    create((h) => h.values.set(false));
+    await until(() => texts('.names li').length > 0);
+
+    expect(texts('.names li')).toEqual(['BREW_FLOW_WEIGHT', 'pH']);
+    expect(element().querySelector('.names').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    const tops = [...element().querySelectorAll<HTMLElement>('.names li')].map(
+      (each) => parseFloat(each.style.insetBlockStart),
+    );
+    // Weight ends high, pH low: the names follow.
+    expect(tops[0]).toBeLessThan(tops[1]);
+
+    view().toggleCurve('custom:ph');
+    await settle();
+    expect(texts('.names li')).toEqual(['BREW_FLOW_WEIGHT']);
+
+    host.values.set(true);
+    await settle();
+    expect(element().querySelector('.names')).toBeNull();
+  });
+
+  it('follows the theme with the graph and the curve colours', async () => {
     const setDark = spyOn(UplotRenderer.prototype, 'setDark').and.callThrough();
     create();
     await until(() => !!drawn());
@@ -314,7 +389,7 @@ describe('BrewGraphViewComponent', () => {
     await settle();
 
     expect(setDark).toHaveBeenCalledWith(true);
-    expect(chip('pH').getAttribute('style')).toContain('--chip-color: #abcdef');
+    expect(curves()[1].color).toBe('#abcdef');
   });
 
   it('follows the size of its box', async () => {
@@ -339,7 +414,6 @@ describe('BrewGraphViewComponent', () => {
       'GRAPH_CANNOT_BE_SHOWN',
     );
     expect(range()).toBeNull();
-    expect(element().querySelector('.chips .projected')).not.toBeNull();
 
     host.flow.set(null);
     await settle();
@@ -372,8 +446,8 @@ describe('BrewGraphViewComponent', () => {
     expect(disconnect).toHaveBeenCalled();
   });
 
-  it('moves the slider in its steps when the graph is dragged', async () => {
-    create();
+  it('shows the values and moves the slider in its steps when the graph is dragged', async () => {
+    create((h) => h.values.set(false));
     await until(() => !!drawn());
 
     const over = chart().querySelector<HTMLElement>('.u-over');
@@ -388,18 +462,20 @@ describe('BrewGraphViewComponent', () => {
     over.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
     await settle();
 
-    const value = (view() as unknown as { cursor: () => number }).cursor();
+    expect(host.values()).toBeTrue();
+    const value = cursor();
     expect(value).toBeGreaterThan(5);
     expect(value).toBeLessThan(8);
     expect(Math.round(value * 10)).toBe(value * 10);
   });
 
-  it('leaves out the time slider and its cursor unless maximized', async () => {
-    create((h) => h.timeSlider.set(false));
+  it('leaves out names, values and cursor unless it is the large graph', async () => {
+    create((h) => h.interactive.set(false));
     await until(() => !!drawn());
 
     expect(range()).toBeNull();
-    expect(element().querySelector('.slider')).toBeNull();
+    expect(element().querySelector('.values')).toBeNull();
+    expect(element().querySelector('.names')).toBeNull();
     const over = chart().querySelector<HTMLElement>('.u-over');
     const rect = over.getBoundingClientRect();
     over.dispatchEvent(
@@ -411,7 +487,8 @@ describe('BrewGraphViewComponent', () => {
     );
     over.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
     await settle();
-    expect((view() as unknown as { cursor: () => number }).cursor()).toBe(0);
+    expect(cursor()).toBe(20);
+    expect(element().querySelector('.values')).toBeNull();
   });
 
   it('draws on the ground it sits on, like the live graph', async () => {
@@ -419,20 +496,6 @@ describe('BrewGraphViewComponent', () => {
     await until(() => !!drawn());
 
     expect(getComputedStyle(chart()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-  });
-
-  it('lays the chips on the card when embedded, on the header strip when maximized', async () => {
-    const chips = (): string =>
-      getComputedStyle(
-        (fixture.nativeElement as HTMLElement).querySelector('.chips'),
-      ).backgroundColor;
-    create();
-    await until(() => !!drawn());
-    expect(chips()).toBe('rgb(234, 217, 196)');
-
-    host.timeSlider.set(false);
-    fixture.detectChanges();
-    expect(chips()).toBe('rgba(0, 0, 0, 0)');
   });
 
   it('exports the shown graph as a sharp picture in the theme of the app', async () => {
