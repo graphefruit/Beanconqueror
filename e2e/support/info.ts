@@ -18,6 +18,13 @@ export function whatsNewPage(page: Page): Locator {
   return page.locator(WHATS_NEW_CONTENT);
 }
 
+/** "What's new" after an update: Ionic slots it outside the dialog role of its modal. */
+const WHATS_NEW_DIALOG = 'app-whats-new-popover';
+
+export function whatsNewDialog(page: Page): Locator {
+  return page.locator(WHATS_NEW_DIALOG);
+}
+
 /** The content of the log page. */
 export function logPage(page: Page): Locator {
   return page.locator(LOG_CONTENT);

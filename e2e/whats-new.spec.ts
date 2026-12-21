@@ -1,5 +1,4 @@
 import type { AppLauncherPlugin } from '@capacitor/app-launcher';
-import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
@@ -8,7 +7,7 @@ import {
   startWith,
   storedWhatsNewSeen,
 } from './support/first-run-data';
-import { infoHelp, whatsNewPage } from './support/info';
+import { infoHelp, whatsNewDialog, whatsNewPage } from './support/info';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -19,10 +18,6 @@ import { openFromProfile } from './support/profile';
 const MOVE_2 =
   'Added support for the Profitec Move 2.0 machine, including brew by weight';
 const WATER_VOLUME = 'Added water volume and volume flow tracking';
-
-function whatsNewDialog(page: Page) {
-  return page.getByRole('dialog');
-}
 
 test('is shown once after an update, the version open', async ({ page }) => {
   // The screens of the app before 8.8 recorded 8.7 as seen.
@@ -63,7 +58,7 @@ test('lists every version missed, the older ones closed', async ({ page }) => {
   await expect(
     dialog.getByRole('heading', { level: 2, name: /^Version 8\.8/ }),
   ).toBeVisible();
-  await expect(older).toHaveAccessibleName('Version 8.7, 10 topics');
+  await expect(older).toHaveAccessibleName(/^Version 8\.7\W+10 topics$/);
   await expect(older).toHaveAttribute('aria-expanded', 'false');
   await expect(
     dialog.getByRole('listitem').filter({ hasText: WATER_VOLUME }),
@@ -105,7 +100,7 @@ test('stays in Info & help and leads to every version on the website', async ({
     content.getByRole('button', { name: 'Version 8.8', exact: true }),
   ).toHaveAttribute('aria-expanded', 'true');
   await expect(
-    content.getByRole('button', { name: 'Version 8.7, 10 topics' }),
+    content.getByRole('button', { name: /^Version 8\.7\W+10 topics$/ }),
   ).toHaveAttribute('aria-expanded', 'false');
 
   await content

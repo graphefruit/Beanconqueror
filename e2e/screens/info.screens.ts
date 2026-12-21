@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { FIRST_RUN_NOW, startDone, startWith } from '../support/first-run-data';
+import { whatsNewDialog } from '../support/info';
 import { openFromProfile } from '../support/profile';
 
 /**
@@ -143,7 +144,7 @@ test('reminder to share analytics', async ({ page }) => {
 test("what's new with two versions", async ({ page }) => {
   // None seen before: 8.8 is open and 8.7 closed below it.
   await startWith(page, { displayedUpdateScreens: [] });
-  const dialog = page.getByRole('dialog');
+  const dialog = whatsNewDialog(page);
   await expect(
     dialog.getByRole('heading', { level: 1, name: "What's new" }),
   ).toBeFocused();
