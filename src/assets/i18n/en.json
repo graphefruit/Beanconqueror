@@ -961,7 +961,7 @@
         "BEAN_SUCCESSFULLY_REFRESHED": "Bean successfully updated",
         "REFRESH_ROASTER_DATA_QUESTION": "The roaster's details for this bean, such as name, roaster, roast and aromatics, will be replaced by those from its QR code, also where you changed them. Your own entries, such as rating, photos, note and an entered roast date, amount and cost, stay. Continue?"
     },
-    "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE": "Keep scale connected even when app is in the background",
+    "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE": "Stay connected in the background",
     "BREW_FLOW_WEIGHT": "Weight",
     "BREW_FLOW_WEIGHT_PER_SECOND": "Flow (smoothed)",
     "ROAST_TYPE_UNKNOWN": "Unknown",
@@ -1030,7 +1030,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Pressure device disconnected",
         "DISCONNECT_FAILED": "Pressure device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Pressure device disconnected unexpectedly",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep pressure device connected even when app is in the background"
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Stay connected in the background"
     },
     "POPOVER_SHOW_BREWS": "Show brews",
     "LAST_USED_GRIND_SIZE_SETTING": "Last grind setting",
@@ -1319,7 +1319,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Temperature device disconnected",
         "DISCONNECT_FAILED": "Temperature device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Temperature device disconnected unexpectedly",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep thermometer connected even when app is in the background",
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Stay connected in the background",
         "THRESHOLD_ACTIVE": "Start timer with predefined temperature"
     },
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Pressure device is only usable with the preparation style 'Espresso'",
@@ -1341,7 +1341,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Refractometer device disconnected",
         "DISCONNECT_FAILED": "Refractometer device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Refractometer device disconnected unexpectedly",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep refractometer connected even when app is in the background",
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Stay connected in the background",
         "READ_END": "Test finished - result received",
         "TEST_TYPE": "Test type",
         "TEST_TYPES": {
@@ -1602,8 +1602,7 @@
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "The export is complete, but {{fileName}} could not be deleted from the folder. Please delete it yourself, otherwise a later export into this folder writes over this one.",
     "EXPORT_COMPLETED": "Export was completed.",
     "EXPORT_FAILED": "The export could not be written. Your data in the app is unchanged; please try again.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth not activated, please activate to work properly",
-    "SEARCH_BLUETOOTH_DEVICES": "Search Bluetooth Devices",
+    "SEARCH_BLUETOOTH_DEVICES": "Search Bluetooth devices",
     "CONNECT_SCALE": "Connect scale",
     "CONNECT_PRESSURE": "Connect pressure",
     "CONNECT_TEMPERATURE": "Connect temperature",
@@ -1615,8 +1614,8 @@
     "BLUETOOTH_DISCONNECT_FAILED": "The device could not be disconnected and stays saved. Please try again.",
     "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN": "Hide value cards on maximized screen",
     "BLUETOOTH_REQUEST_PERMISSION": {
-        "LOCATION": "To find bluetooth devices, the app needs access to the location.",
-        "BLUETOOTH": "To find bluetooth devices, the app needs access to bluetooth"
+        "LOCATION": "To search, the app needs your location.",
+        "BLUETOOTH": "To search, the app needs “Nearby devices”."
     },
     "DEVICE_SILENCE_HINT": {
         "SCALE": "The scale is connected but sends no weight. Turn the scale off and on again, BeanConqueror then reconnects by itself.",
@@ -1624,8 +1623,12 @@
         "PRESSURE": "The pressure sensor is connected but sends no values. Turn the sensor off and on again, BeanConqueror then reconnects by itself."
     },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
-        "PERMISSION_MISSING": "BeanConqueror may not use Bluetooth or the location, so it cannot find devices. Allow both for BeanConqueror in the system settings, then search again.",
-        "BLUETOOTH_OFF": "Bluetooth is turned off or BeanConqueror may not use it. Turn Bluetooth on and allow it for BeanConqueror in the system settings, then search again."
+        "BLUETOOTH_OFF": "Bluetooth is off.",
+        "BLUETOOTH_OFF_OR_NOT_ALLOWED": "Bluetooth is off or not allowed.",
+        "TURN_ON_OR_ALLOW": "Turn it on or allow it in the settings.",
+        "NO_NEARBY_DEVICES": "No access to nearby devices.",
+        "NO_LOCATION": "No access to location.",
+        "ALLOW": "Allow it in the settings."
     },
     "BLUETOOTH_DEVICE_CHOOSER": {
         "KNOWN_DEVICES": "Known devices",
@@ -1633,42 +1636,53 @@
         "SWITCH_DEVICE_BUTTON": "Switch",
         "TRY_AGAIN": "Try again",
         "RECONNECT_PREVIOUS": "Connect {{name}} again",
-        "LAST_CONNECTED": "last connected on {{date}}",
-        "LAST_CONNECTED_UNKNOWN": "last connected: unknown",
-        "NO_DEVICES_FOUND_HINT": "We didn't find any supported Bluetooth devices. Check that the device is switched on and close by, that it is not connected to another app or phone, and that Bluetooth (on Android also the location) is turned on. Then search again.",
         "STATUS": {
             "CONNECTED": "connected",
             "IN_RANGE": "in range",
-            "SEARCHING": "searching …",
             "NOT_FOUND": "not found",
             "OTHER_PHONE": "from another phone",
             "NOT_CONNECTED": "not connected"
         },
         "STEP": {
-            "WAITING_START": "The saved devices are being connected after the start …",
+            "WAITING_START": "Connecting saved devices …",
             "SEARCHING": "Searching for {{name}} …",
             "CONNECTING": "Connecting {{name}} …"
         },
         "PROBLEM": {
-            "OFFLINE": "{{name}} is offline. Please move within range or switch it on.",
-            "INTERRUPTED": "Another search interrupted the search for {{name}}. Please try again.",
-            "BLUETOOTH_OFF": "Bluetooth is turned off or BeanConqueror may not use it. Turn Bluetooth on and allow it for BeanConqueror in the system settings, then try again.",
-            "PERMISSION": "BeanConqueror may not use Bluetooth or the location, so it cannot find {{name}}. Allow both for BeanConqueror in the system settings, then try again.",
-            "TIMEOUT": "{{name}} was found but did not connect in time. Please try again.",
-            "FAILED": "{{name}} could not be connected. Please try again.",
-            "PAUSED": "The search for {{name}} stopped because the app went to the background. Please try again."
-        }
+            "OFFLINE": "{{name}} not found. On and nearby?",
+            "INTERRUPTED": "Search for {{name}} interrupted.",
+            "BLUETOOTH_OFF": "Bluetooth is off or not allowed. Turn it on or allow it in the settings.",
+            "PERMISSION": "No access to nearby devices or the location. Allow it in the settings.",
+            "TIMEOUT": "{{name}} found, but not connected.",
+            "FAILED": "{{name}} not connected.",
+            "PAUSED": "Search for {{name}} stopped: app in background."
+        },
+        "SEARCHING": "Searching …",
+        "SEARCH_AGAIN": "Search again",
+        "SEARCH_DONE_ONE": "Search finished, {{count}} new device",
+        "SEARCH_DONE_TWO": "Search finished, {{count}} new devices",
+        "SEARCH_DONE_FEW": "Search finished, {{count}} new devices",
+        "SEARCH_DONE_MANY": "Search finished, {{count}} new devices",
+        "SEARCH_DONE_OTHER": "Search finished, {{count}} new devices",
+        "NOTHING_FOUND": "No supported device found.",
+        "NOTHING_FOUND_NEARBY": "Device on and nearby?",
+        "NOTHING_FOUND_OTHER_APP": "Not connected to another app or phone?",
+        "NOTHING_FOUND_LOCATION": "Location on?"
     },
     "KNOWN_DEVICES": {
-        "RENAME": "Rename {{name}}",
-        "FORGET": "Forget {{name}}",
-        "RENAME_TITLE": "Rename device",
-        "RENAME_MESSAGE": "Your own name for {{name}}. Leave it empty to show the name of the device again.",
-        "RENAME_INPUT_A11Y": "Name of the device",
         "FORGET_TITLE": "Forget device?",
-        "FORGET_QUESTION": "{{name}} is removed from the known devices. A new search finds it again.",
-        "FORGET_ACTIVE_QUESTION": "{{name}} is disconnected and removed from the known devices. A new search finds it again.",
-        "FORGOTTEN": "{{name}} forgotten"
+        "FORGET_ACTIVE_QUESTION": "{{name}} will be disconnected and no longer used.",
+        "FORGOTTEN": "{{name}} forgotten",
+        "RENAME_ACTION": "Rename",
+        "FORGET_ACTION": "Forget",
+        "FORGET_BUTTON": "Forget",
+        "BREWS_STAY": "Brews stay",
+        "ID": "ID",
+        "NAME": "Name",
+        "IN_USE": "in use",
+        "RENAMED": "Saved: {{name}}",
+        "RENAME_OR_FORGET": "Rename · Forget",
+        "RENAME_OR_FORGET_SAID": "rename or forget"
     },
     "SCALE_ROLE": {
         "USE_FOR": "Use for",
@@ -1687,7 +1701,7 @@
         "USE_OTHER_SCALE": "Use {{name}}",
         "USE_OTHER_A11Y": "Use {{name}} for this brew",
         "PREP_SCALE": "Scale: {{name}}",
-        "CONNECT_ONLY_ONE": "Connecting disconnects the other scale. Only one scale is connected at a time.",
+        "CONNECT_ONLY_ONE": "Connecting disconnects the other scale.",
         "PREP_SCALE_SAY": "Scale {{name}}",
         "FORGOTTEN_PROMOTED": "{{name}} forgotten. {{other}} is now used for: Everything"
     },
@@ -4162,8 +4176,6 @@
             "REFRACTOMETER": "Refractometer"
         },
         "STATE": {
-            "CONNECTED": "{{name}} connected",
-            "SAVED": "{{name}} saved, not connected",
             "NONE": "Not set up",
             "BATTERY": "Battery {{percent}}%"
         },
@@ -4196,13 +4208,8 @@
         "SCALES_FEW": "{{count}} scales",
         "SCALES_MANY": "{{count}} scales",
         "SCALES_OTHER": "{{count}} scales",
-        "KNOWN_STATE_ONE": "{{count}} saved · up to {{max}} per kind",
-        "KNOWN_STATE_TWO": "{{count}} saved · up to {{max}} per kind",
-        "KNOWN_STATE_FEW": "{{count}} saved · up to {{max}} per kind",
-        "KNOWN_STATE_MANY": "{{count}} saved · up to {{max}} per kind",
-        "KNOWN_STATE_OTHER": "{{count}} saved · up to {{max}} per kind",
         "KNOWN_EMPTY": "No devices saved.",
-        "KNOWN_NOTE": "Stays on this phone and is not synced. Forgetting disconnects the device; brews and values stay.",
+        "KNOWN_NOTE": "This list stays on this device only.",
         "LIVE_GRAPH": "Live graph",
         "MAXIMIZE_ON": "Full screen on",
         "MAXIMIZE_OFF": "Full screen off",
@@ -4743,5 +4750,11 @@
     "GREEN_BEAN_LAST_ROASTED": "Last roasted",
     "GREEN_BEAN_SORT_LAST_ROASTED": "Last roasted",
     "GREEN_BEAN_OVER_USED": "{{weight}} more used",
-    "GREEN_BEAN_RECORDED": "recorded {{weight}}"
+    "GREEN_BEAN_RECORDED": "recorded {{weight}}",
+    "SCALE_SEARCH": {
+        "SEARCHING": "searching …",
+        "BLUETOOTH_OFF": "Bluetooth is off",
+        "BLUETOOTH_OFF_OR_NOT_ALLOWED": "Bluetooth off or not allowed",
+        "NO_ACCESS": "no access allowed"
+    }
 }

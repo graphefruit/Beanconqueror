@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Exporta todos los datos (incluídos fotos y gráficas) a la carpeta seleccionada.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} ya existe en la carpeta seleccionada. Borra el contenido de esa carpeta e inténtalo de nuevo.",
     "EXPORT_COMPLETED": "Exportación finalizada.",
-    "BLUETOOTH_NOT_ENABLED": "Debes activar el Bluetooth para usar esta función.",
     "SEARCH_BLUETOOTH_DEVICES": "Buscar dispositivos Bluetooth",
     "CONNECT_SCALE": "Conectar báscula",
     "CONNECT_PRESSURE": "Conectar sensor de presión",

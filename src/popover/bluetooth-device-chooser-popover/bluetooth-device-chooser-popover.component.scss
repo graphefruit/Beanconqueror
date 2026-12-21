@@ -3,13 +3,44 @@
   opacity: 0.6;
 }
 
-.chooser-busy ion-spinner {
+.chooser-busy ion-spinner,
+.chooser-searching ion-spinner {
   vertical-align: middle;
-  margin-inline-end: 8px;
+  width: 1.25em;
+  height: 1.25em;
+  margin-inline-end: var(--bq-space-2);
 }
 
-// Ionic cuts a radio label off at one line; name, type, state and id stay readable.
+// Ionic cuts a radio label off at one line; name and line stay readable.
 ion-radio::part(label) {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+// The short id stays a line of its own below the name.
+.chooser-name,
+.chooser-line {
+  display: block;
+}
+
+.chooser-line {
+  font-size: var(--bq-type-caption);
+  color: var(--bq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chooser-hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+
+  ul {
+    margin: 0;
+    padding-inline-start: 1.25em;
+  }
+}
+
+.chooser-searching {
+  margin: var(--bq-space-2) 0 0;
+  color: var(--bq-text-secondary);
 }

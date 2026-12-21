@@ -10,6 +10,7 @@ import { AlertController, NavController } from '@ionic/angular';
 
 import { NEVER } from 'rxjs';
 
+import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { TEST_TYPE_ENUM } from '../../../enums/settings/refractometer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
@@ -59,10 +60,12 @@ import { SectionHarness } from '../../../test-utils/settings-section-harness';
 import { LogComponent } from '../../info/log/log.component';
 import { SettingsGroupComponent } from '../../settings/group/settings-group.component';
 import { SettingsWebhookComponent } from '../../settings/sections/settings-webhook.component';
+import { scaleSettingTarget } from '../devices/devices';
 import { LiveGraphSettingsComponent } from '../devices/live-graph-settings.component';
 import { PressureDeviceComponent } from '../devices/pressure-device.component';
 import { RefractometerDeviceComponent } from '../devices/refractometer-device.component';
 import { ScaleDeviceComponent } from '../devices/scale-device.component';
+import { ScaleSetupComponent } from '../devices/scale-setup.component';
 import { TemperatureDeviceComponent } from '../devices/temperature-device.component';
 
 /**
@@ -141,6 +144,10 @@ const ALL_ON: Partial<ISettings> = {
   // Set differently, the two scale timer switches show on their own.
   bluetooth_scale_stop_timer_on_brew: true,
   bluetooth_scale_reset_timer_on_brew: false,
+  // Keeping a device connected shows once one is set up.
+  pressure_id: 'P1',
+  temperature_id: 'T1',
+  refractometer_id: 'R1',
 };
 
 /** The webhook shows the fields of one way to sign in at a time. */
@@ -156,10 +163,20 @@ const SCENARIOS: readonly Partial<ISettings>[] = [
   } as ISettings['brew_by_weight_webhook'],
 }));
 
+/** With a scale set up, its values move to the page of that scale. */
+const WITH_SCALE: Partial<ISettings> = {
+  ...SCENARIOS[0],
+  scale_id: 'S1',
+  scale_type: ScaleType.LUNAR,
+};
+
 function pageOf(path: string): {
   component: Type<unknown>;
   inputs: Record<string, unknown>;
 } {
+  if (path.endsWith('/waage-1')) {
+    return { component: ScaleSetupComponent, inputs: { index: 0 } };
+  }
   const page = DEVICE_PAGES[path];
   if (page) {
     return { component: page, inputs: {} };
@@ -245,8 +262,44 @@ describe('jump targets of the settings search', () => {
   it('shows every setting in one of the checked states', () => {
     expect(
       SETTINGS_REGISTRY.filter(
-        (entry) => !SCENARIOS.some((scenario) => visibleIn(entry, scenario)),
+        (entry) =>
+          ![...SCENARIOS, WITH_SCALE].some((scenario) =>
+            visibleIn(entry, scenario),
+          ),
       ).map((entry) => entry.id),
+    ).toEqual([]);
+  });
+
+  // The values of the scale for everything open on the page of that scale.
+  const onScalePage = SETTINGS_REGISTRY.filter(
+    (entry) =>
+      visibleIn(entry, WITH_SCALE) &&
+      !SCENARIOS.some((scenario) => visibleIn(entry, scenario)) &&
+      scaleSettingTarget(entry.id, WITH_SCALE as ISettings),
+  );
+  it('finds the values of the scale for everything on its page', async () => {
+    const ids = await idsOn(`${SETTINGS_PATH}/geraete/waage-1`, {
+      ...WITH_SCALE,
+      known_bluetooth_devices: [
+        {
+          kind: BluetoothTypes.SCALE,
+          type: ScaleType.LUNAR,
+          id: 'S1',
+          name: 'LUNAR',
+          label: '',
+          last_connected: 0,
+          platform: '',
+        },
+      ],
+    });
+    expect(onScalePage.length).toBeGreaterThan(0);
+    expect(
+      onScalePage
+        .map(
+          (entry) =>
+            scaleSettingTarget(entry.id, WITH_SCALE as ISettings)?.control,
+        )
+        .filter((control) => !ids.has(control)),
     ).toEqual([]);
   });
 

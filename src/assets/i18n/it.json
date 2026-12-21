@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Esporta tutti i dati (comprese le immagini e i grafici) nella cartella selezionata.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} esiste già nella cartella selezionata. Cancellare e riprovare.",
     "EXPORT_COMPLETED": "Esportazione completata.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth non attivato, attivalo per usare la funzionalità",
     "SEARCH_BLUETOOTH_DEVICES": "Cerca dispositivi Bluetooth",
     "CONNECT_SCALE": "Connetti bilancia",
     "CONNECT_PRESSURE": "Connetti manometro",

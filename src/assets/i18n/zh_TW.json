@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "匯出所有資料（包括所有圖片和流速設定檔）到指定目錄。",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}}已存在於所選目錄中。請清理目錄後再試。",
     "EXPORT_COMPLETED": "匯出完成。",
-    "BLUETOOTH_NOT_ENABLED": "藍牙未啟動，請啟動才能正常工作",
     "SEARCH_BLUETOOTH_DEVICES": "搜索藍牙設備",
     "CONNECT_SCALE": "連接咖啡秤",
     "CONNECT_PRESSURE": "連接壓力錶",

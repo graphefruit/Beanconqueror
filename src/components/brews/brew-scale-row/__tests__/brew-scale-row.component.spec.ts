@@ -258,7 +258,8 @@ describe('BrewScaleRowComponent', () => {
     deviceState.setScaleSearch({ id: E, state: 'bluetooth-off' });
     const { fixture, element } = await render();
 
-    const off = 'Bluetooth is turned off or BeanConqueror may not use it.';
+    const off =
+      'Bluetooth is off or not allowed. Turn it on or allow it in the settings.';
     expect(group(element)?.getAttribute('aria-label')).toContain(
       'Bookoo Themis, Scale for Espresso, not found, ' + off,
     );
@@ -270,7 +271,7 @@ describe('BrewScaleRowComponent', () => {
     deviceState.setScaleSearch({ id: E, state: 'permission' });
     await fixture.whenStable();
     expect(text(element.querySelector('.hint'))).toContain(
-      'BeanConqueror may not use Bluetooth or the location, so it cannot find Bookoo Themis.',
+      'No access to nearby devices or the location. Allow it in the settings.',
     );
   });
 

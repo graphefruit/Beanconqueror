@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "全データ（画像・フロープロファイルを含む）を選択したディレクトリにエクスポートします。",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} はすでに選択したディレクトリに存在します。ディレクトリを整理して再試行してください。",
     "EXPORT_COMPLETED": "エクスポートが完了しました。",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth が無効です。有効にしてください。",
     "SEARCH_BLUETOOTH_DEVICES": "Bluetooth デバイスを検索",
     "CONNECT_SCALE": "スケールに接続",
     "CONNECT_PRESSURE": "圧力センサーに接続",

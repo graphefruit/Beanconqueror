@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Εξαγωγή όλων των δεδομένων (συμπεριλαμβανομένων όλων των εικόνων και των προφίλ ροής) στον επιλεγμένο κατάλογο.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} υπάρχει ήδη στον επιλεγμένο κατάλογο. Καθαρίστε τον κατάλογο και δοκιμάστε ξανά.",
     "EXPORT_COMPLETED": "Η εξαγωγή ολοκληρώθηκε.",
-    "BLUETOOTH_NOT_ENABLED": "Το Bluetooth δεν είναι ενεργοποιημένο, ενεργοποιήστε το για να λειτουργήσει σωστά",
     "SEARCH_BLUETOOTH_DEVICES": "Αναζήτηση συσκευών Bluetooth",
     "CONNECT_SCALE": "Σύνδεση ζυγαριάς",
     "CONNECT_PRESSURE": "Σύνδεση πίεσης",

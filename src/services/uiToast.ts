@@ -207,12 +207,17 @@ export class UIToast {
    * when the page under it renders again. With `until`, it closes with that
    * screen, as there is nothing left there to take back; with `above`, it
    * leaves that element free, e.g. the buttons at the foot of a form, else
-   * the "+" of the list shown (V5 T4).
+   * the "+" of the list shown (V5 T4). `said` is what a screen reader hears
+   * instead of the message, when it tells more than the short message shows.
    */
   public async showUndoToast(
     _message: string,
     params?: Record<string, string>,
-    { until, above }: { until?: DestroyRef; above?: HTMLElement } = {},
+    {
+      until,
+      above,
+      said,
+    }: { until?: DestroyRef; above?: HTMLElement; said?: string } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
     const undo = this.translate.instant('TOAST_UNDO_BUTTON') as string;
@@ -229,7 +234,7 @@ export class UIToast {
       return false;
     }
     // Said with the button, which a screen reader user has to find in time.
-    await this.present(toast, `${message}, ${undo}`);
+    await this.present(toast, `${said ?? message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
     stop?.();
     return role === 'undo';

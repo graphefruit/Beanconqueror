@@ -1,13 +1,12 @@
 <app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
 @if (scaleRows().length) {
-<!-- Each scale opens its own page with what differs per scale, renaming and forgetting there too. -->
+<!-- Each scale opens its own page with what differs per scale, renaming and forgetting there too. Its role shows only beside a second one. -->
 <ion-list class="bq-rows" inset>
   @for (row of scaleRows(); track row.id) {
   <ion-item detail="true" [attr.data-pane-page]="row.page" [attr.aria-label]="row.said" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
     <ion-label class="ion-text-wrap">
       {{ row.name }}
-      <!-- The separator sticks to the word after it, so no line ends on it; the state may still wrap at large text sizes. -->
-      <p class="bq-state bq-state--value">{{ row.role }} ·&nbsp;{{ row.state }}</p>
+      <p class="bq-state bq-state--value">{{ row.line }}</p>
     </ion-label>
   </ion-item>
   }
@@ -19,13 +18,8 @@
   }
 </ion-list>
 } @else {
+<!-- Not set up: keeping it connected shows on the page of the scale once there is one. -->
 <app-device-connection [kind]="kind">
-  <ion-item>
-    <ion-toggle id="scale.stayConnected" justify="space-between" [checked]="settings().bluetooth_scale_stay_connected"
-      (ionChange)="editor.change({ bluetooth_scale_stay_connected: $event.detail.checked })">
-      {{ "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}
-    </ion-toggle>
-  </ion-item>
   <div class="live-card" afterButtons>
     <ion-list class="bq-rows" inset>
       <app-live-weight role="listitem" />

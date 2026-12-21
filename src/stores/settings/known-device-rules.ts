@@ -350,6 +350,8 @@ export interface KnownDeviceRow {
   readonly name: string;
   /** The user's name for it, '' for none. */
   readonly label: string;
+  /** The end of the id that tells it from the others, see `shortId`. */
+  readonly short: string;
   readonly status: KnownDeviceStatus;
   /** Unix seconds, 0 when not known. */
   readonly lastConnected: number;
@@ -397,41 +399,42 @@ export function knownDeviceRows(
   sighting: DeviceSighting,
 ): KnownDeviceRow[] {
   const id = activeId(settings, kind);
-  const rows = knownOfKind(list, kind, settings).map(
-    (entry): KnownDeviceRow => {
-      const active = id !== '' && sameDevice(entry, { kind, id });
-      const found = sighting.foundIds.some((foundId) =>
-        sameDevice(entry, { kind, id: foundId }),
-      );
-      let status: KnownDeviceStatus;
-      if (
-        sighting.connectedId !== '' &&
-        sameDevice(entry, { kind, id: sighting.connectedId })
-      ) {
-        status = 'connected';
-      } else if (found) {
-        status = 'in-range';
-      } else if (
-        sighting.platform !== '' &&
-        entry.platform !== '' &&
-        entry.platform !== sighting.platform
-      ) {
-        status = 'other-phone';
-      } else {
-        status = sighting.searching ? 'searching' : 'not-found';
-      }
-      return {
-        id: entry.id,
-        type: entry.type,
-        title: deviceTitle(entry),
-        name: entry.name,
-        label: entry.label,
-        status,
-        lastConnected: entry.last_connected,
-        active,
-      };
-    },
-  );
+  const entries = knownOfKind(list, kind, settings);
+  const ids = entries.map((entry) => entry.id);
+  const rows = entries.map((entry): KnownDeviceRow => {
+    const active = id !== '' && sameDevice(entry, { kind, id });
+    const found = sighting.foundIds.some((foundId) =>
+      sameDevice(entry, { kind, id: foundId }),
+    );
+    let status: KnownDeviceStatus;
+    if (
+      sighting.connectedId !== '' &&
+      sameDevice(entry, { kind, id: sighting.connectedId })
+    ) {
+      status = 'connected';
+    } else if (found) {
+      status = 'in-range';
+    } else if (
+      sighting.platform !== '' &&
+      entry.platform !== '' &&
+      entry.platform !== sighting.platform
+    ) {
+      status = 'other-phone';
+    } else {
+      status = sighting.searching ? 'searching' : 'not-found';
+    }
+    return {
+      id: entry.id,
+      type: entry.type,
+      title: deviceTitle(entry),
+      name: entry.name,
+      label: entry.label,
+      short: shortId(entry.id, ids),
+      status,
+      lastConnected: entry.last_connected,
+      active,
+    };
+  });
   return [
     ...rows.filter((row) => row.status !== 'other-phone'),
     ...rows.filter((row) => row.status === 'other-phone'),
@@ -468,4 +471,88 @@ export function afterPickedSearch(
     default:
       return 'offline';
   }
+}
+
+/**
+ * The end of an id that tells two devices of the same name apart: the last
+ * four letters and digits in capitals ("3F2A"), six when another id of
+ * `others` ends with the same four.
+ */
+export function shortId(id: string, others: readonly string[] = []): string {
+  const end = (value: string, length: number) =>
+    value
+      .replace(/[^0-9a-z]/gi, '')
+      .slice(-length)
+      .toUpperCase();
+  const own = end(id, 4);
+  const clash = others.some(
+    (other) =>
+      other.toLowerCase() !== id.toLowerCase() && end(other, 4) === own,
+  );
+  return clash ? end(id, 6) : own;
+}
+
+/** A short id said character by character: "3 F 2 A". */
+export function spelledId(short: string): string {
+  return [...short].join(' ');
+}
+
+/** The one word a row of the known devices shows after its id. */
+export type KnownRowWord = 'connected' | 'in-use' | 'other-phone';
+
+/**
+ * Only what differs from a device lying idle gets a word. "In use" goes
+ * where the role of the scale already says it (`roleShown`); on the page of
+ * the kind the status card says it for the device in use (`quiet`).
+ */
+export function knownRowWord(
+  row: Pick<KnownDeviceRow, 'status' | 'active'>,
+  { roleShown = false, quiet = false } = {},
+): KnownRowWord | undefined {
+  if (quiet && row.active) {
+    return undefined;
+  }
+  if (row.status === 'connected') {
+    return 'connected';
+  }
+  if (row.status === 'other-phone') {
+    return 'other-phone';
+  }
+  return row.active && !roleShown ? 'in-use' : undefined;
+}
+
+/**
+ * The settings that make a device the one in use of its kind, with the
+ * roles of the scales: what forgetting changes, to undo it.
+ */
+export function inUseFields(
+  settings: DeepReadonly<ActiveSettings>,
+  kind: KnownDeviceKind,
+): Partial<ISettings> {
+  const [idField, typeField] = ACTIVE_FIELDS[kind];
+  const fields: Record<string, unknown> = {
+    [idField]: settings[idField],
+    [typeField]: settings[typeField],
+  };
+  if (kind === BluetoothTypes.SCALE) {
+    fields.scale_setups = settings.scale_setups;
+  }
+  return fields;
+}
+
+/**
+ * The line below the name of a device, its id short and then what else
+ * applies, "3F2A · for filter · connected", and what a screen reader hears
+ * for the whole row: "BOOKOO_SC, 3 F 2 A, for filter, connected".
+ */
+export function deviceLine(
+  title: string,
+  short: string,
+  extras: readonly (string | undefined)[] = [],
+): { readonly line: string; readonly said: string } {
+  const shown = extras.filter((extra): extra is string => !!extra);
+  return {
+    line: [short, ...shown].join(' · '),
+    said: [title, spelledId(short), ...shown].join(', '),
+  };
 }

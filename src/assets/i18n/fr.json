@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Exporter toutes les donnés (incluant les images et profils de débit) vers le répertoire sélectionné",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} existe  déjà dans le répertoire sélectionné. Veuillez nettoyer le répertoire et essayer de nouveau",
     "EXPORT_COMPLETED": "L'exportation a été terminée",
-    "BLUETOOTH_NOT_ENABLED": "Le Bluetooth n'est pas activé, veuillez l'activer pour un bon fonctionnement",
     "SEARCH_BLUETOOTH_DEVICES": "Recherche d'appareils bluetooth",
     "CONNECT_SCALE": "Connecter la balance",
     "CONNECT_PRESSURE": "Connecter la pression",

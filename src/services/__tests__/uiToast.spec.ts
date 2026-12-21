@@ -347,6 +347,23 @@ describe('UIToast', () => {
     expect(await undone).toBeTrue();
   });
 
+  it('says more than the short message where the caller gives it', async () => {
+    const uiToast = createService();
+
+    void uiToast.showUndoToast(
+      'RESET_DONE',
+      { name: 'Scale' },
+      { said: 'Reset: Scale and its values' },
+    );
+    await drainMicrotasks();
+
+    expect(toasts[0].message).toBe('Reset: Scale');
+    expect(liveRegion.heard).toEqual([
+      { message: 'Reset: Scale and its values, Undo', politeness: 'polite' },
+    ]);
+    toasts[0].close('timeout');
+  });
+
   it('says briefly that the change was taken back', () => {
     const uiToast = createService();
 

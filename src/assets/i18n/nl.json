@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Exporteer alle gegevens (inclusief alle afbeeldingen en stroomprofielen) naar de geselecteerde map.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} bestaat al in de geselecteerde directory. Ruim de map op en probeer het opnieuw.",
     "EXPORT_COMPLETED": "De export is voltooid.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth is niet geactiveerd, activeer het om het goed te laten werken",
     "SEARCH_BLUETOOTH_DEVICES": "Bluetooth-apparaten zoeken",
     "CONNECT_SCALE": "Weegschaal aansluiten",
     "CONNECT_PRESSURE": "Druk aansluiten",

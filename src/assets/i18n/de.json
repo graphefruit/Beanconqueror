@@ -961,7 +961,7 @@
         "BEAN_SUCCESSFULLY_REFRESHED": "Bohne erfolgreich aktualisiert",
         "REFRESH_ROASTER_DATA_QUESTION": "Die Angaben der Rösterei zu dieser Bohne, etwa Name, Röster, Röstgrad und Aromen, werden durch die aus dem QR-Code ersetzt, auch wenn du sie geändert hast. Deine eigenen Angaben wie Bewertung, Fotos, Notiz und ein eingetragenes Röstdatum, Menge und Kosten bleiben erhalten. Jetzt fortfahren?"
     },
-    "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE": "Waage verbunden lassen bei App minimierung\/inaktivität",
+    "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE": "Im Hintergrund verbunden bleiben",
     "BREW_FLOW_WEIGHT": "Gewicht",
     "BREW_FLOW_WEIGHT_PER_SECOND": "Fluss (Berechnet)",
     "ROAST_TYPE_UNKNOWN": "Unbekannt",
@@ -1030,7 +1030,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Druckgerät getrennt",
         "DISCONNECT_FAILED": "Druckgerät konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Druckgerät ungeplant getrennt",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Druckgerät verbunden lassen bei App minimierung\/inaktivität"
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Im Hintergrund verbunden bleiben"
     },
     "POPOVER_SHOW_BREWS": "Zugehörige Brühungen",
     "LAST_USED_GRIND_SIZE_SETTING": "Letzter Mahlgrad",
@@ -1319,7 +1319,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Temperaturgerät getrennt",
         "DISCONNECT_FAILED": "Temperaturgerät konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Temperaturgerät ungeplant getrennt",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Temperaturgerät verbunden lassen bei App minimierung\/inaktivität",
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Im Hintergrund verbunden bleiben",
         "THRESHOLD_ACTIVE": "Zeit starten mit einer vordefinierten Temperatur"
     },
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Druckgerät ist nur verwendbar bei Zubereitungen der Zubereitungsart 'Espresso'",
@@ -1341,7 +1341,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Refraktometer getrennt",
         "DISCONNECT_FAILED": "Refraktometer konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Refraktometer ungeplant getrennt",
-        "STAY_CONNECTED_ON_APP_MINIMIZE": "Refraktometer verbunden lassen bei App minimierung\/inaktivität",
+        "STAY_CONNECTED_ON_APP_MINIMIZE": "Im Hintergrund verbunden bleiben",
         "READ_END": "Test wurde abgeschlossen, Wert wurde übertragen",
         "TEST_TYPE": "Testtyp",
         "TEST_TYPES": {
@@ -1602,8 +1602,7 @@
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "Der Export ist fertig, aber {{fileName}} ließ sich nicht aus dem Ordner löschen. Bitte lösche die Datei selbst, sonst überschreibt ein späterer Export in diesen Ordner diesen Export.",
     "EXPORT_COMPLETED": "Export wurde durchgeführt.",
     "EXPORT_FAILED": "Der Export konnte nicht geschrieben werden. Deine Daten in der App sind unverändert; bitte versuche es erneut.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth nicht aktiviert, bitte aktivieren um ordnungsgemäß zu funktionieren.",
-    "SEARCH_BLUETOOTH_DEVICES": "Bluetooth Geräte suchen",
+    "SEARCH_BLUETOOTH_DEVICES": "Bluetooth-Geräte suchen",
     "CONNECT_SCALE": "Waage verbinden",
     "CONNECT_PRESSURE": "Druckgerät verbinden",
     "CONNECT_TEMPERATURE": "Temperaturgerät verbinden",
@@ -1615,8 +1614,8 @@
     "BLUETOOTH_DISCONNECT_FAILED": "Das Gerät konnte nicht getrennt werden und bleibt gespeichert. Bitte versuche es erneut.",
     "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN": "Wertkarten auf maximiertem Bildschirm ausblenden",
     "BLUETOOTH_REQUEST_PERMISSION": {
-        "LOCATION": "Um Bluetooth-Geräte zu finden, benötigt die App Zugriff auf den Standort.",
-        "BLUETOOTH": "Um Bluetooth-Geräte zu finden, benötigt die App Zugriff auf Bluetooth."
+        "LOCATION": "Zum Suchen braucht die App den Standort.",
+        "BLUETOOTH": "Zum Suchen braucht die App „Geräte in der Nähe“."
     },
     "DEVICE_SILENCE_HINT": {
         "SCALE": "Die Waage ist verbunden, sendet aber kein Gewicht. Schalte die Waage aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu.",
@@ -1624,8 +1623,12 @@
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
-        "PERMISSION_MISSING": "BeanConqueror darf Bluetooth oder den Standort nicht nutzen und findet deshalb keine Geräte. Erlaube beides für BeanConqueror in den Systemeinstellungen und suche dann erneut.",
-        "BLUETOOTH_OFF": "Bluetooth ist ausgeschaltet oder für BeanConqueror nicht erlaubt. Schalte Bluetooth ein, erlaube es für BeanConqueror in den Systemeinstellungen und suche dann erneut."
+        "BLUETOOTH_OFF": "Bluetooth ist aus.",
+        "BLUETOOTH_OFF_OR_NOT_ALLOWED": "Bluetooth aus oder nicht erlaubt.",
+        "TURN_ON_OR_ALLOW": "Einschalten oder in den Einstellungen erlauben.",
+        "NO_NEARBY_DEVICES": "Kein Zugriff auf Geräte in der Nähe.",
+        "NO_LOCATION": "Kein Zugriff auf den Standort.",
+        "ALLOW": "In den Einstellungen erlauben."
     },
     "BLUETOOTH_DEVICE_CHOOSER": {
         "KNOWN_DEVICES": "Bekannte Geräte",
@@ -1633,42 +1636,53 @@
         "SWITCH_DEVICE_BUTTON": "Wechseln",
         "TRY_AGAIN": "Erneut versuchen",
         "RECONNECT_PREVIOUS": "Wieder mit {{name}} verbinden",
-        "LAST_CONNECTED": "zuletzt verbunden am {{date}}",
-        "LAST_CONNECTED_UNKNOWN": "zuletzt verbunden: unbekannt",
-        "NO_DEVICES_FOUND_HINT": "Wir haben keine unterstützten Bluetooth-Geräte gefunden. Prüfe, ob das Gerät eingeschaltet und in der Nähe ist, ob es nicht mit einer anderen App oder einem anderen Telefon verbunden ist und ob Bluetooth (unter Android auch der Standort) eingeschaltet ist. Suche dann erneut.",
         "STATUS": {
             "CONNECTED": "verbunden",
             "IN_RANGE": "in Reichweite",
-            "SEARCHING": "wird gesucht …",
             "NOT_FOUND": "nicht gefunden",
             "OTHER_PHONE": "von anderem Gerät",
             "NOT_CONNECTED": "nicht verbunden"
         },
         "STEP": {
-            "WAITING_START": "Verbindung beim Start läuft …",
-            "SEARCHING": "Suche nach {{name}} …",
+            "WAITING_START": "Verbindet gespeicherte Geräte …",
+            "SEARCHING": "Sucht {{name}} …",
             "CONNECTING": "Verbinde {{name}} …"
         },
         "PROBLEM": {
-            "OFFLINE": "{{name}} ist offline – bitte in Reichweite gehen oder einschalten.",
-            "INTERRUPTED": "Eine andere Suche hat die Suche nach {{name}} unterbrochen. Bitte erneut versuchen.",
-            "BLUETOOTH_OFF": "Bluetooth ist ausgeschaltet oder für BeanConqueror nicht erlaubt. Schalte Bluetooth ein, erlaube es für BeanConqueror in den Systemeinstellungen und versuche es dann erneut.",
-            "PERMISSION": "BeanConqueror darf Bluetooth oder den Standort nicht nutzen und findet {{name}} deshalb nicht. Erlaube beides für BeanConqueror in den Systemeinstellungen und versuche es dann erneut.",
-            "TIMEOUT": "{{name}} wurde gefunden, hat sich aber nicht rechtzeitig verbunden. Bitte erneut versuchen.",
-            "FAILED": "{{name}} konnte nicht verbunden werden. Bitte erneut versuchen.",
-            "PAUSED": "Die Suche nach {{name}} wurde abgebrochen, weil die App in den Hintergrund ging. Bitte erneut versuchen."
-        }
+            "OFFLINE": "{{name}} nicht gefunden. Eingeschaltet und in der Nähe?",
+            "INTERRUPTED": "Suche nach {{name}} unterbrochen.",
+            "BLUETOOTH_OFF": "Bluetooth aus oder nicht erlaubt. Einschalten oder in den Einstellungen erlauben.",
+            "PERMISSION": "Kein Zugriff auf Geräte in der Nähe oder den Standort. In den Einstellungen erlauben.",
+            "TIMEOUT": "{{name}} gefunden, aber nicht verbunden.",
+            "FAILED": "{{name}} nicht verbunden.",
+            "PAUSED": "Suche nach {{name}} abgebrochen: App im Hintergrund."
+        },
+        "SEARCHING": "Sucht …",
+        "SEARCH_AGAIN": "Erneut suchen",
+        "SEARCH_DONE_ONE": "Suche beendet, {{count}} neues Gerät",
+        "SEARCH_DONE_TWO": "Suche beendet, {{count}} neue Geräte",
+        "SEARCH_DONE_FEW": "Suche beendet, {{count}} neue Geräte",
+        "SEARCH_DONE_MANY": "Suche beendet, {{count}} neue Geräte",
+        "SEARCH_DONE_OTHER": "Suche beendet, {{count}} neue Geräte",
+        "NOTHING_FOUND": "Kein unterstütztes Gerät gefunden.",
+        "NOTHING_FOUND_NEARBY": "Gerät an und in der Nähe?",
+        "NOTHING_FOUND_OTHER_APP": "Mit keiner anderen App oder keinem anderen Telefon verbunden?",
+        "NOTHING_FOUND_LOCATION": "Standort an?"
     },
     "KNOWN_DEVICES": {
-        "RENAME": "{{name}} umbenennen",
-        "FORGET": "{{name}} vergessen",
-        "RENAME_TITLE": "Gerät umbenennen",
-        "RENAME_MESSAGE": "Eigener Name für {{name}}. Leer lassen, um wieder den Gerätenamen zu zeigen.",
-        "RENAME_INPUT_A11Y": "Name des Geräts",
         "FORGET_TITLE": "Gerät vergessen?",
-        "FORGET_QUESTION": "{{name}} wird aus den bekannten Geräten entfernt. Eine neue Suche findet es wieder.",
-        "FORGET_ACTIVE_QUESTION": "{{name}} wird getrennt und aus den bekannten Geräten entfernt. Eine neue Suche findet es wieder.",
-        "FORGOTTEN": "{{name}} vergessen"
+        "FORGET_ACTIVE_QUESTION": "{{name}} wird getrennt und nicht mehr verwendet.",
+        "FORGOTTEN": "{{name}} vergessen",
+        "RENAME_ACTION": "Umbenennen",
+        "FORGET_ACTION": "Vergessen",
+        "FORGET_BUTTON": "Vergessen",
+        "BREWS_STAY": "Brühungen bleiben",
+        "ID": "ID",
+        "NAME": "Name",
+        "IN_USE": "in Gebrauch",
+        "RENAMED": "Gespeichert: {{name}}",
+        "RENAME_OR_FORGET": "Umbenennen · Vergessen",
+        "RENAME_OR_FORGET_SAID": "Umbenennen oder Vergessen"
     },
     "SCALE_ROLE": {
         "USE_FOR": "Verwenden für",
@@ -1687,7 +1701,7 @@
         "USE_OTHER_SCALE": "{{name}} verwenden",
         "USE_OTHER_A11Y": "{{name}} für diese Brühung verwenden",
         "PREP_SCALE": "Waage: {{name}}",
-        "CONNECT_ONLY_ONE": "Beim Verbinden wird die andere Waage getrennt. Verbunden ist immer nur eine Waage.",
+        "CONNECT_ONLY_ONE": "Verbinden trennt die andere Waage.",
         "PREP_SCALE_SAY": "Waage {{name}}",
         "FORGOTTEN_PROMOTED": "{{name}} vergessen. {{other}} verwendet jetzt: Alles"
     },
@@ -4162,8 +4176,6 @@
             "REFRACTOMETER": "Refraktometer"
         },
         "STATE": {
-            "CONNECTED": "{{name}} verbunden",
-            "SAVED": "{{name}} gespeichert, nicht verbunden",
             "NONE": "Nicht eingerichtet",
             "BATTERY": "Akku {{percent}}\u00a0%"
         },
@@ -4196,13 +4208,8 @@
         "SCALES_FEW": "{{count}} Waagen",
         "SCALES_MANY": "{{count}} Waagen",
         "SCALES_OTHER": "{{count}} Waagen",
-        "KNOWN_STATE_ONE": "{{count}} gespeichert · bis {{max}} je Art",
-        "KNOWN_STATE_TWO": "{{count}} gespeichert · bis {{max}} je Art",
-        "KNOWN_STATE_FEW": "{{count}} gespeichert · bis {{max}} je Art",
-        "KNOWN_STATE_MANY": "{{count}} gespeichert · bis {{max}} je Art",
-        "KNOWN_STATE_OTHER": "{{count}} gespeichert · bis {{max}} je Art",
         "KNOWN_EMPTY": "Keine Geräte gespeichert.",
-        "KNOWN_NOTE": "Bleibt auf diesem Gerät und wird nicht synchronisiert. Vergessen trennt das Gerät; Brühungen und Werte bleiben.",
+        "KNOWN_NOTE": "Die Liste bleibt nur auf diesem Gerät.",
         "LIVE_GRAPH": "Live-Graph",
         "MAXIMIZE_ON": "Vollbild an",
         "MAXIMIZE_OFF": "Vollbild aus",
@@ -4743,5 +4750,11 @@
     "GREEN_BEAN_LAST_ROASTED": "Zuletzt geröstet",
     "GREEN_BEAN_SORT_LAST_ROASTED": "Zuletzt geröstet",
     "GREEN_BEAN_OVER_USED": "{{weight}} mehr verbraucht",
-    "GREEN_BEAN_RECORDED": "erfasst {{weight}}"
+    "GREEN_BEAN_RECORDED": "erfasst {{weight}}",
+    "SCALE_SEARCH": {
+        "SEARCHING": "sucht …",
+        "BLUETOOTH_OFF": "Bluetooth ist aus",
+        "BLUETOOTH_OFF_OR_NOT_ALLOWED": "Bluetooth aus oder nicht erlaubt",
+        "NO_ACCESS": "kein Zugriff erlaubt"
+    }
 }

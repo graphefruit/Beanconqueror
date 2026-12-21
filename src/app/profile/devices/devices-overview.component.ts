@@ -9,22 +9,19 @@ import { IonIcon, IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { thermometerOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
-import { AroundPipe, SLOT } from '../../../pipes/around';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { devicesOverview } from '../../../stores/settings/device-rules';
-import { MAX_KNOWN_DEVICES_PER_KIND } from '../../../stores/settings/known-device-rules';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
-import { DEVICE_STATE_KEY } from './device-connection.component';
 import {
   DEVICE_KIND_ICON,
   DEVICE_KIND_TITLE,
@@ -48,7 +45,6 @@ import {
     SectionTitleComponent,
     PluralKeyPipe,
     TranslatePipe,
-    AroundPipe,
     RowLinkDirective,
     IonList,
     IonItem,
@@ -62,6 +58,7 @@ export class DevicesOverviewComponent {
   private readonly deviceState = inject(DeviceState);
   private readonly preparations = inject(PreparationStore).entries;
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
+  private readonly translate = inject(TranslateService);
 
   /** Beside the hub on a wide tablet, a row opens its page there. */
   protected readonly pane = inject(ProfilePane, { optional: true });
@@ -69,8 +66,6 @@ export class DevicesOverviewComponent {
   protected readonly settings = this.editor.settings;
   // Turns the Bluetooth log on and off with the switch.
   protected readonly devices = inject(DeviceCommands);
-  protected readonly maxKnown = MAX_KNOWN_DEVICES_PER_KIND;
-  protected readonly slot = SLOT;
   protected readonly knownLink = `${DEVICES_PATH}/bekannte-geraete`;
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;
 
@@ -85,7 +80,18 @@ export class DevicesOverviewComponent {
       ...row,
       title: DEVICE_KIND_TITLE[row.kind],
       icon: DEVICE_KIND_ICON[row.kind],
-      stateKey: DEVICE_STATE_KEY[row.connection],
+      line:
+        row.connection === 'none'
+          ? (this.translate.instant('DEVICES.STATE.NONE') as string)
+          : [
+              row.name,
+              row.short,
+              this.translate.instant(
+                row.connection === 'connected'
+                  ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
+                  : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
+              ) as string,
+            ].join(' · '),
       page: DEVICE_PAGE_OF_KIND[row.kind],
       link: `${DEVICES_PATH}/${DEVICE_PAGE_OF_KIND[row.kind]}`,
     })),
@@ -99,7 +105,6 @@ export class DevicesOverviewComponent {
         : 'DEVICES.MACHINE_NETWORK',
     })),
   );
-  protected readonly knownCount = computed(() => this.overview().knownCount);
   protected readonly liveGraphState = computed(() =>
     liveGraphStateKey(this.settings()),
   );

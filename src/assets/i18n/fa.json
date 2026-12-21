@@ -1422,7 +1422,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "برون‌ریزی تمام داده‌ها (شامل تصاویر و پروفایل‌های جریان) به پوشه انتخاب‌شده.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "فایل {{fileName}} از قبل در پوشه انتخاب‌شده وجود دارد. لطفاً پوشه را پاک‌سازی کرده و دوباره تلاش کنید.",
     "EXPORT_COMPLETED": "برون‌ریزی کامل شد.",
-    "BLUETOOTH_NOT_ENABLED": "بلوتوث فعال نیست؛ برای عملکرد صحیح آن را فعال کنید",
     "SEARCH_BLUETOOTH_DEVICES": "جست‌وجوی دستگاه‌های بلوتوثی",
     "CONNECT_SCALE": "اتصال ترازو",
     "CONNECT_PRESSURE": "اتصال دستگاه سنجش فشار",

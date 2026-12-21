@@ -1315,7 +1315,6 @@
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Ekspor semua data (termasuk semua gambar dan profil aliran) ke direktori yang dipilih.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} sudah ada di direktori yang dipilih. Harap bersihkan direktori dan coba lagi.",
     "EXPORT_COMPLETED": "Ekspor telah selesai.",
-    "BLUETOOTH_NOT_ENABLED": "Bluetooth belum diaktifkan, mohon aktifkan untuk dapat digunakan",
     "SEARCH_BLUETOOTH_DEVICES": "Cari perangkat bluetooth",
     "CONNECT_SCALE": "Sambungkan timbangan",
     "CONNECT_PRESSURE": "Sambungkan tekanan",
