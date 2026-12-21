@@ -93,6 +93,12 @@ export interface MissingFile {
   readonly path: string;
 }
 
+/** A stored entry as read raw: old data may lack its config. */
+interface StoredAttachmentOwner {
+  readonly name?: unknown;
+  readonly config?: { readonly unix_timestamp?: number };
+}
+
 /**
  * How an import ended. `missingFiles` are the photos and graphs of the
  * backup that are missing in the app; `finished` is false when the data is
@@ -220,10 +226,10 @@ export class BackupCommands {
   /** What the device holds, compared with a file before an import. */
   public deviceSummary(): DataSummary {
     return summarize({
-      BREWS: this.uiBrewStorage.getAllEntries(),
-      BEANS: this.uiBeanStorage.getAllEntries(),
-      PREPARATION: this.uiPreparationStorage.getAllEntries(),
-      MILL: this.uiMillStorage.getAllEntries(),
+      BREWS: this.uiBrewStorage.getRawEntries(),
+      BEANS: this.uiBeanStorage.getRawEntries(),
+      PREPARATION: this.uiPreparationStorage.getRawEntries(),
+      MILL: this.uiMillStorage.getRawEntries(),
     });
   }
 
@@ -686,13 +692,15 @@ export class BackupCommands {
     }
     const files: {
       collection: string;
-      entry: { name?: unknown; config: { unix_timestamp: number } };
+      entry: StoredAttachmentOwner;
       file: BackupAttachment;
     }[] = [];
     for (const storage of this.attachmentStorages()) {
       const collection = storage.getDBPath();
-      const entries: { name?: unknown; config: { unix_timestamp: number } }[] =
-        storage.getAllEntries();
+      // Raw entries avoid hydrating every legacy class instance into memory
+      // right after a large import.
+      const entries =
+        storage.getRawEntries() as readonly StoredAttachmentOwner[];
       for (const entry of entries) {
         for (const file of backupAttachments(collection, entry)) {
           files.push({ collection, entry, file });
@@ -721,7 +729,7 @@ export class BackupCommands {
             typeof entry.name === 'string' && entry.name !== ''
               ? entry.name
               : undefined,
-          unixTimestamp: entry.config.unix_timestamp,
+          unixTimestamp: entry.config?.unix_timestamp,
           path: file.path,
         });
       }
