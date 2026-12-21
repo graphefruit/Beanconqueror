@@ -54,11 +54,9 @@ test('the sheet shows the graph and saves a new name and note', async ({
 
   await expect(toast(page, 'Graph edited')).toBeVisible();
   await dialogsClosed(page);
-  expect(await graphNames(page)).toEqual([
-    'Allongé',
-    GRAPHS.blooming,
-    GRAPHS.empty,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual(['Allongé', GRAPHS.blooming, GRAPHS.empty]);
   expect(await storedGraph(page, 'Allongé')).toEqual({
     ...turbo,
     name: 'Allongé',
@@ -122,7 +120,7 @@ test('an archived graph is edited from the archive and stays there', async ({
 
   await expect(toast(page, 'Graph edited')).toBeVisible();
   await dialogsClosed(page);
-  expect(await graphNames(page)).toEqual([GRAPHS.archived]);
+  await expect.poll(() => graphNames(page)).toEqual([GRAPHS.archived]);
   expect(await storedGraph(page, GRAPHS.archived)).toMatchObject({
     note: 'Spring lever',
     finished: true,

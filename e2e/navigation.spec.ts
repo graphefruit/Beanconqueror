@@ -303,9 +303,10 @@ for (const { from, to, title } of [
 
     await followInAppLink(page, from);
     await expect(page).toHaveURL(new RegExp(`${to}$`));
-    // The water list titles itself below the bar, like every equipment list.
+    // The water list and the reference curves title themselves below the
+    // bar, like every equipment list.
     await expect(
-      to === '/home/profile/water'
+      to === '/home/profile/water' || to === '/home/profile/graph'
         ? page.getByRole('heading', { level: 1, name: title })
         : page
             .getByRole('banner')

@@ -93,13 +93,17 @@ test('archiving moves the curve to the archive, where it is restored', async ({
   await graphAction(page, GRAPHS.turbo, 'Archive');
 
   await expect(toast(page, `“${GRAPHS.turbo}” archived`)).toBeVisible();
-  expect(await graphNames(page)).toEqual([GRAPHS.blooming, GRAPHS.empty]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty]);
   await expect
     .poll(async () => (await storedGraph(page, GRAPHS.turbo))?.finished)
     .toBe(true);
 
   await graphArchiveRow(page).click();
-  expect(await graphNames(page)).toEqual([GRAPHS.archived, GRAPHS.turbo]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.archived, GRAPHS.turbo]);
   await graphBarAction(page, GRAPHS.turbo, 'Restore');
   await expect
     .poll(async () => (await storedGraph(page, GRAPHS.turbo))?.finished)
@@ -118,7 +122,9 @@ test('a curve without brews is deleted after the question, once Undo is gone', a
 
   const message = `“${GRAPHS.turbo}” deleted`;
   await expect(toast(page, message)).toBeVisible();
-  expect(await graphNames(page)).toEqual([GRAPHS.blooming, GRAPHS.empty]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty]);
   await toastButton(page, message, 'Close').click();
   await expect
     .poll(() => storedGraphs(page))

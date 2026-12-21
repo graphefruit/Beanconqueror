@@ -121,8 +121,9 @@ export async function startWithGraphs(
 
 export async function openGraphPage(page: Page): Promise<void> {
   await openFromProfile(page, 'Reference curves');
+  // Without a curve the empty list offers adding as well.
   await expect(
-    page.getByRole('button', { name: 'Add reference curve' }),
+    page.getByRole('button', { name: 'Add reference curve' }).first(),
   ).toBeVisible();
 }
 

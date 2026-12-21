@@ -36,11 +36,9 @@ test('the page lists the current curves by name and says what they are', async (
     }),
   ).toBeVisible();
   // Sorted by the language: "Ölberg" comes with the O.
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    GRAPHS.turbo,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty, GRAPHS.turbo]);
   await expect(graphArchiveRow(page)).toHaveAccessibleName(
     'Archive, 1 reference curve',
   );
@@ -75,7 +73,7 @@ test('the archive opens from its row with its chip, which says what shows after 
   await startWithGraphs(page);
 
   await graphArchiveRow(page).click();
-  expect(await graphNames(page)).toEqual([GRAPHS.archived]);
+  await expect.poll(() => graphNames(page)).toEqual([GRAPHS.archived]);
   const chip = page.getByRole('button', { name: 'Archive, remove filter' });
   await expect(chip).toBeVisible();
   // The announcer holds the same words: the line is read as a paragraph.
@@ -84,11 +82,9 @@ test('the archive opens from its row with its chip, which says what shows after 
   ).toBeVisible();
 
   await chip.click();
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    GRAPHS.turbo,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty, GRAPHS.turbo]);
   await expect(liveAnnouncer(page)).toHaveText(
     'Filter Archive removed, 3 reference curves',
   );
@@ -102,11 +98,9 @@ test('without archived curves shown the list has no archive row', async ({
     createGraphDataSet({ show_archived_graphs: false }),
   );
 
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    GRAPHS.turbo,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty, GRAPHS.turbo]);
   await expect(graphArchiveRow(page)).toHaveCount(0);
 });
 

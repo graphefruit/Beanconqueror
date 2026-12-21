@@ -74,12 +74,9 @@ test('a graph is added with its name, note and an uploaded profile', async ({
 
   await expect(toast(page, 'Graph added')).toBeVisible();
   await dialogsClosed(page);
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    'Slayer',
-    GRAPHS.turbo,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty, 'Slayer', GRAPHS.turbo]);
   // Known gap of the browser build: without the flow path the card shows no graph.
   await expect(cardGraph(graphCard(page, 'Slayer'))).toHaveCount(0);
 
@@ -128,9 +125,7 @@ test('a cancelled sheet adds nothing', async ({ page }) => {
 
   await dialogsClosed(page);
   expect(await storedGraphs(page)).toEqual(data.GRAPH);
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    GRAPHS.turbo,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty, GRAPHS.turbo]);
 });
