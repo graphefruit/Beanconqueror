@@ -674,7 +674,6 @@ describe('BrewDetailComponent', () => {
     brew.flow_profile = 'brews/brew_flow_profile.json';
     await show(brew);
     const cut = spyOn(component, 'cutFlowProfile').and.resolveTo();
-    const share = spyOn(component, 'shareFlowProfile').and.resolveTo();
     const excel = spyOn(component, 'downloadFlowProfile').and.resolveTo();
     const pickExport = spyOn(ActionSheetComponent, 'pick').and.resolveTo(
       'xlsx',
@@ -683,7 +682,6 @@ describe('BrewDetailComponent', () => {
 
     for (const role of [
       BREW_ACTION.CUT_GRAPH,
-      BREW_ACTION.SHARE_GRAPH,
       BREW_ACTION.EXPORT_GRAPH,
       BREW_ACTION.DELETE,
     ]) {
@@ -697,7 +695,6 @@ describe('BrewDetailComponent', () => {
       { inDetail: true },
     ]);
     expect(cut).toHaveBeenCalledTimes(1);
-    expect(share).toHaveBeenCalledTimes(1);
     expect(pickExport).toHaveBeenCalledTimes(1);
     expect(excel).toHaveBeenCalledTimes(1);
     expect(menu.run.calls.allArgs()).toContain([

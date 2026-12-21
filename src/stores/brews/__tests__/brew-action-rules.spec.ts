@@ -296,7 +296,6 @@ describe('brew action rules', () => {
           A.TOGGLE_BEST_BREW,
           A.CUPPING,
           A.CUT_GRAPH,
-          A.SHARE_GRAPH,
           A.EXPORT_GRAPH,
           A.PHOTO_GALLERY,
           A.SHOW_MAP_COORDINATES,
@@ -307,7 +306,6 @@ describe('brew action rules', () => {
       ]);
       const plain = inDetail({ flow_profile: '' }).flat();
       expect(plain).not.toContain(A.CUT_GRAPH);
-      expect(plain).not.toContain(A.SHARE_GRAPH);
       expect(plain).not.toContain(A.EXPORT_GRAPH);
     });
 
@@ -320,15 +318,9 @@ describe('brew action rules', () => {
       }).flat();
       expect(
         entries
-          .filter((entry) =>
-            [A.CUT_GRAPH, A.SHARE_GRAPH, A.EXPORT_GRAPH].includes(entry.role),
-          )
+          .filter((entry) => [A.CUT_GRAPH, A.EXPORT_GRAPH].includes(entry.role))
           .map((entry) => entry.translationKey),
-      ).toEqual([
-        'BREW_DETAIL_CUT_GRAPH',
-        'BREW_DETAIL_SHARE_GRAPH',
-        'BREW_DETAIL_EXPORT_GRAPH',
-      ]);
+      ).toEqual(['BREW_DETAIL_CUT_GRAPH', 'BREW_DETAIL_EXPORT_GRAPH']);
     });
 
     it('puts edit and repeat on the bar of an opened card', () => {
