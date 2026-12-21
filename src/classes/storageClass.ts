@@ -55,6 +55,13 @@ export interface StorageChanges<T = unknown> {
   updateStored?: readonly unknown[];
   /** Uuids of the entries to remove, see removeManyByUUID(). */
   remove?: readonly string[];
+  /**
+   * Entries that come back after they were removed, with their uuid and
+   * creation time; their revision counts on from the one they had, and the
+   * note of their deletion is dropped. Nothing is saved while one of them is
+   * still stored.
+   */
+  restore?: readonly T[];
 }
 
 export interface StorageChangesResult<T = unknown> {
@@ -369,6 +376,40 @@ export abstract class StorageClass {
       );
     }
     return newEntry;
+  }
+
+  /**
+   * An entry as it comes back after its removal: its uuid and creation time
+   * kept, its revision counted on. Throws while it is still stored.
+   */
+  private restoredEntry(
+    _entry: unknown,
+    _data: readonly StoredEntry[],
+    _removed: readonly string[],
+  ): StoredEntry {
+    const entry: StoredEntry = StorageClass.cloneData(
+      this.prepareEntryForStorage(_entry),
+    );
+    const uuid = entry.config?.uuid;
+    if (
+      !uuid ||
+      (!_removed.includes(uuid) &&
+        _data.some((_stored) => _stored?.config?.uuid === uuid))
+    ) {
+      throw new Error(
+        `${uuid} cannot be restored: it is stored or has no uuid`,
+      );
+    }
+    if (this.tracksChanges()) {
+      stampUpdated(
+        copyChangeInfo(entry.config),
+        entry.config,
+        Date.now(),
+        this.deviceIdentity.getDeviceId(),
+        true,
+      );
+    }
+    return entry;
   }
 
   /**
@@ -692,6 +733,7 @@ export abstract class StorageClass {
     const data: StoredEntry[] = this.storedData;
     const replacements = new Map<number, StoredEntry>();
     let added: StoredEntry[];
+    let restored: StoredEntry[];
     try {
       const toPrepare = _changes.update ?? [];
       const updates = [...toPrepare, ...(_changes.updateStored ?? [])];
@@ -730,6 +772,9 @@ export abstract class StorageClass {
         );
       }
       added = (_changes.add ?? []).map((_entry) => this.createEntry(_entry));
+      restored = (_changes.restore ?? []).map((_entry) =>
+        this.restoredEntry(_entry, data, _changes.remove ?? []),
+      );
     } catch (ex) {
       this.uiLog.error(
         `Storage - Write - Unsuccessfully - ${this.DB_PATH} - nothing was saved`,
@@ -765,10 +810,11 @@ export abstract class StorageClass {
       }
       data.length -= removed.length;
     }
-    for (const entry of added) {
+    for (const entry of [...restored, ...added]) {
       data.push(entry);
     }
-    const changed = replaced.length + removed.length + added.length;
+    const changed =
+      replaced.length + removed.length + restored.length + added.length;
     if (changed === 0) {
       return { saved: true, added: [] };
     }
@@ -785,7 +831,7 @@ export abstract class StorageClass {
         const previousOf = new Map(
           replaced.map(({ previous, entry }) => [entry, previous]),
         );
-        const dropped = new Set(added);
+        const dropped = new Set([...restored, ...added]);
         let kept = 0;
         for (const entry of data) {
           if (!dropped.has(entry)) {
@@ -803,7 +849,7 @@ export abstract class StorageClass {
     for (const { entry } of removed) {
       this.__sendRemoveMessage(entry.config.uuid);
     }
-    const kept = [...replaced.map(({ entry }) => entry), ...added];
+    const kept = [...replaced.map(({ entry }) => entry), ...restored, ...added];
     if (kept.length === 0) {
       this.__sendEvent('DELETE');
     } else {
@@ -819,6 +865,15 @@ export abstract class StorageClass {
       // The notes are written only after the collection was saved, as for a
       // single deletion.
       await this.__noteDeletions(removed.map((_removed) => _removed.entry));
+    }
+    if (restored.length > 0 && this.tracksChanges()) {
+      // An entry that is there again was not deleted.
+      await this.deletionJournal
+        .forgetExistingEntries(
+          this.DB_PATH,
+          new Set(restored.map((_entry) => _entry.config.uuid)),
+        )
+        .catch(() => undefined);
     }
     return { saved: true, added: StorageClass.cloneData(added) as T[] };
   }

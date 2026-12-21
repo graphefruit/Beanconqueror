@@ -88,7 +88,7 @@ export class BeanFreezeCommands {
         undo && {
           remove: undo.remove,
           update: undo.update ? [undo.update] : [],
-          add: undo.add ? [undo.add] : [],
+          restore: undo.restore ? [undo.restore] : [],
         }
       );
     });

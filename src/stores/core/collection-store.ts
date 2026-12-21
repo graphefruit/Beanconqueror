@@ -43,6 +43,8 @@ export interface EntryChanges<T> {
   readonly add?: readonly T[];
   readonly update?: readonly T[];
   readonly remove?: readonly string[];
+  /** Entries that come back with their uuid after they were removed. */
+  readonly restore?: readonly T[];
 }
 
 interface Snapshot<T> {
@@ -193,6 +195,7 @@ export class CollectionStore<T extends StoredEntry> {
         add: stored(changes.add),
         update: stored(changes.update),
         remove: changes.remove ?? [],
+        restore: stored(changes.restore),
       });
       return {
         saved,

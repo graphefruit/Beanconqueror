@@ -147,6 +147,8 @@ describe('BeanFreezeCommands', () => {
 
     const back = beans().filter((b) => b.name === 'Kiambu AA');
     expect(back.length).toBe(1);
+    // The same entry, so a sync sees no deletion and new entry.
+    expect(back[0].config.uuid).toBe('kiambu');
     expect([back[0].weight, back[0].cost]).toEqual([250, 15]);
   });
 

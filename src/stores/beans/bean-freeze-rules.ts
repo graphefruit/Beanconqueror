@@ -263,15 +263,15 @@ const RESTORED = [
 export interface FreezeUndo {
   readonly remove: readonly string[];
   readonly update?: IBean;
-  /** The bag that went, as a new entry. */
-  readonly add?: IBean;
+  /** The bag that went, as it was, with its uuid. */
+  readonly restore?: IBean;
 }
 
 /**
  * Takes a freezing back: the portions go, and the bean gets back what the
  * freezing changed, only where it still has the value of the freezing, so a
- * change made since stays. A bag that went comes back as a new entry; it
- * had no brews. Undefined when a portion has been brewed with since: its
+ * change made since stays. A bag that went comes back as it was, with its
+ * uuid. Undefined when a portion has been brewed with since: its
  * brews would lose their bean.
  */
 export function undoFreezeChanges(
@@ -286,9 +286,7 @@ export function undoFreezeChanges(
   const remove = done.portions.filter((uuid) => storedUuids.has(uuid));
   const after = done.after;
   if (!after) {
-    const bag = copyOf(done.before);
-    bag.config = { uuid: '', unix_timestamp: 0 };
-    return { remove, add: bag };
+    return { remove, restore: copyOf(done.before) };
   }
   const current = stored.find((bean) => bean.config.uuid === after.config.uuid);
   if (!current) {

@@ -518,6 +518,49 @@ describe('StorageClass writing several entries with one save', () => {
       ]);
     });
 
+    it('brings a removed entry back with its uuid, creation time and a newer revision, and forgets its deletion', async () => {
+      const { storage, events } = await collection([
+        entry('bag', 3),
+        entry('kept', 1),
+      ]);
+      const bag = structuredClone(stored()[0]);
+      await storage.applyChanges({ remove: ['bag'] });
+      expect(db.journal()).toEqual([
+        jasmine.objectContaining({ uuid: 'bag', rev: 3 }),
+      ]);
+      now = T0 + 2000;
+
+      const result = await storage.applyChanges({ restore: [bag] });
+
+      expect(result).toEqual({ saved: true, added: [] });
+      const back = stored().find((_entry) => _entry.config.uuid === 'bag');
+      expect(back.name).toBe('bag');
+      expect(back.config).toEqual(
+        jasmine.objectContaining({
+          uuid: 'bag',
+          unix_timestamp: 1_700_000_000,
+          created_at: 5,
+          updated_at: T0 + 2000,
+          rev: 4,
+        }),
+      );
+      expect(events.at(-1)).toEqual({ type: 'ADD', uuids: ['bag'] });
+      expect(db.journal()).toEqual([]);
+    });
+
+    it('restores nothing that is still stored', async () => {
+      const { storage } = await collection([entry('bag', 3)]);
+      const before = structuredClone(stored());
+
+      const result = await storage.applyChanges({
+        restore: [entry('bag', 3, 'twin')],
+        add: [entry('new')],
+      });
+
+      expect(result).toEqual({ saved: false, added: [] });
+      expect(stored()).toEqual(before);
+    });
+
     it('takes everything back when the save fails', async () => {
       const entries = () => [
         entry('original', 4),

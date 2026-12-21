@@ -523,3 +523,52 @@ describe('CollectionStore on a legacy storage that cannot save', () => {
     );
   });
 });
+
+describe('CollectionStore.change on a legacy storage', () => {
+  type Tracked = Entry & { config: { rev?: number; updated_at?: number } };
+
+  async function open(db: MemoryDatabase): Promise<CollectionStore<Entry>> {
+    TestBed.configureTestingModule({ providers: db.providers() });
+    db.values.set('BEANS', [entry('a'), entry('b'), entry('c')]);
+    const storage = TestBed.runInInjectionContext(() => new TestStorage());
+    await storage.initializeStorage();
+    return new CollectionStore<Entry>(
+      storage,
+      parse,
+      logOnly,
+      (e) => e,
+      new StoreHub(),
+    );
+  }
+
+  it('stamps and notes deletions as update and remove do', async () => {
+    const db = new MemoryDatabase();
+    const store = await open(db);
+    await store.update('c', (d) => (d.name = 'single'));
+
+    await store.change(() => ({
+      update: [entry('a', 'changed')],
+      remove: ['b'],
+    }));
+
+    const [a, c] = db.values.get('BEANS') as Tracked[];
+    expect(a.name).toBe('changed');
+    // The same change info a single update leaves.
+    expect(a.config.rev).toBe(c.config.rev);
+    expect(a.config.updated_at).toEqual(jasmine.any(Number));
+    expect(db.journal().map((note) => note.uuid)).toEqual(['b']);
+  });
+
+  it('brings a removed entry back with its uuid and without its deletion note', async () => {
+    const db = new MemoryDatabase();
+    const store = await open(db);
+    const b = store.entries()[1];
+    await store.remove('b');
+
+    const result = await store.change(() => ({ restore: [b] }));
+
+    expect(result.saved).toBeTrue();
+    expect(store.entries().map((e) => e.config.uuid)).toEqual(['a', 'c', 'b']);
+    expect(db.journal()).toEqual([]);
+  });
+});

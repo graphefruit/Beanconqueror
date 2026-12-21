@@ -444,17 +444,14 @@ describe('bean-freeze-rules', () => {
       expect(undo.update).toEqual(before as IBean);
     });
 
-    it('brings back a bag that went as a new entry', () => {
+    it('brings back a bag that went as it was, with its uuid', () => {
       const undo = undoFreezeChanges(
         { before, portions: ['p1'] },
         [stored({ config: { uuid: 'p1' } as IBean['config'] })],
         () => false,
-      );
+      )!;
       expect(undo.remove).toEqual(['p1']);
-      expect(undo.add).toEqual({
-        ...(before as IBean),
-        config: { uuid: '', unix_timestamp: 0 },
-      });
+      expect(undo.restore).toEqual(before as IBean);
     });
 
     it('gives back the green bean weight unless changed since', () => {
