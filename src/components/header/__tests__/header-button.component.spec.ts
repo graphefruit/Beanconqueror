@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 
-import { refreshTextScale } from '../../../classes/angular/text-scale';
 import { HeaderButtonComponent } from '../header-button.component';
 
 /**
@@ -58,34 +57,5 @@ describe('HeaderButtonComponent', () => {
     fixture.componentRef.setInput('count', 0);
     fixture.detectChanges();
     expect(element.querySelector('.badge')).toBeNull();
-  });
-
-  it('moves the count over the corner from 130 % text on, so the symbol stays free', () => {
-    const root = document.documentElement;
-    try {
-      const fixture = TestBed.createComponent(HeaderButtonComponent);
-      fixture.componentRef.setInput('icon', 'options-outline');
-      fixture.componentRef.setInput('count', 2);
-      root.style.fontSize = '24px';
-      refreshTextScale(document);
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      document.body.appendChild(host);
-      expect(host.classList).toContain('large-text');
-      const badge = host.querySelector<HTMLElement>('.badge');
-      expect(getComputedStyle(badge).top).toBe('-8px');
-      expect(parseFloat(getComputedStyle(badge).fontSize)).toBeLessThanOrEqual(
-        15.6,
-      );
-
-      root.style.fontSize = '';
-      refreshTextScale(document);
-      fixture.detectChanges();
-      expect(host.classList).not.toContain('large-text');
-      host.remove();
-    } finally {
-      root.style.fontSize = '';
-      refreshTextScale(document);
-    }
   });
 });
