@@ -1,6 +1,6 @@
-import { BeanPopoverFreezeComponent } from '../../../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
+import { freezeRest } from '../../../stores/beans/bean-freeze-rules';
 import { buildBeanUsage } from '../../../stores/beans/bean-usage.store';
 import { UIBrewHelper } from '../../uiBrewHelper';
 
@@ -44,12 +44,9 @@ describe('used bean weight of a single bag', () => {
   });
 
   it('is used to freeze the rest of the bag', () => {
-    const component = withFields(BeanPopoverFreezeComponent, {
-      bean: bean('open', 250),
-      beanUsage: { usage: () => buildBeanUsage(brews) },
-    });
-
-    expect(component.getUsedWeightCount()).toBe(53.5);
+    expect(freezeRest(250, buildBeanUsage(brews).get('open').grams)).toBe(
+      196.5,
+    );
   });
 
   it('marks a bag as consumed from five grams left', () => {

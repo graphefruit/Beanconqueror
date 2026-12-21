@@ -88,6 +88,12 @@ export class FakeStoreSource implements StoreSource {
         entries.splice(at(uuid), 1);
       }
     }
+    for (const entry of (changes.restore ?? []) as unknown as StoredEntry[]) {
+      if (at(entry.config.uuid) >= 0) {
+        return { saved: false, added: [] };
+      }
+      entries.push(copy(entry));
+    }
     const added = (changes.add ?? []).map((entry) => {
       const stored = copy(entry) as E & {
         config: { uuid: string; unix_timestamp: number };

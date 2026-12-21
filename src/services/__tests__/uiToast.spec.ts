@@ -364,6 +364,53 @@ describe('UIToast', () => {
     toasts[0].close('timeout');
   });
 
+  it('offers a further button before Undo that leaves the toast open', async () => {
+    const uiToast = createService();
+    const run = jasmine.createSpy('run').and.resolveTo(true);
+
+    void uiToast.showUndoToast(
+      'RESET_DONE',
+      { name: 'Scale' },
+      {
+        said: 'Reset, S c a l e',
+        also: { text: 'Copy IDs', done: '✓ Copied', said: 'Copied', run },
+      },
+    );
+    await drainMicrotasks();
+    const [toast] = toasts;
+    expect(toast.buttons?.map((button) => button.text)).toEqual([
+      'Copy IDs',
+      'Undo',
+      undefined,
+    ]);
+    expect(liveRegion.heard[0].message).toBe('Reset, S c a l e, Undo');
+
+    const kept = await (toast.buttons[0].handler as () => Promise<boolean>)();
+
+    expect(kept).toBeFalse();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(toast.buttons?.[0].text).toBe('✓ Copied');
+    expect(liveRegion.heard.at(-1)?.message).toBe('Copied');
+  });
+
+  it('keeps the further button as it was when it did not work', async () => {
+    const uiToast = createService();
+
+    void uiToast.showUndoToast('RESET_DONE', undefined, {
+      also: {
+        text: 'Copy IDs',
+        done: '✓ Copied',
+        said: 'Copied',
+        run: () => Promise.resolve(false),
+      },
+    });
+    await drainMicrotasks();
+    const [toast] = toasts;
+    await (toast.buttons[0].handler as () => Promise<boolean>)();
+
+    expect(toast.buttons?.[0].text).toBe('Copy IDs');
+  });
+
   it('says briefly that the change was taken back', () => {
     const uiToast = createService();
 

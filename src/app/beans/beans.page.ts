@@ -644,10 +644,18 @@ export class BeansPage {
     const uuid = bean.config.uuid;
     const next = this.neighbour(uuid);
     let moved = false;
-    await this.menu.run(bean, role as BeanRole | undefined, () => {
-      moved = true;
-      this.moveFocus(next);
-    });
+    await this.menu.run(
+      bean,
+      role as BeanRole | undefined,
+      () => {
+        moved = true;
+        this.moveFocus(next);
+      },
+      (shown) => {
+        moved = true;
+        this.reveal(shown);
+      },
+    );
     // A card that leaves the list by a filter, such as a favourite under
     // "Only favourites" whose heart is tapped, takes the focus along.
     if (!moved && !this.rows().rows.some(this.holds(uuid))) {
@@ -900,6 +908,27 @@ export class BeansPage {
     const rows = this.rows().rows;
     const at = rows.findIndex(this.holds(uuid));
     return (rows[at + 1] ?? rows[at - 1])?.bean.config.uuid;
+  }
+
+  /**
+   * After freezing: the list scrolls to the card of `uuid`, the bag of its
+   * portions as well, which takes the focus.
+   */
+  private reveal(uuid: string): void {
+    this.open.set(null);
+    afterNextRender(
+      () => {
+        const row = this.rows().rows.find(this.holds(uuid));
+        if (!row) {
+          return;
+        }
+        this.list()?.scrollToKey(row.key);
+        this.focusOn(
+          `[data-bean="${CSS.escape(row.bean.config.uuid)}"] button.head`,
+        );
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Once a card has left the list: the card of `uuid`, else the search. */

@@ -23,7 +23,6 @@ import { of, throwError } from 'rxjs';
 import { BeanArchivePopoverComponent } from '../../app/beans/bean-archive-popover/bean-archive-popover.component';
 import { BeanFormComponent } from '../../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
-import { BeanPopoverFreezeComponent } from '../../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { BeanPopoverListComponent } from '../../app/beans/bean-popover-list/bean-popover-list.component';
 import { BeanPopoverUnfreezeComponent } from '../../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 import { BeansDetailComponent } from '../../app/beans/beans-detail/beans-detail.component';
@@ -393,15 +392,6 @@ describe('UIBeanHelper', () => {
           component: BeanFormComponent,
           id: 'bean-form',
           componentProps: { hideToastMessage: true },
-        },
-      ],
-      [
-        'freezing',
-        () => helper.freezeBean(bean),
-        {
-          component: BeanPopoverFreezeComponent,
-          id: 'bean-popover-freeze',
-          componentProps: { bean },
         },
       ],
       [

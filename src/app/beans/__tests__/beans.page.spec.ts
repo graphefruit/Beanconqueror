@@ -783,7 +783,12 @@ describe('BeansPage', () => {
       { portion: false },
     ]);
     expect(menu.run.calls.allArgs()).toEqual([
-      [alpha, BEAN_ACTION.BEANS_CONSUMED, jasmine.any(Function)],
+      [
+        alpha,
+        BEAN_ACTION.BEANS_CONSUMED,
+        jasmine.any(Function),
+        jasmine.any(Function),
+      ],
     ]);
     // Gone from the list: the card closes.
     expect(page().open()).toBeNull();
@@ -822,7 +827,7 @@ describe('BeansPage', () => {
     await page().act(beta, 'BREW');
 
     expect(menu.run.calls.allArgs()).toEqual([
-      [beta, 'BREW', jasmine.any(Function)],
+      [beta, 'BREW', jasmine.any(Function), jasmine.any(Function)],
     ]);
   });
 
@@ -842,6 +847,22 @@ describe('BeansPage', () => {
 
     expect(keys()).toEqual([]);
     // The card is gone: no card stays open, the focus moves on.
+    expect(page().open()).toBeNull();
+  });
+
+  it('closes the open card and keeps the focus on what was frozen', async () => {
+    const [alpha, beta] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.callFake(
+      (_bean, _role, _gone, show: (uuid: string) => void) => {
+        show(beta.config.uuid);
+        return Promise.resolve();
+      },
+    );
+
+    await page().act(alpha, BEAN_ACTION.FREEZE);
+    await fixture.whenStable();
+
     expect(page().open()).toBeNull();
   });
 

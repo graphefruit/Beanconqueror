@@ -8,7 +8,6 @@ import { firstValueFrom } from 'rxjs';
 
 import { BeanArchivePopoverComponent } from '../app/beans/bean-archive-popover/bean-archive-popover.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
-import { BeanPopoverFreezeComponent } from '../app/beans/bean-popover-freeze/bean-popover-freeze.component';
 import { BeanPopoverListComponent } from '../app/beans/bean-popover-list/bean-popover-list.component';
 import { BeanPopoverUnfreezeComponent } from '../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
@@ -187,16 +186,6 @@ export class UIBeanHelper {
       props,
     );
     return closed?.role;
-  }
-
-  public async freezeBean(_bean: Bean) {
-    const modal = await this.modalController.create({
-      component: BeanPopoverFreezeComponent,
-      id: BeanPopoverFreezeComponent.COMPONENT_ID,
-      componentProps: { bean: _bean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public async unfreezeBean(_bean: Bean) {

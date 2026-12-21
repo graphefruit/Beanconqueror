@@ -70,6 +70,7 @@ import { deleteAgreed, DeleteChoice } from '../../stores/delete-flow';
 import { deleteBeanSheet } from '../../stores/delete-rules';
 import { ChangeBackup } from '../../stores/settings/change-backup';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { BeanFreezeFlow } from './bean-freeze/bean-freeze-flow';
 
 type BeanEntry = DeepReadonly<IBean>;
 
@@ -95,6 +96,7 @@ export class BeanMenu {
   private readonly shareService = inject(ShareService);
   private readonly server = inject(ServerCommunicationService);
   private readonly beanCommands = inject(BeanCommands);
+  private readonly freezeFlow = inject(BeanFreezeFlow);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly backup = inject(ChangeBackup);
   private readonly modalController = inject(ModalController);
@@ -173,19 +175,27 @@ export class BeanMenu {
   /**
    * Carries out `role` on the stored state of `bean`. `gone` is called once
    * the bean may have left the list it was in: archived, taken back, thawed
-   * or deleted.
+   * or deleted; `show` with the bean the list is to show next, once frozen.
    */
   public async run(
     bean: BeanEntry,
     role: BeanRole | undefined,
     gone: () => void = () => undefined,
+    show: (uuid: string) => void = () => undefined,
   ): Promise<void> {
     const action = role === undefined ? undefined : this.actions[role];
-    await action?.(toLegacyBean(this.stored(bean)), gone);
+    await action?.(toLegacyBean(this.stored(bean)), gone, show);
   }
 
   private readonly actions: Partial<
-    Record<BeanRole, (bean: Bean, gone: () => void) => Promise<void>>
+    Record<
+      BeanRole,
+      (
+        bean: Bean,
+        gone: () => void,
+        show: (uuid: string) => void,
+      ) => Promise<void>
+    >
   > = {
     BREW: (bean) => this.uiBrewHelper.addBrewWithPresetBean(bean),
     [BEAN_ACTION.DETAIL]: (bean) => this.uiBeanHelper.detailBean(bean),
@@ -231,7 +241,12 @@ export class BeanMenu {
         gone();
       }
     },
-    [BEAN_ACTION.FREEZE]: (bean) => this.uiBeanHelper.freezeBean(bean),
+    [BEAN_ACTION.FREEZE]: async (bean, _gone, show) => {
+      const frozen = await this.freezeFlow.freeze(this.stored(bean));
+      if (frozen) {
+        show(frozen);
+      }
+    },
     [BEAN_ACTION.UNFREEZE]: async (bean, gone) => {
       await this.unfreeze(bean);
       gone();
@@ -253,7 +268,7 @@ export class BeanMenu {
       groups: signal(sheetGroupsOf([beanShareMenu(bean)], String)),
       tablet: this.tabletLayout.tablet(),
     })) as BeanRole | undefined;
-    await (role && this.actions[role])?.(bean, gone);
+    await (role && this.actions[role])?.(bean, gone, () => undefined);
   }
 
   private async shareImage(bean: Bean): Promise<void> {

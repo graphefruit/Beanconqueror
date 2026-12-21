@@ -194,6 +194,7 @@ export default defineConfig(
       'src/app/mill/**/*.ts',
       'src/app/beans/bean-form/**/*.ts',
       'src/app/beans/ai-import/**/*.ts',
+      'src/app/beans/bean-freeze/**/*.ts',
       'src/app/equipment/**/*.ts',
       'src/app/water-section/water/**/*.ts',
       'src/app/vessel/**/*.ts',

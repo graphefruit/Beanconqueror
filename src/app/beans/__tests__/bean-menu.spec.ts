@@ -36,6 +36,7 @@ import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-sourc
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
 import { ChangeBackup } from '../../../stores/settings/change-backup';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BeanFreezeFlow } from '../bean-freeze/bean-freeze-flow';
 import { BeanMenu } from '../bean-menu';
 
 const NOW = Date.parse('2026-03-01T08:00:00.000Z');
@@ -125,6 +126,7 @@ describe('BeanMenu', () => {
   let share: Record<string, jasmine.Spy>;
   let image: Record<string, jasmine.Spy>;
   let uiHelper: Record<string, jasmine.Spy>;
+  let freezeFlow: Record<string, jasmine.Spy>;
 
   const alpha = storedBean('alpha', {
     name: 'Alpha',
@@ -168,7 +170,6 @@ describe('BeanMenu', () => {
       'cupBean',
       'archiveBeanWithRatingQuestion',
       'generateQRCode',
-      'freezeBean',
       'unfreezeBean',
       'editBean',
       'repeatBean',
@@ -198,6 +199,8 @@ describe('BeanMenu', () => {
     share = spies(['shareBean']);
     image = spies(['viewPhotos']);
     uiHelper = spies(['toFixedIfNecessary', 'copyToClipboard']);
+    freezeFlow = spies(['freeze']);
+    freezeFlow.freeze.and.resolveTo(undefined);
     uiHelper.toFixedIfNecessary.and.callFake((value: number, dp: number) =>
       UIHelper.prototype.toFixedIfNecessary(value, dp),
     );
@@ -223,6 +226,7 @@ describe('BeanMenu', () => {
         { provide: UIAnalytics, useValue: analytics },
         { provide: DeleteCommands, useValue: commands },
         { provide: ChangeBackup, useValue: backup },
+        { provide: BeanFreezeFlow, useValue: freezeFlow },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -502,7 +506,7 @@ describe('BeanMenu', () => {
       [BEAN_ACTION.CUPPING, () => helper.cupBean],
       [BEAN_ACTION.PHOTO_GALLERY, () => image.viewPhotos],
       [BEAN_ACTION.SHARE, () => share.shareBean],
-      [BEAN_ACTION.FREEZE, () => helper.freezeBean],
+      [BEAN_ACTION.FREEZE, () => freezeFlow.freeze],
       [BEAN_ACTION.UNFREEZE, () => helper.unfreezeBean, frozen],
       [BEAN_ACTION.GENERATE_INTERNAL_SHARE_CODE, () => helper.generateQRCode],
       [BEAN_ACTION.BEANS_CONSUMED, () => helper.archiveBeanWithRatingQuestion],
@@ -516,6 +520,19 @@ describe('BeanMenu', () => {
         expect(handed(spy()).config.uuid).toBe('alpha');
       });
     }
+
+    it('show the card of what was frozen, and nothing when nothing was', async () => {
+      const show = jasmine.createSpy('show');
+      choose(BEAN_ACTION.FREEZE);
+      await beanMenu.run(alpha, BEAN_ACTION.FREEZE, gone, show);
+      expect(show).not.toHaveBeenCalled();
+
+      freezeFlow.freeze.and.resolveTo('portion');
+      await beanMenu.run(alpha, BEAN_ACTION.FREEZE, gone, show);
+
+      expect(show).toHaveBeenCalledOnceWith('portion');
+      expect(gone).not.toHaveBeenCalled();
+    });
 
     it('copy the frozen id and show the brews', async () => {
       choose(BEAN_ACTION.COPY_FROZEN_ID);
