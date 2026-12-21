@@ -1,0 +1,147 @@
+@use '../../../theme/hairline';
+
+:host(.bq-page) {
+  hyphens: manual;
+}
+
+.subtitle {
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.modes {
+  margin-block: var(--bq-space-2) var(--bq-space-3);
+}
+
+// A size: its name as the head, the two steppers below, in one card.
+.size {
+  margin: 0 var(--bq-gutter) var(--bq-space-2);
+  padding: var(--bq-space-1) var(--bq-card-pad) var(--bq-space-2);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+}
+
+.size-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--bq-type-body);
+    font-weight: 700;
+    line-height: var(--bq-leading-body);
+  }
+}
+
+.size .bq-stepper-row {
+  @include hairline.from-text-edge;
+
+  color: var(--bq-text-secondary);
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin-inline-end: calc(-1 * var(--bq-space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-subhead);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  margin-inline-start: var(--bq-gutter);
+}
+
+.after {
+  margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-3);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.fields {
+  margin: 0 var(--bq-gutter) var(--bq-space-4);
+  overflow: hidden;
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+
+  > * + * {
+    @include hairline.from-text-edge;
+  }
+
+  ion-textarea,
+  ion-toggle {
+    padding-inline: var(--bq-card-pad);
+  }
+}
+
+.value-button {
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.choose {
+  color: var(--bq-text-accent);
+}
+
+// The sum or what is too much, the first line of the fixed foot.
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-2);
+  margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  font-variant-numeric: tabular-nums;
+
+  &.over {
+    color: var(--bq-text-accent);
+    font-weight: 600;
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: var(--bq-type-body);
+  }
+}
+
+.foot .bq-textlink {
+  display: block;
+  margin-block-end: var(--bq-space-1);
+}

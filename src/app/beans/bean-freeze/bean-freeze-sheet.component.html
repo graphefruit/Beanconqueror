@@ -1,0 +1,135 @@
+<app-sheet-head [title]="title()" [closable]="!saving()" (closed)="close($event)">
+  @if (subtitle()) {
+    <span class="subtitle">{{ subtitle() }}</span>
+  }
+</app-sheet-head>
+<ion-content>
+  <span class="visually-hidden" id="bean-freeze-what">{{ 'BEAN_FREEZE_WHAT' | translate }}</span>
+  <app-choice-rows
+    class="modes"
+    labelledBy="bean-freeze-what"
+    [options]="modes()"
+    [value]="mode()"
+    (chosen)="setMode($event)"
+  />
+  @if (portions()) {
+    @for (size of sizeRows(); track size.id; let index = $index) {
+      <section class="size" role="group" [attr.aria-labelledby]="'bean-freeze-size-' + size.id">
+        <div class="size-head">
+          <h2 [id]="'bean-freeze-size-' + size.id" tabindex="-1">{{ size.name }}</h2>
+          @if (index > 0) {
+            <button type="button" class="remove" [attr.aria-label]="size.remove" (click)="removeSize(index)">
+              <ion-icon name="trash-outline" aria-hidden="true" />
+            </button>
+          }
+        </div>
+        <div class="bq-stepper-row">
+          <span class="bq-stepper-label" aria-hidden="true">{{ 'BEAN_FREEZE_COUNT' | translate }}</span>
+          <app-stepper
+            class="outline"
+            [label]="'BEAN_FREEZE_COUNT' | translate"
+            [value]="size.count"
+            [min]="1"
+            [max]="maxPortions"
+            [language]="language()"
+            (valueChange)="setCount(index, $event)"
+            (announce)="sayChange($event)"
+          />
+        </div>
+        <div class="bq-stepper-row">
+          <span class="bq-stepper-label" aria-hidden="true">{{ 'BEAN_FREEZE_GRAMS' | translate }}</span>
+          <app-stepper
+            class="outline"
+            [label]="'BEAN_FREEZE_GRAMS' | translate"
+            [value]="size.grams"
+            [min]="1"
+            [max]="gramsMax()"
+            unit="g"
+            [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
+            [language]="language()"
+            (valueChange)="setGrams(index, $event)"
+            (announce)="sayChange($event)"
+          />
+        </div>
+      </section>
+    }
+    <button type="button" class="more bq-textlink" (click)="addSize()">
+      <ion-icon name="add-outline" aria-hidden="true" />{{ 'BEAN_FREEZE_OTHER_SIZE' | translate }}
+    </button>
+  }
+  @if (after()) {
+    <p class="after">{{ after() }}</p>
+  }
+  <div class="fields">
+    <app-field-row #dateRow label="BEAN_DATA_FROZEN_DATE">
+      <button
+        type="button"
+        class="value-button"
+        id="bean-freeze-date"
+        [attr.aria-labelledby]="dateRow.labelId + ' bean-freeze-date'"
+        (click)="chooseDate()"
+      >
+        @if (dateText()) {
+          {{ dateText() }}
+        } @else {
+          <span class="choose">{{ 'BEAN_FREEZE_CHOOSE_DATE' | translate }}</span>
+        }
+      </button>
+    </app-field-row>
+    <button type="button" class="bq-pick row" aria-haspopup="dialog" id="bean-freeze-storage" (click)="chooseStorage()">
+      <span class="bq-pick-line">
+        <span class="bq-pick-name">{{ 'BEAN_DATA_FROZEN_STORAGE_TYPE' | translate }}</span>
+        <span class="bq-pick-shown" [class.empty]="!storageText()">{{ storageText() }}</span>
+      </span>
+    </button>
+    <ion-textarea
+      labelPlacement="stacked"
+      [label]="'BEAN_DATA_FROZEN_NOTE' | translate"
+      [placeholder]="'BEAN_FREEZE_NOTE_PLACEHOLDER' | translate"
+      [value]="note()"
+      [autoGrow]="true"
+      [rows]="1"
+      autocapitalize="sentences"
+      (ionInput)="setNote($event)"
+    />
+    @if (portions() && hasPhotos()) {
+      <ion-toggle
+        class="bq-form-toggle"
+        labelPlacement="start"
+        justify="space-between"
+        [checked]="copyPhotos()"
+        (ionChange)="copyPhotos.set($event.detail.checked)"
+        >{{ 'BEAN_FREEZE_COPY_PHOTOS' | translate }}</ion-toggle
+      >
+    }
+  </div>
+</ion-content>
+<ion-footer class="ion-no-border">
+  <div class="foot bq-sheet-foot">
+    @if (line(); as line) {
+      @if (line.kind === 'archive') {
+        <button type="button" class="bq-textlink" (click)="archiveEmpty($event.currentTarget)">{{ line.text }}</button>
+      } @else {
+        <p class="line" id="bean-freeze-line" [class.over]="line.kind === 'over'">
+          @if (line.kind === 'over') {
+            <ion-icon name="warning-outline" aria-hidden="true" />
+          }
+          <span>{{ line.text }}</span>
+        </p>
+      }
+    }
+    <div class="bq-btnline">
+      <ion-button
+        class="bq-primary"
+        color="accent"
+        [attr.aria-disabled]="blocked() || saving()"
+        [attr.aria-describedby]="blocked() && line()?.kind === 'over' ? 'bean-freeze-line' : null"
+        (click)="freeze($event.target)"
+        >{{ saveText() }}</ion-button
+      >
+      <ion-button class="bq-text" fill="clear" [disabled]="saving()" (click)="close($event.target)">{{
+        'CANCEL' | translate
+      }}</ion-button>
+    </div>
+  </div>
+</ion-footer>

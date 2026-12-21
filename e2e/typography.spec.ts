@@ -293,7 +293,7 @@ test.describe('screen text at 200 % text size', () => {
     // other.
     await expectTextToGrow(
       page,
-      page.locator('app-bean-popover-freeze').locator('ion-label, .ion-label'),
+      page.locator('app-bean-freeze-sheet').locator('h2, .after, .line'),
       'freeze dialog text',
       'lineHeight',
     );

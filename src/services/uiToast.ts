@@ -11,6 +11,17 @@ import { ScreenReaderState } from './a11y/screen-reader-state.service';
 
 export const INFO_TOAST_DURATION_MS = 2000;
 
+/** A further button of a message with "Undo", e.g. "Copy IDs". */
+export interface ToastAction {
+  readonly text: string;
+  /** Shown in place of `text` once it has run. */
+  readonly done: string;
+  /** Said once it has run. */
+  readonly said: string;
+  /** Resolves whether it worked. */
+  readonly run: () => Promise<boolean>;
+}
+
 /**
  * An info toast stays this long while VoiceOver or TalkBack is on. The toast
  * is spoken through the app's live region, and a polite message waits until
@@ -212,24 +223,42 @@ export class UIToast {
   public async showUndoToast(
     _message: string,
     params?: Record<string, string>,
-    { until, above }: { until?: DestroyRef; above?: HTMLElement } = {},
+    {
+      until,
+      above,
+      said,
+      also,
+    }: {
+      until?: DestroyRef;
+      above?: HTMLElement;
+      /** What a screen reader hears instead of the message. */
+      said?: string;
+      /** A button before "Undo" that leaves the toast open. */
+      also?: ToastAction;
+    } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
     const undo = this.translate.instant('TOAST_UNDO_BUTTON') as string;
+    const shown: { toast?: HTMLIonToastElement } = {};
     const toast = await this.toastController.create({
       message: message,
       duration: this.undoSeconds() * 1000,
       position: 'bottom',
       positionAnchor: above ?? shownAddButton(document),
       animated: false,
-      buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
+      buttons: [
+        ...(also ? [this.actionButton(() => shown.toast, also)] : []),
+        { text: undo, role: 'undo' },
+        this.closeButton(),
+      ],
     });
+    shown.toast = toast;
     const stop = this.tie(toast, until);
     if (stop === false) {
       return false;
     }
     // Said with the button, which a screen reader user has to find in time.
-    await this.present(toast, `${message}, ${undo}`);
+    await this.present(toast, `${said ?? message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
     stop?.();
     return role === 'undo';
@@ -285,6 +314,30 @@ export class UIToast {
     this.announcer.announce(
       this.translate.instant('TOAST_UNDONE_A11Y') as string,
     );
+  }
+
+  /**
+   * The button of `action`: once it has run, it shows `done` in its place
+   * and says `said`; the toast stays, so "Undo" can still be reached.
+   */
+  private actionButton(
+    toast: () => HTMLIonToastElement | undefined,
+    action: ToastAction,
+  ): ToastButton {
+    const button: ToastButton = {
+      text: action.text,
+      handler: async () => {
+        const shown = toast();
+        if ((await action.run()) && shown) {
+          shown.buttons = shown.buttons?.map((one) =>
+            one === button ? { ...button, text: action.done } : one,
+          );
+          this.announcer.announce(action.said);
+        }
+        return false;
+      },
+    };
+    return button;
   }
 
   /**
