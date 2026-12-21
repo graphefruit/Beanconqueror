@@ -247,7 +247,9 @@ test('a lever machine with its four standard values switched off in the form cou
         : preparation,
     ),
   });
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Home', exact: true }),
+  ).toBeVisible();
   await openCardViews(page);
   await openMethod(page, 'Flair');
 
