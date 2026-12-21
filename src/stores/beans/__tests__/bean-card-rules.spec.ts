@@ -4,6 +4,7 @@ import { BeanManageParameter } from '../../../classes/parameter/beanManageParame
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  bagCardValue,
   bagDay,
   bagFrozenDate,
   beanBrewsLeft,
@@ -17,8 +18,12 @@ import {
   beanSigns,
   beanSubline,
   DECAF_SHORT_KEY,
+  portionDifferingKeys,
   portionLines,
+  portionsCost,
+  portionsNote,
   portionsRest,
+  portionsUsage,
   RemainingLevel,
   SELF_ROASTED_KEY,
   THAWED_KEY,
@@ -192,7 +197,7 @@ describe('bean-card-rules', () => {
           ],
           (portion) => used.get(portion.uuid) ?? 0,
         ),
-      ).toEqual({ count: 3, grams: 110 });
+      ).toEqual({ count: 3, grams: 110, weight: 120 });
     });
   });
 
@@ -931,5 +936,149 @@ describe('beanPickRow', () => {
       ).frozen,
     ).toEqual({ key: 'BEAN_CARD_THAWED', id: 'K01' });
     expect(beanPickRow(bean({}), 0).frozen).toBeUndefined();
+  });
+
+  describe('portionsUsage', () => {
+    it('sums the brews and takes the latest brew time of the portions, as the store counts 0', () => {
+      const usageMap = new Map([
+        ['a', { brews: 2, grams: 36, lastBrewAt: 0 }],
+        ['b', { brews: 3, grams: 54, lastBrewAt: 250 }],
+        ['c', { brews: 0, grams: 0, lastBrewAt: undefined }],
+      ]);
+      const of = (uuid: string) =>
+        usageMap.get(uuid) ?? { brews: 0, grams: 0, lastBrewAt: undefined };
+      expect(
+        portionsUsage(
+          [
+            { config: { uuid: 'a' } },
+            { config: { uuid: 'b' } },
+            { config: { uuid: 'c' } },
+          ],
+          of,
+        ),
+      ).toEqual({ brews: 5, lastBrewAt: 250 });
+      // A brew with time 0 is a brew, as on the card of one bean.
+      expect(
+        portionsUsage(
+          [{ config: { uuid: 'a' } }, { config: { uuid: 'c' } }],
+          of,
+        ),
+      ).toEqual({ brews: 2, lastBrewAt: 0 });
+      expect(portionsUsage([{ config: { uuid: 'c' } }], of)).toEqual({
+        brews: 0,
+        lastBrewAt: undefined,
+      });
+    });
+  });
+
+  describe('portionsCost', () => {
+    it('sums the costs to the cent, also those older entries keep as text', () => {
+      expect(portionsCost([{ cost: 2.33 }, { cost: 2.34 }, { cost: 0 }])).toBe(
+        4.67,
+      );
+      expect(
+        portionsCost([{ cost: '2.5' as never }, { cost: '3,5' as never }]),
+      ).toBe(6);
+      expect(portionsCost([{ cost: 0 }, { cost: Number.NaN }])).toBeUndefined();
+    });
+  });
+
+  describe('bagCardValue and portionDifferingKeys', () => {
+    function chosen(keys: readonly BeanCardKey[]) {
+      const set = new BeanListViewParameter();
+      for (const key of BEAN_CARD_KEYS) {
+        set[key] = keys.includes(key);
+      }
+      return {
+        bean_visible_list_view_parameters: set,
+        bean_manage_parameters: new BeanManageParameter(),
+      };
+    }
+    const portion = (fields: Partial<Bean>) =>
+      Object.assign(new Bean(), {
+        weight: 25,
+        rating: 4,
+        roast: 'CITY_ROAST',
+        ...fields,
+      });
+    // Local times: the same day at 08:00 and 22:00, and the next at 00:30.
+    const morning = new Date(2026, 1, 10, 8).toISOString();
+    const evening = new Date(2026, 1, 10, 22).toISOString();
+    const nextDay = new Date(2026, 1, 11, 0, 30).toISOString();
+
+    it('sums cost and weight of a bag and passes one bean through', () => {
+      const a = portion({ cost: 2.5, weight: 0 });
+      const b = portion({ cost: '3.5' as never });
+      expect(bagCardValue(a, [a, b], 'cost')).toEqual({ cost: 6 });
+      expect(bagCardValue(a, [a, b], 'weight')).toEqual({ text: '25' });
+      expect(bagCardValue(a, [a], 'cost')).toEqual({ cost: 2.5 });
+      expect(bagCardValue(a, [a], 'weight')).toBeUndefined();
+    });
+
+    it('shows a value once only where all portions share it', () => {
+      const a = portion({ openDate: morning });
+      expect(
+        bagCardValue(a, [a, portion({ openDate: evening })], 'openDate'),
+      ).toEqual({ date: morning });
+      expect(
+        bagCardValue(a, [a, portion({ openDate: nextDay })], 'openDate'),
+      ).toBeUndefined();
+      expect(
+        bagCardValue(a, [a, portion({ openDate: '' })], 'openDate'),
+      ).toBeUndefined();
+      expect(bagCardValue(a, [a, portion({ rating: 3 })], 'rating')).toBe(
+        undefined,
+      );
+      expect(bagCardValue(a, [a, portion({})], 'roast')).toEqual({
+        text: 'City roast',
+      });
+    });
+
+    it('names the chosen values the portions hold differently, open dates by their day', () => {
+      const settings = chosen(['openDate', 'cost', 'rating', 'roast']);
+      const a = portion({ openDate: morning, cost: 2.5 });
+      expect(
+        portionDifferingKeys(settings, 'standard', [
+          a,
+          portion({ openDate: evening, cost: '2.50' as never }),
+        ]),
+      ).toEqual([]);
+      expect(
+        portionDifferingKeys(settings, 'standard', [
+          a,
+          portion({ openDate: nextDay, cost: 3.5, rating: 3 }),
+        ]),
+      ).toEqual(['rating', 'openDate', 'cost']);
+      // Not chosen for the list: nothing to name.
+      expect(
+        portionDifferingKeys(chosen(['roaster']), 'standard', [
+          a,
+          portion({ openDate: nextDay, cost: 3.5 }),
+        ]),
+      ).toEqual([]);
+      expect(portionDifferingKeys(settings, 'standard', [a])).toEqual([]);
+    });
+
+    it('keeps no place on the card of a bag for a value its portions hold differently', () => {
+      const settings = chosen(['rating', 'cost']);
+      const a = portion({ cost: 2.5 });
+      const b = portion({ rating: 3, cost: 3.5 });
+      expect(beanLevelKeys(settings, a, 'standard', [a, b]).short).toEqual([
+        'cost',
+      ]);
+      expect(beanLevelKeys(settings, a, 'standard', [a, a]).short).toEqual([
+        'rating',
+        'cost',
+      ]);
+    });
+  });
+
+  describe('portionsNote', () => {
+    it('is the note all portions share, and undefined where they differ', () => {
+      expect(portionsNote([{ note: ' Saftig ' }, { note: 'Saftig' }])).toBe(
+        'Saftig',
+      );
+      expect(portionsNote([{ note: 'Saftig' }, { note: '' }])).toBeUndefined();
+    });
   });
 });
