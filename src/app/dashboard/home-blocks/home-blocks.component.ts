@@ -372,7 +372,11 @@ export class HomeBlocksComponent {
     const picture = preparationPicture(preparation.type);
     const parts = [preparation.name, when, bean];
     if (note) {
-      parts.push(note, this.t('HOME_REPEAT_CHOOSE'));
+      parts.push(note);
+    }
+    // The form leaves out an archived bean only; a frozen one it keeps.
+    if (row.archived.length > 0) {
+      parts.push(this.t('HOME_REPEAT_CHOOSE'));
     }
     return {
       key: brew.config.uuid,
