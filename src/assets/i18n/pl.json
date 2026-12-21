@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Wykresy",
         "NO_ARCHIVED_ENTRIES": "Brak archiwalnych wpisów",
-        "NO_ENTRIES": "Brak wpisów",
         "SECTION_HAS_BEEN_ACTIVATED": "Sekcja wykresów została aktywowana"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "Wykres zarchiwizowany",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Wykres usunięty",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Wykres zedytowany",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Dodano wykres",
     "NAV_GRAPH_SECTION": "Wykresy",
-    "DELETE_GRAPH_QUESTION": "Czy chcesz usunąć ten wykres?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Pokaż zarchiwizowane wykresy",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Aktywuj sekcję wykresu",
     "EDIT_GRAPH": "Edytuj wykres",

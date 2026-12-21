@@ -1141,15 +1141,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Grafy",
         "NO_ARCHIVED_ENTRIES": "",
-        "NO_ENTRIES": "",
         "SECTION_HAS_BEEN_ACTIVATED": ""
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Graf odstránený",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Graf upravený",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Graf pridaný",
     "NAV_GRAPH_SECTION": "Grafy",
-    "DELETE_GRAPH_QUESTION": "Chcete tento graf odstrániť?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Zobraziť archivované grafy",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Aktivovať sekciu grafov",
     "EDIT_GRAPH": "Upraviť graf",

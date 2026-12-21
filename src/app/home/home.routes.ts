@@ -267,6 +267,9 @@ export const routes: Routes = [
   {
     path: 'profile/graph',
     loadComponent: () => import('../graph-section/graph/graph.page'),
+    // As the other lists: Back while the archive shows goes back to the
+    // current reference curves first.
+    canDeactivate: [backLeavesArchiveFirst],
   },
   // Former tab routes, kept for existing links.
   {

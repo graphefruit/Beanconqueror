@@ -1251,15 +1251,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "نمودارها",
         "NO_ARCHIVED_ENTRIES": "مورد بایگانی‌شده‌ای وجود ندارد",
-        "NO_ENTRIES": "موردی وجود ندارد",
         "SECTION_HAS_BEEN_ACTIVATED": "بخش نمودارها فعال شد"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "نمودار بایگانی شد",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "نمودار حذف شد",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "نمودار ویرایش شد",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "نمودار اضافه شد",
     "NAV_GRAPH_SECTION": "نمودارها",
-    "DELETE_GRAPH_QUESTION": "آیا می‌خواهید این نمودار را حذف کنید؟",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "نمایش نمودارهای بایگانی‌شده",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "فعال‌سازی بخش نمودارها",
     "EDIT_GRAPH": "ویرایش نمودار",

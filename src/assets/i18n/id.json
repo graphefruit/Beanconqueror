@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Grafik",
         "NO_ARCHIVED_ENTRIES": "Tidak ada entri yang diarsipkan",
-        "NO_ENTRIES": "Tidak ada entri",
         "SECTION_HAS_BEEN_ACTIVATED": "Bagian grafik telah diaktifkan"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "Grafik diarsipkan",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Grafik dihapus",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Grafik diedit",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Grafik ditambahkan",
     "NAV_GRAPH_SECTION": "Grafik",
-    "DELETE_GRAPH_QUESTION": "Apakah Anda ingin menghapus grafik ini?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Tampilkan grafik yang diarsipkan",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Aktifkan bagian grafik",
     "EDIT_GRAPH": "Sunting grafik",

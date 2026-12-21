@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Grafieken",
         "NO_ARCHIVED_ENTRIES": "Geen gearchiveerde vermeldingen",
-        "NO_ENTRIES": "Geen vermeldingen",
         "SECTION_HAS_BEEN_ACTIVATED": "Grafieksectie is geactiveerd"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "Grafiek gearchiveerd",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Grafiek verwijderd",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Grafiek bewerkt",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Grafiek toegevoegd",
     "NAV_GRAPH_SECTION": "Grafieken",
-    "DELETE_GRAPH_QUESTION": "Wilt u deze grafiek verwijderen?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Gearchiveerde grafieken weergeven",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Grafieksectie activeren",
     "EDIT_GRAPH": "Grafiek bewerken",

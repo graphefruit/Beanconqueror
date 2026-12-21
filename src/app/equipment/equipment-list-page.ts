@@ -88,6 +88,11 @@ export interface EquipmentKind<E> {
   readonly sortLabels?: Partial<Record<UsageSort, string>>;
   /** The archive counts only its own entries: "1 roasting machine in the archive". */
   readonly statusInArchive?: boolean;
+  /**
+   * No detail beside the list on a wide tablet: the cards open in the list,
+   * as on a phone, and the form is a modal.
+   */
+  readonly withoutPane?: boolean;
 }
 
 /** The sorts of the sheet "Sort and filter" (V4 C6, K3), and the custom one. */
@@ -210,7 +215,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   private readonly tabletLayout = inject(TabletLayoutService);
   /** List and detail side by side (TabletLayoutService.split). */
-  public readonly split = this.tabletLayout.split;
+  public readonly split = computed(
+    () => !this.kind.withoutPane && this.tabletLayout.split(),
+  );
   public readonly pane = signal<Pane<E, F>>({ kind: 'detail' });
   protected readonly chosenEntry = signal<string | null>(null);
   /** A form in the right column, kept when the tablet is turned. */
@@ -522,7 +529,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
             {
               value: 'archive',
               label: t(SHOW_KEYS.archive),
-              count: counts['archive'],
+              count: counts.archive,
             },
           ]
         : [],

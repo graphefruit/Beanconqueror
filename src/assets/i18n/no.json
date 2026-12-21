@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Grafer",
         "NO_ARCHIVED_ENTRIES": "Ingen arkiverte oppføringer",
-        "NO_ENTRIES": "Ingen oppføringer",
         "SECTION_HAS_BEEN_ACTIVATED": "Graf-seksjonen er aktivert"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "Grafen er arkivert",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Grafen er slettet",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Grafen er redigert",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Graf lagt til",
     "NAV_GRAPH_SECTION": "Grafer",
-    "DELETE_GRAPH_QUESTION": "Vil du slette denne grafen?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Vis arkiverte grafer",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Aktivér graf-seksjonen",
     "EDIT_GRAPH": "Rediger graf",

@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Grafikler",
         "NO_ARCHIVED_ENTRIES": "Arşivlenmiş kayıt yok",
-        "NO_ENTRIES": "Kayıt yok",
         "SECTION_HAS_BEEN_ACTIVATED": "Grafik bölümü etkinleştirildi"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "Grafik arşivlendi",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Grafik silindi",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Grafik düzenlendi",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Grafik eklendi",
     "NAV_GRAPH_SECTION": "Grafikler",
-    "DELETE_GRAPH_QUESTION": "Bu grafiği silmek istiyor musunuz?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Arşivlenmiş grafikleri göster",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Grafik bölümünü etkinleştir",
     "EDIT_GRAPH": "Grafiği düzenle",

@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Gráficos",
         "NO_ARCHIVED_ENTRIES": "No hay gráficos archivados",
-        "NO_ENTRIES": "No se ha añadido ningún gráfico",
         "SECTION_HAS_BEEN_ACTIVATED": "Sección de gráficos activada"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "Gráfico archivado",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Gráfico eliminado",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Gráfico editado",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Gráfico añadido",
     "NAV_GRAPH_SECTION": "Gráficos",
-    "DELETE_GRAPH_QUESTION": "¿Quieres eliminar este gráfico?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Mostrar gráficos archivados",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Activar sección de gráficos",
     "EDIT_GRAPH": "Editar gráfico",

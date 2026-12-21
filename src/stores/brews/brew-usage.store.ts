@@ -10,7 +10,7 @@ import {
   numberField,
 } from '../core/stored-entry-fields';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
-import type { EquipmentUsage } from './brew-usage-rules';
+import { referencedGraph, type EquipmentUsage } from './brew-usage-rules';
 
 // The type of what the store's signals hold, for the pages that read them.
 export type { EquipmentUsage } from './brew-usage-rules';
@@ -18,6 +18,9 @@ export type { EquipmentUsage } from './brew-usage-rules';
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 type EquipmentKey = 'mill' | 'method_of_preparation' | 'water' | 'vessel';
+
+/** The usage of the reference curves of the library, keyed as the others. */
+type UsageKey = EquipmentKey | 'graph';
 
 /**
  * The field of a stored brew that names its bean, grinder, method, water or
@@ -27,14 +30,15 @@ export type BrewRefKey = 'bean' | EquipmentKey;
 
 /**
  * The usage of every grinder (`mill`), preparation method
- * (`method_of_preparation`) or water (`water`) that has brews, keyed by its uuid, in one pass
+ * (`method_of_preparation`), water (`water`), vessel or reference curve
+ * (`graph`) that has brews, keyed by its uuid, in one pass
  * over the brews in their stored form. A field a stored brew does not have
  * counts with its default in `new Brew()`, as for the brew instances of
  * legacy code. An entry that is no object is skipped.
  */
 export function buildEquipmentUsage(
   storedBrews: readonly unknown[],
-  key: EquipmentKey,
+  key: UsageKey,
 ): ReadonlyMap<string, EquipmentUsage> {
   const usage = new Map<
     string,
@@ -49,7 +53,10 @@ export function buildEquipmentUsage(
         unix_timestamp?: unknown;
       } | null
     )?.unix_timestamp;
-    const uuid = field(brew, key, '') as string;
+    const uuid =
+      key === 'graph'
+        ? referencedGraph(brew)
+        : (field(brew, key, '') as string);
     let sum = usage.get(uuid);
     if (!sum) {
       sum = {
@@ -135,6 +142,8 @@ export class BrewUsageStore {
   public readonly byPreparation = this.usageBy('method_of_preparation');
   public readonly byWater = this.usageBy('water');
   public readonly byVessel = this.usageBy('vessel');
+  /** The brews brewed against each reference curve of the library. */
+  public readonly byGraph = this.usageBy('graph');
 
   private readonly brewsByRef: Record<
     BrewRefKey,
@@ -177,9 +186,7 @@ export class BrewUsageStore {
     );
   }
 
-  private usageBy(
-    key: EquipmentKey,
-  ): Signal<ReadonlyMap<string, EquipmentUsage>> {
+  private usageBy(key: UsageKey): Signal<ReadonlyMap<string, EquipmentUsage>> {
     return readSettled(
       this.hub,
       this.brews,

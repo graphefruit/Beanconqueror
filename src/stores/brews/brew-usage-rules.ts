@@ -1,3 +1,6 @@
+import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
+import { field } from '../core/stored-entry-fields';
+
 /**
  * What the brews made with one grinder, one preparation method or one water
  * add up to.
@@ -29,4 +32,19 @@ export function lastUseOf(
   }
   const config = usage.lastBrew.config as { unix_timestamp?: number } | null;
   return config?.unix_timestamp ?? -1;
+}
+
+/**
+ * The reference curve of the library a stored brew was brewed against; empty
+ * when its reference is none, another brew or a curve imported with it.
+ */
+export function referencedGraph(brew: Record<string, unknown>): string {
+  const reference = field(brew, 'reference_flow_profile', null) as {
+    type?: unknown;
+    uuid?: unknown;
+  } | null;
+  return reference?.type === REFERENCE_GRAPH_TYPE.GRAPH &&
+    typeof reference.uuid === 'string'
+    ? reference.uuid
+    : '';
 }

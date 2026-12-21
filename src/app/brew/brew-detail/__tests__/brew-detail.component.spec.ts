@@ -22,6 +22,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { GraphButtonComponent } from '../../../../components/brews/graph/graph-button/graph-button.component';
 import { ActionSheetComponent } from '../../../../components/ui/action-sheet/action-sheet.component';
 import {
   CardHeartComponent,
@@ -146,11 +147,17 @@ describe('BrewDetailComponent', () => {
     ]);
     modal.dismiss.and.resolveTo(true);
 
+    TestBed.overrideComponent(GraphButtonComponent, {
+      set: {
+        imports: [BrewGraphViewStubComponent],
+        schemas: [CUSTOM_ELEMENTS_SCHEMA],
+      },
+    });
     TestBed.overrideComponent(BrewDetailComponent, {
       set: {
         imports: [
           TranslatePipe,
-          BrewGraphViewStubComponent,
+          GraphButtonComponent,
           PhotoViewStubComponent,
           CardValuesComponent,
           CardRatingComponent,

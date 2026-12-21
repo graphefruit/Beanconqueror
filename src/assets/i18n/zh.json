@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "图形",
         "NO_ARCHIVED_ENTRIES": "没有已归档的条目",
-        "NO_ENTRIES": "没有条目",
         "SECTION_HAS_BEEN_ACTIVATED": "图形部分已激活"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "图表已归档",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "图表已删除",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "图表已编辑",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "图表已添加",
     "NAV_GRAPH_SECTION": "图表",
-    "DELETE_GRAPH_QUESTION": "您要删除此图表吗？",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "显示已归档的图表",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "激活图表部分",
     "EDIT_GRAPH": "编辑图表",

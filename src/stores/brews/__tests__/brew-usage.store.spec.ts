@@ -6,7 +6,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
 import { StoreHub } from '../../core/store-hub';
-import { lastUseOf } from '../brew-usage-rules';
+import { lastUseOf, referencedGraph } from '../brew-usage-rules';
 import {
   BrewUsageStore,
   buildBrewsByRef,
@@ -159,6 +159,37 @@ describe('buildEquipmentUsage', () => {
     expect(usage.get('m').brews).toBe(1);
     expect(usage.get('m').grindWeight).toBe(15);
     expect(usage.get('m').lastBrew).toBe(brew as Record<string, unknown>);
+  });
+});
+
+describe('buildEquipmentUsage by reference curve', () => {
+  const ref = (type: string, uuid: unknown) =>
+    ({
+      ...storedBrew({}, 1),
+      reference_flow_profile: { type, uuid },
+    }) as object;
+
+  it('counts the brews brewed against a curve of the library only', () => {
+    const usage = buildEquipmentUsage(
+      [
+        ref('GRAPH', 'g1'),
+        ref('GRAPH', 'g1'),
+        ref('BREW', 'g1'),
+        ref('IMPORTED_GRAPH', 'g1'),
+        ref('NONE', ''),
+        ref('GRAPH', 7),
+        { reference_flow_profile: null },
+      ],
+      'graph',
+    );
+
+    expect(usage.get('g1').brews).toBe(2);
+    expect([...usage.keys()].sort()).toEqual(['', 'g1']);
+  });
+
+  it('names no curve for a brew without a reference', () => {
+    expect(referencedGraph({})).toBe('');
+    expect(referencedGraph({ reference_flow_profile: 'x' })).toBe('');
   });
 });
 

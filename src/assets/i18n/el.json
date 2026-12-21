@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Γραφήματα",
         "NO_ARCHIVED_ENTRIES": "Δεν υπάρχουν αρχειοθετημένες εγγραφές",
-        "NO_ENTRIES": "Δεν υπάρχουν καταχωρήσεις",
         "SECTION_HAS_BEEN_ACTIVATED": "Η ενότητα γραφημάτων έχει ενεργοποιηθεί"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "Το γράφημα αρχειοθετήθηκε",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Το γράφημα διαγράφηκε",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Το γράφημα επεξεργάστηκε",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Προστέθηκε γράφημα",
     "NAV_GRAPH_SECTION": "Γραφήματα",
-    "DELETE_GRAPH_QUESTION": "Θέλετε να διαγράψετε αυτό το γράφημα;",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Εμφάνιση αρχειοθετημένων γραφημάτων",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Ενεργοποίηση ενότητας γραφημάτων",
     "EDIT_GRAPH": "Επεξεργασία γραφήματος",

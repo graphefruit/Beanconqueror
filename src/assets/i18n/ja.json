@@ -1156,15 +1156,11 @@
     "GRAPH_SECTION": {
         "NAV_GRAPH": "グラフ",
         "NO_ARCHIVED_ENTRIES": "アーカイブされたエントリがありません",
-        "NO_ENTRIES": "エントリがありません",
         "SECTION_HAS_BEEN_ACTIVATED": "グラフセクションが有効化されました"
     },
-    "TOAST_GRAPH_ARCHIVED_SUCCESSFULLY": "グラフをアーカイブしました",
-    "TOAST_GRAPH_DELETED_SUCCESSFULLY": "グラフを削除しました",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "グラフを更新しました",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "グラフを追加しました",
     "NAV_GRAPH_SECTION": "グラフ",
-    "DELETE_GRAPH_QUESTION": "このグラフを削除しますか？",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "アーカイブされたグラフを表示",
     "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "グラフセクションを有効化",
     "EDIT_GRAPH": "グラフを編集",
