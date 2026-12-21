@@ -45,16 +45,21 @@ export class UIAnalytics {
         await this.uiSettings.storageReady();
         this.matomoTracker = Matomo.getTracker(); // Still useful for other tracking methods
         const settings: Settings = this.uiSettings.getSettings();
-        if (settings.matomo_analytics === true) {
-          await this.enableTracking();
-        } else {
-          this.disableTracking();
-        }
+        await this.followAnswer(settings.matomo_analytics);
       } catch (ex) {
         this.uiLog.error('Error initializing Matomo tracking', ex);
       }
       resolve(undefined);
     });
+  }
+
+  /** Tracks only after a yes; a no or no answer keeps tracking off. */
+  public async followAnswer(answer: boolean | undefined): Promise<void> {
+    if (answer === true) {
+      await this.enableTracking();
+    } else {
+      this.disableTracking();
+    }
   }
 
   public async enableTracking() {
