@@ -8,6 +8,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
   linkedSignal,
   model,
   viewChild,
@@ -71,6 +72,11 @@ export class PhotoAddComponent implements DoCheck {
    * instead of handing back a new entry that the others would not see.
    */
   public readonly data = model.required<PhotoEntry>();
+  /**
+   * The name typed in the form, which titles a photo opened in full; a form
+   * whose entry holds the photos only passes it (the brew form does not).
+   */
+  public readonly name = input<string>();
   /** The photos shown; every change sets them again, even with the same list. */
   protected readonly attachments = linkedSignal<readonly string[]>(
     () => this.data()?.attachments ?? NO_PHOTOS,
@@ -126,7 +132,7 @@ export class PhotoAddComponent implements DoCheck {
       action = await this.uiImage.openPhoto(
         photos,
         index,
-        photoTitle(this.data()),
+        this.name()?.trim() || photoTitle(this.data()),
       );
     } catch (error) {
       this.uiLog.warn('Photo could not be opened', error);

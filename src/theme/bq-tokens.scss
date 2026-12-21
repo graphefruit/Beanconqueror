@@ -609,6 +609,8 @@ ion-modal.bq-always-dark {
     mode.$espresso-1000,
     rgba(255, 255, 255, 0.1)
   );
+  --beanconqueror-icon-color: var(--bq-palette-cream-200);
+  --beanconqueror-icon-glyph-color: var(--bq-palette-espresso-900);
   color-scheme: dark;
 }
 

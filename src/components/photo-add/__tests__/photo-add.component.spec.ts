@@ -230,6 +230,19 @@ describe('PhotoAddComponent', () => {
       expect(uiToast.showUndoToast).not.toHaveBeenCalled();
     });
 
+    it('names the photo after the name typed in the form, before the stored one', async () => {
+      open(['a.jpg', 'b.jpg'], 'bean-1');
+      fixture.componentRef.setInput('name', ' Kiambu AB ');
+
+      await tapPhoto(0, undefined);
+
+      expect(uiImage.openPhoto).toHaveBeenCalledOnceWith(
+        ['a.jpg', 'b.jpg'],
+        0,
+        'Kiambu AB',
+      );
+    });
+
     // WebKit does not focus a tapped button, so Ionic has no photo to give
     // the focus back to.
     it('puts the focus back on the photo when it is closed without a choice', async () => {

@@ -124,6 +124,10 @@ swiper-slide {
   font-size: 1.5rem;
   cursor: pointer;
 
+  ion-icon {
+    color: inherit;
+  }
+
   &[aria-disabled='true'] {
     color: var(--bq-text-secondary);
     opacity: 0.5;

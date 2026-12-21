@@ -21,6 +21,7 @@ import { brewCards } from './support/brew-list';
 import { detailDefinition, detailValue } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { NativeError } from './support/native';
+import { dialogTitled } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
 
 /**
@@ -158,9 +159,7 @@ test('a user is told when the camera refuses to take a brew photo', async ({
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('menuitem', { name: 'Take photo' }).click();
 
-  const denied = page.getByRole('alertdialog', {
-    name: 'No access to camera and photos',
-  });
+  const denied = dialogTitled(page, 'No access to camera and photos');
   await expect(
     denied.getByText(
       'BeanConqueror is not allowed to use the camera or your photos. You can allow access in the settings of your device.',

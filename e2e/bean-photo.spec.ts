@@ -23,6 +23,7 @@ import {
   photoGallery,
   startWithBeanPhotos,
 } from './support/overlays';
+import { dialogTitled } from './support/preparations';
 import { toast } from './support/toast';
 
 test('a user is told when the camera refuses to take a bean photo', async ({
@@ -45,9 +46,7 @@ test('a user is told when the camera refuses to take a bean photo', async ({
   await page.getByRole('menuitem', { name: 'Take photo' }).click();
 
   // A sheet with the way to allow it, instead of an error.
-  const denied = page.getByRole('alertdialog', {
-    name: 'No access to camera and photos',
-  });
+  const denied = dialogTitled(page, 'No access to camera and photos');
   await expect(
     denied.getByText(
       'BeanConqueror is not allowed to use the camera or your photos. You can allow access in the settings of your device.',

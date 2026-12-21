@@ -255,7 +255,7 @@
       </app-field-row>
     }
     @case ('attachments') {
-      <photo-add id="bean-form-attachments" [(data)]="photos" />
+      <photo-add id="bean-form-attachments" [(data)]="photos" [name]="draft().name" />
     }
     @default {
       <app-bean-date-row
