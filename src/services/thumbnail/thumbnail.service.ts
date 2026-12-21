@@ -30,6 +30,25 @@ export interface ThumbnailOps {
   renderThumbnailBase64: (sourceUrl: string) => Promise<string | undefined>;
 }
 
+function canvasToJpegBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', THUMBNAIL_JPEG_QUALITY),
+  );
+}
+
+function blobToBase64(blob: Blob): Promise<string | undefined> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : undefined);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('read failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function renderThumbnailBase64(
   sourceUrl: string,
 ): Promise<string | undefined> {
@@ -39,6 +58,7 @@ export async function renderThumbnailBase64(
   }
   const blob = await response.blob();
   const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement('canvas');
   try {
     const { width, height } = thumbnailDimensions(
       bitmap.width,
@@ -48,7 +68,6 @@ export async function renderThumbnailBase64(
     if (width <= 0 || height <= 0) {
       return undefined;
     }
-    const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
@@ -56,13 +75,12 @@ export async function renderThumbnailBase64(
       return undefined;
     }
     ctx.drawImage(bitmap, 0, 0, width, height);
-    const dataUrl = canvas.toDataURL('image/jpeg', THUMBNAIL_JPEG_QUALITY);
-    const comma = dataUrl.indexOf(',');
-    return comma >= 0 ? dataUrl.slice(comma + 1) : undefined;
   } finally {
     // Free the decoded full-resolution bitmap immediately instead of waiting for GC.
     bitmap.close();
   }
+  const jpegBlob = await canvasToJpegBlob(canvas);
+  return jpegBlob ? blobToBase64(jpegBlob) : undefined;
 }
 
 const DEFAULT_OPS: ThumbnailOps = {
