@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   input,
   output,
@@ -20,7 +21,6 @@ import {
   star,
 } from 'ionicons/icons';
 
-import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { TooltipDirective } from '../../../directive/tooltip.directive';
@@ -29,11 +29,13 @@ import {
   ListedFlavor,
 } from '../flavor-list/flavor-list.component';
 import {
-  CellWidths,
-  fullAmong,
-  tooWide,
-  valuesAsList,
-} from './card-values-rules';
+  FitPlan,
+  measureCardValuesGrid,
+  observeCardValuesGrid,
+  planCardValues,
+  readGridMetrics,
+} from './card-values-measure';
+import { fullAmong, valuesAsList } from './card-values-rules';
 
 /**
  * The forms of the grid by the card's width: two columns, two on a narrow
@@ -103,39 +105,6 @@ interface CardValueCell extends CardValue {
 }
 
 const NONE: ReadonlySet<string> = new Set();
-
-/** Cells to measure in a grid of columns `column` px wide. */
-interface FitMeasure {
-  readonly column: number;
-  /** What besides the value decides its width. */
-  readonly scope: string;
-}
-
-type FitPlan = { readonly cut: ReadonlySet<string> } | FitMeasure;
-
-/**
- * Natural widths of cells measured before, by their value and the grid they
- * were in: a card scrolled into view again, or another card with the same
- * value, is not measured anew.
- */
-const MEASURED = new Map<string, number>();
-/** More than the values of the cards on a few screens; cleared when full. */
-const MEASURED_MAX = 5000;
-
-/** Aromas lay themselves out in lines and are always measured. */
-function measuredKey(scope: string, value: CardValue): string | undefined {
-  return value.flavors ? undefined : scope + JSON.stringify(value);
-}
-
-function remember(key: string | undefined, natural: number | undefined): void {
-  if (key === undefined || natural === undefined) {
-    return;
-  }
-  if (MEASURED.size >= MEASURED_MAX) {
-    MEASURED.clear();
-  }
-  MEASURED.set(key, natural);
-}
 
 /**
  * The values of a brew or bean card as a term–value list in a grid. The
@@ -220,6 +189,8 @@ export class CardValuesComponent {
   private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
   private readonly textScale = appTextScale();
   private readonly windowSize = windowSizes();
+  /** Content width of the grid as last reported by the shared ResizeObserver. */
+  private observedWidth = 0;
 
   protected readonly listed = computed(() => valuesAsList(this.textScale()));
 
@@ -257,101 +228,79 @@ export class CardValuesComponent {
 
   public constructor() {
     addIcons({ chevronForwardOutline, informationCircleOutline, star });
-    // Measured when the texts, the text size or the window change, not on
-    // every render; the measure itself does not depend on what it decided
-    // before, so it settles in one step. In phases, so that all cards of a
-    // list read, write and measure together in one layout instead of one
-    // layout per card.
+    const initialWindowSize = untracked(() => this.windowSize());
+    // Deferred on initial mount so newly inserted cards in a virtual list do
+    // not force a synchronous layout during change detection; the shared
+    // ResizeObserver delivers the first width after layout and batches any
+    // cache-miss measurements. Re-measures in phases when values, text scale
+    // or window size change on an already laid-out grid.
     afterRenderEffect({
       earlyRead: () => {
         this.values();
         this.textScale();
-        this.windowSize();
-        return untracked(() => this.plan());
+        const resized = this.windowSize() !== initialWindowSize;
+        if (!resized && this.observedWidth <= 0) {
+          return undefined;
+        }
+        return untracked(() => this.planFor(resized));
       },
       write: (plan) => {
-        if (!('cut' in plan())) {
+        const next = plan();
+        if (next && !('cut' in next)) {
           this.grid().nativeElement.classList.add('measuring');
         }
-        return plan();
+        return next;
       },
       mixedReadWrite: (plan) => {
         const known = plan();
+        if (!known) {
+          return undefined;
+        }
         return 'cut' in known
           ? { cut: known.cut, measured: false }
-          : { cut: this.measure(known), measured: true };
+          : {
+              cut: measureCardValuesGrid(
+                this.grid().nativeElement,
+                this.values(),
+                known,
+              ),
+              measured: true,
+            };
       },
       read: (fitted) => {
-        if (fitted().measured) {
+        const result = fitted();
+        if (!result) {
+          return;
+        }
+        if (result.measured) {
           this.grid().nativeElement.classList.remove('measuring');
         }
-        this.apply(fitted().cut);
+        this.apply(result.cut);
       },
     });
-    // A grid first drawn without its width, as in a dialog that still opens,
-    // is measured again once it has one.
-    refitOnResize(this.grid, () => this.fit());
+    // One shared ResizeObserver watches all card grids after layout.
+    effect((onCleanup) => {
+      const grid = this.grid().nativeElement;
+      onCleanup(
+        observeCardValuesGrid(grid, {
+          listed: () => this.listed(),
+          values: () => this.values(),
+          onWidth: (width) => (this.observedWidth = width),
+          apply: (cut) => this.apply(cut),
+        }),
+      );
+    });
   }
 
-  /** Gives a cell whose label or value would be cut off the full width. */
-  private fit(): void {
-    const plan = this.plan();
-    if ('cut' in plan) {
-      this.apply(plan.cut);
-      return;
-    }
-    const grid = this.grid().nativeElement;
-    grid.classList.add('measuring');
-    const cut = this.measure(plan);
-    grid.classList.remove('measuring');
-    this.apply(cut);
-  }
-
-  /** The cut cells from widths measured before, or what to measure. */
-  private plan(): FitPlan {
+  private planFor(resized: boolean): FitPlan {
     if (this.listed()) {
       return { cut: NONE };
     }
-    const style = getComputedStyle(this.grid().nativeElement);
-    const columns = style.gridTemplateColumns;
-    const column = parseFloat(columns);
-    // The columns and the text sizes of the card (its form, by `em`) and of
-    // the root (its texts, by `rem`) decide which cells show and how wide
-    // their texts are.
-    const scope = `${columns}|${style.fontSize}|${getComputedStyle(document.documentElement).fontSize}|`;
-    const widths: CellWidths[] = [];
-    for (const value of this.values()) {
-      const natural = MEASURED.get(measuredKey(scope, value) ?? '');
-      if (natural === undefined) {
-        return { column, scope };
-      }
-      widths.push({ key: value.key, natural });
-    }
-    return { cut: tooWide(widths, column) };
-  }
-
-  /**
-   * The cut cells, each part on one line at its natural width while the
-   * grid is `measuring`.
-   */
-  private measure({ column, scope }: FitMeasure): ReadonlySet<string> {
     const grid = this.grid().nativeElement;
-    const widths = [
-      ...grid.querySelectorAll<HTMLElement>('.bq-card-value'),
-    ].map((cell) => ({
-      key: cell.getAttribute('data-key') ?? '',
-      natural: Math.max(
-        ...[...cell.children].map((part) => part.getBoundingClientRect().width),
-      ),
-    }));
-    // A font still loading would leave widths that are not the final ones.
-    if (document.fonts.status === 'loaded') {
-      const natural = new Map(widths.map((cell) => [cell.key, cell.natural]));
-      for (const value of this.values()) {
-        remember(measuredKey(scope, value), natural.get(value.key));
-      }
-    }
-    return tooWide(widths, column);
+    const width = resized
+      ? grid.getBoundingClientRect().width
+      : this.observedWidth;
+    return planCardValues(this.values(), width, readGridMetrics(grid));
   }
 
   private apply(cut: ReadonlySet<string>): void {

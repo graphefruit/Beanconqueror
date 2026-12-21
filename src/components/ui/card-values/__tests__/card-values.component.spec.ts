@@ -86,6 +86,9 @@ describe('CardValuesComponent', () => {
   async function settle(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    fixture.detectChanges();
+    await fixture.whenStable();
   }
 
   function textSize(size: string): void {
@@ -544,6 +547,9 @@ describe('CardValuesComponent', () => {
       list.componentInstance.second.set([LONG('vessel', 'Gefäß der zweiten')]);
       list.detectChanges();
       await list.whenStable();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      list.detectChanges();
+      await list.whenStable();
       // Both grids measure at once, instead of one after the other.
       expect(steps()).toEqual(['add', 'add', 'remove', 'remove']);
       const cells = [
@@ -553,6 +559,36 @@ describe('CardValuesComponent', () => {
         cells.every((grid) => !grid.classList.contains('measuring')),
       ).toBeTrue();
       list.destroy();
+    });
+
+    it('defers initial measurement to one shared ResizeObserver without reading layout on mount', async () => {
+      let observerCreations = 0;
+      const OriginalObserver = window.ResizeObserver;
+      class CountingResizeObserver extends OriginalObserver {
+        public constructor(callback: ResizeObserverCallback) {
+          super(callback);
+          observerCreations++;
+        }
+      }
+      const computedStyle = spyOn(window, 'getComputedStyle').and.callThrough();
+      window.ResizeObserver = CountingResizeObserver;
+      try {
+        const fixtures = [0, 1, 2].map(() =>
+          TestBed.createComponent(HostComponent),
+        );
+        for (const item of fixtures) {
+          item.detectChanges();
+        }
+        await Promise.all(fixtures.map((item) => item.whenStable()));
+
+        expect(computedStyle).not.toHaveBeenCalled();
+        expect(observerCreations).toBeLessThanOrEqual(1);
+        for (const item of fixtures) {
+          item.destroy();
+        }
+      } finally {
+        window.ResizeObserver = OriginalObserver;
+      }
     });
   });
 });
