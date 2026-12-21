@@ -5,7 +5,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   ElementRef,
   inject,
   Injector,
@@ -49,11 +48,11 @@ import {
 } from '../../components/virtual-list/virtual-list.component';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { Announcer } from '../../services/a11y/announcer.service';
 import {
   focusAfterRender,
   focusWhenShown,
 } from '../../services/a11y/focus-when-shown';
+import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
@@ -97,9 +96,6 @@ import { PreparationMenu } from './preparation-menu';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
 type Row = ListRow<PreparationEntry>;
-
-/** The count of a narrowed list is said once typing pauses. */
-const STATUS_PAUSE_MS = 600;
 
 const SORTS: readonly ListSort[] = ['lastUsed', 'name', 'style', 'brews'];
 const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
@@ -157,7 +153,6 @@ export class PreparationPage {
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
-  private readonly announcer = inject(Announcer);
   private readonly injector = inject(Injector);
   private readonly settingsCommands = inject(SettingsCommands);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -238,6 +233,18 @@ export class PreparationPage {
     const text = countKey('PREPARATION_LIST_STATUS', total, this.language());
     return this.t(text.key, { shown, total });
   });
+  private readonly statusSaid = listStatusAnnouncer(
+    'preparation-list-status',
+    () => {
+      const { shown } = this.shown();
+      const text = countKey('PREPARATION_LIST_COUNT', shown, this.language());
+      return {
+        narrowed: this.narrowed(),
+        status: this.status(),
+        count: this.t(text.key, text.params),
+      };
+    },
+  );
   public readonly chips = computed(() =>
     activeChips(this.shownState()).map((chip) => ({
       key: chip.key,
@@ -323,23 +330,6 @@ export class PreparationPage {
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
     );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const status = this.narrowed() ? this.status() : '';
-      clearTimeout(timer);
-      if (status) {
-        timer = setTimeout(
-          () =>
-            this.announcer.announce(
-              status,
-              'polite',
-              'preparation-list-status',
-            ),
-          STATUS_PAUSE_MS,
-        );
-      }
-    });
-    destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   public search(query: string): void {
@@ -381,8 +371,10 @@ export class PreparationPage {
 
   /** The chips move the focus to the next chip; without one it goes to the head. */
   public removeChip(key: string): void {
+    const label = this.chips().find((chip) => chip.key === key)?.label;
     this.state.update((state) => withoutChip(state, key));
     this.open.set(new Set());
+    this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
       this.focusAfterRender('ion-header ion-button.filter');
     }

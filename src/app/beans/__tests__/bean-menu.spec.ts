@@ -36,6 +36,7 @@ import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-sourc
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
 import { ChangeBackup } from '../../../stores/settings/change-backup';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BeanArchiveFlow } from '../bean-archive/bean-archive-flow';
 import { BeanMenu } from '../bean-menu';
 
 const NOW = Date.parse('2026-03-01T08:00:00.000Z');
@@ -116,6 +117,7 @@ describe('BeanMenu', () => {
   let settings: Settings;
   let storedSettings: ReturnType<typeof signal<Settings>>;
   let helper: Record<string, jasmine.Spy>;
+  let archiveFlow: Record<string, jasmine.Spy>;
   let alert: Record<string, jasmine.Spy>;
   let toast: Record<string, jasmine.Spy>;
   let brewHelper: Record<string, jasmine.Spy>;
@@ -166,7 +168,6 @@ describe('BeanMenu', () => {
       'getAllBrewsForThisBean',
       'detailBean',
       'cupBean',
-      'archiveBeanWithRatingQuestion',
       'generateQRCode',
       'freezeBean',
       'unfreezeBean',
@@ -174,6 +175,9 @@ describe('BeanMenu', () => {
       'repeatBean',
     ]);
     helper.getAllBrewsForThisBean.and.returnValue([]);
+    archiveFlow = spies(['archive', 'unarchive']);
+    archiveFlow.archive.and.resolveTo(true);
+    archiveFlow.unarchive.and.resolveTo(true);
     alert = spies([
       'showConfirm',
       'showConfirmOfTexts',
@@ -211,6 +215,7 @@ describe('BeanMenu', () => {
         { provide: UISettingsStorage, useValue: settingsStorage },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
         { provide: UIBeanHelper, useValue: helper },
+        { provide: BeanArchiveFlow, useValue: archiveFlow },
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: toast },
         { provide: UIBrewHelper, useValue: brewHelper },
@@ -505,7 +510,8 @@ describe('BeanMenu', () => {
       [BEAN_ACTION.FREEZE, () => helper.freezeBean],
       [BEAN_ACTION.UNFREEZE, () => helper.unfreezeBean, frozen],
       [BEAN_ACTION.GENERATE_INTERNAL_SHARE_CODE, () => helper.generateQRCode],
-      [BEAN_ACTION.BEANS_CONSUMED, () => helper.archiveBeanWithRatingQuestion],
+      [BEAN_ACTION.BEANS_CONSUMED, () => archiveFlow.archive],
+      [BEAN_ACTION.UNARCHIVE, () => archiveFlow.unarchive, { finished: true }],
     ];
     for (const [action, spy, fields] of delegated) {
       it(`hand the bean on for ${action}`, async () => {
@@ -562,33 +568,31 @@ describe('BeanMenu', () => {
       ]);
     });
 
-    it('take an archived bean back with the same toast and tracking', async () => {
+    it('lets an archived or taken back bean leave the list only once it is stored', async () => {
       beans.change([storedBean('alpha', { ...alpha, finished: true })]);
       choose(BEAN_ACTION.UNARCHIVE);
       await open();
-
-      expect((beans.entries[0] as IBean).finished).toBeFalse();
-      expect(beanWrites).toHaveBeenCalledTimes(1);
-      expect(toast.showInfoToast.calls.allArgs()).toEqual([
-        ['TOAST_BEAN_UNARCHIVED_SUCCESSFULLY'],
-      ]);
-      expect(analytics.trackEvent).toHaveBeenCalledWith(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.UNARCHIVE,
-      );
       expect(gone).toHaveBeenCalledTimes(1);
+
+      archiveFlow.unarchive.and.resolveTo(false);
+      archiveFlow.archive.and.resolveTo(false);
+      gone.calls.reset();
+      await open();
+      beans.change([storedBean('alpha', alpha)]);
+      choose(BEAN_ACTION.BEANS_CONSUMED);
+      await open();
+
+      expect(archiveFlow.archive).toHaveBeenCalledTimes(1);
+      expect(gone).not.toHaveBeenCalled();
     });
 
-    it('say so when taking back or the favourite was not stored', async () => {
-      beans.change([storedBean('alpha', { ...alpha, finished: true })]);
+    it('say so when the favourite was not stored', async () => {
       beanWrites.and.resolveTo({ saved: false, added: [] });
-      choose(BEAN_ACTION.UNARCHIVE);
-      await open();
       choose(BEAN_ACTION.TOGGLE_FAVOURITE);
       await open();
 
       expect(toast.showInfoToast).not.toHaveBeenCalled();
-      expect(alert.showMessage).toHaveBeenCalledTimes(2);
+      expect(alert.showMessage).toHaveBeenCalledTimes(1);
       expect(gone).not.toHaveBeenCalled();
     });
 
@@ -712,9 +716,7 @@ describe('BeanMenu', () => {
         sheet.and.resolveTo('archive');
         await open();
 
-        expect(handed(helper.archiveBeanWithRatingQuestion).config.uuid).toBe(
-          'alpha',
-        );
+        expect(handed(archiveFlow.archive).config.uuid).toBe('alpha');
         expect(gone).toHaveBeenCalledTimes(1);
         expect(backup.backupBeforeChange).not.toHaveBeenCalled();
         expect(commands.deleteBean).not.toHaveBeenCalled();

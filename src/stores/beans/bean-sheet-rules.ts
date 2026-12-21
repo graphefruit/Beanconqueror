@@ -152,6 +152,35 @@ export function suggestedBeanRating(
   return +(steps * scale.bean_rating_steps).toFixed(2);
 }
 
+/** How a bean rating is entered: whole stars, else − and +. */
+export interface BeanRatingControl {
+  readonly value: number;
+  readonly max: number;
+  readonly step: number;
+  readonly stars: boolean;
+}
+
+/**
+ * The control of a bean rating `value` on the scale and steps of the
+ * settings. Whole stars on the scale 5; any other scale, or a `stored`
+ * rating between or beyond the stars, steps with − and +. Decided by what
+ * was stored, so the control and its focus stay while stepping. A stored
+ * rating above today's scale is shown as it is, not cut.
+ */
+export function beanRatingControl(
+  value: number,
+  stored: number,
+  scale: number,
+  step: number,
+): BeanRatingControl {
+  return {
+    value,
+    max: Math.max(scale, value),
+    step,
+    stars: scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
+  };
+}
+
 /** The filter of the bean list that lets every bean pass. */
 export function noBeanFilter(ratingMax: number): IBeanPageFilter {
   return {

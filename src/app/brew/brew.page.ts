@@ -4,7 +4,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   ElementRef,
   inject,
   Injector,
@@ -56,8 +55,8 @@ import {
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
-import { Announcer } from '../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -120,9 +119,6 @@ import { BrewCards } from './brew-card-row/brew-cards';
 type Row = BrewRow;
 type Segments = Readonly<Record<BrewSegment, Signal<readonly BrewListRow[]>>>;
 type BrewState = (typeof BREW_STATES)[number];
-
-/** The count of a narrowed list is said once typing pauses. */
-const STATUS_PAUSE_MS = 600;
 
 /** Each sort with its name and its two orders. */
 const SORTS: readonly (readonly [BREW_SORT_AFTER, string, string, string])[] = [
@@ -254,7 +250,6 @@ export class BrewPage {
   private readonly waters = inject(WaterStore);
   private readonly uiAlert = inject(UIAlert);
   private readonly toast = inject(UIToast);
-  private readonly announcer = inject(Announcer);
   private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly destroyRef = inject(DestroyRef);
@@ -409,6 +404,15 @@ export class BrewPage {
       total: this.number(total),
     });
   });
+  private readonly statusSaid = listStatusAnnouncer('brew-list-status', () => {
+    const shown = this.view().shown;
+    const text = countKey('BREW_LIST_COUNT', shown, this.language());
+    return {
+      narrowed: this.narrowed(),
+      status: this.status(),
+      count: this.t(text.key, { count: this.number(shown) }),
+    };
+  });
   /** "Sort and filter, sorted by newest first, 2 filters set". */
   public readonly filterSay = computed(() => {
     const state = toBrewFilterState(
@@ -524,18 +528,6 @@ export class BrewPage {
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
     );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const status = this.narrowed() ? this.status() : '';
-      clearTimeout(timer);
-      if (status) {
-        timer = setTimeout(
-          () => this.announcer.announce(status, 'polite', 'brew-list-status'),
-          STATUS_PAUSE_MS,
-        );
-      }
-    });
-    destroyRef.onDestroy(() => clearTimeout(timer));
     inject(UIBrewStorage)
       .attachOnEvent()
       .pipe(takeUntilDestroyed())
@@ -681,6 +673,7 @@ export class BrewPage {
 
   /** The × of a chip: only its value goes; with none left the focus goes to the head. */
   public async removeChip(key: string): Promise<void> {
+    const label = this.chips().find((chip) => chip.key === key)?.label;
     const next = withoutBrewFilterValue(
       this.filter(),
       this.states(),
@@ -692,6 +685,7 @@ export class BrewPage {
     }
     this.chosenStates.set(next.states);
     this.cards.open.set(null);
+    this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
       this.focusOn('ion-header ion-button.filter');
     }

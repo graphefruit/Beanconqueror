@@ -77,6 +77,12 @@ ion-buttons[slot='start'] {
   }
 }
 
+.reset-line {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+}
+
 ion-content {
   --padding-top: var(--bq-space-2);
   --padding-bottom: var(--bq-space-4);
