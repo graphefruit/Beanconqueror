@@ -3,6 +3,8 @@ import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { CardLevel, cardLevelKeys } from '../core/card-level-rules';
+import { localDay } from '../core/local-day';
+import { positiveDecimal } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { StoredFlavor } from '../cupping/cupping-rules';
 import {
@@ -12,6 +14,7 @@ import {
   beanCardSource,
 } from './bean-field-rows-rules';
 import { isFrozen, isSelfRoasted, roastShownAs } from './bean-rules';
+import type { BeanUsage } from './bean-usage.store';
 
 /** Shown instead of the roaster of a bean roasted from own green beans. */
 export const SELF_ROASTED_KEY = 'A11Y.SELF_ROASTED';
@@ -99,15 +102,25 @@ export function beanBrewsLeft(
 }
 
 /**
- * The frozen portions of one bag: how many, and the grams left of them all;
- * a portion without a weight counts no grams.
+ * The frozen portions of one bag: how many, the grams left of them all and
+ * the weight of them all; a portion without a weight counts no grams.
  */
 export function portionsRest<T extends { readonly weight: number }>(
   portions: readonly T[],
   used: (portion: T) => number,
-): { count: number; grams: number } {
+): { count: number; grams: number; weight: number } {
   return {
     count: portions.length,
+    weight:
+      Math.round(
+        portions.reduce(
+          (sum, portion) =>
+            portion.weight > 0 && Number.isFinite(portion.weight)
+              ? sum + portion.weight
+              : sum,
+          0,
+        ) * 10,
+      ) / 10,
     grams:
       Math.round(
         portions.reduce(
@@ -388,7 +401,10 @@ const VALUES: Readonly<
   buyDate: date('buyDate'),
   bestDate: date('bestDate'),
   openDate: date('openDate'),
-  cost: (bean) => (bean.cost > 0 ? { cost: bean.cost } : undefined),
+  cost: (bean) => {
+    const cost = positiveDecimal(bean.cost);
+    return cost > 0 ? { cost } : undefined;
+  },
   aromatics: stored('aromatics'),
   cupping_points: stored('cupping_points'),
   cupped_flavor: (bean) =>
@@ -421,41 +437,32 @@ export function beanCardValue(
 /** How many portions of a bag show before a toggle expands the rest. */
 export const VISIBLE_PORTIONS = 5;
 
-/** A bean's brew usage as the card reads it. */
-export interface BeanCardUsage {
-  readonly brews: number;
-  readonly grams: number;
-  readonly lastBrewAt?: number;
-}
-
 /**
- * The combined brew usage of the portions of a bag: total brews, total
- * grams (to a tenth of a gram) and the most recent brew timestamp.
+ * The combined brew usage of the portions of a bag: total brews and the
+ * most recent brew time, as the store counts it for one bean.
  */
 export function portionsUsage(
   portions: readonly { readonly config: { readonly uuid: string } }[],
-  usageOf: (uuid: string) => BeanCardUsage,
-): BeanCardUsage {
+  usageOf: (uuid: string) => BeanUsage,
+): Pick<BeanUsage, 'brews' | 'lastBrewAt'> {
   let brews = 0;
-  let grams = 0;
   let lastBrewAt: number | undefined;
   for (const portion of portions) {
     const one = usageOf(portion.config.uuid);
     brews += one.brews;
-    grams += one.grams;
     if (
       one.lastBrewAt !== undefined &&
-      one.lastBrewAt > 0 &&
       (lastBrewAt === undefined || one.lastBrewAt > lastBrewAt)
     ) {
       lastBrewAt = one.lastBrewAt;
     }
   }
-  return {
-    brews,
-    grams: Math.round(grams * 10) / 10,
-    lastBrewAt,
-  };
+  return { brews, lastBrewAt };
+}
+
+/** A stored cost to the cent; older entries may hold it as text. */
+function centsOf(bean: Pick<CardBean, 'cost'>): number {
+  return Math.round(positiveDecimal(bean.cost) * 100) / 100;
 }
 
 /**
@@ -463,35 +470,66 @@ export function portionsUsage(
  * undefined when none of them has a positive cost.
  */
 export function portionsCost(
-  portions: readonly Pick<DeepReadonly<IBean>, 'cost'>[],
+  portions: readonly Pick<CardBean, 'cost'>[],
 ): number | undefined {
-  const total = portions.reduce(
-    (sum, portion) =>
-      portion.cost > 0 && Number.isFinite(portion.cost)
-        ? sum + portion.cost
-        : sum,
-    0,
-  );
+  const total = portions.reduce((sum, portion) => sum + centsOf(portion), 0);
   const rounded = Math.round(total * 100) / 100;
   return rounded > 0 ? rounded : undefined;
 }
 
+/** A stored date and time as its calendar day on this device. */
+function dayOf(stored: string): string {
+  return localDay(Date.parse(stored) / 1000).day;
+}
+
+/** Two values of the card alike as shown: dates by their day. */
+function sameValue(
+  a: BeanCardValue | undefined,
+  b: BeanCardValue | undefined,
+): boolean {
+  if (a && b && 'date' in a && 'date' in b) {
+    return dayOf(a.date) === dayOf(b.date);
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
- * The open date shared by all portions of a bag; undefined when any lacks
- * one or they differ.
+ * Whether the portions of a bag hold the value `key` differently. The rest
+ * of the weight is summed, never compared; cost is summed on the card and
+ * still differs per portion.
  */
-export function portionsOpenDate(
-  portions: readonly Pick<DeepReadonly<IBean>, 'openDate'>[],
+export function portionsDiffer(
+  portions: readonly CardBean[],
+  key: BeanCardKey,
+): boolean {
+  if (portions.length <= 1 || key === 'weight') {
+    return false;
+  }
+  if (key === 'cost') {
+    return new Set(portions.map(centsOf)).size > 1;
+  }
+  const [first, ...others] = portions.map((portion) =>
+    beanCardValue(portion, key),
+  );
+  return others.some((value) => !sameValue(first, value));
+}
+
+/** The note shared by all portions of a bag; undefined when they differ. */
+export function portionsNote(
+  portions: readonly Pick<CardBean, 'note'>[],
 ): string | undefined {
-  const days = new Set(portions.map((portion) => portion.openDate));
-  const [day] = days;
-  return days.size === 1 && day ? day : undefined;
+  const notes = new Set(
+    portions.map((portion) => String(portion.note ?? '').trim()),
+  );
+  const [note] = notes;
+  return notes.size === 1 ? note : undefined;
 }
 
 /**
  * The value `key` of a card standing for `bean` or a group of `portions`:
- * cost is summed across portions (splitting a bag divides its cost
- * proportionally) and openDate shows once only when all portions share it.
+ * weight and cost are summed across portions (splitting a bag divides its
+ * cost proportionally); any other value shows once only when all portions
+ * share it.
  */
 export function bagCardValue(
   bean: CardBean,
@@ -505,48 +543,32 @@ export function bagCardValue(
     const cost = portionsCost(portions);
     return cost !== undefined ? { cost } : undefined;
   }
-  if (key === 'openDate') {
-    const dateValue = portionsOpenDate(portions);
-    return dateValue ? { date: dateValue } : undefined;
+  if (key === 'weight') {
+    const weighed = portions.find((portion) => portion.weight > 0);
+    return weighed ? beanCardValue(weighed, key) : undefined;
   }
-  return beanCardValue(bean, key);
+  return portionsDiffer(portions, key) ? undefined : beanCardValue(bean, key);
 }
 
-/** Per-portion fields that can differ within one bag. */
-export type PortionDiffKey = 'cost' | 'openDate';
-
 /**
- * Which of the chosen card keys (`chosen`) differ across `portions`, so
- * individual portion rows only surface values the user enabled that are not
- * already identical for the whole bag.
+ * The values chosen for `level` that the portions of a bag hold
+ * differently, in the order of the card: each portion's row names its own.
  */
 export function portionDifferingKeys(
-  portions: readonly Pick<DeepReadonly<IBean>, 'cost' | 'openDate'>[],
-  chosen: ReadonlySet<BeanCardKey>,
-): ReadonlySet<PortionDiffKey> {
-  const differing = new Set<PortionDiffKey>();
+  settings: BeanCardSettings,
+  level: CardLevel,
+  portions: readonly CardBean[],
+): BeanCardKey[] {
   if (portions.length <= 1) {
-    return differing;
+    return [];
   }
-  if (chosen.has('openDate')) {
-    const dates = new Set(portions.map((portion) => portion.openDate ?? ''));
-    if (dates.size > 1) {
-      differing.add('openDate');
-    }
-  }
-  if (chosen.has('cost')) {
-    const costs = new Set(
-      portions.map((portion) =>
-        portion.cost > 0 && Number.isFinite(portion.cost)
-          ? Math.round(portion.cost * 100) / 100
-          : 0,
-      ),
-    );
-    if (costs.size > 1) {
-      differing.add('cost');
-    }
-  }
-  return differing;
+  const { short, more } = cardLevelKeys(
+    beanCardSource(settings),
+    level,
+    () => true,
+    { free: (key) => key === 'rating' },
+  );
+  return [...short, ...more].filter((key) => portionsDiffer(portions, key));
 }
 
 /**
@@ -568,7 +590,10 @@ export function beanLevelKeys(
     level,
     (key) => bagCardValue(bean, portions, key) !== undefined,
     {
-      held: (key) => holds || key === 'weight',
+      // A value the portions hold differently has no place on their card:
+      // it is not missing, each row names its own.
+      held: (key) =>
+        (holds && !portionsDiffer(portions, key)) || key === 'weight',
       // The rating of an open card stands in its head, not among its values.
       free: (key) => key === 'rating',
     },
