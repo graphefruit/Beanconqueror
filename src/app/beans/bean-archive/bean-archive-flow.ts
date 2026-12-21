@@ -4,6 +4,7 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { ASKED_EMPTY_STORAGE_KEY } from '../../../classes/changeTracking/localStorageKeys';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { IBean } from '../../../interfaces/bean/iBean';
@@ -12,10 +13,15 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UILog } from '../../../services/uiLog';
+import { UIStorage } from '../../../services/uiStorage';
 import { UIToast } from '../../../services/uiToast';
 import {
   archiveAsks,
   ArchivedValues,
+  AskedEmpty,
+  askedEmptyAfter,
+  askedEmptyOf,
+  asksEmpty,
   brewRatingsOfBean,
 } from '../../../stores/beans/bean-archive-rules';
 import { BeanCommands } from '../../../stores/beans/bean-commands';
@@ -23,6 +29,7 @@ import {
   beanRatingControl,
   suggestedBeanRating,
 } from '../../../stores/beans/bean-sheet-rules';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { positiveDecimal } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -47,9 +54,14 @@ export class BeanArchiveFlow {
   private readonly toast = inject(UIToast);
   private readonly analytics = inject(UIAnalytics);
   private readonly log = inject(UILog);
+  private readonly storage = inject(UIStorage);
+  private readonly beans = inject(BeanStore);
 
-  /** Resolves whether the bean went to the archive. */
-  public async archive(bean: BeanEntry): Promise<boolean> {
+  /**
+   * Resolves whether the bean went to the archive. With `left`, the grams
+   * a brew left in its bag, the sheet always comes up and names them.
+   */
+  public async archive(bean: BeanEntry, left?: number): Promise<boolean> {
     this.analytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.ARCHIVE,
@@ -65,8 +77,8 @@ export class BeanArchiveFlow {
       );
     const asks = archiveAsks(this.settings().bean_manage_parameters);
     let after: ArchivedValues | undefined = before;
-    if (asks.rating || asks.note) {
-      after = await this.ask(bean, before, asks, save);
+    if (asks.rating || asks.note || left !== undefined) {
+      after = await this.ask(bean, before, asks, save, left);
     } else if (!(await save(before))) {
       after = undefined;
     }
@@ -78,6 +90,39 @@ export class BeanArchiveFlow {
       this.commands.undoArchive(uuid, before, archived),
     );
     return true;
+  }
+
+  /**
+   * After a brew left `left` grams in the bag: the archive sheet, unless it
+   * was asked at this weight of the bag before. However it is closed, it
+   * does not come up by itself again until the weight changes.
+   */
+  public async archiveEmpty(bean: BeanEntry, left: number): Promise<boolean> {
+    const uuid = bean.config.uuid;
+    const weight = Number(bean.weight);
+    let asked: AskedEmpty;
+    try {
+      asked = askedEmptyOf(await this.storage.get(ASKED_EMPTY_STORAGE_KEY));
+    } catch (error) {
+      this.log.error('Bean archive - asked empty beans not read', error);
+      asked = {};
+    }
+    if (!asksEmpty(asked, uuid, weight)) {
+      return false;
+    }
+    const archived = await this.archive(bean, left);
+    const inStock = (one: string) =>
+      this.beans.byUuid().get(one)?.finished === false;
+    try {
+      await this.storage.set(
+        ASKED_EMPTY_STORAGE_KEY,
+        askedEmptyAfter(asked, uuid, archived ? undefined : weight, inStock),
+      );
+    } catch (error) {
+      // At worst the sheet comes up once more after the next brew.
+      this.log.error('Bean archive - asked empty beans not stored', error);
+    }
+    return archived;
   }
 
   /** Takes an archived bean back; resolves whether it is in stock again. */
@@ -101,6 +146,7 @@ export class BeanArchiveFlow {
     before: ArchivedValues,
     asks: ReturnType<typeof archiveAsks>,
     save: (values: ArchivedValues) => Promise<boolean>,
+    left: number | undefined,
   ): Promise<ArchivedValues | undefined> {
     const settings = this.settings();
     const ratings = brewRatingsOfBean(
@@ -130,6 +176,7 @@ export class BeanArchiveFlow {
           Number(settings.bean_rating_steps) || 1,
         ),
         note: before.note,
+        left,
         language: this.translate.getCurrentLang() ?? 'en',
         save,
       },

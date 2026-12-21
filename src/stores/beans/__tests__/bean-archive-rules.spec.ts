@@ -1,6 +1,10 @@
 import {
   archiveAsks,
+  askedEmptyAfter,
+  askedEmptyOf,
+  asksEmpty,
   brewRatingsOfBean,
+  emptyBagLeft,
   unarchivedValues,
 } from '../bean-archive-rules';
 import { beanRatingControl } from '../bean-sheet-rules';
@@ -82,6 +86,46 @@ describe('bean archive rules', () => {
         step: 1,
         stars: false,
       });
+    });
+  });
+
+  describe('emptyBagLeft', () => {
+    it('names the rest from five grams down, never below 0', () => {
+      expect(emptyBagLeft(58.5, 53.5)).toBe(5);
+      expect(emptyBagLeft(58.6, 53.5)).toBeUndefined();
+      expect(emptyBagLeft(250, 254)).toBe(0);
+      expect(emptyBagLeft(20, 16.04)).toBe(4);
+    });
+
+    it('asks nothing for a bag without weight', () => {
+      expect(emptyBagLeft(0, 0)).toBeUndefined();
+      expect(emptyBagLeft(Number.NaN, 0)).toBeUndefined();
+    });
+  });
+
+  describe('the beans asked about an empty bag', () => {
+    it('reads a stored list and nothing else', () => {
+      expect(askedEmptyOf({ a: 250, b: '250', c: null })).toEqual({ a: 250 });
+      expect(askedEmptyOf(null)).toEqual({});
+      expect(askedEmptyOf(['a'])).toEqual({});
+      expect(askedEmptyOf('a')).toEqual({});
+    });
+
+    it('asks again only once the weight of the bag changed', () => {
+      expect(asksEmpty({}, 'a', 250)).toBeTrue();
+      expect(asksEmpty({ a: 250 }, 'a', 250)).toBeFalse();
+      expect(asksEmpty({ a: 250 }, 'a', 500)).toBeTrue();
+    });
+
+    it('remembers the bean at its weight, forgets it once archived and drops beans out of stock', () => {
+      const inStock = (uuid: string) => uuid !== 'gone';
+      expect(askedEmptyAfter({ b: 100, gone: 50 }, 'a', 250, inStock)).toEqual({
+        b: 100,
+        a: 250,
+      });
+      expect(
+        askedEmptyAfter({ a: 250, b: 100 }, 'a', undefined, inStock),
+      ).toEqual({ b: 100 });
     });
   });
 });

@@ -32,6 +32,7 @@ describe('BeanArchiveSheetComponent', () => {
       asks: { rating: boolean; note: boolean };
       rating: BeanRatingControl;
       note: string;
+      left: number;
     }> = {},
   ): HTMLElement {
     fixture = TestBed.createComponent(BeanArchiveSheetComponent);
@@ -44,6 +45,7 @@ describe('BeanArchiveSheetComponent', () => {
     );
     fixture.componentRef.setInput('rating', inputs.rating ?? STARS);
     fixture.componentRef.setInput('note', inputs.note ?? '');
+    fixture.componentRef.setInput('left', inputs.left);
     fixture.componentRef.setInput('language', 'de');
     fixture.componentRef.setInput('save', save);
     fixture.detectChanges();
@@ -95,6 +97,15 @@ describe('BeanArchiveSheetComponent', () => {
     expect(
       render({ brews: 0 }).querySelector('#bean-archive-lead')?.textContent,
     ).toBe('Du findest die Bohne im Filter unter „Archiv“.');
+  });
+
+  it('names the grams left first when it came up after a brew', () => {
+    expect(
+      render({ left: 4.5, brews: 10 }).querySelector('#bean-archive-lead')
+        ?.textContent,
+    ).toBe(
+      'Noch 4,5\u00a0g übrig – die Packung scheint aufgebraucht. Deine 10 Brühungen bleiben. Du findest die Bohne im Filter unter „Archiv“.',
+    );
   });
 
   it('stores the chosen rating and the note, then closes with them', async () => {

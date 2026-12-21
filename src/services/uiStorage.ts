@@ -14,6 +14,7 @@ import {
   removeDuplicateEntriesFromData,
 } from '../classes/changeTracking/duplicateEntries';
 import {
+  ASKED_EMPTY_STORAGE_KEY,
   isLocalOnlyStorageKey,
   LAST_RESTORE_STORAGE_KEY,
   PENDING_DELETION_STORAGE_KEY,
@@ -186,6 +187,21 @@ export class UIStorage {
       await this._storage.remove(_key);
     } finally {
       this.__countWrite(_key);
+    }
+  }
+
+  /**
+   * Values about the data that is replaced, removed also when the import
+   * fails: a deletion that was interrupted is never finished on other data
+   * than it was started on, and an emptied bag is asked about anew.
+   */
+  private async __removeBeforeImport(): Promise<void> {
+    for (const key of [PENDING_DELETION_STORAGE_KEY, ASKED_EMPTY_STORAGE_KEY]) {
+      try {
+        await this._storage.remove(key);
+      } catch (ex) {
+        this.uiLog.error(`UIStorage - Import - ${key} not removed`, ex);
+      }
     }
   }
 
@@ -460,13 +476,7 @@ export class UIStorage {
     _currentDataUnreadable = false,
     _current?: StoredValues,
   ): Promise<ImportResult> {
-    try {
-      // A deletion that was interrupted is never finished on other data
-      // than it was started on, also when this import fails.
-      await this._storage.remove(PENDING_DELETION_STORAGE_KEY);
-    } catch (ex) {
-      this.uiLog.error('UIStorage - Import - Pending deletion not removed', ex);
-    }
+    await this.__removeBeforeImport();
     // Before we import, we do a saftey backup
     const _backup =
       _current?.writeCount === this.writeCount

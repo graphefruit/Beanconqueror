@@ -12,9 +12,11 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UILog } from '../../../../services/uiLog';
+import { UIStorage } from '../../../../services/uiStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { ArchivedValues } from '../../../../stores/beans/bean-archive-rules';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
+import { BeanStore } from '../../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BeanArchiveFlow } from '../bean-archive-flow';
@@ -25,6 +27,7 @@ import {
 
 const bean = {
   name: 'Kiambu AA',
+  weight: 250,
   rating: 0,
   note: '',
   config: { uuid: 'k' },
@@ -43,6 +46,8 @@ describe('BeanArchiveFlow', () => {
   let flow: BeanArchiveFlow;
   /** What the sheet was opened with. */
   let shown: () => BeanArchiveSheetProps;
+  let stored: unknown;
+  let storage: { get: jasmine.Spy; set: jasmine.Spy };
 
   beforeEach(() => {
     commands = {
@@ -64,6 +69,14 @@ describe('BeanArchiveFlow', () => {
     alert.showMessage.and.resolveTo();
     track = jasmine.createSpy('trackEvent');
     settings = new Settings();
+    stored = null;
+    storage = {
+      get: jasmine.createSpy('get').and.callFake(() => Promise.resolve(stored)),
+      set: jasmine.createSpy('set').and.callFake((_key: string, value) => {
+        stored = value;
+        return Promise.resolve(true);
+      }),
+    };
     // Rated 4 and 2 of the 5 brew scale, one unrated; one of another bean.
     const brews = [
       { bean: 'k', rating: 4 },
@@ -84,6 +97,17 @@ describe('BeanArchiveFlow', () => {
         { provide: SettingsStore, useValue: { settings: signal(settings) } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: ModalController, useValue: {} },
+        { provide: UIStorage, useValue: storage },
+        {
+          provide: BeanStore,
+          useValue: {
+            byUuid: () =>
+              new Map([
+                ['k', { finished: false }],
+                ['old', { finished: true }],
+              ]),
+          },
+        },
       ],
     });
     // The sheet stores what is chosen and closes with it.
@@ -211,5 +235,40 @@ describe('BeanArchiveFlow', () => {
     expect(await flow.unarchive(bean)).toBeFalse();
     expect(alert.showMessage).toHaveBeenCalledTimes(1);
     expect(toast.showUndoToast).not.toHaveBeenCalled();
+  });
+
+  describe('after a brew emptied the bag', () => {
+    it('opens the sheet with the grams left, also without fields to ask, and forgets the bean once archived', async () => {
+      settings.bean_manage_parameters.rating = false;
+      settings.bean_manage_parameters.note = false;
+      stored = { old: 100 };
+
+      expect(await flow.archiveEmpty(bean, 4)).toBeTrue();
+
+      expect(shown().left).toBe(4);
+      expect(storage.set).toHaveBeenCalledOnceWith('ASKED_EMPTY_BEANS', {});
+    });
+
+    it('remembers a closed sheet and asks again only at another weight', async () => {
+      ask.and.resolveTo(undefined);
+
+      expect(await flow.archiveEmpty(bean, 4)).toBeFalse();
+      expect(stored).toEqual({ k: 250 });
+      expect(await flow.archiveEmpty(bean, 2)).toBeFalse();
+      expect(ask).toHaveBeenCalledTimes(1);
+
+      await flow.archiveEmpty({ ...bean, weight: 500 }, 3);
+      expect(ask).toHaveBeenCalledTimes(2);
+      expect(stored).toEqual({ k: 500 });
+    });
+
+    it('still asks when the list cannot be read, and keeps going when it cannot be stored', async () => {
+      storage.get.and.rejectWith(new Error('locked'));
+      storage.set.and.rejectWith(new Error('locked'));
+      ask.and.resolveTo(undefined);
+
+      expect(await flow.archiveEmpty(bean, 4)).toBeFalse();
+      expect(ask).toHaveBeenCalledTimes(1);
+    });
   });
 });

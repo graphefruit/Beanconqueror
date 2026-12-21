@@ -35,6 +35,7 @@ import {
   ArchivedValues,
 } from '../../../stores/beans/bean-archive-rules';
 import { BeanRatingControl } from '../../../stores/beans/bean-sheet-rules';
+import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { announceStep } from '../../settings/group/open-choice';
 
@@ -49,6 +50,8 @@ export interface BeanArchiveSheetProps {
   /** The rating shown first: the stored one, else the suggestion. */
   readonly rating: BeanRatingControl;
   readonly note: string;
+  /** The grams a brew left in the bag, when the sheet came up by itself. */
+  readonly left?: number;
   readonly language: string;
   /** Stores the answer and resolves whether it was stored; reports a failure itself. */
   readonly save: (values: ArchivedValues) => Promise<boolean>;
@@ -215,6 +218,7 @@ export class BeanArchiveSheetComponent {
   public readonly asks = input.required<ArchiveAsks>();
   public readonly rating = input.required<BeanRatingControl>();
   public readonly note = input('');
+  public readonly left = input<number | undefined>(undefined);
   public readonly language = input('en');
   public readonly save =
     input.required<(values: ArchivedValues) => Promise<boolean>>();
@@ -233,18 +237,26 @@ export class BeanArchiveSheetComponent {
     () => this.textScale() >= FLOWING_ANSWERS_SCALE,
   );
 
-  /** "Your 9 brews stay. You'll find the bean under “Archive” in the filter." */
+  /** "4 g left – the bag looks finished. Your 9 brews stay. You'll find …" */
   protected readonly lead = computed(() => {
     const brews = this.brews();
-    const where = this.text('BEAN_ARCHIVE_SHEET_WHERE');
-    if (brews === 0) {
-      return where;
-    }
-    const keep = this.text(
-      pluralKey('BEAN_ARCHIVE_SHEET_KEEP', brews, this.language()),
-      { count: brews },
-    );
-    return `${keep} ${where}`;
+    const left = this.left();
+    return [
+      left === undefined
+        ? ''
+        : this.text('BEAN_ARCHIVE_SHEET_LEFT', {
+            grams: numberText(left, this.language(), { max: 1 }),
+          }),
+      brews === 0
+        ? ''
+        : this.text(
+            pluralKey('BEAN_ARCHIVE_SHEET_KEEP', brews, this.language()),
+            { count: brews },
+          ),
+      this.text('BEAN_ARCHIVE_SHEET_WHERE'),
+    ]
+      .filter(Boolean)
+      .join(' ');
   });
   protected readonly suggested = computed(() => {
     const rated = this.rated();
