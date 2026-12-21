@@ -27,10 +27,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ReorderMove } from '../../../components/reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../../components/ui/move-group/move-group.component';
 import { WordsPipe } from '../../../pipes/words';
-import { StatisticPageId } from '../../../stores/statistics/statistic-card-rules';
 import { injectStatisticTexts } from '../statistic-texts';
-import { CARD_TITLES } from '../statistic-view';
-import { statisticCardList } from './statistic-card-list';
+import {
+  cardTexts,
+  CustomizedPage,
+  statisticCardList,
+} from './statistic-card-list';
 
 /**
  * The sheet of a card in "… customize" (V5 T11): whether it shows on the
@@ -114,7 +116,7 @@ export class StatisticCardSheetComponent {
 
   private readonly texts = injectStatisticTexts();
 
-  public readonly page = input.required<StatisticPageId>();
+  public readonly page = input.required<CustomizedPage>();
   public readonly key = input.required<string>();
 
   private readonly cards = statisticCardList(() => this.page());
@@ -123,7 +125,7 @@ export class StatisticCardSheetComponent {
   );
   protected readonly row = computed(() => this.cards.order()[this.index()]);
   protected readonly name = computed(() =>
-    this.texts().translate(CARD_TITLES[this.row().id]),
+    this.texts().translate(cardTexts(this.row().id).title),
   );
   protected readonly count = computed(() => this.cards.order().length);
 
