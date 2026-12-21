@@ -93,10 +93,12 @@ const FLOWING_ANSWERS_SCALE = 1.75;
 
     .text {
       margin-block-start: 0;
+      padding-inline: var(--bq-gutter);
     }
 
     .hint {
       margin: var(--bq-space-1) 0 0;
+      padding-inline: var(--bq-gutter);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
@@ -115,10 +117,6 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       padding: var(--bq-space-3) var(--bq-gutter);
     }
 
-    ion-content .answers {
-      padding-inline: 0;
-    }
-
     .answers ion-button {
       min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
       margin: 0;
@@ -135,7 +133,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       [closable]="!saving()"
       (closed)="close($event)"
     />
-    <ion-content class="ion-padding">
+    <ion-content>
       <p class="bq-measure text" [id]="leadId">{{ lead() }}</p>
       @if (asks().rating) {
         <app-field-row #ratingRow class="rating" label="BREW_DATA_RATING">
@@ -284,7 +282,6 @@ export class BeanArchiveSheetComponent {
       label: translate.instant('BEAN_ARCHIVE_SHEET_TITLE', {
         name: props.name,
       }) as string,
-      describedBy: 'bean-archive-lead',
     });
     return role === ARCHIVED ? data : undefined;
   }

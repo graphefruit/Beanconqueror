@@ -8,8 +8,6 @@ export interface SheetOptions {
   readonly tablet: boolean;
   /** Dialog name, for sheets whose title alone does not name them. */
   readonly label?: string;
-  /** Id of the text in the sheet that describes the dialog. */
-  readonly describedBy?: string;
   /** Says why something stopped and asks what next: an alert dialog. */
   readonly alert?: boolean;
   readonly canDismiss?: () => Promise<boolean>;
@@ -59,15 +57,12 @@ export async function openSheet<T>(
 function dialogAttributes(options: SheetOptions): {
   htmlAttributes?: Record<string, string>;
 } {
-  if (!options.label && !options.alert && !options.describedBy) {
+  if (!options.label && !options.alert) {
     return {};
   }
   return {
     htmlAttributes: {
       ...(options.label ? { 'aria-label': options.label } : {}),
-      ...(options.describedBy
-        ? { 'aria-describedby': options.describedBy }
-        : {}),
       ...(options.alert ? { role: 'alertdialog' } : {}),
     },
   };

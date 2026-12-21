@@ -176,7 +176,7 @@ describe('BeanArchiveSheetComponent', () => {
     expect(save).toHaveBeenCalledOnceWith({ rating: 3, note: 'Alt' });
   });
 
-  it('opens as a sheet named by its title and described by its text', async () => {
+  it('opens as a sheet named by its title', async () => {
     const create = jasmine.createSpy('create').and.resolveTo({
       present: () => Promise.resolve(),
       onWillDismiss: () =>
@@ -202,7 +202,6 @@ describe('BeanArchiveSheetComponent', () => {
     expect(answer).toEqual({ rating: 1, note: '' });
     expect(create.calls.mostRecent().args[0].htmlAttributes).toEqual({
       'aria-label': '„Kiambu AA“ archivieren?',
-      'aria-describedby': 'bean-archive-lead',
     });
   });
 });
