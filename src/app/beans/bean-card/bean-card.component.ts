@@ -569,8 +569,10 @@ export class BeanCardComponent {
           return undefined;
         }
         const text = countKey('BEAN_AGE.DAYS', this.ageDays(), language);
+        const age = this.t(text.key, text.params);
+        // In the freezer it barely ages, which the card says.
         return countFigure(
-          this.t(text.key, text.params),
+          isFrozen(bean) ? `${age} · ${this.t('BEAN_CARD_PAUSED')}` : age,
           String(this.ageDays()),
         );
       }

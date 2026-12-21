@@ -90,13 +90,27 @@ describe('beanRestLine', () => {
       quiet: `180${_}g`,
       spoken: '3 Portionen, 180 Gramm',
     });
+  });
+
+  it('calls a bean frozen on its own empty, or without a weight, like any bag', () => {
+    expect(rest(250, 250, { portions: { count: 1, grams: 0 } })).toEqual(
+      jasmine.objectContaining({
+        portions: false,
+        strong: 'leer',
+        quiet: `Beutel 250${_}g`,
+        dot: true,
+        spoken: 'Rest leer, Beutel 250 Gramm',
+      }),
+    );
     expect(rest(0, 0, { portions: { count: 1, grams: 0 } })).toEqual(
       jasmine.objectContaining({
-        strong: '1 Portion',
-        quiet: '',
-        dot: false,
-        spoken: '1 Portion',
+        strong: '',
+        quiet: 'Gewicht nicht erfasst',
       }),
+    );
+    // A bag of several stays counted, even when empty.
+    expect(rest(0, 0, { portions: { count: 2, grams: 0 } }).strong).toBe(
+      '2 Portionen',
     );
   });
 

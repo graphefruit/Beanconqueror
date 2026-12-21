@@ -103,7 +103,11 @@ function portionsRestLine(
 export function beanRestLine(input: BeanRestInput): BeanRestLine {
   const { remaining, language, t } = input;
   const plain = { low: false, portions: false, dot: false };
-  if (input.portions) {
+  // A bean frozen on its own reads as any bag once it is empty or has no weight.
+  const single =
+    input.portions?.count === 1 &&
+    (remaining.level === 0 || remaining.level === undefined);
+  if (input.portions && !single) {
     return portionsRestLine(input, input.portions);
   }
   const rest = restText(remaining.grams, input.weight, language, t);

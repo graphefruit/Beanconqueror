@@ -625,12 +625,20 @@ describe('BeanCardComponent', () => {
       expect(text('app-bean-rest')).toBe('1 Portion · 178 g');
       // One portion shows the bar of what is left of it.
       expect(filled()).toEqual([1, 1, 0.85, 0]);
-      expect(text('app-card-actions')).toContain(
-        de.POPOVER_UNFREEZE_COFFEE_BEAN,
-      );
+      expect(text('app-card-actions')).toContain(de.BEAN_ACTION_THAW);
+      // It barely ages in the freezer: the age says it is paused.
+      expect(cells()[0]).toBe('Bohnenalter: 18 Tage · pausiert');
 
       await show(stored({ finished: true }), { expanded: true });
       expect(text('app-card-actions')).toContain(de.BEANS_UNARCHIVE);
+      // Archived on the day of its last brew, not frozen: no pause.
+      expect(cells()[0]).toBe('Bohnenalter: 18 Tage');
+    });
+
+    it('calls a bean frozen whole and brewed empty an empty bag', async () => {
+      usage.set(new Map([['kiambu', { brews: 9, grams: 250, lastBrewAt: 1 }]]));
+      await show(stored({ frozenDate: frozen }));
+      expect(text('app-bean-rest')).toBe('leer · Beutel 250 g');
     });
   });
 
