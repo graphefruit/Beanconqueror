@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { LongPressDirective } from '../../../../directive/long-press.directive';
 import { ListRowComponent, SublineGroup } from '../list-row.component';
+import { clearSublineWidthCache } from '../subline-measure';
 
 @Component({
   imports: [ListRowComponent],
@@ -757,6 +758,7 @@ describe('ListRowComponent', () => {
     beforeEach(async () => {
       document.documentElement.style.setProperty('--bq-leading-caption', '1.4');
       document.documentElement.style.setProperty('--bq-type-caption', '14px');
+      clearSublineWidthCache();
       card = TestBed.createComponent(BeanHostComponent);
       card.detectChanges();
       await card.whenStable();
@@ -851,6 +853,137 @@ describe('ListRowComponent', () => {
       } finally {
         window.ResizeObserver = OriginalObserver;
       }
+    });
+
+    describe('in the app font', () => {
+      const INTER = 'url(/assets/fonts/inter/InterVariable.woff2)';
+      // Rich in I and l, whose ss04 forms are wider than the plain ones.
+      const TEXT = 'Illi Lilli Illl Lill Illi Lilli Illl Lill Illi Ill';
+      const faces: FontFace[] = [];
+
+      async function face(family: string): Promise<FontFace> {
+        const loaded = new FontFace(family, INTER, { weight: '400 700' });
+        faces.push(loaded);
+        document.fonts.add(loaded);
+        await loaded.load();
+        return loaded;
+      }
+
+      /** The width of `TEXT` in the DOM, in `family` with `features`. */
+      function textWidth(family: string, features: string): number {
+        const probe = document.createElement('span');
+        Object.assign(probe.style, {
+          fontFamily: family,
+          fontFeatureSettings: features,
+          fontSize: '14px',
+          whiteSpace: 'nowrap',
+        });
+        probe.textContent = TEXT;
+        document.body.append(probe);
+        const measured = probe.getBoundingClientRect().width;
+        probe.remove();
+        return measured;
+      }
+
+      /** Narrows the card until its line below the title is `subWidth` wide. */
+      async function subWidth(target: number): Promise<void> {
+        // Narrow enough that the line takes the width it is given.
+        await width(250);
+        await width(250 + target - sub().getBoundingClientRect().width);
+        expect(sub().getBoundingClientRect().width).toBeCloseTo(target, 0);
+      }
+
+      beforeEach(async () => {
+        clearSublineWidthCache();
+        card.componentInstance.subtitle.set([
+          { pieces: [TEXT], unit: '', short: 'Ill.' },
+        ]);
+        await observed();
+      });
+
+      async function observed(): Promise<void> {
+        card.detectChanges();
+        await card.whenStable();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        card.detectChanges();
+        await card.whenStable();
+      }
+
+      afterEach(() => {
+        for (const loaded of faces.splice(0)) {
+          document.fonts.delete(loaded);
+        }
+      });
+
+      it('measures its texts with the stylistic set of the app, as they are shown', async () => {
+        await face('BQ Inter');
+        const plain = textWidth('BQ Inter', 'normal');
+        const shown = textWidth('BQ Inter', "'ss04'");
+        expect(shown - plain).toBeGreaterThan(2);
+        root().style.fontFamily = 'BQ Inter';
+        root().style.fontFeatureSettings = "'ss04'";
+
+        // Wide enough for the plain forms, too narrow for the ones shown.
+        await subWidth((plain + shown) / 2);
+
+        expect(sub().classList).toContain('short');
+        expect(shown).toBeGreaterThan(sub().getBoundingClientRect().width);
+      });
+
+      it('measures again once the font that was loading has come', async () => {
+        let status: FontFaceSetLoadStatus = 'loading';
+        spyOnProperty(document.fonts, 'status', 'get').and.callFake(
+          () => status,
+        );
+        root().style.fontFamily = "'BQ Late', monospace";
+        root().style.fontFeatureSettings = 'normal';
+        await face('BQ Inter');
+        const fallback = textWidth('monospace', 'normal');
+        const inter = textWidth('BQ Inter', 'normal');
+        expect(fallback - inter).toBeGreaterThan(10);
+
+        // Measured in the fallback while the font still loads.
+        await subWidth((fallback + inter) / 2);
+        expect(sub().classList).toContain('short');
+
+        await face('BQ Late');
+        status = 'loaded';
+        document.fonts.dispatchEvent(new Event('loadingdone'));
+        await observed();
+
+        expect(sub().classList).not.toContain('short');
+      });
+    });
+
+    it('shows a new card in the form of the cards before it, without waiting for a layout', async () => {
+      await width(250);
+      // The observer reports the width of the line after the layout.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sub().classList).toContain('yield');
+
+      const next = TestBed.createComponent(BeanHostComponent);
+      (next.nativeElement as HTMLElement).style.width = '250px';
+      (next.nativeElement as HTMLElement).style.display = 'block';
+      const style = spyOn(window, 'getComputedStyle').and.callThrough();
+      next.detectChanges();
+
+      const nextSub = (next.nativeElement as HTMLElement).querySelector('.sub');
+      expect(nextSub.classList).toContain('yield');
+      expect(style).not.toHaveBeenCalled();
+      next.destroy();
+    });
+
+    it('reads the width of the line itself only in the first render after a turn', async () => {
+      await width(300);
+      const read = spyOn(sub(), 'getBoundingClientRect').and.callThrough();
+
+      card.componentInstance.subtitle.set([
+        ...card.componentInstance.subtitle(),
+      ]);
+      card.detectChanges();
+      await card.whenStable();
+
+      expect(read).not.toHaveBeenCalled();
     });
   });
 });

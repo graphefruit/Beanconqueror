@@ -23,9 +23,13 @@ import { LongPressDirective } from '../../../directive/long-press.directive';
 import { valuesAsList } from '../card-values/card-values-rules';
 import { SublineFit, sublineFit } from './subline-fit';
 import {
+  measureQueuedTexts,
   measureSublineParts,
   observeSubline,
+  rememberSublineLine,
+  SublineFont,
   sublineFont,
+  sublineLine,
 } from './subline-measure';
 
 /**
@@ -238,6 +242,7 @@ export class ListRowComponent {
   private readonly sub = viewChild<ElementRef<HTMLElement>>('sub');
   /** The width of the line below the title, as last observed. */
   private observedWidth = 0;
+  private seenWindowSize = untracked(() => this.windowSize());
   protected readonly fit = signal<SublineFit>('all');
 
   protected readonly parts = computed((): readonly SublineGroup[] =>
@@ -253,31 +258,15 @@ export class ListRowComponent {
 
   public constructor() {
     addIcons({ checkmark, chevronDownOutline });
-    const initialWindowSize = untracked(() => this.windowSize());
-    // Deferred on initial mount so newly inserted cards do not force a
-    // synchronous layout during change detection; the shared ResizeObserver
-    // delivers the first width after layout. Re-measures immediately when
-    // parts, text scale or window size change on a card already laid out.
     afterRenderEffect({
       earlyRead: () => {
         this.parts();
         this.textScale();
-        const resized = this.windowSize() !== initialWindowSize;
-        if (!this.fitSubline()) {
-          return undefined;
-        }
-        const sub = this.sub()?.nativeElement;
-        if (!sub) {
-          return undefined;
-        }
-        if (resized) {
-          return untracked(() =>
-            this.measure(sub, sub.getBoundingClientRect().width),
-          );
-        }
-        return this.observedWidth > 0
-          ? untracked(() => this.measure(sub, this.observedWidth))
-          : undefined;
+        const size = this.windowSize();
+        const resized = size !== this.seenWindowSize;
+        this.seenWindowSize = size;
+        const sub = this.fitSubline() ? this.sub()?.nativeElement : undefined;
+        return sub ? untracked(() => this.refit(sub, resized)) : undefined;
       },
       write: (measured) => {
         const next = measured();
@@ -296,29 +285,77 @@ export class ListRowComponent {
       onCleanup(
         observeSubline(sub, (width) => {
           this.observedWidth = width;
-          const next = this.measure(sub, width);
+          if (width <= 0) {
+            return undefined;
+          }
+          const font = sublineFont(getComputedStyle(sub));
+          rememberSublineLine(this.kind(), { width, font });
+          const next = this.fitAt(width, font, false);
           if (next) {
             this.fit.set(next);
+            return undefined;
           }
+          // Texts not measured yet: those of all cards of this report at once.
+          return () => {
+            const measured = this.fitAt(width, font, true);
+            if (measured) {
+              this.fit.set(measured);
+            }
+          };
         }),
       );
     });
   }
 
+  /** Rows of one kind have lines of one width and font, as far as known. */
+  private kind(): string {
+    return [
+      this.textScale(),
+      this.windowSize(),
+      this.checked() !== undefined,
+      this.current() !== undefined,
+    ].join('|');
+  }
+
   /**
-   * Computes which form fits the subline at `subWidth`: none on a hidden page
-   * (`subWidth <= 0`), `'all'` at large text (`max-height: none`), or the
-   * result of `sublineFit` using cached text widths.
+   * The form of the line below the title after a render. A new card takes
+   * the line of the cards of its kind before it, without reading the layout,
+   * so its first frame already shows the right form; the observer corrects
+   * it once its own width is known.
    */
-  private measure(sub: HTMLElement, subWidth: number): SublineFit | undefined {
+  private refit(sub: HTMLElement, resized: boolean): SublineFit | undefined {
+    if (resized || this.observedWidth > 0) {
+      // After a turn, the observer has not reported the new width yet.
+      const width = resized
+        ? sub.getBoundingClientRect().width
+        : this.observedWidth;
+      return this.fitAt(width, sublineFont(getComputedStyle(sub)), true);
+    }
+    const line = sublineLine(this.kind());
+    return line ? this.fitAt(line.width, line.font, false) : undefined;
+  }
+
+  /**
+   * Which form fits the subline at `subWidth`: none on a hidden page
+   * (`subWidth <= 0`) or while a text is unmeasured, `'all'` at large text,
+   * else what `sublineFit` gives. `measureNow` measures unknown texts first.
+   */
+  private fitAt(
+    subWidth: number,
+    font: SublineFont | 'free',
+    measureNow: boolean,
+  ): SublineFit | undefined {
     if (subWidth <= 0) {
       return undefined;
     }
-    const font = sublineFont(getComputedStyle(sub));
     if (font === 'free') {
       return 'all';
     }
-    const measured = measureSublineParts(this.parts(), subWidth, font);
+    let measured = measureSublineParts(this.parts(), subWidth, font);
+    if (!measured && measureNow) {
+      measureQueuedTexts();
+      measured = measureSublineParts(this.parts(), subWidth, font);
+    }
     return measured ? sublineFit(measured.parts, measured.width, 2) : undefined;
   }
 }
