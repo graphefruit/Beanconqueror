@@ -6,8 +6,8 @@ import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
 import { TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../classes/bean/bean';
+import { NoticeSheetComponent } from '../../components/notice-sheet/notice-sheet.component';
 import { ActionSheetComponent } from '../../components/ui/action-sheet/action-sheet.component';
-import { NoticeSheetComponent } from '../../components/ui/notice-sheet/notice-sheet.component';
 import { PhotoPopoverComponent } from '../../popover/photo-popover/photo-popover.component';
 import {
   createMockUIAlert,

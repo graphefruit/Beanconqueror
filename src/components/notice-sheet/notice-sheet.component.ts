@@ -16,9 +16,9 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
-import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
-import { closeSheet, openSheet } from '../sheet/open-sheet';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
+import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
 
 /**
  * Says why something did not work and where to go on, with "Ok": an alert

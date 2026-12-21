@@ -325,7 +325,7 @@
   },
   "e2e/screens/shared-overlays.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/screens/zone-prep.screens.ts": {
@@ -2897,19 +2897,19 @@
   },
   "src/services/uiImage.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 2
     },
     "no-async-promise-executor": {
-      "count": 2
+      "count": 1
     },
     "no-empty": {
       "count": 1

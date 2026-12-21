@@ -5,7 +5,7 @@ import { ModalController, ModalOptions } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import en from '../../../../assets/i18n/en.json';
+import en from '../../../assets/i18n/en.json';
 import { NoticeSheetComponent } from '../notice-sheet.component';
 
 describe('NoticeSheetComponent', () => {

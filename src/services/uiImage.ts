@@ -22,8 +22,8 @@ import { Preparation } from '../classes/preparation/preparation';
 import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
 import { Settings } from '../classes/settings/settings';
 import { Water } from '../classes/water/water';
+import { NoticeSheetComponent } from '../components/notice-sheet/notice-sheet.component';
 import { ActionSheetComponent } from '../components/ui/action-sheet/action-sheet.component';
-import { NoticeSheetComponent } from '../components/ui/notice-sheet/notice-sheet.component';
 import {
   PhotoAction,
   PhotoPopoverComponent,
