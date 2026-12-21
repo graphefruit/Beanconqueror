@@ -822,5 +822,35 @@ describe('ListRowComponent', () => {
         'Rest 213 von 250 Gramm',
       );
     });
+
+    it('defers initial measurement to one shared ResizeObserver without reading layout on mount', async () => {
+      let observerCreations = 0;
+      const OriginalObserver = window.ResizeObserver;
+      class CountingResizeObserver extends OriginalObserver {
+        public constructor(callback: ResizeObserverCallback) {
+          super(callback);
+          observerCreations++;
+        }
+      }
+      const computedStyle = spyOn(window, 'getComputedStyle').and.callThrough();
+      window.ResizeObserver = CountingResizeObserver;
+      try {
+        const fixtures = [0, 1, 2].map(() =>
+          TestBed.createComponent(BeanHostComponent),
+        );
+        for (const item of fixtures) {
+          item.detectChanges();
+        }
+        await Promise.all(fixtures.map((item) => item.whenStable()));
+
+        expect(computedStyle).not.toHaveBeenCalled();
+        expect(observerCreations).toBeLessThanOrEqual(1);
+        for (const item of fixtures) {
+          item.destroy();
+        }
+      } finally {
+        window.ResizeObserver = OriginalObserver;
+      }
+    });
   });
 });
