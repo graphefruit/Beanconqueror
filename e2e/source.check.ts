@@ -381,6 +381,30 @@ describe('texts in the source', () => {
     assert.deepEqual([...KEYS_OF.de].sort(), [...KEYS_OF.en].sort());
   });
 
+  // JSON keeps only the last of two equal keys, so a copy hides which text is meant.
+  test('no key stands twice in the same group of English or German', () => {
+    const twice: string[] = [];
+    for (const language of ['en', 'de']) {
+      // Whole strings are read first, so braces inside a text are no group.
+      const tokens = /"((?:[^"\\]|\\.)*)"(\s*:)?|[{}]/g;
+      const groups: Set<string>[] = [];
+      for (const [token, name, colon] of read(
+        `src/assets/i18n/${language}.json`,
+      ).matchAll(tokens)) {
+        if (token === '{') {
+          groups.push(new Set());
+        } else if (token === '}') {
+          groups.pop();
+        } else if (colon && groups.at(-1)?.has(name)) {
+          twice.push(`${language}: ${name}`);
+        } else if (colon) {
+          groups.at(-1)?.add(name);
+        }
+      }
+    }
+    assert.deepEqual(twice, []);
+  });
+
   // Lokalise shows each form as a key of its own; a language fills the forms it needs.
   test('plural groups are complete in English and German', () => {
     const incomplete: string[] = [];
