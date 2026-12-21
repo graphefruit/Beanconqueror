@@ -218,8 +218,11 @@ test('the tab bar and the counters follow the archiving of the last available be
 
   await openBeansTab(page);
   await beanAction(page, BEANS.alpha, 'Archive');
-  await page.getByRole('button', { name: 'Archive', exact: true }).click();
-  await expect(toast(page, 'Bean has been archived')).toBeVisible();
+  await page
+    .getByRole('dialog', { name: `Archive “${BEANS.alpha}”?` })
+    .getByRole('button', { name: 'Archive', exact: true })
+    .click();
+  await expect(toast(page, `“${BEANS.alpha}” archived`)).toBeVisible();
   await dialogsClosed(page);
 
   await expect(

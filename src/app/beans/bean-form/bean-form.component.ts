@@ -85,6 +85,7 @@ import {
   roastValues,
   storedText as textOf,
 } from '../../../stores/beans/bean-page-rules';
+import { beanRatingControl } from '../../../stores/beans/bean-sheet-rules';
 import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
 import {
   originPool,
@@ -577,20 +578,13 @@ export class BeanFormComponent {
     };
   });
   protected readonly rating = computed(() => {
-    const value = positiveDecimal(this.draft().rating);
-    const stored = positiveDecimal(this.start().rating);
     const { scale, step } = this.ratingScale();
-    // A stored rating above today's scale is shown as it is, not cut.
-    return {
-      value,
-      max: Math.max(scale, value),
+    return beanRatingControl(
+      positiveDecimal(this.draft().rating),
+      positiveDecimal(this.start().rating),
+      scale,
       step,
-      // Whole stars on the scale 5; any other scale, or a stored rating
-      // between or beyond the stars, steps with − and +. Decided by what
-      // was stored, so the control and its focus stay while stepping.
-      stars:
-        scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
-    };
+    );
   });
 
   /** "Self-roasted from …" with the roast to read, for a bean roasted here. */

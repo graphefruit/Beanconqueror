@@ -1,0 +1,197 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import de from '../../../../assets/i18n/de.json';
+import { ArchivedValues } from '../../../../stores/beans/bean-archive-rules';
+import { BeanRatingControl } from '../../../../stores/beans/bean-sheet-rules';
+import { BeanArchiveSheetComponent } from '../bean-archive-sheet.component';
+
+const STARS: BeanRatingControl = { value: 4, max: 5, step: 1, stars: true };
+
+describe('BeanArchiveSheetComponent', () => {
+  let save: jasmine.Spy<(values: ArchivedValues) => Promise<boolean>>;
+  let fixture: ComponentFixture<BeanArchiveSheetComponent>;
+  let dismiss: jasmine.Spy;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+    save = jasmine.createSpy('save').and.resolveTo(true);
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+  });
+
+  function render(
+    inputs: Partial<{
+      brews: number;
+      rated: number;
+      asks: { rating: boolean; note: boolean };
+      rating: BeanRatingControl;
+      note: string;
+    }> = {},
+  ): HTMLElement {
+    fixture = TestBed.createComponent(BeanArchiveSheetComponent);
+    fixture.componentRef.setInput('name', 'Kiambu AA');
+    fixture.componentRef.setInput('brews', inputs.brews ?? 9);
+    fixture.componentRef.setInput('rated', inputs.rated ?? 7);
+    fixture.componentRef.setInput(
+      'asks',
+      inputs.asks ?? { rating: true, note: true },
+    );
+    fixture.componentRef.setInput('rating', inputs.rating ?? STARS);
+    fixture.componentRef.setInput('note', inputs.note ?? '');
+    fixture.componentRef.setInput('language', 'de');
+    fixture.componentRef.setInput('save', save);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const modal = document.createElement('ion-modal');
+    (modal as unknown as { dismiss: jasmine.Spy }).dismiss = dismiss;
+    modal.appendChild(element);
+    document.body.appendChild(modal);
+    return element;
+  }
+
+  afterEach(() =>
+    document.querySelectorAll('ion-modal').forEach((m) => m.remove()),
+  );
+
+  function buttons(element: HTMLElement): HTMLElement[] {
+    return [...element.querySelectorAll<HTMLElement>('.answers ion-button')];
+  }
+
+  it('names the bean, what stays and where it is found, with the suggestion as the description of the stars', () => {
+    const element = render();
+
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      '„Kiambu AA“ archivieren?',
+    );
+    expect(element.querySelector('#bean-archive-lead')?.textContent).toBe(
+      'Deine 9 Brühungen bleiben. Du findest die Bohne im Filter unter „Archiv“.',
+    );
+    const stars = element.querySelector('[role="radiogroup"]');
+    expect(stars?.getAttribute('aria-describedby')).toBe('bean-archive-hint');
+    expect(element.querySelector('#bean-archive-hint')?.textContent).toBe(
+      'Vorschlag aus 7 bewerteten Brühungen',
+    );
+    expect(
+      element.querySelector('[role="radio"][aria-checked="true"]'),
+    ).not.toBeNull();
+    expect(buttons(element).map((one) => one.textContent?.trim())).toEqual([
+      'Archivieren',
+      'Abbrechen',
+    ]);
+  });
+
+  it('says one brew in the singular and leaves it out for a bean without brews', () => {
+    expect(
+      render({ brews: 1 }).querySelector('#bean-archive-lead')?.textContent,
+    ).toBe(
+      'Deine Brühung bleibt. Du findest die Bohne im Filter unter „Archiv“.',
+    );
+    expect(
+      render({ brews: 0 }).querySelector('#bean-archive-lead')?.textContent,
+    ).toBe('Du findest die Bohne im Filter unter „Archiv“.');
+  });
+
+  it('stores the chosen rating and the note, then closes with them', async () => {
+    const element = render({ note: 'Johannisbeere' });
+    element.querySelectorAll<HTMLElement>('[role="radio"]')[1].click();
+    fixture.detectChanges();
+    expect(element.querySelector('#bean-archive-hint')).toBeNull();
+
+    buttons(element)[0].click();
+    await new Promise((done) => setTimeout(done));
+
+    expect(save).toHaveBeenCalledOnceWith({
+      rating: 2,
+      note: 'Johannisbeere',
+    });
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { rating: 2, note: 'Johannisbeere' },
+      'archived',
+    );
+  });
+
+  it('stays open when storing fails', async () => {
+    save.and.resolveTo(false);
+    const element = render();
+
+    buttons(element)[0].click();
+    await new Promise((done) => setTimeout(done));
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('closes without an answer on Cancel', async () => {
+    const element = render();
+
+    buttons(element)[1].click();
+    await new Promise((done) => setTimeout(done));
+
+    expect(save).not.toHaveBeenCalled();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
+
+  it('steps a rating off the stars and leaves out what the bean form hides', () => {
+    const stepped = render({
+      rating: { value: 8, max: 10, step: 0.5, stars: false },
+      asks: { rating: true, note: false },
+    });
+    expect(stepped.querySelector('app-stepper')).not.toBeNull();
+    expect(stepped.querySelector('app-star-rating')).toBeNull();
+    expect(stepped.querySelector('app-cell')).toBeNull();
+
+    const noteOnly = render({ asks: { rating: false, note: true } });
+    expect(noteOnly.querySelector('app-field-row')).toBeNull();
+    expect(noteOnly.querySelector('#bean-archive-hint')).toBeNull();
+    expect(noteOnly.querySelector('app-cell')).not.toBeNull();
+  });
+
+  it('keeps the rating and note it was opened with for a field it does not ask', async () => {
+    const element = render({
+      asks: { rating: false, note: true },
+      rating: { value: 3, max: 5, step: 1, stars: true },
+      note: 'Alt',
+    });
+
+    buttons(element)[0].click();
+    await new Promise((done) => setTimeout(done));
+
+    expect(save).toHaveBeenCalledOnceWith({ rating: 3, note: 'Alt' });
+  });
+
+  it('opens as a sheet named by its title and described by its text', async () => {
+    const create = jasmine.createSpy('create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () =>
+        Promise.resolve({ data: { rating: 1, note: '' }, role: 'archived' }),
+    });
+
+    const answer = await BeanArchiveSheetComponent.ask(
+      { create } as unknown as ModalController,
+      TestBed.inject(TranslateService),
+      false,
+      {
+        name: 'Kiambu AA',
+        brews: 0,
+        rated: 0,
+        asks: { rating: true, note: true },
+        rating: STARS,
+        note: '',
+        language: 'de',
+        save,
+      },
+    );
+
+    expect(answer).toEqual({ rating: 1, note: '' });
+    expect(create.calls.mostRecent().args[0].htmlAttributes).toEqual({
+      'aria-label': '„Kiambu AA“ archivieren?',
+      'aria-describedby': 'bean-archive-lead',
+    });
+  });
+});

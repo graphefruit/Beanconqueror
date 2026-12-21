@@ -138,7 +138,7 @@ describe('GreenBeanCardComponent', () => {
     expect(element.querySelector('app-card-rating')).toBeNull();
     expect(element.querySelector('app-thumb')).not.toBeNull();
     expect(text(element.querySelector('app-card-actions'))).toContain(
-      'Unarchive',
+      'Restore',
     );
   });
 

@@ -289,7 +289,7 @@ test('archiving offers Undo, and the archived one is taken back by its main butt
   await searchbox(page).fill(GREEN_BEANS.kenya);
   await searchbox(page).blur();
   const card = await openGreenBeanCard(page, GREEN_BEANS.kenya);
-  await card.getByRole('button', { name: 'Unarchive', exact: true }).click();
+  await card.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect
     .poll(
       async () => (await storedGreenBean(page, GREEN_BEANS.kenya))?.finished,
