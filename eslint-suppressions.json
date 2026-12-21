@@ -2392,14 +2392,6 @@
       "count": 3
     }
   },
-  "src/popover/welcome-popover/welcome-popover.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "no-empty": {
-      "count": 2
-    }
-  },
   "src/services/__tests__/backupCountCheck.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
