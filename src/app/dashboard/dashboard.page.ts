@@ -1,56 +1,65 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
+  viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import {
-  IonCard,
-  IonCardHeader,
-  IonCol,
   IonContent,
-  IonGrid,
   IonHeader,
-  IonIcon,
-  IonRow,
-  ModalController,
+  IonItem,
+  IonLabel,
+  IonList,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { giftOutline, snowOutline, thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { BrewInformationComponent } from '../../components/brew-information/brew-information.component';
-import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
-import { environment } from '../../environments/environment';
-import { PluralKeyPipe } from '../../pipes/plural-key';
+import {
+  AddButtonComponent,
+  ScrollAway,
+} from '../../components/ui/add-button/add-button.component';
+import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
+import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
+import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { LongPressDirective } from '../../directive/long-press.directive';
+import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
+import { appLanguage, appText } from '../../services/i18n/app-language';
+import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
-import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
+import { UIMillHelper } from '../../services/uiMillHelper';
+import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { BrewOverviewStore } from '../../stores/brews/brew-overview.store';
+import { listText } from '../../stores/core/list-text';
 import {
-  beansExplored,
-  formatWeight,
-  leftOverWeight,
-  timeSinceLastBrew,
-} from '../../stores/brews/brew-overview-rules';
-import {
-  BrewOverviewStore,
-  toLegacyBrew,
-} from '../../stores/brews/brew-overview.store';
-import {
-  showUnwrapped,
-  UNWRAPPED_YEAR,
-} from '../../stores/brews/unwrapped-visibility-rules';
-import { AppClock } from '../../stores/core/app-clock';
+  HOME_CARDS,
+  missingSetup,
+  SetupStep,
+} from '../../stores/home/home-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component';
+import { cardOrder } from '../../stores/statistics/statistic-card-rules';
+import { HomeBlocksComponent } from './home-blocks/home-blocks.component';
 
+const STEP_NAMES: Readonly<Record<SetupStep, string>> = {
+  bean: 'HOME_STEP_BEAN',
+  preparation: 'HOME_STEP_PREPARATION',
+  mill: 'HOME_STEP_MILL',
+};
+
+/**
+ * Home (V7): the starting point for the next cup. Its blocks follow
+ * "Customize Home"; without a brew the page says so and offers to set up
+ * what a brew still needs, step by step, then a new brew. After a new brew
+ * the page stays where it is.
+ */
 @Component({
   selector: 'dashboard',
   templateUrl: './dashboard.page.html',
@@ -58,120 +67,120 @@ import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component'
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    BrewInformationComponent,
     TranslatePipe,
-    PluralKeyPipe,
     HeaderComponent,
-    HeaderButtonComponent,
+    BarTitleComponent,
+    ListHeadComponent,
+    AddButtonComponent,
+    EmptyStateComponent,
+    HomeBlocksComponent,
+    LongPressDirective,
     IonHeader,
     IonContent,
-    IonGrid,
-    IonRow,
-    IonCol,
-    IonCard,
-    IonCardHeader,
-    IonIcon,
+    IonList,
+    IonItem,
+    IonLabel,
   ],
 })
 export class DashboardPage {
   private readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly router = inject(Router);
-  private readonly unwrappedService = inject(UnwrappedService);
-  private readonly modalController = inject(ModalController);
+  private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly uiPreparationHelper = inject(UIPreparationHelper);
+  private readonly uiMillHelper = inject(UIMillHelper);
   private readonly overview = inject(BrewOverviewStore).overview;
   private readonly beans = inject(BeanStore).entries;
-  private readonly usage = inject(BeanUsageStore).usage;
   private readonly mills = inject(MillStore).entries;
   private readonly preparations = inject(PreparationStore).entries;
   private readonly settings = inject(SettingsStore).settings;
-  private readonly clock = inject(AppClock);
-  protected readonly unwrappedYear = UNWRAPPED_YEAR;
+  private readonly language = appLanguage();
+  private readonly t = appText();
+  private readonly content = viewChild(IonContent);
+  private readonly scroll = new ScrollAway();
+  private readonly screenReader = inject(ScreenReaderState).on;
 
-  public readonly freezing = computed(
-    () => this.settings().freeze_coffee_beans,
+  /** The "+" stays while a screen reader runs, which finds it by order. */
+  public readonly addAway = computed(
+    () => !this.screenReader() && this.scroll.away(),
   );
 
-  /** All brews and beans, whatever period the statistics show. */
-  public readonly brewCount = computed(() => this.overview().count);
-
-  public readonly beanCount = computed(() => beansExplored(this.beans()));
-
-  public readonly withoutCoffee = computed(() =>
-    timeSinceLastBrew(
-      this.overview().lastBrewAt,
-      Math.floor(this.clock.now() / 1000),
-      this.settings().language,
-    ),
-  );
-
-  public readonly beansLeft = computed(() =>
-    formatWeight(
-      leftOverWeight(this.beans(), this.usage(), false),
-      this.settings().language,
-    ),
-  );
-
-  public readonly frozenBeansLeft = computed(() =>
-    formatWeight(
-      leftOverWeight(this.beans(), this.usage(), true),
-      this.settings().language,
-    ),
-  );
-
-  /**
-   * New brew instances after every change of the brews, beans, grinders and
-   * preparation methods, so that each card reads their current state.
-   */
-  public readonly brews = computed(() => {
-    this.beans();
-    this.mills();
-    this.preparations();
-    return this.overview().recent.map(toLegacyBrew);
-  });
-
-  public readonly showUnwrappedButton = computed(() =>
-    showUnwrapped({
-      forced: !!environment.SHOW_UNWRAPPED,
-      now: new Date(this.clock.today()),
-      hasDataInYear: (year) => this.unwrappedService.hasUnwrappedData(year),
+  /** What a brew still needs: a bean, a method and a grinder not archived. */
+  private readonly missing = computed(() =>
+    missingSetup({
+      bean: this.beans().some((bean) => !bean.finished),
+      preparation: this.preparations().some((entry) => !entry.finished),
+      mill: this.mills().some((entry) => !entry.finished),
     }),
   );
 
+  /**
+   * Without a brew: "Set up" with the steps still missing, or "New brew"
+   * once all is there. Undefined once there is a brew.
+   */
+  public readonly empty = computed(() => {
+    if (this.overview().count > 0) {
+      return undefined;
+    }
+    const missing = this.missing();
+    if (missing.length === 0) {
+      return { hint: '', action: this.t('ADD_BREW') };
+    }
+    const names = missing.map((step) => this.t(STEP_NAMES[step]));
+    return {
+      hint:
+        missing.length === 3
+          ? names.join(' · ')
+          : this.t('HOME_MISSING', {
+              steps: listText(names, this.language()),
+            }),
+      action: this.t('HOME_SET_UP'),
+    };
+  });
+
+  /** "Customize Home", with "4 of 5 cards" only while one is switched off. */
+  public readonly customize = computed(() => {
+    const cards = cardOrder(this.settings().statistics?.cards, HOME_CARDS);
+    const on = cards.filter((card) => card.on).length;
+    return {
+      title: this.t('STATISTIC_CUSTOMIZE', { page: this.t('NAV_HOME') }),
+      count:
+        on < cards.length
+          ? this.t('STATISTIC_CARDS_COUNT', { count: on, total: cards.length })
+          : '',
+    };
+  });
+
   public constructor() {
-    addIcons({ giftOutline, thermometerOutline, snowOutline });
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(
+      () => void this.scroll.followContent(this.content(), destroyRef),
+    );
   }
 
-  public async openUnwrapped(year: number) {
-    let stats = this.unwrappedService.getUnwrappedData(year);
-    if (!stats && environment.SHOW_UNWRAPPED) {
-      const availableYears = this.unwrappedService.getAvailableYears();
-      if (availableYears.length > 0) {
-        stats = this.unwrappedService.getUnwrappedData(availableYears[0]);
-      }
-    }
-    if (stats) {
-      const modal = await this.modalController.create({
-        component: UnwrappedModalComponent,
-        componentProps: { stats: stats },
-      });
-      await modal.present();
-    }
-  }
-
-  public async addBrew() {
-    if (await this.uiBrewHelper.addBrew()) {
-      await this.router.navigate(['/home/brews']);
+  /**
+   * "+" and the button of the empty page: the first step still missing, or
+   * the form of a new brew. Home stays after the brew is saved.
+   */
+  public async add(): Promise<void> {
+    const [step] = this.missing();
+    switch (step) {
+      case 'bean':
+        await this.uiBeanHelper.addBean();
+        return;
+      case 'preparation':
+        await this.uiPreparationHelper.addPreparation();
+        return;
+      case 'mill':
+        await this.uiMillHelper.addMill();
+        return;
+      default:
+        await this.uiBrewHelper.addBrew();
     }
   }
 
-  public async longPressAdd(event: Event) {
+  public async longPressAdd(event: Event): Promise<void> {
     event.preventDefault();
-    event.cancelBubble = true;
-
     event.stopPropagation();
-    event.stopImmediatePropagation();
     await this.uiBrewHelper.longPressAddBrew();
-    await this.router.navigate(['/home/brews']);
   }
 }
 

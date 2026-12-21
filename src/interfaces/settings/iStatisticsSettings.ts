@@ -32,4 +32,10 @@ export interface IStatisticsSettings {
    * ids they do not know. Missing means every card in the order of the app.
    */
   cards?: Record<string, { pos: number; on: boolean }>;
+
+  /**
+   * The year whose recap was opened or hidden on Home: it stays away until
+   * the next December. Kept here, as the statistics settings sync.
+   */
+  recap_hidden?: number;
 }

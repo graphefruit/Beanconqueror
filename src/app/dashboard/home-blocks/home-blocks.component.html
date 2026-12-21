@@ -1,0 +1,127 @@
+@for (id of shown(); track id) {
+  @switch (id) {
+    @case ('home.recap') {
+      @if (recapYear(); as year) {
+        <div class="recap" data-block="home.recap">
+          <button type="button" class="open" (click)="openRecap(year)">
+            <ion-icon class="gift" name="gift-outline" aria-hidden="true" />
+            <span class="recap-title">{{ 'UNWRAPPED.BUTTON.TITLE' | translate }}</span>
+            <ion-icon class="chevron" name="chevron-forward-outline" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="hide"
+           
+            [attr.aria-label]="'HOME_RECAP_HIDE' | translate"
+            (click)="hideRecap(year)"
+          >
+            <ion-icon name="close-outline" aria-hidden="true" />
+          </button>
+        </div>
+      }
+    }
+    @case ('home.repeat') {
+      @if (repeat().length > 0) {
+        <section data-block="home.repeat" aria-labelledby="home-repeat-head">
+          <div class="head">
+            <h2 id="home-repeat-head" [attr.aria-level]="level()">{{ 'REPEAT' | translate }}</h2>
+            @if (repeatMore()) {
+              <button type="button" class="more" aria-haspopup="dialog" (click)="allRepeat()">
+                <span aria-hidden="true">{{ 'HOME_ALL' | translate }}</span>
+                <span class="visually-hidden">{{ 'HOME_ALL_REPEAT' | translate }}</span>
+                <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+              </button>
+            }
+          </div>
+          <app-home-repeat-rows [rows]="repeat()" (chosen)="repeatBrew($event)" />
+        </section>
+      }
+    }
+    @case ('home.last') {
+      @if (brews().length > 0) {
+        <section data-block="home.last" aria-labelledby="home-last-head">
+          <div class="head">
+            <h2 id="home-last-head" [attr.aria-level]="level()">{{ 'PAGE_HOME_LAST_BREWS' | translate }}</h2>
+          </div>
+          @for (brew of brews(); track brew.config.uuid) {
+            <app-brew-card
+              [attr.data-list-key]="brew.config.uuid"
+              [brew]="brew"
+              [level]="'compact'"
+              [expanded]="!preview() && cards.open() === brew.config.uuid"
+              [menuOpen]="cards.menuFor() === brew.config.uuid"
+              (toggled)="cards.toggle(brew.config.uuid)"
+              (action)="cards.act(brew, $event)"
+              (favourite)="cards.act(brew, 'TOGGLE_FAVOURITE')"
+              (more)="cards.more(brew, brew.config.uuid)"
+            />
+          }
+          @if (allBrews(); as all) {
+            <a class="all" routerLink="/home/brews">
+              {{ all }}<ion-icon name="chevron-forward-outline" aria-hidden="true" />
+            </a>
+          }
+        </section>
+      }
+    }
+    @case ('home.low') {
+      @if (low().length > 0) {
+        <section data-block="home.low" aria-labelledby="home-low-head">
+          <div class="head">
+            <h2 id="home-low-head" [attr.aria-level]="level()">{{ 'HOME_ALMOST_EMPTY' | translate }}</h2>
+            @if (lowMore()) {
+              <a class="more" routerLink="/home/beans">
+                {{ 'NAV_BEANS' | translate }}<ion-icon name="chevron-forward-outline" aria-hidden="true" />
+              </a>
+            }
+          </div>
+          @for (bean of low(); track bean.config.uuid) {
+            <app-bean-card
+              [bean]="bean"
+              [level]="'compact'"
+              [expanded]="!preview() && openBean() === bean.config.uuid"
+              [menuOpen]="beanMenuFor() === bean.config.uuid"
+              (toggled)="toggleBean(bean.config.uuid)"
+              (action)="actOnBean(bean, $event)"
+              (more)="moreOfBean(bean)"
+              (favourite)="actOnBean(bean, 'TOGGLE_FAVOURITE')"
+            />
+          }
+        </section>
+      }
+    }
+    @case ('home.stats') {
+      @let shownFigures = figures();
+      <section data-block="home.stats" aria-labelledby="home-stats-head">
+        <div class="head">
+          <h2 id="home-stats-head" [attr.aria-level]="level()">{{ 'NAV_STATISTICS' | translate }}</h2>
+        </div>
+        <a
+          class="figures"
+          routerLink="/home/dashboard/statistic"
+         
+          [attr.aria-label]="shownFigures.said"
+        >
+          <dl aria-hidden="true">
+            <div>
+              <dt>{{ 'HOME_THIS_WEEK' | translate }}</dt>
+              <dd>{{ shownFigures.week }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'HOME_LAST_COFFEE' | translate }}</dt>
+              <dd>{{ shownFigures.last }}</dd>
+            </div>
+            <div class="stock">
+              <dt>{{ 'HOME_STOCK' | translate }}</dt>
+              <dd>{{ shownFigures.stock }}</dd>
+              @if (shownFigures.frozen) {
+                <dd class="frozen">{{ shownFigures.frozen }}</dd>
+              }
+            </div>
+          </dl>
+          <ion-icon class="chevron" name="chevron-forward-outline" aria-hidden="true" />
+        </a>
+      </section>
+    }
+  }
+}

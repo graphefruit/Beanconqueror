@@ -1,29 +1,37 @@
-/** The year whose recap the dashboard offers. */
-export const UNWRAPPED_YEAR = 2026;
-
-/** What decides whether the dashboard shows the Unwrapped button. */
+/** What decides whether Home offers the recap of a year. */
 export interface UnwrappedVisibility {
-  /** The feature flag shows the button whatever the date and data. */
+  /** The feature flag offers it whatever the date, data and hiding. */
   forced: boolean;
   now: Date;
+  /** The year whose recap was opened or hidden on Home. */
+  hiddenYear?: number;
   /** Asked only inside the window, as it scans the stored beans. */
   hasDataInYear: (year: number) => boolean;
 }
 
 /**
- * The recap of a year is offered in its December and the January after, in
- * local time, and only when that year has beans.
+ * The year whose recap Home offers: a year in its December and the January
+ * after, in local time, only when that year has beans and its recap was
+ * neither opened nor hidden on Home; otherwise none. Forced, the year of the
+ * window or else the current one.
  */
-export function showUnwrapped({
+export function unwrappedYear({
   forced,
   now,
+  hiddenYear,
   hasDataInYear,
-}: UnwrappedVisibility): boolean {
-  if (forced) {
-    return true;
+}: UnwrappedVisibility): number | undefined {
+  const month = now.getMonth();
+  let year: number | undefined;
+  if (month === 11) {
+    year = now.getFullYear();
+  } else if (month === 0) {
+    year = now.getFullYear() - 1;
   }
-  const inWindow =
-    (now.getFullYear() === UNWRAPPED_YEAR && now.getMonth() === 11) ||
-    (now.getFullYear() === UNWRAPPED_YEAR + 1 && now.getMonth() === 0);
-  return inWindow && hasDataInYear(UNWRAPPED_YEAR);
+  if (forced) {
+    return year ?? now.getFullYear();
+  }
+  return year !== undefined && year !== hiddenYear && hasDataInYear(year)
+    ? year
+    : undefined;
 }
