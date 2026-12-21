@@ -38,6 +38,13 @@ export interface StoredEntry {
   readonly config: { readonly uuid: string };
 }
 
+/** The writes of `CollectionStore.change`; uuids for the entries to remove. */
+export interface EntryChanges<T> {
+  readonly add?: readonly T[];
+  readonly update?: readonly T[];
+  readonly remove?: readonly string[];
+}
+
 interface Snapshot<T> {
   readonly entries: readonly DeepReadonly<T>[];
   /** `JSON.stringify` of each stored entry, in the same order. */
@@ -162,6 +169,37 @@ export class CollectionStore<T extends StoredEntry> {
         update: replacements.map((entry) => this.toStored(entry)),
       });
       return saved;
+    });
+  }
+
+  /**
+   * Adds, replaces and removes the entries `build` returns, with one save.
+   * `build` gets the entries as they are when the writes before have ended;
+   * returning undefined writes nothing and resolves as not saved. Resolves
+   * the uuids the added entries got, in their order; when not saved,
+   * nothing changed.
+   */
+  public change(
+    build: (entries: readonly DeepReadonly<T>[]) => EntryChanges<T> | undefined,
+  ): Promise<{ saved: boolean; added: string[] }> {
+    return this.inTurn(async () => {
+      const changes = build(this.entries());
+      if (!changes) {
+        return { saved: false, added: [] };
+      }
+      const stored = (entries: readonly T[] | undefined) =>
+        (entries ?? []).map((entry) => this.toStored(entry));
+      const { saved, added } = await this.source.applyChanges({
+        add: stored(changes.add),
+        update: stored(changes.update),
+        remove: changes.remove ?? [],
+      });
+      return {
+        saved,
+        added: saved
+          ? added.map((entry) => (entry as StoredEntry).config.uuid)
+          : [],
+      };
     });
   }
 

@@ -375,6 +375,35 @@ function describeWrites(
       expect(w.stored()).toEqual(stored);
     });
 
+    it('adds, replaces and removes entries with one save', async () => {
+      const before = w.store.entries();
+
+      const result = await w.store.change((entries) => {
+        expect(entries).toBe(before);
+        return {
+          add: [entry('', 'new')],
+          update: [entry('a', 'first')],
+          remove: ['b'],
+        };
+      });
+
+      expect(result.saved).toBeTrue();
+      expect(result.added.length).toBe(1);
+      expect(w.stored().map((e) => e.name)).toEqual(['first', 'new']);
+      expect(w.stored()[1].config.uuid).toBe(result.added[0]);
+    });
+
+    it('writes nothing for a change that is not to be made', async () => {
+      const stored = w.stored();
+
+      expect(await w.store.change(() => undefined)).toEqual({
+        saved: false,
+        added: [],
+      });
+
+      expect(w.stored()).toEqual(stored);
+    });
+
     it('keeps an entry that is to stay, as checked right before the removal', async () => {
       let checked = 0;
 
@@ -402,6 +431,9 @@ function describeWrites(
       expect(await w.store.remove('b')).toBeFalse();
       expect(await w.store.add(entry('c'))).toBeUndefined();
       expect(await w.store.replace(() => [entry('a', 'lost')])).toBeFalse();
+      expect(
+        await w.store.change(() => ({ add: [entry('c')], remove: ['a'] })),
+      ).toEqual({ saved: false, added: [] });
 
       expect(w.stored()).toEqual(stored);
       expect(w.store.entries()).toEqual(before);
