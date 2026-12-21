@@ -33,6 +33,7 @@ import {
   measureCardValuesGrid,
   observeCardValuesGrid,
   planCardValues,
+  planFromLastGrid,
   readGridMetrics,
 } from './card-values-measure';
 import { fullAmong, valuesAsList } from './card-values-rules';
@@ -228,21 +229,23 @@ export class CardValuesComponent {
 
   public constructor() {
     addIcons({ chevronForwardOutline, informationCircleOutline, star });
-    const initialWindowSize = untracked(() => this.windowSize());
-    // Deferred on initial mount so newly inserted cards in a virtual list do
-    // not force a synchronous layout during change detection; the shared
-    // ResizeObserver delivers the first width after layout and batches any
-    // cache-miss measurements. Re-measures in phases when values, text scale
-    // or window size change on an already laid-out grid.
+    let seenWindow = untracked(() => this.windowSize());
+    let seenScale = untracked(() => this.textScale());
+    // A new grid is planned from the last grid the shared ResizeObserver
+    // reported, so a card inserted into a list is drawn right in its first
+    // frame without a layout read; what that cannot decide is measured once
+    // the observer reports the grid, together with the other new grids. A
+    // grid already laid out plans in phases when its values change, and reads
+    // its width once right after the window or the text size changed it.
     afterRenderEffect({
-      earlyRead: () => {
-        this.values();
-        this.textScale();
-        const resized = this.windowSize() !== initialWindowSize;
-        if (!resized && this.observedWidth <= 0) {
-          return undefined;
-        }
-        return untracked(() => this.planFor(resized));
+      earlyRead: (): FitPlan | undefined => {
+        const values = this.values();
+        const size = this.windowSize();
+        const scale = this.textScale();
+        const changed = size !== seenWindow || scale !== seenScale;
+        seenWindow = size;
+        seenScale = scale;
+        return untracked(() => this.plan(values, changed));
       },
       write: (plan) => {
         const next = plan();
@@ -292,19 +295,28 @@ export class CardValuesComponent {
     });
   }
 
-  private planFor(resized: boolean): FitPlan {
+  private plan(
+    values: readonly CardValue[],
+    changed: boolean,
+  ): FitPlan | undefined {
     if (this.listed()) {
       return { cut: NONE };
     }
     const grid = this.grid().nativeElement;
-    const width = resized
-      ? grid.getBoundingClientRect().width
-      : this.observedWidth;
-    return planCardValues(this.values(), width, readGridMetrics(grid));
+    if (changed || this.observedWidth > 0) {
+      const width = changed
+        ? grid.getBoundingClientRect().width
+        : this.observedWidth;
+      return planCardValues(values, width, readGridMetrics(grid));
+    }
+    const cut = planFromLastGrid(values);
+    return cut ? { cut } : undefined;
   }
 
   private apply(cut: ReadonlySet<string>): void {
-    const before = this.cut();
+    // Untracked: the read phase that applies a plan must not run again when
+    // the shared observer changes the cut.
+    const before = untracked(() => this.cut());
     if (cut.size !== before.size || [...cut].some((key) => !before.has(key))) {
       this.cut.set(cut);
     }

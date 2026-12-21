@@ -4,6 +4,7 @@ import {
   measuredKey,
   observeCardValuesGrid,
   planCardValues,
+  planFromLastGrid,
 } from '../card-values-measure';
 
 describe('card-values-measure', () => {
@@ -61,6 +62,18 @@ describe('card-values-measure', () => {
     if ('column' in plan) {
       expect(plan.column).toBe(157);
     }
+  });
+
+  it('plans without the cells a form leaves out, and without a grid seen before', () => {
+    const metrics = { gap: 12, fontSize: '16px', rootFontSize: '16px' };
+    const hidden = [
+      { key: 'dose', label: 'Dosis', shown: '18 g', hiddenIn: ['narrow'] },
+    ];
+    // Narrow below 15em: nothing left to measure.
+    expect(planCardValues(hidden, 239, metrics)).toEqual({ cut: new Set() });
+    const plan = planCardValues(hidden, 240, metrics);
+    expect('form' in plan && plan.form).toBe('two');
+    expect(planFromLastGrid(hidden)).toBeUndefined();
   });
 
   it('observes and unobserves a grid through the shared ResizeObserver', async () => {

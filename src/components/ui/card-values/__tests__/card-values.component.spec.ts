@@ -304,6 +304,28 @@ describe('CardValuesComponent', () => {
       expect(shownKeys()).toEqual(['dose', 'beverage', 'grind']);
     });
 
+    it('fits the cells of a narrow card after two columns, and back, from widths measured before', async () => {
+      const BEVERAGE: CardValue = {
+        key: 'beverage',
+        label: 'Getränkemenge in der Tasse',
+        shown: '36 g',
+        figure: FIGURE('36', 'g'),
+        hiddenIn: ['two', 'list'],
+      };
+      fixture.componentInstance.values.set([RECIPE[0], BEVERAGE, RECIPE[3]]);
+      await settle();
+      fixture.componentInstance.width.set(239);
+      await settle();
+      // Measured while hidden in two columns, its label is wider than a column.
+      expect(cell('beverage').classList).toContain('full-narrow');
+      fixture.componentInstance.width.set(326);
+      await settle();
+      expect(cell('recipe').classList).not.toContain('full2');
+      fixture.componentInstance.width.set(239);
+      await settle();
+      expect(cell('beverage').classList).toContain('full-narrow');
+    });
+
     it('keeps the pair in the list of large text', async () => {
       textSize('200%');
       await settle();
@@ -559,6 +581,39 @@ describe('CardValuesComponent', () => {
         cells.every((grid) => !grid.classList.contains('measuring')),
       ).toBeTrue();
       list.destroy();
+    });
+
+    it('draws a card whose values were measured before right in its first frame', async () => {
+      const values = [DOSE, LONG('vessel', 'Gefäß im ersten Bild')];
+      fixture.componentInstance.values.set(values);
+      await settle();
+      expect(full('vessel')).toBeTrue();
+      fixture.destroy();
+
+      // Before the observer reports the new grid's width.
+      fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.values.set(values);
+      fixture.detectChanges();
+      expect(cell('vessel').classList).toContain('full2');
+      expect(cell('dose').classList).toContain('full2');
+    });
+
+    it('reads the layout only right after the window changed its size', async () => {
+      fixture.componentInstance.values.set([DOSE, LONG('vessel', 'Gefäß')]);
+      await settle();
+      window.dispatchEvent(new Event('resize'));
+      await settle();
+      const reads = spyOn(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+      ).and.callThrough();
+      fixture.componentInstance.values.set([
+        { ...DOSE },
+        LONG('vessel', 'Gefäß'),
+      ]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(reads).not.toHaveBeenCalled();
     });
 
     it('defers initial measurement to one shared ResizeObserver without reading layout on mount', async () => {
