@@ -6,6 +6,7 @@ import {
   lineEndNames,
   readoutAt,
   steppedCursor,
+  valueTable,
 } from '../graph-readout';
 import type { SeriesDef } from '../series-def';
 
@@ -54,6 +55,42 @@ describe('graph readout', () => {
     it('writes whole seconds from a graph of a minute on', () => {
       expect(cursorClock(275.4, 275, 'de')).toBe('4:35');
       expect(cursorClock(9, 60, 'en')).toBe('0:09');
+    });
+  });
+
+  describe('valueTable', () => {
+    it('has a row a second with the value of each shown live series', () => {
+      const live = new FlowSeriesBuffer();
+      for (let s = 0; s <= 2; s++) {
+        live.append('weight', s, s * 2);
+      }
+      live.append('pressure', 2, 9);
+      const shown = [
+        def('weight', 'g'),
+        def('pressure', 'bar'),
+        def('weight', 'g', 'reference'),
+      ];
+
+      expect(valueTable(live, shown, 'de')).toEqual({
+        step: 1,
+        heads: ['name of weight', 'name of pressure'],
+        rows: [
+          { time: '0:00', values: ['0,0 g', '9,0 bar'] },
+          { time: '0:01', values: ['2,0 g', '9,0 bar'] },
+          { time: '0:02', values: ['4,0 g', '9,0 bar'] },
+        ],
+      });
+    });
+
+    it('has a row every ten seconds on a long brew', () => {
+      const live = new FlowSeriesBuffer();
+      live.append('weight', 0, 0);
+      live.append('weight', 275, 250);
+
+      const table = valueTable(live, [def('weight', 'g')], 'en');
+      expect(table.step).toBe(10);
+      expect(table.rows.length).toBe(28);
+      expect(table.rows.at(-1)?.time).toBe('4:30');
     });
   });
 

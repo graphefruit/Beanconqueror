@@ -310,6 +310,23 @@ describe('BrewGraphViewComponent', () => {
     ).not.toBeNull();
   });
 
+  it('gives screen readers the values of the shown lines as a table after the picture', async () => {
+    create();
+    await until(() => !!drawn());
+
+    const table = element().querySelector('table');
+    expect(table?.classList).toContain('visually-hidden');
+    expect(table?.querySelector('caption')?.textContent).toBe(
+      'GRAPH_VALUE_TABLE_SECOND',
+    );
+    expect(
+      [...(table?.querySelectorAll('thead th') ?? [])].map((th) =>
+        th.textContent?.trim(),
+      ),
+    ).toEqual(['GRAPH_VALUE_TABLE_TIME', 'BREW_FLOW_WEIGHT', 'pH']);
+    expect(table?.querySelectorAll('tbody tr').length).toBe(21);
+  });
+
   it('steps the cursor back and forward by a second, within the brew', async () => {
     create();
     await until(() => !!drawn());
@@ -476,6 +493,7 @@ describe('BrewGraphViewComponent', () => {
     expect(range()).toBeNull();
     expect(element().querySelector('.values')).toBeNull();
     expect(element().querySelector('.names')).toBeNull();
+    expect(element().querySelector('table')).toBeNull();
     const over = chart().querySelector<HTMLElement>('.u-over');
     const rect = over.getBoundingClientRect();
     over.dispatchEvent(

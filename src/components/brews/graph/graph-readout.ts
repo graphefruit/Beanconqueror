@@ -106,6 +106,43 @@ export function readoutAt(
   return values;
 }
 
+/** The table of the values of a stored graph, for screen readers. */
+export interface ValueTable {
+  /** Seconds between the rows: 1, or 10 on a long brew. */
+  readonly step: 1 | 10;
+  /** The names of the shown live series, the heads of the columns. */
+  readonly heads: readonly string[];
+  readonly rows: readonly {
+    readonly time: string;
+    readonly values: readonly string[];
+  }[];
+}
+
+/**
+ * The values of each shown live series from 0 to the end of `live`, one
+ * row a second, every ten on a brew longer than `LONG_BREW_SEC`; a series
+ * without a value at a time has "–" there.
+ */
+export function valueTable(
+  live: FlowSeriesBuffer,
+  shown: readonly SeriesDef[],
+  language: string,
+): ValueTable {
+  const series = shown.filter((def) => def.kind === 'live');
+  const end = live.endTime();
+  const step = end > LONG_BREW_SEC ? 10 : 1;
+  const rows = [];
+  for (let time = 0; time <= end + 1e-6; time += step) {
+    rows.push({
+      time: clockText(time),
+      values: series.map(
+        (def) => valueAt(live, def.id, time, def.unit, language) ?? '–',
+      ),
+    });
+  }
+  return { step, heads: series.map((def) => def.label), rows };
+}
+
 /**
  * Label centres (same order as `targets`) at least `gap` apart, pushed
  * into [top, bottom]; closer together where the room is too small for that gap.

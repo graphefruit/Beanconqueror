@@ -9,6 +9,29 @@
     </ul>
   }
 </div>
+@if (table(); as table) {
+  <table class="visually-hidden">
+    <caption>{{ (table.step === 1 ? 'GRAPH_VALUE_TABLE_SECOND' : 'GRAPH_VALUE_TABLE_TEN') | translate }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'GRAPH_VALUE_TABLE_TIME' | translate }}</th>
+        @for (head of table.heads; track $index) {
+          <th scope="col">{{ head }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of table.rows; track row.time) {
+        <tr>
+          <th scope="row">{{ row.time }}</th>
+          @for (value of row.values; track $index) {
+            <td>{{ value }}</td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+}
 @if (!live()) {
   <p class="hint">{{ 'GRAPH_CANNOT_BE_SHOWN' | translate }}</p>
 } @else if (shown()) {

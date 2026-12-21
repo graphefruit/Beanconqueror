@@ -37,6 +37,7 @@ import {
   lineEndNames,
   readoutAt,
   steppedCursor,
+  valueTable,
 } from '../graph-readout';
 import { graphFontPx } from '../graph-text';
 import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
@@ -218,6 +219,16 @@ export class BrewGraphViewComponent {
       t,
       this.marks(),
     );
+  });
+  /**
+   * The values of the shown lines as a table after the picture, for screen
+   * readers; only in the large graph, which offers to read them.
+   */
+  protected readonly table = computed(() => {
+    const live = this.live();
+    return live && this.interactive()
+      ? valueTable(live, this.shownLive(), this.language())
+      : undefined;
   });
   /** The words of the slider: the time and what the graph shows at it. */
   protected readonly valueText = computed(() => {
