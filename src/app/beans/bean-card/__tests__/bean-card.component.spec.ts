@@ -523,7 +523,8 @@ describe('BeanCardComponent', () => {
         `Portion 1, 25 g, ${de.BEAN_DATA_FROZEN_ID} P2`,
         `Portion 2, 25 g, ${de.BEAN_DATA_FROZEN_ID} P1`,
       ]);
-      expect(cells('.extra')).toContain(`${de.BEAN_SORT_MIX}: Single Origin`);
+      // Standard shows the blend closed, beside the two values of compact.
+      expect(cells()).toContain(`${de.BEAN_SORT_MIX}: Single Origin`);
       expect(element().querySelector('app-card-actions')).toBeNull();
       rows[1].click();
       expect(opened).toEqual(['P1']);
@@ -655,6 +656,11 @@ describe('BeanCardComponent', () => {
 
     it('names in a row only the brews of its portion where the differing values are not chosen for the list', async () => {
       chooseForList({ cost: false, openDate: false });
+      // Nor added open by the detailed view, which would place them on the card.
+      settings.update((each) => ({
+        ...each,
+        bean_card_view: { detailed: [] },
+      }));
       const two = bag(2, (index) => ({
         cost: index === 0 ? 2.5 : 3.5,
         openDate: index === 0 ? new Date(NOW - 3 * DAY).toISOString() : '',
