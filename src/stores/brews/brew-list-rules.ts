@@ -316,6 +316,7 @@ function hasBeanIn(
 export function matchesFilter(
   row: BrewListRow,
   filter: DeepReadonly<IBrewPageFilter>,
+  maxRating?: number,
 ): boolean {
   if (filter.mill.length > 0 && !includes(filter.mill, row.mill)) {
     return false;
@@ -352,8 +353,14 @@ export function matchesFilter(
   if (filter.chart_data && !row.hasFlow) {
     return false;
   }
+  // Full-scale range leaves brews rated above the scale visible.
+  const ratingNarrowed =
+    !!filter.rating &&
+    (maxRating === undefined ||
+      filter.rating.lower > -1 ||
+      filter.rating.upper < maxRating);
   if (
-    filter.rating &&
+    ratingNarrowed &&
     !(
       (row.rating as number) >= filter.rating.lower &&
       (row.rating as number) <= filter.rating.upper
@@ -362,6 +369,30 @@ export function matchesFilter(
     return false;
   }
   return !(filter.water?.length > 0 && !includes(filter.water, row.water));
+}
+
+/**
+ * The rows that pass every filter criterion except rating and have a rating
+ * above `maxRating`, so a narrowed rating filter hides them because they sit
+ * beyond the slider's scale.
+ */
+export function countAboveRatingScale(
+  rows: readonly BrewListRow[],
+  filter: DeepReadonly<IBrewPageFilter>,
+  maxRating: number,
+): number {
+  const withoutRating = { ...filter, rating: undefined };
+  let count = 0;
+  for (const row of rows) {
+    if (
+      typeof row.rating === 'number' &&
+      row.rating > maxRating &&
+      matchesFilter(row, withoutRating)
+    ) {
+      count++;
+    }
+  }
+  return count;
 }
 
 function compareValues(a: unknown, b: unknown): number {
@@ -406,12 +437,13 @@ export function filterAndSort(
   filter: DeepReadonly<IBrewPageFilter>,
   sort: DeepReadonly<IBrewPageSort>,
   references: BrewReferences,
+  maxRating?: number,
 ): BrewListRow[] {
   const key = sortKey(sort.sort_after, references);
   if (sort.sort_order === BREW_SORT_ORDER.UNKOWN || key === undefined) {
     return [];
   }
-  const shown = rows.filter((row) => matchesFilter(row, filter));
+  const shown = rows.filter((row) => matchesFilter(row, filter, maxRating));
   // A brew without a time has no place among the days: it comes last in
   // either order, as stored.
   const timeless =

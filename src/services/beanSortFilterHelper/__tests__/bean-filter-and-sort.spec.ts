@@ -68,6 +68,7 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
         '',
         { sort_after: sort.after, sort_order: sort.order },
         { ...noFilter(), ...filter },
+        5,
       )
       .map((entry) => entry.name);
   }
@@ -116,6 +117,27 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
         'Rated 2',
         'Rated 3',
         'Rated 4',
+      ]);
+    });
+
+    it('keeps beans rated above the scale maximum while the rating filter covers the full scale', () => {
+      const beans = [
+        bean('Unrated', { rating: 0 }),
+        bean('In scale', { rating: 5 }),
+        bean('Old ten scale', { rating: 8 }),
+        bean('Imported high', { rating: 100 }),
+      ];
+
+      expect(shown(beans, { rating: { lower: 0, upper: 5 } })).toEqual([
+        'Unrated',
+        'In scale',
+        'Old ten scale',
+        'Imported high',
+      ]);
+
+      // Narrowing the rating filter still filters strictly to the chosen range.
+      expect(shown(beans, { rating: { lower: 2, upper: 5 } })).toEqual([
+        'In scale',
       ]);
     });
 
