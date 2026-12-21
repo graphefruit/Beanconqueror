@@ -125,7 +125,11 @@ export class BrewMenu {
   public async run(brew: Brew, role: BREW_ACTION): Promise<void> {
     await this.runner.run(role, brew);
     if (role === BREW_ACTION.SHARE) {
-      await BrewShareComponent.open(this.modalController, brew);
+      await BrewShareComponent.open(
+        this.modalController,
+        brew,
+        this.tabletLayout.tablet(),
+      );
     }
   }
 }

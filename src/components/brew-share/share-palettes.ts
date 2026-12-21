@@ -20,6 +20,8 @@ export interface SharePalette {
   /** Stars and the bean name. */
   readonly accent: string;
   readonly stamp: string;
+  /** The disc the logo stands on, so it looks the same on every frame. */
+  readonly disc: string;
 }
 
 /**
@@ -51,6 +53,8 @@ function app(mode: SharePalette['mode'], labelKey: string): SharePalette {
     muted: 'var(--bq-text-secondary)',
     accent: 'var(--bq-text-accent)',
     stamp: 'var(--bq-text-primary)',
+    // On the light page a white disc; on the dark one as on the others.
+    disc: mode === 'light' ? '#ffffff' : '#ead9c4',
   };
 }
 
@@ -65,6 +69,7 @@ export const SHARE_PALETTES: readonly SharePalette[] = [
     muted: '#4a382c',
     accent: '#825634',
     stamp: '#ffffff',
+    disc: '#ead9c4',
   },
   app('light', 'SHARE_CARD.COLOUR_APP_LIGHT'),
   app('dark', 'SHARE_CARD.COLOUR_APP_DARK'),
@@ -78,6 +83,7 @@ export const SHARE_PALETTES: readonly SharePalette[] = [
     muted: '#3d4a43',
     accent: '#2f5e4c',
     stamp: '#ffffff',
+    disc: '#ead9c4',
   },
 ];
 

@@ -935,7 +935,7 @@ describe('BrewInformationComponent', () => {
       expect(share).toEqual(
         jasmine.objectContaining({ translationKey: 'SHARE_CARD.MENU' }),
       );
-      expect(open).toHaveBeenCalledOnceWith(jasmine.anything(), brew);
+      expect(open).toHaveBeenCalledOnceWith(jasmine.anything(), brew, false);
     });
   });
 

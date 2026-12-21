@@ -20,7 +20,7 @@ import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UILog } from '../../../services/uiLog';
 import { BeanUsage } from '../../../stores/beans/bean-usage.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { SHARE_IMAGE_WIDTH } from '../../brew-share/brew-share.component';
+import { ShareSheetComponent } from '../../share-sheet/share-sheet.component';
 import { BeanShareComponent } from '../bean-share.component';
 
 type Spies<K extends string> = Record<K, jasmine.Spy>;
@@ -47,7 +47,7 @@ describe('BeanShareComponent', () => {
     shareService = jasmine.createSpyObj('ShareService', [
       'shareElementAsImage',
     ]);
-    shareService.shareElementAsImage.and.resolveTo(true);
+    shareService.shareElementAsImage.and.resolveTo('shared');
     uiAlert = jasmine.createSpyObj('UIAlert', ['showMessage']);
     modalController = jasmine.createSpyObj('ModalController', [
       'create',
@@ -61,6 +61,12 @@ describe('BeanShareComponent', () => {
     uiLog = jasmine.createSpyObj('UILog', ['error']);
 
     TestBed.overrideComponent(BeanShareComponent, {
+      set: {
+        imports: [TranslatePipe, ShareSheetComponent],
+        schemas: [NO_ERRORS_SCHEMA],
+      },
+    });
+    TestBed.overrideComponent(ShareSheetComponent, {
       set: { imports: [TranslatePipe], schemas: [NO_ERRORS_SCHEMA] },
     });
     TestBed.configureTestingModule({
@@ -116,13 +122,10 @@ describe('BeanShareComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** The protected members the dialog's buttons use. */
-  const inside = () =>
-    fixture.componentInstance as unknown as {
-      share(): Promise<void>;
-      dismiss(): Promise<void>;
-      busy(): boolean;
-    };
+  afterEach(() => fixture?.destroy());
+
+  const swatches = (host: HTMLElement) =>
+    host.querySelectorAll<HTMLButtonElement>('[role="radio"]');
 
   const picture = (host: HTMLElement) =>
     host.querySelector<HTMLElement>('[role="img"]');
@@ -158,15 +161,16 @@ describe('BeanShareComponent', () => {
       'F-7',
     );
     expect(picture(host).getAttribute('aria-label')).toMatch(
-      /^Image of the bean: Frozen\. Favourite\. Yirgacheffe, Tonino\. Frozen id: F-7\./,
+      /^Image of the bean: Frozen\. Favourite\. Yirgacheffe, Tonino\. Frozen id: F - 7\./,
     );
   });
 
-  it('shows the stars of the roast and the rating, or a custom rating as a number', async () => {
+  it('shows the roast in beans and the rating in stars, or a custom rating out of its maximum', async () => {
     settings.bean_visible_list_view_parameters.roast_range = true;
     let host = await show(makeBean({ roast_range: 2, rating: 4 }));
     const ratings = picture(host).querySelectorAll('.share-rating');
     expect(ratings.length).toBe(2);
+    expect(ratings[0].querySelectorAll('svg.share-bean-mark').length).toBe(5);
     expect(ratings[0].querySelectorAll('.share-star-empty').length).toBe(3);
     expect(ratings[1].querySelectorAll('.share-star-empty').length).toBe(1);
 
@@ -180,7 +184,7 @@ describe('BeanShareComponent', () => {
     settings.bean_rating = 10;
     host = await show(makeBean({ rating: 7.5 }));
     expect(picture(host).querySelector('.share-rating').textContent).toContain(
-      '7.5',
+      '7.5/10',
     );
   });
 
@@ -195,11 +199,11 @@ describe('BeanShareComponent', () => {
     for (const appIsDark of [false, true]) {
       theme.isDarkMode.and.returnValue(appIsDark);
       const host = await show(bean);
-      const radios = host.querySelectorAll<HTMLInputElement>(
-        'fieldset input[type="radio"]',
-      );
+      const radios = swatches(host);
       expect(radios.length).toBe(4);
-      expect(radios[appIsDark ? 2 : 1].checked).toBeTrue();
+      expect(radios[appIsDark ? 2 : 1].getAttribute('aria-checked')).toBe(
+        'true',
+      );
 
       for (const radio of Array.from(radios)) {
         radio.click();
@@ -211,7 +215,7 @@ describe('BeanShareComponent', () => {
             getComputedStyle(element).getPropertyValue(property),
           );
         };
-        const context = `${radio.value} in an app that is ${appIsDark ? 'dark' : 'light'}`;
+        const context = `${radio.getAttribute('aria-label')} in an app that is ${appIsDark ? 'dark' : 'light'}`;
         const card = colour('.share-card', 'background-color');
         for (const selector of [
           '.share-value',
@@ -229,7 +233,7 @@ describe('BeanShareComponent', () => {
         const frame = firstColour(
           getComputedStyle(picture(host)).getPropertyValue('background-color'),
         );
-        expect(contrast(colour('.share-stamp'), frame))
+        expect(contrast(colour('.share-brand'), frame))
           .withContext(`stamp, ${context}`)
           .toBeGreaterThanOrEqual(4.5);
       }
@@ -244,9 +248,7 @@ describe('BeanShareComponent', () => {
 
     const host = await show();
 
-    expect(
-      host.querySelectorAll<HTMLInputElement>('fieldset input')[2].checked,
-    ).toBeTrue();
+    expect(swatches(host)[2].getAttribute('aria-checked')).toBe('true');
   });
 
   it('offers the notes only when there are some and starts as the bean card shows them', async () => {
@@ -335,6 +337,9 @@ describe('BeanShareComponent', () => {
     expect(photoToggle(host)).toBeNull();
     expect(picture(host).textContent).toContain('Yirgacheffe');
     expect(uiLog.error).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="status"]').textContent).toContain(
+      'SHARE_CARD.PHOTO_FAILED',
+    );
 
     uiLog.error.calls.reset();
     fileHelper.readInternalFileAsBase64.and.resolveTo('bm90IGFuIGltYWdl');
@@ -344,88 +349,7 @@ describe('BeanShareComponent', () => {
     expect(uiLog.error).toHaveBeenCalledTimes(1);
   });
 
-  it('shares the picture 1080 pixels wide', async () => {
-    const host = await show();
-
-    await inside().share();
-
-    expect(shareService.shareElementAsImage).toHaveBeenCalledOnceWith(
-      picture(host),
-      SHARE_IMAGE_WIDTH,
-    );
-    expect(uiAlert.showMessage).not.toHaveBeenCalled();
-  });
-
-  it('tells the user when the picture could not be shared, and unlocks again', async () => {
-    shareService.shareElementAsImage.and.resolveTo(false);
-    await show();
-    const component = inside();
-
-    await component.share();
-
-    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
-      'SHARE_CARD.FAILED',
-      undefined,
-      undefined,
-      true,
-    );
-    expect(component.busy()).toBeFalse();
-  });
-
-  it('keeps the share button focusable while it shares', async () => {
-    let finish: (shared: boolean) => void;
-    shareService.shareElementAsImage.and.returnValue(
-      new Promise((resolve) => (finish = resolve)),
-    );
-    const host = await show();
-    const button = host.querySelector<HTMLIonButtonElement>(
-      'ion-footer ion-button',
-    );
-
-    const sharing = inside().share();
-    fixture.detectChanges();
-
-    // A disabled button would drop the focus to the page.
-    expect(button.disabled).not.toBeTrue();
-    expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.classList).toContain('share-busy');
-    finish(true);
-    await sharing;
-    fixture.detectChanges();
-    expect(button.classList).not.toContain('share-busy');
-  });
-
-  it('shares once while a picture is being drawn', async () => {
-    let finish: (shared: boolean) => void;
-    shareService.shareElementAsImage.and.returnValue(
-      new Promise((resolve) => (finish = resolve)),
-    );
-    await show();
-    const component = inside();
-
-    const first = component.share();
-    expect(component.busy()).toBeTrue();
-    await component.share();
-    finish(true);
-    await first;
-
-    expect(shareService.shareElementAsImage).toHaveBeenCalledTimes(1);
-    expect(component.busy()).toBeFalse();
-  });
-
-  it('closes itself', async () => {
-    await show();
-
-    await inside().dismiss();
-
-    expect(modalController.dismiss).toHaveBeenCalledOnceWith(
-      undefined,
-      'cancel',
-      'bean-share',
-    );
-  });
-
-  it('opens as a dialog for the bean and waits until it is closed', async () => {
+  it('opens as a sheet for the bean, a wide dialog on a tablet', async () => {
     const modal = jasmine.createSpyObj('HTMLIonModalElement', [
       'present',
       'onWillDismiss',
@@ -438,14 +362,16 @@ describe('BeanShareComponent', () => {
       modalController as unknown as ModalController,
       bean,
       USAGE,
+      false,
     );
 
-    expect(modalController.create).toHaveBeenCalledOnceWith({
-      component: BeanShareComponent,
-      componentProps: { bean, usage: USAGE },
-      id: 'bean-share',
-    });
+    expect(modalController.create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        component: BeanShareComponent,
+        componentProps: { bean, usage: USAGE, tablet: false },
+        cssClass: ['bq-sheet', 'bq-sheet--tall', 'bq-sheet--wide'],
+      }),
+    );
     expect(modal.present).toHaveBeenCalled();
-    expect(modal.onWillDismiss).toHaveBeenCalled();
   });
 });

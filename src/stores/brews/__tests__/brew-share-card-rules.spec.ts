@@ -10,6 +10,7 @@ import {
   BrewShareSource,
   BrewShareTexts,
   describeBrewShareCard,
+  wideLoneCells,
 } from '../brew-share-card-rules';
 
 const TEXTS: BrewShareTexts = {
@@ -54,7 +55,6 @@ describe('brew share card rules', () => {
       preparation,
       millName: 'Comandante',
       listParameters: settings.visible_list_view_parameters,
-      customRating: false,
       texts: TEXTS,
       formatNumber: (value) => String(value),
       ...changes,
@@ -98,7 +98,8 @@ describe('brew share card rules', () => {
       true,
       true,
       'frozen',
-      'Meticulous · Meticulous 1',
+      // Device names often carry part of a serial number.
+      'Meticulous',
     ]);
 
     bean.unfrozenDate = '2027-01-10';
@@ -122,7 +123,7 @@ describe('brew share card rules', () => {
     expect(rows(card)).toEqual([
       ['BREW_DATA_PREPARATION_METHOD', 'V60'],
       ['BREW_DATA_MILL', 'Comandante'],
-      ['BREW_DATA_IN_OUT_BR', '18g / 300g (1 / 16.67)'],
+      ['BREW_DATA_IN_OUT_BR', '18\u00a0g / 300\u00a0g (1 / 16.67)'],
       ['BREW_DATA_TIME', '02:47'],
     ]);
   });
@@ -149,7 +150,7 @@ describe('brew share card rules', () => {
     expect(rows(card)).toEqual([
       ['BREW_DATA_PREPARATION_METHOD', 'V60'],
       ['BREW_DATA_MILL', 'Comandante'],
-      ['BREW_DATA_IN_OUT_BR', '18g / 300g (1 / 16.67)'],
+      ['BREW_DATA_IN_OUT_BR', '18\u00a0g / 300\u00a0g (1 / 16.67)'],
       ['BREW_BEAN_PART_AMOUNTS', 'Yirgacheffe 9 g, Brazil 9 g'],
       ['BREW_DATA_TIME', '02:47'],
     ]);
@@ -163,7 +164,7 @@ describe('brew share card rules', () => {
 
     expect(rows()[2]).toEqual([
       'BREW_DATA_IN_OUT_BR',
-      '18g / 36.5ml (1 / 16.67)',
+      '18\u00a0g / 36.5\u00a0ml (1 / 16.67)',
     ]);
   });
 
@@ -280,7 +281,7 @@ describe('brew share card rules', () => {
 
     expect(rows()).toEqual([
       ['BREW_DATA_PREPARATION_METHOD', 'V60'],
-      ['BREW_DATA_IN_OUT_BR', '18g / 300g (1 / 16.67)'],
+      ['BREW_DATA_IN_OUT_BR', '18\u00a0g / 300\u00a0g (1 / 16.67)'],
       ['BREW_DATA_COFFEE_FIRST_DRIP_TIME', '00:08'],
     ]);
   });
@@ -328,8 +329,10 @@ describe('brew share card rules', () => {
     expect(brewShareCard(source()).rating).toEqual({ stars: 3.5 });
 
     brew.rating = 7.556;
-    expect(brewShareCard(source({ customRating: true })).rating).toEqual({
-      value: '7.56',
+    expect(brewShareCard(source({ customRatingMax: 10 })).rating).toEqual({
+      value: '7.56/10',
+      number: '7.56',
+      max: 10,
     });
 
     settings.visible_list_view_parameters.rating = false;
@@ -345,7 +348,7 @@ describe('brew share card rules', () => {
       en: {
         'SHARE_CARD.DESCRIPTION': 'Image of the brew: {{content}}',
         'A11Y.STARS': '{{name}}: {{rating}} of {{max}} stars',
-        'A11Y.HAS_GRAPH': 'With graph',
+        'A11Y.HAS_GRAPH_CURVES': 'With graph: {{curves}}',
         BREW_DATA_RATING: 'Rating',
         BREW_DATA_NOTES: 'Notes',
         BREW_DATA_PREPARATION_METHOD: 'Preparation method',
@@ -361,7 +364,8 @@ describe('brew share card rules', () => {
       de: {
         'SHARE_CARD.DESCRIPTION': 'Bild der Brühung: {{content}}',
         'A11Y.STARS': '{{name}}: {{rating}} von {{max}} Sternen',
-        'A11Y.HAS_GRAPH': 'Mit Graph',
+        'A11Y.HAS_GRAPH_CURVES': 'Mit Graph: {{curves}}',
+        'A11Y.RATING_OF': '{{name}}: {{rating}} von {{max}}',
         BREW_DATA_RATING: 'Bewertung',
         BREW_DATA_NOTES: 'Notizen',
         BREW_DATA_PREPARATION_METHOD: 'Zubereitungsmethode',
@@ -388,14 +392,14 @@ describe('brew share card rules', () => {
       expect(
         describeBrewShareCard(
           brewShareCard(source()),
-          { note: true, graph: true },
+          { note: true, curves: ['Weight', 'Pressure'] },
           translate('en'),
         ),
       ).toBe(
         'Image of the brew: 15.01.2027 09:20. Yirgacheffe (Tonino). ' +
           'Rating: 4 of 5 stars. Preparation method: V60. Grinder: Comandante. ' +
-          'In/Out (BR): 18g / 300g (1 / 16.67). Time: 02:47. Notes: Sweet. ' +
-          'With graph. BeanConqueror',
+          'In/Out (BR): 18\u00a0g / 300\u00a0g (1 / 16.67). Time: 02:47. Notes: Sweet. ' +
+          'With graph: Weight, Pressure. BeanConqueror',
       );
     });
 
@@ -413,7 +417,7 @@ describe('brew share card rules', () => {
       expect(
         describeBrewShareCard(
           brewShareCard(source()),
-          { note: false, graph: false },
+          { note: false, curves: [] },
           translate('en'),
         ),
       ).toMatch(
@@ -427,15 +431,48 @@ describe('brew share card rules', () => {
 
       expect(
         describeBrewShareCard(
-          brewShareCard(source({ customRating: true })),
-          { note: false, graph: false },
+          brewShareCard(source({ customRatingMax: 10 })),
+          { note: false, curves: [] },
           translate('de'),
         ),
       ).toBe(
-        'Bild der Brühung: 15.01.2027 09:20. Yirgacheffe. Bewertung: 7.5. ' +
+        'Bild der Brühung: 15.01.2027 09:20. Yirgacheffe. Bewertung: 7.5 von 10. ' +
           'Zubereitungsmethode: V60. Mühle: Comandante. ' +
-          'In/Out (BR): 18g / 300g (1 / 16.67). Zeit: 02:47. BeanConqueror',
+          'In/Out (BR): 18\u00a0g / 300\u00a0g (1 / 16.67). Zeit: 02:47. BeanConqueror',
       );
+    });
+  });
+
+  describe('a lone half cell', () => {
+    const row = (labelKey: string, wide = false) => ({
+      labelKey,
+      value: labelKey,
+      wide,
+    });
+    const widths = (rows: ReturnType<typeof row>[]) =>
+      wideLoneCells(rows).map((cell) => cell.wide);
+
+    it('takes the whole width when its neighbour would stay empty', () => {
+      expect(widths([row('a'), row('b'), row('c')])).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      expect(widths([row('a'), row('b', true), row('c'), row('d')])).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    it('leaves pairs and wide cells as they are', () => {
+      expect(widths([row('a'), row('b'), row('c', true)])).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      expect(widths([])).toEqual([]);
     });
   });
 });

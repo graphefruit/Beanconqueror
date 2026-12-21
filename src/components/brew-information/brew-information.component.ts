@@ -64,6 +64,7 @@ import { PreparationFunction } from '../../pipes/preparation/preparationFunction
 import { ToFixedPipe } from '../../pipes/toFixed';
 import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
+import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { brewActions } from '../../stores/brews/brew-action-rules';
 import { BrewActionRunner } from '../../stores/brews/brew-action-runner';
 import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
@@ -124,6 +125,7 @@ export class BrewInformationComponent implements OnInit {
   private readonly settingsStore = inject(SettingsStore);
   private readonly runner = inject(BrewActionRunner);
   private readonly modalCtrl = inject(ModalController);
+  private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
   private readonly beanNames = inject(BrewBeanNames);
 
@@ -269,7 +271,11 @@ export class BrewInformationComponent implements OnInit {
     }
     await this.runner.run(role, brew);
     if (role === BREW_ACTION.SHARE) {
-      await BrewShareComponent.open(this.modalCtrl, brew);
+      await BrewShareComponent.open(
+        this.modalCtrl,
+        brew,
+        this.tabletLayout.tablet(),
+      );
     }
     this.emitAction(role);
   }

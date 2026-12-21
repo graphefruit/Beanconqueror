@@ -18,6 +18,8 @@ export interface SheetOptions {
    * group never moves what is on top.
    */
   readonly tall?: boolean;
+  /** A dialog of 600 on a tablet, for a picture beside its controls. */
+  readonly wide?: boolean;
 }
 
 export interface SheetResult<T> {
@@ -33,9 +35,14 @@ export async function openSheet<T>(
   modalController: ModalController,
   options: SheetOptions,
 ): Promise<SheetResult<T>> {
+  const classes = [
+    'bq-sheet',
+    ...(options.tall ? ['bq-sheet--tall'] : []),
+    ...(options.wide ? ['bq-sheet--wide'] : []),
+  ];
   const modal = await modalController.create({
     component: options.component,
-    cssClass: options.tall ? ['bq-sheet', 'bq-sheet--tall'] : 'bq-sheet',
+    cssClass: classes.length === 1 ? classes[0] : classes,
     // One size only, so the grip has nothing to cycle: 'none' takes it out
     // of the tab order and the labels service hides it from screen readers.
     ...(options.tablet

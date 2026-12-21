@@ -1053,6 +1053,11 @@ $bq-page: ':where(.bq-page):is(html *)';
   // there, so it is no .modal-sheet. It keeps 32 above and below on a short
   // screen. Over another modal (e.g. "Enter code" over "Scan pack") Ionic
   // takes the dimming away; a dialog always dims what lies behind it.
+  // A picture beside its controls (sharing): 600 wide.
+  &.bq-tablet ion-modal.bq-sheet.bq-sheet--wide:not(.modal-sheet) {
+    --width: min(600px, calc(100% - 2 * var(--bq-content-gutter)));
+  }
+
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: min(90%, calc(100% - 2 * var(--bq-space-8)));

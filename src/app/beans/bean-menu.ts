@@ -265,6 +265,7 @@ export class BeanMenu {
       this.modalController,
       this.stored(bean),
       this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
+      this.tabletLayout.tablet(),
     );
   }
 

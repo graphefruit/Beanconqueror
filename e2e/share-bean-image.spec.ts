@@ -65,7 +65,7 @@ test('a bean is shared as a picture of its card, in a colour of choice', async (
   await expect(picture(page)).toContainText('BeanConqueror');
   expect(await aspect(picture(page))).toBeGreaterThanOrEqual(1.249);
 
-  const colours = page.getByRole('group', { name: 'Colour' });
+  const colours = page.getByRole('radiogroup', { name: 'Colour' });
   await expect(colours.getByRole('radio')).toHaveCount(4);
   await expect(colours.getByRole('radio', { name: 'App light' })).toBeChecked();
   await colours.getByRole('radio', { name: 'Sage' }).check();
@@ -78,13 +78,15 @@ test('a bean is shared as a picture of its card, in a colour of choice', async (
   );
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await drawn;
-  const failed = page.getByRole('alertdialog').filter({
-    hasText: 'The image could not be shared. Please try again.',
-  });
-  await expect(failed).toBeVisible();
-  await failed.getByRole('button', { name: 'OK' }).click();
+  // Said above "Share", which stays ready; the sheet stays open.
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'The image could not be shared. Please try again.' }),
+  ).toBeVisible();
+  await expect(picture(page)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(picture(page)).toHaveCount(0);
   await expect(
     beanCard(page, BEANS.alpha)
@@ -104,11 +106,11 @@ test('the card of frozen portions and the frozen notes go on the picture', async
   await beanShareAction(page, BEANS.portion, 'Share as image');
   await expect(picture(page)).toHaveAccessibleName(
     new RegExp(
-      `^Image of the bean: Frozen\\. ${BEANS.portion} .*Frozen id: ZP\\d\\.`,
+      `^Image of the bean: Frozen\\. ${BEANS.portion} .*Frozen id: Z P \\d\\.`,
     ),
   );
   await expect(page.getByRole('switch', { name: 'Show notes' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(picture(page)).toHaveCount(0);
 
   await beanShareAction(page, BEANS.frozen, 'Share as image');
@@ -145,14 +147,15 @@ test('the photo of the bean goes on the picture only when it is switched on', as
   );
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await drawn;
-  const failed = page.getByRole('alertdialog').filter({
-    hasText: 'The image could not be shared. Please try again.',
-  });
-  await failed.getByRole('button', { name: 'OK' }).click();
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'The image could not be shared. Please try again.' }),
+  ).toBeVisible();
 
   await toggle.click();
   await expect(picture(page).locator('img')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // A bean without a photo offers no switch.
   await findBean(page, BEANS.alpha);

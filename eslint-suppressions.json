@@ -1968,7 +1968,7 @@
   },
   "src/components/brew-share/__tests__/brew-share.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 15
+      "count": 6
     }
   },
   "src/components/brew-timer/brew-timer.component.ts": {
@@ -2744,7 +2744,7 @@
       "count": 1
     },
     "no-empty": {
-      "count": 4
+      "count": 3
     }
   },
   "src/services/uiAlert.ts": {

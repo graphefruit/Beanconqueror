@@ -31,7 +31,6 @@
     "BREW_DETAIL_FLOW_SAID": "{{flow}} grams per second",
     "BREW_DETAIL_ENLARGE_GRAPH": "Enlarge graph",
     "BREW_DETAIL_CUT_GRAPH": "Cut graph …",
-    "BREW_DETAIL_SHARE_GRAPH": "Share graph",
     "BREW_DETAIL_EXPORT_GRAPH": "Export graph …",
     "BREW_DETAIL_EXPORT_GRAPH_TITLE": "Export graph",
     "BREW_DETAIL_COPY_NOTE": "Copy",
@@ -615,7 +614,12 @@
         "DAYS_TWO": "{{count}} Days",
         "DAYS_FEW": "{{count}} Days",
         "DAYS_MANY": "{{count}} Days",
-        "DAYS_OTHER": "{{count}} Days"
+        "DAYS_OTHER": "{{count}} Days",
+        "DAYS_BEFORE_ONE": "{{count}} day",
+        "DAYS_BEFORE_TWO": "{{count}} days",
+        "DAYS_BEFORE_FEW": "{{count}} days",
+        "DAYS_BEFORE_MANY": "{{count}} days",
+        "DAYS_BEFORE_OTHER": "{{count}} days"
     },
     "BEANS_AMOUNT_USED": "Consumed",
     "CUPPING": {
@@ -1446,7 +1450,6 @@
     "SHARE_LOGS_TITLE": "Share log?",
     "SHARE_LOGS_HINT": "The log helps to find errors. It also contains entries from earlier sessions of BeanConqueror. A file with the app and system version, the device model, the types of your Bluetooth devices and your Bluetooth settings comes with it. The log can contain things you entered, such as names of beans, roasters and grinders, text from scanned labels, file and folder names, links you opened and the names and IDs of your Bluetooth devices, partly with serial number or MAC address. Only share it with people you trust, and do not post it publicly.",
     "SHARE_LOGS_PREPARING": "Preparing the log for sharing...",
-    "SHARE_FLOW_PROFILE_FAILED": "The graph could not be shared. Please try again.",
     "SHARE_CARD": {
         "MENU": "Share as image",
         "TITLE": "Share brew",
@@ -1462,7 +1465,10 @@
         "DESCRIPTION": "Image of the brew: {{content}}",
         "BEAN_TITLE": "Share bean",
         "BEAN_DESCRIPTION": "Image of the bean: {{content}}",
-        "BEAN_PHOTO": "Photo of the bean"
+        "BEAN_PHOTO": "Photo of the bean",
+        "SHOW_GRAPH": "Show graph",
+        "PHOTO_FAILED": "The photo could not be added to the image.",
+        "BEAN_USED": "{{used}} of {{weight}} ({{rest}})"
     },
     "PAGE_SETTINGS_LANGUAGE_ITALIAN": "Italiano",
     "PAGE_SETTINGS_LANGUAGE_POLISH": "Polish",
@@ -3854,6 +3860,7 @@
         "SCANNED": "Added by QR code",
         "BEAN_SHARED": "Shared",
         "HAS_GRAPH": "With graph",
+        "HAS_GRAPH_CURVES": "With graph: {{curves}}",
         "NOT_FROZEN": "Not frozen",
         "ADD_ALL_REMAINING_FROZEN_BAGS": "Add all remaining frozen bags",
         "ADD_SINGLE_FROZEN_BAG": "Add single frozen bag",
@@ -3920,6 +3927,7 @@
         "RANGE_FROM": "{{name}}, from",
         "RANGE_TO": "{{name}}, to",
         "STARS": "{{name}}: {{rating}} of {{max}} stars",
+        "RATING_OF": "{{name}}: {{rating}} of {{max}}",
         "RANGE_FROM_VALUE": "from {{value}}",
         "RANGE_TO_VALUE": "to {{value}}",
         "CUT_FLOW_PROFILE_RESULT": "new duration {{duration}}, new weight {{weight}}",

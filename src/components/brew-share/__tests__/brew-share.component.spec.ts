@@ -26,10 +26,18 @@ import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { BrewShareComponent, SHARE_IMAGE_WIDTH } from '../brew-share.component';
+import { ShareSheetComponent } from '../../share-sheet/share-sheet.component';
+import { BrewShareComponent } from '../brew-share.component';
 import { GRAPH_INK } from '../share-palettes';
 
-const GRAPH = 'data:image/png;base64,AAAA';
+const IMAGE = 'data:image/png;base64,AAAA';
+const GRAPH = {
+  image: IMAGE,
+  curves: [
+    { name: 'Weight', colour: '#336699' },
+    { name: 'Pressure', colour: '#993366' },
+  ],
+};
 
 type Spies<K extends string> = Record<K, jasmine.Spy>;
 
@@ -53,7 +61,7 @@ describe('BrewShareComponent', () => {
     shareService = jasmine.createSpyObj('ShareService', [
       'shareElementAsImage',
     ]);
-    shareService.shareElementAsImage.and.resolveTo(true);
+    shareService.shareElementAsImage.and.resolveTo('shared');
     uiAlert = jasmine.createSpyObj('UIAlert', ['showMessage']);
     uiLog = jasmine.createSpyObj('UILog', ['error']);
     modalController = jasmine.createSpyObj('ModalController', [
@@ -63,6 +71,12 @@ describe('BrewShareComponent', () => {
     theme = jasmine.createSpyObj('ThemeService', { isDarkMode: false });
 
     TestBed.overrideComponent(BrewShareComponent, {
+      set: {
+        imports: [TranslatePipe, ShareSheetComponent],
+        schemas: [NO_ERRORS_SCHEMA],
+      },
+    });
+    TestBed.overrideComponent(ShareSheetComponent, {
       set: { imports: [TranslatePipe], schemas: [NO_ERRORS_SCHEMA] },
     });
     TestBed.configureTestingModule({
@@ -82,6 +96,7 @@ describe('BrewShareComponent', () => {
     translate.setTranslation('en', {
       BREW_DATA_NOTES: 'Notes',
       BREW_DATA_MILL: 'Grinder',
+      A11Y: { HAS_GRAPH_CURVES: 'With graph: {{curves}}' },
       SHARE_CARD: {
         DESCRIPTION: 'Image of the brew: {{content}}',
         CARAMEL: 'Caramel',
@@ -136,8 +151,35 @@ describe('BrewShareComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  afterEach(() => fixture?.destroy());
+
   const picture = (host: HTMLElement) =>
     host.querySelector<HTMLElement>('[role="img"]');
+  const swatches = (host: HTMLElement) =>
+    host.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+  const sheet = () =>
+    fixture.debugElement.query(
+      (node) => node.componentInstance instanceof ShareSheetComponent,
+    ).componentInstance as ShareSheetComponent;
+  const ready = () => (sheet() as unknown as { ready: () => boolean }).ready();
+
+  /** Lets the plot be measured and the graph come in. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => setTimeout(resolve)),
+      );
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+  }
+
+  async function showGraph(brew = makeBrew()): Promise<HTMLElement> {
+    brew.flow_profile = 'brews/1_flow_profile.json';
+    const host = await show(brew);
+    await settle();
+    return host;
+  }
 
   it('shows the brew card as a picture named after its content', async () => {
     const host = await show();
@@ -167,11 +209,9 @@ describe('BrewShareComponent', () => {
 
   it('starts in the colours of the app, light or dark as it is, and changes with the choice', async () => {
     let host = await show();
-    const radios = host.querySelectorAll<HTMLInputElement>(
-      'fieldset input[type="radio"]',
-    );
+    const radios = swatches(host);
     expect(radios.length).toBe(4);
-    expect(radios[1].checked).toBeTrue();
+    expect(radios[1].getAttribute('aria-checked')).toBe('true');
     expect(getComputedStyle(picture(host)).backgroundColor).toBe(
       'rgb(234, 217, 196)',
     );
@@ -184,9 +224,7 @@ describe('BrewShareComponent', () => {
 
     theme.isDarkMode.and.returnValue(true);
     host = await show();
-    expect(
-      host.querySelectorAll<HTMLInputElement>('fieldset input')[2].checked,
-    ).toBeTrue();
+    expect(swatches(host)[2].getAttribute('aria-checked')).toBe('true');
   });
 
   it("draws the app's light and dark colours whatever mode the app shows, every text at 4.5:1", async () => {
@@ -210,9 +248,7 @@ describe('BrewShareComponent', () => {
     for (const appIsDark of [false, true]) {
       theme.isDarkMode.and.returnValue(appIsDark);
       const host = await show(brew);
-      const radios = host.querySelectorAll<HTMLInputElement>(
-        'fieldset input[type="radio"]',
-      );
+      const radios = swatches(host);
       for (const [index, id] of [
         'caramel',
         'light',
@@ -242,7 +278,7 @@ describe('BrewShareComponent', () => {
             .withContext(`${name}, ${context}`)
             .toBeGreaterThanOrEqual(4.5);
         }
-        expect(contrast(colour('.share-stamp'), frame))
+        expect(contrast(colour('.share-brand'), frame))
           .withContext(`stamp, ${context}`)
           .toBeGreaterThanOrEqual(4.5);
         if (APP[id]) {
@@ -291,120 +327,130 @@ describe('BrewShareComponent', () => {
     expect(picture(host).getAttribute('aria-label')).not.toContain('Notes');
   });
 
-  it('puts the graph below the card when the brew has one', async () => {
+  it('is 4:5 without a graph, its labels as the app writes them', async () => {
+    const host = await show();
+    const frame = picture(host).getBoundingClientRect();
+
+    expect(frame.height / frame.width).toBeCloseTo(1.25, 1);
+    expect(
+      getComputedStyle(host.querySelector('.share-label')).textTransform,
+    ).toBe('none');
+    expect(graphHelper.brewGraphImage).not.toHaveBeenCalled();
+  });
+
+  it('puts the graph in 9:16, drawn to fit its plot, the curves named beside it', async () => {
     graphHelper.brewGraphImage.and.resolveTo(GRAPH);
     const brew = makeBrew();
-    brew.flow_profile = 'brews/1_flow_profile.json';
 
-    const host = await show(brew);
+    const host = await showGraph(brew);
 
-    expect(graphHelper.brewGraphImage).toHaveBeenCalledOnceWith(
-      brew,
-      300,
-      150,
-      { dark: false, ink: '#4a382c', ground: '#fbfaf6' },
+    const frame = picture(host).getBoundingClientRect();
+    expect(frame.height / frame.width).toBeCloseTo(16 / 9, 1);
+    const plot = host.querySelector('.share-plot').getBoundingClientRect();
+    const [, width, height, look] =
+      graphHelper.brewGraphImage.calls.mostRecent().args;
+    expect(width).toBe(220);
+    expect(height / width).toBeCloseTo(plot.height / plot.width, 1);
+    expect(look).toEqual({ dark: false, ink: '#4a382c', ground: '#fbfaf6' });
+    const image = picture(host).querySelector('.share-plot img');
+    expect(image.getAttribute('src')).toBe(IMAGE);
+    expect(image.getAttribute('alt')).toBe('');
+    expect(
+      [...host.querySelectorAll('.share-curves li')].map((li) =>
+        li.textContent.trim(),
+      ),
+    ).toEqual(['Weight', 'Pressure']);
+    expect(picture(host).getAttribute('aria-label')).toContain(
+      'With graph: Weight, Pressure',
     );
-    expect(
-      picture(host).querySelector('img.share-graph').getAttribute('src'),
-    ).toBe(GRAPH);
-    expect(
-      picture(host).querySelector('img.share-graph').getAttribute('alt'),
-    ).toBe('');
+    expect(ready()).toBeTrue();
+  });
+
+  it('gives the height a long card needs to the picture, never takes it from the graph', async () => {
+    graphHelper.brewGraphImage.and.resolveTo(GRAPH);
+    // The graph of a usual brew in 9:16, in widths of the picture.
+    const standard = 0.628;
+    let host = await showGraph();
+    const usual = () =>
+      host.querySelector('.share-graph').getBoundingClientRect().height /
+      picture(host).getBoundingClientRect().width;
+    expect(usual()).toBeGreaterThan(standard);
+
+    const brew = makeBrew();
+    brew.note = 'A long note about the brew. '.repeat(30);
+    settings.visible_list_view_parameters.note = true;
+    host = await showGraph(brew);
+
+    expect(usual()).toBeGreaterThanOrEqual(standard - 0.01);
+    const frame = picture(host).getBoundingClientRect();
+    expect(frame.height / frame.width).toBeGreaterThan(16 / 9 + 0.05);
+  });
+
+  it('leaves the graph out with its switch, back to 4:5', async () => {
+    graphHelper.brewGraphImage.and.resolveTo(GRAPH);
+    const host = await showGraph();
+
+    const toggle = host.querySelector('ion-toggle');
+    expect(toggle.textContent).toContain('SHARE_CARD.SHOW_GRAPH');
+    toggle.dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: false } }),
+    );
+    fixture.detectChanges();
+
+    expect(picture(host).querySelector('.share-graph')).toBeNull();
+    const frame = picture(host).getBoundingClientRect();
+    expect(frame.height / frame.width).toBeCloseTo(1.25, 1);
+    expect(picture(host).getAttribute('aria-label')).not.toContain('graph');
   });
 
   it('draws the graph again only when a colour needs the other mode, sharing nothing meanwhile', async () => {
-    const DARK = 'data:image/png;base64,DARK';
-    const pending: ((image: string) => void)[] = [];
+    const DARK = { ...GRAPH, image: 'data:image/png;base64,DARK' };
+    const pending: ((image: typeof GRAPH) => void)[] = [];
     graphHelper.brewGraphImage.and.callFake(
       () => new Promise((resolve) => pending.push(resolve)),
     );
-    const brew = makeBrew();
-    brew.flow_profile = 'brews/1_flow_profile.json';
-    fixture = TestBed.createComponent(BrewShareComponent);
-    fixture.componentRef.setInput('brew', brew);
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    const radios = host.querySelectorAll<HTMLInputElement>(
-      'fieldset input[type="radio"]',
-    );
-    // Ionic moves aria-busy into the button once drawn, so the state is read.
-    const busy = () => String((fixture.componentInstance as any).busy());
+    const host = await showGraph();
+    expect(ready()).toBeFalse();
     pending.shift()(GRAPH);
-    await fixture.whenStable();
-    expect(busy()).toBe('false');
+    await settle();
+    expect(ready()).toBeTrue();
+    const drawn = graphHelper.brewGraphImage.calls.count();
 
-    radios[0].click(); // caramel: light as well
-    expect(graphHelper.brewGraphImage).toHaveBeenCalledTimes(1);
-    expect(busy()).toBe('false');
+    swatches(host)[0].click(); // caramel: light as well
+    await settle();
+    expect(graphHelper.brewGraphImage.calls.count()).toBe(drawn);
 
-    radios[2].click(); // espresso: dark
-    expect(graphHelper.brewGraphImage).toHaveBeenCalledWith(brew, 300, 150, {
+    swatches(host)[2].click(); // espresso: dark
+    await settle();
+    expect(graphHelper.brewGraphImage.calls.mostRecent().args[3]).toEqual({
       dark: true,
       ink: '#e1d1bf',
       ground: '#2a211a',
     });
-    expect(busy()).toBe('true');
-    await (fixture.componentInstance as any).share();
-    expect(shareService.shareElementAsImage).not.toHaveBeenCalled();
+    expect(ready()).toBeFalse();
 
     // Back to light before the dark graph is in: the late dark one is dropped.
-    radios[0].click();
+    swatches(host)[0].click();
+    await settle();
     pending.shift()(DARK);
-    await fixture.whenStable();
-    expect(busy()).toBe('true');
+    await settle();
+    expect(ready()).toBeFalse();
     pending.shift()(GRAPH);
-    await fixture.whenStable();
-    expect(busy()).toBe('false');
+    await settle();
+    expect(ready()).toBeTrue();
     expect(
-      picture(host).querySelector('img.share-graph').getAttribute('src'),
-    ).toBe(GRAPH);
-    expect(graphHelper.brewGraphImage).toHaveBeenCalledTimes(3);
+      picture(host).querySelector('.share-plot img').getAttribute('src'),
+    ).toBe(IMAGE);
   });
 
-  it('keeps sharing locked while either the share or a new graph still runs', async () => {
-    const pending: ((image: string) => void)[] = [];
-    graphHelper.brewGraphImage.and.callFake(
-      () => new Promise((resolve) => pending.push(resolve)),
-    );
-    let shared: (done: boolean) => void;
-    shareService.shareElementAsImage.and.returnValue(
-      new Promise((resolve) => (shared = resolve)),
-    );
-    const brew = makeBrew();
-    brew.flow_profile = 'brews/1_flow_profile.json';
-    fixture = TestBed.createComponent(BrewShareComponent);
-    fixture.componentRef.setInput('brew', brew);
-    fixture.detectChanges();
-    const component = fixture.componentInstance as any;
-    const radios = (
-      fixture.nativeElement as HTMLElement
-    ).querySelectorAll<HTMLInputElement>('fieldset input[type="radio"]');
-    pending.shift()(GRAPH);
-    await fixture.whenStable();
-
-    const sharing = component.share();
-    radios[2].click(); // espresso: dark, drawn while the share runs
-    pending.shift()('data:image/png;base64,DARK');
-    await fixture.whenStable();
-    expect(component.busy()).withContext('share still runs').toBe(true);
-
-    radios[0].click(); // caramel: light again, drawn after the share ends
-    shared(true);
-    await sharing;
-    expect(component.busy()).withContext('graph still drawn').toBe(true);
-    pending.shift()(GRAPH);
-    await fixture.whenStable();
-    expect(component.busy()).toBe(false);
-  });
-
-  it('shows the marks of the brew card and names them', async () => {
+  it('shows the marks of the brew card and names them, the import without its device', async () => {
     const brew = makeBrew();
     brew.best_brew = true;
     brew.favourite = true;
     brew.customInformation.imported = {
       source: 'gaggiuino',
       sourceName: 'Gaggiuino',
-      device: 'Gaggia Classic',
+      device: 'GAGGIUINO-3F2A',
       schema: 1,
     };
     brew.getBean().frozenDate = '2027-01-01';
@@ -422,48 +468,18 @@ describe('BrewShareComponent', () => {
     const host = await show(brew);
 
     expect(picture(host).querySelectorAll('svg.share-mark').length).toBe(3);
-    expect(picture(host).textContent).toContain(
-      'Imported from Gaggiuino · Gaggia Classic',
-    );
+    expect(picture(host).textContent).toContain('Imported from Gaggiuino');
+    expect(picture(host).textContent).not.toContain('3F2A');
     expect(picture(host).getAttribute('aria-label')).toMatch(
-      /^Image of the brew: Best brew\. Favourite\. 15\.01\.2027 09:20\. Frozen\. Yirgacheffe \(Tonino\)\. Imported from Gaggiuino · Gaggia Classic\./,
+      /^Image of the brew: Best brew\. Favourite\. 15\.01\.2027 09:20\. Frozen\. Yirgacheffe \(Tonino\)\. Imported from Gaggiuino\./,
     );
-  });
-
-  it('shares only once the graph is in', async () => {
-    let drawn: (image: string) => void;
-    graphHelper.brewGraphImage.and.returnValue(
-      new Promise((resolve) => (drawn = resolve)),
-    );
-    const brew = makeBrew();
-    brew.flow_profile = 'brews/1_flow_profile.json';
-    fixture = TestBed.createComponent(BrewShareComponent);
-    fixture.componentRef.setInput('brew', brew);
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    const component = fixture.componentInstance as any;
-
-    expect(host.querySelector('ion-button').getAttribute('aria-busy')).toBe(
-      'true',
-    );
-    await component.share();
-    expect(shareService.shareElementAsImage).not.toHaveBeenCalled();
-
-    drawn(GRAPH);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(host.querySelector('ion-button').getAttribute('aria-busy')).toBe(
-      'false',
-    );
-    await component.share();
-    expect(shareService.shareElementAsImage).toHaveBeenCalledTimes(1);
   });
 
   it('tells and logs when the graph cannot be drawn and keeps the card', async () => {
     const error = new Error('no file');
     graphHelper.brewGraphImage.and.rejectWith(error);
 
-    const host = await show();
+    const host = await showGraph();
 
     expect(uiLog.error).toHaveBeenCalledWith(
       'Share - could not draw the graph',
@@ -472,120 +488,16 @@ describe('BrewShareComponent', () => {
     expect(host.querySelector('[role="status"]').textContent).toContain(
       'The graph could not be added to the image.',
     );
-    expect(picture(host).querySelector('img.share-graph')).toBeNull();
+    expect(picture(host).querySelector('.share-graph')).toBeNull();
+    expect(host.querySelector('ion-toggle')).toBeNull();
+    expect(ready()).toBeTrue();
   });
 
-  it('shares the picture 1080 pixels wide', async () => {
-    const host = await show();
-
-    await (fixture.componentInstance as any).share();
-
-    expect(shareService.shareElementAsImage).toHaveBeenCalledOnceWith(
-      picture(host),
-      SHARE_IMAGE_WIDTH,
-    );
-    expect(uiAlert.showMessage).not.toHaveBeenCalled();
-  });
-
-  it('tells the user when the picture could not be shared', async () => {
-    shareService.shareElementAsImage.and.resolveTo(false);
-    await show();
-
-    await (fixture.componentInstance as any).share();
-
-    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
-      'SHARE_CARD.FAILED',
-      undefined,
-      undefined,
-      true,
-    );
-  });
-
-  it('leaves the share button usable once the graph is drawn', async () => {
-    defineButton();
-    let drawn: (image: string) => void;
-    graphHelper.brewGraphImage.and.returnValue(
-      new Promise((resolve) => (drawn = resolve)),
-    );
-    const host = await show();
-    const button = host.querySelector<HTMLIonButtonElement>(
-      'ion-footer ion-button',
-    );
-    await new Promise((resolve) => setTimeout(resolve));
-
-    drawn(GRAPH);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    // Ionic hands aria-busy on to the native button after a render of its own.
-    const native = () => button.shadowRoot?.querySelector('button');
-    for (let frame = 0; frame < 100; frame++) {
-      if (native()?.getAttribute('aria-busy') === 'false') {
-        break;
-      }
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-
-    expect(native().getAttribute('aria-busy')).toBe('false');
-    // Ionic copies aria-disabled to the native button once and never again.
-    expect(native().getAttribute('aria-disabled')).toBeNull();
-    expect(native().disabled).toBeFalse();
-  });
-
-  it('keeps the share button focusable while it shares', async () => {
-    let finish: (shared: boolean) => void;
-    shareService.shareElementAsImage.and.returnValue(
-      new Promise((resolve) => (finish = resolve)),
-    );
-    const host = await show();
-    const button = host.querySelector<HTMLIonButtonElement>(
-      'ion-footer ion-button',
-    );
-
-    const sharing = (fixture.componentInstance as any).share();
-    fixture.detectChanges();
-
-    // A disabled button would drop the focus to the page.
-    expect(button.disabled).not.toBeTrue();
-    expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.classList).toContain('share-busy');
-    finish(true);
-    await sharing;
-    fixture.detectChanges();
-    expect(button.classList).not.toContain('share-busy');
-  });
-
-  it('shares once while a picture is being drawn', async () => {
-    let finish: (shared: boolean) => void;
-    shareService.shareElementAsImage.and.returnValue(
-      new Promise((resolve) => (finish = resolve)),
-    );
-    await show();
-    const component = fixture.componentInstance as any;
-
-    const first = component.share();
-    await component.share();
-    finish(true);
-    await first;
-
-    expect(shareService.shareElementAsImage).toHaveBeenCalledTimes(1);
-  });
-
-  it('closes itself', async () => {
-    await show();
-
-    await (fixture.componentInstance as any).dismiss();
-
-    expect(modalController.dismiss).toHaveBeenCalledOnceWith(
-      undefined,
-      'cancel',
-      'brew-share',
-    );
-  });
-
-  it('opens as a dialog for the brew and waits until it is closed', async () => {
+  it('opens as a sheet for the brew, a wide dialog on a tablet', async () => {
     const modal = jasmine.createSpyObj('HTMLIonModalElement', [
       'present',
       'onWillDismiss',
+      'querySelector',
     ]);
     modal.onWillDismiss.and.resolveTo({});
     modalController.create.and.resolveTo(modal);
@@ -594,15 +506,16 @@ describe('BrewShareComponent', () => {
     await BrewShareComponent.open(
       modalController as unknown as ModalController,
       brew,
+      true,
     );
 
     expect(modalController.create).toHaveBeenCalledOnceWith(
       jasmine.objectContaining({
         component: BrewShareComponent,
-        componentProps: { brew },
+        componentProps: { brew, tablet: true },
+        cssClass: ['bq-sheet', 'bq-sheet--tall', 'bq-sheet--wide'],
       }),
     );
     expect(modal.present).toHaveBeenCalled();
-    expect(modal.onWillDismiss).toHaveBeenCalled();
   });
 });

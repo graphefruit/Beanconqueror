@@ -2,30 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
   OnInit,
   signal,
-  viewChild,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonToggle,
-  ModalController,
-} from '@ionic/angular';
+import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { IBean } from '../../interfaces/bean/iBean';
 import { FormatDatePipe } from '../../pipes/formatDate';
-import { ShareService } from '../../services/shareService/share-service.service';
 import { ThemeService } from '../../services/theme/theme.service';
-import { UIAlert } from '../../services/uiAlert';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import {
@@ -35,19 +24,18 @@ import {
   shownBeanShareRows,
 } from '../../stores/beans/bean-share-card-rules';
 import { BeanUsage } from '../../stores/beans/bean-usage.store';
+import { wideLoneCells } from '../../stores/brews/brew-share-card-rules';
 import { AppClock } from '../../stores/core/app-clock';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { SHARE_IMAGE_WIDTH } from '../brew-share/brew-share.component';
 import {
   initialSharePalette,
-  SHARE_PALETTES,
   SharePalette,
 } from '../brew-share/share-palettes';
-import { HeaderDismissButtonComponent } from '../header/header-dismiss-button.component';
-import { HeaderComponent } from '../header/header.component';
+import { ShareSheetComponent } from '../share-sheet/share-sheet.component';
+import { openSheet } from '../ui/sheet/open-sheet';
 
 /**
  * Shows the picture of a bean before it is shared: the bean card as the app
@@ -62,24 +50,12 @@ import { HeaderComponent } from '../header/header.component';
     './bean-share.component.scss',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    IonHeader,
-    IonContent,
-    IonFooter,
-    IonButton,
-    IonToggle,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-  ],
+  imports: [TranslatePipe, IonList, IonItem, IonToggle, ShareSheetComponent],
 })
 export class BeanShareComponent implements OnInit {
-  private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
   private readonly settings = inject(SettingsStore).settings;
   private readonly today = inject(AppClock).today;
-  private readonly shareService = inject(ShareService);
-  private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiLog = inject(UILog);
   private readonly formatDate = new FormatDatePipe();
@@ -88,8 +64,8 @@ export class BeanShareComponent implements OnInit {
 
   public readonly bean = input.required<DeepReadonly<IBean>>();
   public readonly usage = input.required<BeanUsage>();
+  public readonly tablet = input(false);
 
-  protected readonly palettes = SHARE_PALETTES;
   protected readonly palette = signal<SharePalette>(
     initialSharePalette(inject(ThemeService).isDarkMode()),
   );
@@ -100,7 +76,8 @@ export class BeanShareComponent implements OnInit {
   protected readonly photoShown = computed(
     () => this.showPhoto() && !!this.photoSrc(),
   );
-  protected readonly busy = signal(false);
+  /** The photo could not be read, so the picture goes without it. */
+  protected readonly photoFailed = signal(false);
 
   protected readonly card = computed(() => {
     const settings = this.settings();
@@ -108,10 +85,12 @@ export class BeanShareComponent implements OnInit {
     return beanShareCard({
       bean: this.bean(),
       listParameters: settings.bean_visible_list_view_parameters,
-      customRating: !ratingAsStars(
+      customRatingMax: ratingAsStars(
         settings.bean_rating,
         settings.bean_rating_steps,
-      ),
+      )
+        ? undefined
+        : settings.bean_rating,
       usage: this.usage(),
       now: this.today(),
       language,
@@ -122,8 +101,9 @@ export class BeanShareComponent implements OnInit {
     });
   });
   protected readonly rows = computed(() =>
-    shownBeanShareRows(this.card(), this.showNote()),
+    wideLoneCells(shownBeanShareRows(this.card(), this.showNote())),
   );
+  protected readonly fewRows = computed(() => this.rows().length <= 4);
   protected readonly description = computed(() =>
     describeBeanShareCard(
       this.card(),
@@ -132,21 +112,19 @@ export class BeanShareComponent implements OnInit {
     ),
   );
 
-  private readonly picture =
-    viewChild.required<ElementRef<HTMLElement>>('picture');
-
   public static async open(
     modalController: ModalController,
     bean: DeepReadonly<IBean>,
     usage: BeanUsage,
+    tablet: boolean,
   ): Promise<void> {
-    const modal = await modalController.create({
+    await openSheet(modalController, {
       component: BeanShareComponent,
-      componentProps: { bean, usage },
-      id: 'bean-share',
+      props: { bean, usage, tablet },
+      tablet,
+      tall: true,
+      wide: true,
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public ngOnInit(): void {
@@ -154,7 +132,10 @@ export class BeanShareComponent implements OnInit {
     void this.loadPhoto();
   }
 
-  /** A photo that is missing or cannot be drawn leaves the switch away. */
+  /**
+   * A photo that cannot be read or drawn leaves the switch away, and a
+   * sentence says so; one from the web is loaded before it is offered.
+   */
   private async loadPhoto(): Promise<void> {
     const path = this.card().photo;
     if (!path) {
@@ -173,33 +154,7 @@ export class BeanShareComponent implements OnInit {
       this.photoSrc.set(src);
     } catch (error) {
       this.uiLog.error('Share - could not read the photo of the bean', error);
+      this.photoFailed.set(true);
     }
-  }
-
-  protected async share(): Promise<void> {
-    if (this.busy()) {
-      return;
-    }
-    this.busy.set(true);
-    try {
-      const shared = await this.shareService.shareElementAsImage(
-        this.picture().nativeElement,
-        SHARE_IMAGE_WIDTH,
-      );
-      if (!shared) {
-        await this.uiAlert.showMessage(
-          'SHARE_CARD.FAILED',
-          undefined,
-          undefined,
-          true,
-        );
-      }
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected async dismiss(): Promise<void> {
-    await this.modalController.dismiss(undefined, 'cancel', 'bean-share');
   }
 }

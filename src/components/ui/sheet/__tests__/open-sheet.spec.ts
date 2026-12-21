@@ -78,6 +78,24 @@ describe('openSheet', () => {
     });
   });
 
+  it('opens tall and, on a tablet, wide when asked', async () => {
+    const modals = fakeModals({});
+
+    await openSheet(modals.controller, {
+      component: TestSheetComponent,
+      props: {},
+      tablet: true,
+      tall: true,
+      wide: true,
+    });
+
+    expect(modals.created[0].cssClass).toEqual([
+      'bq-sheet',
+      'bq-sheet--tall',
+      'bq-sheet--wide',
+    ]);
+  });
+
   it('passes the guard against closing on', async () => {
     const modals = fakeModals({});
     const canDismiss = () => Promise.resolve(false);
