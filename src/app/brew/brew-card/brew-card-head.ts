@@ -1,14 +1,30 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 
+import { appTextScale } from '../../../classes/angular/text-scale';
 import { BrewCardLine } from './brew-card-texts';
 
 /**
+ * From 130 % text the compact line wraps between its pieces instead of
+ * cutting the quantity off; 130 % measures a hair below 1.3.
+ */
+export function brewLineWraps(textScale: number): boolean {
+  return Math.round(textScale * 100) >= 130;
+}
+
+/**
  * The one line of compact below the title of a brew card, "18 g → 37,2 g
- * Getränk", and said after the name of the card.
+ * Getränk", and said after the name of the card. With large text its pieces
+ * stack instead of being cut off.
  */
 @Component({
   selector: 'app-brew-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.wraps]': 'wraps()' },
   styles: `
     /* 15/600, units and names quieter; one line, cut with "…". */
     :host {
@@ -43,8 +59,8 @@ import { BrewCardLine } from './brew-card-texts';
       }
     }
 
-    /* 200 % text: the line wraps between its pieces. */
-    :host-context(app-list-row.large-text) {
+    /* Large text: the line wraps between its pieces. */
+    :host(.wraps) {
       white-space: normal;
     }
 
@@ -58,4 +74,7 @@ import { BrewCardLine } from './brew-card-texts';
 })
 export class BrewLineComponent {
   public readonly line = input.required<BrewCardLine>();
+
+  private readonly textScale = appTextScale();
+  protected readonly wraps = computed(() => brewLineWraps(this.textScale()));
 }
