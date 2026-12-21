@@ -11,6 +11,10 @@ import { StateChangeListener } from '@capacitor/screen-reader';
 import { TranslateService } from '@ngx-translate/core';
 
 import {
+  appTextScale,
+  refreshTextScale,
+} from '../../classes/angular/text-scale';
+import {
   advance,
   drainMicrotasks,
   installFakeClock,
@@ -26,6 +30,7 @@ import {
   ScreenReaderSource,
 } from '../a11y/screen-reader-state.service';
 import {
+  coveredBy,
   INFO_TOAST_DURATION_MS,
   INFO_TOAST_DURATION_SCREEN_READER_MS,
   UIToast,
@@ -374,6 +379,77 @@ describe('UIToast', () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(toast.buttons?.[0].text).toBe('✓ Copied');
     expect(liveRegion.heard.at(-1)?.message).toBe('Copied');
+  });
+
+  it('closes with a further button that leads on elsewhere', async () => {
+    const uiToast = createService();
+    const run = jasmine.createSpy('run').and.resolveTo(true);
+
+    void uiToast.showUndoToast('RESET_DONE', undefined, {
+      also: { text: 'Archive', done: '', said: '', closes: true, run },
+    });
+    await drainMicrotasks();
+    const closes = await (
+      toasts[0].buttons[0].handler as () => Promise<boolean>
+    )();
+
+    expect(closes).toBeTrue();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('with large text moves the focus out from under the toast and lets its text scroll by Tab', async () => {
+    appTextScale();
+    document.documentElement.style.fontSize = '150%';
+    refreshTextScale(document);
+    const page = document.createElement('ion-content') as unknown as {
+      scrollByPoint: jasmine.Spy;
+    } & HTMLElement;
+    page.scrollByPoint = jasmine.createSpy('scrollByPoint').and.resolveTo();
+    const field = document.createElement('button');
+    page.append(field);
+    document.body.append(page);
+    spyOn(field, 'getBoundingClientRect').and.returnValue(
+      new DOMRect(0, 560, 300, 60),
+    );
+    try {
+      const uiToast = createService();
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      const [toast] = toasts;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'toast-wrapper';
+      const inside = document.createElement('div');
+      inside.className = 'toast-container';
+      spyOnProperty(inside, 'scrollHeight').and.returnValue(400);
+      spyOnProperty(inside, 'clientHeight').and.returnValue(300);
+      wrapper.append(inside);
+      toast.shadowRoot.append(wrapper);
+      spyOn(wrapper, 'getBoundingClientRect').and.returnValue(
+        new DOMRect(0, 500, 300, 300),
+      );
+      field.focus();
+      await drainMicrotasks();
+
+      expect(inside.tabIndex).toBe(0);
+      expect(page.scrollByPoint).toHaveBeenCalledWith(0, 120, 0);
+    } finally {
+      page.remove();
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
+  it('measures how far the focus is under the toast', () => {
+    const toast = { top: 500, bottom: 700, left: 0, right: 300 };
+    expect(
+      coveredBy({ top: 560, bottom: 620, left: 0, right: 300 }, toast),
+    ).toBe(120);
+    expect(
+      coveredBy({ top: 400, bottom: 480, left: 0, right: 300 }, toast),
+    ).toBe(0);
+    expect(
+      coveredBy({ top: 560, bottom: 620, left: 310, right: 400 }, toast),
+    ).toBe(0);
   });
 
   it('keeps the further button as it was when it did not work', async () => {

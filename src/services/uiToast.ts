@@ -6,10 +6,29 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { appTextScale } from '../classes/angular/text-scale';
 import { Announcer } from './a11y/announcer.service';
 import { ScreenReaderState } from './a11y/screen-reader-state.service';
 
 export const INFO_TOAST_DURATION_MS = 2000;
+
+/** From this text size on a toast keeps clear of the focus. */
+const LARGE_TEXT_SCALE = 1.3;
+
+type Box = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
+
+/**
+ * How far `focus` has to move up to be clear of `toast`; 0 where they do not
+ * meet.
+ */
+export function coveredBy(focus: Box, toast: Box): number {
+  const meets =
+    focus.left < toast.right &&
+    focus.right > toast.left &&
+    focus.top < toast.bottom &&
+    focus.bottom > toast.top;
+  return meets ? Math.ceil(focus.bottom - toast.top) : 0;
+}
 
 /** A further button of a message with "Undo", e.g. "Copy IDs". */
 export interface ToastAction {
@@ -20,6 +39,8 @@ export interface ToastAction {
   readonly said: string;
   /** Resolves whether it worked. */
   readonly run: () => Promise<boolean>;
+  /** It leads on elsewhere: the toast closes and `run` is not awaited. */
+  readonly closes?: true;
 }
 
 /**
@@ -327,6 +348,10 @@ export class UIToast {
     const button: ToastButton = {
       text: action.text,
       handler: async () => {
+        if (action.closes) {
+          void action.run();
+          return true;
+        }
         const shown = toast();
         if ((await action.run()) && shown) {
           shown.buttons = shown.buttons?.map((one) =>
@@ -364,6 +389,40 @@ export class UIToast {
     turnOffOwnLiveRegion(toast);
     const presented = toast.present();
     this.announcer.announce(message);
+    if (appTextScale()() >= LARGE_TEXT_SCALE) {
+      void presented.then(() => keepFocusClear(toast));
+    }
     return presented;
   }
+}
+
+/**
+ * With large text a toast grows tall: what does not fit into its height
+ * scrolls within it, reached by Tab, and the page moves the focused element
+ * up from under it, now and whenever the focus moves while it is shown.
+ */
+function keepFocusClear(toast: HTMLIonToastElement): void {
+  const clear = () => {
+    const inside =
+      toast.shadowRoot?.querySelector<HTMLElement>('.toast-container');
+    if (inside && inside.scrollHeight > inside.clientHeight) {
+      inside.tabIndex = 0;
+    }
+    const focused = document.activeElement;
+    const box = toast.shadowRoot
+      ?.querySelector('.toast-wrapper')
+      ?.getBoundingClientRect();
+    if (!(focused instanceof HTMLElement) || toast.contains(focused) || !box) {
+      return;
+    }
+    const by = coveredBy(focused.getBoundingClientRect(), box);
+    if (by > 0) {
+      void focused.closest('ion-content')?.scrollByPoint(0, by, 0);
+    }
+  };
+  clear();
+  document.addEventListener('focusin', clear);
+  void toast
+    .onDidDismiss()
+    .then(() => document.removeEventListener('focusin', clear));
 }
