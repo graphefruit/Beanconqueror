@@ -519,10 +519,160 @@ describe('BeanCardComponent', () => {
         `Portion 1, 25 g, ${de.BEAN_DATA_FROZEN_ID} P2`,
         `Portion 2, 25 g, ${de.BEAN_DATA_FROZEN_ID} P1`,
       ]);
-      expect(cells('.extra')).toEqual([]);
+      expect(cells('.extra')).toContain(`${de.BEAN_SORT_MIX}: Single Origin`);
       expect(element().querySelector('app-card-actions')).toBeNull();
       rows[1].click();
       expect(opened).toEqual(['P1']);
+    });
+
+    it('shows chosen list fields aggregated on an open bag and only differing chosen values per portion', async () => {
+      const openA = new Date(NOW - 3 * DAY).toISOString();
+      const openB = new Date(NOW - DAY).toISOString();
+      const set = toPlainData<IBeanParameter>(new BeanListViewParameter());
+      settings.update((each) => ({
+        ...each,
+        bean_visible_list_view_parameters: {
+          ...set,
+          cost: true,
+          openDate: true,
+        },
+      }));
+      const detailedPortions = [
+        stored({
+          frozenDate: frozen,
+          frozenId: 'C1',
+          weight: 25,
+          cost: 2.5,
+          openDate: openA,
+          config: { uuid: 'C1', unix_timestamp: 10 },
+        }),
+        stored({
+          frozenDate: frozen,
+          frozenId: 'C2',
+          weight: 25,
+          cost: 3.5,
+          openDate: openB,
+          config: { uuid: 'C2', unix_timestamp: 20 },
+        }),
+      ];
+      usage.set(
+        new Map([
+          ['C1', { brews: 2, grams: 18, lastBrewAt: (NOW - 2 * DAY) / 1000 }],
+          ['C2', { brews: 1, grams: 18, lastBrewAt: (NOW - DAY) / 1000 }],
+        ]),
+      );
+
+      await show(detailedPortions[0], {
+        portions: detailedPortions,
+        expanded: true,
+      });
+
+      const allShown = [...cells('.values'), ...cells('.extra')];
+      expect(allShown).toContain(`${de.BEAN_DATA_COST}: 6,00 €`);
+      expect(allShown).toContain(`${de.BEAN_CARD_BREWS}: 3`);
+      expect(allShown).toContain(
+        `${de.LAST_USE}: ${de.PREPARATION_LIST_YESTERDAY}`,
+      );
+      expect(
+        allShown.some((cell) => cell.startsWith(`${de.BEAN_DATA_OPEN_DATE}:`)),
+      ).toBeFalse();
+
+      const descriptions = [
+        ...element().querySelectorAll('.portions app-choice-row .description'),
+      ].map((el) => el.textContent?.replace(/\u00a0/g, ' ').trim());
+      expect(descriptions.length).toBe(2);
+      expect(descriptions[0]).toContain('2,50 €');
+      expect(descriptions[0]).toContain('2');
+      expect(descriptions[1]).toContain('3,50 €');
+      expect(descriptions[1]).toContain('1');
+    });
+
+    it('keeps portion rows quiet when differing fields are not enabled for the list', async () => {
+      const set = toPlainData<IBeanParameter>(new BeanListViewParameter());
+      settings.update((each) => ({
+        ...each,
+        bean_visible_list_view_parameters: {
+          ...set,
+          cost: false,
+          openDate: false,
+        },
+        bean_manage_parameters: {
+          ...each.bean_manage_parameters,
+          cost: false,
+          openDate: false,
+        },
+      }));
+      const quietPortions = [
+        stored({
+          frozenDate: frozen,
+          frozenId: 'Q1',
+          weight: 25,
+          cost: 2.5,
+          openDate: new Date(NOW - 3 * DAY).toISOString(),
+          config: { uuid: 'Q1', unix_timestamp: 10 },
+        }),
+        stored({
+          frozenDate: frozen,
+          frozenId: 'Q2',
+          weight: 25,
+          cost: 3.5,
+          openDate: '',
+          config: { uuid: 'Q2', unix_timestamp: 20 },
+        }),
+      ];
+      usage.set(new Map());
+
+      await show(quietPortions[0], {
+        portions: quietPortions,
+        expanded: true,
+      });
+
+      const allShown = [...cells('.values'), ...cells('.extra')];
+      expect(
+        allShown.some((cell) => cell.startsWith(`${de.BEAN_DATA_COST}:`)),
+      ).toBeFalse();
+      expect(
+        allShown.some((cell) => cell.startsWith(`${de.BEAN_DATA_OPEN_DATE}:`)),
+      ).toBeFalse();
+      expect(
+        element().querySelectorAll('.portions app-choice-row .description')
+          .length,
+      ).toBe(0);
+    });
+
+    it('truncates long portion lists after 5 rows and expands them on toggle', async () => {
+      const many = Array.from({ length: 7 }, (_, i) =>
+        stored({
+          frozenDate: frozen,
+          frozenId: `M${i + 1}`,
+          weight: 18,
+          config: {
+            uuid: `M${i + 1}`,
+            unix_timestamp: 10 + i,
+          },
+        }),
+      );
+      await show(many[0], { portions: many, expanded: true });
+
+      expect(element().querySelectorAll('.portions button.choice').length).toBe(
+        5,
+      );
+      const toggle =
+        element().querySelector<HTMLButtonElement>('.portions-toggle');
+      expect(toggle).not.toBeNull();
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+      toggle?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(element().querySelectorAll('.portions button.choice').length).toBe(
+        7,
+      );
+      expect(
+        element()
+          .querySelector<HTMLButtonElement>('.portions-toggle')
+          ?.getAttribute('aria-expanded'),
+      ).toBe('true');
     });
 
     it('names in each row what its brews left of the portion', async () => {

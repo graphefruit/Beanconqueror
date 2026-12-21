@@ -4,6 +4,7 @@ import { BeanManageParameter } from '../../../classes/parameter/beanManageParame
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  bagCardValue,
   bagDay,
   bagFrozenDate,
   beanBrewsLeft,
@@ -17,8 +18,12 @@ import {
   beanSigns,
   beanSubline,
   DECAF_SHORT_KEY,
+  portionDifferingKeys,
   portionLines,
+  portionsCost,
+  portionsOpenDate,
   portionsRest,
+  portionsUsage,
   RemainingLevel,
   SELF_ROASTED_KEY,
   THAWED_KEY,
@@ -929,5 +934,104 @@ describe('beanPickRow', () => {
       ).frozen,
     ).toEqual({ key: 'BEAN_CARD_THAWED', id: 'K01' });
     expect(beanPickRow(bean({}), 0).frozen).toBeUndefined();
+  });
+
+  describe('portionsUsage', () => {
+    it('sums brews and grams and picks the newest lastBrewAt across portions', () => {
+      const usageMap = new Map([
+        ['a', { brews: 2, grams: 36.14, lastBrewAt: 100 }],
+        ['b', { brews: 3, grams: 54.12, lastBrewAt: 250 }],
+        ['c', { brews: 0, grams: 0 }],
+      ]);
+      expect(
+        portionsUsage(
+          [
+            { config: { uuid: 'a' } },
+            { config: { uuid: 'b' } },
+            { config: { uuid: 'c' } },
+          ],
+          (uuid) => usageMap.get(uuid) ?? { brews: 0, grams: 0 },
+        ),
+      ).toEqual({ brews: 5, grams: 90.3, lastBrewAt: 250 });
+    });
+
+    it('leaves lastBrewAt undefined when no portion was brewed', () => {
+      expect(
+        portionsUsage(
+          [{ config: { uuid: 'a' } }, { config: { uuid: 'b' } }],
+          () => ({ brews: 0, grams: 0 }),
+        ),
+      ).toEqual({ brews: 0, grams: 0, lastBrewAt: undefined });
+    });
+  });
+
+  describe('portionsCost and portionsOpenDate', () => {
+    it('sums positive finite costs rounded to two decimals', () => {
+      expect(portionsCost([{ cost: 2.33 }, { cost: 2.34 }, { cost: 0 }])).toBe(
+        4.67,
+      );
+      expect(portionsCost([{ cost: 0 }, { cost: Number.NaN }])).toBeUndefined();
+    });
+
+    it('returns the shared openDate only when every portion has the same date', () => {
+      const day = '2026-02-10T10:00:00.000Z';
+      expect(portionsOpenDate([{ openDate: day }, { openDate: day }])).toBe(
+        day,
+      );
+      expect(
+        portionsOpenDate([{ openDate: day }, { openDate: '' }]),
+      ).toBeUndefined();
+      expect(
+        portionsOpenDate([
+          { openDate: day },
+          { openDate: '2026-02-12T10:00:00.000Z' },
+        ]),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('bagCardValue and portionDifferingKeys', () => {
+    it('aggregates cost and openDate for grouped portions and delegates single beans', () => {
+      const day = '2026-02-10T10:00:00.000Z';
+      const p1 = bean({ cost: 2.5, openDate: day });
+      const p2 = bean({ cost: 3.5, openDate: day });
+      expect(bagCardValue(p1, [p1, p2], 'cost')).toEqual({ cost: 6 });
+      expect(bagCardValue(p1, [p1, p2], 'openDate')).toEqual({ date: day });
+      expect(bagCardValue(p1, [p1], 'cost')).toEqual({ cost: 2.5 });
+      expect(
+        bagCardValue(p1, [p1, bean({ cost: 3.5, openDate: '' })], 'openDate'),
+      ).toBeUndefined();
+    });
+
+    it('marks only chosen fields whose values differ across portions', () => {
+      const chosen = new Set<BeanCardKey>(['cost', 'openDate']);
+      expect(
+        portionDifferingKeys(
+          [
+            { cost: 2.5, openDate: '2026-02-10' },
+            { cost: 2.5, openDate: '2026-02-10' },
+          ],
+          chosen,
+        ).size,
+      ).toBe(0);
+      expect([
+        ...portionDifferingKeys(
+          [
+            { cost: 2.5, openDate: '2026-02-10' },
+            { cost: 3.5, openDate: '' },
+          ],
+          chosen,
+        ),
+      ]).toEqual(['openDate', 'cost']);
+      expect(
+        portionDifferingKeys(
+          [
+            { cost: 2.5, openDate: '2026-02-10' },
+            { cost: 3.5, openDate: '' },
+          ],
+          new Set<BeanCardKey>(['roaster']),
+        ).size,
+      ).toBe(0);
+    });
   });
 });

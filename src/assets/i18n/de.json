@@ -2806,6 +2806,8 @@
     "BEAN_CARD_PORTIONS_TWO": "{{count}} Portionen",
     "BEAN_CARD_PORTIONS_FEW": "{{count}} Portionen",
     "BEAN_CARD_PORTIONS_MANY": "{{count}} Portionen",
+    "BEAN_CARD_PORTIONS_SHOW_ALL": "Alle {{count}} Portionen anzeigen",
+    "BEAN_CARD_PORTIONS_SHOW_LESS": "Weniger anzeigen",
     "BEAN_REST_ENOUGH_FOR_ONE": "reicht für 1 Brühung",
     "BEAN_REST_ENOUGH_FOR_OTHER": "reicht für {{count}} Brühungen",
     "BEAN_REST_ENOUGH_FOR_TWO": "reicht für {{count}} Brühungen",

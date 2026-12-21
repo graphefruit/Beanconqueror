@@ -2806,6 +2806,8 @@
     "BEAN_CARD_PORTIONS_TWO": "{{count}} portions",
     "BEAN_CARD_PORTIONS_FEW": "{{count}} portions",
     "BEAN_CARD_PORTIONS_MANY": "{{count}} portions",
+    "BEAN_CARD_PORTIONS_SHOW_ALL": "Show all {{count}} portions",
+    "BEAN_CARD_PORTIONS_SHOW_LESS": "Show less",
     "BEAN_REST_ENOUGH_FOR_ONE": "enough for 1 brew",
     "BEAN_REST_ENOUGH_FOR_OTHER": "enough for {{count}} brews",
     "BEAN_REST_ENOUGH_FOR_TWO": "enough for {{count}} brews",
