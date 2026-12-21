@@ -23,7 +23,7 @@
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="176">
         @if (narrowed()) {
-          <app-active-chips [chips]="chips()" [status]="status()" (removed)="setArchive(false)" />
+          <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
         }
         @if (empty(); as empty) {
           <app-empty-state

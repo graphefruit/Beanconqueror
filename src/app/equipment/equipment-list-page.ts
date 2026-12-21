@@ -3,7 +3,6 @@ import {
   computed,
   DestroyRef,
   Directive,
-  effect,
   ElementRef,
   inject,
   Injector,
@@ -33,8 +32,8 @@ import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
-import { Announcer } from '../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
@@ -101,8 +100,6 @@ const SHOW_KEYS: Record<ListSegment, string> = {
   archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
 };
 
-/** The count of the narrowed list is said once it rests. */
-const STATUS_PAUSE_MS = 600;
 /** Frames to wait for the archive row the list scrolls to (about a second). */
 const ROW_WITHIN_FRAMES = 60;
 
@@ -188,7 +185,6 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: ListRow<E>): string => row.key;
 
-  private readonly announcer = inject(Announcer);
   private readonly chosen = signal<ListSegment>('open');
   /** Used last first (V4 K3); the sheet changes it while the page is open. */
   private readonly localOrder = signal<ListOrder>({
@@ -332,6 +328,22 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       total,
     }) as string;
   });
+  // The kind is set by the page after this field, so the key names none.
+  private readonly statusSaid = listStatusAnnouncer(
+    'equipment-list-status',
+    () => {
+      const text = countKey(
+        `${this.kind.texts}_COUNT`,
+        this.shownEntries().length,
+        this.translate.getCurrentLang() ?? 'en',
+      );
+      return {
+        narrowed: this.chips().length > 0,
+        status: this.status(),
+        count: this.translate.instant(text.key, text.params) as string,
+      };
+    },
+  );
   /**
    * "Archive · 2 entries" with its name; the head of the archived hits with
    * the number it shows.
@@ -425,23 +437,6 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     destroyRef.onDestroy(() =>
       document.removeEventListener(FOCUS_LOST_EVENT, onFocusLost),
     );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const status = this.chips().length > 0 ? this.status() : '';
-      clearTimeout(timer);
-      if (status) {
-        timer = setTimeout(
-          () =>
-            this.announcer.announce(
-              status,
-              'polite',
-              `${this.kind.texts}-status`,
-            ),
-          STATUS_PAUSE_MS,
-        );
-      }
-    });
-    destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   /**
@@ -550,7 +545,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   /** The chip "Archive ×": the current entries again, focus on the filter. */
   public removeChip(): void {
+    const label = this.chips()[0]?.label;
     this.toSegment('open');
+    this.statusSaid.removed(label ?? '');
     this.focusFilter();
   }
 

@@ -65,11 +65,11 @@ import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
-import { Announcer } from '../../services/a11y/announcer.service';
 import {
   focusAfterRender,
   focusWhenShown,
 } from '../../services/a11y/focus-when-shown';
+import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { OnDeviceAiCapability } from '../../services/aiBeanImport/on-device-ai-capability';
@@ -148,9 +148,6 @@ import {
 
 type BeanEntry = DeepReadonly<IBean>;
 type Row = BeanRow<BeanEntry>;
-
-/** The count of a narrowed list is said once typing pauses. */
-const STATUS_PAUSE_MS = 600;
 
 /** The height of a closed card in each view, before it is measured. */
 const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
@@ -242,7 +239,6 @@ export class BeansPage {
   private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
-  private readonly announcer = inject(Announcer);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -362,6 +358,18 @@ export class BeansPage {
       shown: this.rows().shown,
       total: this.entries().length,
     });
+  });
+  private readonly statusSaid = listStatusAnnouncer('bean-list-status', () => {
+    const text = countKey(
+      'BEAN_LIST_COUNT',
+      this.rows().shown,
+      this.language(),
+    );
+    return {
+      narrowed: this.narrowed(),
+      status: this.status(),
+      count: this.t(text.key, text.params),
+    };
   });
   /** A chip for each filter value, in the words of the sheet. */
   public readonly chips = computed((): ActiveChip[] => {
@@ -512,18 +520,6 @@ export class BeansPage {
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
     );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const status = this.narrowed() ? this.status() : '';
-      clearTimeout(timer);
-      if (status) {
-        timer = setTimeout(
-          () => this.announcer.announce(status, 'polite', 'bean-list-status'),
-          STATUS_PAUSE_MS,
-        );
-      }
-    });
-    destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   public search(query: string): void {
@@ -582,6 +578,7 @@ export class BeansPage {
 
   /** The × of a chip: only its value goes; with none left the focus goes to the head. */
   public async removeChip(key: string): Promise<void> {
+    const label = this.chips().find((chip) => chip.key === key)?.label;
     const next = withoutBeanFilterValue(
       this.filter(),
       this.none(),
@@ -593,6 +590,7 @@ export class BeansPage {
     }
     this.chosenStates.set(next.states);
     this.open.set(null);
+    this.statusSaid.removed(label ?? '');
     if (this.chips().length === 0) {
       this.focusOn('ion-header ion-button.filter');
     }

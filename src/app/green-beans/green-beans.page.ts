@@ -5,7 +5,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   ElementRef,
   inject,
   Injector,
@@ -58,7 +57,7 @@ import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { GREEN_BEAN_ACTION } from '../../enums/green-beans/greenBeanAction';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
-import { Announcer } from '../../services/a11y/announcer.service';
+import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
@@ -98,9 +97,6 @@ interface Row {
   readonly greenBean: GreenBeanEntry;
   readonly roasts: RoastStats;
 }
-
-/** The count of a narrowed list is said once typing pauses. */
-const STATUS_PAUSE_MS = 600;
 
 const ARCHIVE = 'archive';
 
@@ -154,7 +150,6 @@ export class GreenBeansPage {
   private readonly navController = inject(NavController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
-  private readonly announcer = inject(Announcer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly t = appText();
@@ -242,6 +237,18 @@ export class GreenBeansPage {
       ? `${count} · ${this.t('GREEN_BEAN_LIST_ARCHIVED', { count: archived })}`
       : count;
   });
+  private readonly statusSaid = listStatusAnnouncer(
+    'green-bean-list-status',
+    () => {
+      const shown = this.view().shown.length;
+      const text = countKey('GREEN_BEAN_LIST_COUNT', shown, this.language());
+      return {
+        narrowed: this.narrowed(),
+        status: this.status(),
+        count: this.t(text.key, text.params),
+      };
+    },
+  );
   /** "Sort and filter, sorted by last roasted, newest first". */
   public readonly filterSay = computed(() => {
     const { after, reversed } = greenBeanSortShown(this.sort());
@@ -305,19 +312,6 @@ export class GreenBeansPage {
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
     );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const status = this.narrowed() ? this.status() : '';
-      clearTimeout(timer);
-      if (status) {
-        timer = setTimeout(
-          () =>
-            this.announcer.announce(status, 'polite', 'green-bean-list-status'),
-          STATUS_PAUSE_MS,
-        );
-      }
-    });
-    destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   public search(query: string): void {
@@ -334,6 +328,12 @@ export class GreenBeansPage {
     if (!on) {
       this.focusAfterRender('ion-header ion-button.filter');
     }
+  }
+
+  /** The chip "Archive ×": the current green beans again. */
+  public removeChip(): void {
+    this.setArchive(false);
+    this.statusSaid.removed(this.t('TAB_ARCHIVE'));
   }
 
   /** The button of the empty list: add a green bean, or show the archive. */

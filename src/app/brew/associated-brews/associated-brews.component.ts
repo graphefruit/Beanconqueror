@@ -31,6 +31,7 @@ import {
 } from '../../../components/virtual-list/virtual-list.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { listStatusSaid } from '../../../services/a11y/list-status';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import {
   BrewNarrowing,
@@ -44,6 +45,7 @@ import {
 } from '../../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../../stores/brews/brew-list.store';
 import { CardLevelChoice } from '../../../stores/core/card-level-choice';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { field } from '../../../stores/core/stored-entry-fields';
 import { burrIdOfBrew } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
@@ -143,10 +145,22 @@ export class AssociatedBrewsComponent {
   /** Shows every brew again; the focus goes to Back, the chip is gone. */
   protected removeNarrowing(): void {
     this.narrowed.set(false);
+    const count = this.rows().length;
+    const words = pluralKey(
+      'BREW_LIST_COUNT',
+      count,
+      this.translate.getCurrentLang() ?? 'en',
+    );
     this.announcer.announce(
-      this.translate.instant('BREWS_FILTER_REMOVED', {
-        count: this.rows().length,
-      }) as string,
+      listStatusSaid(
+        {
+          narrowed: false,
+          status: '',
+          count: this.translate.instant(words, { count }) as string,
+        },
+        this.narrowLabel(),
+        (key, params) => this.translate.instant(key, params) as string,
+      ),
     );
     afterNextRender(
       () => {
