@@ -363,7 +363,7 @@ describe('devices group', () => {
       expect(
         rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
       ).toEqual(['Decent Scale S1']);
-      expect(rowName(rows[0])).toBe('Decent Scale, S 1');
+      expect(rowName(rows[0])).toBe('Decent Scale, S1');
       const add = item('Add a second scale');
       expect(add.closest('ion-list')).toBe(rows[0].closest('ion-list'));
       // Its values are on its own page, as with two scales.
@@ -390,7 +390,7 @@ describe('devices group', () => {
       TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
       await harness.settle();
 
-      expect(rowName(scaleRows()[0])).toBe('S1, S 1, connected');
+      expect(rowName(scaleRows()[0])).toBe('S1, S1, connected');
     });
 
     describe('the page of the one scale', () => {
@@ -440,7 +440,7 @@ describe('devices group', () => {
 
         expect(statusLine()).toBe('S1 · not connected');
         expect(statusName()).toBe(
-          'Decent Scale, S 1, not connected, rename or forget',
+          'Decent Scale, S1, not connected, Rename · Forget',
         );
         expect(status().getAttribute('aria-haspopup')).toBe('dialog');
         expect(harness.element.textContent).not.toContain('2025');
@@ -663,7 +663,7 @@ describe('devices group', () => {
           'LUNAR-2 S2 · for Filter · connected',
         ]);
         expect(rowName(scaleRows()[1])).toBe(
-          'LUNAR-2, S 2, for Filter, connected',
+          'LUNAR-2, S2, for Filter, connected',
         );
       });
 
@@ -759,7 +759,7 @@ describe('devices group', () => {
 
         expect(statusLine()).toBe('S2 · not connected');
         expect(statusName()).toBe(
-          'LUNAR-2, S 2, not connected, rename or forget',
+          'LUNAR-2, S2, not connected, Rename · Forget',
         );
         expect(nameOf(item('Use for'))).toContain('Filter');
         button('Connect').click();
@@ -789,7 +789,7 @@ describe('devices group', () => {
         await harness.settle();
         expect(statusLine()).toBe('S2 · connected · Battery 80%');
         expect(statusName()).toBe(
-          'LUNAR-2, S 2, connected, Battery 80%, rename or forget',
+          'LUNAR-2, S2, connected, Battery 80%, Rename · Forget',
         );
 
         scale.reportBattery(0);

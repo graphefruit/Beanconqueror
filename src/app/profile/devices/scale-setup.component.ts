@@ -156,7 +156,7 @@ function knownScale(
           (click)="openSheet()"
         >
           <ion-label class="ion-text-wrap">
-            <span class="scale-status">{{ s.line }}</span>
+            <span class="scale-status">{{ s.line }}</span>&ngsp;
             <p class="bq-state">
               {{ 'KNOWN_DEVICES.RENAME_OR_FORGET' | translate }}
             </p>
@@ -373,7 +373,8 @@ export class ScaleSetupComponent {
       searching: searchState === 'searching',
       word,
       line: line.line,
-      said: `${line.said}, ${this.translate.instant('KNOWN_DEVICES.RENAME_OR_FORGET_SAID') as string}`,
+      // With the words below it, so that the name holds what is shown.
+      said: `${line.said}, ${this.translate.instant('KNOWN_DEVICES.RENAME_OR_FORGET') as string}`,
       known,
       acaia: hasAcaiaValues(scaleTypeOf(settings, setup.id)),
       values: setupValues(settings, setup.id),

@@ -621,7 +621,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           const chooser = await openChooser(type);
 
           expect(chooser.newDevices()).toEqual([
-            { id: 'bb', type: 'X', title: 'X', line: 'BB', said: 'X, B B' },
+            { id: 'bb', type: 'X', title: 'X', line: 'BB', said: 'X, BB' },
           ]);
           chooser.ngOnDestroy();
           await drainMicrotasks();
@@ -855,9 +855,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
         'LUNAR CTED',
         'Decent Scale CHEN',
       ]);
-      expect(radios[1].getAttribute('aria-label')).toBe(
-        'Decent Scale, C H E N',
-      );
+      expect(radios[1].getAttribute('aria-label')).toBe('Decent Scale, CHEN');
       expect(
         radios[1].querySelector('.chooser-line')?.getAttribute('aria-hidden'),
       ).toBe('true');

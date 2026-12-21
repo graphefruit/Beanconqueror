@@ -20,7 +20,6 @@ import {
   sanitizeKnownDevices,
   seedKnownDevices,
   shortId,
-  spelledId,
   withConnected,
   withDeviceKnownDevices,
   withLabel,
@@ -831,10 +830,6 @@ describe('known Bluetooth devices', () => {
     it('does not count the device itself, also in another case', () => {
       expect(shortId('AA:BB:CC:DD:3F:2A', ['aa:bb:cc:dd:3f:2a'])).toBe('3F2A');
     });
-
-    it('is spoken character by character', () => {
-      expect(spelledId('3F2A')).toBe('3 F 2 A');
-    });
   });
 
   describe('the rows give the short id', () => {
@@ -864,11 +859,11 @@ describe('known Bluetooth devices', () => {
         deviceLine('BOOKOO_SC', '3F2A', ['for filter', undefined, 'connected']),
       ).toEqual({
         line: '3F2A · for filter · connected',
-        said: 'BOOKOO_SC, 3 F 2 A, for filter, connected',
+        said: 'BOOKOO_SC, 3F2A, for filter, connected',
       });
       expect(deviceLine('MEATER', 'EE11')).toEqual({
         line: 'EE11',
-        said: 'MEATER, E E 1 1',
+        said: 'MEATER, EE11',
       });
     });
   });

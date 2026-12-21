@@ -492,11 +492,6 @@ export function shortId(id: string, others: readonly string[] = []): string {
   return clash ? end(id, 6) : own;
 }
 
-/** A short id said character by character: "3 F 2 A". */
-export function spelledId(short: string): string {
-  return [...short].join(' ');
-}
-
 /** The one word a row of the known devices shows after its id. */
 export type KnownRowWord = 'connected' | 'in-use' | 'other-phone';
 
@@ -543,7 +538,8 @@ export function inUseFields(
 /**
  * The line below the name of a device, its id short and then what else
  * applies, "3F2A · for filter · connected", and what a screen reader hears
- * for the whole row: "BOOKOO_SC, 3 F 2 A, for filter, connected".
+ * for the whole row: "BOOKOO_SC, 3F2A, for filter, connected". The id is
+ * said as shown, so that a name spoken by voice control matches the label.
  */
 export function deviceLine(
   title: string,
@@ -553,6 +549,6 @@ export function deviceLine(
   const shown = extras.filter((extra): extra is string => !!extra);
   return {
     line: [short, ...shown].join(' · '),
-    said: [title, spelledId(short), ...shown].join(', '),
+    said: [title, short, ...shown].join(', '),
   };
 }

@@ -134,7 +134,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   // The scale is listed; saved, not connected, its page offers only to connect it.
   await openDevicePage(page, 'Scale');
   await devicePage(page)
-    .getByRole('button', { name: 'DECENT, E E 0 1', exact: true })
+    .getByRole('button', { name: 'DECENT, EE01', exact: true })
     .click();
   await expect(
     devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
@@ -406,7 +406,7 @@ test('a saved scale offers Connect, not Disconnect, and is forgotten from the sh
   await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
   await openDevicePage(page, 'Scale');
   await devicePage(page)
-    .getByRole('button', { name: 'DECENT, E E 0 1', exact: true })
+    .getByRole('button', { name: 'DECENT, EE01', exact: true })
     .click();
   const scale = devicePage(page);
   await expect(
@@ -418,7 +418,7 @@ test('a saved scale offers Connect, not Disconnect, and is forgotten from the sh
 
   await scale
     .getByRole('button', {
-      name: 'DECENT, E E 0 1, not connected, rename or forget',
+      name: 'DECENT, EE01, not connected, Rename · Forget',
     })
     .click();
   const sheet = page.getByRole('dialog', { name: 'DECENT' });
@@ -586,7 +586,7 @@ test('the known scales come first, picking one only selects it, and one not foun
   await openDevicePage(page, 'Scale');
   // The chooser opens from the page of the scale in use, to switch it.
   await devicePage(page)
-    .getByRole('button', { name: /^Decent Scale, for everything/ })
+    .getByRole('button', { name: 'Decent Scale, EE01', exact: true })
     .click();
   await devicePage(page)
     .getByRole('button', { name: 'Switch device', exact: true })
@@ -601,8 +601,8 @@ test('the known scales come first, picking one only selects it, and one not foun
   await expect(scales).toHaveCount(2);
   // The scale in use first, then the others by their last connection: name and
   // the end of the id, no type, no date and no whole id.
-  await expect(scales.first()).toHaveAccessibleName('Decent Scale, E E 0 1');
-  await expect(scales.nth(1)).toHaveAccessibleName('LUNAR-123, E E 0 3');
+  await expect(scales.first()).toHaveAccessibleName('Decent Scale, EE01');
+  await expect(scales.nth(1)).toHaveAccessibleName('LUNAR-123, EE03');
   await expect(known).not.toContainText('last connected');
   await expect(known).not.toContainText('AA:BB');
   // Ionic cuts a radio label off at one line; each entry stays readable in full.
@@ -710,7 +710,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
   expect(results.violations.map(({ id }) => id)).toEqual([]);
 
   // Renaming with the keyboard: the row opens its sheet, which has a named field.
-  await page.getByRole('button', { name: 'MEATER 1, E E 1 1' }).press('Enter');
+  await page.getByRole('button', { name: 'MEATER 1, EE11' }).press('Enter');
   const sheet = page.getByRole('dialog', { name: 'MEATER 1' });
   await opened(sheet);
   await page.getByRole('menuitem', { name: 'Rename' }).press('Enter');
@@ -728,7 +728,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
     ]);
 
   // Forgetting a device that is not connected asks nothing; Undo is offered.
-  await page.getByRole('button', { name: 'Kitchen, E E 1 2' }).press('Enter');
+  await page.getByRole('button', { name: 'Kitchen, EE12' }).press('Enter');
   await opened(page.getByRole('dialog', { name: 'Kitchen' }));
   await page
     .getByRole('menuitem', { name: 'Forget Brews stay' })
@@ -737,13 +737,11 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
   await expect(devices).toHaveCount(1);
   await expect(toast(page, 'Kitchen · EE12 forgotten')).toBeVisible();
   // Focus goes to the device now at its place.
-  await expect(
-    page.getByRole('button', { name: 'Grill, E E 1 1' }),
-  ).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Grill, EE11' })).toBeFocused();
 
   // The thermometer in use is offline: forgotten at once as well, and
   // forgetting still stops its connecting by its id.
-  await page.getByRole('button', { name: 'Grill, E E 1 1' }).press('Enter');
+  await page.getByRole('button', { name: 'Grill, EE11' }).press('Enter');
   await opened(page.getByRole('dialog', { name: 'Grill' }));
   await page
     .getByRole('menuitem', { name: 'Forget Brews stay' })

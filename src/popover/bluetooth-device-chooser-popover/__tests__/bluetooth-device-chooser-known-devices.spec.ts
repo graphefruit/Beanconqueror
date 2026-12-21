@@ -937,7 +937,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
             ...machine,
             title: 'Meticulous',
             line: 'CC',
-            said: 'Meticulous, C C',
+            said: 'Meticulous, CC',
           },
         ]);
         expect(chooser.switching()).toBeFalse();

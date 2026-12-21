@@ -32,12 +32,12 @@ import { DEVICE_KIND_TITLE } from './devices';
   imports: [TranslatePipe, KnownDevicesComponent, EmptyStateComponent],
   template: `
     @if (empty()) {
-      <!-- Its button takes focus when the last known device was forgotten. -->
+      <!-- No heading of its own beside the page title; its button takes focus when the last known device was forgotten. -->
       <app-empty-state
         class="known-empty"
         icon="bluetooth-outline"
-        [title]="'DEVICES.KNOWN_EMPTY' | translate"
-        [text]="'DEVICES.KNOWN_NOTE' | translate"
+        [text]="'DEVICES.KNOWN_EMPTY' | translate"
+        [note]="'DEVICES.KNOWN_NOTE' | translate"
         [action]="'CONNECT_SCALE' | translate"
         (acted)="connectScale()"
       />

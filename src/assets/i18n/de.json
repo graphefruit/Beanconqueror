@@ -1681,8 +1681,7 @@
         "NAME": "Name",
         "IN_USE": "in Gebrauch",
         "RENAMED": "Gespeichert: {{name}}",
-        "RENAME_OR_FORGET": "Umbenennen · Vergessen",
-        "RENAME_OR_FORGET_SAID": "Umbenennen oder Vergessen"
+        "RENAME_OR_FORGET": "Umbenennen · Vergessen"
     },
     "SCALE_ROLE": {
         "USE_FOR": "Verwenden für",

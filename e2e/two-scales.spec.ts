@@ -82,10 +82,10 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
 
   await expect(scaleRows(page)).toHaveCount(2);
   await expect(scaleRows(page).nth(0)).toHaveAccessibleName(
-    'Decent Scale, E E 0 E, for everything',
+    'Decent Scale, EE0E, for everything',
   );
   await expect(scaleRows(page).nth(1)).toHaveAccessibleName(
-    'LUNAR-F, E E 0 F, for Filter',
+    'LUNAR-F, EE0F, for Filter',
   );
   // Below the name: the end of its id and the role; a word only when connected.
   await expect(devicePage(page).getByText('EE0F · for Filter')).toBeVisible();
@@ -102,11 +102,13 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   ).toBeVisible();
   // The status card opens renaming and forgetting.
   const card = devicePage(page).getByRole('button', {
-    name: 'LUNAR-F, E E 0 F, not connected, rename or forget',
+    name: 'LUNAR-F, EE0F, not connected, Rename · Forget',
   });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('EE0F · not connected');
-  await expect(card).toContainText('Rename · Forget');
+  await expect(
+    devicePage(page).getByText('EE0F · not connected'),
+  ).toBeVisible();
+  await expect(devicePage(page).getByText('Rename · Forget')).toBeVisible();
 
   await devicePage(page)
     .getByRole('button', { name: /^Use for/ })
@@ -183,7 +185,7 @@ test('a scale from before two scales is the one for everything, and nothing is w
   // Listed as the one for everything, with the offer of a second one below it.
   await expect(scaleRows(page)).toHaveCount(1);
   await expect(scaleRows(page).first()).toHaveAccessibleName(
-    'Decent Scale, E E 0 E',
+    'Decent Scale, EE0E',
   );
   await expect(
     devicePage(page).getByRole('button', { name: 'Add a second scale' }),
@@ -224,10 +226,10 @@ test('a scale an older version switched to takes the role of the scale it replac
 
   await expect(scaleRows(page)).toHaveCount(2);
   await expect(scaleRows(page).nth(0)).toHaveAccessibleName(
-    'LUNAR-G, E E 0 1, for everything',
+    'LUNAR-G, EE01, for everything',
   );
   await expect(scaleRows(page).nth(1)).toHaveAccessibleName(
-    'LUNAR-F, E E 0 F, for Filter',
+    'LUNAR-F, EE0F, for Filter',
   );
   // Read, not written: the stored setups stay as the older version left them.
   expect(await storedSetting(page, 'scale_setups')()).toEqual([

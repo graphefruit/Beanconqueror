@@ -11,8 +11,8 @@
   <ion-item role="listitem" lines="full" button detail="true" class="known-row" aria-haspopup="dialog"
     [attr.aria-label]="row.said" (click)="open(row, index)">
     <ion-label class="ion-text-wrap">
-      <div class="known-name">{{ row.shownTitle }}</div>
-      <p class="known-line">{{ row.line }}</p>
+      <!-- The space keeps name and line apart in the text a label is checked against. -->
+      <div class="known-name">{{ row.shownTitle }}</div>&ngsp;<p class="known-line">{{ row.line }}</p>
     </ion-label>
   </ion-item>
   }

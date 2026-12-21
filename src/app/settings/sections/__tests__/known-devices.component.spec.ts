@@ -162,7 +162,7 @@ describe('KnownDevicesComponent', () => {
       items.map((row) =>
         row.shadowRoot.querySelector('button').getAttribute('aria-label'),
       ),
-    ).toEqual(['Kitchen, T 2, in use', 'MEATER 1, T 1']);
+    ).toEqual(['Kitchen, T2, in use', 'MEATER 1, T1']);
   });
 
   it('goes one heading level down where the page is shown below another title', async () => {
