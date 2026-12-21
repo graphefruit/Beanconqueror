@@ -2,6 +2,7 @@ import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 
 const DEFAULT_TEMPERATURE = 0.1;
 const TEMPERATURE_REJECTION_PATTERNS: readonly RegExp[] = [
+  /\btemperature\s+is\s+controlled\s+by\s+reasoning_effort\b/i,
   /["'`]?\btemperature\b["'`]?(?:\s+(?:parameter|setting|value))?\s+(?:is\s+)?(?:unsupported|not supported|deprecated)\b/i,
   /\b(?:unsupported|not supported|deprecated)\b(?:\s+(?:parameter|setting|value))?[\s:'"`-]*\btemperature\b["'`]?/i,
   /\btemperature\b[\s\S]{0,160}\bonly\s+(?:the\s+)?default\b/i,

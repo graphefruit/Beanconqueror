@@ -523,6 +523,43 @@ describe('cloud-llm-communication.service', () => {
       expect(secondBody.temperature).toBeUndefined();
     });
 
+    it('retries without temperature when Mistral says reasoning_effort controls it', async () => {
+      const config = createConfig({
+        provider: AI_PROVIDER_ENUM.MISTRAL,
+        model: 'mistral-5-0-flash',
+      });
+      const success = mockFetchResponse({
+        choices: [{ message: { content: 'Retried response' } }],
+        model: config.model,
+      });
+      fetchSpy.and.returnValues(
+        Promise.resolve(
+          mockFetchResponse(
+            {
+              type: 'invalid_request_invalid_args',
+              code: '3051',
+              message:
+                'temperature is controlled by reasoning_effort for this model; omit it or use 1.0.',
+              param: null,
+            },
+            400,
+          ),
+        ),
+        Promise.resolve(success),
+        Promise.resolve(success),
+      );
+
+      const result = await sendCloudLLMPrompt(config, messages);
+      expect(result.content).toBe('Retried response');
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(requestBodyForCall(0).temperature).toBe(0.1);
+      expect(requestBodyForCall(1).temperature).toBeUndefined();
+
+      await sendCloudLLMPrompt(config, messages);
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      expect(requestBodyForCall(2).temperature).toBeUndefined();
+    });
+
     it('should retry without temperature after an Anthropic deprecation error', async () => {
       // Arrange
       const config = createConfig({
