@@ -29,7 +29,7 @@ import { AsyncImageComponent } from '../../async-image/async-image.component';
       <img class="cover" alt="" [src]="src" (load)="imageLoaded.set(true)" />
     }
     @if (photo(); as path) {
-      <async-image class="cover" [filePath]="path" />
+      <async-image class="cover" [filePath]="path" thumbnail />
     }
   `,
 })

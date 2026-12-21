@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ThumbnailService } from '../../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { AsyncImageComponent } from '../async-image.component';
 
@@ -59,5 +60,25 @@ describe('AsyncImageComponent', () => {
     await show('a.jpg');
     await show('b.jpg');
     expect(image()?.getAttribute('src')).toBe('http://localhost/b.jpg');
+  });
+
+  it('loads and decodes images lazily and asynchronously', async () => {
+    await show('https://example.com/bean.png');
+    expect(image()?.getAttribute('loading')).toBe('lazy');
+    expect(image()?.getAttribute('decoding')).toBe('async');
+  });
+
+  it('uses ThumbnailService when thumbnail mode is enabled', async () => {
+    const thumbService = TestBed.inject(ThumbnailService);
+    const spy = spyOn(thumbService, 'getThumbnailSrc').and.resolveTo(
+      'http://localhost/_capacitor_file_/cache/thumbnails/a.jpg',
+    );
+    fixture.componentRef.setInput('thumbnail', true);
+    await show('a.jpg');
+    expect(spy).toHaveBeenCalledOnceWith('a.jpg');
+    expect(getInternalFileSrc).not.toHaveBeenCalled();
+    expect(image()?.getAttribute('src')).toBe(
+      'http://localhost/_capacitor_file_/cache/thumbnails/a.jpg',
+    );
   });
 });
