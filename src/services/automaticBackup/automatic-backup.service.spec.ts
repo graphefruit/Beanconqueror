@@ -227,4 +227,30 @@ describe('AutomaticBackupService', () => {
     jasmine.clock().tick(3000);
     expect(runs.length).toBe(2);
   });
+
+  it('defers a waiting backup while the user is typing or tapping, up to the max defer cap', () => {
+    jasmine.clock().mockDate(new Date(1_700_000_000_000));
+    changeStorage();
+    jasmine.clock().tick(2000);
+    document.dispatchEvent(new Event('keydown'));
+    jasmine.clock().tick(2000);
+    expect(runs.length).toBe(0);
+
+    // Stops interacting -> writes 3 seconds after last interaction.
+    jasmine.clock().tick(1000);
+    expect(runs.length).toBe(1);
+  });
+
+  it('still writes once the 30 second defer cap is reached under continuous activity', () => {
+    jasmine.clock().mockDate(new Date(1_700_000_000_000));
+    changeStorage();
+    for (let i = 0; i < 14; i++) {
+      jasmine.clock().tick(2000);
+      document.dispatchEvent(new Event('pointerdown'));
+    }
+    expect(runs.length).toBe(0);
+
+    jasmine.clock().tick(2000);
+    expect(runs.length).toBe(1);
+  });
 });
