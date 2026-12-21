@@ -2656,7 +2656,6 @@
     "LIST_HEAD_TO_TOP": "Back to top",
     "LIST_LIMITS": "Limits",
     "LIST_LIMIT_REMOVE": "{{name}}, remove filter",
-    "LIST_LIMITS_RESET": "Reset all",
     "LIST_CHIP_FAVOURITES": "Favourites",
     "LIST_ONLY_FAVOURITES": "Only favourites",
     "LIST_ONLY_SELF_ROASTED": "Only self-roasted",

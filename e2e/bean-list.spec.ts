@@ -183,7 +183,7 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
     .getByRole('button', { name: /^Show / })
     .click();
   await dialogsClosed(page);
-  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
+  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset filters']);
   await expect(stateHeads(page)).toHaveText(['Frozen · 2', 'Archived · 3']);
   await expect(stateHeads(page).first()).toHaveAccessibleName(
     'Frozen, 2 beans',
@@ -195,13 +195,15 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
   await expect(beanCardHead(page, BEANS.archived)).toHaveAccessibleName(
     /, Archived$/,
   );
-  await page.getByRole('button', { name: 'Reset all', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Reset filters', exact: true })
+    .click();
   await expect
     .poll(async () => (await beanNames(page)).slice(0, 2))
     .toEqual(STOCK.slice(0, 2));
   await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
+  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset filters']);
 });
 
 test('roast type Filter with only the beans in stock shows no frozen bean, but a thawed one, named thawed', async ({

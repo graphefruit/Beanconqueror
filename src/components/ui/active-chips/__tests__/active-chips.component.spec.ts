@@ -41,7 +41,7 @@ describe('ActiveChipsComponent', () => {
     translate.setTranslation('de', {
       LIST_LIMITS: 'Eingrenzungen',
       LIST_LIMIT_REMOVE: '{{name}}, Filter entfernen',
-      LIST_LIMITS_RESET: 'Alle zurücksetzen',
+      LIST_FILTER_RESET_ALL: 'Filter zurücksetzen',
     });
     translate.use('de');
     fixture = TestBed.createComponent(ActiveChipsComponent);
@@ -76,17 +76,26 @@ describe('ActiveChipsComponent', () => {
     );
   });
 
-  it('offers "Reset all" at the end of the line from two chips on', async () => {
+  it('offers "Reset filters" at the end of the line from two chips on', async () => {
     expect(reset()).toBeNull();
     await show(three);
     const line = element().querySelector('[role="group"]');
     expect(line.lastElementChild).toBe(reset());
-    expect(reset().textContent.trim()).toBe('Alle zurücksetzen');
+    expect(reset().textContent.trim()).toBe('Filter zurücksetzen');
 
     let cleared = 0;
     fixture.componentInstance.cleared.subscribe(() => cleared++);
     reset().click();
     expect(cleared).toBe(1);
+  });
+
+  it('wraps "Reset filters" rather than cutting it off where it is wider than the screen', async () => {
+    document.body.appendChild(element());
+    await show(three);
+    const style = getComputedStyle(reset());
+    expect(style.whiteSpace).toBe('normal');
+    expect(parseFloat(style.maxWidth)).toBeLessThan(window.innerWidth);
+    element().remove();
   });
 
   it('keeps one line that scrolls and fades out where it runs on', async () => {
