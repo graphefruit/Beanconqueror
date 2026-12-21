@@ -144,6 +144,25 @@ export async function startWithBeanPhotos(
   return { card: await findBean(page, BEANS.blend), data };
 }
 
-/** The photos of the gallery: one slide per photo, named "1 / 2", "2 / 2", … */
-export const photoSlides = (page: Page): Locator =>
-  page.getByRole('group', { name: /^\d+ \/ \d+$/ });
+/**
+ * The photos of an entry in full (gallery, or a photo of a form), titled
+ * after the entry. Ionic puts the content of a dialog into it through a slot,
+ * so the dialog is found by its element: the dark modal of the photos.
+ */
+export const photoGallery = (page: Page, name: string): Locator =>
+  // eslint-disable-next-line playwright/no-raw-locators -- see above
+  page.locator('ion-modal.bq-always-dark').filter({
+    has: page.getByRole('heading', { level: 1, name, exact: true }),
+  });
+
+/** Photo `index` (from 1) of `count` in a gallery or a photo of a form, named after its entry. */
+export const galleryPhoto = (
+  gallery: Locator,
+  name: string,
+  index: number,
+  count: number,
+): Locator =>
+  gallery.getByRole('img', {
+    name: `${name}, photo ${index} of ${count}`,
+    exact: true,
+  });

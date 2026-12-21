@@ -1,3 +1,5 @@
+@use '../../theme/photo-thumb' as photo;
+
 // A row of small pictures and the tile to add one. It wraps instead of
 // scrolling sideways, so every photo and the tile stay reachable.
 :host {
@@ -6,15 +8,14 @@
 }
 
 .row {
-  // Grows with the text, so that the tile and the pictures stay alike.
-  --photo-size: max(56px, 3.5rem);
-
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bq-space-2);
+  @include photo.row;
 }
 
-.thumb,
+.thumb {
+  @include photo.thumb;
+}
+
+// The tile grows with the text like the pictures.
 .add {
   min-width: var(--photo-size);
   min-height: var(--photo-size);
@@ -27,37 +28,6 @@
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: var(--bq-focus-ring-offset);
   }
-}
-
-// The picture lies over the symbol, which shows when the file cannot be read.
-.thumb {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--photo-size);
-  height: var(--photo-size);
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--bq-border-subtle);
-  background: var(--bq-surface-icon);
-
-  > .placeholder,
-  > async-image {
-    grid-area: 1 / 1;
-  }
-
-  // Positioned: ion-icon paints like a positioned element (contain: strict)
-  // and would otherwise lie over the picture.
-  > async-image {
-    position: relative;
-    width: 100%;
-    height: 100%;
-  }
-}
-
-.placeholder {
-  font-size: 1.5rem;
-  color: var(--bq-text-secondary);
 }
 
 // The cover photo, which the cards show.

@@ -63,3 +63,41 @@ export function isFileReferenced(
   }
   return false;
 }
+
+/** The photo `delta` places from `index`; the gallery stops at both ends. */
+export function photoStep(index: number, count: number, delta: number): number {
+  return Math.min(Math.max(index + delta, 0), Math.max(count - 1, 0));
+}
+
+/**
+ * Whether photo `at` is loaded while photo `active` is shown: that one and
+ * its neighbours, so a swipe finds the next one ready and many large photos
+ * do not fill the memory.
+ */
+export function photoLoaded(at: number, active: number): boolean {
+  return Math.abs(at - active) <= 1;
+}
+
+/** What a screen reader says for photo `index`: "Kiambu AA, photo 2 of 3". */
+export function photoAlt(
+  name: string,
+  index: number,
+  count: number,
+  missing: boolean,
+): { key: string; params: { name: string; index: number; count: number } } {
+  const named = name.trim() !== '';
+  const key = named ? 'PHOTO_ALT' : 'PHOTO_OF';
+  return {
+    key: missing ? `${key}_MISSING` : key,
+    params: { name, index: index + 1, count },
+  };
+}
+
+/** The name a gallery shows its entry by; a brew by the name of its bean. */
+export function photoTitle(
+  entry: { readonly name?: unknown } | { getBean(): unknown },
+): string {
+  const named = 'getBean' in entry ? entry.getBean() : entry;
+  const name = (named as { name?: unknown } | undefined)?.name;
+  return typeof name === 'string' ? name.trim() : '';
+}

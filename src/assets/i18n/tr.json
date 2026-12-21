@@ -180,7 +180,6 @@
     "CSV_FILE_DOWNLOADED_SUCCESSFULLY": "CSV dosyası '{{fileName}}' indirme klasörünüze başarıyla indirildi!",
     "ADD_BREW": "Demleme ekle",
     "CHOOSE": "Seç",
-    "CHOOSE_PHOTO_OR_LIBRARY": "Fotoğrafı kaydedin veya fotoğraf galerisinden seçin.",
     "RECORD": "Kaydet",
     "PAGE_BEAN_INFORMATION": "Çekirdek bilgisi",
     "PAGE_BEAN_INFORMATION_GOOD_BREWS": "İyi",

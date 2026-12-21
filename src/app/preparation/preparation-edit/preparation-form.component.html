@@ -266,7 +266,7 @@
   <h2 class="bq-section-title">{{ 'PREPARATION_FORM_PHOTO' | translate }}</h2>
   <ion-list class="bq-rows" inset>
     <ion-item class="photo-row">
-      <photo-add [(data)]="photos" />
+      <photo-add [(data)]="photos" [name]="prepForm.name().value()" />
     </ion-item>
   </ion-list>
 </ng-template>

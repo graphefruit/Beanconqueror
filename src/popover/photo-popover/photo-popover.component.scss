@@ -1,13 +1,38 @@
-// One photo of a form, with a symbol behind it that shows when its file
-// cannot be read.
-.photo {
+// Dark in both modes: the modal carries .bq-always-dark (UIImage).
+ion-toolbar {
+  --background: var(--bq-surface-page);
+}
+
+// Centred under the close button; at large text it wraps instead of being
+// cut, so the whole name stays readable.
+.title {
+  margin: 0;
+  font-size: var(--bq-type-ui-label);
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+swiper-slide {
+  height: 100%;
+}
+
+// The photo as large as the screen leaves, uncut; the placeholder in the
+// same cell.
+.frame {
   display: grid;
-  // One cell as large as the screen leaves, so the photo can shrink to it.
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   box-sizing: border-box;
+  width: 100%;
   height: 100%;
-  padding: var(--bq-space-4);
+  padding: var(--bq-space-2);
 
   > * {
     grid-area: 1 / 1;
@@ -25,9 +50,108 @@
   }
 }
 
-.placeholder {
-  font-size: 3rem;
+// Grows with the text; at large text it scrolls, so the way to delete the
+// photo stays readable.
+.missing {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-2);
+  width: min(100%, 480px);
+  min-height: min(100%, 360px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--bq-space-4);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-icon);
   color: var(--bq-text-secondary);
+  text-align: center;
+
+  ion-icon {
+    flex: none;
+    font-size: 3rem;
+  }
+
+  p {
+    margin: 0;
+    max-width: 28em;
+    line-height: var(--bq-leading-body);
+  }
+}
+
+.missing-title {
+  font-weight: 600;
+  color: var(--bq-text-primary);
+}
+
+// "‹ Photo 2 of 3 ›": position in words and the way without swiping. At
+// large text on a small phone the words take their own line above the
+// arrows, which stay at the edges.
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-1);
+  min-height: 56px;
+  padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-2);
+}
+
+@media (max-width: 480px) {
+  .bar.stacked {
+    justify-content: space-between;
+
+    .position {
+      order: -1;
+      flex-basis: 100%;
+      text-align: center;
+    }
+  }
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font-size: 1.5rem;
+  cursor: pointer;
+
+  ion-icon {
+    color: inherit;
+  }
+
+  &[aria-disabled='true'] {
+    color: var(--bq-text-secondary);
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.position {
+  margin: 0;
+  padding: 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  font-weight: 500;
+  color: var(--bq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+ion-footer > .position {
+  padding: var(--bq-space-2) var(--bq-space-4) 0;
+  text-align: center;
 }
 
 // Side by side while both fit; else one above the other, each as wide as

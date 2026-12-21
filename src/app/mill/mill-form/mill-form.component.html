@@ -14,7 +14,7 @@
 <ion-content>
   <!-- Photos, model and name in one card, each field with its name above it (K10). -->
   <div class="bq-card top">
-    <photo-add [(data)]="photos" />
+    <photo-add [(data)]="photos" [name]="millForm.name().value()" />
     <div class="bq-field-group">
       <span class="bq-field-label" aria-hidden="true">{{ 'MILL_MODEL' | translate }}</span>
       <button

@@ -180,7 +180,6 @@
     "CSV_FILE_DOWNLOADED_SUCCESSFULLY": "Le fichier CSV '{{fileName}}' a été téléchargé avec succès dans ton dossier de téléchargement !",
     "ADD_BREW": "Ajouter une infusion",
     "CHOOSE": "Choisir",
-    "CHOOSE_PHOTO_OR_LIBRARY": "Enregistrer une photo ou la choisir dans la galerie de photos.",
     "RECORD": "Prendre une photo",
     "PAGE_BEAN_INFORMATION": "Informations sur les grains de café",
     "PAGE_BEAN_INFORMATION_GOOD_BREWS": "Bon",

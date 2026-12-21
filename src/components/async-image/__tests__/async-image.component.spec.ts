@@ -52,6 +52,48 @@ describe('AsyncImageComponent', () => {
     expect(image()).toBeNull();
   });
 
+  describe('whether the photo is missing', () => {
+    const missing = (): boolean => fixture.componentInstance.missing();
+
+    it('is not missing while it loads or once it shows', async () => {
+      let found: (src: string) => void = () => undefined;
+      getInternalFileSrc.and.returnValue(
+        new Promise<string>((resolve) => (found = resolve)),
+      );
+      fixture.componentRef.setInput('filePath', 'beans/a.jpg');
+      fixture.detectChanges();
+      expect(missing()).toBeFalse();
+      found('http://localhost/a.jpg');
+      await fixture.whenStable();
+      expect(missing()).toBeFalse();
+    });
+
+    it('is missing when the file cannot be read or gives no address', async () => {
+      getInternalFileSrc.and.rejectWith(new Error('File does not exist'));
+      await show('beans/gone.jpg');
+      expect(missing()).toBeTrue();
+      getInternalFileSrc.and.resolveTo('');
+      await show('beans/web.jpg');
+      expect(missing()).toBeTrue();
+    });
+
+    it('is missing when the image does not load, until the path changes', async () => {
+      getInternalFileSrc.and.resolveTo('http://localhost/broken.jpg');
+      await show('beans/broken.jpg');
+      image()?.dispatchEvent(new Event('error'));
+      await fixture.whenStable();
+      expect(missing()).toBeTrue();
+      expect(image()).toBeNull();
+      await show('beans/other.jpg');
+      expect(missing()).toBeFalse();
+    });
+
+    it('is not missing without a path', async () => {
+      await show(undefined);
+      expect(missing()).toBeFalse();
+    });
+  });
+
   it('shows the new photo when the path changes', async () => {
     getInternalFileSrc.and.callFake((path) =>
       Promise.resolve(`http://localhost/${path}`),

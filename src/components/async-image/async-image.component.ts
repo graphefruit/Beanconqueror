@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
+  linkedSignal,
   resource,
 } from '@angular/core';
 import { SafeResourceUrl } from '@angular/platform-browser';
@@ -25,6 +27,25 @@ export class AsyncImageComponent {
     params: () => this.filePath() || undefined,
     loader: ({ params }) => this.imageSrc(params),
   });
+  /** The image did not load from its address; reset with the next path. */
+  protected readonly failed = linkedSignal({
+    source: this.filePath,
+    computation: () => false,
+  });
+  protected readonly shown = computed(() =>
+    this.failed() ? undefined : this.src.value(),
+  );
+  /**
+   * The photo has no file to show: it cannot be read, has no address (the
+   * web build) or does not load. False while it loads, so no placeholder
+   * flashes up.
+   */
+  public readonly missing = computed(
+    () =>
+      !!this.filePath() &&
+      (this.failed() ||
+        (this.src.status() === 'resolved' && !this.src.value())),
+  );
 
   private async imageSrc(
     filePath: string,

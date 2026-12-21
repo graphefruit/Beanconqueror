@@ -200,7 +200,6 @@
     "CSV_FILE_DOWNLOADED_SUCCESSFULLY": "فایل CSV «{{fileName}}» با موفقیت در پوشه دانلود ذخیره شد!",
     "ADD_BREW": "افزودن دم‌آوری",
     "CHOOSE": "انتخاب",
-    "CHOOSE_PHOTO_OR_LIBRARY": "عکس بگیرید یا از گالری تصاویر انتخاب کنید.",
     "RECORD": "گرفتن عکس",
     "PAGE_BEAN_INFORMATION": "اطلاعات دانه قهوه",
     "PAGE_BEAN_INFORMATION_GOOD_BREWS": "خوب",

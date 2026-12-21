@@ -6,23 +6,29 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { register, type SwiperContainer } from 'swiper/element/bundle';
 
 import en from '../../../assets/i18n/en.json';
-import { Bean } from '../../../classes/bean/bean';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { PhotoPopoverComponent } from '../photo-popover.component';
 
 // The app registers Swiper's elements once at its start (AppComponent).
 register();
 
+/** Photos from the web show; any other path stands for a missing file. */
+const WEB = 'https://example.com/';
+
 describe('PhotoPopoverComponent', () => {
   let fixture: ComponentFixture<PhotoPopoverComponent>;
   let dismiss: jasmine.Spy;
+  let announce: jasmine.Spy;
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    announce = jasmine.createSpy('announce').and.returnValue(true);
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
+        { provide: Announcer, useValue: { announce } },
         {
           provide: UIFileHelper,
           useValue: { getInternalFileSrc: () => Promise.resolve('') },
@@ -35,84 +41,201 @@ describe('PhotoPopoverComponent', () => {
     fixture = TestBed.createComponent(PhotoPopoverComponent);
   });
 
+  afterEach(() => page().remove());
+
   const page = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (selector: string): string =>
+    (page().querySelector(selector)?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
   const buttonNamed = (name: string): HTMLElement | undefined =>
-    Array.from(page().querySelectorAll<HTMLElement>('ion-button')).find(
-      (button) => button.textContent.trim() === name,
+    Array.from(page().querySelectorAll<HTMLElement>('ion-button, button')).find(
+      (button) =>
+        (button.getAttribute('aria-label') ?? button.textContent.trim()) ===
+        name,
+    );
+  const swiper = (): SwiperContainer | null =>
+    page().querySelector<SwiperContainer>('swiper-container');
+  const loaded = (): (string | undefined)[] =>
+    Array.from(page().querySelectorAll('swiper-slide')).map(
+      (slide) =>
+        slide.querySelector('.frame[role="img"]')?.getAttribute('aria-label') ??
+        undefined,
     );
 
-  const slides = (): number =>
-    (fixture.nativeElement as HTMLElement).querySelectorAll('swiper-slide')
-      .length;
-
-  it('shows one slide per photo of the entry', async () => {
-    const bean = new Bean();
-    bean.attachments = [
-      'https://example.com/a.png',
-      'https://example.com/b.png',
-    ];
-    fixture.componentRef.setInput('data', bean);
-    await fixture.whenStable();
-    expect(slides()).toBe(2);
-  });
-
-  it('names the view and its dots after the photos, not "Back" and "Go to slide"', async () => {
-    const bean = new Bean();
-    bean.attachments = ['a.png', 'b.png'];
-    fixture.componentRef.setInput('data', bean);
-    document.body.append(page());
-    await fixture.whenStable();
-    const swiper = page().querySelector<SwiperContainer>('swiper-container');
-
-    expect(page().querySelector('ion-header')?.textContent).toContain('Photos');
-    expect(
-      swiper?.swiper?.pagination.bullets[1]?.getAttribute('aria-label'),
-    ).toBe('Show photo 2');
-    page().remove();
-  });
-
-  it('shows no slider without photos', async () => {
-    fixture.componentRef.setInput('data', new Bean());
-    await fixture.whenStable();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('swiper-container'),
-    ).toBeNull();
-  });
-
-  it('closes itself with Back', async () => {
-    await fixture.whenStable();
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('app-header-dismiss-button ion-button')
-      .click();
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { dismissed: true },
-      undefined,
-      PhotoPopoverComponent.COMPONENT_ID,
-    );
-  });
-
-  describe('a photo of a form', () => {
-    async function openPhoto(index: number): Promise<void> {
-      fixture.componentRef.setInput('photos', ['a.jpg', 'b.jpg', 'c.jpg']);
-      fixture.componentRef.setInput('index', index);
-      await fixture.whenStable();
+  async function show(
+    photos: string[],
+    inputs: { index?: number; title?: string; single?: boolean } = {},
+  ): Promise<void> {
+    fixture.componentRef.setInput('photos', photos);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
     }
+    document.body.append(page());
+    await settled();
+  }
 
-    it('shows only that photo and says which one it is', async () => {
-      await openPhoto(1);
+  /** Rendered, and the missing files known once the images tried to load. */
+  async function settled(): Promise<void> {
+    await fixture.whenStable();
+    await new Promise((done) => setTimeout(done));
+    await fixture.whenStable();
+  }
 
-      expect(slides()).toBe(0);
-      expect(page().querySelector('swiper-container')).toBeNull();
-      expect(page().querySelectorAll('async-image').length).toBe(1);
-      expect(page().querySelector('app-header').textContent).toContain(
-        'Photo 2 of 3',
+  describe('the photos of an entry', () => {
+    const four = ['a', 'b', 'c', 'd'].map((name) => `${WEB}${name}.png`);
+
+    it('is named after the entry and closes with ×', async () => {
+      await show(four, { title: 'Kiambu AA' });
+
+      expect(text('ion-header h1')).toBe('Kiambu AA');
+      page()
+        .querySelector<HTMLElement>('ion-header app-header-button ion-button')
+        ?.click();
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { dismissed: true },
+        undefined,
+        PhotoPopoverComponent.COMPONENT_ID,
       );
     });
 
-    it('offers to make it the cover photo and closes with that choice', async () => {
-      await openPhoto(2);
+    it('is named "Photos" without a name of the entry', async () => {
+      await show(four);
+      expect(text('ion-header h1')).toBe('Photos');
+    });
 
-      buttonNamed('Make cover photo').click();
+    it('starts at the photo tapped and loads only it and its neighbours', async () => {
+      await show(four, { title: 'Kiambu AA', index: 2 });
+
+      expect(loaded()).toEqual([
+        undefined,
+        'Kiambu AA, photo 2 of 4',
+        'Kiambu AA, photo 3 of 4',
+        'Kiambu AA, photo 4 of 4',
+      ]);
+      expect(swiper()?.swiper?.activeIndex).toBe(2);
+      expect(text('ion-footer .position')).toBe('Photo 3 of 4');
+    });
+
+    it('keeps the photos beside the one shown out of reach', async () => {
+      await show(four, { index: 1 });
+
+      const slides = Array.from(
+        page().querySelectorAll<HTMLElement>('swiper-slide'),
+      );
+      expect(slides.map((slide) => slide.inert)).toEqual([
+        true,
+        false,
+        true,
+        true,
+      ]);
+    });
+
+    it('goes on with "Next photo", says where it is and loads the next neighbour', async () => {
+      await show(four, { title: 'Kiambu AA', index: 1 });
+
+      buttonNamed('Next photo')?.click();
+      await settled();
+
+      expect(text('ion-footer .position')).toBe('Photo 3 of 4');
+      expect(announce).toHaveBeenCalledWith('Photo 3 of 4');
+      expect(loaded()[0]).toBeUndefined();
+      expect(loaded()[3]).toBe('Kiambu AA, photo 4 of 4');
+    });
+
+    it('stays at both ends, the arrows marked as unavailable there', async () => {
+      await show(four, { index: 0 });
+
+      const previous = buttonNamed('Previous photo');
+      expect(previous?.getAttribute('aria-disabled')).toBe('true');
+      expect(buttonNamed('Next photo')?.hasAttribute('aria-disabled')).toBe(
+        false,
+      );
+      previous?.click();
+      await settled();
+      expect(text('ion-footer .position')).toBe('Photo 1 of 4');
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('goes through the photos with the arrow keys', async () => {
+      await show(four, { index: 0 });
+
+      page().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      await settled();
+      expect(text('ion-footer .position')).toBe('Photo 2 of 4');
+      page().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      await settled();
+      expect(text('ion-footer .position')).toBe('Photo 1 of 4');
+    });
+
+    it('follows a swipe', async () => {
+      await show(four, { index: 0 });
+
+      swiper()?.swiper?.slideTo(3, 0);
+      await settled();
+      expect(text('ion-footer .position')).toBe('Photo 4 of 4');
+      expect(announce).toHaveBeenCalledWith('Photo 4 of 4');
+    });
+
+    it('zooms with Swiper and keeps its English names and dots away', async () => {
+      await show(four);
+
+      const params = swiper()?.swiper?.params;
+      expect(params?.zoom).toEqual(jasmine.objectContaining({ maxRatio: 3 }));
+      expect(params?.a11y).toEqual(
+        jasmine.objectContaining({ enabled: false }),
+      );
+      expect(page().querySelector('.swiper-pagination-bullet')).toBeNull();
+      expect(page().querySelectorAll('.swiper-zoom-container').length).toBe(4);
+    });
+
+    it('shows no bar with a single photo', async () => {
+      await show([four[0]]);
+      expect(page().querySelector('ion-footer')).toBeNull();
+    });
+
+    it('says how to delete a photo whose file is missing', async () => {
+      await show(['gone.jpg', four[1]], { title: 'Kiambu AA', index: 1 });
+
+      buttonNamed('Previous photo')?.click();
+      await settled();
+      const frame = page().querySelector('swiper-slide .frame[role="img"]');
+      expect(frame?.getAttribute('aria-label')).toBe(
+        'Kiambu AA, photo 1 of 2, not found',
+      );
+      expect(text('swiper-slide .missing-title')).toBe('Photo not found');
+      expect(text('swiper-slide .missing-way')).toBe(
+        'The file is missing on this device. Delete it via “Edit”.',
+      );
+      expect(announce).toHaveBeenCalledWith('Photo 1 of 2, not found');
+    });
+
+    it('offers nothing to change', async () => {
+      await show(four);
+      expect(buttonNamed('Delete photo')).toBeUndefined();
+      expect(buttonNamed('Make cover photo')).toBeUndefined();
+    });
+  });
+
+  describe('a photo of a form', () => {
+    const three = ['a', 'b', 'c'].map((name) => `${WEB}${name}.png`);
+
+    it('shows only that photo, named after the entry, and says which one it is', async () => {
+      await show(three, { index: 1, single: true, title: 'Kiambu AA' });
+
+      expect(swiper()).toBeNull();
+      expect(page().querySelectorAll('async-image').length).toBe(1);
+      expect(text('ion-header h1')).toBe('Kiambu AA');
+      expect(text('ion-footer .position')).toBe('Photo 2 of 3');
+      expect(
+        page().querySelector('.frame[role="img"]')?.getAttribute('aria-label'),
+      ).toBe('Kiambu AA, photo 2 of 3');
+    });
+
+    it('offers to make it the cover photo and closes with that choice', async () => {
+      await show(three, { index: 2, single: true });
+
+      buttonNamed('Make cover photo')?.click();
 
       expect(dismiss).toHaveBeenCalledOnceWith(
         { dismissed: true, action: 'cover' },
@@ -122,18 +245,16 @@ describe('PhotoPopoverComponent', () => {
     });
 
     it('says that the first photo is the cover photo instead of offering it', async () => {
-      await openPhoto(0);
+      await show(three, { index: 0, single: true });
 
       expect(buttonNamed('Make cover photo')).toBeUndefined();
-      expect(page().querySelector('ion-footer').textContent).toContain(
-        'Cover photo',
-      );
+      expect(text('ion-footer .cover')).toBe('Cover photo');
     });
 
     it('offers to delete it and closes with that choice', async () => {
-      await openPhoto(0);
+      await show(three, { index: 0, single: true });
 
-      buttonNamed('Delete photo').click();
+      buttonNamed('Delete photo')?.click();
 
       expect(dismiss).toHaveBeenCalledOnceWith(
         { dismissed: true, action: 'delete' },
@@ -142,32 +263,21 @@ describe('PhotoPopoverComponent', () => {
       );
     });
 
-    it('shows an image symbol behind a photo whose file cannot be read', async () => {
-      await openPhoto(0);
+    it('offers only deleting for a photo whose file is missing', async () => {
+      await show([three[0], 'gone.jpg'], { index: 1, single: true });
 
-      const symbol = page().querySelector('ion-content ion-icon.placeholder');
-      expect(symbol?.getAttribute('aria-hidden')).toBe('true');
+      expect(text('.missing')).toBe('Photo not found');
+      expect(page().querySelector('.missing-way')).toBeNull();
+      expect(buttonNamed('Make cover photo')).toBeUndefined();
+      expect(buttonNamed('Delete photo')).toBeDefined();
     });
 
-    // The heading names the photo; an image without a name would be read
-    // as its file address.
-    it('hides the photo itself from screen readers', async () => {
-      await openPhoto(1);
+    it('does not move with the arrow keys', async () => {
+      await show(three, { index: 1, single: true });
 
-      expect(
-        page()
-          .querySelector('ion-content async-image')
-          ?.closest('[aria-hidden="true"]'),
-      ).not.toBeNull();
+      page().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      await settled();
+      expect(text('ion-footer .position')).toBe('Photo 2 of 3');
     });
-  });
-
-  it('offers nothing to change when it shows the photos of an entry', async () => {
-    const bean = new Bean();
-    bean.attachments = ['https://example.com/a.png'];
-    fixture.componentRef.setInput('data', bean);
-    await fixture.whenStable();
-
-    expect(page().querySelectorAll('ion-footer ion-button').length).toBe(0);
   });
 });

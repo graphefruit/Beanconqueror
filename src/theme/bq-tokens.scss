@@ -445,11 +445,7 @@ brew-timer,
   font-variant-numeric: tabular-nums;
 }
 
-// Ionic's dark palette sets its variables on `.ion-palette-dark.md` and
-// `.ion-palette-dark.ios`; matching that specificity keeps our dark values
-// winning once they are mapped onto Ionic variables.
-:root.ion-palette-dark.md,
-:root.ion-palette-dark.ios {
+@mixin dark-tokens {
   @include mode.dark;
   --bq-surface-icon: rgba(194, 133, 89, 0.2);
   --bq-surface-mid: #3a2f26;
@@ -511,6 +507,14 @@ brew-timer,
   --il-akzent: #ff7a88;
   --il-tinte: #e1d1bf;
   --il-kante: #c2af9c;
+}
+
+// Ionic's dark palette sets its variables on `.ion-palette-dark.md` and
+// `.ion-palette-dark.ios`; matching that specificity keeps our dark values
+// winning once they are mapped onto Ionic variables.
+:root.ion-palette-dark.md,
+:root.ion-palette-dark.ios {
+  @include dark-tokens;
 }
 
 // ── Ionic base mapping ──────────────────────────────────────────────────────
@@ -593,6 +597,21 @@ brew-timer,
     mode.$espresso-1000,
     rgba(255, 255, 255, 0.1)
   );
+}
+
+// A screen that is dark in both modes, as photos are looked at in photo apps:
+// the colours of a photo stay true and the bars around it step back.
+ion-modal.bq-always-dark {
+  @include dark-tokens;
+  @include ionic-base(
+    mode.$espresso-1100,
+    mode.$white,
+    mode.$espresso-1000,
+    rgba(255, 255, 255, 0.1)
+  );
+  --beanconqueror-icon-color: var(--bq-palette-cream-200);
+  --beanconqueror-icon-glyph-color: var(--bq-palette-espresso-900);
+  color-scheme: dark;
 }
 
 // ── Backdrop by device class (OverlayBackdrop) ─────────────────────────────

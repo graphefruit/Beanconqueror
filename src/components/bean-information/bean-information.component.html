@@ -397,10 +397,10 @@
         </ion-col>
         @if (photos() && (settings() | beanFieldVisiblePipe:
         [settings().bean_visible_list_view_parameters.attachments])) {
-        <ion-col (click)="showPhoto($event)" class="ion-no-padding" size="3">
-          <div style="margin: 0 auto;height: 100%;display: flex;align-items: center;" tappable>
-            <async-image [filePath]="bean.attachments[0]" class="bean-slider" />
-          </div>
+        <ion-col class="ion-no-padding" size="3">
+          <button type="button" class="photo-button" [attr.aria-label]="'PHOTO_THUMB' | translate: { index: 1, count: bean.attachments.length }" (click)="showPhoto($event)">
+            <async-image [filePath]="bean.attachments[0]" class="bean-slider" aria-hidden="true" />
+          </button>
         </ion-col>
         }
       </ion-row>
