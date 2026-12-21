@@ -1150,13 +1150,10 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW": "Espresso – průtok",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT": "Ignorujte aktuální hmotnost převodu.",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP": "V části přípravy vaření se objeví nové tlačítko, které bude ignorovat nové hodnoty hmotnosti z bluetooth váhy.",
-    "BREWS_ACTIVE": "Aktivní přípravy",
-    "BREWS_ARCHIVED": "Archivované přípravy nápoje",
     "GRAPHS": "Grafy",
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Grafy",
-        "NO_ARCHIVED_ENTRIES": "Žádné archivované položky",
-        "SECTION_HAS_BEEN_ACTIVATED": "Sekce grafu byla aktivována"
+        "NO_ARCHIVED_ENTRIES": "Žádné archivované položky"
     },
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Graf upraven",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Graf byl přidán",

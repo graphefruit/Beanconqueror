@@ -30,9 +30,10 @@ test('the page lists the current curves by name and says what they are', async (
     page.getByRole('heading', { level: 1, name: 'Reference curves' }),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      'A reference curve sits behind your curve while brewing, to brew it again.',
-    ),
+    page.getByRole('paragraph').filter({
+      hasText:
+        'A reference curve sits behind your curve while brewing, to brew it again.',
+    }),
   ).toBeVisible();
   // Sorted by the language: "Ölberg" comes with the O.
   expect(await graphNames(page)).toEqual([
@@ -77,7 +78,10 @@ test('the archive opens from its row with its chip, which says what shows after 
   expect(await graphNames(page)).toEqual([GRAPHS.archived]);
   const chip = page.getByRole('button', { name: 'Archive, remove filter' });
   await expect(chip).toBeVisible();
-  await expect(page.getByText('1 of 4 reference curves')).toBeVisible();
+  // The announcer holds the same words: the line is read as a paragraph.
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: '1 of 4 reference curves' }),
+  ).toBeVisible();
 
   await chip.click();
   expect(await graphNames(page)).toEqual([
@@ -113,9 +117,10 @@ test('without a curve the page says what a reference curve is and offers to add 
 
   await expect(page.getByText('No reference curve yet.')).toBeVisible();
   await expect(
-    page.getByText(
-      'A reference curve sits behind your curve while brewing, to brew it again.',
-    ),
+    page.getByRole('paragraph').filter({
+      hasText:
+        'A reference curve sits behind your curve while brewing, to brew it again.',
+    }),
   ).toHaveCount(0);
 });
 

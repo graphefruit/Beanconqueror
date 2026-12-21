@@ -38,6 +38,7 @@ import {
   readoutAt,
   steppedCursor,
   valueTable,
+  type ValueTable,
 } from '../graph-readout';
 import { graphFontPx } from '../graph-text';
 import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
@@ -77,6 +78,12 @@ function tenths(sec: number): number {
  * says the values to a screen reader. Which lines show is chosen through
  * `curves` and `toggleCurve`, e.g. in the sheet "View".
  */
+/** The caption of the table of values by the seconds between its rows. */
+const TABLE_CAPTIONS: Record<ValueTable['step'], string> = {
+  1: 'GRAPH_VALUE_TABLE_SECOND',
+  10: 'GRAPH_VALUE_TABLE_TEN',
+};
+
 @Component({
   selector: 'app-brew-graph-view',
   templateUrl: './brew-graph-view.component.html',
@@ -226,9 +233,14 @@ export class BrewGraphViewComponent {
    */
   protected readonly table = computed(() => {
     const live = this.live();
-    return live && this.interactive()
-      ? valueTable(live, this.shownLive(), this.language())
-      : undefined;
+    if (!live || !this.interactive()) {
+      return undefined;
+    }
+    const table = valueTable(live, this.shownLive(), this.language());
+    return {
+      ...table,
+      caption: TABLE_CAPTIONS[table.step],
+    };
   });
   /** The words of the slider: the time and what the graph shows at it. */
   protected readonly valueText = computed(() => {

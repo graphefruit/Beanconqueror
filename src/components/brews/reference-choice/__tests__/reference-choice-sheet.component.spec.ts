@@ -137,11 +137,11 @@ describe('ReferenceChoiceSheetComponent', () => {
   it('names a brew by its beans and says each part of its line with commas', () => {
     const sheet = open();
 
-    const b1 = sheet.all().filter((one) => one.key === 'brew:b1')[0];
-    expect(b1.name).toBe('Kiambu AA');
-    expect(b1.sub).toContain(' · 0:29 · Sanremo');
-    expect(b1.said).toContain('Kiambu AA, ');
-    expect(b1.said).not.toContain('·');
+    const b1 = sheet.all().find((one) => one.key === 'brew:b1');
+    expect(b1?.name).toBe('Kiambu AA');
+    expect(b1?.sub).toContain(' · 0:29 · Sanremo');
+    expect(b1?.said).toContain('Kiambu AA, ');
+    expect(b1?.said).not.toContain('·');
   });
 
   it('counts after the filters are reset what the list then shows', async () => {

@@ -1150,13 +1150,10 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW": "Εσπρέσο - Ροή",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT": "Αγνόησε τις τρέχουσες τιμές βάρους",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP": "Ένα νέο κουμπί εμφανίζεται στην ενότητα παρασκευής, το οποίο θα αγνοήσει τις νέες τιμές βάρους από τη ζυγαριά bluetooth.",
-    "BREWS_ACTIVE": "Ενεργές παρασκευές",
-    "BREWS_ARCHIVED": "Αρχειοθετημένες παρασκευές",
     "GRAPHS": "Γραφήματα",
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Γραφήματα",
-        "NO_ARCHIVED_ENTRIES": "Δεν υπάρχουν αρχειοθετημένες εγγραφές",
-        "SECTION_HAS_BEEN_ACTIVATED": "Η ενότητα γραφημάτων έχει ενεργοποιηθεί"
+        "NO_ARCHIVED_ENTRIES": "Δεν υπάρχουν αρχειοθετημένες εγγραφές"
     },
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Το γράφημα επεξεργάστηκε",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Προστέθηκε γράφημα",

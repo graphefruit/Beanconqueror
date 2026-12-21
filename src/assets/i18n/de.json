@@ -1392,13 +1392,10 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW": "Espresso - Fluss",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT": "Ignoriere das aktuelle Übertragungsgewicht",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP": "Ein neuer Button erscheint in der Brühung, hierdurch werden neue Gewichtswerte der Bluetooth-Waage ignoriert",
-    "BREWS_ACTIVE": "Aktive Brühungen",
-    "BREWS_ARCHIVED": "Archivierte Brühungen",
     "GRAPHS": "Grafen",
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Referenzkurven",
-        "NO_ARCHIVED_ENTRIES": "Keine archivierten Einträge",
-        "SECTION_HAS_BEEN_ACTIVATED": "Grafenbereich wurde aktiviert"
+        "NO_ARCHIVED_ENTRIES": "Keine archivierten Einträge"
     },
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Graf editiert",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Graf hinzugefügt",
@@ -3929,7 +3926,6 @@
         "SHARE_LATEST_BACKUP_FILE": "{{name}} teilen, die letzte automatische Sicherung vom {{date}}",
         "CLOSE_DIALOG": "Dialog schließen",
         "FILTER_BREWS": "Brühungen filtern",
-        "FILTER_BREWS_ACTIVE": "Brühungen filtern (aktiv)",
         "BREWS_OF": "Brühungen: {{name}}",
         "RATE_BREW": "Brühung bewerten",
         "LAST_USE_NEVER": "noch nie",
@@ -3956,7 +3952,6 @@
         "ADD_ALL_REMAINING_FROZEN_BAGS": "Alle übrigen gefrorenen Packungen hinzufügen",
         "ADD_SINGLE_FROZEN_BAG": "Eine gefrorene Packung hinzufügen",
         "ADD_GREEN_BEAN": "Rohkaffee hinzufügen",
-        "ADD_REFERENCE_GRAPH": "Referenzgraph hinzufügen",
         "ARCHIVED_BREW": "Archivierte Brühung",
         "BREW_OPTIONS": "Optionen der Brühung",
         "CALCULATE_BEVERAGE_QUANTITY": "Getränkemenge berechnen",

@@ -1150,13 +1150,10 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW": "Espresso - Flow",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT": "Ignorer le poids de transfert actuel.",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP": "Un nouveau bouton apparaît dans la section infusion, qui ignorera les nouvelles valeurs de poids de la balance Bluetooth.",
-    "BREWS_ACTIVE": "Infusions actives",
-    "BREWS_ARCHIVED": "Infusions archivés",
     "GRAPHS": "Graphs",
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Graphs",
-        "NO_ARCHIVED_ENTRIES": "Pas d'éléments archivées",
-        "SECTION_HAS_BEEN_ACTIVATED": "La section graph a été activée"
+        "NO_ARCHIVED_ENTRIES": "Pas d'éléments archivées"
     },
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Graph modifié",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Graph ajouté",

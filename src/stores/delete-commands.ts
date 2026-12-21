@@ -268,21 +268,7 @@ export class DeleteCommands {
       return [[this.uiBeanStorage, { update: beans }]];
     }
     if (_storage === this.uiGraphStorage) {
-      // Copies: the brews in memory stay as they are when the save fails.
-      const brews = this.uiBrewStorage
-        .getAllEntries()
-        .filter(
-          (_brew) =>
-            referencedGraph(_brew as unknown as Record<string, unknown>) ===
-            _uuid,
-        )
-        .map((_brew) => {
-          const changed = new Brew();
-          changed.initializeByObject(_brew);
-          changed.reference_flow_profile = new ReferenceGraph();
-          return changed;
-        });
-      return [[this.uiBrewStorage, { update: brews }]];
+      return [[this.uiBrewStorage, { update: this.brewsWithoutGraph(_uuid) }]];
     }
     const brewField = this.keptWithout.get(_storage);
     if (brewField) {
@@ -315,6 +301,27 @@ export class DeleteCommands {
           ],
         ]
       : [brews];
+  }
+
+  /**
+   * Copies of the brews brewed against the reference curve, with none as
+   * their reference: the brews in memory stay as they are when the save
+   * fails.
+   */
+  private brewsWithoutGraph(_uuid: string): Brew[] {
+    return this.uiBrewStorage
+      .getAllEntries()
+      .filter(
+        (_brew) =>
+          referencedGraph(_brew as unknown as Record<string, unknown>) ===
+          _uuid,
+      )
+      .map((_brew) => {
+        const changed = new Brew();
+        changed.initializeByObject(_brew);
+        changed.reference_flow_profile = new ReferenceGraph();
+        return changed;
+      });
   }
 
   /**

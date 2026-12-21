@@ -11,7 +11,7 @@
 </div>
 @if (table(); as table) {
   <table class="visually-hidden">
-    <caption>{{ (table.step === 1 ? 'GRAPH_VALUE_TABLE_SECOND' : 'GRAPH_VALUE_TABLE_TEN') | translate }}</caption>
+    <caption>{{ table.caption | translate }}</caption>
     <thead>
       <tr>
         <th scope="col">{{ 'GRAPH_VALUE_TABLE_TIME' | translate }}</th>
