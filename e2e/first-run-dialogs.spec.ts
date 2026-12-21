@@ -166,6 +166,10 @@ test.describe('welcome dialog', () => {
       page.getByRole('button', { name: /^Import from file/ }),
     ).toBeVisible();
     await expect(page.getByText('Export now')).toHaveCount(0);
+    // A new installation has no automatic backup to offer.
+    await expect(
+      page.getByRole('button', { name: /^Restore automatic backup/ }),
+    ).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog', { name: 'Load backup' })).toHaveCount(

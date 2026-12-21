@@ -67,6 +67,7 @@ import {
   backupDay,
   DataSummary,
   importSummary,
+  nothingChanged,
 } from '../../../stores/settings/import-sheet-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
@@ -132,7 +133,7 @@ export class DataBackupComponent {
 
   /** Only the ways to restore, as in the welcome. */
   public readonly restoreOnly = input(false, { transform: booleanAttribute });
-  /** A backup replaced the data. */
+  /** A backup replaced the data, completely or, after a failure, in part. */
   public readonly imported = output<void>();
 
   protected readonly settings = inject(SettingsStore).settings;
@@ -163,6 +164,19 @@ export class DataBackupComponent {
       held: this.backup.deviceSummary().counts,
     }),
   });
+  /**
+   * In the welcome the way to the automatic backups only shows once one was
+   * found: after a new installation there is mostly none.
+   */
+  private readonly restorable = resource({
+    params: () => this.restoreOnly(),
+    loader: ({ params: restoreOnly }) =>
+      restoreOnly ? this.backup.hasBackupToRestore() : Promise.resolve(true),
+  });
+  protected readonly showsAutomaticBackups = computed(
+    () => this.restorable.hasValue() && this.restorable.value(),
+  );
+
   /** The sentence on top: when the newest automatic backup was written. */
   protected readonly backupStatus = computed(() => {
     const { written, readAt } = this.lastBackup.hasValue()
@@ -650,6 +664,9 @@ export class DataBackupComponent {
     }
     if (outcome?.kind === 'imported') {
       await this.afterImport(outcome.missingFiles);
+      this.imported.emit();
+    } else if (outcome !== undefined && !nothingChanged(outcome.messageKey)) {
+      // The data may be imported in part: the welcome is over, too.
       this.imported.emit();
     }
     if (result?.restore) {

@@ -1172,3 +1172,59 @@ describe('BackupCommands importing a backup of an older version', () => {
     }
   });
 });
+
+describe('BackupCommands finding backups to restore', () => {
+  function commandsOver(_files: {
+    internal?: boolean;
+    beforeImport?: number;
+    automatic?: number;
+    failing?: boolean;
+  }) {
+    const commands = Object.create(BackupCommands.prototype) as BackupCommands;
+    Object.assign(commands, {
+      uiFileHelper: {
+        statInternalFile: () =>
+          Promise.resolve(
+            _files.internal ? { name: 'Beanconqueror.zip' } : undefined,
+          ),
+        listAutomaticBackupFiles: () =>
+          _files.failing
+            ? Promise.reject(new Error('not listed'))
+            : Promise.resolve(new Array(_files.automatic ?? 0).fill({})),
+      },
+      preImportBackup: {
+        list: () =>
+          Promise.resolve(new Array(_files.beforeImport ?? 0).fill({})),
+      },
+    });
+    return { commands };
+  }
+
+  it('finds the internal backup, one before an import or an automatic one', async () => {
+    for (const files of [
+      { internal: true },
+      { beforeImport: 1 },
+      { automatic: 2 },
+    ]) {
+      expect(await commandsOver(files).commands.hasBackupToRestore())
+        .withContext(JSON.stringify(files))
+        .toBeTrue();
+    }
+  });
+
+  it('finds none on a new installation', async () => {
+    expect(await commandsOver({}).commands.hasBackupToRestore()).toBeFalse();
+  });
+
+  it('counts automatic backups that cannot be listed as none, as the list does', async () => {
+    expect(
+      await commandsOver({ failing: true }).commands.hasBackupToRestore(),
+    ).toBeFalse();
+    expect(
+      await commandsOver({
+        failing: true,
+        beforeImport: 1,
+      }).commands.hasBackupToRestore(),
+    ).toBeTrue();
+  });
+});

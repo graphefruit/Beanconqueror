@@ -1,5 +1,6 @@
 import {
   backupDay,
+  backupHintKey,
   DataSummary,
   importSteps,
   importSummary,
@@ -22,6 +23,30 @@ function summary(
 }
 
 describe('import sheet rules', () => {
+  describe('backupHintKey', () => {
+    it('names the folder of the backup when the device holds entries', () => {
+      expect(backupHintKey(summary(0, 1, undefined), true)).toBe(
+        'PRE_IMPORT_BACKUP_HINT',
+      );
+    });
+
+    it('names only the settings when the device holds no entries', () => {
+      const empty: DataSummary = {
+        counts: { BREWS: 0, BEANS: 0, PREPARATION: 0, MILL: 0 },
+        newest: undefined,
+      };
+      expect(backupHintKey(empty, true)).toBe(
+        'DATA_BACKUP.SETTINGS_BACKED_UP_FIRST',
+      );
+    });
+
+    it('says in the browser that no backup is written', () => {
+      expect(backupHintKey(summary(5, 1, 1), false)).toBe(
+        'PRE_IMPORT_BACKUP_HINT_BROWSER',
+      );
+    });
+  });
+
   describe('importSummary', () => {
     it('counts the compared collections and finds the newest change, without changing the file', () => {
       const content = {

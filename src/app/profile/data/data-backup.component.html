@@ -74,13 +74,15 @@
       </ion-label>
     </ion-item>
   }
-  <ion-item id="data.findBackups" (click)="findAndImportAutomaticBackupFile()" button detail="true" lines="none">
-    <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="refresh-outline" aria-hidden="true" /></span>
-    <ion-label>
-      {{ 'FIND_AUTOMATIC_BACKUP_FILES' | translate }}
-      <p class="bq-state">{{ 'FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION' | translate }}</p>
-    </ion-label>
-  </ion-item>
+  @if (showsAutomaticBackups()) {
+    <ion-item id="data.findBackups" (click)="findAndImportAutomaticBackupFile()" button detail="true" lines="none">
+      <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="refresh-outline" aria-hidden="true" /></span>
+      <ion-label>
+        {{ 'FIND_AUTOMATIC_BACKUP_FILES' | translate }}
+        <p class="bq-state">{{ 'FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION' | translate }}</p>
+      </ion-label>
+    </ion-item>
+  }
 </ion-list>
 
 @if (!restoreOnly()) {

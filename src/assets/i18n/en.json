@@ -2108,6 +2108,16 @@
         "DECLINED_HINT": "Had more entries than the device at start-up",
         "BEFORE_IMPORT": "Before the import"
     },
+    "START_ERROR": {
+        "TITLE": "The app could not start",
+        "TEXT": "BeanConqueror could not start correctly. Possible causes:",
+        "CAUSE_DELETED": "The app data was deleted.",
+        "CAUSE_STORAGE": "The device was low on storage, and the system cleaned up app data.",
+        "CAUSE_HICCUP": "The app ran into a passing problem.",
+        "CAUSE_DAMAGED": "In the worst case, the app data is damaged.",
+        "RETRY": "Close the app completely and open it again. If the error stays, copy the log and write to us:",
+        "COPY_LOGS": "Copy log"
+    },
     "PRE_IMPORT_BACKUP_FAILED": "Nothing was imported: your current data could not be saved as a backup first. Please check the free storage and try again.",
     "MIGRATION_BACKUP_FAILED": "An update of your data was not made: your current data could not be saved as a backup first. Please check the free storage. The update is tried again at the next start.",
     "BACKUP_BEFORE_DATA_UPDATE": "Data before the update to 9.0",
@@ -3982,6 +3992,7 @@
         "STEPPER_UNSET": "not set"
     },
     "DATA_BACKUP": {
+        "SETTINGS_BACKED_UP_FIRST": "Your settings are backed up first.",
         "SECTION_STATUS": "Status",
         "SECTION_BACK_UP": "Back up",
         "SECTION_RESTORE": "Restore",

@@ -30,7 +30,9 @@ export async function showStartError(page: Page): Promise<void> {
     };
     void app.uiAlert.showAppShetItSelfMessage();
   });
-  await expect(page.getByRole('dialog', { name: 'ERROR' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'The app could not start' }),
+  ).toBeVisible();
 }
 
 /** Counts of the stored data and of the backup, as the check at the start passes them. */

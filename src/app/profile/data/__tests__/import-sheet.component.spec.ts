@@ -76,6 +76,7 @@ describe('ImportSheetComponent', () => {
     savesBackup?: boolean;
     fromFolder?: boolean;
     file?: DataSummary;
+    device?: DataSummary;
   }): Promise<void> {
     fixture = TestBed.createComponent(ImportSheetComponent);
     modal = document.createElement('div');
@@ -84,7 +85,7 @@ describe('ImportSheetComponent', () => {
       modal,
     );
     fixture.componentRef.setInput('file', inputs.file ?? FILE);
-    fixture.componentRef.setInput('device', DEVICE);
+    fixture.componentRef.setInput('device', inputs.device ?? DEVICE);
     fixture.componentRef.setInput('savesBackup', inputs.savesBackup ?? true);
     fixture.componentRef.setInput('fromFolder', inputs.fromFolder ?? false);
     fixture.componentRef.setInput('run', run as ImportRun);
@@ -170,6 +171,20 @@ describe('ImportSheetComponent', () => {
     );
     expect(element().textContent).toContain('PRE_IMPORT_BACKUP_HINT');
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('names only the settings when the device holds no entries to save first', async () => {
+    await create({
+      device: {
+        counts: { BREWS: 0, BEANS: 0, PREPARATION: 0, MILL: 0 },
+        newest: undefined,
+      },
+    });
+
+    expect(element().textContent).toContain(
+      'DATA_BACKUP.SETTINGS_BACKED_UP_FIRST',
+    );
+    expect(element().textContent).not.toContain('PRE_IMPORT_BACKUP_HINT');
   });
 
   it('says in the browser that no backup is saved, and lists no backup step', async () => {

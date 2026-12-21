@@ -287,19 +287,19 @@ test.describe('dialogs of a damaged installation', () => {
   }) => {
     await showStartError(page);
     await expect(
-      page.getByText('App could not start correctly.'),
+      page.getByText('BeanConqueror could not start correctly.'),
     ).toBeVisible();
     await expect(
       page
         .getByRole('list')
-        .filter({ hasText: 'Your app data was deleted' })
+        .filter({ hasText: 'The app data was deleted.' })
         .getByRole('listitem'),
     ).toHaveCount(4);
     await expect(
       page.getByRole('link', { name: 'info@beanconqueror.com' }),
     ).toHaveAttribute('href', 'mailto:info@beanconqueror.com');
 
-    await page.getByRole('button', { name: 'Copy logfiles' }).click();
+    await page.getByRole('button', { name: 'Copy log' }).click();
     await expect(page.locator('log-text')).toBeVisible();
   });
 

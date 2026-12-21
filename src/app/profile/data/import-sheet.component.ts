@@ -39,6 +39,7 @@ import {
 import {
   BackupDay,
   backupDay,
+  backupHintKey,
   DataSummary,
   ImportStep,
   importSteps,
@@ -160,6 +161,9 @@ export class ImportSheetComponent {
   }));
   protected readonly warning = computed(() =>
     olderFileWarning(this.file(), this.device()),
+  );
+  protected readonly backupHintKey = computed(() =>
+    backupHintKey(this.device(), this.savesBackup()),
   );
 
   private readonly stepIds = computed(() =>

@@ -113,6 +113,25 @@ export function olderFileWarning(
     : undefined;
 }
 
+/**
+ * The sentence about the backup before the import: in the browser none is
+ * written; a device without entries saves only its settings, so the
+ * sentence names only them.
+ */
+export function backupHintKey(
+  device: DataSummary,
+  savesBackup: boolean,
+): string {
+  if (!savesBackup) {
+    return 'PRE_IMPORT_BACKUP_HINT_BROWSER';
+  }
+  return SUMMARY_COLLECTIONS.some(
+    ({ collection }) => device.counts[collection] > 0,
+  )
+    ? 'PRE_IMPORT_BACKUP_HINT'
+    : 'DATA_BACKUP.SETTINGS_BACKED_UP_FIRST';
+}
+
 /** A step of an import as the sheet lists it, in the order the app runs it. */
 export type ImportStep = 'folder' | 'backup' | 'replace' | 'files';
 

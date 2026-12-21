@@ -47,7 +47,7 @@
     @if (warning(); as warning) {
       <p class="warning">{{ warning.key | translate: warning.params }}</p>
     }
-    <p>{{ (savesBackup() ? 'PRE_IMPORT_BACKUP_HINT' : 'PRE_IMPORT_BACKUP_HINT_BROWSER') | translate }}</p>
+    <p>{{ backupHintKey() | translate }}</p>
     <div class="actions bq-btnline">
       <ion-button class="bq-secondary" (click)="replace()" fill="outline">
         <ion-icon slot="start" name="refresh-outline" aria-hidden="true" />
