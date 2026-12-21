@@ -104,10 +104,14 @@ describe('AsyncImageComponent', () => {
     expect(image()?.getAttribute('src')).toBe('http://localhost/b.jpg');
   });
 
-  it('loads and decodes images lazily and asynchronously', async () => {
+  it('decodes asynchronously and loads only list thumbnails lazily', async () => {
     await show('https://example.com/bean.png');
-    expect(image()?.getAttribute('loading')).toBe('lazy');
+    expect(image()?.getAttribute('loading')).toBeNull();
     expect(image()?.getAttribute('decoding')).toBe('async');
+
+    fixture.componentRef.setInput('thumbnail', true);
+    await fixture.whenStable();
+    expect(image()?.getAttribute('loading')).toBe('lazy');
   });
 
   it('uses ThumbnailService when thumbnail mode is enabled', async () => {
@@ -117,10 +121,52 @@ describe('AsyncImageComponent', () => {
     );
     fixture.componentRef.setInput('thumbnail', true);
     await show('a.jpg');
-    expect(spy).toHaveBeenCalledOnceWith('a.jpg');
+    expect(spy).toHaveBeenCalledOnceWith('a.jpg', jasmine.any(AbortSignal));
     expect(getInternalFileSrc).not.toHaveBeenCalled();
     expect(image()?.getAttribute('src')).toBe(
       'http://localhost/_capacitor_file_/cache/thumbnails/a.jpg',
     );
+  });
+
+  it('shows the original and drops a thumbnail that cannot be shown', async () => {
+    const thumbService = TestBed.inject(ThumbnailService);
+    spyOn(thumbService, 'getThumbnailSrc').and.resolveTo(
+      'http://localhost/broken-thumb.jpg',
+    );
+    const drop = spyOn(thumbService, 'deleteThumbnail').and.resolveTo();
+    getInternalFileSrc.and.resolveTo('http://localhost/original.jpg');
+    fixture.componentRef.setInput('thumbnail', true);
+    await show('a.jpg');
+
+    image()?.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+
+    expect(drop).toHaveBeenCalledOnceWith('a.jpg');
+    expect(image()?.getAttribute('src')).toBe('http://localhost/original.jpg');
+
+    // The original failing as well is left at that.
+    image()?.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+    expect(drop).toHaveBeenCalledTimes(1);
+    expect(getInternalFileSrc).toHaveBeenCalledTimes(1);
+    expect(image()).toBeNull();
+    expect(fixture.componentInstance.missing()).toBeTrue();
+  });
+
+  it('cancels the thumbnail of a tile that is removed', async () => {
+    const thumbService = TestBed.inject(ThumbnailService);
+    let signal: AbortSignal | undefined;
+    spyOn(thumbService, 'getThumbnailSrc').and.callFake((_path, s) => {
+      signal = s;
+      return new Promise(() => undefined);
+    });
+    fixture.componentRef.setInput('thumbnail', true);
+    fixture.componentRef.setInput('filePath', 'a.jpg');
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    fixture.destroy();
+
+    expect(signal?.aborted).toBeTrue();
   });
 });

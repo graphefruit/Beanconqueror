@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { ThumbnailService } from '../../../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UILog } from '../../../../services/uiLog';
 import { BeanPhotoCopies } from '../bean-photo-copies';
@@ -13,6 +14,7 @@ describe('BeanPhotoCopies', () => {
   let error: jasmine.Spy;
   let copies: BeanPhotoCopies;
   let written: string[];
+  let deleteThumbnail: jasmine.Spy;
 
   beforeEach(() => {
     written = [];
@@ -37,10 +39,12 @@ describe('BeanPhotoCopies', () => {
     });
     files.deleteInternalFile.and.resolveTo();
     error = jasmine.createSpy('error');
+    deleteThumbnail = jasmine.createSpy('deleteThumbnail').and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
         { provide: UIFileHelper, useValue: files },
         { provide: UILog, useValue: { error } },
+        { provide: ThumbnailService, useValue: { deleteThumbnail } },
       ],
     });
     copies = TestBed.inject(BeanPhotoCopies);
@@ -78,6 +82,10 @@ describe('BeanPhotoCopies', () => {
       ['copy1.jpg'],
       ['copy2.jpg'],
     ]);
+    expect(deleteThumbnail.calls.allArgs()).toEqual([
+      ['copy1.jpg'],
+      ['copy2.jpg'],
+    ]);
   });
 
   it('only logs a copy that cannot be deleted and goes on', async () => {
@@ -89,5 +97,7 @@ describe('BeanPhotoCopies', () => {
 
     expect(files.deleteInternalFile).toHaveBeenCalledTimes(2);
     expect(error).toHaveBeenCalledTimes(1);
+    // Only the photo that is gone loses its thumbnail.
+    expect(deleteThumbnail.calls.allArgs()).toEqual([['y.jpg']]);
   });
 });

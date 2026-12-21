@@ -6,6 +6,7 @@ import { Bean } from '../../../../classes/bean/bean';
 import { BeanRoastInformation } from '../../../../classes/bean/beanRoastInformation';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
+import { ThumbnailService } from '../../../../services/thumbnail/thumbnail.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -764,6 +765,10 @@ describe('BeanPopoverUnfreezeComponent', () => {
         component.unfreezeWeight = 100;
         component.copyAttachments = true;
         database.failingWrites.add('BEANS');
+        const thumbnails = spyOn(
+          TestBed.inject(ThumbnailService),
+          'deleteThumbnail',
+        ).and.resolveTo();
 
         await component.save();
 
@@ -776,6 +781,7 @@ describe('BeanPopoverUnfreezeComponent', () => {
         expect(trackEvent).not.toHaveBeenCalled();
         // The photo copied for the part is deleted again.
         expect([...writtenFiles.keys()]).toEqual([]);
+        expect(thumbnails).toHaveBeenCalledTimes(1);
         expect(inMemory().map((_bean) => _bean.weight)).toEqual([250]);
       });
 

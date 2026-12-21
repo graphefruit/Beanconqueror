@@ -3,8 +3,8 @@
   <!-- eslint-disable-next-line @angular-eslint/template/alt-text -->
   <img
     [src]="url"
-    loading="lazy"
+    [attr.loading]="loading()"
     decoding="async"
-    (error)="failed.set(true)"
+    (error)="imageFailed()"
   />
 }

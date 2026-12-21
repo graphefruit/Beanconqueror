@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { downscaleBase64Image } from '../../../services/aiBeanImport/image-rotation';
+import { ThumbnailService } from '../../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UILog } from '../../../services/uiLog';
 
@@ -17,6 +18,7 @@ export const PHOTO_COPY_QUALITY = 0.8;
 export class BeanPhotoCopies {
   private readonly files = inject(UIFileHelper);
   private readonly uiLog = inject(UILog);
+  private readonly thumbnails = inject(ThumbnailService);
 
   /**
    * `count` copies of the photos at `paths`, one list per portion. A photo
@@ -67,6 +69,7 @@ export class BeanPhotoCopies {
     for (const path of paths) {
       try {
         await this.files.deleteInternalFile(path);
+        void this.thumbnails.deleteThumbnail(path);
       } catch (error) {
         this.uiLog.error('Freeze bean - Copied photo not deleted', error);
       }

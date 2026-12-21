@@ -145,7 +145,8 @@ export class UIImage {
       base64,
       fileName,
     );
-    void this.thumbnailService?.pregenerateFromBase64(fileUri.path, base64);
+    // Ready before a list shows the new photo.
+    void this.thumbnailService?.getThumbnailSrc(fileUri.path);
     return fileUri.path;
   }
 
