@@ -156,7 +156,7 @@ const SCREENS: Screen[] = [
     name: 'brew form',
     open: async (page) => {
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await page.locator('dashboard app-header-button button').click();
+      await page.locator('dashboard app-add-button button').click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('ion-modal brew-add')).toBeVisible();
     },
@@ -279,7 +279,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await tab('brews')(page);
       // eslint-disable-next-line playwright/no-raw-locators -- the card by its tag, whatever its language
-      const card = page.locator('app-brew-card').first();
+      const card = page.locator('brew app-brew-card').first();
       // Its head opens it and shows the "…".
       await card.getByRole('button').first().click();
       // eslint-disable-next-line playwright/no-raw-locators -- the "…" of the card by its place, not its text

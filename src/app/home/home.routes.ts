@@ -96,6 +96,12 @@ export const routes: Routes = [
     path: 'dashboard',
     loadComponent: () => import('../dashboard/dashboard.page'),
   },
+  // "Customize Home": the blocks of Home as the cards of a statistic page.
+  {
+    path: 'dashboard/customize',
+    loadComponent: statisticCustomize,
+    data: { page: 'home' },
+  },
   {
     path: 'brews',
     loadComponent: () => import('../brew/brew.page'),

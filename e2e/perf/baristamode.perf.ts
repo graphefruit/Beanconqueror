@@ -6,6 +6,7 @@ import { SHOT_BUDGETS, type ShotBudget, type ShotTier } from './budgets';
 import {
   busyNote,
   CPU_THROTTLING,
+  HOME_SHOWN,
   installPerfObserver,
   measureMachineLoad,
   report,
@@ -96,11 +97,7 @@ async function startWithShots(page: Page, shots: number, testInfo: TestInfo) {
   await seedDatabase(page, JSON.parse(json) as object, json);
   await throttleCpu(page);
   await page.goto('/');
-  return waitUntilSettled(
-    page,
-    { selector: '.card-title-text', text: String(BREWS) },
-    'navigation',
-  );
+  return waitUntilSettled(page, HOME_SHOWN, 'navigation');
 }
 
 /** Shows a screen of the barista mode the way the router does and marks the moment. */

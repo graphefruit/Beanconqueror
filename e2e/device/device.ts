@@ -319,7 +319,11 @@ export interface StartTiming {
   shownOnConnect: boolean;
 }
 
-/** Waits until a `.card-title-text` reads exactly `text` (the brew count on the home screen). */
+/**
+ * Waits until Home shows `text` brews: the first card below "Last brews" is on screen and the
+ * link "All … brews" names the count, or with three brews or fewer there are as many cards. The
+ * digits alone are compared, so any language and grouping of the device fits.
+ */
 export async function waitForStart(
   page: Page,
   text: string,
@@ -328,15 +332,20 @@ export async function waitForStart(
   return page.evaluate(
     async ({ text, launchedAt }) => {
       const perf = (window as unknown as PerfWindow).__perf;
-      const shown = () =>
-        [...document.querySelectorAll('.card-title-text')].some((element) => {
-          const box = element.getBoundingClientRect();
-          return (
-            box.width > 0 &&
-            box.height > 0 &&
-            (element.textContent ?? '').trim() === text
-          );
-        });
+      const shown = () => {
+        const block = document.querySelector(
+          'dashboard [data-block="home.last"]',
+        );
+        const cards = [...(block?.querySelectorAll('app-brew-card') ?? [])];
+        const box = cards[0]?.getBoundingClientRect();
+        if (!box || box.width === 0 || box.height === 0) {
+          return false;
+        }
+        const all = block?.querySelector('a.all');
+        return all
+          ? (all.textContent ?? '').replace(/\D/g, '') === text
+          : String(cards.length) === text;
+      };
       const shownOnConnect = shown();
       const waitStart = performance.now();
       while (!shown()) {

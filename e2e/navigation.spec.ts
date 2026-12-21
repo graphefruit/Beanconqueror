@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
+import { homeFigures, startOnDashboard } from './support/dashboard';
 import { startWithSkippedFirstRun } from './support/first-run';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
@@ -311,9 +312,9 @@ for (const { from, to, title } of [
 test('the statistics card on Home opens the statistics in the Home tab', async ({
   page,
 }) => {
-  await startWithSkippedFirstRun(page);
+  await startOnDashboard(page);
 
-  await page.getByText('without coffee').click();
+  await homeFigures(page).click();
   await expect(page).toHaveURL(/\/home\/dashboard\/statistic$/);
   const homeTab = tabBar(page).getByRole('tab', { name: 'Home', exact: true });
   await expect(homeTab).toHaveAttribute('aria-selected', 'true');

@@ -154,7 +154,7 @@ async function start(page: Page, language: Language): Promise<void> {
   // The start-up navigation to Home would undo an earlier one.
   await expect(page).toHaveURL(/\/home\/dashboard$/);
   await expect(
-    page.getByRole('heading', { level: 1, name: text(language, 'OVERVIEW') }),
+    page.getByRole('heading', { level: 1, name: text(language, 'NAV_HOME') }),
   ).toBeVisible();
 }
 

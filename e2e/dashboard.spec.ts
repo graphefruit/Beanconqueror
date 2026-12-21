@@ -10,40 +10,61 @@ import {
 } from './support/beans';
 import { brewField, saveBrew } from './support/brew-form';
 import {
-  counterText,
+  brewCardHeart,
+  openBrewCard,
+  openCardSheet,
+} from './support/brew-list';
+import {
   createDashboardDataSet,
-  dashboardBrewLines,
+  dashboardBrew,
   dashboardBrews,
-  dashboardCounter,
-  dashboardHeading,
+  dashboardBrewUuids,
+  homeBlock,
+  homeBrewCount,
+  homeEmptyState,
+  homeFigures,
+  repeatRows,
   startOnDashboard,
   type DashboardDataSet,
 } from './support/dashboard';
+import { currentMainNavItem } from './support/navigation';
 import { chooseRange, statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of the Home tab as it works today: the four counters, the ten newest brews,
- * the hints on the tab bar, and how the page follows changes made on it and elsewhere.
+ * The Home tab: the method to repeat, the three newest brews, the beans almost
+ * empty, the figures that open the statistics, the page without a brew and the
+ * hints on the tab bar, and how the page follows changes made on it and
+ * elsewhere.
  */
 
-/** The ten newest brews of the data set, archived ones included. */
-const NEWEST_TEN = [
-  '28. February 2026 Alpha Filter',
-  '27. February 2026 Iota Archiv',
-  '26. February 2026 Alpha Filter',
-  '25. February 2026 Delta Minus',
-  '24. February 2026 Delta Minus',
-  '23. February 2026 Delta Minus',
-  '22. February 2026 Alpha Filter',
-  '21. February 2026 Alpha Filter',
-  '20. February 2026 Alpha Filter',
-  '19. February 2026 Alpha Filter',
+const BREW = 'brew-0000-4000-8000-';
+
+/** The three newest brews of the data set, archived ones included. */
+const NEWEST_THREE = [
+  // 28 February, "Alpha Filter".
+  `${BREW}000000000002`,
+  // 27 February, of the archived bean "Iota Archiv".
+  `${BREW}dash00000007`,
+  // 26 February, "Alpha Filter".
+  `${BREW}000000000001`,
 ];
 
-const NEWEST_OPTIONS =
-  /^More actions for the brew of 28\.02\.2026 \d\d:\d\d, Alpha Filter$/;
+/** Without archived brews: 28 and 26 February, then 25 February, "Delta Minus". */
+const NEWEST_CURRENT = [
+  `${BREW}000000000002`,
+  `${BREW}000000000001`,
+  `${BREW}000000000005`,
+];
+
+/**
+ * Six brews since Monday, the newest one day old; seven open beans with
+ * 213.5 + 1000 + 20 + 10 + 200 g left, an overused bag counts as empty; frozen
+ * 3 x 80 + 250 g.
+ */
+const FIGURES =
+  'Open statistics, This week 6 brews, Last coffee 1 day ago, Stock 7 beans, 1.4 kilograms, 490 g frozen';
 
 function tabBar(page: Page) {
   return page.getByRole('navigation').filter({ visible: true });
@@ -58,83 +79,66 @@ async function backToDashboard(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/home\/dashboard$/);
 }
 
-test('the counters, the beans left and the ten newest brews', async ({
+test('the blocks of Home: repeat, the three newest brews, almost empty and the figures', async ({
   page,
 }) => {
   await startOnDashboard(page);
 
-  // 14 brews, the newest one day old; 11 beans, the three frozen portions of one bag count once.
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(
-    '14 Brews',
-  );
-  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
-    '1 Day without coffee',
-  );
-  await expect(dashboardCounter(page, 'beans')).toHaveAccessibleName(
-    '11 Beans explored',
-  );
-  // Available beans: what is left of each bag, an overused bag counts below zero
-  // (213.5 + 1000 - 20 + 20 + 10 + 200 g). Frozen: 3 x 80 + 250 g.
-  await expect(dashboardCounter(page, 'beansLeft')).toHaveAccessibleName(
-    'Not frozen 1.42 kg Frozen 490 g Beans available',
-  );
-  expect(await counterText(page, 'beansLeft')).toBe(
-    '1.42 kg 490 g Beans available',
+  // One method, so one row: its newest brew.
+  await expect(repeatRows(page)).toHaveCount(1);
+  await expect(repeatRows(page)).toHaveAccessibleName(
+    /^Repeat: V60, .+, Alpha Filter$/,
   );
 
-  // The counters lead to the lists and the statistics.
-  for (const [counter, url] of [
-    ['brews', '/home/brews'],
-    ['withoutCoffee', '/home/dashboard/statistic'],
-    ['beans', '/home/beans'],
-    ['beansLeft', '/home/beans'],
-  ] as const) {
-    await expect(dashboardCounter(page, counter)).toHaveAttribute('href', url);
-  }
+  // Newest first; the brew of an archived bean is among them.
+  await expect.poll(() => dashboardBrewUuids(page)).toEqual(NEWEST_THREE);
+  await expect(homeBrewCount(page, 14)).toHaveAttribute('href', '/home/brews');
 
-  await expect(dashboardHeading(page)).toBeVisible();
-  // Newest first; the brew of an archived bean is shown, with a mark instead of its options.
-  await expect.poll(() => dashboardBrewLines(page)).toEqual(NEWEST_TEN);
-  const archived = dashboardBrews(page).nth(1);
-  await expect(archived.getByText('Archived brew')).toBeAttached();
-  await expect(archived.getByRole('button', { name: /^Options/ })).toHaveCount(
-    0,
+  // Only the empty bag of "Delta Minus" has a quarter or less left.
+  const low = homeBlock(page, 'Almost empty');
+  // eslint-disable-next-line playwright/no-raw-locators -- a bean card has no role of its own
+  await expect(low.locator('app-bean-card')).toHaveCount(1);
+  await expect(low).toContainText(BEANS.overused);
+  // "Beans ›" only from three such beans.
+  await expect(low.getByRole('link')).toHaveCount(0);
+
+  await expect(homeFigures(page)).toHaveAccessibleName(FIGURES);
+  await expect(homeFigures(page)).toHaveAttribute(
+    'href',
+    '/home/dashboard/statistic',
   );
   await expect(
-    dashboardBrews(page).first().getByRole('button', { name: NEWEST_OPTIONS }),
+    page.getByRole('link', { name: 'Customize Home', exact: true }),
   ).toBeVisible();
 });
 
-test('without archived brews the list fills up with older ones', async ({
+test('without archived brews in Customize Home the last brews fill up with older ones', async ({
   page,
 }) => {
-  await startOnDashboard(
-    page,
-    createDashboardDataSet({ show_archived_brews_on_dashboard: false }),
-  );
+  await startOnDashboard(page);
+  await expect.poll(() => dashboardBrewUuids(page)).toEqual(NEWEST_THREE);
 
+  await page.getByRole('link', { name: 'Customize Home', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/dashboard\/customize$/);
+  const archived = page.getByRole('switch', { name: 'Show archived brews' });
+  await expect(archived).toBeChecked();
+  await archived.click();
+  await expect(archived).not.toBeChecked();
   await expect
-    .poll(() => dashboardBrewLines(page))
-    .toEqual([
-      ...NEWEST_TEN.filter((line) => !line.includes(BEANS.archived)),
-      '18. February 2026 Alpha Filter',
-    ]);
-  // The counters still count every brew.
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(
-    '14 Brews',
-  );
-});
+    .poll(
+      async () =>
+        (
+          await readStoredValue<
+            { show_archived_brews_on_dashboard: boolean }[]
+          >(page, 'SETTINGS')
+        )?.[0]?.show_archived_brews_on_dashboard,
+    )
+    .toBe(false);
+  await backToDashboard(page);
 
-test('beans left below one kilogram are shown in grams, without frozen beans when freezing is off', async ({
-  page,
-}) => {
-  const data = createDashboardDataSet({ freeze_coffee_beans: false });
-  data.BEANS.find((bean) => bean.name === BEANS.blend)!.weight = 0;
-  await startOnDashboard(page, data);
-
-  await expect(dashboardCounter(page, 'beansLeft')).toHaveAccessibleName(
-    '423.5 g Beans available',
-  );
+  await expect.poll(() => dashboardBrewUuids(page)).toEqual(NEWEST_CURRENT);
+  // The figures still count every brew.
+  await expect(homeFigures(page)).toHaveAccessibleName(FIGURES);
 });
 
 test('a single brew a few hours ago', async ({ page }) => {
@@ -156,16 +160,16 @@ test('a single brew a few hours ago', async ({ page }) => {
   };
   await startOnDashboard(page, single);
 
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName('1 Brew');
-  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
-    '3 hours without coffee',
+  await expect(homeFigures(page)).toHaveAccessibleName(
+    /^Open statistics, This week 1 brew, Last coffee 3 hours ago, /,
   );
-  await expect
-    .poll(() => dashboardBrewLines(page))
-    .toEqual(['01. March 2026 Alpha Filter']);
+  await expect.poll(() => dashboardBrewUuids(page)).toEqual([brew.config.uuid]);
+  // All brews are on Home: no link to the list.
+  await expect(homeBlock(page, 'Last brews').getByRole('link')).toHaveCount(0);
+  await expect(repeatRows(page)).toHaveCount(1);
 });
 
-test('a new installation shows empty counters, no brews and the hints on the tab bar', async ({
+test('a new installation leads through the steps still missing, and the tab bar hints at them', async ({
   page,
 }) => {
   const data = createDashboardDataSet();
@@ -176,21 +180,13 @@ test('a new installation shows empty counters, no brews and the hints on the tab
     MILL: [],
   });
 
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName('0 Brews');
-  // Without a brew the time since the last one is zero days.
-  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
-    '0 Days without coffee',
-  );
-  await expect(dashboardCounter(page, 'beans')).toHaveAccessibleName(
-    '0 Beans explored',
-  );
-  await expect(dashboardCounter(page, 'beansLeft')).toHaveAccessibleName(
-    'Not frozen 0 g Frozen 0 g Beans available',
-  );
-  await expect(dashboardBrews(page)).toHaveCount(0);
+  const empty = homeEmptyState(page);
   await expect(
-    page.locator('dashboard').getByText('No brews added yet'),
+    empty.getByRole('heading', { level: 2, name: 'No brew yet.' }),
   ).toBeVisible();
+  await expect(empty).toContainText('Still missing: Bean and Grinder');
+  await expect(homeBlock(page, 'Last brews')).toHaveCount(0);
+  await expect(dashboardBrews(page)).toHaveCount(0);
 
   await expect(
     tabBar(page).getByRole('tab', { name: 'Beans, no available bean' }),
@@ -201,9 +197,28 @@ test('a new installation shows empty counters, no brews and the hints on the tab
     }),
   ).toBeVisible();
   await expect(tabBar(page).locator('ion-badge')).toHaveCount(2);
+
+  // The first step still missing is the bean.
+  await empty.getByRole('button', { name: 'Set up', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Add bean' }),
+  ).toBeVisible();
 });
 
-test('the tab bar and the counters follow the archiving of the last available bean', async ({
+test('without a brew but with all a brew needs, the empty Home starts a new brew', async ({
+  page,
+}) => {
+  await startOnDashboard(page, { ...createDashboardDataSet(), BREWS: [] });
+
+  const empty = homeEmptyState(page);
+  await expect(
+    empty.getByRole('heading', { level: 2, name: 'No brew yet.' }),
+  ).toBeVisible();
+  await empty.getByRole('button', { name: 'New brew', exact: true }).click();
+  await expect(brewField(page, 'Creation Date')).toBeVisible();
+});
+
+test('the tab bar and Home follow the archiving of the last available bean', async ({
   page,
 }) => {
   const data = createDashboardDataSet();
@@ -212,8 +227,11 @@ test('the tab bar and the counters follow the archiving of the last available be
   }
   await startOnDashboard(page, data);
   await expect(tabBar(page).locator('ion-badge')).toHaveCount(0);
-  await expect(dashboardCounter(page, 'beansLeft')).toHaveAccessibleName(
-    'Not frozen 213.5 g Frozen 0 g Beans available',
+  await expect(homeFigures(page)).toHaveAccessibleName(
+    /, Stock 1 bean, 0\.2 kilograms$/,
+  );
+  await expect(repeatRows(page)).toHaveAccessibleName(
+    /^Repeat: V60, .+, Alpha Filter$/,
   );
 
   await openBeansTab(page);
@@ -228,86 +246,68 @@ test('the tab bar and the counters follow the archiving of the last available be
   await expect(tabBar(page).locator('ion-badge')).toHaveCount(1);
 
   await tabBar(page).getByRole('tab', { name: 'Home', exact: true }).click();
-  await expect(dashboardCounter(page, 'beansLeft')).toHaveAccessibleName(
-    'Not frozen 0 g Frozen 0 g Beans available',
+  await expect(homeFigures(page)).toHaveAccessibleName(
+    /, Stock 0 beans, 0 kilograms$/,
   );
-  // All brews are now archived ones; they stay on the dashboard.
-  await expect.poll(() => dashboardBrewLines(page)).toEqual(NEWEST_TEN);
-  await expect(
-    dashboardBrews(page).getByRole('button', { name: /^Options/ }),
-  ).toHaveCount(0);
+  // The row says that the bean of the brew has to be chosen anew.
+  await expect(repeatRows(page)).toHaveAccessibleName(
+    /, Alpha Filter archived, choose the bean anew$/,
+  );
+  // All brews are now archived ones; they stay on Home.
+  await expect.poll(() => dashboardBrewUuids(page)).toEqual(NEWEST_THREE);
 });
 
-test('the list follows a favourite, a deleted and a repeated brew', async ({
+test('Home follows a favourite, a repeated and a deleted brew, and stays after the save', async ({
   page,
 }) => {
   await startOnDashboard(page);
-  const newest = dashboardBrews(page).first();
+  const newest = dashboardBrew(page, NEWEST_THREE[0]);
 
-  await newest.getByRole('button', { name: NEWEST_OPTIONS }).click();
-  await page.getByRole('menuitem', { name: 'Favourite', exact: true }).click();
-  await dialogsClosed(page);
-  await expect(
-    newest.getByRole('heading', { level: 3, name: 'Favourite Alpha Filter' }),
-  ).toBeVisible();
+  await openBrewCard(newest);
+  await brewCardHeart(newest).click();
+  await expect(toast(page, 'Favourite added')).toBeVisible();
+  await expect(brewCardHeart(newest)).toHaveAttribute('aria-pressed', 'true');
 
-  await newest.getByRole('button', { name: NEWEST_OPTIONS }).click();
+  await repeatRows(page).click();
+  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await saveBrew(page);
+  await expect(page).toHaveURL(/\/home\/dashboard$/);
+  await expect(currentMainNavItem(page, 'Home')).toBeVisible();
+  await expect
+    .poll(async () => (await readStoredValue<unknown[]>(page, 'BREWS'))?.length)
+    .toBe(15);
+  await expect
+    .poll(async () => (await dashboardBrewUuids(page)).slice(1))
+    .toEqual(NEWEST_THREE.slice(0, 2));
+  const [repeated] = await dashboardBrewUuids(page);
+  expect(NEWEST_THREE).not.toContain(repeated);
+  await expect(homeFigures(page)).toHaveAccessibleName(
+    /^Open statistics, This week 7 brews, Last coffee \d+ minutes? ago, /,
+  );
+  await expect(homeBrewCount(page, 15)).toBeVisible();
+
+  await openCardSheet(dashboardBrew(page, repeated));
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Yes' })
     .click();
   await dialogsClosed(page);
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(
-    '13 Brews',
-  );
-  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
-    '2 Days without coffee',
-  );
-  await expect
-    .poll(() => dashboardBrewLines(page))
-    .toEqual([...NEWEST_TEN.slice(1), '18. February 2026 Alpha Filter']);
-
-  // The newest is now the brew of the archived bean, which has no options; repeat the next one.
-  await dashboardBrews(page)
-    .nth(1)
-    .getByRole('button', {
-      name: /^More actions for the brew of 26\.02\.2026 /,
-    })
-    .click();
-  await page.getByRole('menuitem', { name: 'Repeat', exact: true }).click();
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
-  await saveBrew(page);
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(
-    '14 Brews',
-  );
-  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
-    /^\d+ minutes? without coffee$/,
-  );
-  await expect
-    .poll(() => dashboardBrewLines(page))
-    .toEqual(['01. March 2026 Alpha Filter', ...NEWEST_TEN.slice(1)]);
+  await expect.poll(() => dashboardBrewUuids(page)).toEqual(NEWEST_THREE);
+  await expect(homeFigures(page)).toHaveAccessibleName(FIGURES);
   expect((await readStoredValue<unknown[]>(page, 'BREWS'))?.length).toBe(14);
 });
 
-test('a period chosen in the statistics leaves the counters of the dashboard on all time', async ({
+test('a period chosen in the statistics leaves the figures of Home on this week', async ({
   page,
 }) => {
   await startOnDashboard(page);
-  await dashboardCounter(page, 'withoutCoffee').click();
+  await homeFigures(page).click();
   await expect(page).toHaveURL(/\/home\/dashboard\/statistic$/);
   await chooseRange(statisticScreen(page, 'overview'), 'Last month');
   await backToDashboard(page);
 
-  // February holds 12 of the 14 brews and none of the beans; the dashboard still counts all.
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(
-    '14 Brews',
-  );
-  await expect(dashboardCounter(page, 'beans')).toHaveAccessibleName(
-    '11 Beans explored',
-  );
-  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
-    '1 Day without coffee',
-  );
-  await expect.poll(() => dashboardBrewLines(page)).toEqual(NEWEST_TEN);
+  // February holds 12 of the 14 brews; Home still shows the week and the stock.
+  await expect(homeFigures(page)).toHaveAccessibleName(FIGURES);
+  await expect.poll(() => dashboardBrewUuids(page)).toEqual(NEWEST_THREE);
 });

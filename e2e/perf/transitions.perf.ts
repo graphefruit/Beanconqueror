@@ -6,6 +6,7 @@ import { isOpenBrew } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
 import type { PerfTier } from './budgets';
 import {
+  HOME_SHOWN,
   measureMachineLoad,
   recordedFrames,
   recordFrames,
@@ -34,7 +35,7 @@ test('switching between the tabs', async ({ page }, testInfo) => {
     },
     { name: 'Beans', selector: `${VIRTUAL_LIST} app-bean-card` },
     { name: 'Profile', selector: 'app-profile ion-list' },
-    { name: 'Home', selector: 'dashboard .card-title-text' },
+    { name: 'Home', selector: HOME_SHOWN.selector },
   ];
   // The first visit builds each list, which large-data.perf.ts measures; here every tab is
   // built already.

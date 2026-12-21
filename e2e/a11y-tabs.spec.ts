@@ -493,7 +493,8 @@ for (const language of ['en', 'de'] as const) {
         .click();
       await expect(page).toHaveURL(/\/home\/beans$/);
       // "…" is at the end of an opened card; its sheet is named by the bean.
-      const head = visible(page.getByRole('listitem'))
+      // eslint-disable-next-line playwright/no-raw-locators -- the bean list by its page, as Home also has rows
+      const head = visible(page.locator('beans').getByRole('listitem'))
         .first()
         .getByRole('button')
         .first();
