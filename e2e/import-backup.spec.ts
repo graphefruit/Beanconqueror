@@ -105,7 +105,7 @@ async function confirmImport(page: Page, checkAxe = false): Promise<void> {
     await expectNoAxeViolations(page);
   }
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByRole('button', { name: "Don't activate" }).click();
+  // The device keeps its answer to the analytics question; it is not asked again.
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 

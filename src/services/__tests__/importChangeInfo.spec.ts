@@ -161,9 +161,11 @@ describe('Importing a backup fills in missing change info', () => {
     expect(target.data.get('VERSION')).toEqual(legacy.VERSION);
     // Only the user profile the backup lacks is added.
     expect(target.data.get('SETTINGS')).toEqual(
-      legacy.SETTINGS.map((_settings: unknown) =>
-        withImportedUserProfile(withoutSettingsSecrets(_settings)),
-      ),
+      legacy.SETTINGS.map((_settings: object) => ({
+        ...withImportedUserProfile(withoutSettingsSecrets(_settings)),
+        // An import ends the welcome.
+        welcome_page_showed: true,
+      })),
     );
   });
 

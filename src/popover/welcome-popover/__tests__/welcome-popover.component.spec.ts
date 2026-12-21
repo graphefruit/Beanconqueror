@@ -319,11 +319,15 @@ for (const language of ['en', 'de'] as const) {
         const shown = TestBed.createComponent(WelcomePopoverComponent);
         modal.appendChild(shown.nativeElement);
         await shown.whenStable();
-        const title = (shown.nativeElement as HTMLElement).querySelector('h1');
-        expect(document.activeElement).not.toBe(title);
+        // Whether a hidden Ionic modal takes a focus is up to the browser.
+        const focus = spyOn(
+          (shown.nativeElement as HTMLElement).querySelector('h1'),
+          'focus',
+        );
+        expect(focus).not.toHaveBeenCalled();
 
         modal.dispatchEvent(new CustomEvent('ionModalDidPresent'));
-        expect(document.activeElement).toBe(title);
+        expect(focus).toHaveBeenCalledTimes(1);
       } finally {
         modal.remove();
       }

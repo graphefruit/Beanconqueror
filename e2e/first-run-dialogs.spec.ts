@@ -158,15 +158,20 @@ test.describe('welcome dialog', () => {
     await answerQuestion(page, "Don't activate");
 
     await page.getByRole('button', { name: 'Load backup' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Load backup' });
-    await expect(sheet).toBeVisible();
+    await expect(
+      page.getByRole('dialog', { name: 'Load backup' }),
+    ).toBeVisible();
+    // The content of an Ionic sheet is slotted, outside the element with the role.
+    const sheet = page.locator('app-load-backup-sheet');
     await expect(
       sheet.getByRole('button', { name: /^Import from file/ }),
     ).toBeVisible();
     await expect(sheet.getByText('Export now')).toHaveCount(0);
 
     await sheet.getByRole('button', { name: 'Close' }).click();
-    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Load backup' })).toHaveCount(
+      0,
+    );
     await expect(heading(page, 'Welcome!')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Load backup' }),

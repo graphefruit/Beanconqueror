@@ -180,6 +180,8 @@ describe('Backup and export without credentials', () => {
     expect(stored).toEqual({
       ...settingsWithSecrets('device'),
       language: 'en',
+      // An import ends the welcome.
+      welcome_page_showed: true,
       brew_by_weight_webhook: {
         ...settingsWithSecrets('device').brew_by_weight_webhook,
         defaultTargetWeight: 40,
@@ -197,9 +199,10 @@ describe('Backup and export without credentials', () => {
 
     await uiStorage.import({ SETTINGS: [settingsWithSecrets('old-backup')] });
 
-    expect((device.data.get('SETTINGS') as any[])[0]).toEqual(
-      settingsWithSecrets('old-backup'),
-    );
+    expect((device.data.get('SETTINGS') as any[])[0]).toEqual({
+      ...settingsWithSecrets('old-backup'),
+      welcome_page_showed: true,
+    });
   });
 
   it('moves all other settings to a new device and keeps its credentials', async () => {
@@ -226,6 +229,7 @@ describe('Backup and export without credentials', () => {
     const fromNewDevice = settingsWithSecrets('new');
     expect((newDevice.data.get('SETTINGS') as any[])[0]).toEqual({
       ...expected,
+      welcome_page_showed: true,
       visualizer_username: fromNewDevice.visualizer_username,
       visualizer_password: fromNewDevice.visualizer_password,
       cloud_ai_api_key: fromNewDevice.cloud_ai_api_key,
