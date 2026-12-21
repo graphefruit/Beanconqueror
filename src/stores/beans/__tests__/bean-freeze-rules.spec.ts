@@ -449,7 +449,7 @@ describe('bean-freeze-rules', () => {
         { before, portions: ['p1'] },
         [stored({ config: { uuid: 'p1' } as IBean['config'] })],
         () => false,
-      )!;
+      );
       expect(undo.remove).toEqual(['p1']);
       expect(undo.restore).toEqual(before as IBean);
     });
