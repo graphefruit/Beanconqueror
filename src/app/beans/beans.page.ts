@@ -653,7 +653,7 @@ export class BeansPage {
       },
       (shown) => {
         moved = true;
-        this.reveal(shown);
+        this.reveal(shown, next);
       },
     );
     // A card that leaves the list by a filter, such as a favourite under
@@ -911,15 +911,18 @@ export class BeansPage {
   }
 
   /**
-   * After freezing: the list scrolls to the card of `uuid`, the bag of its
-   * portions as well, which takes the focus.
+   * After freezing or thawing: the list scrolls to the card of `uuid`, the
+   * bag of its portions as well, which takes the focus. A card the list does
+   * not show, such as a thawed bean while only frozen ones show, hands the
+   * focus on to `next`.
    */
-  private reveal(uuid: string): void {
+  private reveal(uuid: string, next: string | undefined): void {
     this.open.set(null);
     afterNextRender(
       () => {
         const row = this.rows().rows.find(this.holds(uuid));
         if (!row) {
+          this.moveFocus(next);
           return;
         }
         this.list()?.scrollToKey(row.key);

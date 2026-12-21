@@ -54,11 +54,7 @@ function entry(
 const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
 const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'cafe-outline');
 const FREEZE = entry(A.FREEZE, 'BEAN_ACTION_FREEZE', 'snow-outline');
-const UNFREEZE = entry(
-  A.UNFREEZE,
-  'POPOVER_UNFREEZE_COFFEE_BEAN',
-  'thermometer-outline',
-);
+const UNFREEZE = entry(A.UNFREEZE, 'BEAN_ACTION_THAW', 'thermometer-outline');
 const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
 
 /** Whether a bean is brewed with: any not archived, a frozen one too. */

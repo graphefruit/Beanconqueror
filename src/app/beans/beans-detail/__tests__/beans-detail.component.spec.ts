@@ -398,7 +398,7 @@ describe('BeansDetailComponent', () => {
     expect(line).toContain('The Barn');
     expect(line).not.toContain('TA1');
     expect(readable(element.querySelector('ion-footer'))).toBe(
-      en.POPOVER_UNFREEZE_COFFEE_BEAN,
+      en.BEAN_ACTION_THAW,
     );
     element.querySelector<HTMLElement>('ion-footer ion-button').click();
     await fixture.whenStable();
@@ -460,7 +460,7 @@ describe('BeansDetailComponent', () => {
       '250 g → 212 g · 3 portions',
     ]);
     expect(readable(element.querySelector('ion-footer'))).toBe(
-      en.POPOVER_UNFREEZE_COFFEE_BEAN,
+      en.BEAN_ACTION_THAW,
     );
   });
 

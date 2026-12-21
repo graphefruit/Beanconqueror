@@ -866,6 +866,25 @@ describe('BeansPage', () => {
     expect(page().open()).toBeNull();
   });
 
+  it('moves the focus on when the card thawed is not in the list', async () => {
+    const [alpha, beta] = entries();
+    const moved = spyOn(
+      page() as unknown as { moveFocus: (uuid?: string) => void },
+      'moveFocus',
+    );
+    menu.run.and.callFake(
+      (_bean, _role, _gone, show: (uuid: string) => void) => {
+        show('not-listed');
+        return Promise.resolve();
+      },
+    );
+
+    await page().act(alpha, BEAN_ACTION.UNFREEZE);
+    await fixture.whenStable();
+
+    expect(moved).toHaveBeenCalledOnceWith(beta.config.uuid);
+  });
+
   it('leaves the focus on a card that stays', async () => {
     const [alpha] = entries();
     page().open.set(keys()[0]);

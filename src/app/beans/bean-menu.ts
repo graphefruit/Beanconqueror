@@ -25,7 +25,6 @@ import {
 } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
 
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
@@ -48,7 +47,6 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
@@ -60,6 +58,9 @@ import {
   pickRepeatBrew,
 } from '../../stores/beans/bean-action-rules';
 import { BeanCommands } from '../../stores/beans/bean-commands';
+import { freezeRest, spelledId } from '../../stores/beans/bean-freeze-rules';
+import { gramsText } from '../../stores/beans/bean-page-rules';
+import { isFrozen } from '../../stores/beans/bean-rules';
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { numberText } from '../../stores/core/number-text';
@@ -68,11 +69,19 @@ import { settingsDay } from '../../stores/core/value-text';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteAgreed, DeleteChoice } from '../../stores/delete-flow';
 import { deleteBeanSheet } from '../../stores/delete-rules';
+import { portionNumbers } from '../../stores/roasts/roast-rules';
 import { ChangeBackup } from '../../stores/settings/change-backup';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BeanFreezeFlow } from './bean-freeze/bean-freeze-flow';
+import { BeanThawFlow } from './bean-freeze/bean-thaw-flow';
 
 type BeanEntry = DeepReadonly<IBean>;
+
+/** The line below the name of the sheet, as shown and as said. */
+interface SheetLine {
+  readonly shown: string;
+  readonly said: string;
+}
 
 /**
  * The sheet "More actions" of a bean (V5 T2), of "…" on its card and of a
@@ -86,7 +95,6 @@ export class BeanMenu {
   private readonly usageStore = inject(BeanUsageStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
@@ -97,6 +105,7 @@ export class BeanMenu {
   private readonly server = inject(ServerCommunicationService);
   private readonly beanCommands = inject(BeanCommands);
   private readonly freezeFlow = inject(BeanFreezeFlow);
+  private readonly thawFlow = inject(BeanThawFlow);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly backup = inject(ChangeBackup);
   private readonly modalController = inject(ModalController);
@@ -159,14 +168,13 @@ export class BeanMenu {
         numberText(count, language, { max: 0 }),
       ),
     );
-    const day = settingsDay(shown.roastingDate, this.settings().date_format);
-    const line = day
-      ? (this.translate.instant('BEAN_SHEET_ROASTED', { date: day }) as string)
-      : undefined;
+    const line = isFrozen(shown)
+      ? this.frozenLine(shown, portion)
+      : this.roastLine(shown);
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-actions',
       title: shown.name,
-      ...(line ? { subtitle: [line], subtitleSaid: line } : {}),
+      ...(line ? { subtitle: [line.shown], subtitleSaid: line.said } : {}),
       groups,
       tablet: this.tabletLayout.tablet(),
     })) as BeanRole | undefined;
@@ -247,9 +255,11 @@ export class BeanMenu {
         show(frozen);
       }
     },
-    [BEAN_ACTION.UNFREEZE]: async (bean, gone) => {
-      await this.unfreeze(bean);
-      gone();
+    [BEAN_ACTION.UNFREEZE]: async (bean, _gone, show) => {
+      const thawed = await this.thawFlow.thaw(this.stored(bean));
+      if (thawed) {
+        show(thawed);
+      }
     },
     [BEAN_ACTION.GENERATE_INTERNAL_SHARE_CODE]: (bean) =>
       this.uiBeanHelper.generateQRCode(bean),
@@ -257,6 +267,48 @@ export class BeanMenu {
       await this.uiHelper.copyToClipboard(bean.frozenId);
     },
   };
+
+  private roastLine(bean: BeanEntry): SheetLine | undefined {
+    const day = settingsDay(bean.roastingDate, this.settings().date_format);
+    const line = day
+      ? (this.translate.instant('BEAN_SHEET_ROASTED', { date: day }) as string)
+      : undefined;
+    return line ? { shown: line, said: line } : undefined;
+  }
+
+  /**
+   * A portion of a bag by its number and grams, "Portion 2 · 60 g"; a bean
+   * frozen whole by its frozen id, said spelled, or since when it is frozen.
+   */
+  private frozenLine(bean: BeanEntry, portion: boolean): SheetLine {
+    const t = (key: string, params?: object) =>
+      this.translate.instant(key, params) as string;
+    const uuid = bean.config.uuid;
+    const number = portion
+      ? portionNumbers(this.beanStore.entries()).get(uuid)
+      : undefined;
+    if (number) {
+      const brewed = (this.usageStore.usage().get(uuid) ?? NO_USAGE).grams;
+      const line = [
+        t('BEAN_CARD_PORTION', { number }),
+        gramsText(freezeRest(bean.weight, brewed), this.language()),
+      ].join(' · ');
+      return { shown: line, said: line };
+    }
+    const frozen = t('FROZEN_BEANS');
+    const id = bean.frozenId;
+    if (id) {
+      return {
+        shown: `${frozen} · ${id}`,
+        said: `${frozen}, ${t('BEAN_DATA_FROZEN_ID')} ${spelledId(id)}`,
+      };
+    }
+    const day = settingsDay(bean.frozenDate, this.settings().date_format);
+    const line = day
+      ? `${frozen} · ${t('BEAN_CARD_FROZEN_SINCE', { date: day })}`
+      : frozen;
+    return { shown: line, said: line };
+  }
 
   /** "Share …": the ways to share the bean in a sheet of their own. */
   private async shareChoice(bean: Bean, gone: () => void): Promise<void> {
@@ -308,16 +360,6 @@ export class BeanMenu {
       return this.activeBrews(uuid).length > 0;
     } catch {
       return false;
-    }
-  }
-
-  private async unfreeze(bean: Bean): Promise<void> {
-    if (Number(bean.weight) === 0) {
-      // A bean frozen from the old menu can have no weight: it is thawed whole.
-      bean.unfrozenDate = moment(new Date()).toISOString();
-      await this.uiBeanStorage.update(bean);
-    } else {
-      await this.uiBeanHelper.unfreezeBean(bean);
     }
   }
 

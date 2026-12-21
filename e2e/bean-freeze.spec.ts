@@ -4,7 +4,7 @@ import {
   createBeanDataSet,
   PORTION_GROUP_ID,
 } from './support/bean-data';
-import { freezeSheet } from './support/bean-freeze';
+import { freezeSheet, thawSheet } from './support/bean-freeze';
 import {
   BEAN_TEST_NOW,
   beanAction,
@@ -196,32 +196,33 @@ test('freezing a whole bag keeps the bean and marks it as frozen', async ({
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
 });
 
-test('thawing a whole frozen bean makes it available again', async ({
+test('thawing a whole frozen bean makes it available again and keeps the filters', async ({
   page,
 }) => {
+  const filters = {
+    OPEN: NO_BEAN_FILTER,
+    FROZEN: NO_BEAN_FILTER,
+    ARCHIVED: { ...NO_BEAN_FILTER, favourite: true },
+  };
   const data = await startWithBeans(page, {
-    settings: {
-      bean_filter: {
-        OPEN: NO_BEAN_FILTER,
-        FROZEN: NO_BEAN_FILTER,
-        ARCHIVED: { ...NO_BEAN_FILTER, favourite: true },
-      },
-    },
+    settings: { bean_filter: filters },
   });
   const before = seededBean(data, BEANS.frozen);
   await showBeanSegment(page, 'Frozen');
 
-  await beanAction(page, BEANS.frozen, 'Unfreeze coffee bean');
+  await beanAction(page, BEANS.frozen, 'Thaw');
+  const sheet = thawSheet(page, BEANS.frozen);
   await expect(
-    page.getByRole('banner').getByText('Unfreeze coffee bean'),
+    sheet.getByRole('radio', { name: /^All · 250\sg$/ }),
+  ).toHaveAttribute('aria-checked', 'true');
+  // 10 days until it was frozen, 200 days in the freezer count as 2.
+  await expect(
+    sheet.getByText(/^200 frozen days count as 2 days$/),
   ).toBeVisible();
-  // Known defects: the weight field has no name, and what can be thawed is
-  // the weight of the bag, not what is left of it after the brews.
-  await expect(page.getByRole('spinbutton')).toHaveValue('250');
-  await expect(page.getByRole('spinbutton')).toHaveAccessibleName('');
-  await page.getByRole('button', { name: 'Unfreeze coffee bean' }).click();
+  await expect(sheet.getByText(/^12 Days$/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Thaw', exact: true }).click();
 
-  await expect(toast(page, 'Bean has been unfrozen')).toBeVisible();
+  await expect(toast(page, `“${BEANS.frozen}” thawed`)).toBeVisible();
   await dialogsClosed(page);
   const thawed = await storedBean(page, BEANS.frozen);
   expect(thawed).toEqual({
@@ -239,33 +240,30 @@ test('thawing a whole frozen bean makes it available again', async ({
 
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(3);
-  // Known defect: thawing resets the filters of all segments.
-  await expect
-    .poll(() => storedBeanFilters(page))
-    .toEqual({
-      OPEN: NO_BEAN_FILTER,
-      FROZEN: NO_BEAN_FILTER,
-      ARCHIVED: NO_BEAN_FILTER,
-    });
+  await expect.poll(() => storedBeanFilters(page)).toEqual(filters);
 });
 
-test('thawing a part of a frozen bean splits it', async ({ page }) => {
+test('thawing a part of a frozen portion splits it, and undo takes it back', async ({
+  page,
+}) => {
   const data = await startWithBeans(page);
   const before = seededBean(data, BEANS.portion);
   await showBeanSegment(page, 'Frozen');
 
-  // The card of the group stands for its first portion.
-  await beanAction(page, BEANS.portion, 'Unfreeze coffee bean');
-  await expect(
-    page.getByRole('banner').getByText('Unfreeze coffee bean'),
-  ).toBeVisible();
-  await page.getByRole('spinbutton').fill('30');
-  await page
-    .getByRole('button', { name: 'Unfreeze partial coffee bean' })
-    .click();
+  // The first row of the bag opens the sheet of its portion.
+  await beanAction(page, BEANS.portion, 'Thaw');
+  const sheet = thawSheet(page, BEANS.portion);
+  await expect(sheet.getByText(/^Portion 1 · ZP1$/)).toBeVisible();
+  await expect(sheet.getByText(/^2 portions · 160\sg$/)).toBeVisible();
+  await sheet.getByRole('radio', { name: 'Part' }).click();
+  const grams = sheet.getByRole('textbox', { name: 'Grams' });
+  await grams.fill('30');
+  await grams.blur();
+  await expect(sheet.getByText(/^50\sg$/)).toBeVisible();
+  await sheet.getByRole('button', { name: /^Thaw 30\sg$/ }).click();
 
-  await expect(toast(page, 'Bean has been partially unfrozen')).toBeVisible();
-  await dialogsClosed(page);
+  const message = `30 g of “${BEANS.portion}” thawed`;
+  await expect(toast(page, message)).toBeVisible();
   const portions = await storedBeansNamed(page, BEANS.portion);
   expect(portions).toHaveLength(4);
   // The frozen rest keeps its id; weight and cost are split by weight.
@@ -287,14 +285,49 @@ test('thawing a part of a frozen bean splits it', async ({ page }) => {
   expect(thawed.frozenId).not.toBe(before.frozenId);
   expect(thawed.config.uuid).not.toBe(before.config.uuid);
   expect(sinceTestStart(thawed.unfrozenDate)).toBeGreaterThanOrEqual(0);
-
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
+
+  await toastButton(page, message, 'Undo').click();
+
+  await expect
+    .poll(async () => (await storedBeansNamed(page, BEANS.portion)).length)
+    .toBe(3);
+  expect((await storedBeansNamed(page, BEANS.portion))[0]).toMatchObject({
+    weight: 80,
+    cost: 4,
+    frozenId: before.frozenId,
+  });
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(7);
+});
+
+test('an old bean frozen without a weight thaws at once, with undo', async ({
+  page,
+}) => {
+  const data = createBeanDataSet({ now: BEAN_TEST_NOW });
+  const old = data.BEANS.find((bean) => bean.name === BEANS.frozen)!;
+  old.weight = 0;
+  old.frozenId = '';
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+  await openBeansTab(page);
+  await showBeanSegment(page, 'Frozen');
+
+  await beanAction(page, BEANS.frozen, 'Thaw');
+
+  const message = `“${BEANS.frozen}” thawed`;
+  await expect(toast(page, message)).toBeVisible();
+  await expect(thawSheet(page, BEANS.frozen)).toHaveCount(0);
+  await expect
+    .poll(async () => (await storedBean(page, BEANS.frozen)).unfrozenDate)
+    .toBeTruthy();
+
+  await toastButton(page, message, 'Undo').click();
+
+  await expect
+    .poll(async () => (await storedBean(page, BEANS.frozen)).unfrozenDate)
+    .toBe('');
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
-  // A search finds over all states: what was left of the bag, the thawed
-  // part, and the card of the frozen portions (V5 T3).
-  await showBeanSegment(page, 'Available');
-  await searchBeans(page, 'Zeta');
-  await expect(beanCards(page)).toHaveCount(3);
 });
 
 test('a frozen portion is brewed from its row and stays frozen', async ({

@@ -1,0 +1,31 @@
+// What stays frozen, the cost and the age: term on the start, value on the end.
+.figure {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bq-space-1) var(--bq-space-3);
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+
+  dt {
+    flex: 1 1 12em;
+    color: var(--bq-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.figure-sub {
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.fields .bq-stepper-row {
+  padding-inline: var(--bq-card-pad);
+}

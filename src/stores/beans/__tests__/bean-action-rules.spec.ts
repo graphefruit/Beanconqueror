@@ -210,7 +210,7 @@ describe('bean action rules', () => {
       ]);
       expect(frozenArchive[1][1]).toEqual({
         role: A.UNFREEZE,
-        translationKey: 'POPOVER_UNFREEZE_COFFEE_BEAN',
+        translationKey: 'BEAN_ACTION_THAW',
         icon: 'thermometer-outline',
       });
       expect(frozenArchive[1][0]).toEqual({
