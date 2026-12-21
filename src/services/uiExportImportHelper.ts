@@ -67,6 +67,11 @@ const INTERNAL_BACKUP_PART = 'Beanconqueror.zip.part';
 const INTERNAL_BACKUP_SUMMARY = 'Beanconqueror.zip.meta.json';
 const INTERNAL_BACKUP_SUMMARY_PART = 'Beanconqueror.zip.meta.json.part';
 const INTERNAL_BACKUP_SUMMARY_VERSION = 1;
+
+/** Yields a macrotask so input events and frames are not blocked during large exports. */
+function yieldToMain(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 /** The counted collections of a backup file. */
 export type BackupEntries = Partial<
   Record<keyof BackupCounts, readonly unknown[]>
@@ -419,10 +424,15 @@ export class UIExportImportHelper {
     );
 
     for (const part of parts) {
+      await yieldToMain();
       await zipWriter.add(
         part.fileName,
         new TextReader(JSON.stringify(part.content)),
       );
+    }
+
+    if (parts.length > 0) {
+      await yieldToMain();
     }
 
     const zipFileBlob = await zipWriter.close();
@@ -1000,6 +1010,7 @@ export class UIExportImportHelper {
 
             let actualUIStorageDataObj;
             if (hasData) {
+              await yieldToMain();
               // Counted on the values written into the files.
               actualUIStorageDataObj =
                 await this.uiStorage.hasCorruptedData(stored);
