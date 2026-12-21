@@ -859,6 +859,10 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       expect(
         radios[1].querySelector('.chooser-line')?.getAttribute('aria-hidden'),
       ).toBe('true');
+      // A long name keeps to one line; the title and the radio name hold it whole.
+      const name = radios[1].querySelector('.chooser-name');
+      expect(name?.classList).toContain('bq-oneline');
+      expect(name?.getAttribute('title')).toBe('Decent Scale');
       fixture.destroy();
     });
 

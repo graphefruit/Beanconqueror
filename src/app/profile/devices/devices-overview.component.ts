@@ -84,7 +84,6 @@ export class DevicesOverviewComponent {
         row.connection === 'none'
           ? (this.translate.instant('DEVICES.STATE.NONE') as string)
           : [
-              row.name,
               row.short,
               this.translate.instant(
                 row.connection === 'connected'

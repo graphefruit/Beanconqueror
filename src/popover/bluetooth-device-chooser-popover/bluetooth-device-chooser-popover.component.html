@@ -40,7 +40,7 @@
           <ion-item lines="none" tappable [class.chooser-other-phone]="device.status === 'other-phone'">
             <!-- Name, then the end of the id and a word only where the device is not just unseen. -->
             <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
-              <span class="chooser-name">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.line }}</span>
+              <span class="chooser-name device-name bq-oneline" [title]="device.title">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.line }}</span>
             </ion-radio>
           </ion-item>
         }
@@ -78,7 +78,7 @@
         @for (device of newDevices(); track device.id) {
           <ion-item lines="none" tappable>
             <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
-              <span class="chooser-name">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.line }}</span>
+              <span class="chooser-name device-name bq-oneline" [title]="device.title">{{ device.title }}</span>&ngsp;<span class="chooser-line" aria-hidden="true">{{ device.line }}</span>
             </ion-radio>
           </ion-item>
         }

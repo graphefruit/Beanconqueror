@@ -52,9 +52,13 @@ import { DEVICE_SETTING_ID } from './devices';
         <ion-item>
           <ion-label class="ion-text-wrap">
             <span class="visually-hidden">{{ status.said }}</span>
-            <span class="device-name" aria-hidden="true">{{
-              status.name
-            }}</span>
+            <!-- One line, ending in "…"; the name is whole in the title and as said. -->
+            <span
+              class="device-name bq-oneline"
+              aria-hidden="true"
+              [title]="status.name"
+              >{{ status.name }}</span
+            >
             <p class="bq-state bq-state--value" aria-hidden="true">
               {{ status.line }}
             </p>

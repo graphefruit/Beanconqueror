@@ -5,8 +5,7 @@
   @for (row of scaleRows(); track row.id) {
   <ion-item detail="true" [attr.data-pane-page]="row.page" [attr.aria-label]="row.said" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
     <ion-label class="ion-text-wrap">
-      {{ row.name }}
-      <p class="bq-state bq-state--value">{{ row.line }}</p>
+      <span class="device-name bq-oneline" [title]="row.name">{{ row.name }}</span>&ngsp;<p class="bq-state bq-state--value">{{ row.line }}</p>
     </ion-label>
   </ion-item>
   }

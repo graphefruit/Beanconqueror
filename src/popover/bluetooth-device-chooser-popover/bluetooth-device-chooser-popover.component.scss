@@ -11,7 +11,7 @@
   margin-inline-end: var(--bq-space-2);
 }
 
-// Ionic cuts a radio label off at one line; name and line stay readable.
+// Ionic cuts a radio label off at one line; the line wraps, a long name ends in "…" (bq-oneline).
 ion-radio::part(label) {
   white-space: normal;
   overflow-wrap: anywhere;

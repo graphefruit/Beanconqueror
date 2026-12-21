@@ -62,9 +62,10 @@ interface Screen {
   uncut?: string;
 }
 
-// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test);
-// it wraps, the end of its id stays a line of its own.
+// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
 const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
+/** Device names stay on one line, ending in "…", with the whole name as title. */
+const DEVICE_NAMES = '.device-name';
 
 const withLongScaleName = (data: FirstBrewData) => {
   const settings: StoredSettings = data.SETTINGS[0];
@@ -75,6 +76,23 @@ const withLongScaleName = (data: FirstBrewData) => {
       kind: 'SCALE',
       type: 'DIFLUIDMICROBALANCETI',
       id: 'AA:BB:CC:DD:EE:01',
+      name: LONG_NAME,
+      label: '',
+      last_connected: 1758000000,
+      platform: 'android',
+    },
+  ];
+};
+
+const withLongPressureName = (data: FirstBrewData) => {
+  const settings: StoredSettings = data.SETTINGS[0];
+  settings.pressure_id = 'AA:BB:CC:DD:EE:02';
+  settings.pressure_type = 'POPSICLE';
+  settings.known_bluetooth_devices = [
+    {
+      kind: 'PRESSURE',
+      type: 'POPSICLE',
+      id: 'AA:BB:CC:DD:EE:02',
       name: LONG_NAME,
       label: '',
       last_connected: 1758000000,
@@ -228,12 +246,23 @@ const SCREENS: Screen[] = [
     name: 'devices',
     open: fromProfile('settings/geraete', 'app-settings-group-page'),
     rows: true,
+    seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
   },
   {
     name: 'scale',
     open: fromDevices('waage'),
     rows: true,
     seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
+  },
+  {
+    // The status card of a device set up.
+    name: 'pressure sensor',
+    open: fromDevices('drucksensor'),
+    rows: true,
+    seed: withLongPressureName,
+    oneLine: DEVICE_NAMES,
   },
   {
     // Switched on, a stepper shows ✕ beside its value: four controls in one row.
@@ -256,6 +285,7 @@ const SCREENS: Screen[] = [
       overflow:
         'the head title, the name of the scale as one long word, reaches past the screen edge; Ionic ends it in "…"',
     },
+    // The name stands only in the head title there (known finding above).
     seed: withLongScaleName,
   },
   {
@@ -263,6 +293,7 @@ const SCREENS: Screen[] = [
     open: fromDevices('bekannte-geraete'),
     rows: true,
     seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
   },
   {
     name: 'data',

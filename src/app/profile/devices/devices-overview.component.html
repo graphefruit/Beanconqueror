@@ -6,7 +6,14 @@
     <ion-label class="ion-text-wrap">
       {{ row.title | translate }}
       <!-- No dot for the state; the device in the form of its sheet, "BOOKOO_SC · 3F2A · connected". -->
-      <p class="bq-state bq-state--value">{{ row.line }}</p>
+      <p class="bq-state bq-state--value">
+        @if (row.connection === "none") {
+        {{ row.line }}
+        } @else {
+        <!-- In spans: the name keeps to one line, the id and state follow it. -->
+        <span class="device-name bq-oneline" [title]="row.name">{{ row.name }}</span><span> · {{ row.line }}</span>
+        }
+      </p>
       @if (row.count > 1) {
       <p class="bq-state">{{ "DEVICES.SCALES" | pluralKey: row.count | translate: { count: row.count } }}</p>
       }
