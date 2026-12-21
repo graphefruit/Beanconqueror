@@ -7,49 +7,47 @@ export const THUMBNAIL_MAX_EDGE_PX = 256;
 /** JPEG quality (0–1) used when encoding thumbnails. */
 export const THUMBNAIL_JPEG_QUALITY = 0.8;
 
-/**
- * Maps an internal photo path to its separate cache path under `thumbnails/`.
- * Returns `undefined` for external URLs, empty paths or traversal segments so
- * thumbnails never touch or collide with originals.
- */
-export function thumbnailCachePath(filePath: string): string | undefined {
-  const trimmed = filePath.trim();
-  if (
-    !trimmed ||
-    /^(https?:|data:|blob:)/i.test(trimmed) ||
-    trimmed.includes('..')
-  ) {
-    return undefined;
-  }
-  const normalized = trimmed.replace(/^\/+/, '');
-  if (!normalized) {
-    return undefined;
-  }
-  const dot = normalized.lastIndexOf('.');
-  const slash = normalized.lastIndexOf('/');
-  const base = dot > slash ? normalized.slice(0, dot) : normalized;
-  return `${THUMBNAIL_DIR}/${base}.jpg`;
+/** What identifies one version of an original photo file. */
+export interface OriginalVersion {
+  mtime: number;
+  size: number;
+  ctime?: number;
 }
 
 /**
- * Scales `(width, height)` down to fit within `maxEdge` on the longer side
- * while keeping the aspect ratio; never upscales small images.
+ * The cache folder holding the thumbnails of an internal photo path, named
+ * after the whole path with its extension, so `a.png` and `a.jpg` never
+ * share one. `undefined` for empty paths, any URL (`https:`, `file:`,
+ * `data:` …) and traversal segments: those are shown as they are.
  */
-export function thumbnailDimensions(
-  width: number,
-  height: number,
-  maxEdge: number = THUMBNAIL_MAX_EDGE_PX,
-): { width: number; height: number } {
-  if (width <= 0 || height <= 0 || maxEdge <= 0) {
-    return { width: 0, height: 0 };
+export function thumbnailFolder(filePath: string): string | undefined {
+  const normalized = filePath.trim().replace(/^\/+/, '');
+  if (
+    !normalized ||
+    /^[a-z][a-z\d+.-]*:/i.test(normalized) ||
+    normalized.split('/').includes('..')
+  ) {
+    return undefined;
   }
-  const longest = Math.max(width, height);
-  if (longest <= maxEdge) {
-    return { width: Math.round(width), height: Math.round(height) };
+  return `${THUMBNAIL_DIR}/${normalized}`;
+}
+
+/**
+ * The thumbnail file of one version of the original. A backup import or a
+ * sync replaces a photo under the same name, so the name of the thumbnail
+ * changes with the original's times and size, and the old one is never
+ * taken for the new photo.
+ */
+export function thumbnailCachePath(
+  filePath: string,
+  original: OriginalVersion,
+): string | undefined {
+  const folder = thumbnailFolder(filePath);
+  if (!folder) {
+    return undefined;
   }
-  const scale = maxEdge / longest;
-  return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-  };
+  const version = [original.ctime ?? 0, original.mtime, original.size]
+    .map((value) => Math.round(value))
+    .join('-');
+  return `${folder}/${version}.jpg`;
 }

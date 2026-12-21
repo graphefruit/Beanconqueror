@@ -12,6 +12,7 @@ import { Settings } from '../../../../classes/settings/settings';
 import { StorageChanges, StorageClass } from '../../../../classes/storageClass';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../../enums/beans/beanFreezingStorage';
 import { usedBeanWeight } from '../../../../services/beanUsage/used-bean-weight';
+import { ThumbnailService } from '../../../../services/thumbnail/thumbnail.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -988,10 +989,18 @@ describe('BeanPopoverFreezeComponent', () => {
         component.copyAttachments = true;
         addBags(100, 100);
         failToSave();
+        const thumbnails = spyOn(
+          TestBed.inject(ThumbnailService),
+          'deleteThumbnail',
+        ).and.resolveTo();
 
         await component.save();
 
         expect(uiFileHelperSpy.deleteInternalFile.calls.allArgs()).toEqual([
+          ['photo-1.jpg'],
+          ['photo-2.jpg'],
+        ]);
+        expect(thumbnails.calls.allArgs()).toEqual([
           ['photo-1.jpg'],
           ['photo-2.jpg'],
         ]);

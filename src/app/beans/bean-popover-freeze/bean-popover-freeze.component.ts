@@ -49,6 +49,7 @@ import { TransformDateDirective } from '../../../directive/transform-date';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { KeysPipe } from '../../../pipes/keys';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { ThumbnailService } from '../../../services/thumbnail/thumbnail.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
@@ -120,6 +121,7 @@ export class BeanPopoverFreezeComponent implements OnInit {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly thumbnailService = inject(ThumbnailService);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -310,6 +312,7 @@ export class BeanPopoverFreezeComponent implements OnInit {
     for (const file of _copiedFiles) {
       try {
         await this.uiFileHelper.deleteInternalFile(file);
+        void this.thumbnailService.deleteThumbnail(file);
       } catch (ex) {
         this.uiLog.error('Freeze bean - Copied photo not deleted', ex);
       }

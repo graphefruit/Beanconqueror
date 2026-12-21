@@ -1,58 +1,70 @@
-import {
-  THUMBNAIL_MAX_EDGE_PX,
-  thumbnailCachePath,
-  thumbnailDimensions,
-} from './thumbnail-rules';
+import { thumbnailCachePath, thumbnailFolder } from './thumbnail-rules';
 
 describe('thumbnail-rules', () => {
-  describe('thumbnailCachePath', () => {
-    it('maps internal photo paths into the thumbnails cache folder with .jpg extension', () => {
-      expect(thumbnailCachePath('photo_123.jpg')).toBe(
-        'thumbnails/photo_123.jpg',
+  const version = { mtime: 1700000000123, size: 2048 };
+
+  describe('thumbnailFolder', () => {
+    it('names the cache folder after the whole photo path', () => {
+      expect(thumbnailFolder('photo_123.jpg')).toBe('thumbnails/photo_123.jpg');
+      expect(thumbnailFolder('/beans/img_1.png')).toBe(
+        'thumbnails/beans/img_1.png',
       );
-      expect(thumbnailCachePath('/beans/img_1.png')).toBe(
-        'thumbnails/beans/img_1.jpg',
-      );
-      expect(thumbnailCachePath('folder/noext')).toBe(
-        'thumbnails/folder/noext.jpg',
+      expect(thumbnailFolder('folder/noext')).toBe('thumbnails/folder/noext');
+    });
+
+    it('keeps photos that differ only in their extension apart', () => {
+      expect(thumbnailFolder('photo.png')).not.toBe(
+        thumbnailFolder('photo.jpg'),
       );
     });
 
-    it('returns undefined for empty, external or traversal paths', () => {
-      expect(thumbnailCachePath('')).toBeUndefined();
-      expect(thumbnailCachePath('   ')).toBeUndefined();
-      expect(thumbnailCachePath('/')).toBeUndefined();
-      expect(thumbnailCachePath('https://example.com/a.jpg')).toBeUndefined();
-      expect(thumbnailCachePath('http://example.com/a.jpg')).toBeUndefined();
-      expect(thumbnailCachePath('data:image/jpeg;base64,abc')).toBeUndefined();
-      expect(thumbnailCachePath('blob:https://app/123')).toBeUndefined();
-      expect(thumbnailCachePath('../secret.jpg')).toBeUndefined();
+    it('returns undefined for empty paths, URLs and traversal', () => {
+      expect(thumbnailFolder('')).toBeUndefined();
+      expect(thumbnailFolder('   ')).toBeUndefined();
+      expect(thumbnailFolder('/')).toBeUndefined();
+      expect(thumbnailFolder('https://example.com/a.jpg')).toBeUndefined();
+      expect(thumbnailFolder('http://example.com/a.jpg')).toBeUndefined();
+      expect(thumbnailFolder('data:image/jpeg;base64,abc')).toBeUndefined();
+      expect(thumbnailFolder('blob:https://app/123')).toBeUndefined();
+      expect(thumbnailFolder('../secret.jpg')).toBeUndefined();
+      expect(thumbnailFolder('beans/../../secret.jpg')).toBeUndefined();
+    });
+
+    it('leaves absolute file URIs of early iOS versions to the original', () => {
+      expect(
+        thumbnailFolder('file:///var/mobile/Containers/Data/photo.jpg'),
+      ).toBeUndefined();
     });
   });
 
-  describe('thumbnailDimensions', () => {
-    it('scales landscape and portrait camera photos down to maxEdge', () => {
-      expect(thumbnailDimensions(4032, 3024)).toEqual({
-        width: THUMBNAIL_MAX_EDGE_PX,
-        height: 192,
-      });
-      expect(thumbnailDimensions(3024, 4032)).toEqual({
-        width: 192,
-        height: THUMBNAIL_MAX_EDGE_PX,
-      });
+  describe('thumbnailCachePath', () => {
+    it('names the thumbnail after the version of the original', () => {
+      expect(thumbnailCachePath('photo.jpg', version)).toBe(
+        'thumbnails/photo.jpg/0-1700000000123-2048.jpg',
+      );
+      expect(
+        thumbnailCachePath('photo.jpg', { ...version, ctime: 1699.6 }),
+      ).toBe('thumbnails/photo.jpg/1700-1700000000123-2048.jpg');
     });
 
-    it('never upscales images already smaller than maxEdge', () => {
-      expect(thumbnailDimensions(120, 80)).toEqual({ width: 120, height: 80 });
-      expect(thumbnailDimensions(256, 256)).toEqual({
-        width: 256,
-        height: 256,
-      });
+    it('changes when an import replaces the photo under the same name', () => {
+      const before = thumbnailCachePath('photo1.jpg', version);
+      expect(
+        thumbnailCachePath('photo1.jpg', {
+          ...version,
+          mtime: version.mtime + 1,
+        }),
+      ).not.toBe(before);
+      expect(
+        thumbnailCachePath('photo1.jpg', {
+          ...version,
+          size: version.size + 1,
+        }),
+      ).not.toBe(before);
     });
 
-    it('returns zero for non-positive dimensions', () => {
-      expect(thumbnailDimensions(0, 100)).toEqual({ width: 0, height: 0 });
-      expect(thumbnailDimensions(100, -5)).toEqual({ width: 0, height: 0 });
+    it('has none where the folder has none', () => {
+      expect(thumbnailCachePath('file:///a.jpg', version)).toBeUndefined();
     });
   });
 });

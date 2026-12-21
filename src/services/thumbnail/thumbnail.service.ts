@@ -11,23 +11,24 @@ import { Platform } from '@ionic/angular';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 
+import { fitWithin, whiteCanvas } from '../../classes/canvasImage';
 import { UIFileHelper } from '../uiFileHelper';
 import { UILog } from '../uiLog';
 import {
+  OriginalVersion,
   THUMBNAIL_JPEG_QUALITY,
   THUMBNAIL_MAX_EDGE_PX,
   thumbnailCachePath,
-  thumbnailDimensions,
+  thumbnailFolder,
 } from './thumbnail-rules';
 
 /** Low-level filesystem & image resizing hooks (replaceable in unit tests). */
 export interface ThumbnailOps {
   existsInCache: (path: string) => Promise<boolean>;
   uriInCache: (path: string) => Promise<string>;
-  writeCacheBase64: (path: string, base64: string) => Promise<void>;
-  deleteFromCache: (path: string) => Promise<void>;
+  deleteFolderFromCache: (path: string) => Promise<void>;
   convertFileSrc: (uri: string) => string;
-  renderThumbnailBase64: (sourceUrl: string) => Promise<string | undefined>;
+  renderThumbnail: (sourceUrl: string) => Promise<Blob | undefined>;
 }
 
 function canvasToJpegBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
@@ -36,51 +37,47 @@ function canvasToJpegBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   );
 }
 
-function blobToBase64(blob: Blob): Promise<string | undefined> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      const comma = result.indexOf(',');
-      resolve(comma >= 0 ? result.slice(comma + 1) : undefined);
-    };
-    reader.onerror = () => reject(reader.error ?? new Error('read failed'));
-    reader.readAsDataURL(blob);
-  });
+/**
+ * Decodes straight to the thumbnail width, so a 48 MP photo is never held
+ * in memory at full size. Engines without the resize options decode at
+ * full size instead.
+ */
+async function decodeScaled(blob: Blob): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(blob, {
+      resizeWidth: THUMBNAIL_MAX_EDGE_PX,
+      resizeQuality: 'medium',
+    });
+  } catch {
+    return createImageBitmap(blob);
+  }
 }
 
-export async function renderThumbnailBase64(
+export async function renderThumbnail(
   sourceUrl: string,
-): Promise<string | undefined> {
+): Promise<Blob | undefined> {
   const response = await fetch(sourceUrl);
   if (!response.ok) {
     return undefined;
   }
-  const blob = await response.blob();
-  const bitmap = await createImageBitmap(blob);
-  const canvas = document.createElement('canvas');
+  const bitmap = await decodeScaled(await response.blob());
+  let canvas: HTMLCanvasElement;
   try {
-    const { width, height } = thumbnailDimensions(
+    const { width, height } = fitWithin(
       bitmap.width,
       bitmap.height,
       THUMBNAIL_MAX_EDGE_PX,
     );
-    if (width <= 0 || height <= 0) {
+    const white = whiteCanvas(width, height);
+    if (!white.ctx) {
       return undefined;
     }
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return undefined;
-    }
-    ctx.drawImage(bitmap, 0, 0, width, height);
+    white.ctx.drawImage(bitmap, 0, 0, width, height);
+    canvas = white.canvas;
   } finally {
-    // Free the decoded full-resolution bitmap immediately instead of waiting for GC.
     bitmap.close();
   }
-  const jpegBlob = await canvasToJpegBlob(canvas);
-  return jpegBlob ? blobToBase64(jpegBlob) : undefined;
+  return (await canvasToJpegBlob(canvas)) ?? undefined;
 }
 
 const DEFAULT_OPS: ThumbnailOps = {
@@ -99,19 +96,15 @@ const DEFAULT_OPS: ThumbnailOps = {
     });
     return uri;
   },
-  writeCacheBase64: async (path: string, base64: string) => {
-    await Filesystem.writeFile({
+  deleteFolderFromCache: async (path: string) => {
+    await Filesystem.rmdir({
       path,
-      data: base64,
       directory: Directory.Cache,
       recursive: true,
     });
   },
-  deleteFromCache: async (path: string) => {
-    await Filesystem.deleteFile({ path, directory: Directory.Cache });
-  },
   convertFileSrc: (uri: string) => Capacitor.convertFileSrc(uri),
-  renderThumbnailBase64,
+  renderThumbnail,
 };
 
 export const THUMBNAIL_OPS = new InjectionToken<ThumbnailOps>('THUMBNAIL_OPS', {
@@ -120,7 +113,15 @@ export const THUMBNAIL_OPS = new InjectionToken<ThumbnailOps>('THUMBNAIL_OPS', {
 });
 
 const MAX_RESOLVED_CACHE = 1000;
-const MAX_CONCURRENT_GENERATIONS = 2;
+// One at a time: each decode can briefly need a large part of the memory.
+const MAX_CONCURRENT_GENERATIONS = 1;
+
+/** One lookup or generation, shared by every tile showing the same photo. */
+interface Job {
+  promise: Promise<SafeResourceUrl | undefined>;
+  waiters: number;
+  controller: AbortController;
+}
 
 /**
  * Generates and caches 256 px JPEG thumbnails in `Directory.Cache` for list
@@ -137,112 +138,112 @@ export class ThumbnailService {
   private readonly ops = inject(THUMBNAIL_OPS);
 
   private readonly resolvedCache = new Map<string, SafeResourceUrl>();
-  private readonly inFlight = new Map<
-    string,
-    Promise<SafeResourceUrl | undefined>
-  >();
+  private readonly inFlight = new Map<string, Job>();
+  private readonly deletions = new Map<string, number>();
   private activeGenerations = 0;
-  private readonly waitQueue: (() => void)[] = [];
+  // Taken from the end: the tiles the user just scrolled to come first.
+  private readonly waiting: (() => void)[] = [];
 
   /**
    * Returns a URL to the cached thumbnail for `filePath`, generating it lazily
    * on first view if needed. Falls back to the original photo if thumbnailing
-   * fails, or `undefined` if the original cannot be read.
+   * fails, or `undefined` if the original cannot be read. A generation still
+   * waiting for its turn is dropped once every caller's `signal` aborted.
+   * Never rejects.
    */
   public async getThumbnailSrc(
     filePath: string,
+    signal?: AbortSignal,
   ): Promise<SafeResourceUrl | undefined> {
     if (filePath.startsWith('http')) {
       return filePath;
     }
-    if (!this.isCapacitor()) {
+    const folder = thumbnailFolder(filePath);
+    if (!this.isCapacitor() || !folder) {
       return this.originalSrc(filePath);
     }
-    const cachePath = thumbnailCachePath(filePath);
-    if (!cachePath) {
-      return this.originalSrc(filePath);
+    const original = await this.originalVersion(filePath);
+    const cachePath = original && thumbnailCachePath(filePath, original);
+    if (!cachePath || signal?.aborted) {
+      return undefined;
     }
     const cached = this.resolvedCache.get(cachePath);
     if (cached) {
       return cached;
     }
-    let pending = this.inFlight.get(cachePath);
-    if (pending === undefined) {
-      pending = this.resolveOrGenerate(filePath, cachePath).finally(() =>
-        this.inFlight.delete(cachePath),
-      );
-      this.inFlight.set(cachePath, pending);
+    let job = this.inFlight.get(cachePath);
+    if (!job) {
+      const controller = new AbortController();
+      const started: Job = {
+        controller,
+        waiters: 0,
+        promise: this.resolveOrGenerate(
+          filePath,
+          folder,
+          cachePath,
+          controller.signal,
+        ).finally(() => {
+          if (this.inFlight.get(cachePath) === started) {
+            this.inFlight.delete(cachePath);
+          }
+        }),
+      };
+      job = started;
+      this.inFlight.set(cachePath, job);
     }
-    return pending;
+    this.join(job, cachePath, signal);
+    return job.promise;
   }
 
   /**
-   * Best-effort pre-generation right after saving a new base64 photo so the
-   * thumbnail is already cached before the list displays it. Never throws.
+   * Best-effort removal of the cached thumbnails of a photo, when the
+   * original is deleted or its thumbnail cannot be shown. A generation
+   * running meanwhile leaves no file behind.
    */
-  public async pregenerateFromBase64(
-    filePath: string,
-    base64: string,
-  ): Promise<void> {
-    if (!this.isCapacitor() || !base64) {
-      return;
-    }
-    const cachePath = thumbnailCachePath(filePath);
-    if (!cachePath) {
-      return;
-    }
-    const dataUrl = base64.startsWith('data:')
-      ? base64
-      : `data:image/jpeg;base64,${base64}`;
-    try {
-      const thumbBase64 = await this.runLimited(() =>
-        this.ops.renderThumbnailBase64(dataUrl),
-      );
-      if (!thumbBase64) {
-        return;
-      }
-      await this.ops.writeCacheBase64(cachePath, thumbBase64);
-      const uri = await this.ops.uriInCache(cachePath);
-      this.remember(
-        cachePath,
-        this.domSanitizer.bypassSecurityTrustResourceUrl(
-          this.ops.convertFileSrc(uri),
-        ),
-      );
-    } catch (error) {
-      this.uiLog.debug('Thumbnail pre-generation skipped', filePath, error);
-    }
-  }
-
-  /** Best-effort removal of a cached thumbnail when its original is deleted. */
   public async deleteThumbnail(filePath: string): Promise<void> {
-    const cachePath = thumbnailCachePath(filePath);
-    if (!cachePath) {
+    const folder = thumbnailFolder(filePath);
+    if (!folder) {
       return;
     }
-    this.resolvedCache.delete(cachePath);
+    this.deletions.set(folder, (this.deletions.get(folder) ?? 0) + 1);
+    for (const key of [...this.resolvedCache.keys()]) {
+      if (key.startsWith(`${folder}/`)) {
+        this.resolvedCache.delete(key);
+      }
+    }
     if (!this.isCapacitor()) {
       return;
     }
-    try {
-      await this.ops.deleteFromCache(cachePath);
-    } catch {
-      // Cache file may not exist yet; ignore.
-    }
+    await this.deleteFolder(folder);
+  }
+
+  private join(job: Job, cachePath: string, signal?: AbortSignal): void {
+    job.waiters++;
+    signal?.addEventListener(
+      'abort',
+      () => {
+        job.waiters--;
+        if (job.waiters === 0) {
+          job.controller.abort();
+          // A later caller starts afresh instead of joining a dropped job.
+          if (this.inFlight.get(cachePath) === job) {
+            this.inFlight.delete(cachePath);
+          }
+        }
+      },
+      { once: true },
+    );
   }
 
   private async resolveOrGenerate(
     filePath: string,
+    folder: string,
     cachePath: string,
+    signal: AbortSignal,
   ): Promise<SafeResourceUrl | undefined> {
     try {
       if (await this.ops.existsInCache(cachePath)) {
-        const uri = await this.ops.uriInCache(cachePath);
-        const safe = this.domSanitizer.bypassSecurityTrustResourceUrl(
-          this.ops.convertFileSrc(uri),
-        );
-        this.remember(cachePath, safe);
-        return safe;
+        return await this.cachedSrc(cachePath);
       }
     } catch {
       // Fall through to generation.
@@ -260,20 +261,27 @@ export class ThumbnailService {
       return original;
     }
 
+    const deletionsBefore = this.deletions.get(folder);
     try {
-      const thumbBase64 = await this.runLimited(() =>
-        this.ops.renderThumbnailBase64(rawOriginal),
+      const thumbnail = await this.runLimited(signal, () =>
+        this.ops.renderThumbnail(rawOriginal),
       );
-      if (!thumbBase64) {
+      if (!thumbnail) {
         return original;
       }
-      await this.ops.writeCacheBase64(cachePath, thumbBase64);
-      const uri = await this.ops.uriInCache(cachePath);
-      const safe = this.domSanitizer.bypassSecurityTrustResourceUrl(
-        this.ops.convertFileSrc(uri),
+      // Thumbnails of older versions, as from before a backup import.
+      await this.deleteFolder(folder);
+      await this.uiFileHelper.replaceFileFromBlob(
+        thumbnail,
+        cachePath,
+        `${cachePath}.part`,
+        Directory.Cache,
       );
-      this.remember(cachePath, safe);
-      return safe;
+      if (this.deletions.get(folder) !== deletionsBefore) {
+        await this.deleteFolder(folder);
+        return original;
+      }
+      return await this.cachedSrc(cachePath);
     } catch (error) {
       this.uiLog.debug(
         'Thumbnail generation failed, falling back to original',
@@ -284,9 +292,37 @@ export class ThumbnailService {
     }
   }
 
+  private async cachedSrc(cachePath: string): Promise<SafeResourceUrl> {
+    const uri = await this.ops.uriInCache(cachePath);
+    const safe = this.domSanitizer.bypassSecurityTrustResourceUrl(
+      this.ops.convertFileSrc(uri),
+    );
+    if (this.resolvedCache.size >= MAX_RESOLVED_CACHE) {
+      this.resolvedCache.clear();
+    }
+    this.resolvedCache.set(cachePath, safe);
+    return safe;
+  }
+
+  private async deleteFolder(folder: string): Promise<void> {
+    try {
+      await this.ops.deleteFolderFromCache(folder);
+    } catch {
+      // Nothing cached yet.
+    }
+  }
+
   private isCapacitor(): boolean {
     return (
       typeof this.platform?.is === 'function' && this.platform.is('capacitor')
+    );
+  }
+
+  private async originalVersion(
+    filePath: string,
+  ): Promise<OriginalVersion | undefined> {
+    return this.uiFileHelper.statInternalFile(
+      await this.uiFileHelper.resolvePhotoPath(filePath),
     );
   }
 
@@ -300,23 +336,45 @@ export class ThumbnailService {
     }
   }
 
-  private remember(cachePath: string, url: SafeResourceUrl): void {
-    if (this.resolvedCache.size >= MAX_RESOLVED_CACHE) {
-      this.resolvedCache.clear();
+  /** `undefined` without running `task` when `signal` aborts while it waits. */
+  private async runLimited<T>(
+    signal: AbortSignal,
+    task: () => Promise<T>,
+  ): Promise<T | undefined> {
+    if (signal.aborted) {
+      return undefined;
     }
-    this.resolvedCache.set(cachePath, url);
-  }
-
-  private async runLimited<T>(task: () => Promise<T>): Promise<T> {
-    if (this.activeGenerations >= MAX_CONCURRENT_GENERATIONS) {
-      await new Promise<void>((resolve) => this.waitQueue.push(resolve));
+    if (this.activeGenerations < MAX_CONCURRENT_GENERATIONS) {
+      this.activeGenerations++;
+    } else if (!(await this.turn(signal))) {
+      return undefined;
     }
-    this.activeGenerations++;
     try {
       return await task();
     } finally {
-      this.activeGenerations--;
-      this.waitQueue.shift()?.();
+      // The slot passes on directly, so no new caller slips in between.
+      const next = this.waiting.pop();
+      if (next) {
+        next();
+      } else {
+        this.activeGenerations--;
+      }
     }
+  }
+
+  /** True once a slot is handed over, false when `signal` aborts first. */
+  private turn(signal: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      const start = () => {
+        signal.removeEventListener('abort', drop);
+        resolve(true);
+      };
+      const drop = () => {
+        this.waiting.splice(this.waiting.indexOf(start), 1);
+        resolve(false);
+      };
+      signal.addEventListener('abort', drop, { once: true });
+      this.waiting.push(start);
+    });
   }
 }

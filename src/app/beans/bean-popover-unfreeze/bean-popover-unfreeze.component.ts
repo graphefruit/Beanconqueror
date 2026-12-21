@@ -35,6 +35,7 @@ import { HeaderDismissButtonComponent } from '../../../components/header/header-
 import { HeaderComponent } from '../../../components/header/header.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { ThumbnailService } from '../../../services/thumbnail/thumbnail.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
@@ -78,6 +79,7 @@ export class BeanPopoverUnfreezeComponent implements OnInit {
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly thumbnailService = inject(ThumbnailService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -287,6 +289,7 @@ export class BeanPopoverUnfreezeComponent implements OnInit {
         for (const path of newBean.attachments) {
           await this.uiFileHelper
             .deleteInternalFile(path)
+            .then(() => this.thumbnailService.deleteThumbnail(path))
             .catch(() => undefined);
         }
         return;
