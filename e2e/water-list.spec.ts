@@ -166,7 +166,9 @@ test('the archive row counts the archived waters, shows them and Back leaves the
   await expect(
     page.getByRole('button', { name: 'Archive, remove filter' }),
   ).toBeVisible();
-  await expect(page.getByText('1 of 4 waters')).toBeVisible();
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: '1 of 4 waters' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Add water', exact: true }),
   ).toBeVisible();

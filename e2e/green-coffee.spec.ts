@@ -209,12 +209,18 @@ test('the search finds by origin and in the archive, which the card names', asyn
   await searchbox(page).fill('kenya');
   await searchbox(page).blur();
   expect(await greenBeanNames(page)).toEqual([GREEN_BEANS.kenya]);
-  await expect(page.getByText('1 of 3 green beans')).toBeVisible();
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: '1 of 3 green beans' }),
+  ).toBeVisible();
 
   await searchbox(page).fill('sumatra');
   await searchbox(page).blur();
   expect(await greenBeanNames(page)).toEqual([GREEN_BEANS.sumatra]);
-  await expect(page.getByText('1 of 4 green beans · 1 archived')).toBeVisible();
+  await expect(
+    page
+      .getByRole('paragraph')
+      .filter({ hasText: '1 of 4 green beans · 1 archived' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', {
       name: new RegExp(`^${GREEN_BEANS.sumatra} ?, Archived`),
@@ -246,7 +252,11 @@ test('the sheet sorts by name and shows the archive as a filter, the sort stored
     GREEN_BEANS.kenya,
     GREEN_BEANS.sumatra,
   ]);
-  await expect(page.getByText('4 of 4 green beans · 1 archived')).toBeVisible();
+  await expect(
+    page
+      .getByRole('paragraph')
+      .filter({ hasText: '4 of 4 green beans · 1 archived' }),
+  ).toBeVisible();
   const settings = await readStoredValue<
     { green_bean_sort: { OPEN: unknown } }[]
   >(page, 'SETTINGS');
