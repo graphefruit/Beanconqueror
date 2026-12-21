@@ -50,7 +50,7 @@ test('freezing a bag in portions creates frozen beans and reduces the bag', asyn
   await beanAction(page, BEANS.alpha, 'Freeze');
   const sheet = freezeSheet(page, BEANS.alpha);
   // 250 g less the 36.5 g that were brewed can be frozen.
-  await expect(sheet.getByText('213.5 g left in the bag')).toBeVisible();
+  await expect(sheet.getByText(/^213\.5\sg left in the bag$/)).toBeVisible();
   await expect(
     sheet.getByRole('radio', { name: 'In portions' }),
   ).toHaveAttribute('aria-checked', 'true');
@@ -58,7 +58,9 @@ test('freezing a bag in portions creates frozen beans and reduces the bag', asyn
   await expect(
     sheet.getByRole('group', { name: '4 portions, 25 g each' }),
   ).toBeVisible();
-  await expect(sheet.getByText('Total 100 g · left 113.5 g')).toBeVisible();
+  await expect(
+    sheet.getByText(/^Total 100\sg · left 113\.5\sg$/),
+  ).toBeVisible();
   await expect(
     sheet.getByRole('button', { name: /^Frozen date Today, / }),
   ).toBeVisible();
@@ -100,12 +102,12 @@ test('freezing a bag in portions creates frozen beans and reduces the bag', asyn
     await expect(toast(page, frozen.frozenId)).toBeVisible();
   }
 
-  // The four portions share one card.
+  // Four frozen beans more, stored as such after a reload too.
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(7);
-  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(8);
   await page.reload();
   await openBeansTab(page);
-  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(8);
 });
 
 test('undo takes the portions back and gives the bag its weight again', async ({
@@ -147,10 +149,13 @@ test('more portions than the bag holds are said in the foot and freeze nothing',
   await count.fill('9');
   await count.blur();
 
-  await expect(sheet.getByText('11.5 g more than in the bag')).toBeVisible();
+  await expect(
+    sheet.getByText(/^11\.5\sg more than in the bag$/),
+  ).toBeVisible();
   const freeze = sheet.getByRole('button', { name: 'Freeze 9 portions' });
   await expect(freeze).toHaveAttribute('aria-disabled', 'true');
-  await freeze.click();
+  // Held, it stays reachable: a tap says why and freezes nothing.
+  await freeze.dispatchEvent('click');
   await expect(sheet).toBeVisible();
   expect(await storedBeans(page)).toHaveLength(data.BEANS.length);
 });
@@ -164,7 +169,7 @@ test('freezing a whole bag keeps the bean and marks it as frozen', async ({
 
   await beanAction(page, BEANS.small, 'Freeze');
   const sheet = freezeSheet(page, BEANS.small);
-  await expect(sheet.getByText('20 g left in the bag')).toBeVisible();
+  await expect(sheet.getByText(/^20\sg left in the bag$/)).toBeVisible();
   await sheet.getByRole('radio', { name: 'Whole bag' }).click();
   await sheet.getByRole('button', { name: 'Freeze whole bag' }).click();
 

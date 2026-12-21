@@ -119,14 +119,22 @@
       }
     }
     <div class="bq-btnline">
-      <ion-button
-        class="bq-primary"
-        color="accent"
-        [attr.aria-disabled]="blocked() || saving()"
-        [attr.aria-describedby]="blockedBy()"
-        (click)="freeze($event.target)"
-        >{{ saveText() }}</ion-button
-      >
+      <!-- Held, it stays reachable and is described by the reason. Ionic reads
+           aria-disabled and aria-describedby once, so each state has its own button. -->
+      @switch (heldBy()) {
+        @case ('bean-freeze-line') {
+          <ion-button class="bq-primary off" color="accent" aria-disabled="true" aria-describedby="bean-freeze-line" (click)="freeze()">{{ saveText() }}</ion-button>
+        }
+        @case ('bean-freeze-date') {
+          <ion-button class="bq-primary off" color="accent" aria-disabled="true" aria-describedby="bean-freeze-date" (click)="freeze()">{{ saveText() }}</ion-button>
+        }
+        @case ('saving') {
+          <ion-button class="bq-primary off" color="accent" aria-disabled="true" (click)="freeze()">{{ saveText() }}</ion-button>
+        }
+        @default {
+          <ion-button class="bq-primary" color="accent" (click)="freeze()">{{ saveText() }}</ion-button>
+        }
+      }
       <ion-button class="bq-text" fill="clear" [disabled]="saving()" (click)="close($event.target)">{{
         'CANCEL' | translate
       }}</ion-button>

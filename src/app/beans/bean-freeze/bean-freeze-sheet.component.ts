@@ -296,8 +296,11 @@ export class BeanFreezeSheetComponent {
       !this.date() ||
       (this.portions() && (this.totals().left < 0 || !this.totals().count)),
   );
-  /** What the held button is described by: the line of the foot, or the empty date. */
-  protected readonly blockedBy = computed(() => {
+  /** Why the button is held: the id of what describes it, or 'saving'; null when free. */
+  protected readonly heldBy = computed(() => {
+    if (this.saving()) {
+      return 'saving';
+    }
     if (!this.blocked()) {
       return null;
     }
@@ -431,7 +434,7 @@ export class BeanFreezeSheetComponent {
    * Stores the freezing. A blocked button stays focusable and says why
    * through the line it is described by.
    */
-  protected async freeze(from: EventTarget | null): Promise<void> {
+  protected async freeze(): Promise<void> {
     if (this.saving()) {
       return;
     }
@@ -445,7 +448,8 @@ export class BeanFreezeSheetComponent {
     setSheetDismissible(this.hostModal, true);
     this.saving.set(false);
     if (answer) {
-      await closeSheet(from, answer, FROZEN_ROLE);
+      // The button may have been swapped for its held twin meanwhile.
+      await closeSheet(this.host.nativeElement, answer, FROZEN_ROLE);
       return;
     }
     await this.uiAlert.showMessage(

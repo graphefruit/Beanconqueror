@@ -145,3 +145,8 @@
   display: block;
   margin-block-end: var(--bq-space-1);
 }
+
+// Held: still reachable, so it is only drawn faint.
+ion-button.bq-primary.off {
+  opacity: 0.5;
+}

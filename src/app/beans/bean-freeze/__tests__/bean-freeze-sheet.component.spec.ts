@@ -124,6 +124,11 @@ describe('BeanFreezeSheetComponent', () => {
   ];
   const main = () =>
     element.querySelector<HTMLElement>('ion-button.bq-primary');
+  /** An ARIA attribute of the main button; Ionic moves it to its inner button. */
+  const mainAria = (name: string) =>
+    main().getAttribute(name) ??
+    main().shadowRoot?.querySelector('button')?.getAttribute(name) ??
+    null;
 
   async function step(index: number, label: string): Promise<void> {
     const stepper = element.querySelectorAll('app-stepper')[index];
@@ -151,7 +156,7 @@ describe('BeanFreezeSheetComponent', () => {
     expect(text('.line')).toBe('Zusammen 100 g · bleiben 100 g');
     expect(text('.after')).toContain('Der Rest bleibt in der Liste.');
     expect(main().textContent?.trim()).toBe('4 Portionen einfrieren');
-    expect(main().getAttribute('aria-disabled')).toBe('false');
+    expect(mainAria('aria-disabled')).toBeNull();
   });
 
   it('starts with today as the freeze date', async () => {
@@ -184,8 +189,8 @@ describe('BeanFreezeSheetComponent', () => {
     await step(0, 'erhöhen');
 
     expect(text('.line')).toBe('25 g mehr als in der Packung');
-    expect(main().getAttribute('aria-disabled')).toBe('true');
-    expect(main().getAttribute('aria-describedby')).toBe('bean-freeze-line');
+    expect(mainAria('aria-disabled')).toBe('true');
+    expect(mainAria('aria-describedby')).toBe('bean-freeze-line');
 
     main().click();
     await fixture.whenStable();
@@ -257,7 +262,7 @@ describe('BeanFreezeSheetComponent', () => {
       undefined,
       true,
     );
-    expect(main().getAttribute('aria-disabled')).toBe('false');
+    expect(mainAria('aria-disabled')).toBeNull();
   });
 
   it('freezes nothing and keeps the copies away when a photo cannot be written', async () => {
@@ -343,7 +348,7 @@ describe('BeanFreezeSheetComponent', () => {
     await fixture.whenStable();
 
     expect(text('#bean-freeze-date')).toBe('Datum wählen');
-    expect(main().getAttribute('aria-disabled')).toBe('true');
+    expect(mainAria('aria-disabled')).toBe('true');
   });
 
   it('starts with the storage and note of the bean, older entries without them', async () => {
