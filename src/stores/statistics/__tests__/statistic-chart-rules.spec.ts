@@ -611,6 +611,35 @@ describe('statistic chart rules', () => {
         perDayTable([], { mode: 'ALL', start: null, end: null }, now),
       ).toEqual([]);
     });
+
+    it('groups days and checks oneYear using native Date without moment allocations across DST months', () => {
+      const unixSpy = spyOn(moment, 'unix').and.callThrough();
+      const dstDays = [
+        { at: at('2026-03-10T10:00:00'), count: 31 },
+        { at: at('2026-10-20T10:00:00'), count: 62 },
+      ];
+      const range: IStatisticDateRange = {
+        mode: 'THIS_YEAR',
+        start: at('2026-03-01T00:00:00'),
+        end: at('2026-10-31T23:59:59'),
+      };
+      const rows = perDayTable(dstDays, range, at('2026-11-05T12:00:00'));
+
+      expect(oneYear(dstDays.map((d) => d.at))).toBe('2026');
+      expect(rows[0]).toEqual({
+        at: at('2026-03-01T00:00:00'),
+        unit: 'month',
+        sum: 31,
+        mean: 1,
+      });
+      expect(rows[rows.length - 1]).toEqual({
+        at: at('2026-10-01T00:00:00'),
+        unit: 'month',
+        sum: 62,
+        mean: 2,
+      });
+      expect(unixSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('ratingsByCountry', () => {

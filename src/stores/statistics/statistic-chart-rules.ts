@@ -1,5 +1,3 @@
-import moment from 'moment';
-
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { isActiveBean } from '../beans/bean-list-rules';
 import { countValues } from '../core/count-values';
@@ -322,10 +320,35 @@ export function monthDaysSummary(
   };
 }
 
+const MS_PER_DAY = 86_400_000;
+
+function startOfLocalDay(unixSeconds: number): Date {
+  const date = new Date(unixSeconds * 1000);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function calendarDaysBetween(start: Date, end: Date): number {
+  const startUtc = Date.UTC(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+  );
+  const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.round((endUtc - startUtc) / MS_PER_DAY);
+}
+
 /** The year all `times` lie in, to name it once; undefined across years. */
 export function oneYear(times: readonly number[]): string | undefined {
-  const years = new Set(times.map((time) => moment.unix(time).format('YYYY')));
-  return years.size === 1 ? [...years][0] : undefined;
+  let year: number | undefined;
+  for (const time of times) {
+    const current = new Date(time * 1000).getFullYear();
+    if (year === undefined) {
+      year = current;
+    } else if (year !== current) {
+      return undefined;
+    }
+  }
+  return year === undefined ? undefined : String(year);
 }
 
 /** A day with brews: its time and how many. */
@@ -360,33 +383,43 @@ export function perDayTable(
   if (days.length === 0) {
     return [];
   }
-  const start = moment.unix(range.start ?? days[0].at).startOf('day');
+  const start = startOfLocalDay(range.start ?? days[0].at);
   const last = days[days.length - 1].at;
-  const end = moment
-    .unix(Math.min(range.end ?? Infinity, Math.max(now, last)))
-    .startOf('day');
-  if (end.diff(start, 'days') + 1 < DAYS_BY_MONTH) {
+  const end = startOfLocalDay(
+    Math.min(range.end ?? Infinity, Math.max(now, last)),
+  );
+  if (calendarDaysBetween(start, end) + 1 < DAYS_BY_MONTH) {
     return days.map((day) => ({ at: day.at, unit: 'day', sum: day.count }));
   }
   const sums = new Map<number, number>();
   for (const day of days) {
-    const month = moment.unix(day.at).startOf('month').unix();
-    sums.set(month, (sums.get(month) ?? 0) + day.count);
+    const date = new Date(day.at * 1000);
+    const monthUnix = Math.floor(
+      new Date(date.getFullYear(), date.getMonth(), 1).getTime() / 1000,
+    );
+    sums.set(monthUnix, (sums.get(monthUnix) ?? 0) + day.count);
   }
-  const months: { at: number; sum: number }[] = [];
-  for (
-    const month = start.clone().startOf('month');
-    !month.isAfter(end);
-    month.add(1, 'month')
-  ) {
-    months.push({ at: month.unix(), sum: sums.get(month.unix()) ?? 0 });
+  const rows: DayTableRow[] = [];
+  let year = start.getFullYear();
+  let month = start.getMonth();
+  const endYear = end.getFullYear();
+  const endMonth = end.getMonth();
+  while (year < endYear || (year === endYear && month <= endMonth)) {
+    const monthStart = new Date(year, month, 1);
+    const monthUnix = Math.floor(monthStart.getTime() / 1000);
+    const monthEnd = new Date(year, month + 1, 0);
+    const first = monthStart.getTime() > start.getTime() ? monthStart : start;
+    const lastDay = monthEnd.getTime() < end.getTime() ? monthEnd : end;
+    const count = Math.max(1, calendarDaysBetween(first, lastDay) + 1);
+    const sum = sums.get(monthUnix) ?? 0;
+    rows.push({ at: monthUnix, unit: 'month', sum, mean: sum / count });
+    month++;
+    if (month === 12) {
+      month = 0;
+      year++;
+    }
   }
-  return months.map(({ at, sum }) => {
-    const first = moment.max(moment.unix(at), start);
-    const lastDay = moment.min(moment.unix(at).endOf('month'), end);
-    const count = Math.max(1, lastDay.diff(first, 'days') + 1);
-    return { at, unit: 'month', sum, mean: sum / count };
-  });
+  return rows;
 }
 
 /** What the average rating per country reads of a bean. */

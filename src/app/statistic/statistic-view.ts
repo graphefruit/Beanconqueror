@@ -578,17 +578,21 @@ function bracketed(
 
 /** Whether the time lies in the month that is still running. */
 function runningMonth(at: number, now: number): boolean {
-  return moment.unix(at).isSame(moment.unix(now), 'month');
+  const a = new Date(at * 1000);
+  const b = new Date(now * 1000);
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 }
 
 /** Whether the month of `at` is still running, the last full one or older. */
 function monthWhen(at: number, now: number): 'running' | 'last' | 'other' {
-  if (runningMonth(at, now)) {
+  const a = new Date(at * 1000);
+  const b = new Date(now * 1000);
+  const diff =
+    (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  if (diff === 0) {
     return 'running';
   }
-  return runningMonth(moment.unix(at).add(1, 'month').unix(), now)
-    ? 'last'
-    : 'other';
+  return diff === 1 ? 'last' : 'other';
 }
 
 function perDayTableView(context: ViewContext): TableView {
