@@ -73,6 +73,7 @@ import {
 import {
   BrewListRow,
   BrewSegment,
+  countAboveRatingScale,
   filterAndSort,
   filterPressureProfiles,
   search,
@@ -91,6 +92,7 @@ import {
   brewStatesShown,
   defaultBrewFilter,
   fromBrewFilterState,
+  ratingNarrows,
   toBrewFilterState,
   withoutBrewFilterValue,
   withSuggestion,
@@ -556,6 +558,7 @@ export class BrewPage {
         this.filter(),
         this.sort(),
         this.brewList.references(),
+        this.maxRating(),
       ),
     );
   }
@@ -796,7 +799,29 @@ export class BrewPage {
         const text = countKey('BREW_LIST_COUNT', shown, this.language());
         return this.t(text.key, { count: this.number(shown) });
       },
+      note: (chosen) => this.ratingNote(chosen),
     };
+  }
+
+  private ratingNote(chosen: FilterState): string {
+    const max = this.maxRating();
+    const next = this.chosenIn(chosen);
+    if (!ratingNarrows(next.filter.rating, max)) {
+      return '';
+    }
+    const outside = this.aboveRatingScaleFor(next);
+    if (outside === 0) {
+      return '';
+    }
+    const text = countKey(
+      'BREW_LIST_RATING_ABOVE_SCALE',
+      outside,
+      this.language(),
+    );
+    return this.t(text.key, {
+      count: this.number(outside),
+      max: this.number(max),
+    });
   }
 
   /** The method a tool belongs to. */
@@ -893,10 +918,30 @@ export class BrewPage {
             next.filter,
             next.sort,
             references,
+            this.maxRating(),
           ),
           query,
           references,
         ).length,
+      0,
+    );
+  }
+
+  /** Brews matching everything but rating that sit above the rating scale. */
+  private aboveRatingScaleFor(
+    next: ReturnType<typeof fromBrewFilterState>,
+  ): number {
+    const references = this.brewList.references();
+    const query = this.query().trim().toLowerCase();
+    const max = this.maxRating();
+    return brewStatesShown(query, next.states, this.archive()).reduce(
+      (sum, state) =>
+        sum +
+        countAboveRatingScale(
+          search(this.brewList.segments()[state], query, references),
+          next.filter,
+          max,
+        ),
       0,
     );
   }

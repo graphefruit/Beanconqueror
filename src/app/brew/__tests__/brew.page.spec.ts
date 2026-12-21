@@ -538,6 +538,34 @@ describe('BrewPage', () => {
     expect(model.counts?.(both).get('favourite')).toBe(2);
   });
 
+  it('keeps brews rated above the scale visible and notes them when rating is narrowed', async () => {
+    useLanguage('en');
+    const shown = page();
+    brews.change([
+      { ...storedBrew('a', 1), rating: 4 },
+      { ...storedBrew('b', 2), rating: 8 },
+      { ...storedBrew('c', 3), rating: 10 },
+    ]);
+
+    // Full scale (0-5): brews rated above 5 are not hidden.
+    expect(shown.rows().length).toBe(3);
+
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    await shown.openFilter();
+    const [, , model, state] = open.calls.mostRecent().args;
+
+    // On the full scale, no note is shown.
+    expect(model.note?.(state)).toBe('');
+    expect(model.result(state)).toBe('3 brews');
+
+    // Narrowing the rating range hides brews above the scale and notes how many.
+    const narrowed = { ...state, range: { lower: 2, upper: 5 } };
+    expect(model.result(narrowed)).toBe('1 brew');
+    expect(model.note?.(narrowed)).toBe(
+      '2 brews are outside the rating scale (above 5).',
+    );
+  });
+
   it('resets the filters with undo', async () => {
     const shown = page();
     brews.change([storedBrew('a', 1)]);

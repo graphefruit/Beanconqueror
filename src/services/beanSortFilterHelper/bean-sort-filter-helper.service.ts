@@ -80,6 +80,7 @@ export class BeanSortFilterHelperService {
     _searchText: string,
     _sort: IBeanPageSort,
     _filter: IBeanPageFilter,
+    maxRating?: number,
   ) {
     let filterBeans: Array<Bean> = this.manageFilterBeans(_type, [..._beans]);
 
@@ -87,8 +88,7 @@ export class BeanSortFilterHelperService {
 
     filterBeans = this.manageSelfRoasted(_filter, filterBeans);
 
-    // Rating filter is always active
-    filterBeans = this.manageRating(filterBeans, _filter);
+    filterBeans = this.manageRating(filterBeans, _filter, maxRating);
 
     filterBeans = this.manageRoastingType(_filter, filterBeans);
 
@@ -385,7 +385,22 @@ export class BeanSortFilterHelperService {
     return filterBeans;
   }
 
-  private manageRating(filterBeans: Bean[], filter: IBeanPageFilter): Bean[] {
+  private manageRating(
+    filterBeans: Bean[],
+    filter: IBeanPageFilter,
+    maxRating?: number,
+  ): Bean[] {
+    if (!filter.rating) {
+      return filterBeans;
+    }
+    // Full-scale range leaves beans rated above the scale visible.
+    if (
+      maxRating !== undefined &&
+      filter.rating.lower <= 0 &&
+      filter.rating.upper >= maxRating
+    ) {
+      return filterBeans;
+    }
     return filterBeans.filter(
       (e: Bean) =>
         e.rating >= filter.rating.lower && e.rating <= filter.rating.upper,

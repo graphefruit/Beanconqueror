@@ -802,6 +802,7 @@ export class BrewAddComponent implements OnDestroy {
       '',
       this.settings.bean_sort.OPEN,
       this.settings.GET_BEAN_FILTER(),
+      this.settings.bean_rating,
     );
     return (open[0] ?? beans[0])?.config.uuid;
   }

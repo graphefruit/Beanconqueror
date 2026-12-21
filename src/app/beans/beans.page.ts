@@ -703,6 +703,7 @@ export class BeansPage {
         query.toLowerCase(),
         sort,
         filter,
+        this.settings().bean_rating,
       )
       .map((bean) => byUuid.get(bean.config.uuid))
       .filter((bean): bean is BeanEntry => bean !== undefined);

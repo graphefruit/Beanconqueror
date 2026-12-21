@@ -10,6 +10,7 @@ import {
   brewReferences,
   BrewReferences,
   bySegment,
+  countAboveRatingScale,
   filterAndSort,
   filterPressureProfiles,
   filterRatingMax,
@@ -311,6 +312,39 @@ describe('matchesFilter', () => {
     expect(both({ chart_data: true })).toEqual([false, true]);
     expect(both({ rating: { lower: 2, upper: 4 } })).toEqual([true, false]);
     expect(both({ rating: undefined })).toEqual([true, true]);
+  });
+
+  it('keeps brews rated above the scale maximum while the rating filter covers the full scale', () => {
+    const high = row('high', { rating: 8 });
+    const full = { ...noFilter(), rating: { lower: -1, upper: 5 } };
+
+    expect(matchesFilter(high, full, 5)).toBeTrue();
+    expect(
+      matchesFilter(high, { ...noFilter(), rating: { lower: 2, upper: 5 } }, 5),
+    ).toBeFalse();
+    expect(
+      matchesFilter(
+        high,
+        { ...noFilter(), rating: { lower: -1, upper: 4 } },
+        5,
+      ),
+    ).toBeFalse();
+  });
+});
+
+describe('countAboveRatingScale', () => {
+  it('counts only rows matching the other filters whose rating exceeds the scale', () => {
+    const rows = [
+      row('in-scale', { rating: 5, favourite: true }),
+      row('high-fav', { rating: 8, favourite: true }),
+      row('high-plain', { rating: 10, favourite: false }),
+    ];
+
+    expect(countAboveRatingScale(rows, noFilter(), 5)).toBe(2);
+    expect(
+      countAboveRatingScale(rows, { ...noFilter(), favourite: true }, 5),
+    ).toBe(1);
+    expect(countAboveRatingScale(rows, noFilter(), 10)).toBe(0);
   });
 });
 

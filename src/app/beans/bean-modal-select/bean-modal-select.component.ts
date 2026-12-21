@@ -262,6 +262,7 @@ export class BeanModalSelectComponent implements OnInit {
           this.searchText[segment]().toLowerCase(),
           this.sort[segment](),
           this.filter[segment](),
+          this.settings.bean_rating,
         )
         .filter((bean: Bean) => !excluded.has(bean.config.uuid))
         .map((bean: Bean) => ({

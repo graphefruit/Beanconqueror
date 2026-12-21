@@ -394,7 +394,13 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
         (e) => e.flow_profile !== '' && e.flow_profile !== undefined,
       );
     }
-    if (filter.rating) {
+    const maxRating = this.settings?.brew_rating;
+    if (
+      filter.rating &&
+      (maxRating === undefined ||
+        filter.rating.lower > -1 ||
+        filter.rating.upper < maxRating)
+    ) {
       brewsFilters = brewsFilters.filter(
         (e: Brew) =>
           e.rating >= filter.rating.lower && e.rating <= filter.rating.upper,
