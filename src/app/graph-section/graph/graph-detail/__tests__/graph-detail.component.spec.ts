@@ -7,6 +7,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Brew } from '../../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../../classes/settings/settings';
+import { BrewShareComponent } from '../../../../../components/brew-share/brew-share.component';
 import { BrewGraphViewComponent } from '../../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { BREW_GRAPH_TYPE } from '../../../../../enums/brews/brewGraphType';
 import { REFERENCE_GRAPH_TYPE } from '../../../../../enums/brews/referenceGraphType';
@@ -323,7 +324,9 @@ describe('GraphDetailComponent', () => {
 
     share.click();
     await fixture.whenStable();
-    expect(create.calls.mostRecent().args[0].id).toBe('brew-share');
+    expect(create.calls.mostRecent().args[0].component).toBe(
+      BrewShareComponent,
+    );
   });
 
   it('heads a stored graph with its name and shares nothing', async () => {
