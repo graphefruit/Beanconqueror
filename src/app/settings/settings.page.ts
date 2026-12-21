@@ -1597,7 +1597,7 @@ export class SettingsPage {
     if (this.settings.matomo_analytics === undefined) {
       await this.showAnalyticsInformation();
     } else {
-      await this.uiAnalytics.enableTracking();
+      await this.uiAnalytics.followAnswer(this.settings.matomo_analytics);
     }
   }
 
@@ -1753,7 +1753,7 @@ export class SettingsPage {
           if (this.settings.matomo_analytics === undefined) {
             await this.showAnalyticsInformation();
           } else {
-            this.uiAnalytics.enableTracking();
+            await this.uiAnalytics.followAnswer(this.settings.matomo_analytics);
           }
         } else {
           await this.uiAlert.hideLoadingSpinner();
