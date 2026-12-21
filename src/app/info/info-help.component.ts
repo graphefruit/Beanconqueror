@@ -11,10 +11,12 @@ import { IonItem, IonLabel, IonList, Platform } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { RowLinkDirective } from '../../directive/row-link.directive';
+import { WhatsNewNews } from '../../popover/whats-new/whats-new-news';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { UILog } from '../../services/uiLog';
 import { infoState } from '../../stores/profile-hub-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { shortVersion } from '../../stores/settings/whats-new-rules';
 import { ProfilePane } from '../profile/profile-pane';
 import { SectionTitleComponent } from '../settings/group/section-title.component';
 import { readAppVersion } from './app-version';
@@ -50,6 +52,7 @@ export class InfoHelpComponent {
     contact: `${INFO}/contact`,
     logs: `${INFO}/logs`,
     about: `${INFO}/about`,
+    whatsNew: `${INFO}/whats-new`,
     legal: [
       { link: `${INFO}/impressum`, labelKey: 'NAV_IMPRESSUM' },
       { link: `${INFO}/privacy`, labelKey: 'NAV_PRIVACY' },
@@ -64,6 +67,16 @@ export class InfoHelpComponent {
   private readonly uiLog = inject(UILog);
   protected readonly version = resource({
     loader: () => readAppVersion(this.platform, this.uiLog),
+  });
+
+  /** The line under "What's new": the newest version with news. */
+  private readonly whatsNews = inject(WhatsNewNews);
+  private readonly shown = resource({
+    loader: () => this.whatsNews.upToApp(),
+  });
+  protected readonly newest = computed(() => {
+    const newest = this.shown.value()?.[0];
+    return newest === undefined ? undefined : shortVersion(newest);
   });
 
   /** The line under "Logs", the same as under Info & help in the hub. */

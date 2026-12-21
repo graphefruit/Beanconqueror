@@ -1,12 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import {
-  FIRST_RUN_NOW,
-  startDone,
-  startWith,
-  type AngularDevHooks,
-} from '../support/first-run-data';
+import { FIRST_RUN_NOW, startDone, startWith } from '../support/first-run-data';
 import { openFromProfile } from '../support/profile';
 
 /**
@@ -123,11 +118,6 @@ test('welcome dialog', async ({ page }) => {
     await shot(page, `welcome-step-${n + 1}`);
     await page.getByRole('button', { name: 'Skip' }).click();
   }
-
-  await expect(
-    page.getByRole('heading', { name: "Version 8.8.0: What's new" }),
-  ).toBeVisible();
-  await shot(page, 'whats-new');
 });
 
 test('analytics question', async ({ page }) => {
@@ -151,22 +141,13 @@ test('reminder to share analytics', async ({ page }) => {
 });
 
 test("what's new with two versions", async ({ page }) => {
-  await startWith(page);
-  await startDone(page);
-  await page.evaluate(() => {
-    const ng = (window as unknown as { ng: AngularDevHooks }).ng;
-    const app = ng.getComponent(document.querySelector('app-root')!) as {
-      uiUpdate: { __showUpdateScreen(versions: string[]): Promise<void> };
-    };
-    void app.uiUpdate.__showUpdateScreen(['8.7.0', '8.8.0']);
-  });
+  // None seen before: 8.8 is open and 8.7 closed below it.
+  await startWith(page, { displayedUpdateScreens: [] });
+  const dialog = page.getByRole('dialog');
   await expect(
-    page.getByRole('heading', { name: "Version 8.7.0: What's new" }),
-  ).toBeVisible();
-  await shot(page, 'whats-new-first-of-two');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(
-    page.getByRole('heading', { name: "Version 8.8.0: What's new" }),
-  ).toBeVisible();
-  await shot(page, 'whats-new-second-of-two');
+    dialog.getByRole('heading', { level: 1, name: "What's new" }),
+  ).toBeFocused();
+  await shot(page, 'whats-new');
+  await dialog.getByRole('button', { name: /^Version 8\.7/ }).click();
+  await shot(page, 'whats-new-both-open');
 });

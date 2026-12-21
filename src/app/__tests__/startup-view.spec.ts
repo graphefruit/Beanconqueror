@@ -183,7 +183,7 @@ describe('AppComponent start view', () => {
           trackEvent: jasmine.createSpy(),
         },
         themeService: { initialize: stub() },
-        uiUpdate: { checkUpdateScreen: stub() },
+        whatsNewStart: { show: stub() },
         uiSettingsStorage: { getSettings: () => settings },
         uiPreparationStorage: { getAllEntries: () => [sanremo] },
         uiLog: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),

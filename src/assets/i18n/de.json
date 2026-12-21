@@ -3124,9 +3124,27 @@
     "NAV_BARISTAMODE_BREWS": "Brühungen",
     "BREW_DATA_WATER_VOLUME_INTAKE": "Wasservolumen Einnahme",
     "BREW_DATA_DESIRED_BEVERAGE_QUANTITY": "Gewünschte Getränkemenge",
+    "WHATS_NEW": {
+        "TITLE": "Was ist neu",
+        "VERSION": "Version {{version}}",
+        "AFTER": "Nach Version {{version}}",
+        "TOPICS_ONE": "{{count}} Thema",
+        "TOPICS_TWO": "{{count}} Themen",
+        "TOPICS_FEW": "{{count}} Themen",
+        "TOPICS_MANY": "{{count}} Themen",
+        "TOPICS_OTHER": "{{count}} Themen",
+        "BACKED_UP": "Vor dem Update gesichert",
+        "ALL_VERSIONS": "Alle Versionen",
+        "OPENS_WEBSITE": "öffnet die Website"
+    },
     "UPDATE_TEXT_TITLE_TITLE": {
+        "9.0.0": {
+            "DESCRIPTION": [
+                "<b>PLATZHALTER: durch die Release Notes von 9.0 ersetzen<\/b>",
+                "Erscheint erst, wenn die App Version 9.0 oder neuer ist."
+            ]
+        },
         "8.7.0": {
-            "TITLE": "Version 8.7.0: Das ist neu",
             "DESCRIPTION": [
                 "<b>Sanremo YOU<\/b>",
                 "Unterstützung für Shot-Tracking und grundlegende Analysen im Barista-Modus hinzugefügt.",
@@ -3167,7 +3185,6 @@
             ]
         },
         "8.8.0": {
-            "TITLE": "Version 8.8.0: Was ist neu?",
             "DESCRIPTION": [
                 "<b>Profitec Move 2.0<\/b>",
                 "Unterstützung für die Profitec Move 2.0 Maschine hinzugefügt, inklusive Brühvorgang nach Gewicht",

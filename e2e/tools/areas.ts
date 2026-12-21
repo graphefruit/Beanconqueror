@@ -189,6 +189,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/water-list.spec.ts': ['@water', '@profile', '@date'],
   'e2e/water-select.spec.ts': ['@water', '@brew'],
   'e2e/webview-unsupported.spec.ts': ['@app'],
+  'e2e/whats-new.spec.ts': ['@app', '@info'],
 };
 
 /** The specs of one area, e.g. `@date`. */

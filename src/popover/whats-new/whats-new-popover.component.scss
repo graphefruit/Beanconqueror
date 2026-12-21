@@ -1,0 +1,47 @@
+// One column in the reading measure, as the other pages of the start.
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: 0 var(--bq-gutter) var(--bq-space-6);
+}
+
+:host-context(.bq-tablet) .column,
+:host-context(.bq-tablet) .foot {
+  max-width: var(--bq-pane-max-width);
+}
+
+.title {
+  margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-screen-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  margin: 0 0 var(--bq-space-4);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.backup {
+  margin: 0 0 var(--bq-space-4);
+
+  .done {
+    color: var(--bq-text-primary);
+  }
+}
+
+.foot {
+  margin-inline: auto;
+  padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
+  background: var(--ion-background-color);
+
+  ion-button {
+    white-space: normal;
+  }
+}

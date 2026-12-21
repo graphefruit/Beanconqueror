@@ -9,14 +9,13 @@ import {
   startDone,
   startWith,
   storedAnalytics,
-  storedDisplayedUpdates,
-  type AngularDevHooks,
+  storedWhatsNewSeen,
 } from './support/first-run-data';
 
 /**
  * The dialogs the app opens on start: the question about analytics for an installation that
  * never answered it, then the welcome of a new installation with its steps, the reminder for those who said
- * no, and "What's new" after an update.
+ * no. "What's new" after an update: whats-new.spec.ts.
  */
 
 const NOW_SECONDS = Math.floor(FIRST_RUN_NOW.getTime() / 1000);
@@ -63,13 +62,6 @@ async function finishWelcome(page: Page): Promise<void> {
   }
 }
 
-function whatsNew(page: Page, version: string) {
-  return page.getByRole('heading', {
-    level: 1,
-    name: `Version ${version}: What's new`,
-  });
-}
-
 test.describe('welcome dialog', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.install({ time: FIRST_RUN_NOW });
@@ -107,15 +99,14 @@ test.describe('welcome dialog', () => {
     await expectSetupStep(page, 3, 'First grinder');
     await page.getByRole('button', { name: 'Skip' }).click();
 
-    // A new installation sees what is new in this version, but no second analytics question.
-    await expect(whatsNew(page, '8.8.0')).toBeVisible();
+    // A new installation sees no "What's new" and no second analytics question; its version
+    // counts as seen.
+    await dialogsClosed(page);
     expect(await storedAnalytics(page)).toMatchObject({
       matomo_analytics: false,
       welcome_page_showed: true,
     });
-    await page.getByRole('button', { name: 'Understood' }).click();
-    await dialogsClosed(page);
-    expect(await storedDisplayedUpdates(page)).toEqual(['8.8.0']);
+    await expect.poll(() => storedWhatsNewSeen(page)).toBe('8.8.0');
 
     await page.reload();
     await startDone(page);
@@ -136,7 +127,7 @@ test.describe('welcome dialog', () => {
     expect(settings?.matomo_analytics_id).toMatch(/^[0-9a-f-]{36}$/);
 
     await finishWelcome(page);
-    await expect(whatsNew(page, '8.8.0')).toBeVisible();
+    await dialogsClosed(page);
   });
 
   test('closes for good when looking around first', async ({ page }) => {
@@ -145,7 +136,7 @@ test.describe('welcome dialog', () => {
 
     await page.getByRole('button', { name: 'Look around first' }).click();
 
-    await expect(whatsNew(page, '8.8.0')).toBeVisible();
+    await dialogsClosed(page);
     expect(await storedAnalytics(page)).toMatchObject({
       welcome_page_showed: true,
     });
@@ -388,55 +379,4 @@ test.describe('reminder to share analytics', () => {
       }
     });
   }
-});
-
-test.describe("what's new", () => {
-  test('is shown once after an update', async ({ page }) => {
-    await startWith(page, { displayedUpdateScreens: [] });
-
-    await expect(whatsNew(page, '8.8.0')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Understood' }).click();
-    await dialogsClosed(page);
-    expect(await storedDisplayedUpdates(page)).toEqual(['8.8.0']);
-
-    await page.reload();
-    await startDone(page);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-  });
-
-  test('leads through two versions one after the other', async ({ page }) => {
-    await startWith(page);
-    await startDone(page);
-
-    // The app lists one version with news; a device that skipped updates sees several,
-    // so the dialog is opened with two through Angular's development hooks.
-    await page.evaluate(() => {
-      const ng = (window as unknown as { ng: AngularDevHooks }).ng;
-      const app = ng.getComponent(document.querySelector('app-root')!) as {
-        uiUpdate: {
-          __showUpdateScreen(versions: string[]): Promise<void>;
-        };
-      };
-      void app.uiUpdate.__showUpdateScreen(['8.7.0', '8.8.0']);
-    });
-
-    await expect(whatsNew(page, '8.7.0')).toBeVisible();
-    await expect(whatsNew(page, '8.8.0')).toHaveCount(0);
-    await expect(
-      page.getByRole('listitem').filter({
-        hasText: 'Added water volume and volume flow tracking',
-      }),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Understood' })).toHaveCount(
-      0,
-    );
-    await page.getByRole('button', { name: 'Next' }).click();
-
-    await expect(whatsNew(page, '8.8.0')).toBeVisible();
-    await expect(whatsNew(page, '8.7.0')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Understood' }).click();
-    await dialogsClosed(page);
-  });
 });

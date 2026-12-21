@@ -11,6 +11,13 @@ export function infoHelp(page: Page): Locator {
   return page.locator(INFO_HELP);
 }
 
+/** The content of Info & help › What's new. */
+const WHATS_NEW_CONTENT = 'app-whats-new-page ion-content';
+
+export function whatsNewPage(page: Page): Locator {
+  return page.locator(WHATS_NEW_CONTENT);
+}
+
 /** The content of the log page. */
 export function logPage(page: Page): Locator {
   return page.locator(LOG_CONTENT);

@@ -18,6 +18,7 @@ import {
   withBrewsOfTwoBeans,
   withBusyBean,
 } from '../../../e2e/support/synthetic-data';
+import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
 import BaristamodeBrew from '../../classes/brew/baristamodeBrew';
 import { Brew } from '../../classes/brew/brew';
@@ -43,6 +44,7 @@ import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { WEB_VERSION } from '../../popover/whats-new/whats-new-news';
 import { ChangeTrackingMigrationService } from '../../services/changeTracking/change-tracking-migration.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
@@ -62,6 +64,10 @@ import {
   toListRows,
 } from '../../stores/brews/brew-list-rules';
 import { brewsAfterDeletedBeans, StoredEntry } from '../../stores/delete-rules';
+import {
+  releasedVersions,
+  whatsNewAtStart,
+} from '../../stores/settings/whats-new-rules';
 import { assignVessels } from '../../stores/vessels/vessel-migration-rules';
 
 /**
@@ -76,10 +82,6 @@ function startUpCheck(versionEntry: SyntheticDataSet['VERSION'][number]) {
   const runChangeInfoMigration = jasmine
     .createSpy('ChangeTrackingMigrationService.run')
     .and.resolveTo(true);
-  const openModal = jasmine.createSpy('ModalController.create').and.resolveTo({
-    present: () => Promise.resolve(),
-    onWillDismiss: () => Promise.resolve({}),
-  });
 
   TestBed.configureTestingModule({
     providers: [
@@ -92,8 +94,8 @@ function startUpCheck(versionEntry: SyntheticDataSet['VERSION'][number]) {
         provide: UIStorage,
         useValue: { getDataState: () => Promise.resolve('data') },
       },
-      { provide: ModalController, useValue: { create: openModal } },
-      // Not the native app: the update screens are checked against the web build's version.
+      { provide: ModalController, useValue: {} },
+      // Not the native app.
       { provide: Platform, useValue: { is: () => false } },
       {
         provide: UILog,
@@ -124,7 +126,6 @@ function startUpCheck(versionEntry: SyntheticDataSet['VERSION'][number]) {
     update: TestBed.inject(UIUpdate),
     version,
     saveVersion,
-    openModal,
     runChangeInfoMigration,
   };
 }
@@ -379,12 +380,18 @@ describe('synthetic data set', () => {
       expect(runChangeInfoMigration).not.toHaveBeenCalled();
     });
 
-    it('shows no update screen', async () => {
-      const { update, openModal } = startUpCheck(data.VERSION[0]);
+    it("shows no what's new", () => {
+      const plan = whatsNewAtStart({
+        released: releasedVersions(Object.keys(en.UPDATE_TEXT_TITLE_TITLE)),
+        app: WEB_VERSION,
+        stored: data.SETTINGS[0].user.whats_new_seen,
+        displayed: data.VERSION[0].alreadyDisplayedVersions,
+        newInstall: false,
+      });
 
-      await update.checkUpdateScreen();
-
-      expect(openModal).not.toHaveBeenCalled();
+      expect(plan.show).toEqual([]);
+      // Nothing to write, so a start of the tests changes no settings.
+      expect(plan.store).toBeUndefined();
     });
   });
 
