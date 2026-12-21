@@ -55,7 +55,7 @@ const STEP_NAMES: Readonly<Record<SetupStep, string>> = {
 };
 
 /**
- * Home (V7): the starting point for the next cup. Its blocks follow
+ * Home: the starting point for the next cup. Its blocks follow
  * "Customize Home"; without a brew the page says so and offers to set up
  * what a brew still needs, step by step, then a new brew. After a new brew
  * the page stays where it is.

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -109,6 +110,7 @@ export class HomeBlocksComponent {
   private readonly preparations = inject(PreparationStore).entries;
   private readonly clock = inject(AppClock);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly editor = new SettingsEditor();
@@ -255,9 +257,11 @@ export class HomeBlocksComponent {
     addIcons({ chevronForwardOutline, closeOutline, giftOutline });
   }
 
-  /** Opens the recap, which stays away from Home until the next December. */
+  /**
+   * Opens the recap; once it closes, the row stays away from Home until the
+   * next December and the focus moves on to the next block.
+   */
   protected async openRecap(year: number): Promise<void> {
-    void this.editor.change({ statistics: { recap_hidden: year } });
     let stats = this.unwrapped.getUnwrappedData(year);
     if (!stats && environment.SHOW_UNWRAPPED) {
       const [first] = this.unwrapped.getAvailableYears();
@@ -270,6 +274,11 @@ export class HomeBlocksComponent {
         componentProps: { stats },
       });
       await modal.present();
+      await modal.onDidDismiss();
+    }
+    const next = this.nextBlock('home.recap');
+    if (await this.editor.change({ statistics: { recap_hidden: year } })) {
+      this.focusLater(next);
     }
   }
 
@@ -280,12 +289,19 @@ export class HomeBlocksComponent {
     if (!(await this.editor.change({ statistics: { recap_hidden: year } }))) {
       return;
     }
-    focusAfterRender(this.injector, next);
+    this.focusLater(next);
     if (await this.uiToast.showUndoToast('HOME_RECAP_HIDDEN')) {
       await this.editor.change({ statistics: { recap_hidden: before } });
-      focusAfterRender(this.injector, () =>
+      this.focusLater(() =>
         this.host.querySelector<HTMLElement>('.recap .open'),
       );
+    }
+  }
+
+  /** Focuses `target` after the next render, unless Home is gone by then. */
+  private focusLater(target: () => HTMLElement | null): void {
+    if (!this.destroyRef.destroyed) {
+      focusAfterRender(this.injector, target);
     }
   }
 
