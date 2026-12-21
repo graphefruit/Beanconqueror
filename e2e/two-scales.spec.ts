@@ -82,15 +82,13 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
 
   await expect(scaleRows(page)).toHaveCount(2);
   await expect(scaleRows(page).nth(0)).toHaveAccessibleName(
-    'Decent Scale, for everything, not connected',
+    'Decent Scale, E E 0 E, for everything',
   );
   await expect(scaleRows(page).nth(1)).toHaveAccessibleName(
-    'LUNAR-F, for Filter, not connected',
+    'LUNAR-F, E E 0 F, for Filter',
   );
-  // Below the name: role and state, the state only as a word.
-  await expect(
-    devicePage(page).getByText('for Filter · not connected'),
-  ).toBeVisible();
+  // Below the name: the end of its id and the role; a word only when connected.
+  await expect(devicePage(page).getByText('EE0F · for Filter')).toBeVisible();
   await expect(
     devicePage(page).getByRole('button', { name: 'Add a second scale' }),
   ).toHaveCount(0);
@@ -102,16 +100,13 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   await expect(
     page.getByRole('heading', { level: 1, name: 'LUNAR-F', exact: true }),
   ).toBeVisible();
-  await expect(
-    devicePage(page).getByText('LUNAR-F saved, not connected'),
-  ).toBeVisible();
-  // Renaming and forgetting belong to the scale too.
-  await expect(
-    devicePage(page).getByRole('button', { name: 'Rename LUNAR-F' }),
-  ).toBeVisible();
-  await expect(
-    devicePage(page).getByRole('button', { name: 'Forget LUNAR-F' }),
-  ).toBeVisible();
+  // The status card opens renaming and forgetting.
+  const card = devicePage(page).getByRole('button', {
+    name: 'LUNAR-F, E E 0 F, not connected, rename or forget',
+  });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('EE0F · not connected');
+  await expect(card).toContainText('Rename · Forget');
 
   await devicePage(page)
     .getByRole('button', { name: /^Use for/ })
@@ -188,7 +183,7 @@ test('a scale from before two scales is the one for everything, and nothing is w
   // Listed as the one for everything, with the offer of a second one below it.
   await expect(scaleRows(page)).toHaveCount(1);
   await expect(scaleRows(page).first()).toHaveAccessibleName(
-    'Decent Scale, for everything, not connected',
+    'Decent Scale, E E 0 E',
   );
   await expect(
     devicePage(page).getByRole('button', { name: 'Add a second scale' }),
@@ -196,7 +191,7 @@ test('a scale from before two scales is the one for everything, and nothing is w
   // Its values are on its page, without a role to choose.
   await scaleRows(page).first().click();
   await expect(
-    devicePage(page).getByText('Decent Scale saved, not connected'),
+    devicePage(page).getByText('EE0E · not connected'),
   ).toBeVisible();
   await expect(
     devicePage(page).getByRole('slider', { name: /command delay/i }),
@@ -229,10 +224,10 @@ test('a scale an older version switched to takes the role of the scale it replac
 
   await expect(scaleRows(page)).toHaveCount(2);
   await expect(scaleRows(page).nth(0)).toHaveAccessibleName(
-    'LUNAR-G, for everything, not connected',
+    'LUNAR-G, E E 0 1, for everything',
   );
   await expect(scaleRows(page).nth(1)).toHaveAccessibleName(
-    'LUNAR-F, for Filter, not connected',
+    'LUNAR-F, E E 0 F, for Filter',
   );
   // Read, not written: the stored setups stay as the older version left them.
   expect(await storedSetting(page, 'scale_setups')()).toEqual([
