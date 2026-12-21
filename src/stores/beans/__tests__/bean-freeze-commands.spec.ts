@@ -53,6 +53,20 @@ describe('BeanFreezeCommands', () => {
       storedBean('kiambu'),
       storedBean('daterra', { name: 'Daterra' }),
       storedBean('big', { name: 'Big', weight: 1000 }),
+      storedBean('gesha', {
+        name: 'Gesha',
+        weight: 60,
+        cost: 6,
+        frozenDate: '2026-08-20T09:00:00.000Z',
+        frozenId: 'e04ja7',
+        frozenGroupId: 'bag',
+      }),
+      // An old entry: frozen without a weight, stored as text.
+      storedBean('old', {
+        name: 'Old',
+        weight: '' as unknown as number,
+        frozenDate: '2024-03-02T09:00:00.000Z',
+      }),
     ]);
     await TestBed.inject(UIBeanStorage).initializeStorage();
     commands = TestBed.inject(BeanFreezeCommands);
@@ -81,7 +95,7 @@ describe('BeanFreezeCommands', () => {
 
     expect(db.writes('BEANS')).toBe(writes + 1);
     expect(frozen.ids.length).toBe(60);
-    expect(beans().length).toBe(63);
+    expect(beans().length).toBe(65);
   });
 
   it('freezes a whole bag as the same bean', async () => {
@@ -127,7 +141,7 @@ describe('BeanFreezeCommands', () => {
     expect(await commands.undo(frozen.done)).toBeTrue();
 
     expect(db.writes('BEANS')).toBe(writes + 1);
-    expect(beans().length).toBe(3);
+    expect(beans().length).toBe(5);
     expect(bean('kiambu')).toEqual(
       jasmine.objectContaining({
         weight: before?.weight,
@@ -164,5 +178,71 @@ describe('BeanFreezeCommands', () => {
     expect(await commands.undo(frozen.done)).toBeFalse();
 
     expect(beans()).toEqual(stored);
+  });
+
+  describe('thawing', () => {
+    const DATE = '2026-12-21T09:00:00.000Z';
+
+    it('stores the part and what stays frozen with one save', async () => {
+      const writes = db.writes('BEANS');
+
+      const thawed = await commands.thaw('gesha', {
+        mode: 'part',
+        grams: 20,
+        date: DATE,
+      });
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      expect(thawed.mode).toBe('part');
+      expect(bean('gesha')).toEqual(
+        jasmine.objectContaining({ weight: 40, cost: 4, unfrozenDate: '' }),
+      );
+      expect(bean(thawed.uuid)).toEqual(
+        jasmine.objectContaining({ weight: 20, cost: 2, unfrozenDate: DATE }),
+      );
+    });
+
+    it('thaws an old bean without a weight whole, and takes it back', async () => {
+      const thawed = await commands.thaw('old', {
+        mode: 'whole',
+        grams: 0,
+        date: DATE,
+      });
+      expect(thawed.uuid).toBe('old');
+      expect(bean('old')?.unfrozenDate).toBe(DATE);
+
+      expect(await commands.undo(thawed.done)).toBeTrue();
+
+      expect(bean('old')?.unfrozenDate).toBe('');
+      expect(beans().length).toBe(5);
+    });
+
+    it('takes a part back into the frozen bean', async () => {
+      const thawed = await commands.thaw('gesha', {
+        mode: 'part',
+        grams: 20,
+        date: DATE,
+      });
+
+      expect(await commands.undo(thawed.done)).toBeTrue();
+
+      expect(beans().length).toBe(5);
+      expect(bean('gesha')).toEqual(
+        jasmine.objectContaining({ weight: 60, cost: 6 }),
+      );
+    });
+
+    it('changes nothing when the save fails or the part does not fit', async () => {
+      const before = beans();
+      expect(
+        await commands.thaw('gesha', { mode: 'part', grams: 75, date: DATE }),
+      ).toBeUndefined();
+      db.failingWrites.add('BEANS');
+      expect(
+        await commands.thaw('gesha', { mode: 'part', grams: 20, date: DATE }),
+      ).toBeUndefined();
+
+      expect(beans()).toEqual(before);
+    });
   });
 });
