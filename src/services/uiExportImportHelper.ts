@@ -712,6 +712,11 @@ export class UIExportImportHelper {
    * again. Never rejects.
    */
   private async __keepDeclinedInternalBackup(_backup: unknown): Promise<void> {
+    if (!this.preImportBackup.isAvailable()) {
+      // The browser has no file system, and so no internal backup either.
+      this.uiLog.info('Declined internal backup - kept, no file system');
+      return;
+    }
     try {
       const internalBackup =
         await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_ZIP);

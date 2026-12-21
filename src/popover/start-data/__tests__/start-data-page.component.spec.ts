@@ -160,7 +160,7 @@ for (const language of ['en', 'de'] as const) {
         false,
       ]);
       expect(readable(rows[0].querySelector('.more'))).toBe(
-        `312 , ${t('START_DATA.MORE')}`,
+        `312, ${t('START_DATA.MORE')}`,
       );
     });
 

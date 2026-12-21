@@ -74,7 +74,9 @@ test('start error', async ({ page }) => {
 
 test.describe('pages of the start about the data', () => {
   test.use({
-    allowedConsoleErrors: [/^Declined internal backup - could not be written/],
+    allowedConsoleErrors: [
+      /^The database could not be read, the internal backup is not imported/,
+    ],
   });
 
   test('backup with more entries', async ({ page }) => {

@@ -96,7 +96,10 @@ export async function showDataLoss(
 
 /** Opens the page the start shows when the database cannot be read; it stays open. */
 export async function showDatabaseNotRead(page: Page): Promise<void> {
-  void runStartStep(page, '__importChosenBackupOfUnreadableDatabase', []);
+  // The page stays open: the step ends only with the test, which rejects it.
+  runStartStep(page, '__importChosenBackupOfUnreadableDatabase', []).catch(
+    () => undefined,
+  );
   await expect(
     page.getByRole('heading', { name: 'Your data could not be read' }),
   ).toBeVisible();

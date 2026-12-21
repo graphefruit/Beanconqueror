@@ -304,10 +304,10 @@ test.describe('dialogs of a damaged installation', () => {
   });
 
   test.describe('the pages of the start about the data', () => {
-    // Keeping the data writes a copy of the backup first, which the browser cannot.
     test.use({
+      // Logged by the start as it shows the page.
       allowedConsoleErrors: [
-        /^Declined internal backup - could not be written/,
+        /^The database could not be read, the internal backup is not imported/,
       ],
     });
 
@@ -379,7 +379,8 @@ test.describe('dialogs of a damaged installation', () => {
           'The current data cannot be read and so cannot be backed up first.',
         ),
       ).toBeVisible();
-      await list.getByRole('button', { name: 'Close' }).click();
+      // Ionic slots the content of the list outside its dialog role.
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
       // Without a backup chosen it asks again.
       await expect(list).toBeHidden();
       await expect(

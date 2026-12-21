@@ -356,7 +356,11 @@ describe('UIExportImportHelper backup with more entries at start-up', () => {
         { provide: Platform, useValue: { is: () => false } },
         {
           provide: UILog,
-          useValue: { log: () => undefined, error: () => undefined },
+          useValue: {
+            log: () => undefined,
+            info: () => undefined,
+            error: () => undefined,
+          },
         },
         { provide: UISettingsStorage, useValue: {} },
         {

@@ -34,12 +34,8 @@
                       {{ row.device }}
                     }
                   </td>
-                  <td class="number" [class.more]="row.more">
-                    {{ row.backup }}
-                    @if (row.more && row.device !== undefined) {
-                      <span class="visually-hidden">, {{ 'START_DATA.MORE' | translate }}</span>
-                    }
-                  </td>
+                  <!-- No space before the comma: it is read as "312, more". -->
+                  <td class="number" [class.more]="row.more">{{ row.backup }}@if (row.more && row.device !== undefined) {<span class="visually-hidden">, {{ 'START_DATA.MORE' | translate }}</span>}</td>
                 </tr>
               }
             </tbody>
