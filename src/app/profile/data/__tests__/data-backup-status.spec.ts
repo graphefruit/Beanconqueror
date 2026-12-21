@@ -125,4 +125,15 @@ describe('DataBackupComponent date of the automatic backup', () => {
 
     expect(lastAutomaticBackup).toHaveBeenCalledTimes(1);
   });
+
+  it('shows only the ways to restore in the welcome', async () => {
+    harness.fixture.componentRef.setInput('restoreOnly', true);
+    await harness.settle();
+
+    expect(
+      [...harness.element.querySelectorAll('ion-item')].map((item) => item.id),
+    ).toEqual(['data.import', 'data.findBackups']);
+    expect(harness.element.querySelector('app-section-title')).toBeNull();
+    expect(harness.element.querySelector('.status')).toBeNull();
+  });
 });

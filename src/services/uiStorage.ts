@@ -25,6 +25,7 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../interfaces/changeTracking/iRestoreNote';
+import { keptOnImport } from '../stores/settings/import-kept-rules';
 import {
   phonePlatform,
   withDeviceKnownDevices,
@@ -485,9 +486,7 @@ export class UIStorage {
     const previousNote: unknown = _backup?.[LAST_RESTORE_STORAGE_KEY];
     let importData: any;
     try {
-      importData = this.__withImportedUserProfile(
-        this.__keepDeviceSecrets(_data, _backup),
-      );
+      importData = this.__asImported(_data, _backup);
       await this.removeDuplicateEntries(importData);
       this.__fillMissingChangeInfo(importData);
       if (previousNote !== undefined) {
@@ -602,6 +601,34 @@ export class UIStorage {
           deviceSettings,
           phonePlatform(this.platform),
         ),
+      ),
+    };
+  }
+
+  /** The backup as it is stored over the data of the device, `_deviceData`. */
+  private __asImported(_data: unknown, _deviceData: unknown): unknown {
+    return this.__withImportedUserProfile(
+      this.__keepDeviceAnswers(
+        this.__keepDeviceSecrets(_data, _deviceData),
+        _deviceData,
+      ),
+    );
+  }
+
+  /** The device keeps its own answers (keptOnImport). */
+  private __keepDeviceAnswers<D>(_data: D, _deviceData: unknown): D {
+    const importedSettings: unknown = (_data as { SETTINGS?: unknown })
+      ?.SETTINGS;
+    if (!Array.isArray(importedSettings)) {
+      return _data;
+    }
+    const deviceSettings: unknown = (
+      _deviceData as { SETTINGS?: unknown[] } | undefined
+    )?.SETTINGS?.[0];
+    return {
+      ..._data,
+      SETTINGS: importedSettings.map((_settings: unknown) =>
+        keptOnImport(_settings, deviceSettings),
       ),
     };
   }

@@ -150,9 +150,11 @@ describe('Importing a backup cleans up entries that share a uuid', () => {
     // Not change tracked, so not cleaned; only the missing user profile is
     // added.
     expect(target.data.get('SETTINGS')).toEqual(
-      data.SETTINGS.map((_settings: unknown) =>
-        withImportedUserProfile(withoutSettingsSecrets(_settings)),
-      ),
+      data.SETTINGS.map((_settings: object) => ({
+        ...withImportedUserProfile(withoutSettingsSecrets(_settings)),
+        // An import ends the welcome.
+        welcome_page_showed: true,
+      })),
     );
   });
 

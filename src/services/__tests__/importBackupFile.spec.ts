@@ -792,9 +792,9 @@ describe('Importing a backup', () => {
     expect(saved.SETTINGS[0].visualizer_url).toBe('');
     expect(saved.SETTINGS[0].cloud_ai_base_url).toBe('');
     expect(saved.BREWS).toEqual(before.BREWS);
-    // The credentials stay on the device.
+    // The credentials stay on the device; an import ends the welcome.
     expect(device.data.get('SETTINGS')).toEqual([
-      { ...before.SETTINGS[0], language: 'en' },
+      { ...before.SETTINGS[0], language: 'en', welcome_page_showed: true },
     ]);
   });
 
@@ -813,8 +813,13 @@ describe('Importing a backup', () => {
     );
 
     expect(result).toEqual({ BACKUP: false });
+    // An import ends the welcome.
+    const expected = {
+      ...before,
+      SETTINGS: [{ ...before.SETTINGS[0], welcome_page_showed: true }],
+    };
     for (const key of Object.keys(before)) {
-      expect(device.data.get(key)).withContext(key).toEqual(before[key]);
+      expect(device.data.get(key)).withContext(key).toEqual(expected[key]);
     }
   });
 
@@ -2297,7 +2302,10 @@ describe('A backup of 8.x imported, exported and imported again', () => {
     await device.helper.importBackup(structuredClone(backup), 'import');
 
     const stored = storedValues(device);
-    expect(lostEntryFields(backup, stored)).toEqual([]);
+    // An import ends the welcome.
+    const expected = structuredClone(backup);
+    expected.SETTINGS[0].welcome_page_showed = true;
+    expect(lostEntryFields(expected, stored)).toEqual([]);
     const brew = stored.BREWS.find(
       (_brew: any) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID,
     );

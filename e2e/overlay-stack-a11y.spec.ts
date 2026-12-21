@@ -397,8 +397,9 @@ test('three dialogs stacked at first start are peeled off one by one', async ({
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: "Don't activate" }).click();
-  const welcome = page.getByRole('group', { name: 'Step 2 of 5' });
-  const addBean = welcome.getByRole('button', { name: 'Add bean' });
+  await page.getByRole('button', { name: 'Set up' }).click();
+  const welcome = page.getByRole('heading', { level: 1, name: 'First bean' });
+  const addBean = page.getByRole('button', { name: 'Add bean' });
   await addBean.focus();
   await page.keyboard.press('Enter');
 
@@ -433,9 +434,7 @@ test('three dialogs stacked at first start are peeled off one by one', async ({
   // Once the form has closed, the welcome dialog leads on to the next step,
   // whose heading takes the focus over from Add bean.
   await expect(
-    page
-      .getByRole('group', { name: 'Step 3 of 5' })
-      .getByRole('heading', { level: 2 }),
+    page.getByRole('heading', { level: 1, name: 'First preparation' }),
   ).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });

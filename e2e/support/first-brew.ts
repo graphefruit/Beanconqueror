@@ -12,36 +12,24 @@ import { seedDatabase } from './seed';
  */
 export async function completeFirstRunWithBrew(page: Page): Promise<void> {
   await page.getByRole('button', { name: "Don't activate" }).click();
+  await page.getByRole('button', { name: 'Set up' }).click();
 
-  await page
-    .getByRole('group', { name: 'Step 2 of 5' })
-    .getByRole('button', { name: 'Add bean' })
-    .click();
+  await page.getByRole('button', { name: 'Add bean' }).click();
   await page
     .getByRole('textbox', { name: /^Name/ })
     .fill('Ethiopia Yirgacheffe Natural');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await page
-    .getByRole('group', { name: 'Step 3 of 5' })
-    .getByRole('button', { name: 'Add preparation' })
-    .click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await page.getByText('V60', { exact: true }).click();
   // The brew tests start from the fields of the template.
   await page.getByRole('radio', { name: /^As template/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await page
-    .getByRole('group', { name: 'Step 4 of 5' })
-    .getByRole('button', { name: 'Add grinder' })
-    .click();
+  await page.getByRole('button', { name: 'Add grinder' }).click();
   await page.getByRole('textbox', { name: /^Name/ }).fill('Comandante C40');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await page
-    .getByRole('group', { name: 'Step 5 of 5' })
-    .getByRole('button', { name: 'Next' })
-    .click();
   await page.getByRole('button', { name: 'Understood' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 

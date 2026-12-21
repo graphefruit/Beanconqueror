@@ -11,12 +11,17 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import moment from 'moment';
 
+import { Announcer } from '../../services/a11y/announcer.service';
+import { appText } from '../../services/i18n/app-language';
 import { analyticsConsent } from './analytics-consent';
 
 export interface AnalyticsPage {
   /** True from the first answer on: both answers are locked while it is saved. */
   readonly saving: Signal<boolean>;
-  /** Saves the answer and closes, also when saving failed (it asks again). */
+  /**
+   * Saves the answer, says it and closes, also when saving failed (it asks
+   * again).
+   */
   answer(consent: boolean): Promise<void>;
 }
 
@@ -32,6 +37,8 @@ export function analyticsPage(popoverId: string): AnalyticsPage {
   const destroyRef = inject(DestroyRef);
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const consent = analyticsConsent();
+  const announcer = inject(Announcer);
+  const text = appText();
   const saving = signal(false);
 
   const hardwareBack = inject(Platform).backButton.subscribeWithPriority(
@@ -57,7 +64,10 @@ export function analyticsPage(popoverId: string): AnalyticsPage {
         return;
       }
       saving.set(true);
-      await consent(given, moment().unix());
+      // The page closes, so the choice is said instead of shown.
+      if (await consent(given, moment().unix())) {
+        announcer.announce(text(given ? 'ANALYTICS.ON' : 'ANALYTICS.OFF'));
+      }
       void modalController.dismiss({ dismissed: true }, undefined, popoverId);
     },
   };

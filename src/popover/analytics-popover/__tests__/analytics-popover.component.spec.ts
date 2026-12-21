@@ -7,6 +7,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -21,6 +22,7 @@ describe('AnalyticsPopoverComponent', () => {
   let enableTracking: jasmine.Spy;
   let disableTracking: jasmine.Spy;
   let showMessage: jasmine.Spy;
+  let announce: jasmine.Spy;
   let translate: TranslateService;
 
   beforeEach(async () => {
@@ -30,6 +32,7 @@ describe('AnalyticsPopoverComponent', () => {
     enableTracking = jasmine.createSpy('enableTracking').and.resolveTo();
     disableTracking = jasmine.createSpy('disableTracking');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    announce = jasmine.createSpy('announce');
     TestBed.configureTestingModule({
       imports: [AnalyticsPopoverComponent],
       providers: [
@@ -47,6 +50,7 @@ describe('AnalyticsPopoverComponent', () => {
         { provide: SettingsStore, useValue: store },
         { provide: UIAnalytics, useValue: { enableTracking, disableTracking } },
         { provide: UIAlert, useValue: { showMessage } },
+        { provide: Announcer, useValue: { announce } },
       ],
     });
     translate = TestBed.inject(TranslateService);
@@ -63,20 +67,19 @@ describe('AnalyticsPopoverComponent', () => {
 
   it('shows the title as the heading of the page and the text in paragraphs', async () => {
     expect(page().querySelector('h1')?.textContent.trim()).toBe(
-      en.ANALYTICS_INFORMATION_TITLE,
+      en.WELCOME_PAGE_ACTIVATE_ANALYTICS_TITLE,
     );
     const paragraphs = [...page().querySelectorAll('p')].map((each) =>
       each.textContent.trim(),
     );
-    expect(paragraphs.length).toBe(6);
-    expect(paragraphs[0]).toBe(
-      'As you know, the security of your data and your privacy is our top priority.',
-    );
+    expect(paragraphs.length).toBe(3);
+    expect(paragraphs[0]).toMatch(/^We’d like to continuously improve/);
+    expect(paragraphs[2]).toMatch(/feel free to contact us\.$/);
     expect(page().innerHTML).not.toContain('<br');
 
     translate.use('de');
     await fixture.whenStable();
-    expect(page().querySelectorAll('p').length).toBe(7);
+    expect(page().querySelectorAll('p').length).toBe(3);
   });
 
   it('offers both answers alike, no first', () => {
@@ -103,6 +106,8 @@ describe('AnalyticsPopoverComponent', () => {
     ]);
     expect(enableTracking).toHaveBeenCalled();
     expect(showMessage).not.toHaveBeenCalled();
+    // The page closes; the choice is said.
+    expect(announce).toHaveBeenCalledOnceWith(en.ANALYTICS.ON);
     expect(dismiss).toHaveBeenCalledWith(
       { dismissed: true },
       undefined,
@@ -121,6 +126,7 @@ describe('AnalyticsPopoverComponent', () => {
     ]);
     expect(disableTracking).toHaveBeenCalled();
     expect(enableTracking).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledOnceWith(en.ANALYTICS.OFF);
   });
 
   it('does not track a yes that was not saved, tells so once and closes', async () => {
@@ -129,6 +135,7 @@ describe('AnalyticsPopoverComponent', () => {
     await fixture.componentInstance.answer(true);
 
     expect(enableTracking).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
     expect(showMessage).toHaveBeenCalledOnceWith(
       'STORAGE_SAVE_FAILED',
       undefined,
