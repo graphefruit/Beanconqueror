@@ -14,8 +14,8 @@ import {
 } from './support/first-run-data';
 
 /**
- * The dialogs the app opens on start: the welcome steps of a new installation, the question
- * about analytics for an installation that never answered it, the reminder for those who said
+ * The dialogs the app opens on start: the question about analytics for an installation that
+ * never answered it, then the welcome of a new installation with its steps, the reminder for those who said
  * no, and "What's new" after an update.
  */
 
@@ -31,38 +31,36 @@ test.use({
   allowedConsoleErrors: [/^There was an error setting cookie `_pk_/],
 });
 
-/** The step of the welcome dialog being shown; only it is in the accessibility tree. */
-function welcomeStep(page: Page, step: number) {
-  return page.getByRole('group', { name: `Step ${step} of 5` });
+/** The analytics question that comes before the welcome of a new installation. */
+async function answerQuestion(page: Page, answer: string): Promise<void> {
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Analytics & Tracking' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: answer, exact: true }).click();
 }
 
-async function expectWelcomeStep(
+function heading(page: Page, name: string) {
+  return page.getByRole('heading', { level: 1, name, exact: true });
+}
+
+/** A step of "Set up": its position first, then its heading, which takes the focus. */
+async function expectSetupStep(
   page: Page,
   step: number,
   title: string,
-  heading: string,
 ): Promise<void> {
+  await expect(heading(page, title)).toBeFocused();
   await expect(
-    page.getByRole('heading', { level: 1, name: title, exact: true }),
+    page.getByText(`Step ${step} of 3`, { exact: true }),
   ).toBeVisible();
-  const group = welcomeStep(page, step);
-  await expect(group).toBeVisible();
-  await expect(
-    group.getByRole('heading', {
-      level: 2,
-      name: `Step ${step} of 5, ${heading}`,
-    }),
-  ).toBeFocused();
-  for (const other of [1, 2, 3, 4, 5].filter((s) => s !== step)) {
-    await expect(welcomeStep(page, other)).toHaveCount(0);
-  }
 }
 
 async function finishWelcome(page: Page): Promise<void> {
-  for (const step of [2, 3, 4]) {
-    await welcomeStep(page, step).getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Set up' }).click();
+  for (const title of ['First bean', 'First preparation', 'First grinder']) {
+    await expect(heading(page, title)).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
   }
-  await welcomeStep(page, 5).getByRole('button', { name: 'Next' }).click();
 }
 
 function whatsNew(page: Page, version: string) {
@@ -77,48 +75,37 @@ test.describe('welcome dialog', () => {
     await page.clock.install({ time: FIRST_RUN_NOW });
   });
 
-  test('leads through five steps and is not shown again', async ({ page }) => {
+  test('asks about analytics first, leads through set up and is not shown again', async ({
+    page,
+  }) => {
     await page.goto('/');
 
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Welcome!', exact: true }),
-    ).toBeVisible();
-    const first = welcomeStep(page, 1);
-    await expect(
-      first.getByRole('heading', {
-        level: 2,
-        name: 'Step 1 of 5, Analytics & Tracking',
-      }),
-    ).toBeVisible();
-    await expect(
-      first.getByRole('button', { name: 'Activate', exact: true }),
-    ).toBeVisible();
-    await first.getByRole('button', { name: "Don't activate" }).click();
-
-    await expectWelcomeStep(page, 2, 'First bean', 'Bean');
-    await expect(
-      welcomeStep(page, 2).getByRole('button', { name: 'Add bean' }),
-    ).toBeVisible();
-    await welcomeStep(page, 2).getByRole('button', { name: 'Skip' }).click();
-
-    await expectWelcomeStep(page, 3, 'Add preparation', 'Preparation');
-    await welcomeStep(page, 3).getByRole('button', { name: 'Skip' }).click();
-
-    await expectWelcomeStep(page, 4, 'First Grinder', 'Grinder');
-    await welcomeStep(page, 4).getByRole('button', { name: 'Skip' }).click();
-
-    await expectWelcomeStep(
-      page,
-      5,
-      'Now we can get brewing!',
-      'Now we can get brewing!',
-    );
-    // The analytics answer is stored as soon as it is given.
+    await answerQuestion(page, "Don't activate");
+    await expect(heading(page, 'Welcome!')).toBeFocused();
+    // The answer is stored as soon as it is given.
     expect(await storedAnalytics(page)).toMatchObject({
       matomo_analytics: false,
       welcome_page_showed: false,
     });
-    await welcomeStep(page, 5).getByRole('button', { name: 'Next' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Load backup' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Look around first' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Set up' }).click();
+    await expectSetupStep(page, 1, 'First bean');
+    await expect(page.getByRole('button', { name: 'Add bean' })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expectSetupStep(page, 2, 'First preparation');
+    // Back goes one step back.
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expectSetupStep(page, 1, 'First bean');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expectSetupStep(page, 3, 'First grinder');
+    await page.getByRole('button', { name: 'Skip' }).click();
 
     // A new installation sees what is new in this version, but no second analytics question.
     await expect(whatsNew(page, '8.8.0')).toBeVisible();
@@ -135,16 +122,14 @@ test.describe('welcome dialog', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('switches analytics on when the first step is answered with yes', async ({
+  test('switches analytics on when the question is answered with yes', async ({
     page,
   }) => {
     await answerAnalyticsRequests(page);
     await page.goto('/');
 
-    await welcomeStep(page, 1)
-      .getByRole('button', { name: 'Activate', exact: true })
-      .click();
-    await expectWelcomeStep(page, 2, 'First bean', 'Bean');
+    await answerQuestion(page, 'Activate');
+    await expect(heading(page, 'Welcome!')).toBeVisible();
     const settings = await storedAnalytics(page);
     expect(settings?.matomo_analytics).toBe(true);
     // Switching tracking on gives the installation its analytics id.
@@ -154,17 +139,51 @@ test.describe('welcome dialog', () => {
     await expect(whatsNew(page, '8.8.0')).toBeVisible();
   });
 
+  test('closes for good when looking around first', async ({ page }) => {
+    await page.goto('/');
+    await answerQuestion(page, "Don't activate");
+
+    await page.getByRole('button', { name: 'Look around first' }).click();
+
+    await expect(whatsNew(page, '8.8.0')).toBeVisible();
+    expect(await storedAnalytics(page)).toMatchObject({
+      welcome_page_showed: true,
+    });
+  });
+
+  test('offers the ways to restore under "Load backup" and goes back on close', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await answerQuestion(page, "Don't activate");
+
+    await page.getByRole('button', { name: 'Load backup' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Load backup' });
+    await expect(sheet).toBeVisible();
+    await expect(
+      sheet.getByRole('button', { name: /^Import from file/ }),
+    ).toBeVisible();
+    await expect(sheet.getByText('Export now')).toHaveCount(0);
+
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(heading(page, 'Welcome!')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Load backup' }),
+    ).toBeFocused();
+    expect(await storedAnalytics(page)).toMatchObject({
+      welcome_page_showed: false,
+    });
+  });
+
   test('leads on to the next step once the bean form is closed', async ({
     page,
   }) => {
     await page.goto('/');
-    await welcomeStep(page, 1)
-      .getByRole('button', { name: "Don't activate" })
-      .click();
+    await answerQuestion(page, "Don't activate");
+    await page.getByRole('button', { name: 'Set up' }).click();
 
-    await welcomeStep(page, 2)
-      .getByRole('button', { name: 'Add bean' })
-      .click();
+    await page.getByRole('button', { name: 'Add bean' }).click();
     const form = page.getByRole('dialog', { name: 'Add bean' });
     await expect(form).toBeVisible();
     // The welcome dialog stays where it was while the form is open.
@@ -177,7 +196,7 @@ test.describe('welcome dialog', () => {
     ).toBeAttached();
     await closeBeanPage(page);
 
-    await expectWelcomeStep(page, 3, 'Add preparation', 'Preparation');
+    await expectSetupStep(page, 2, 'First preparation');
   });
 });
 

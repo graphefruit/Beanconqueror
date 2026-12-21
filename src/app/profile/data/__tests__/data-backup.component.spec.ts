@@ -406,6 +406,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       uiHelper: { deviceKeepAwake, deviceAllowSleepAgain },
       // The date of the automatic backup has tests of its own.
       lastBackup: { reload: () => undefined },
+      imported: jasmine.createSpyObj('imported', ['emit']),
     });
     commands = backup as unknown as CommandsUnderTest;
     page = created as unknown as PageUnderTest;
@@ -2445,6 +2446,27 @@ describe('DataBackupComponent files of an export and an import', () => {
       );
 
       expect(enableTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports an import that replaced the data, not one put back', async () => {
+      await open(['capacitor', 'ios']);
+      const imported = (page as unknown as { imported: { emit: jasmine.Spy } })
+        .imported.emit;
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+      expect(imported).toHaveBeenCalledTimes(1);
+
+      importBackup.and.resolveTo({ BACKUP: true, cause: new Error('full') });
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+      expect(imported).toHaveBeenCalledTimes(1);
     });
 
     it('leaves tracking off when the settings say no', async () => {

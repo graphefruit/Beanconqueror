@@ -1,10 +1,13 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   ElementRef,
   inject,
+  input,
+  output,
   resource,
 } from '@angular/core';
 
@@ -126,6 +129,11 @@ export class DataBackupComponent {
   private readonly themeService = inject(ThemeService);
   private readonly preparations = inject(PreparationStore).entries;
   private readonly tabletLayout = inject(TabletLayoutService);
+
+  /** Only the ways to restore, as in the welcome. */
+  public readonly restoreOnly = input(false, { transform: booleanAttribute });
+  /** A backup replaced the data. */
+  public readonly imported = output<void>();
 
   protected readonly settings = inject(SettingsStore).settings;
   protected readonly isAndroid =
@@ -642,6 +650,7 @@ export class DataBackupComponent {
     }
     if (outcome?.kind === 'imported') {
       await this.afterImport(outcome.missingFiles);
+      this.imported.emit();
     }
     if (result?.restore) {
       await this.findAndImportAutomaticBackupFile();

@@ -105,20 +105,24 @@ test('calculations', async ({ page }) => {
 test('welcome dialog', async ({ page }) => {
   await page.clock.install({ time: FIRST_RUN_NOW });
   await page.goto('/');
-  const step = (n: number) =>
-    page.getByRole('group', { name: `Step ${n} of 5` });
+  const heading = (name: string) =>
+    page.getByRole('heading', { level: 1, name, exact: true });
 
-  await expect(step(1)).toBeVisible();
-  await shot(page, 'welcome-1');
-  await step(1).getByRole('button', { name: "Don't activate" }).click();
-  for (const n of [2, 3, 4]) {
-    await expect(step(n)).toBeVisible();
-    await shot(page, `welcome-${n}`);
-    await step(n).getByRole('button', { name: 'Skip' }).click();
+  await expect(heading('Analytics & Tracking')).toBeVisible();
+  await shot(page, 'welcome-consent');
+  await page.getByRole('button', { name: "Don't activate" }).click();
+  await expect(heading('Welcome!')).toBeVisible();
+  await shot(page, 'welcome');
+  await page.getByRole('button', { name: 'Set up' }).click();
+  for (const [n, title] of [
+    'First bean',
+    'First preparation',
+    'First grinder',
+  ].entries()) {
+    await expect(heading(title)).toBeVisible();
+    await shot(page, `welcome-step-${n + 1}`);
+    await page.getByRole('button', { name: 'Skip' }).click();
   }
-  await expect(step(5)).toBeVisible();
-  await shot(page, 'welcome-5');
-  await step(5).getByRole('button', { name: 'Next' }).click();
 
   await expect(
     page.getByRole('heading', { name: "Version 8.8.0: What's new" }),

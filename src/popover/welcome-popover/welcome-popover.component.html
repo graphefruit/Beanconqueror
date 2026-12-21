@@ -1,178 +1,39 @@
-<ion-header>
-  @if (slide() === 1) {
-    <ion-title role="heading" aria-level="1" class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_TITLE" | translate}}</ion-title>
-  }
-  @if (slide() === 2) {
-    <ion-title role="heading" aria-level="1"
-    class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_BEAN_HEADLINE" | translate}}</ion-title>
-  }
-  @if (slide() === 3) {
-    <ion-title role="heading" aria-level="1"
-    class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_PREPARATION_HEADLINE" | translate}}</ion-title>
-  }
-  @if (slide() === 4) {
-    <ion-title role="heading" aria-level="1"
-    class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_MILL_HEADLINE" | translate}}</ion-title>
-  }
-  @if (slide() === 5) {
-    <ion-title role="heading" aria-level="1"
-    class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_LETS_START_HEADLINE" | translate}}</ion-title>
-  }
-
-</ion-header>
+@if (setup()) {
+  <ion-header class="ion-no-border">
+    <ion-toolbar>
+      <ion-buttons slot="start">
+        <ion-button class="back" [attr.aria-label]="'BACK' | translate" [disabled]="busy()" (click)="back()">
+          <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+        </ion-button>
+      </ion-buttons>
+    </ion-toolbar>
+  </ion-header>
+}
 <ion-content>
-
-  @if (slide() === 1) {
-    <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
-      <ion-icon aria-hidden="true" name="beanconqueror-welcome-start" />
-    </div>
-  }
-  @if (slide() === 2) {
-    <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
-      <ion-icon aria-hidden="true" name="beanconqueror-welcome-bean-package" />
-    </div>
-  }
-  @if (slide() === 3) {
-    <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
-      <ion-icon aria-hidden="true" name="beanconqueror-welcome-preparation" />
-    </div>
-  }
-  @if (slide() === 4) {
-    <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
-      <ion-icon aria-hidden="true" name="beanconqueror-welcome-grinder" />
-    </div>
-  }
-  @if (slide() === 5) {
-    <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
-      <ion-icon aria-hidden="true" name="beanconqueror-welcome-start-last-page" />
-    </div>
-  }
+  <div class="column bq-measure">
+    @if (setup(); as current) {
+      <p class="position">{{ 'A11Y.STEP_OF' | translate: { step: step() + 1, count: count } }}</p>
+      <div class="bar" aria-hidden="true">
+        @for (each of [0, 1, 2]; track each) {
+          <i [class.on]="each <= step()"></i>
+        }
+      </div>
+      <h1 class="title" tabindex="-1">{{ current.title | translate }}</h1>
+      <p class="text">{{ current.text | translate }}</p>
+      <div class="answers side">
+        <ion-button class="bq-text" fill="clear" [disabled]="busy()" (click)="skip()">{{ 'SKIP' | translate }}</ion-button>
+        <ion-button class="bq-primary" color="accent" [disabled]="busy()" (click)="add()">{{ current.add | translate }}</ion-button>
+      </div>
+    } @else {
+      <ion-icon class="hero" name="beanconqueror-cup" aria-hidden="true" />
+      <h1 class="title centred" tabindex="-1">{{ 'WELCOME_PAGE_TITLE' | translate }}</h1>
+      <p class="lead">{{ 'WELCOME.LEAD' | translate }}</p>
+      <div class="answers">
+        <ion-button id="welcome-setup" class="setup bq-primary" color="accent" [disabled]="busy()" (click)="startSetup()">{{ 'WELCOME.SET_UP' | translate }}</ion-button>
+        <app-button-hint class="hint" button="welcome-setup" [text]="'WELCOME.SET_UP_HINT' | translate" />
+        <ion-button class="load bq-secondary" fill="outline" [disabled]="busy()" (click)="loadBackup()">{{ 'WELCOME.LOAD_BACKUP' | translate }}</ion-button>
+        <ion-button class="bq-text" fill="clear" [disabled]="busy()" (click)="finish()">{{ 'WELCOME.LOOK_AROUND' | translate }}</ion-button>
+      </div>
+    }
+  </div>
 </ion-content>
-<!--We just add 50% height for first slide of analytics, else the image wouldn't be displayed -->
-<ion-footer  class="ion-no-border" [style.maxHeight]="slide() === 1 ? '50%' : 'inherit'" style="overflow:auto;">
-  <!-- Only the step being shown is there for screen readers and the keyboard;
-       the steps are named here instead of by Swiper, which names them in English.
-       The position is part of the heading, which takes the focus on each step:
-       screen readers on phones do not say the name of a group entered that way.
-       Swiping is off, so Swiper must not drop taps on a button while a slide moves in. -->
-  <swiper-container  class='swiper' #slider allow-touch-move='false' prevent-clicks='false' prevent-clicks-propagation='false' a11y='false' [pagination]="{ draggable: false, clickable: false }"  pager="true">
-    <swiper-slide role="group" aria-labelledby="welcome-step-1" [inert]="slide() !== 1" [attr.aria-hidden]="slide() !== 1 ? 'true' : null">
-      <!--Hide the long text, because else the slide would have a scrollable context -->
-      <div [hidden]="slide() !== 1"  class="ion-padding-top ion-margin-horizontal">
-        <div class="welcome-content-text">
-          <ion-title role="heading" aria-level="2" tabindex="-1">
-            <span class="visually-hidden"><span id="welcome-step-1">{{ 'A11Y.STEP_OF' | translate: { step: 1, count: 5 } }}</span>, </span>
-            {{"WELCOME_PAGE_ACTIVATE_ANALYTICS_TITLE" | translate}}
-          </ion-title>
-          <div [innerHTML]="'WELCOME_PAGE_ACTIVATE_ANALYTICS_DESCRIPTION' | translate">
-          </div>
-        </div>
-        <ion-row class="ion-padding-top">
-          <ion-col size="6">
-            <ion-button (click)="dontActivateAnalytics()" color="accent" fill="outline" expand="block" tappable>{{"DO_NOT_ACTIVE" | translate}}</ion-button>
-          </ion-col>
-          <ion-col size="6">
-            <ion-button (click)="understoodAnalytics()" color="accent"
-            expand="block">{{"ACTIVATE" | translate}}</ion-button>
-          </ion-col>
-        </ion-row>
-      </div>
-    </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-2" [inert]="slide() !== 2" [attr.aria-hidden]="slide() !== 2 ? 'true' : null">
-      <div class="ion-padding-top ion-margin-horizontal">
-        <div class="welcome-content-text">
-          <ion-title role="heading" aria-level="2" tabindex="-1">
-            <span class="visually-hidden"><span id="welcome-step-2">{{ 'A11Y.STEP_OF' | translate: { step: 2, count: 5 } }}</span>, </span>
-            {{"WELCOME_PAGE_BEAN_TITLE" | translate}}
-          </ion-title>
-          <div>
-            {{"WELCOME_PAGE_BEAN_DESCRIPTION" | translate}}
-          </div>
-        </div>
-        <ion-row class="ion-padding-top">
-          <ion-col size="12">
-            <ion-button (click)="addBean()" color="accent"
-            expand="block">{{"WELCOME_PAGE_BEAN_ADD" | translate}}</ion-button>
-          </ion-col>
-        </ion-row>
-        <ion-row>
-          <ion-col size="12">
-            <ion-button (click)="skip()" color="dark" expand="block"
-            fill="clear">{{"SKIP" | translate}}</ion-button>
-          </ion-col>
-        </ion-row>
-      </div>
-    </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-3" [inert]="slide() !== 3" [attr.aria-hidden]="slide() !== 3 ? 'true' : null">
-      <div class="ion-padding-top ion-margin-horizontal">
-        <div class="welcome-content-text">
-          <ion-title role="heading" aria-level="2" tabindex="-1">
-            <span class="visually-hidden"><span id="welcome-step-3">{{ 'A11Y.STEP_OF' | translate: { step: 3, count: 5 } }}</span>, </span>
-            {{"WELCOME_PAGE_PREPARATION_TITLE" | translate}}
-          </ion-title>
-          <div>
-            {{"WELCOME_PAGE_PREPARATION_DESCRIPTION" | translate}}
-          </div>
-        </div>
-        <ion-row class="ion-padding-top">
-          <ion-col size="12">
-            <ion-button (click)="addPreparation()" color="accent"
-            expand="block">{{"WELCOME_PAGE_PREPARATION_ADD" | translate}}</ion-button>
-          </ion-col>
-        </ion-row>
-        <ion-row>
-          <ion-col size="12">
-            <ion-button (click)="skip()" color="dark" expand="block"
-            fill="clear">{{"SKIP" | translate}}</ion-button>
-          </ion-col>
-        </ion-row>
-      </div>
-    </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-4" [inert]="slide() !== 4" [attr.aria-hidden]="slide() !== 4 ? 'true' : null">
-      <div class="ion-padding-top ion-margin-horizontal">
-        <div class="welcome-content-text">
-          <ion-title role="heading" aria-level="2" tabindex="-1">
-            <span class="visually-hidden"><span id="welcome-step-4">{{ 'A11Y.STEP_OF' | translate: { step: 4, count: 5 } }}</span>, </span>
-            {{"WELCOME_PAGE_MILL_TITLE" | translate}}
-          </ion-title>
-          <div>
-            {{"WELCOME_PAGE_MILL_DESCRIPTION" | translate}}
-          </div>
-        </div>
-        <ion-row class="ion-padding-top">
-          <ion-col size="12">
-            <ion-button (click)="addMill()" color="accent"
-            expand="block">{{"WELCOME_PAGE_MILL_ADD" | translate}}</ion-button>
-          </ion-col>
-        </ion-row>
-        <ion-row>
-          <ion-col size="12">
-            <ion-button (click)="skip()" color="dark" expand="block"
-            fill="clear">{{"SKIP" | translate}}</ion-button>
-          </ion-col>
-        </ion-row>
-      </div>
-    </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-5" [inert]="slide() !== 5" [attr.aria-hidden]="slide() !== 5 ? 'true' : null">
-      <div class="ion-padding-top ion-margin-horizontal">
-        <div class="welcome-content-text">
-          <ion-title role="heading" aria-level="2" tabindex="-1">
-            <span class="visually-hidden"><span id="welcome-step-5">{{ 'A11Y.STEP_OF' | translate: { step: 5, count: 5 } }}</span>, </span>
-            {{"WELCOME_PAGE_LETS_START_TITLE" | translate}}
-          </ion-title>
-          <div>
-            {{"WELCOME_PAGE_LETS_START_DESCRIPTION" | translate}}
-          </div>
-        </div>
-        <ion-row class="ion-padding-top">
-          <ion-col size="12">
-            <ion-button (click)="finish()" [attr.aria-label]="'NEXT' | translate" class="big-icon-96-only" fill="clear" tappable>
-              <ion-icon aria-hidden="true" name="beanconqueror-next" slot="icon-only" />
-            </ion-button>
-          </ion-col>
-        </ion-row>
-
-      </div>
-    </swiper-slide>
-  </swiper-container>
-</ion-footer>

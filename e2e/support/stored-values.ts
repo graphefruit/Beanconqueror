@@ -1,7 +1,12 @@
 import { type Page } from '@playwright/test';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const TIMES = ['unix_timestamp', 'created_at', 'updated_at'];
+const TIMES = [
+  'unix_timestamp',
+  'created_at',
+  'updated_at',
+  'matomo_analytics_last_question',
+];
 
 /** Leaves out what differs between two first runs: ids and times. */
 export function comparable(value: unknown): unknown {

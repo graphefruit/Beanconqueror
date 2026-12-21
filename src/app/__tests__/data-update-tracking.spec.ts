@@ -6,7 +6,10 @@ import { DeviceState } from '../../stores/devices/device-state';
 import { AppComponent } from '../app.component';
 
 /** Runs the end of the start with every page and device step stubbed. */
-async function initApp(_dataUpdate: DataUpdateSignal | undefined) {
+async function initApp(
+  _dataUpdate: DataUpdateSignal | undefined,
+  _pages: Record<string, jasmine.Spy> = {},
+) {
   const trackEvent = jasmine.createSpy('trackEvent');
   const stub = () => jasmine.createSpy().and.resolveTo();
   const component = Object.assign(Object.create(AppComponent.prototype), {
@@ -22,6 +25,7 @@ async function initApp(_dataUpdate: DataUpdateSignal | undefined) {
     __attachOnDevicePause: stub(),
     __attachOnDeviceResume: stub(),
     initialDataTrackings: stub(),
+    ..._pages,
   }) as {
     __initApp: (_signal: DataUpdateSignal | undefined) => Promise<void>;
   };
@@ -52,5 +56,17 @@ describe('AppComponent data update tracking at the start', () => {
 
   it('sends nothing when no update was open', async () => {
     expect(await initApp(undefined)).toEqual([]);
+  });
+
+  it('asks about analytics before the welcome', async () => {
+    const question = jasmine.createSpy('question').and.resolveTo();
+    const welcome = jasmine.createSpy('welcome').and.resolveTo();
+
+    await initApp(undefined, {
+      __checkAnalyticsInformationPage: question,
+      __checkWelcomePage: welcome,
+    });
+
+    expect(question).toHaveBeenCalledBefore(welcome);
   });
 });

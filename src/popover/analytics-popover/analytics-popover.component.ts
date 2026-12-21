@@ -10,7 +10,7 @@ import { analyticsPage } from './analytics-page';
 
 /**
  * The analytics question for an installation that never answered it: a page
- * of its own with two answers alike.
+ * of its own with two answers alike, before the welcome of a new one.
  */
 @Component({
   selector: 'analytics-popover',
@@ -27,7 +27,7 @@ export class AnalyticsPopoverComponent {
   protected readonly page = analyticsPage(AnalyticsPopoverComponent.POPOVER_ID);
 
   protected readonly paragraphs = computed(() =>
-    textParagraphs(this.text('ANALYTICS_INFORMATION_DESCRIPTION')),
+    textParagraphs(this.text('WELCOME_PAGE_ACTIVATE_ANALYTICS_DESCRIPTION')),
   );
 
   public answer(consent: boolean): Promise<void> {

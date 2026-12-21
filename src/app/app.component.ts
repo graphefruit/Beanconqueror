@@ -52,7 +52,10 @@ import { KnownDeviceKind } from '../interfaces/settings/iKnownBluetoothDevice';
 import { QuickAction } from '../native/quick-action-plugin';
 import { AnalyticsPopoverComponent } from '../popover/analytics-popover/analytics-popover.component';
 import { PleaseActivateAnalyticsPopoverComponent } from '../popover/please-activate-analytics-popover/please-activate-analytics-popover.component';
-import { WelcomePopoverComponent } from '../popover/welcome-popover/welcome-popover.component';
+import {
+  WELCOME_POPOVER_ID,
+  WelcomePopoverComponent,
+} from '../popover/welcome-popover/welcome-popover.component';
 import { ChartTextAlternative } from '../services/a11y/chart-text-alternative.service';
 import { IonicLabelsService } from '../services/a11y/ionic-labels.service';
 import { OverlayStackA11yService } from '../services/a11y/overlay-stack-a11y.service';
@@ -538,8 +541,9 @@ export class AppComponent implements AfterViewInit {
 
     await this.uiAnalytics.initializeTracking();
     await this.themeService.initialize();
-    await this.__checkWelcomePage();
+    // The question is a page of its own, before the welcome.
     await this.__checkAnalyticsInformationPage();
+    await this.__checkWelcomePage();
     await this.uiUpdate.checkUpdateScreen();
 
     await this.__checkPleaseActivateAnalyticsPage();
@@ -939,7 +943,7 @@ export class AppComponent implements AfterViewInit {
     if (!welcomePagedShowed) {
       const modal = await this.modalCtrl.create({
         component: WelcomePopoverComponent,
-        id: 'welcome-popover',
+        id: WELCOME_POPOVER_ID,
       });
       await modal.present();
       await modal.onWillDismiss();

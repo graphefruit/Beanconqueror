@@ -81,10 +81,6 @@ export class ThemeService {
     await this.applyTheme(isDark ? DarkTheme : LightTheme);
   }
 
-  public async setLightMode() {
-    await this.applyTheme(LightTheme);
-  }
-
   /**
    * Reads the bar colour from the design tokens so status bar, navigation bar
    * and theme-color follow the page colour. Returns undefined when the

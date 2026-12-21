@@ -1,32 +1,135 @@
+// The welcome and the steps of "Set up" as one column in the reading
+// measure: the words on top, the buttons at its end; the whole page
+// scrolls. It follows the theme of the app.
+//
+// The home indicator is kept clear by .ion-page and by Ionic in the
+// scrolling content of a full-screen modal; here it would count twice.
 :host {
-  swiper-slide {
-    div {
-      margin-bottom: 20px;
-    }
-  }
-  [hidden] {
-    display: none;
+  padding-bottom: 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-6);
+}
+
+// On a tablet the column is narrower and in the middle of the screen, the
+// buttons right below the words.
+:host-context(.bq-tablet) {
+  .column {
+    justify-content: center;
+    max-width: var(--bq-pane-max-width);
   }
 
-  ion-icon {
+  .answers {
+    margin-block-start: 0;
+    padding-block-start: var(--bq-space-8);
+  }
+}
+
+.hero {
+  align-self: center;
+  width: 88px;
+  height: 88px;
+  margin-block-start: var(--bq-space-8);
+  color: var(--bq-text-secondary);
+}
+
+.title {
+  margin: var(--bq-space-4) 0 var(--bq-space-3);
+  font-size: var(--bq-type-screen-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.centred,
+.lead {
+  text-align: center;
+}
+
+.lead,
+.text {
+  margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.lead,
+.position,
+.hint {
+  color: var(--bq-text-secondary);
+}
+
+.position {
+  margin: var(--bq-space-1) 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+}
+
+// Done and current steps thick in the accent, those to come as a line.
+.bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  align-items: center;
+  height: 4px;
+
+  i {
+    height: 2px;
+    border-radius: 1px;
+    background: var(--bq-border-strong);
+  }
+
+  i.on {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--bq-action-primary);
+  }
+}
+
+// The buttons below each other at the end of the column; in a step side by
+// side, below each other at large text sizes.
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+  margin-block-start: auto;
+  padding-block-start: var(--bq-space-6);
+
+  ion-button {
     width: 100%;
-    height: 100%;
+    white-space: normal;
   }
+}
 
-  ion-title {
-    padding: 0px;
+.answers.side {
+  flex-direction: row;
+  flex-wrap: wrap;
+
+  ion-button {
+    flex: 1 1 8rem;
+    width: auto;
   }
+}
 
-  .welcome-content-text {
-    text-align: left;
-    padding-inline-start: var(--padding-start, 16px);
-    padding-inline-end: var(--padding-end, 16px);
-  }
+.hint {
+  margin-block-start: calc(-1 * var(--bq-space-2));
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  text-align: center;
+}
 
-  ion-header,
-  ion-content,
-  ion-footer {
-    background: var(--ion-color-light);
-    --background: var(--ion-color-light);
+// A narrow screen or a large text keeps the words in view.
+@media (max-width: 359px) {
+  .hero {
+    width: 64px;
+    height: 64px;
+    margin-block-start: var(--bq-space-3);
   }
 }
