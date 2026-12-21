@@ -70,10 +70,39 @@ const FIXED_SOURCES: readonly {
 
 const DAY_SEC = 86400;
 
+function digit(text: string, index: number): number {
+  const code = text.charCodeAt(index) - 48;
+  return code >= 0 && code <= 9 ? code : -1;
+}
+
 /** Seconds since midnight of an 'HH:mm:ss.SSS' timestamp, NaN when malformed. */
 export function parseClockSeconds(timestamp: unknown): number {
   if (typeof timestamp !== 'string') {
     return Number.NaN;
+  }
+  if (
+    timestamp.length === 12 &&
+    timestamp.charCodeAt(2) === 58 &&
+    timestamp.charCodeAt(5) === 58 &&
+    timestamp.charCodeAt(8) === 46
+  ) {
+    const h1 = digit(timestamp, 0);
+    const h2 = digit(timestamp, 1);
+    const m1 = digit(timestamp, 3);
+    const m2 = digit(timestamp, 4);
+    const s1 = digit(timestamp, 6);
+    const s2 = digit(timestamp, 7);
+    const f1 = digit(timestamp, 9);
+    const f2 = digit(timestamp, 10);
+    const f3 = digit(timestamp, 11);
+    if ((h1 | h2 | m1 | m2 | s1 | s2 | f1 | f2 | f3) >= 0) {
+      return (
+        (h1 * 10 + h2) * 3600 +
+        (m1 * 10 + m2) * 60 +
+        (s1 * 10 + s2) +
+        (f1 * 100 + f2 * 10 + f3) / 1000
+      );
+    }
   }
   const match = /^(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/.exec(
     timestamp.trim(),
@@ -297,13 +326,17 @@ export class FlowSeriesBuffer implements SeriesSource {
     return end;
   }
 
-  /** Drops all series, samples, custom axes and pauses. */
-  public clear(): void {
+  private reset(): void {
     this.series.clear();
     this.axes.clear();
     this.timerPauses = [];
     this.start = Number.NaN;
     this.clears++;
+  }
+
+  /** Drops all series, samples, custom axes and pauses. */
+  public clear(): void {
+    this.reset();
     this.changed();
   }
 
@@ -313,7 +346,7 @@ export class FlowSeriesBuffer implements SeriesSource {
    * usable sample reports why there is no graph.
    */
   public load(flow: BrewFlow | null | undefined): LoadResult {
-    this.clear();
+    this.reset();
     const record = (flow && typeof flow === 'object'
       ? flow
       : {}) as unknown as Record<string, unknown>;
@@ -367,17 +400,28 @@ export class FlowSeriesBuffer implements SeriesSource {
     let total = 0;
     let skipped = 0;
     for (const { id, value, samples } of all) {
+      if (samples.length === 0) {
+        continue;
+      }
       total += samples.length;
+      const tBuf = new Float64Array(samples.length);
+      const yBuf = new Float64Array(samples.length);
+      let length = 0;
       for (const sample of samples) {
         const t = isSample(sample) ? sampleTime(sample, start) : Number.NaN;
         const y = isSample(sample) ? finite(sample[value]) : Number.NaN;
         if (Number.isFinite(t) && Number.isFinite(y)) {
-          this.append(id, t, y);
+          tBuf[length] = t;
+          yBuf[length] = y;
+          length++;
         } else {
           skipped++;
         }
       }
-      this.sortSeries(id);
+      if (length > 0) {
+        this.series.set(id, { t: tBuf, y: yBuf, length });
+        this.sortSeries(id);
+      }
     }
     this.changed();
     if (this.series.size > 0) {

@@ -288,6 +288,20 @@ describe('FlowSeriesBuffer', () => {
     expect(buffer.customAxis('custom:targetTemperature')).toBeUndefined();
   });
 
+  it('notifies listeners once for a whole load instead of per sample', () => {
+    const buffer = new FlowSeriesBuffer();
+    const listener = jasmine.createSpy('listener');
+    buffer.onChange(listener);
+    const versionBefore = buffer.version;
+    const generationBefore = buffer.generation;
+
+    buffer.load(recordedFourth as unknown as BrewFlow);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(buffer.version).toBe(versionBefore + 1);
+    expect(buffer.generation).toBe(generationBefore + 1);
+  });
+
   it('grows while appending and counts every change', () => {
     const buffer = new FlowSeriesBuffer(2);
     const before = buffer.version;
@@ -390,8 +404,11 @@ describe('FlowSeriesBuffer', () => {
 
   describe('time helpers', () => {
     it('parses clock times with and without milliseconds', () => {
+      expect(parseClockSeconds('01:02:03.456')).toBeCloseTo(3723.456, 6);
+      expect(parseClockSeconds('00:00:00.000')).toBe(0);
       expect(parseClockSeconds('01:02:03.4')).toBeCloseTo(3723.4, 6);
       expect(parseClockSeconds('01:02:03')).toBe(3723);
+      expect(parseClockSeconds('01:02:03.45x')).toBeNaN();
       expect(parseClockSeconds('1:2:3')).toBeNaN();
       expect(parseClockSeconds(undefined)).toBeNaN();
     });
