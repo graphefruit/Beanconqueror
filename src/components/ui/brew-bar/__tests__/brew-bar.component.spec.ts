@@ -231,6 +231,25 @@ describe('BrewBarComponent', () => {
     buttons()[0].click();
     expect(host().pressed).toEqual(['waitForScale', 'startNow']);
   });
+
+  it('skips layout overflow checks on same-length clock ticks and re-checks when clock length grows', async () => {
+    host().buttons.set({ phase: 'running', side: ['bloom'], main: 'finish' });
+    host().clock.set('0:01');
+    await settle();
+
+    const line = (fixture.nativeElement as HTMLElement).querySelector('.line');
+    const removeSpy = spyOn(line.classList, 'remove').and.callThrough();
+
+    host().clock.set('0:02');
+    await settle();
+    host().clock.set('0:03');
+    await settle();
+    expect(removeSpy).not.toHaveBeenCalled();
+
+    host().clock.set('10:00');
+    await settle();
+    expect(removeSpy).toHaveBeenCalled();
+  });
 });
 
 /**

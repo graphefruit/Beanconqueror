@@ -896,6 +896,9 @@ export class UplotRenderer implements BrewChartPort {
       ...this.layout.axes.map((axisId): uPlot.Axis => ({
         scale: axisId,
         side: insetSide(axisId) === 'left' ? 3 : 1,
+        // Match the x-axis font so uPlot's setFontStyle does not switch
+        // ctx.font between two different font descriptors on every frame.
+        font,
         size: axisPlugin.size,
         space: Math.max(24, 1.7 * fontPx) * k,
         splits: live?.splits,

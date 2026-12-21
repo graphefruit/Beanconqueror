@@ -2,6 +2,7 @@ import {
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   input,
   output,
@@ -238,6 +239,8 @@ export class BrewBarComponent {
 
   private readonly line = viewChild.required<ElementRef<HTMLElement>>('line');
   private readonly main = viewChild<ElementRef<HTMLButtonElement>>('main');
+  /** Tabular digits keep the same width; only a longer string can overflow. */
+  private readonly clockLength = computed(() => this.clock().length);
 
   public constructor() {
     addIcons({ starOutline });
@@ -249,7 +252,7 @@ export class BrewBarComponent {
     });
     afterRenderEffect(() => {
       this.buttons();
-      this.clock();
+      this.clockLength();
       this.startLabel();
       this.fitLine();
     });
