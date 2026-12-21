@@ -1,6 +1,6 @@
 /** What decides whether Home offers the recap of a year. */
 export interface UnwrappedVisibility {
-  /** The feature flag offers it whatever the date, data and hiding. */
+  /** The feature flag offers it whatever the date and data. */
   forced: boolean;
   now: Date;
   /** The year whose recap was opened or hidden on Home. */
@@ -13,7 +13,7 @@ export interface UnwrappedVisibility {
  * The year whose recap Home offers: a year in its December and the January
  * after, in local time, only when that year has beans and its recap was
  * neither opened nor hidden on Home; otherwise none. Forced, the year of the
- * window or else the current one.
+ * window or else the current one, unless that one was opened or hidden.
  */
 export function unwrappedYear({
   forced,
@@ -29,7 +29,8 @@ export function unwrappedYear({
     year = now.getFullYear() - 1;
   }
   if (forced) {
-    return year ?? now.getFullYear();
+    const shown = year ?? now.getFullYear();
+    return shown === hiddenYear ? undefined : shown;
   }
   return year !== undefined && year !== hiddenYear && hasDataInYear(year)
     ? year

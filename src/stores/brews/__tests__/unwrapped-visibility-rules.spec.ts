@@ -87,22 +87,25 @@ describe('unwrapped visibility rules', () => {
     ).toBe(2027);
   });
 
-  it('offers it when forced, without asking for data', () => {
+  it('offers it when forced, without asking for data, until it is hidden', () => {
     const hasDataInYear = jasmine
       .createSpy('hasDataInYear')
       .and.returnValue(false);
 
     expect(
-      unwrappedYear({
-        forced: true,
-        now: new Date(2026, 5, 1),
-        hiddenYear: 2026,
-        hasDataInYear,
-      }),
+      unwrappedYear({ forced: true, now: new Date(2026, 5, 1), hasDataInYear }),
     ).toBe(2026);
     expect(
       unwrappedYear({ forced: true, now: new Date(2027, 0, 9), hasDataInYear }),
     ).toBe(2026);
+    expect(
+      unwrappedYear({
+        forced: true,
+        now: new Date(2027, 0, 9),
+        hiddenYear: 2026,
+        hasDataInYear,
+      }),
+    ).toBeUndefined();
     expect(hasDataInYear).not.toHaveBeenCalled();
   });
 });

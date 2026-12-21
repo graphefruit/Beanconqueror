@@ -1,7 +1,5 @@
-// One column of 720 at most, as all lists on a tablet.
+// The tablet column comes from the page (app.scss); room for the "+" at the end.
 .column {
-  max-width: var(--bq-content-max-width);
-  margin-inline: auto;
   padding-block-end: var(--bq-clear-of-add);
 }
 
