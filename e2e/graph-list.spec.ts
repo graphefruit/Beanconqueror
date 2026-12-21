@@ -1,65 +1,125 @@
 import { expect, test } from './fixtures';
-import { showTab } from './support/beans';
 import {
   cardGraph,
   createGraphDataSet,
+  graphArchiveRow,
   graphCard,
-  graphCards,
+  graphFacts,
   graphNames,
   GRAPHS,
-  graphSegment,
+  openGraphCard,
   startWithGraphs,
 } from './support/graphs';
-import { headingOutline } from './support/headings';
 import { seedDatabase } from './support/seed';
 import { mainTabName } from './support/texts';
+import { liveAnnouncer } from './support/toast';
 
 /**
- * Characterization of the graph library as it works today: the profile entry, the tabs
- * "Current" and "Archive", the order of the cards and what a card shows.
+ * The reference curves of the profile in the list pattern of the equipment:
+ * the sentence on what they are, the current curves by name, the archive
+ * behind its row and as a filter with its chip, and what an opened card
+ * shows. Only this page.
  */
 
-test('the library lists the current graphs by name, each with its graph', async ({
+test('the page lists the current curves by name and says what they are', async ({
   page,
 }) => {
   await startWithGraphs(page);
 
-  await expect(graphSegment(page, 'Current')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Reference curves' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'A reference curve sits behind your curve while brewing, to brew it again.',
+    ),
+  ).toBeVisible();
   // Sorted by the language: "Ölberg" comes with the O.
   expect(await graphNames(page)).toEqual([
     GRAPHS.blooming,
     GRAPHS.empty,
     GRAPHS.turbo,
   ]);
-  expect(
-    (await headingOutline(page)).filter(({ level }) => level <= 2),
-  ).toEqual(
-    expect.arrayContaining([
-      { level: 1, name: 'Graphs' },
-      { level: 2, name: GRAPHS.blooming },
-      { level: 2, name: GRAPHS.empty },
-      { level: 2, name: GRAPHS.turbo },
-    ]),
+  await expect(graphArchiveRow(page)).toHaveAccessibleName(
+    'Archive, 1 reference curve',
   );
-
-  await expect(
-    cardGraph(graphCard(page, GRAPHS.turbo)).locator('.uplot canvas'),
-  ).toBeVisible();
-  await expect(
-    cardGraph(graphCard(page, GRAPHS.blooming)).locator('.uplot canvas'),
-  ).toBeVisible();
-  // A graph without a flow profile shows only its name; the card shows no note.
-  await expect(cardGraph(graphCard(page, GRAPHS.empty))).toHaveCount(0);
-  await expect(graphCard(page, GRAPHS.turbo)).not.toContainText('Fast');
-
-  await showTab(graphSegment(page, 'Archive'));
-  expect(await graphNames(page)).toEqual([GRAPHS.archived]);
 });
 
-test('the profile shows the library only when the graph section is on', async ({
+test('an opened card shows its curve as the way into the large graph, and its notes', async ({
+  page,
+}) => {
+  await startWithGraphs(page);
+
+  await openGraphCard(page, GRAPHS.turbo);
+  const card = graphCard(page, GRAPHS.turbo);
+  await expect(cardGraph(card).locator('.uplot canvas').first()).toBeVisible();
+  expect(await graphFacts(card)).toEqual([
+    'Notes: Fast and hot',
+    'Reference in: no brew',
+  ]);
+
+  await cardGraph(card).click();
+  const large = page.locator('app-graph-detail');
+  await expect(
+    large.getByRole('heading', { level: 1, name: GRAPHS.turbo }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(large).toBeHidden();
+  await expect(cardGraph(card)).toBeFocused();
+});
+
+test('the archive opens from its row with its chip, which says what shows after it is removed', async ({
+  page,
+}) => {
+  await startWithGraphs(page);
+
+  await graphArchiveRow(page).click();
+  expect(await graphNames(page)).toEqual([GRAPHS.archived]);
+  const chip = page.getByRole('button', { name: 'Archive, remove filter' });
+  await expect(chip).toBeVisible();
+  await expect(page.getByText('1 of 4 reference curves')).toBeVisible();
+
+  await chip.click();
+  expect(await graphNames(page)).toEqual([
+    GRAPHS.blooming,
+    GRAPHS.empty,
+    GRAPHS.turbo,
+  ]);
+  await expect(liveAnnouncer(page)).toHaveText(
+    'Filter Archive removed, 3 reference curves',
+  );
+});
+
+test('without archived curves shown the list has no archive row', async ({
+  page,
+}) => {
+  await startWithGraphs(
+    page,
+    createGraphDataSet({ show_archived_graphs: false }),
+  );
+
+  expect(await graphNames(page)).toEqual([
+    GRAPHS.blooming,
+    GRAPHS.empty,
+    GRAPHS.turbo,
+  ]);
+  await expect(graphArchiveRow(page)).toHaveCount(0);
+});
+
+test('without a curve the page says what a reference curve is and offers to add one', async ({
+  page,
+}) => {
+  await startWithGraphs(page, { ...createGraphDataSet(), GRAPH: [] });
+
+  await expect(page.getByText('No reference curve yet.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'A reference curve sits behind your curve while brewing, to brew it again.',
+    ),
+  ).toHaveCount(0);
+});
+
+test('the profile shows the page only when the section is on', async ({
   page,
 }) => {
   await seedDatabase(page, createGraphDataSet({ show_graph_section: false }));
@@ -70,80 +130,7 @@ test('the profile shows the library only when the graph section is on', async ({
   await expect(
     profile.getByRole('button', { name: /^Grinders/ }),
   ).toBeVisible();
-  await expect(profile.getByRole('button', { name: /^Graphs/ })).toHaveCount(0);
-});
-
-test('the profile entry names the library and goes back to the profile', async ({
-  page,
-}) => {
-  await startWithGraphs(page);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-
   await expect(
-    page
-      .locator('app-profile')
-      .getByRole('button', { name: 'Graphs Reference curves for brewing' }),
-  ).toBeVisible();
-});
-
-test('without archived graphs shown the library has no archive tab', async ({
-  page,
-}) => {
-  await startWithGraphs(
-    page,
-    createGraphDataSet({ show_archived_graphs: false }),
-  );
-
-  await expect(graphSegment(page, 'Current')).toBeVisible();
-  await expect(graphSegment(page, 'Archive')).toHaveCount(0);
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    GRAPHS.turbo,
-  ]);
-});
-
-test('an empty current tab says that there are no entries', async ({
-  page,
-}) => {
-  const data = createGraphDataSet();
-  await startWithGraphs(page, {
-    ...data,
-    GRAPH: data.GRAPH.filter((graph) => graph.finished),
-  });
-
-  await expect(graphCards(page)).toHaveCount(0);
-  await expect(page.getByText('No entries', { exact: true })).toBeVisible();
-
-  await showTab(graphSegment(page, 'Archive'));
-  expect(await graphNames(page)).toEqual([GRAPHS.archived]);
-});
-
-test('an empty archive tab says that there are no archived entries', async ({
-  page,
-}) => {
-  const data = createGraphDataSet();
-  await startWithGraphs(page, {
-    ...data,
-    GRAPH: data.GRAPH.filter((graph) => !graph.finished),
-  });
-
-  await showTab(graphSegment(page, 'Archive'));
-  await expect(graphCards(page)).toHaveCount(0);
-  await expect(
-    page.getByText('No archived entries', { exact: true }),
-  ).toBeVisible();
-});
-
-// The setting of the bean list once decided whether the archive tab listed anything.
-test('the archive tab lists the archived graphs while archived beans are hidden', async ({
-  page,
-}) => {
-  await startWithGraphs(
-    page,
-    createGraphDataSet({ show_archived_beans: false }),
-  );
-
-  await showTab(graphSegment(page, 'Archive'));
-  expect(await graphNames(page)).toEqual([GRAPHS.archived]);
+    profile.getByRole('button', { name: /^Reference curves/ }),
+  ).toHaveCount(0);
 });

@@ -9,7 +9,7 @@ import { generateDataSet } from './support/synthetic-data';
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
 
 /**
- * The choosers of a bean and of a reference graph keep their segment and
+ * The chooser of a bean keeps its segment and
  * search at the top while their list scrolls under them; the keyboard still
  * goes from the tabs to the search and on to the list.
  */
@@ -95,36 +95,5 @@ test('the bean chooser keeps its tabs and search on top', async ({ page }) => {
   }).toPass();
 
   await expectRowsOnCard(page, list);
-  await expectHeadOnTop(page, list);
-});
-
-test('the reference graph chooser keeps its tabs and search on top', async ({
-  page,
-}) => {
-  await start(page);
-  // Offered only with a connected device or a recorded graph: opened through
-  // Angular's development hooks.
-  const graph = dialog(page).locator('brew-brewing-graph');
-  await expect(graph).toBeAttached();
-  await graph.evaluate((element) => {
-    const ng = (window as unknown as { ng: AngularDevHooks }).ng;
-    const component = ng.getComponent(element) as {
-      chooseGraphToSetAsReference(): Promise<void>;
-    };
-    void component.chooseGraphToSetAsReference();
-  });
-  const list = page.locator(`app-brew-choose-graph-reference ${VIRTUAL_LIST}`);
-  await expect(list.getByRole('listitem').first()).toBeVisible();
-  await expectRowsOnCard(page, list);
-
-  // The tabs lie inside the group of the radios: switching them keeps the
-  // brew chosen.
-  const chosen = list.getByRole('radio').first();
-  await chosen.click();
-  await expect(chosen).toBeChecked();
-  await showTab(dialog(page).getByRole('tab', { name: 'Archived Brews' }));
-  await showTab(dialog(page).getByRole('tab', { name: 'Active Brews' }));
-  await expect(list.getByRole('radio').first()).toBeChecked();
-
   await expectHeadOnTop(page, list);
 });

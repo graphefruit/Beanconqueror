@@ -202,16 +202,6 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      for (const [route, screen] of [
-        // The bean, brew, grinder, method and water pages show their archive
-        // without segments.
-        // The green coffee shows its archive by a filter, too.
-        ['/home/profile/graph', 'app-graph'],
-      ] as const) {
-        await show(page, route);
-        await expectPanelOfSelectedTab(page.locator(screen));
-      }
-
       await show(page, '/home/brews');
       await addBrew(page, t);
       await visible(
@@ -230,35 +220,6 @@ for (const language of ['en', 'de'] as const) {
       await expect(
         beans.getByRole('heading', { level: 1, name: t('CHOOSE_BEAN') }),
       ).toBeHidden();
-
-      // The chooser of a reference graph is offered only with a connected
-      // device or a recorded graph: opened through Angular's development
-      // hooks.
-      const graph = openModal(page).last().locator('brew-brewing-graph');
-      await expect(graph).toBeAttached();
-      await graph.evaluate((element) => {
-        const ng = (window as unknown as { ng: AngularDevHooks }).ng;
-        const component = ng.getComponent(element) as {
-          chooseGraphToSetAsReference(): Promise<void>;
-        };
-        void component.chooseGraphToSetAsReference();
-      });
-      const reference = openModal(page).last();
-      await expect(
-        reference.getByRole('heading', {
-          level: 1,
-          name: t('CHOOSE_REFERENCE_GRAPH'),
-        }),
-      ).toBeVisible();
-      await expect(
-        reference.getByRole('tab', { name: t('GRAPHS'), selected: true }),
-      ).toBeVisible();
-      await expectPanelOfSelectedTab(reference);
-      await showTab(reference.getByRole('tab', { name: t('BREWS_ACTIVE') }));
-      await expect(
-        reference.getByRole('tabpanel', { name: t('BREWS_ACTIVE') }),
-      ).toBeVisible();
-      await expectPanelOfSelectedTab(reference);
     });
 
     test('the tab bars name and select their tabs and are reachable by keyboard', async ({

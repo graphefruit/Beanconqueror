@@ -23,7 +23,7 @@ import { toast } from './support/toast';
  */
 
 async function openAddGraph(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add graph' }).click();
+  await page.getByRole('button', { name: 'Add reference curve' }).click();
   // A trial click waits until the sheet has finished sliding in.
   await page.getByRole('button', { name: 'Cancel' }).click({ trial: true });
 }
@@ -39,7 +39,9 @@ test('a graph is added with its name, note and an uploaded profile', async ({
   await startWithGraphs(page, data);
 
   await openAddGraph(page);
-  await expect(page.getByRole('heading', { name: 'Add graph' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Add reference curve' }),
+  ).toBeVisible();
   await expect(
     page.getByText('Import a .JSON file that you can download', {
       exact: false,

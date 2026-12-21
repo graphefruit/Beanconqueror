@@ -35,7 +35,7 @@ async function openSections(page: Page): Promise<void> {
 const SWITCHES = [
   { name: 'Bean Roasting', description: 'Green beans, roasting machines' },
   { name: 'Water', description: 'Water recipes and their minerals' },
-  { name: 'Graphs', description: 'Reference curves for brewing' },
+  { name: 'Reference curves', description: 'Curves to brew again' },
 ];
 
 test('the profile opens the section switches and leads back', async ({
@@ -92,7 +92,7 @@ test('a section switched off leaves the profile again', async ({ page }) => {
   await startWithSkippedFirstRun(page);
   await openSections(page);
   // Once on, graphs add "Show archived graphs" to the same page.
-  const graphs = settingSwitch(page, 'Graphs');
+  const graphs = settingSwitch(page, 'Reference curves');
   await graphs.click();
   await expect(graphs).toBeChecked();
   await graphs.click();
@@ -100,7 +100,9 @@ test('a section switched off leaves the profile again', async ({ page }) => {
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
-  await expect(page.getByRole('button', { name: /^Graphs/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /^Reference curves/ }),
+  ).toHaveCount(0);
 });
 
 test('the switches are not cut off at 200 % text size', async ({ page }) => {

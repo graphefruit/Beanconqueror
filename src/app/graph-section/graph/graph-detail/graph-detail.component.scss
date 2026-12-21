@@ -92,3 +92,12 @@ app-brew-graph-view {
   flex: 1 1 auto;
   min-height: 0;
 }
+
+// The reference only looked at, between head and graph.
+.viewed {
+  flex: none;
+  margin: 0;
+  padding-block: var(--bq-space-1);
+  padding-inline: var(--bq-gutter);
+  color: var(--bq-text-secondary);
+}

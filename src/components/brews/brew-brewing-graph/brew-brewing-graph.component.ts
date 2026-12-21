@@ -50,7 +50,6 @@ import moment from 'moment/moment';
 import regression from 'regression';
 import { filter, Subscription } from 'rxjs';
 
-import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import {
   DEVICE_SILENCE_MS,
   deviceSilenceHint,
@@ -110,11 +109,13 @@ import { TextToSpeechService } from '../../../services/textToSpeech/text-to-spee
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { UIGraphHelper } from '../../../services/uiGraphHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { beanUuidsOfBrew } from '../../../stores/brews/brew-bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   firstDripDetected,
@@ -135,6 +136,10 @@ import {
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  referenceKey,
+  referenceOf,
+} from '../../../stores/graphs/reference-choice-rules';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules';
 import {
@@ -170,6 +175,10 @@ import {
   type Translate,
 } from '../graph/series-def';
 import { formatSeconds, UplotRenderer } from '../graph/uplot-renderer';
+import {
+  NO_REFERENCE,
+  ReferenceChoiceSheetComponent,
+} from '../reference-choice/reference-choice-sheet.component';
 import { CoveredText } from './covered-text';
 import {
   awaitedLiveSeries,
@@ -233,6 +242,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly announcer = inject(Announcer);
   private readonly theme = inject(ThemeService);
   private readonly flowReader = inject(FlowProfileReader);
+  private readonly uiGraphHelper = inject(UIGraphHelper);
   private readonly brewUsage = inject(BrewUsageStore);
   /** The start axes of the method last asked for, read once per method. */
   private startAxesOf:
@@ -4627,42 +4637,53 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public async chooseGraphToSetAsReference() {
-    const modal = await this.modalController.create({
-      component: BrewChooseGraphReferenceComponent,
-      id: BrewChooseGraphReferenceComponent.COMPONENT_ID,
-      componentProps: {
-        brew: this.data,
+  /**
+   * "Choose reference curve": a tap takes it at once and draws it behind
+   * the live curve; "None" takes it away. A curve that cannot be read is
+   * reported and leaves the reference as it was. After adding a curve the
+   * choice opens again with it.
+   */
+  public async chooseGraphToSetAsReference(): Promise<void> {
+    const brew = this.data;
+    const chosen = await ReferenceChoiceSheetComponent.open(
+      this.modalController,
+      this.platform.is('tablet'),
+      {
+        for: {
+          uuid: brew.config.uuid,
+          beans: beanUuidsOfBrew(brew),
+          methodId: brew.method_of_preparation,
+        },
+        current: referenceKey(brew.reference_flow_profile),
       },
-    });
-
-    await modal.present();
-    const rData = await modal.onWillDismiss();
-    if (rData?.data?.brew || rData?.data?.graph) {
-      let flowProfileRtr: string;
-      // Set the new reference flow profile
-      const refGraph: ReferenceGraph = new ReferenceGraph();
-
-      if (rData?.data?.brew) {
-        refGraph.type = REFERENCE_GRAPH_TYPE.BREW;
-        refGraph.uuid = rData?.data?.brew.config.uuid;
-        flowProfileRtr = rData?.data?.brew.flow_profile;
-      } else {
-        refGraph.uuid = rData?.data?.graph.config.uuid;
-        refGraph.type = REFERENCE_GRAPH_TYPE.GRAPH;
-        flowProfileRtr = rData?.data?.graph.flow_profile;
-      }
-      if (!(await this.loadReference(flowProfileRtr))) {
-        return;
-      }
-      this.data.reference_flow_profile = refGraph;
-      this.redrawGraph();
-    } else if (rData?.data?.reset) {
-      // Reset the reference flow profile
+    );
+    if (chosen?.role === 'add') {
+      await this.uiGraphHelper.addGraph();
+      await this.chooseGraphToSetAsReference();
+      return;
+    }
+    if (chosen?.role !== 'chosen') {
+      return;
+    }
+    if (chosen.key === NO_REFERENCE) {
       this.data.reference_flow_profile = new ReferenceGraph();
       this.reference_profile_raw = new BrewFlow();
       this.redrawGraph();
+      return;
     }
+    const reference = Object.assign(
+      new ReferenceGraph(),
+      referenceOf(chosen.key),
+    );
+    if (
+      !(await this.loadReference(
+        this.flowReader.referencePath(reference) ?? '',
+      ))
+    ) {
+      return;
+    }
+    this.data.reference_flow_profile = reference;
+    this.redrawGraph();
   }
 
   public setFirstDripFromMachine() {

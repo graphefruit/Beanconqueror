@@ -38,6 +38,10 @@
         <ion-spinner name="dots" />
       </div>
     } @else {
+      @if (viewed()?.name; as name) {
+        <!-- What is shown only to look at; nothing of it is saved. -->
+        <p class="viewed">{{ 'GRAPH_REFERENCE_VIEWED' | translate: { name } }}</p>
+      }
       @if (referenceMissing()) {
         <p class="hint">
           <ion-icon name="warning-outline" aria-hidden="true" />

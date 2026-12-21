@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import {
   createGraphDataSet,
   graphAction,
+  graphArchiveRow,
   graphNameField,
   graphNames,
   graphNotesField,
   GRAPHS,
-  graphSegment,
   startWithGraphs,
   storedGraph,
   storedGraphs,
@@ -38,7 +38,9 @@ test('the sheet shows the graph and saves a new name and note', async ({
   const turbo = data.GRAPH.find((graph) => graph.name === GRAPHS.turbo)!;
 
   await openEdit(page, GRAPHS.turbo);
-  await expect(page.getByRole('heading', { name: 'Edit graph' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Edit reference curve' }),
+  ).toBeVisible();
   await expect(graphNameField(page)).toHaveValue(GRAPHS.turbo);
   await expect(graphNotesField(page)).toHaveValue(TURBO_NOTE);
   await expect(page.getByRole('button', { name: 'Show graph' })).toBeVisible();
@@ -112,7 +114,7 @@ test('an archived graph is edited from the archive and stays there', async ({
   page,
 }) => {
   await startWithGraphs(page);
-  await showTab(graphSegment(page, 'Archive'));
+  await graphArchiveRow(page).click();
 
   await openEdit(page, GRAPHS.archived);
   await graphNotesField(page).fill('Spring lever');

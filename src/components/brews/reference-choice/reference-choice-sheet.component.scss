@@ -1,0 +1,35 @@
+// "View only" under the title of the sheet.
+.sub {
+  margin: var(--bq-space-1) 0 0;
+  color: var(--bq-text-secondary);
+}
+
+.name,
+.hint {
+  display: block;
+}
+
+.hint {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption, 0.875rem);
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--bq-gutter);
+}
+
+ion-searchbar {
+  flex: 1;
+}
+
+// The rows of "All" form one card, each row its own item of the list.
+ion-list.all {
+  margin-block: 0;
+}
+
+// Room at the end of the sheet, above the home bar.
+ion-list.ways {
+  margin-block-end: calc(var(--bq-space-4) + env(safe-area-inset-bottom, 0px));
+}

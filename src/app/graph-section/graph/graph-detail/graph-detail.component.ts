@@ -36,6 +36,10 @@ import { BrewShareComponent } from '../../../../components/brew-share/brew-share
 import { BrewGraphViewComponent } from '../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { brewMarksIn } from '../../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import {
+  NO_REFERENCE,
+  ReferenceChoiceSheetComponent,
+} from '../../../../components/brews/reference-choice/reference-choice-sheet.component';
 import { openSheet } from '../../../../components/ui/sheet/open-sheet';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
@@ -44,8 +48,14 @@ import { Announcer } from '../../../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../../../services/a11y/focus-when-shown';
 import { BrewBeanNames } from '../../../../services/brewBeanNames/brew-bean-names';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIGraphHelper } from '../../../../services/uiGraphHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { beanUuidsOfBrew } from '../../../../stores/brews/brew-bean-rules';
 import { settingsDay, timeText } from '../../../../stores/core/value-text';
+import {
+  referenceKey,
+  referenceOf,
+} from '../../../../stores/graphs/reference-choice-rules';
 import {
   LiveViewSheetComponent,
   type LiveViewControls,
@@ -89,6 +99,7 @@ export class GraphDetailComponent implements OnInit {
   private readonly platform = inject(Platform);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly uiGraphHelper = inject(UIGraphHelper);
 
   public static COMPONENT_ID = 'graph-detail';
 
@@ -101,6 +112,13 @@ export class GraphDetailComponent implements OnInit {
   protected readonly reference = signal<BrewFlow | null>(null);
   protected readonly referenceMissing = signal(false);
   protected readonly values = signal(false);
+  /**
+   * The reference chosen here to look at, never saved: its key, and its
+   * name for the line below the head. Undefined while the stored one shows.
+   */
+  protected readonly viewed = signal<
+    { readonly key: string; readonly name: string } | undefined
+  >(undefined);
   private readonly view = viewChild(BrewGraphViewComponent);
   /** Closed while a file was still read. */
   private closed = false;
@@ -196,6 +214,7 @@ export class GraphDetailComponent implements OnInit {
     const controls: LiveViewControls = {
       curves: view.curves,
       toggleCurve: (key) => view.toggleCurve(key),
+      chooseReference: () => void this.chooseReference(),
     };
     await openSheet(this.modalController, {
       component: LiveViewSheetComponent,
@@ -203,6 +222,52 @@ export class GraphDetailComponent implements OnInit {
       tablet: this.platform.is('tablet'),
       label: this.t('LIVE.VIEW'),
     });
+  }
+
+  /**
+   * "Choose reference curve" from "View", only to look at: the curve shows
+   * behind this one, nothing is saved. "Add" opens the form of a new curve.
+   * The focus goes back to "View".
+   */
+  private async chooseReference(): Promise<void> {
+    const brew = this.brew();
+    const chosen = await ReferenceChoiceSheetComponent.open(
+      this.modalController,
+      this.platform.is('tablet'),
+      {
+        for: brew
+          ? {
+              uuid: brew.config.uuid,
+              beans: beanUuidsOfBrew(brew),
+              methodId: brew.method_of_preparation,
+            }
+          : undefined,
+        current:
+          this.viewed()?.key ?? referenceKey(brew?.reference_flow_profile),
+        viewOnly: true,
+      },
+    );
+    if (chosen?.role === 'add') {
+      await this.uiGraphHelper.addGraph();
+    } else if (chosen?.role === 'chosen') {
+      await this.showReference(chosen.key, chosen.name);
+    }
+    this.focus('.head .view');
+  }
+
+  /** Shows the curve of `key` as reference; "None" shows none. */
+  private async showReference(key: string, name: string): Promise<void> {
+    if (key === NO_REFERENCE) {
+      this.reference.set(null);
+      this.referenceMissing.set(false);
+      this.viewed.set({ key, name: '' });
+      return;
+    }
+    const path = this.reader.referencePath(referenceOf(key));
+    const flow = path ? await this.reader.read(path) : null;
+    this.reference.set(flow);
+    this.referenceMissing.set(flow === null);
+    this.viewed.set({ key, name });
   }
 
   protected async share(): Promise<void> {

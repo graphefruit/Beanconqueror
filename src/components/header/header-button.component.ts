@@ -8,11 +8,11 @@ import {
 
 import { IonButton, IonIcon } from '@ionic/angular';
 
-import {
-  appTextScale,
-  LARGE_TEXT_SCALE,
-} from '../../classes/angular/text-scale';
+import { appTextScale } from '../../classes/angular/text-scale';
 import { LongPressDirective } from '../../directive/long-press.directive';
+
+/** From this text size on the count moves over the corner of the symbol. */
+const LARGE_TEXT_SCALE = 1.3;
 
 @Component({
   selector: 'app-header-button',
