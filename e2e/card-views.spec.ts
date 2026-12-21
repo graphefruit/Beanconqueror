@@ -75,7 +75,9 @@ function method(page: Page, name: string): Locator {
 
 async function openViews(page: Page): Promise<void> {
   await startAppWith(page, dataSet());
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Home', exact: true }),
+  ).toBeVisible();
   await openCardViews(page);
   await expect(
     page.getByRole('heading', { name: 'Views', level: 1 }),

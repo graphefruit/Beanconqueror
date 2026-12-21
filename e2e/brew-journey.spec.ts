@@ -275,7 +275,7 @@ test('deleting a brew asks first and removes it', async ({ page }) => {
   await brewAction(page, 'Delete');
   await confirm.getByRole('button', { name: 'Yes' }).click();
   await expect(toast(page, 'Brew has been deleted')).toBeVisible();
-  // The Home tab has the same empty-state text; only the Brews tab is shown.
+  // Only the empty state of the Brews tab says so.
   await expect(
     page.getByText('No brews added yet').filter({ visible: true }),
   ).toHaveCount(1);

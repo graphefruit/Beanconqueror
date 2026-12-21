@@ -86,21 +86,25 @@ test('bar chrome is not cut off at 200 % text size', async ({ page }) => {
     expect(fit.clippedY, `${fit.name} label fits its height`).toBe(false);
   }
 
-  // Ionic ellipsizes the header title; the screen name must stay whole.
-  const title = page.getByRole('banner').getByText('Overview', { exact: true });
-  await expect(title).toBeVisible();
-  const truncated = await title.evaluate((span) => {
-    const inner = span
-      .closest('ion-title')!
-      .shadowRoot!.querySelector('.toolbar-title')!;
-    return inner.scrollWidth > inner.clientWidth;
+  // The screen name heads the page and wraps; it must stay whole on screen.
+  const title = page.getByRole('heading', {
+    level: 1,
+    name: 'Home',
+    exact: true,
   });
-  expect(truncated, 'screen title is not ellipsized').toBe(false);
+  await expect(title).toBeVisible();
+  const shown = await title.evaluate((heading) => ({
+    right: heading.getBoundingClientRect().right,
+    clipped: heading.scrollWidth > heading.clientWidth,
+  }));
+  expect(shown.right, 'screen title ends on screen').toBeLessThanOrEqual(
+    viewportWidth,
+  );
+  expect(shown.clipped, 'screen title is not cut off').toBe(false);
 });
 
 test.describe('brew cards at 200 % text size', () => {
-  // A fixed date keeps the cards' text the same on every run; September is
-  // the longest English month name the home card shows.
+  // A fixed date keeps the cards' text the same on every run.
   const now = new Date('2026-09-23T10:30:00+02:00');
 
   test.beforeEach(async ({ page }) => {
@@ -177,50 +181,30 @@ test.describe('brew cards at 200 % text size', () => {
     ).toBeLessThanOrEqual(layout.valuesTop);
   });
 
-  test('the home card keeps the month inside the date column', async ({
-    page,
-  }) => {
-    await page.getByRole('tab', { name: 'Home' }).click();
-    const card = page.locator('ion-card.dashboard-layout');
-    await expect(card.getByText('September')).toBeVisible();
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%';
-    });
+  test.describe('on Home', () => {
+    // Measured at the start, so the compact line knows the size it wraps at.
+    test.use({ textSize: '200%' });
 
-    const fit = await card.evaluate((cardElement) => {
-      const date = cardElement
-        .querySelector('.dashboard-time-center')!
-        .getBoundingClientRect();
-      const divider = cardElement.querySelector('.vr')!.getBoundingClientRect();
-      // The date's text, measured by its glyphs rather than its boxes.
-      const column = cardElement.querySelector('.dashboard-time-center')!;
-      const walker = document.createTreeWalker(column, NodeFilter.SHOW_TEXT);
-      const glyphs: DOMRect[] = [];
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        glyphs.push(
-          ...[...range.getClientRects()].filter((rect) => rect.width > 0),
-        );
-      }
-      const text = {
-        left: Math.min(...glyphs.map((rect) => rect.left)),
-        right: Math.max(...glyphs.map((rect) => rect.right)),
-      };
-      return {
-        textLeft: text.left,
-        textRight: text.right,
-        columnLeft: date.left,
-        dividerLeft: divider.left,
-      };
+    test('the compact brew card keeps its whole line on screen', async ({
+      page,
+    }) => {
+      await page.getByRole('tab', { name: 'Home' }).click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the card and its line have no role of their own
+      const card = page.locator('dashboard app-brew-card').first();
+      // eslint-disable-next-line playwright/no-raw-locators -- the card and its line have no role of their own
+      const line = card.locator('app-brew-line');
+      await expect(line).toBeVisible();
+
+      const fit = await line.evaluate((element) => ({
+        right: element.getBoundingClientRect().right,
+        clipped: element.scrollWidth > element.clientWidth + 1,
+        viewport: window.innerWidth,
+      }));
+      expect(fit.clipped, 'the line wraps instead of being cut').toBe(false);
+      expect(fit.right, 'the line ends on screen').toBeLessThanOrEqual(
+        fit.viewport,
+      );
     });
-    expect(
-      fit.textLeft,
-      'date starts inside its column',
-    ).toBeGreaterThanOrEqual(fit.columnLeft);
-    expect(fit.textRight, 'date ends before the divider').toBeLessThanOrEqual(
-      fit.dividerLeft,
-    );
   });
 });
 
@@ -274,15 +258,13 @@ test.describe('screen text at 200 % text size', () => {
     ).toBeLessThanOrEqual(width.viewport);
   }
 
-  test('home overview cards', async ({ page }) => {
+  test('home without a brew', async ({ page }) => {
     await startWithSkippedFirstRun(page);
     await page.getByRole('tab', { name: 'Home' }).click();
     await expectTextToGrow(
       page,
-      page
-        .locator('ion-card.dashboard')
-        .locator('.card-title-text, .card-subtitle-text'),
-      'overview card text',
+      page.locator('dashboard app-empty-state').locator('h2, p'),
+      'empty Home text',
     );
   });
 

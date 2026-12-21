@@ -180,6 +180,14 @@ export interface Expected {
 }
 
 /**
+ * Home with its brews: the first card below "Last brews", which Home builds only once the
+ * stored brews are read. The count of the brews stands further down, often below the screen.
+ */
+export const HOME_SHOWN: Expected = {
+  selector: 'dashboard [data-block="home.last"] app-brew-card',
+};
+
+/**
  * Waits until `expected` is shown, then until the main thread stays quiet, and returns the times
  * relative to `from`: `'navigation'` (page start), `'input'` (the last pointer down or text
  * input, so the click itself and Playwright's checks are not counted) or the last performance

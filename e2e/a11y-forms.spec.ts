@@ -44,7 +44,7 @@ async function start(
   await expect(page.locator('html')).toHaveAttribute('lang', language);
   await expect(page).toHaveURL(/\/home\/dashboard$/);
   await expect(
-    page.getByRole('heading', { level: 1, name: text(language, 'OVERVIEW') }),
+    page.getByRole('heading', { level: 1, name: text(language, 'NAV_HOME') }),
   ).toBeVisible();
 }
 

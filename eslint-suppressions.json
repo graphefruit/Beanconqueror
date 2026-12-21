@@ -24,7 +24,7 @@
   },
   "e2e/a11y-texts.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 12
+      "count": 10
     },
     "playwright/no-wait-for-timeout": {
       "count": 1
@@ -126,7 +126,7 @@
   },
   "e2e/dashboard.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/delete-interrupted.spec.ts": {
@@ -244,7 +244,7 @@
   },
   "e2e/perf/large-data.perf.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 2
     }
   },
   "e2e/preparation-actions.spec.ts": {
@@ -391,11 +391,6 @@
       "count": 1
     }
   },
-  "e2e/support/dashboard.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
-    }
-  },
   "e2e/support/graphs.ts": {
     "playwright/no-raw-locators": {
       "count": 2
@@ -448,7 +443,7 @@
   },
   "e2e/typography.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 5
     }
   },
   "e2e/water-actions.spec.ts": {

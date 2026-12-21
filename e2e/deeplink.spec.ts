@@ -49,7 +49,9 @@ test('a link opens the grinder sheet and the grinder is saved', async ({
   await expect(toast(page, 'Grinder added successfully')).toBeVisible();
   await dialogsClosed(page);
   // After the sheet the quick action shows the start page.
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Home', exact: true }),
+  ).toBeVisible();
   expect((await storedMills(page)).at(-1)).toMatchObject({
     name: 'Kinu M47',
     has_timer: true,

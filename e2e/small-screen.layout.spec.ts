@@ -156,7 +156,7 @@ const SCREENS: Screen[] = [
     name: 'brew form',
     open: async (page) => {
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await page.locator('dashboard app-header-button button').click();
+      await page.locator('dashboard app-add-button button').click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('ion-modal brew-add')).toBeVisible();
     },

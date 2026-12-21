@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
-import { chooseInBrewSelect } from './support/brew-form';
+import { chooseInBrewSelect, tapAddBrew } from './support/brew-form';
 import {
   BREW_MILLS,
   brewCard,
@@ -438,18 +438,16 @@ test('a brew added on Home is on the screen when the list is shown again', async
   const known = new Set(before?.map((brew) => brew.config.uuid));
 
   await openTab(page, 'Home');
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: 'New brew' })
-    .filter({ visible: true })
-    .click();
+  await tapAddBrew(page);
   // A new brew starts with the method used last; the V60 has an amount of water.
   await chooseInBrewSelect(page, 'Preparation', 'V60');
   await page.getByRole('textbox', { name: 'Dose (g)' }).fill('18');
   await page.getByRole('textbox', { name: /^Amount of water/ }).fill('300');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(currentMainNavItem(page, 'Brews')).toBeVisible();
+  // Home stays after the save; the brew is looked for once the list is back.
+  await expect(currentMainNavItem(page, 'Home')).toBeVisible();
+  await openTab(page, 'Brews');
 
   let added: string | undefined;
   await expect

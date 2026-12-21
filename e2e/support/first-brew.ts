@@ -45,15 +45,16 @@ export async function completeFirstRunWithBrew(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Understood' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'New brew' }).click();
+  // Without a brew Home offers "New brew" twice: the floating one, first in the page, and the one
+  // of its empty state.
+  await page.getByRole('button', { name: 'New brew' }).first().click();
   await page.getByRole('textbox', { name: 'Dose (g)' }).fill('18');
   await page.getByRole('textbox', { name: /^Amount of water/ }).fill('300');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // The home page switches to the Brews tab once the form has closed, and
-  // until the brew list is shown its own "New brew" and brew buttons are
-  // still on screen. Ionic selects the tab only when the switch is done.
-  await expect(currentMainNavItem(page, 'Brews')).toBeVisible();
+  // Home stays after the save; the brew tests go on from the brew list.
+  await expect(currentMainNavItem(page, 'Home')).toBeVisible();
+  await openTab(page, 'Brews');
 }
 
 export type FirstBrewData = typeof FIRST_BREW_DATA;
