@@ -256,6 +256,12 @@ describe('UplotRenderer', () => {
     const splits = (u.axes[0] as unknown as { _splits: number[] })._splits;
     // uPlot's own steps would label 0:20, 0:40 … here.
     expect(splits.every((t) => t % 15 === 0)).toBeTrue();
+    // Every axis uses the same font so uPlot's setFontStyle does not switch
+    // ctx.font between two different font strings on every frame.
+    const xFont = (u.axes[0].font as unknown as [string])[0];
+    for (const axis of u.axes.slice(1)) {
+      expect((axis.font as unknown as [string])[0]).toBe(xFont);
+    }
   });
 
   it('runs the time axis with the timer while no sample comes, drawing only when it moves', async () => {
