@@ -207,8 +207,13 @@ export function liveAxesPlugin(spec: LiveAxesSpec): {
   };
   const draw = (u: uPlot): void => {
     const { shown, picks } = shownOf(u);
+    const font = `${Math.round(spec.fontPx * pixelRatio(u))}px ${spec.font}`;
     u.ctx.save();
-    u.ctx.font = `${Math.round(spec.fontPx * pixelRatio(u))}px ${spec.font}`;
+    // Avoid re-assigning ctx.font on every frame when uPlot already applied
+    // the same font: Blink re-parses and re-resolves fallback fonts on write.
+    if (u.ctx.font !== font) {
+      u.ctx.font = font;
+    }
     u.ctx.textBaseline = 'middle';
     u.ctx.fillStyle = spec.text;
     // At a large text size the short stop label stands in the weight's place.
