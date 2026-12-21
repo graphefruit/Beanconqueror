@@ -1,24 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   input,
   output,
 } from '@angular/core';
 
 import { IonButton, IonIcon } from '@ionic/angular';
 
-import { appTextScale } from '../../classes/angular/text-scale';
 import { LongPressDirective } from '../../directive/long-press.directive';
-
-/** From this text size on the count moves over the corner of the symbol. */
-const LARGE_TEXT_SCALE = 1.3;
 
 @Component({
   selector: 'app-header-button',
   imports: [IonButton, IonIcon, LongPressDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.large-text]': 'largeText()' },
   template: `
     @if (longPressEnabled()) {
       <ion-button
@@ -85,14 +79,6 @@ const LARGE_TEXT_SCALE = 1.3;
       font-variant-numeric: tabular-nums;
       pointer-events: none;
     }
-
-    /* From large text on the count sits over the corner, so the symbol
-       stays free. */
-    :host(.large-text) .badge {
-      inset-block-start: calc(-1 * var(--bq-space-2, 8px));
-      inset-inline-end: calc(-1 * var(--bq-space-2, 8px));
-      font-size: min(var(--bq-type-micro, 0.75rem), 15.6px);
-    }
   `,
 })
 export class HeaderButtonComponent {
@@ -106,9 +92,4 @@ export class HeaderButtonComponent {
   public readonly count = input(0);
   public readonly clicked = output<Event>();
   public readonly longPressed = output<Event>();
-
-  private readonly textScale = appTextScale();
-  protected readonly largeText = computed(
-    () => this.count() > 0 && this.textScale() >= LARGE_TEXT_SCALE,
-  );
 }
