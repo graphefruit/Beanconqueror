@@ -717,7 +717,10 @@ export class DataBackupComponent {
     return outcome;
   }
 
-  /** Lists the missing files and asks about analytics when the import does not tell. */
+  /**
+   * Lists the missing files, asks about analytics when the settings do not
+   * tell, and tracks again only after a yes.
+   */
   private async afterImport(
     missingFiles: readonly MissingFile[],
   ): Promise<void> {
@@ -730,9 +733,10 @@ export class DataBackupComponent {
           this.missingFileLines(missingFiles),
         );
       }
-      if (this.settings().matomo_analytics === undefined) {
+      const analytics = this.settings().matomo_analytics;
+      if (analytics === undefined) {
         await this.showAnalyticsInformation();
-      } else {
+      } else if (analytics) {
         await this.uiAnalytics.enableTracking();
       }
     } catch (error) {
