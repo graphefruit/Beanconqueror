@@ -31,6 +31,7 @@ import {
 import { photoTitle } from '../stores/photo-rules';
 import { PHOTO_REFERENCES } from './attachmentManifest/photo-references';
 import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
+import { ThumbnailService } from './thumbnail/thumbnail.service';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UIHelper } from './uiHelper';
@@ -48,6 +49,9 @@ export class UIImage {
   private readonly uiLog = inject(UILog);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly photoReferences = inject(PHOTO_REFERENCES, {
+    optional: true,
+  });
+  private readonly thumbnailService = inject(ThumbnailService, {
     optional: true,
   });
 
@@ -121,6 +125,7 @@ export class UIImage {
         return;
       }
       await this.uiFileHelper.deleteInternalFile(_path);
+      void this.thumbnailService?.deleteThumbnail(_path);
     } catch (error) {
       this.uiLog.warn('Removed photo could not be deleted', error);
     }
@@ -140,6 +145,7 @@ export class UIImage {
       base64,
       fileName,
     );
+    void this.thumbnailService?.pregenerateFromBase64(fileUri.path, base64);
     return fileUri.path;
   }
 

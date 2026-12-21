@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
 } from '@angular/core';
 import { SafeResourceUrl } from '@angular/platform-browser';
 
+import { ThumbnailService } from '../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../services/uiFileHelper';
 
 @Component({
@@ -19,13 +21,19 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 })
 export class AsyncImageComponent {
   private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly thumbnailService = inject(ThumbnailService);
 
   public readonly filePath = input<string | undefined>();
+  /** Loads a cached 256 px thumbnail instead of the full original (for list tiles). */
+  public readonly thumbnail = input(false, { transform: booleanAttribute });
 
   /** The address of the photo; nothing while it loads or when it cannot be read. */
   protected readonly src = resource({
-    params: () => this.filePath() || undefined,
-    loader: ({ params }) => this.imageSrc(params),
+    params: () => {
+      const path = this.filePath();
+      return path ? { path, thumbnail: this.thumbnail() } : undefined;
+    },
+    loader: ({ params }) => this.imageSrc(params.path, params.thumbnail),
   });
   /** The image did not load from its address; reset with the next path. */
   protected readonly failed = linkedSignal({
@@ -49,9 +57,13 @@ export class AsyncImageComponent {
 
   private async imageSrc(
     filePath: string,
+    useThumbnail: boolean,
   ): Promise<SafeResourceUrl | undefined> {
     if (filePath.startsWith('http')) {
       return filePath;
+    }
+    if (useThumbnail) {
+      return this.thumbnailService.getThumbnailSrc(filePath);
     }
     try {
       return await this.uiFileHelper.getInternalFileSrc(filePath);
