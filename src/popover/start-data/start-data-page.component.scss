@@ -1,0 +1,154 @@
+// One column in the reading measure, as the welcome: the words on top, the
+// buttons at its end. The choice about a backup keeps both ways in a footer,
+// so "Keep" is in view without scrolling. It follows the theme of the app.
+:host {
+  padding-bottom: 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: var(--bq-space-6) var(--bq-gutter) var(--bq-space-6);
+}
+
+:host-context(.bq-tablet) .column {
+  justify-content: center;
+  max-width: var(--bq-pane-max-width);
+}
+
+.title {
+  margin: var(--bq-space-4) 0 var(--bq-space-2);
+  font-size: var(--bq-type-screen-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.centred {
+  text-align: center;
+}
+
+.sub,
+.text {
+  margin: 0 0 var(--bq-space-4);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.sub,
+.hint {
+  color: var(--bq-text-secondary);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.done {
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  margin-block-start: var(--bq-space-6);
+  color: var(--bq-text-primary);
+}
+
+// Device and backup side by side; the numbers at the end of their column.
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+
+  th,
+  td {
+    padding: var(--bq-space-2) var(--bq-space-1);
+    border-block-end: 1px solid var(--bq-border-subtle);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  thead th {
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    color: var(--bq-text-secondary);
+  }
+
+  th[scope='row'] {
+    font-weight: 400;
+  }
+
+  .number {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .more {
+    font-weight: 700;
+  }
+}
+
+.contact {
+  align-self: flex-start;
+  margin-block-start: var(--bq-space-4);
+}
+
+.counts {
+  margin: 0 0 var(--bq-space-4);
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--bq-space-3);
+    padding: var(--bq-space-2) 0;
+    border-block-end: 1px solid var(--bq-border-subtle);
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.before {
+  margin-block-end: var(--bq-space-2);
+  background: transparent;
+}
+
+.steps {
+  margin-block: var(--bq-space-2) var(--bq-space-4);
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+  margin-block-start: auto;
+  padding-block-start: var(--bq-space-6);
+
+  ion-button {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .hint {
+    margin-block-start: calc(-1 * var(--bq-space-2));
+    text-align: center;
+  }
+}
+
+.foot {
+  margin-inline: auto;
+  padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
+  background: var(--ion-background-color);
+}
+
+:host-context(.bq-tablet) .foot {
+  max-width: var(--bq-pane-max-width);
+}

@@ -1,8 +1,10 @@
 import { Platform } from '@ionic/angular';
 
 import { App } from '@capacitor/app';
+import { AppLauncher } from '@capacitor/app-launcher';
 import { Capacitor } from '@capacitor/core';
 
+import type { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 
 export interface AppVersion {
@@ -51,4 +53,26 @@ export function supportMailUrl(app: AppVersion | undefined): string {
       ? 'BeanConqueror'
       : `BeanConqueror ${app.version} (${app.build}) · ${app.system}`;
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+}
+
+/** Opens the mail app with `url`; without one, says where to write instead. */
+export async function openSupportMail(
+  url: string,
+  uiLog: UILog,
+  uiAlert: UIAlert,
+): Promise<void> {
+  try {
+    const { completed } = await AppLauncher.openUrl({ url });
+    if (completed === false) {
+      throw new Error('No app opened the mail');
+    }
+  } catch (error) {
+    uiLog.error('Support: opening the mail failed', error);
+    await uiAlert.showMessage(
+      'INFO_HELP.EMAIL_SUPPORT_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+  }
 }

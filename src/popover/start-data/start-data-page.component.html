@@ -1,0 +1,112 @@
+@if (view(); as view) {
+  <ion-content>
+    <div class="column bq-measure">
+      @switch (view.kind) {
+        @case ('loss') {
+          <h1 class="title" tabindex="-1">{{ 'START_DATA.LOSS_TITLE' | translate }}</h1>
+          <p class="sub">
+            @if (backupDate(); as known) {
+              {{ 'START_DATA.BACKUP_FROM' | translate: { date: known.date } }}
+              @if (known.older) {
+                · {{ 'START_DATA.OLDER' | translate }}
+              }
+            } @else {
+              {{ 'START_DATA.DATE_UNKNOWN' | translate }}
+            }
+          </p>
+          <table class="compare">
+            <caption class="visually-hidden">{{ 'START_DATA.COMPARISON' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'DATA_CORRUPTION_FOUND.COLUMN_ENTRIES' | translate }}</th>
+                <th scope="col" class="number">{{ 'DATA_CORRUPTION_FOUND.COLUMN_DEVICE' | translate }}</th>
+                <th scope="col" class="number">{{ 'DATA_CORRUPTION_FOUND.COLUMN_BACKUP' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of view.rows; track row.labelKey) {
+                <tr>
+                  <th scope="row">{{ row.labelKey | translate }}</th>
+                  <td class="number">
+                    @if (row.device === undefined) {
+                      <span aria-hidden="true">–</span><span class="visually-hidden">{{ 'DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate }}</span>
+                    } @else {
+                      {{ row.device }}
+                    }
+                  </td>
+                  <td class="number" [class.more]="row.more">
+                    {{ row.backup }}
+                    @if (row.more && row.device !== undefined) {
+                      <span class="visually-hidden">, {{ 'START_DATA.MORE' | translate }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <ion-button class="contact bq-text" fill="clear" (click)="contact()">{{ 'START_DATA.UNSURE' | translate }}</ion-button>
+        }
+        @case ('unreadable') {
+          <h1 class="title" tabindex="-1">{{ 'START_DATA.UNREADABLE_TITLE' | translate }}</h1>
+          <p class="text">{{ 'START_DATA.UNREADABLE_TEXT' | translate }}</p>
+          <div class="answers">
+            <ion-button class="bq-primary" color="accent" (click)="reload()">{{ 'IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON' | translate }}</ion-button>
+            <ion-button id="start-choose" class="bq-secondary" fill="outline" (click)="give('choose')">{{ 'CHOOSE_BACKUP' | translate }}</ion-button>
+            <app-button-hint class="hint" button="start-choose" [text]="'START_DATA.UNREADABLE_HINT' | translate" />
+          </div>
+        }
+        @case ('running') {
+          <h1 class="title" tabindex="-1">{{ 'DATA_BACKUP.RUNNING_TITLE' | translate }}</h1>
+          <app-step-list class="steps" [steps]="steps()" />
+          <p class="hint">{{ 'START_DATA.KEEP_OPEN' | translate }}</p>
+        }
+        @case ('done') {
+          <ion-icon class="done" name="checkmark-circle-outline" aria-hidden="true" />
+          <h1 class="title centred" tabindex="-1">{{ view.titleKey | translate }}</h1>
+          @if (result(); as result) {
+            <p class="sub centred">
+              {{ 'START_DATA.AS_OF' | translate: { date: result.asOf ?? ('DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate) } }}
+            </p>
+            <ul class="counts" [attr.aria-label]="'START_DATA.ON_DEVICE' | translate">
+              @for (row of result.counts; track row.labelKey) {
+                <li><span>{{ row.labelKey | translate }}</span><span class="number">{{ row.count }}</span></li>
+              }
+            </ul>
+          }
+          @if (view.backedUp) {
+            <ion-list class="before" lines="none">
+              <ion-item button detail (click)="give('previous')">
+                <ion-label>{{ 'START_DATA.BACKED_UP_BEFORE' | translate }}</ion-label>
+              </ion-item>
+            </ion-list>
+          }
+          <div class="answers">
+            <ion-button class="bq-primary" color="accent" (click)="give('next')">{{ 'NEXT' | translate }}</ion-button>
+          </div>
+        }
+        @case ('failed') {
+          <h1 class="title" tabindex="-1">{{ 'DATA_BACKUP.FAILED_TITLE' | translate }}</h1>
+          <p class="text">{{ view.messageKey | translate }}</p>
+          <div class="answers">
+            @if (view.previous) {
+              <ion-button class="bq-primary" color="accent" (click)="give('previous')">{{ 'DATA_BACKUP.RESTORE_PREVIOUS' | translate }}</ion-button>
+              <ion-button class="bq-secondary" fill="outline" (click)="give('next')">{{ 'NEXT' | translate }}</ion-button>
+            } @else {
+              <ion-button class="bq-primary" color="accent" (click)="give('next')">{{ 'NEXT' | translate }}</ion-button>
+            }
+          </div>
+        }
+      }
+    </div>
+  </ion-content>
+  @if (view.kind === 'loss') {
+    <ion-footer class="ion-no-border">
+      <div class="answers foot bq-measure">
+        <ion-button id="start-import" class="bq-primary" color="accent" (click)="give('import')">{{ 'DATA_CORRUPTION_FOUND.IMPORT' | translate }}</ion-button>
+        <app-button-hint class="hint" button="start-import" [text]="'START_DATA.IMPORT_HINT' | translate" />
+        <ion-button id="start-keep" class="bq-secondary" fill="outline" (click)="give('keep')">{{ 'START_DATA.KEEP' | translate }}</ion-button>
+        <app-button-hint class="hint" button="start-keep" [text]="'START_DATA.KEEP_HINT' | translate" />
+      </div>
+    </ion-footer>
+  }
+}

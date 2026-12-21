@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  input,
   resource,
   signal,
 } from '@angular/core';
@@ -36,6 +37,7 @@ import { HeaderComponent } from '../../components/header/header.component';
 import {
   isChangeBackup,
   isDeclinedBackup,
+  isImportBackup,
   isMigrationBackup,
   PreImportBackupService,
 } from '../../services/preImportBackup/pre-import-backup.service';
@@ -60,6 +62,8 @@ export interface BackupListEntry {
    * written before the data updates or of a restore declined at start-up.
    */
   titleKey: string | undefined;
+  /** Translation key of a line that says what sets the backup apart. */
+  hintKey: string | undefined;
   /** The internal backup, replaced after every change. */
   latest: boolean;
   size: string;
@@ -80,7 +84,12 @@ export function backupListEntry(
         ? 'BACKUP_DECLINED_AT_START'
         : isChangeBackup(_file.name)
           ? 'BACKUP_BEFORE_CHANGE'
-          : undefined,
+          : isImportBackup(_file.name)
+            ? 'START_DATA.BEFORE_IMPORT'
+            : undefined,
+    hintKey: isDeclinedBackup(_file.name)
+      ? 'START_DATA.DECLINED_HINT'
+      : undefined,
     latest: _latest,
     size: fileSize(_file.size),
     date: moment(_file.mtime).format(`${_dateFormat} HH:mm`),
@@ -120,6 +129,12 @@ export class SettingsChooseAutomaticBackupToImportComponent {
 
   public static POPOVER_ID = 'choose-automatic-backup-to-import-popover';
 
+  // Set through the componentProps of the modal.
+  /** The name of the backup chosen when the list opens. */
+  public readonly chosen = input<string>();
+  /** Translation key of what the import does to the current data. */
+  public readonly hintKey = input<string>();
+
   public readonly importChoosenURI = signal('');
 
   private readonly settings: Settings = this.uiSettingsStorage.getSettings();
@@ -150,13 +165,19 @@ export class SettingsChooseAutomaticBackupToImportComponent {
     ].sort((a: FileInfo, b: FileInfo) => {
       return b.mtime - a.mtime;
     });
-    return (internalBackup ? [internalBackup, ...files] : files).map((_file) =>
-      backupListEntry(
-        _file,
-        _file === internalBackup,
-        this.settings?.date_format,
-      ),
+    const entries = (internalBackup ? [internalBackup, ...files] : files).map(
+      (_file) =>
+        backupListEntry(
+          _file,
+          _file === internalBackup,
+          this.settings?.date_format,
+        ),
     );
+    const chosen = entries.find((_entry) => _entry.file.name === this.chosen());
+    if (chosen && this.importChoosenURI() === '') {
+      this.importChoosenURI.set(chosen.file.uri);
+    }
+    return entries;
   }
 
   /** Lets the user keep the backup at `_uri` outside the app, for example in a cloud. */

@@ -21,9 +21,23 @@ import moment from 'moment';
 import { firstValueFrom } from 'rxjs';
 
 import { RESTORE_SOURCE } from '../interfaces/changeTracking/iRestoreNote';
-import { DataCorruptionFoundComponent } from '../popover/data-corruption-found/data-corruption-found.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
+import { StartPage } from '../popover/start-data/start-page';
+import {
+  importSummary,
+  summarize,
+} from '../stores/settings/import-sheet-rules';
 import { storedLanguage } from '../stores/settings/settings-rules';
+import {
+  backupDate,
+  lossRows,
+  START_COUNTED,
+  StartFile,
+  StartImportOutcome,
+  startSteps,
+  StartView,
+  viewAfterImport,
+} from '../stores/settings/start-data-rules';
 import {
   AttachmentExportService,
   ExportFolder,
@@ -44,6 +58,7 @@ import {
   NotABackupError,
   splitExportJoinProblem,
 } from './backup-format-rules';
+import { appLanguageOfSystem } from './i18n/start-language-rules';
 import {
   PreImportBackupError,
   PreImportBackupService,
@@ -84,6 +99,58 @@ interface InternalBackupSummary {
   counts: BackupCounts;
 }
 
+/** An import the start page can run, and what the file holds. */
+interface StartImport {
+  readonly file: StartFile;
+  /** The current data cannot be read, so it is not saved first. */
+  readonly unreadable: boolean;
+  readonly run: (
+    _replacing: (_written?: string) => void,
+  ) => Promise<ImportResult>;
+}
+
+/** Where the start page is: what it shows and what happened before. */
+interface StartPageState {
+  current: StartView;
+  /** The data an import put on the device, unless a later one failed. */
+  imported?: 'internal' | 'other';
+  /** The backup written before the last import that wrote one. */
+  written?: string;
+}
+
+/** What `_stored` holds of the collections the start counts. */
+function startFileOf(_stored: Readonly<Record<string, unknown>>): StartFile {
+  const list = (_key: string): readonly unknown[] => {
+    const value = _stored[_key];
+    return Array.isArray(value) ? value : [];
+  };
+  return summarize({
+    BREWS: list('BREWS'),
+    BEANS: list('BEANS'),
+    PREPARATION: list('PREPARATION'),
+    MILL: list('MILL'),
+  });
+}
+
+/** How an import at the start that rejected ended. */
+function startImportFailure(_error: unknown): StartImportOutcome {
+  if (_error instanceof PreImportBackupError) {
+    return {
+      kind: 'nothingChanged',
+      messageKey: 'PRE_IMPORT_BACKUP_FAILED',
+      cause: _error.reason,
+    };
+  }
+  if (_error instanceof ImportNotRolledBackError) {
+    return {
+      kind: 'notRolledBack',
+      backupWritten: _error.messageKey === 'IMPORT_NOT_ROLLED_BACK',
+      cause: _error.cause,
+    };
+  }
+  return { kind: 'failed', cause: _error };
+}
+
 /**
  * The error that made an import fail, for the technical details of the
  * message: the one inside when only its consequence was wrapped around it.
@@ -110,6 +177,7 @@ export class UIExportImportHelper {
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly modalController = inject(ModalController);
   private readonly preImportBackup = inject(PreImportBackupService);
+  private readonly startPage = inject(StartPage);
   // Resolved on use: it brings in every storage, which most users of this
   // helper never need.
   private readonly injector = inject(Injector);
@@ -206,20 +274,21 @@ export class UIExportImportHelper {
    * because the database still could not be read right before: the current
    * data is then not saved first, instead of stopping the import.
    *
-   * `_replacing` is called once the current data is saved (or needs no
-   * saving), right before anything is replaced; never when saving failed.
+   * `_replacing` is called with the path of the file written, if any, once
+   * the current data is saved (or needs no saving), right before anything
+   * is replaced; never when saving failed.
    */
   public async importBackup(
     _data: unknown,
     _source: RESTORE_SOURCE,
     _fileName?: string,
     _currentDataUnreadable = false,
-    _replacing: () => void = () => undefined,
+    _replacing: (_written?: string) => void = () => undefined,
   ): Promise<ImportResult> {
     const { written, current } = await this.__writeBackupBeforeImport(
       _currentDataUnreadable,
     );
-    _replacing();
+    _replacing(written);
     let completed = false;
     let rolledBack = false;
     try {
@@ -585,7 +654,6 @@ export class UIExportImportHelper {
         // counted the same way (UIStorage.hasCorruptedData), so copies it
         // still stores before the cleanup do not hide a lost entry either.
         await this.uiStorage.removeDuplicateEntries(fileData);
-        let importBackup = false;
         if (!hasData && isAutomaticBackup === false) {
           /**We don't have any data, so we import the latest file data
            * But we just import the latest backup file data, and not the latest automatic backup, because we sort by biggest size.
@@ -593,7 +661,7 @@ export class UIExportImportHelper {
           this.uiLog.log(
             "checkBackupAndSeeIfDataAreCorrupted - We didn't find any data, so import the backup file directly.",
           );
-          importBackup = true;
+          await this.__restoreSilently(fileData);
         } else {
           const dataObj = actualUIStorageDataObj?.DATA;
           // Without counts of the database, the data counts as corrupted.
@@ -612,21 +680,12 @@ export class UIExportImportHelper {
               somethingCorrupted,
           );
           if (somethingCorrupted) {
-            importBackup = await this.showDataCorruptionPopover(
-              dataObj,
-              fileData,
-            );
-            if (!importBackup) {
-              await this.__keepDeclinedInternalBackup(fileData);
-            }
+            await this.askAboutDataLoss(dataObj, fileData);
           } else {
             this.uiLog.log(
               "checkBackupAndSeeIfDataAreCorrupted - Check over - we didn't find any corrupted data, don't import",
             );
           }
-        }
-        if (importBackup) {
-          await this.importBackupJSON(fileData);
         }
       } else {
         this.uiLog.log(
@@ -680,45 +739,286 @@ export class UIExportImportHelper {
     }
   }
 
-  public async showDataCorruptionPopover(
-    _actualUIStorageDataObj: BackupCounts | undefined,
-    _backupDataObj: BackupEntries,
-  ) {
-    await this.__useStoredLanguage();
-    const modal = await this.modalController.create({
-      component: DataCorruptionFoundComponent,
-      id: DataCorruptionFoundComponent.POPOVER_ID,
-      componentProps: {
-        actualUIStorageDataObj: _actualUIStorageDataObj,
-        backupDataObj: _backupDataObj,
+  /**
+   * The internal backup holds more than the device: the start page asks to
+   * import it or to keep the current data, and runs the import. Until the
+   * internal backup was imported, Beanconqueror.zip is left alone and the
+   * next start asks again; kept, it is written as a backup file of its own
+   * first. Resolves once the start can go on.
+   */
+  public async askAboutDataLoss(
+    _device: BackupCounts | undefined,
+    _backup: BackupEntries,
+  ): Promise<void> {
+    await this.__useStartLanguage(true);
+    const file = startFileOf(_backup);
+    let failed = false;
+    const end = await this.__decideOnStartPage(
+      {
+        kind: 'loss',
+        rows: lossRows(_device, file.counts),
+        date: backupDate(
+          await this.__internalBackupTime(),
+          file.newest,
+          await this.__deviceNewest(),
+        ),
       },
-    });
-    await modal.present();
-    const returnData = await modal.onWillDismiss();
-    this.uiLog.log(
-      'Data corruption, choose to import: ' + returnData?.data?.import,
+      {
+        file,
+        unreadable: false,
+        run: async (_replacing) => {
+          failed = true;
+          const result = await this.importBackup(
+            _backup,
+            'internal_backup',
+            undefined,
+            false,
+            _replacing,
+          );
+          failed = result?.BACKUP !== false;
+          return result;
+        },
+      },
     );
-    if (returnData?.data?.import) {
-      //User choose to import backup, go
-      return true;
+    this.uiLog.log(`Data loss at start-up - ${end}`);
+    if (end === 'kept') {
+      await this.__keepDeclinedInternalBackup(_backup);
     }
-    return false;
+    // Also kept after a failed restore: its data may be needed again.
+    if (end === 'other' || (end === 'kept' && failed)) {
+      this.internalBackupNotRestored = true;
+    }
   }
 
   /**
-   * The check runs at the start before the settings are loaded and their
-   * language is in use, so the dialog would be in English. If the language
-   * cannot be read or loaded, it stays English.
+   * Shows `_first` on the start page and answers it until a way was chosen:
+   * `import` runs `_internal`, `choose` and `previous` a backup chosen from
+   * the list, the one written before the last import already chosen for
+   * `previous`. After an import that changed nothing the page from before
+   * shows again; "Next" after a failed import goes on with the start, or
+   * back to the database that cannot be read. Resolves which data is on the
+   * device: kept, the internal backup or something else.
    */
-  private async __useStoredLanguage(): Promise<void> {
+  private async __decideOnStartPage(
+    _first: StartView,
+    _internal?: StartImport,
+  ): Promise<'kept' | 'internal' | 'other'> {
+    const page = this.startPage;
+    const state: StartPageState = { current: _first };
+    await page.show(_first);
+    for (;;) {
+      const answer = await page.answer();
+      if (answer === 'keep') {
+        await page.close();
+        return 'kept';
+      }
+      if (
+        answer === 'next' &&
+        (state.imported !== undefined || _first.kind !== 'unreadable')
+      ) {
+        await page.close();
+        return state.imported ?? 'other';
+      }
+      if (answer === 'next') {
+        state.current = _first;
+      } else {
+        await this.__importOnStartPage(answer, _internal, state);
+      }
+      await page.show(state.current);
+    }
+  }
+
+  /**
+   * Runs the import `_answer` asks for and notes in `_state` how it ended:
+   * the page to show next, which data is on the device and the backup
+   * written before. After an import that changed nothing, it says why and
+   * the page stays.
+   */
+  private async __importOnStartPage(
+    _answer: 'import' | 'choose' | 'previous',
+    _internal: StartImport | undefined,
+    _state: StartPageState,
+  ): Promise<void> {
+    const chosen =
+      _answer === 'import'
+        ? _internal
+        : await this.__chooseAtStart(
+            _answer === 'previous' ? _state.written : undefined,
+          );
+    if (!chosen) {
+      return;
+    }
+    const { outcome, written } = await this.__runOnStartPage(chosen);
+    _state.written = written ?? _state.written;
+    if (outcome.kind === 'nothingChanged') {
+      await this.__sayNothingChanged(outcome);
+      return;
+    }
+    _state.imported =
+      outcome.kind !== 'imported'
+        ? undefined
+        : chosen === _internal
+          ? 'internal'
+          : 'other';
+    _state.current =
+      viewAfterImport(outcome, chosen.file, 'DATA_BACKUP.DONE_TITLE') ??
+      _state.current;
+  }
+
+  /**
+   * Runs an import at the start while the page lists its steps, and tells
+   * how it ended. Never rejects.
+   */
+  private async __runOnStartPage(
+    _import: StartImport,
+  ): Promise<{ outcome: StartImportOutcome; written?: string }> {
+    const steps = startSteps(
+      this.preImportBackup.isAvailable() && !_import.unreadable,
+    );
+    await this.startPage.show({ kind: 'running', steps, current: steps[0] });
+    let written: string | undefined;
     try {
-      const language = storedLanguage(await this.uiStorage.get('SETTINGS'));
+      const result = await _import.run((_written) => {
+        written = _written;
+        void this.startPage.show({
+          kind: 'running',
+          steps,
+          current: 'replace',
+        });
+      });
+      if (result?.BACKUP === false) {
+        this.uiLog.log('Imported the backup at start-up');
+        return {
+          outcome: { kind: 'imported', backupWritten: written !== undefined },
+          written,
+        };
+      }
+      this.uiLog.error('Import at start-up rolled back');
+      return {
+        outcome: {
+          kind: 'nothingChanged',
+          messageKey: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+          cause: result?.cause,
+        },
+      };
+    } catch (ex) {
+      this.uiLog.error('Could not import the backup at start-up', ex);
+      return { outcome: startImportFailure(ex), written };
+    }
+  }
+
+  /** Says that the import changed nothing, and why. Never rejects. */
+  private async __sayNothingChanged(
+    _outcome: StartImportOutcome & { kind: 'nothingChanged' },
+  ): Promise<void> {
+    try {
+      await this.uiAlert.showMessageWithDetails(
+        _outcome.messageKey,
+        _outcome.cause,
+        'DATA_BACKUP.NOTHING_CHANGED_TITLE',
+      );
+    } catch (ex) {
+      this.uiLog.error('Message at start-up not shown', ex);
+    }
+  }
+
+  /**
+   * Opens the list of backups, `_written` chosen already, and reads the one
+   * chosen; undefined when none was chosen or it cannot be read, after
+   * saying why. The current data is only imported over without a backup of
+   * it when it still cannot be read.
+   */
+  private async __chooseAtStart(
+    _written: string | undefined,
+  ): Promise<StartImport | undefined> {
+    const modal = await this.modalController.create({
+      component: SettingsChooseAutomaticBackupToImportComponent,
+      id: SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,
+      componentProps: {
+        chosen: _written?.substring(_written.lastIndexOf('/') + 1),
+        hintKey: this.databaseNotRead
+          ? 'START_DATA.LIST_HINT_UNREADABLE'
+          : 'START_DATA.IMPORT_HINT',
+      },
+    });
+    await modal.present();
+    const uri: string = (await modal.onWillDismiss())?.data?.choosenURI;
+    if (!uri) {
+      return undefined;
+    }
+    let parsed: unknown;
+    try {
+      await this.uiAlert.showLoadingSpinner();
+      parsed = await this.getJSONFromZIPArrayBufferContent(
+        await this.uiFileHelper.readFileAsUint8Array(uri),
+      );
+      await this.uiAlert.hideLoadingSpinner();
+    } catch (ex) {
+      this.uiLog.error('Could not read the backup chosen at start-up', ex);
+      await this.__sayAtStart('ERROR_ON_FILE_READING', ex);
+      return undefined;
+    }
+    const summary = importSummary(parsed);
+    if (summary.kind === 'broken') {
+      await this.__sayAtStart('INVALID_FILE_DATA', summary.problem);
+      return undefined;
+    }
+    // Read again with all attempts: only data that still cannot be read is
+    // imported over without a backup of it.
+    const unreadable = (await this.uiStorage.getDataState()) === 'unknown';
+    const fileName = uri.substring(uri.lastIndexOf('/') + 1);
+    return {
+      file: summary.summary,
+      unreadable,
+      run: (_replacing) =>
+        this.importBackup(parsed, 'import', fileName, unreadable, _replacing),
+    };
+  }
+
+  /** When Beanconqueror.zip was written; undefined when that is not known. */
+  private async __internalBackupTime(): Promise<number | undefined> {
+    try {
+      return (await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_ZIP))
+        ?.mtime;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The newest change of the entries on the device, when one tells. */
+  private async __deviceNewest(): Promise<number | undefined> {
+    try {
+      const stored: Record<string, unknown> = {};
+      for (const { collection } of START_COUNTED) {
+        stored[collection] = await this.uiStorage.get(collection);
+      }
+      return startFileOf(stored).newest;
+    } catch (ex) {
+      this.uiLog.log('Data loss - newest change of the device not read', ex);
+      return undefined;
+    }
+  }
+
+  /**
+   * The start runs before the settings are loaded and their language is in
+   * use, so its pages would be in English. With `_stored` the stored
+   * language, otherwise or without one the language of the system: a
+   * database that cannot be read holds none that can be read. If the
+   * language cannot be loaded, it stays English.
+   */
+  private async __useStartLanguage(_stored: boolean): Promise<void> {
+    try {
+      const language =
+        (_stored
+          ? storedLanguage(await this.uiStorage.get('SETTINGS'))
+          : undefined) ??
+        appLanguageOfSystem(navigator.language.toLowerCase().replace('_', '-'));
       const translate = this.injector.get(TranslateService);
-      if (language && language !== translate.getCurrentLang()) {
+      if (language !== translate.getCurrentLang()) {
         await firstValueFrom(translate.use(language));
       }
     } catch (ex) {
-      this.uiLog.log('Data corruption - language could not be set', ex);
+      this.uiLog.log('Start - language could not be set', ex);
     }
   }
 
@@ -756,64 +1056,18 @@ export class UIExportImportHelper {
    * The start does not go on with a database that could not be read. The
    * entries can still be stored and be newer than the internal backup, so
    * nothing is imported by itself and the internal backup is kept. The
-   * database dialog asks to close the app and start it again, which mostly
-   * helps, or to choose a backup from the list of the settings, the
-   * internal backup first. Resolves once the chosen backup was imported;
-   * asks again otherwise.
+   * start page asks to close the app and start it again, which mostly helps
+   * (its button reloads the view), or to choose a backup from the list of
+   * the settings, the internal backup first. Resolves once the chosen
+   * backup was imported; asks again otherwise.
    */
   private async __importChosenBackupOfUnreadableDatabase(): Promise<void> {
     this.databaseNotRead = true;
     this.uiLog.error(
       'The database could not be read, the internal backup is not imported by itself and kept as it is',
     );
-    while (true) {
-      await this.uiAlert.showIOSIndexedDBIssues(
-        'DATABASE_NOT_READ_DESCRIPTION',
-        'IOS_DATABASE_ISSUE_TITLE',
-        true,
-        'CHOOSE_BACKUP',
-      );
-      const modal = await this.modalController.create({
-        component: SettingsChooseAutomaticBackupToImportComponent,
-        id: SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,
-      });
-      await modal.present();
-      const uri: string = (await modal.onWillDismiss())?.data?.choosenURI;
-      if (!uri) {
-        continue;
-      }
-      try {
-        await this.uiAlert.showLoadingSpinner();
-        const parsedJSON = await this.getJSONFromZIPArrayBufferContent(
-          await this.uiFileHelper.readFileAsUint8Array(uri),
-        );
-        // Read again with all attempts: only data that still cannot be
-        // read is imported over without a backup of it.
-        const result = await this.importBackup(
-          parsedJSON,
-          'import',
-          uri.substring(uri.lastIndexOf('/') + 1),
-          (await this.uiStorage.getDataState()) === 'unknown',
-        );
-        if (result?.BACKUP === false) {
-          this.uiLog.log('Imported the backup chosen at start-up');
-          await this.uiAlert.hideLoadingSpinner();
-          return;
-        }
-        await this.__sayAtStart(
-          'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
-          result?.cause,
-        );
-      } catch (ex) {
-        this.uiLog.error('Could not import the backup chosen at start-up', ex);
-        await this.__sayAtStart(
-          ex instanceof ImportNotRolledBackError
-            ? ex.messageKey
-            : 'IMPORT_UNSUCCESSFULLY',
-          importFailureCause(ex),
-        );
-      }
-    }
+    await this.__useStartLanguage(false);
+    await this.__decideOnStartPage({ kind: 'unreadable' });
   }
 
   /**
@@ -895,7 +1149,12 @@ export class UIExportImportHelper {
     return undefined;
   }
 
-  private async importBackupJSON(_parsedJSON: unknown): Promise<void> {
+  /**
+   * The device holds no data and the internal backup does: it is restored
+   * without asking, and then the start page shows what came back. A failure
+   * is said; the start goes on with the stored data.
+   */
+  private async __restoreSilently(_backup: BackupEntries): Promise<void> {
     try {
       await this.uiAlert.showLoadingSpinner();
     } catch (ex) {
@@ -903,7 +1162,7 @@ export class UIExportImportHelper {
     }
     let result: ImportResult;
     try {
-      result = await this.importBackup(_parsedJSON, 'internal_backup');
+      result = await this.importBackup(_backup, 'internal_backup');
     } catch (_error) {
       this.internalBackupNotRestored = true;
       this.uiLog.error('Could not import  Backup', _error);
@@ -919,7 +1178,7 @@ export class UIExportImportHelper {
     }
     if (result?.BACKUP === false) {
       this.uiLog.log('Sucessfully imported  Backup');
-      await this.__sayAtStart('INTERNAL_BACKUP_RESTORED');
+      await this.__showRestored(startFileOf(_backup));
       return;
     }
     // Rolled back, the app starts with the stored data.
@@ -929,6 +1188,26 @@ export class UIExportImportHelper {
       'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
       result?.cause,
     );
+  }
+
+  /** Shows what came back until "Next" is pressed. Never rejects. */
+  private async __showRestored(_file: StartFile): Promise<void> {
+    try {
+      await this.uiAlert.hideLoadingSpinner();
+      // The language of the settings that came back.
+      await this.__useStartLanguage(true);
+      await this.startPage.show({
+        kind: 'done',
+        titleKey: 'START_DATA.BACK_TITLE',
+        asOf: _file.newest,
+        counts: _file.counts,
+        backedUp: false,
+      });
+      await this.startPage.answer();
+      await this.startPage.close();
+    } catch (ex) {
+      this.uiLog.error('What came back at start-up not shown', ex);
+    }
   }
 
   /**

@@ -23,6 +23,9 @@
                 @if (entry.latest) {
                   <p>{{ 'LATEST_AUTOMATIC_BACKUP' | translate }}</p>
                 }
+                @if (entry.hintKey) {
+                  <p>{{ entry.hintKey | translate }}</p>
+                }
                 <p>{{ entry.size }} - {{ entry.date }}</p>
               </ion-label>
             </ion-radio>
@@ -39,6 +42,9 @@
 </ion-content>
 
 <ion-footer class="ion-no-border">
+  @if (hintKey(); as hintKey) {
+    <p class="ion-padding-horizontal">{{ hintKey | translate }}</p>
+  }
 
   <ion-row class="ion-padding-top">
     <ion-col size="6">

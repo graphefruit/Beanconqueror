@@ -66,7 +66,7 @@ export interface ImportSheetResult {
   readonly restore?: boolean;
 }
 
-const STEP_KEYS: Readonly<Record<ImportStep, string>> = {
+export const STEP_KEYS: Readonly<Record<ImportStep, string>> = {
   folder: 'DATA_BACKUP.STEP_FOLDER',
   backup: 'DATA_BACKUP.STEP_BACKUP',
   replace: 'DATA_BACKUP.STEP_REPLACE',

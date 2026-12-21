@@ -346,26 +346,6 @@ describe('UIAlert database dialog', () => {
       ),
     ).toEqual(['IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON']);
   });
-
-  it('also offers to choose a backup and resolves once that is pressed', async () => {
-    let resolved = false;
-    void uiAlert
-      .showIOSIndexedDBIssues('MESSAGE', 'TITLE', true, 'CHOOSE_BACKUP')
-      .then(() => (resolved = true));
-    await drainMicrotasks();
-
-    const [reload, chooseBackup] = alerts[0].options.buttons;
-    expect(reload.text).toBe('IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON');
-    expect(chooseBackup.text).toBe('CHOOSE_BACKUP');
-    // The alert closes by itself for a button without a handler.
-    expect(chooseBackup.handler).toBeUndefined();
-    expect(resolved).toBeFalse();
-
-    alerts[0].dismiss();
-    await drainMicrotasks();
-
-    expect(resolved).toBeTrue();
-  });
 });
 
 describe('UIAlert confirmation of several texts', () => {

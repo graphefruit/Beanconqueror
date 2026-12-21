@@ -65,6 +65,11 @@ const CHANGE_FILE_NAME_PATTERN = new RegExp(
   `^${CHANGE_FILE_NAME_PREFIX}${TIMESTAMP.source}\\.zip$`,
 );
 
+/** Whether the file named `_name` is a backup written before an import. */
+export function isImportBackup(_name: string): boolean {
+  return FILE_NAME_PATTERN.test(_name);
+}
+
 /**
  * Whether the file named `_name` is a backup written before a change of many
  * brews (writeBeforeChange()).
