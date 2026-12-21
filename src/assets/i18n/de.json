@@ -31,7 +31,6 @@
     "BREW_DETAIL_FLOW_SAID": "{{flow}} Gramm pro Sekunde",
     "BREW_DETAIL_ENLARGE_GRAPH": "Kurve vergrößern",
     "BREW_DETAIL_CUT_GRAPH": "Kurve kürzen …",
-    "BREW_DETAIL_SHARE_GRAPH": "Kurve teilen",
     "BREW_DETAIL_EXPORT_GRAPH": "Kurve exportieren …",
     "BREW_DETAIL_EXPORT_GRAPH_TITLE": "Kurve exportieren",
     "BREW_DETAIL_COPY_NOTE": "Kopieren",
@@ -613,7 +612,12 @@
         "DAYS_TWO": "{{count}} Tage",
         "DAYS_FEW": "{{count}} Tage",
         "DAYS_MANY": "{{count}} Tage",
-        "DAYS_OTHER": "{{count}} Tage"
+        "DAYS_OTHER": "{{count}} Tage",
+        "DAYS_BEFORE_ONE": "{{count}} Tag",
+        "DAYS_BEFORE_TWO": "{{count}} Tagen",
+        "DAYS_BEFORE_FEW": "{{count}} Tagen",
+        "DAYS_BEFORE_MANY": "{{count}} Tagen",
+        "DAYS_BEFORE_OTHER": "{{count}} Tagen"
     },
     "BEANS_AMOUNT_USED": "Verbraucht",
     "CUPPING": {
@@ -1442,7 +1446,6 @@
     "SHARE_LOGS_TITLE": "Log teilen?",
     "SHARE_LOGS_HINT": "Das Log hilft bei der Fehlersuche. Es enthält auch Einträge aus früheren Sitzungen von BeanConqueror. Dazu kommt eine Datei mit App- und Systemversion, Gerätemodell, den Typen deiner Bluetooth-Geräte und deinen Bluetooth-Einstellungen. Das Log kann Inhalte enthalten, die du eingegeben hast, zum Beispiel Namen von Bohnen, Röstern und Mühlen, Text von gescannten Etiketten, Datei- und Ordnernamen, geöffnete Links sowie die Namen und Kennungen deiner Bluetooth-Geräte, teils mit Seriennummer oder MAC-Adresse. Teile es nur mit Personen, denen du vertraust, und stelle es nicht öffentlich ein.",
     "SHARE_LOGS_PREPARING": "Log wird zum Teilen vorbereitet...",
-    "SHARE_FLOW_PROFILE_FAILED": "Der Graph konnte nicht geteilt werden. Bitte versuche es noch einmal.",
     "SHARE_CARD": {
         "MENU": "Als Bild teilen",
         "TITLE": "Brühung teilen",
@@ -1458,7 +1461,10 @@
         "DESCRIPTION": "Bild der Brühung: {{content}}",
         "BEAN_TITLE": "Bohne teilen",
         "BEAN_DESCRIPTION": "Bild der Bohne: {{content}}",
-        "BEAN_PHOTO": "Foto der Bohne"
+        "BEAN_PHOTO": "Foto der Bohne",
+        "SHOW_GRAPH": "Graph zeigen",
+        "PHOTO_FAILED": "Das Foto konnte dem Bild nicht hinzugefügt werden.",
+        "BEAN_USED": "{{used}} von {{weight}} ({{rest}})"
     },
     "PAGE_SETTINGS_LANGUAGE_ITALIAN": "Italiano",
     "PAGE_SETTINGS_LANGUAGE_POLISH": "Polnisch",
@@ -3878,6 +3884,7 @@
         "SCANNED": "Per QR-Code hinzugefügt",
         "BEAN_SHARED": "Geteilt",
         "HAS_GRAPH": "Mit Graph",
+        "HAS_GRAPH_CURVES": "Mit Graph: {{curves}}",
         "ADD_ALL_REMAINING_FROZEN_BAGS": "Alle übrigen gefrorenen Packungen hinzufügen",
         "ADD_SINGLE_FROZEN_BAG": "Eine gefrorene Packung hinzufügen",
         "ADD_GREEN_BEAN": "Rohkaffee hinzufügen",
@@ -3943,6 +3950,7 @@
         "RANGE_FROM": "{{name}}, von",
         "RANGE_TO": "{{name}}, bis",
         "STARS": "{{name}}: {{rating}} von {{max}} Sternen",
+        "RATING_OF": "{{name}}: {{rating}} von {{max}}",
         "RANGE_FROM_VALUE": "von {{value}}",
         "RANGE_TO_VALUE": "bis {{value}}",
         "CUT_FLOW_PROFILE_RESULT": "neue Dauer {{duration}}, neues Gewicht {{weight}}",

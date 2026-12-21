@@ -1,0 +1,100 @@
+<app-sheet-head [title]="title()" (closed)="close($event)" />
+<ion-content>
+  @let colours = palette();
+  <div class="share-layout" [class.share-layout-wide]="wide()">
+    <div class="share-controls">
+      <ng-content select="[share-top]" />
+      <div
+        class="share-colours"
+        role="radiogroup"
+        aria-labelledby="share-colours-title"
+      >
+        <div class="share-colours-name">
+          <h2 id="share-colours-title">{{ 'SHARE_CARD.COLOURS' | translate }}</h2>
+          <p aria-hidden="true">{{ colours.labelKey | translate }}</p>
+        </div>
+        <div class="share-swatches">
+          @for (option of palettes; track option.id) {
+            <button
+              #swatch
+              type="button"
+              role="radio"
+              class="share-swatch-button"
+              [attr.aria-checked]="option.id === colours.id"
+              [attr.aria-label]="option.labelKey | translate"
+              [tabIndex]="option.id === colours.id ? 0 : -1"
+              (click)="choose(option)"
+              (keydown)="onKey($event)"
+            >
+              <span
+                aria-hidden="true"
+                [class]="'share-swatch share-mode-' + option.mode"
+                [style.background]="option.frame"
+              ></span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+    <div #box class="share-preview" [style.height.px]="boxHeight()">
+      <!-- The picture: plain elements only, sized relative to its width, so
+           the preview and the shared image look the same on every screen.
+           It is laid out at one width and scaled down to the preview: text
+           that small would be enlarged by a minimum font size. -->
+      <div #stage class="share-stage" [style.transform]="transform()">
+      <div
+        #picture
+        role="img"
+        [class]="'share-frame share-mode-' + colours.mode"
+        [class.share-frame-tall]="tall()"
+        [class.share-frame-plain]="plain()"
+        [attr.aria-label]="description()"
+        [style.--share-frame]="colours.frame"
+        [style.--share-card]="colours.card"
+        [style.--share-text]="colours.text"
+        [style.--share-muted]="colours.muted"
+        [style.--share-accent]="colours.accent"
+        [style.--share-stamp]="colours.stamp"
+        [style.--share-disc]="colours.disc"
+      >
+        <div class="share-card">
+          <ng-content />
+        </div>
+        <p class="share-brand">
+          <!-- The logo of resources/logo.svg without its shadows, drawn
+               inline: an image file would not come out in the picture. -->
+          <svg class="share-logo" viewBox="90 90 844 844" aria-hidden="true">
+            <circle cx="512" cy="512" r="422" fill="var(--share-disc)" />
+            <path fill="#aa7661" d="M421,786c-2-5-5-6-8-9-5-4-9-4-17-5-2,0-11,5-12,4-73-85-75-231,3-354C474,282,625,218,739,279c1,1-3,8-2,11,2,5,8,8,11,10" />
+            <path fill="#b88366" d="M748,299c3,2,21-1,24,1,107,76,118,243,29,384-91,145-258,203-373,130-6-4-1-10-7-28" />
+            <path fill="#dda494" d="M747,301,604,473l-52,150L416,771l4,7,4,24s145-124,158-153,45-136,60-156L781,306l-12-7Z" />
+            <path fill="#6d4b3d" d="M737,289S592,451,584,474s-39,131-52,150-136,148-136,148l17,5,8,9S552,671,564,650s45-139,57-157S772,299,772,299L748,299Z" />
+            <path fill="#aa7661" d="M574,806c-5,0-8,2-12,4-6,2-7,7-12,13-1,1,0,12-2,13C441,866,307,807,228,685c-90-138-84-302,19-380,1-1,6,6,9,6,6,0,10-4,13-6" />
+            <path fill="#b88366" d="M269,305c3-2,8-20,11-22C393,219,550,278,640,418c93,143,76,320-38,393-6,4-10-3-28-5" />
+            <path fill="#dda494" d="M269,307,365,509l114,110L557,804l8-1,24,6s-52-184-73-207S411,505,399,483L286,278l-12,8Z" />
+            <path fill="#6d4b3d" d="M254,311s87,200,104,216,103,91,114,110,78,185,78,185l12-13,12-4S525,639,511,619,404,520,392,502s-114-218-114-218L269,305Z" />
+          </svg>
+          <span>BeanConqueror</span>
+        </p>
+      </div>
+      </div>
+    </div>
+  </div>
+</ion-content>
+<ion-footer class="ion-no-border share-foot">
+  @if (failed()) {
+    <p class="share-failed" role="alert">{{ 'SHARE_CARD.FAILED' | translate }}</p>
+  }
+  <ion-button
+    class="bq-primary share-go"
+    color="accent"
+    expand="block"
+    shape="round"
+    [class.share-busy]="busy()"
+    [attr.aria-busy]="busy()"
+    (click)="share($event)"
+  >
+    <ion-icon slot="start" name="share-outline" aria-hidden="true" />
+    {{ 'SHARE' | translate }}
+  </ion-button>
+</ion-footer>

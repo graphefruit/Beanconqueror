@@ -1,0 +1,245 @@
+@use '../../theme/bq-mode-colours' as mode;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+ion-content {
+  --padding-start: var(--bq-gutter);
+  --padding-end: var(--bq-gutter);
+  --padding-bottom: var(--bq-space-4);
+}
+
+.share-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+}
+
+// Tablet: the picture on the left, switches and colour on the right; the
+// reading order stays that of the phone.
+.share-layout-wide {
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: var(--bq-space-6);
+  padding-block-start: var(--bq-space-4);
+
+  .share-controls {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .share-preview {
+    width: 252px;
+  }
+}
+
+// What goes into the picture stands on top, so it is in view without
+// scrolling at every length of the picture.
+.share-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+}
+
+// "Colour" and the chosen one on the left, four circles on the right; when
+// the name no longer fits beside them, the circles move below it.
+.share-colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-1) var(--bq-space-2);
+  align-items: center;
+  padding-block-start: var(--bq-space-2);
+}
+
+.share-colours-name {
+  flex: 1 1 4.4em;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+  }
+
+  p {
+    margin: 0;
+    color: var(--bq-text-primary);
+    font-size: var(--bq-type-caption);
+    font-weight: 700;
+    line-height: var(--bq-leading-caption);
+  }
+}
+
+.share-swatches {
+  display: flex;
+  flex: none;
+  gap: var(--bq-space-1);
+}
+
+.share-swatch-button {
+  display: grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--bq-focus-ring);
+    outline-offset: 0;
+  }
+}
+
+.share-swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--bq-border-strong);
+}
+
+// Chosen: a ring, not the colour alone; the name beside it is bold.
+.share-swatch-button[aria-checked='true'] .share-swatch {
+  box-shadow:
+    0 0 0 2px var(--bq-surface-sheet),
+    0 0 0 4px var(--bq-text-primary),
+    inset 0 0 0 1px var(--bq-border-strong);
+}
+
+// The picture at a width of its own, by the width of the phone; a hairline
+// sets it off from a sheet of the same colour.
+.share-preview {
+  flex: none;
+  align-self: center;
+  width: 150px;
+  max-width: 100%;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px var(--bq-border-strong),
+    0 1px 6px rgb(0 0 0 / 18%);
+}
+
+.share-stage {
+  width: 360px;
+  container-type: inline-size;
+  transform-origin: 0 0;
+}
+
+@media (min-width: 390px) {
+  .share-preview {
+    width: 170px;
+  }
+}
+
+@media (min-width: 412px) {
+  .share-preview {
+    width: 190px;
+  }
+}
+
+// The picture is sized in cqw (hundredths of its width), never in rem or px:
+// the app's text size and the screen width must not change what is shared.
+.share-frame {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  // 4:5 at least; content that does not fit makes the picture taller
+  // instead of being cut off.
+  min-height: 125cqw;
+  padding: 6cqw 6cqw 0;
+  background: var(--share-frame);
+  color: var(--share-text);
+  font-family: var(--bq-font-family-brand);
+  font-size: 3.9cqw;
+  line-height: 1.3;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+
+// With a graph 9:16 at least, and the graph takes the height.
+.share-frame-tall {
+  min-height: 177.78cqw;
+}
+
+// Neither graph nor photo: the head and few values a step larger, the
+// content centred, so the card is not half empty.
+.share-frame-plain {
+  --share-k: 1.25;
+
+  .share-card {
+    justify-content: center;
+    gap: 5cqw;
+  }
+}
+
+// The app's own colours of either mode, for the colours taken from its theme.
+.share-mode-light {
+  @include mode.light;
+}
+
+.share-mode-dark {
+  @include mode.dark;
+}
+
+.share-card {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 3.5cqw;
+  padding: 5cqw;
+  border-radius: 4cqw;
+  background: var(--share-card);
+}
+
+.share-brand {
+  display: flex;
+  flex: none;
+  gap: 2cqw;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 3.4cqw 0;
+  color: var(--share-stamp);
+  font-size: 3.9cqw;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.share-logo {
+  flex: none;
+  width: 7.4cqw;
+  height: 7.4cqw;
+}
+
+.share-foot {
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
+  border-block-start: 1px solid var(--bq-border-card);
+  background: var(--bq-surface-sheet);
+}
+
+.share-failed {
+  margin: 0 0 var(--bq-space-2);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.share-go {
+  --border-radius: var(--bq-radius-pill);
+  min-height: var(--bq-touch-target);
+  margin: 0;
+}
+
+// Looks disabled while busy but stays focusable: a disabled button would drop
+// the focus to the page while the share sheet opens.
+.share-busy {
+  opacity: 0.5;
+  pointer-events: none;
+}

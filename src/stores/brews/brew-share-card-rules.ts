@@ -53,8 +53,11 @@ export interface BrewShareSource {
   };
   /** What the settings show on brew cards. */
   readonly listParameters: ListViewBrewParameter;
-  /** The rating is not 5 whole or half stars, so it is shown as a number. */
-  readonly customRating: boolean;
+  /**
+   * The highest rating, when it is not 5 whole or half stars: the rating is
+   * then shown as a number of it.
+   */
+  readonly customRatingMax?: number;
   readonly texts: BrewShareTexts;
   readonly formatNumber: (value: number) => string;
 }
@@ -76,7 +79,7 @@ export interface BrewShareCard {
   readonly bean: string;
   readonly roaster: string;
   readonly rating?: ShareCardRating;
-  /** The chip of an imported brew: where it came from, and the device. */
+  /** Where an imported brew came from, without the device. */
   readonly imported?: string;
   readonly rows: readonly BrewShareRow[];
   /** Offered with a switch, as it is the one part that can be personal. */
@@ -87,10 +90,13 @@ export interface BrewShareCard {
 
 export const SHARE_CARD_MAX_STARS = 5;
 
-/** Whole or half stars out of 5, or the number of a custom rating. */
+/** Whole or half stars out of 5, or a custom rating as "8.5/10". */
 export interface ShareCardRating {
   readonly stars?: number;
   readonly value?: string;
+  /** The custom rating as a number and its highest value, as said. */
+  readonly number?: string;
+  readonly max?: number;
 }
 
 /**
@@ -131,7 +137,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_IN_OUT_BR',
     true,
-    `${source.formatNumber(brew.grind_weight)}g / ${source.formatNumber(quantity)}${brewQuantityTypeName(unit)} (${texts.ratio})`,
+    `${source.formatNumber(brew.grind_weight)}\u00a0g / ${source.formatNumber(quantity)}\u00a0${brewQuantityTypeName(unit)} (${texts.ratio})`,
   );
   add('BREW_BEAN_PART_AMOUNTS', true, source.beans?.shares, true);
   add(
@@ -160,7 +166,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_BREW_TEMPERATURE',
     brew.brew_temperature > 0 && visible('brew_temperature'),
-    brew.brew_temperature,
+    `${source.formatNumber(brew.brew_temperature)}\u00a0°C`,
   );
   add(
     'BREW_DATA_PRESSURE_PROFILE',
@@ -243,11 +249,12 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
     rating: shareCardRating(
       brew.rating,
       visible('rating'),
-      source.customRating,
+      source.customRatingMax,
+      source.formatNumber,
     ),
-    imported: imported
-      ? [imported.sourceName, imported.device].filter(Boolean).join(' · ')
-      : undefined,
+    // The device name often carries part of a serial number; the brew card
+    // still shows it, the picture others see does not.
+    imported: imported?.sourceName || undefined,
     rows,
     note: brew.note ?? '',
     noteShown: visible('note'),
@@ -258,13 +265,16 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
 export function shareCardRating(
   rating: number,
   shown: boolean,
-  custom: boolean,
+  customMax: number | undefined,
+  formatNumber: (value: number) => string,
 ): ShareCardRating | undefined {
   if (!shown || !(rating > 0)) {
     return undefined;
   }
-  if (custom) {
-    return { value: String(+rating.toFixed(2)) };
+  if (customMax !== undefined) {
+    // The number alone tells someone who does not know the scale nothing.
+    const number = formatNumber(+rating.toFixed(2));
+    return { value: `${number}/${customMax}`, number, max: customMax };
   }
   return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating * 2) / 2) };
 }
@@ -281,7 +291,30 @@ export function describeShareCardRating(
       max: SHARE_CARD_MAX_STARS,
     });
   }
-  return rating ? `${t('BREW_DATA_RATING')}: ${rating.value}` : '';
+  return rating
+    ? t('A11Y.RATING_OF', {
+        name: t('BREW_DATA_RATING'),
+        rating: rating.number,
+        max: rating.max,
+      })
+    : '';
+}
+
+/**
+ * The cells of a grid of two columns, a half cell whose neighbour would stay
+ * empty (the next one is wide, or there is none) taking the whole width.
+ */
+export function wideLoneCells<T extends { readonly wide: boolean }>(
+  cells: readonly T[],
+): T[] {
+  let column = 0;
+  return cells.map((cell, index) => {
+    const next = cells[index + 1];
+    const lone = !cell.wide && column === 0 && (!next || next.wide);
+    const wide = cell.wide || lone;
+    column = wide ? 0 : 1 - column;
+    return lone ? { ...cell, wide } : cell;
+  });
 }
 
 /**
@@ -290,7 +323,11 @@ export function describeShareCardRating(
  */
 export function describeBrewShareCard(
   card: BrewShareCard,
-  shown: { readonly note: boolean; readonly graph: boolean },
+  shown: {
+    readonly note: boolean;
+    /** The names of the curves of the graph on the picture; none without. */
+    readonly curves: readonly string[];
+  },
   t: AppText,
 ): string {
   const parts = [
@@ -314,8 +351,8 @@ export function describeBrewShareCard(
   if (shown.note && card.note !== '') {
     parts.push(`${t('BREW_DATA_NOTES')}: ${card.note}`);
   }
-  if (shown.graph) {
-    parts.push(t('A11Y.HAS_GRAPH'));
+  if (shown.curves.length > 0) {
+    parts.push(t('A11Y.HAS_GRAPH_CURVES', { curves: shown.curves.join(', ') }));
   }
   parts.push('BeanConqueror');
   return t('SHARE_CARD.DESCRIPTION', {

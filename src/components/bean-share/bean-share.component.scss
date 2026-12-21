@@ -23,7 +23,7 @@
 
 .share-frozen-id {
   color: var(--share-muted);
-  font-size: 3.6cqw;
+  font-size: calc(3.6cqw * var(--share-k, 1));
 }
 
 .share-photo {
@@ -33,4 +33,17 @@
   margin-top: 3.5cqw;
   border-radius: 2.5cqw;
   object-fit: cover;
+}
+
+// The degree of roast in the second text colour, beans instead of stars.
+.share-roast {
+  display: flex;
+  gap: 0.4cqw;
+  color: var(--share-muted);
+}
+
+.share-bean-mark {
+  width: calc(4.6cqw * var(--share-k, 1));
+  height: calc(4.6cqw * var(--share-k, 1));
+  fill: currentColor;
 }

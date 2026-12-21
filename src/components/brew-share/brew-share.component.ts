@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -10,57 +12,42 @@ import {
   viewChild,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonToggle,
-  ModalController,
-} from '@ionic/angular';
+import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
-import { GraphHelperService } from '../../services/graphHelper/graph-helper.service';
-import { ShareService } from '../../services/shareService/share-service.service';
+import {
+  BrewGraphPicture,
+  GraphHelperService,
+} from '../../services/graphHelper/graph-helper.service';
 import { ThemeService } from '../../services/theme/theme.service';
-import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import {
   brewShareCard,
+  BrewShareRow,
   BrewShareSource,
   describeBrewShareCard,
+  wideLoneCells,
 } from '../../stores/brews/brew-share-card-rules';
 import { numberText } from '../../stores/core/number-text';
 import { shownBurrName } from '../../stores/mills/burr-rules';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { HeaderDismissButtonComponent } from '../header/header-dismiss-button.component';
-import { HeaderComponent } from '../header/header.component';
+import { ShareSheetComponent } from '../share-sheet/share-sheet.component';
+import { openSheet } from '../ui/sheet/open-sheet';
 import {
   GRAPH_GROUND,
   GRAPH_INK,
   initialSharePalette,
-  SHARE_PALETTES,
   SharePalette,
 } from './share-palettes';
 
-/** Width of the shared picture; 4:5 gives 1080 × 1350, as feeds show it. */
-export const SHARE_IMAGE_WIDTH = 1080;
-/** Size of the graph on the card, in CSS pixels; it is drawn three times as big. */
-const GRAPH_WIDTH = 300;
-const GRAPH_HEIGHT = 150;
+/** Width of the plot the graph is drawn at, in CSS pixels; three times as sharp. */
+const GRAPH_WIDTH = 220;
 
-/**
- * Shows the picture of a brew before it is shared: the brew card as the app
- * shows it, the graph below it when there is one, in a colour of choice and
- * with or without the notes. The picture is drawn from the preview itself, so
- * what is seen is what is shared. It holds no Ionic components: their shadow
- * DOM does not come out in the picture.
- */
 /**
  * As the brew card's pipe: a value the brew cannot work out, e.g. with its
  * water gone, stays empty instead of breaking the picture.
@@ -74,56 +61,86 @@ function text(read: () => string | number | undefined): string {
   }
 }
 
+/**
+ * The picture of a brew to share: the brew card as the app shows it, the
+ * graph below it with the names of its curves, in a colour of choice and with
+ * or without graph and notes. The picture is drawn from the preview itself,
+ * so what is seen is what is shared. It holds no Ionic components: their
+ * shadow DOM does not come out in the picture.
+ */
 @Component({
   selector: 'brew-share',
   templateUrl: './brew-share.component.html',
   styleUrls: ['./brew-share.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    IonHeader,
-    IonContent,
-    IonFooter,
-    IonButton,
-    IonToggle,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-  ],
+  imports: [TranslatePipe, IonList, IonItem, IonToggle, ShareSheetComponent],
 })
 export class BrewShareComponent implements OnInit {
-  private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
   private readonly settings = inject(SettingsStore).settings;
   private readonly graphHelper = inject(GraphHelperService);
-  private readonly shareService = inject(ShareService);
-  private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
   private readonly beanNames = inject(BrewBeanNames);
   private readonly formatDate = new FormatDatePipe();
 
   public readonly brew = input.required<Brew>();
+  public readonly tablet = input(false);
 
-  protected readonly palettes = SHARE_PALETTES;
   // The picture does not follow the app's mode once it is open.
   protected readonly palette = signal<SharePalette>(
     initialSharePalette(inject(ThemeService).isDarkMode()),
   );
   protected readonly showNote = signal(false);
-  protected readonly graph = signal<string | undefined>(undefined);
+  protected readonly showGraph = signal(true);
+  /** Until the first drawing tells otherwise, a graph file is a graph. */
+  private readonly hasGraph = signal(false);
+  protected readonly graph = signal<BrewGraphPicture | undefined>(undefined);
   protected readonly graphFailed = signal(false);
+  protected readonly curves = computed(() => this.graph()?.curves ?? []);
+  private readonly drawing = signal(false);
+  protected readonly graphOffered = computed(
+    () => this.hasGraph() && !this.graphFailed(),
+  );
+  protected readonly graphShown = computed(
+    () => this.graphOffered() && this.showGraph(),
+  );
   // Until the graph is in, a picture shared would silently lack it.
-  private readonly drawing = signal(true);
-  private readonly sharing = signal(false);
-  // Kept apart, so the end of one does not free the button while the other runs.
-  protected readonly busy = computed(() => this.drawing() || this.sharing());
+  protected readonly ready = computed(
+    () => !this.graphShown() || (!this.drawing() && !!this.graph()),
+  );
 
   protected readonly card = computed(() =>
     brewShareCard(this.source(this.brew())),
   );
+  protected readonly rows = computed(() => {
+    const card = this.card();
+    const note =
+      this.showNote() && card.note
+        ? [
+            {
+              labelKey: 'BREW_DATA_NOTES',
+              value: card.note,
+              wide: true,
+              note: true,
+            },
+          ]
+        : [];
+    const rows: readonly (BrewShareRow & { readonly note?: boolean })[] = [
+      ...card.rows,
+      ...note,
+    ];
+    return wideLoneCells(rows);
+  });
+  protected readonly fewRows = computed(() => this.rows().length <= 4);
   protected readonly description = computed(() =>
     describeBrewShareCard(
       this.card(),
-      { note: this.showNote(), graph: this.graph() !== undefined },
+      {
+        note: this.showNote(),
+        curves: this.graphShown()
+          ? this.curves().map((curve) => curve.name)
+          : [],
+      },
       (key, params) => this.translate.instant(key, params) as string,
     ),
   );
@@ -132,47 +149,71 @@ export class BrewShareComponent implements OnInit {
       `assets/custom-ion-icons/${this.brew().getPreparation().getIcon()}.svg`,
   );
 
-  private readonly picture =
-    viewChild.required<ElementRef<HTMLElement>>('picture');
-  /** The mode of the graph last asked for; only its answer is shown. */
-  private graphMode?: SharePalette['mode'];
+  private readonly plot = viewChild<ElementRef<HTMLElement>>('plot');
+  /** Height to width of the plot as laid out; the graph is drawn to fit it. */
+  private readonly plotRatio = signal<number | undefined>(undefined);
+  /** The look last asked for; only its answer is shown. */
+  private graphKey?: string;
 
   public static async open(
     modalController: ModalController,
     brew: Brew,
+    tablet: boolean,
   ): Promise<void> {
-    const modal = await modalController.create({
+    await openSheet(modalController, {
       component: BrewShareComponent,
-      componentProps: { brew },
-      id: 'brew-share',
+      props: { brew, tablet },
+      tablet,
+      tall: true,
+      wide: true,
     });
-    await modal.present();
-    await modal.onWillDismiss();
+  }
+
+  public constructor() {
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) {
+        this.plotRatio.set(Math.round((height / width) * 100) / 100);
+      }
+    });
+    inject(DestroyRef).onDestroy(() => observer.disconnect());
+    effect(() => {
+      const plot = this.plot()?.nativeElement;
+      observer.disconnect();
+      if (plot) {
+        observer.observe(plot);
+      }
+    });
+    effect(() => {
+      const ratio = this.plotRatio();
+      const mode = this.palette().mode;
+      if (this.graphShown() && ratio !== undefined) {
+        void this.loadGraph(mode, ratio);
+      }
+    });
   }
 
   public ngOnInit(): void {
     this.showNote.set(this.card().noteShown);
-    void this.loadGraph();
+    this.hasGraph.set(!!this.brew().flow_profile);
   }
 
-  protected choose(palette: SharePalette): void {
-    this.palette.set(palette);
-    void this.loadGraph();
-  }
-
-  private async loadGraph(): Promise<void> {
-    const mode = this.palette().mode;
-    if (mode === this.graphMode) {
+  private async loadGraph(
+    mode: SharePalette['mode'],
+    ratio: number,
+  ): Promise<void> {
+    const key = `${mode} ${ratio}`;
+    if (key === this.graphKey) {
       return;
     }
-    this.graphMode = mode;
+    this.graphKey = key;
     this.drawing.set(true);
-    const latest = () => mode === this.graphMode;
+    const latest = () => key === this.graphKey;
     try {
-      const image = await this.graphHelper.brewGraphImage(
+      const picture = await this.graphHelper.brewGraphImage(
         this.brew(),
         GRAPH_WIDTH,
-        GRAPH_HEIGHT,
+        Math.round(GRAPH_WIDTH * ratio),
         {
           dark: mode === 'dark',
           ink: GRAPH_INK[mode],
@@ -180,8 +221,8 @@ export class BrewShareComponent implements OnInit {
         },
       );
       if (latest()) {
-        this.graph.set(image);
-        this.graphFailed.set(false);
+        this.graph.set(picture);
+        this.hasGraph.set(picture !== undefined);
       }
     } catch (error) {
       // The picture is still worth sharing without the graph.
@@ -195,33 +236,6 @@ export class BrewShareComponent implements OnInit {
         this.drawing.set(false);
       }
     }
-  }
-
-  protected async share(): Promise<void> {
-    if (this.busy()) {
-      return;
-    }
-    this.sharing.set(true);
-    try {
-      const shared = await this.shareService.shareElementAsImage(
-        this.picture().nativeElement,
-        SHARE_IMAGE_WIDTH,
-      );
-      if (!shared) {
-        await this.uiAlert.showMessage(
-          'SHARE_CARD.FAILED',
-          undefined,
-          undefined,
-          true,
-        );
-      }
-    } finally {
-      this.sharing.set(false);
-    }
-  }
-
-  protected async dismiss(): Promise<void> {
-    await this.modalController.dismiss(undefined, 'cancel', 'brew-share');
   }
 
   private source(brew: Brew): BrewShareSource {
@@ -245,10 +259,12 @@ export class BrewShareComponent implements OnInit {
       vessel: brew.getVessel(),
       burrName: text(() => shownBurrName(brew.getMill(), brew)),
       listParameters: settings.visible_list_view_parameters,
-      customRating: !ratingAsStars(
+      customRatingMax: ratingAsStars(
         settings.brew_rating,
         settings.brew_rating_steps,
-      ),
+      )
+        ? undefined
+        : settings.brew_rating,
       texts: {
         date: this.formatDate.transform(timestamp, [settings.date_format]),
         time: this.formatDate.transform(timestamp, ['HH:mm']),

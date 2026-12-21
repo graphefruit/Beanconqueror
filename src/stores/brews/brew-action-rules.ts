@@ -206,11 +206,6 @@ const GRAPH_IN_DETAIL: readonly BrewActionEntry[] = [
     icon: 'cut-outline',
   },
   {
-    role: BREW_ACTION.SHARE_GRAPH,
-    translationKey: 'BREW_DETAIL_SHARE_GRAPH',
-    icon: 'share-social-outline',
-  },
-  {
     role: BREW_ACTION.EXPORT_GRAPH,
     translationKey: 'BREW_DETAIL_EXPORT_GRAPH',
     icon: 'download-outline',
@@ -228,7 +223,6 @@ const BREW_SHEET: SheetOrder<BREW_ACTION> = {
     A.CUPPING,
     A.SHOW_GRAPH,
     A.CUT_GRAPH,
-    A.SHARE_GRAPH,
     A.EXPORT_GRAPH,
     A.PHOTO_GALLERY,
     A.SHOW_MAP_COORDINATES,
@@ -244,7 +238,7 @@ const BREW_SHEET: SheetOrder<BREW_ACTION> = {
  * order every sheet of an object follows (`sheetGroups`). The favourite is
  * the heart of the card, so it is no entry; nothing else falls away. In the
  * details (`inDetail`), whose head edits and which show the graph, details
- * and editing fall away and the graph is cut, shared and exported from here.
+ * and editing fall away and the graph is cut and exported from here; it is shared with the picture of the brew.
  */
 export function brewMenu(
   brew: MenuBrew,

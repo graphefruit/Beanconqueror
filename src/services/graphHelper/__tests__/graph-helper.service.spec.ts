@@ -109,7 +109,7 @@ describe('GraphHelperService graph picture', () => {
         LIGHT,
       );
 
-      expect(image).toBe('data:image/png;x');
+      expect(image?.image).toBe('data:image/png;x');
       expect(files.readInternalJSONFile).toHaveBeenCalledWith(
         'brews/1_flow_profile.json',
       );
@@ -136,6 +136,11 @@ describe('GraphHelperService graph picture', () => {
         'realtimeFlow',
         'custom:extra',
       ]);
+      // Named beside the picture in the order drawn, in their colours.
+      expect(image?.curves.map((curve) => curve.name)).toEqual(
+        drawnDefs().map((def) => def.label),
+      );
+      expect(image?.curves[0].colour).toMatch(/^#|^rgb/);
       expect(destroy).toHaveBeenCalledTimes(1);
     });
 
@@ -220,12 +225,9 @@ describe('GraphHelperService graph picture', () => {
   it('draws a clear PNG three times the size asked for', async () => {
     files.readInternalJSONFile.and.resolveTo(pictureFlow());
 
-    const url = await service.brewGraphImage(
-      { flow_profile: 'b.json' },
-      300,
-      150,
-      LIGHT,
-    );
+    const url = (
+      await service.brewGraphImage({ flow_profile: 'b.json' }, 300, 150, LIGHT)
+    )?.image;
 
     const image = new Image();
     await new Promise((resolve, reject) => {

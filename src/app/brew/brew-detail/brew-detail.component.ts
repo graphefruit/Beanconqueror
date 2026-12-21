@@ -1,14 +1,11 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
-  Injector,
   input,
   linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
 
 import {
@@ -71,7 +68,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
-import { ShareService } from '../../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -234,7 +230,6 @@ export class BrewDetailComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
-  private readonly shareService = inject(ShareService);
   private readonly brewCommands = inject(BrewCommands);
   private readonly flowProfileReader = inject(FlowProfileReader);
   private readonly uiGraphHelper = inject(UIGraphHelper);
@@ -275,10 +270,6 @@ export class BrewDetailComponent {
   /** The graph of the brew as read from its file; undefined while it is read. */
   protected readonly flow = signal<BrewFlow | null | undefined>(undefined);
   protected readonly reference = signal<BrewFlow | null>(null);
-  /** The graph being read; shared only once it is there. */
-  private flowRead: Promise<void> = Promise.resolve();
-  private readonly injector = inject(Injector);
-  private readonly graphView = viewChild(BrewGraphViewComponent);
   protected readonly graphMarks = computed(() =>
     brewMarksIn(this.translate, this.data()),
   );
@@ -488,8 +479,7 @@ export class BrewDetailComponent {
       BREW_TRACKING.ACTIONS.DETAIL,
     );
     this.loaded.set(true);
-    this.flowRead = this.loadFlow();
-    await this.flowRead;
+    await this.loadFlow();
   }
 
   /** Reads the graph of the brew with the reference it was made against. */
@@ -869,8 +859,7 @@ export class BrewDetailComponent {
     if (returningBrew) {
       this.data.set(returningBrew);
       // Editing can replace the graph or its reference.
-      this.flowRead = this.loadFlow();
-      await this.flowRead;
+      await this.loadFlow();
     }
   }
 
@@ -888,8 +877,6 @@ export class BrewDetailComponent {
         return;
       case BREW_ACTION.CUT_GRAPH:
         return this.cutFlowProfile();
-      case BREW_ACTION.SHARE_GRAPH:
-        return this.shareFlowProfile();
       case BREW_ACTION.EXPORT_GRAPH:
         return this.exportGraph();
       default:
@@ -932,36 +919,6 @@ export class BrewDetailComponent {
         return this.downloadVisualizerProfile();
       default:
         return;
-    }
-  }
-
-  public async shareFlowProfile() {
-    let shared = false;
-    // Shared from the sheet while the graph is still read: once it shows.
-    await this.flowRead;
-    if (this.data().flow_profile && !this.graphView()) {
-      await new Promise<void>((resolve) =>
-        afterNextRender(() => resolve(), { injector: this.injector }),
-      );
-    }
-    try {
-      const view = this.graphView();
-      if (view) {
-        shared = await this.shareService.shareFile(
-          '',
-          await view.exportImage(),
-        );
-      }
-    } catch (err) {
-      this.uiLog.error('Cant share profilechart', err);
-    }
-    if (!shared) {
-      await this.uiAlert.showMessage(
-        'SHARE_FLOW_PROFILE_FAILED',
-        undefined,
-        undefined,
-        true,
-      );
     }
   }
 
