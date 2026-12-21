@@ -166,7 +166,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_BREW_TEMPERATURE',
     brew.brew_temperature > 0 && visible('brew_temperature'),
-    brew.brew_temperature,
+    `${source.formatNumber(brew.brew_temperature)}\u00a0°C`,
   );
   add(
     'BREW_DATA_PRESSURE_PROFILE',

@@ -68,7 +68,8 @@ test('a bean is shared as a picture of its card, in a colour of choice', async (
   const colours = page.getByRole('radiogroup', { name: 'Colour' });
   await expect(colours.getByRole('radio')).toHaveCount(4);
   await expect(colours.getByRole('radio', { name: 'App light' })).toBeChecked();
-  await colours.getByRole('radio', { name: 'Sage' }).check();
+  await colours.getByRole('radio', { name: 'Sage' }).click();
+  await expect(colours.getByRole('radio', { name: 'Sage' })).toBeChecked();
   await expect(picture(page)).toHaveCSS('background-color', 'rgb(47, 94, 76)');
   await page.keyboard.press('ArrowRight');
   await expect(colours.getByRole('radio', { name: 'Caramel' })).toBeChecked();

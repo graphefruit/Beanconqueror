@@ -60,9 +60,11 @@ test('a brew is shared as a picture of its card, in a colour of choice', async (
     'background-color',
     'rgb(234, 217, 196)',
   );
-  await colours.getByRole('radio', { name: 'App dark' }).check();
+  await colours.getByRole('radio', { name: 'App dark' }).click();
+  await expect(colours.getByRole('radio', { name: 'App dark' })).toBeChecked();
   await expect(picture(page)).toHaveCSS('background-color', 'rgb(22, 17, 14)');
-  await colours.getByRole('radio', { name: 'Sage' }).check();
+  await colours.getByRole('radio', { name: 'Sage' }).click();
+  await expect(colours.getByRole('radio', { name: 'Sage' })).toBeChecked();
   await expect(picture(page)).toHaveCSS('background-color', 'rgb(47, 94, 76)');
   // The keyboard moves through the colours with the arrow keys.
   await page.keyboard.press('ArrowRight');
@@ -125,7 +127,7 @@ test('the graph of a brew goes below its card on the picture, named and in 9:16'
   await page
     .getByRole('radiogroup', { name: 'Colour' })
     .getByRole('radio', { name: 'App dark' })
-    .check();
+    .click();
   await expect(graph).not.toHaveAttribute('src', light!);
   await expect(graph).toHaveAttribute('src', /^data:image\/png;base64,/);
 

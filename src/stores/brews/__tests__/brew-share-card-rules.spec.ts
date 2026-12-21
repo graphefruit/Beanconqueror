@@ -443,6 +443,12 @@ describe('brew share card rules', () => {
     });
   });
 
+  it('writes the brew temperature with its unit', () => {
+    brew.brew_temperature = 93.5;
+
+    expect(rows()).toContain(['BREW_DATA_BREW_TEMPERATURE', '93.5\u00a0°C']);
+  });
+
   describe('a lone half cell', () => {
     const row = (labelKey: string, wide = false) => ({
       labelKey,
