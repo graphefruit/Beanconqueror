@@ -73,6 +73,7 @@ describe('Brew session', () => {
     phase,
     commands,
     pressures,
+    temperatures,
   } = useBrewSession((own) => (driver = own));
 
   describe('a brew with a Xenia', () => {
@@ -256,10 +257,13 @@ describe('Brew session', () => {
           const machine = new XeniaStub();
           await startEspresso({ machine, scale: undefined });
           await driver.wait(3000);
-          const before = pressures().length;
+          const { length } = pressures();
           machine.failing.add(OVERVIEW);
           await driver.wait(2000);
-          expect(pressures().length).toBe(before);
+          expect({
+            bar: pressures().slice(length),
+            celsius: temperatures().slice(length),
+          }).toEqual({ bar: [], celsius: [] });
         },
       );
 
