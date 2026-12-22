@@ -2861,6 +2861,7 @@
     "BEAN_CARD_BREWS": "Brühungen",
     "BEAN_CARD_PORTION": "Portion {{number}}",
     "BEAN_CARD_FROZEN_ON": "Eingefroren am {{date}}",
+    "BEAN_CARD_FROZEN_ON_LABEL": "Eingefroren am",
     "BEAN_CARD_DECAF_SHORT": "Entkoff.",
     "BEAN_CARD_REST": "Rest",
     "BEAN_CARD_BAG": "Beutel {{weight}}",

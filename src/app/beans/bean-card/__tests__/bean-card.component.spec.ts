@@ -489,12 +489,11 @@ describe('BeanCardComponent', () => {
 
       expect(sub()).toBe('Gefroren · City roast');
       expect(text('app-bean-rest')).toBe('2 Portionen · 50 g');
-      // The snowflake is a sign in the head; several portions have no bar.
+      // The snowflake leads the rest, not the head; several portions have no bar.
       expect(
-        element()
-          .querySelector('.marks app-card-sign ion-icon')
-          ?.getAttribute('name'),
+        element().querySelector('app-bean-rest ion-icon')?.getAttribute('name'),
       ).toBe('snow-outline');
+      expect(element().querySelector('.marks app-card-sign')).toBeNull();
       expect(filled()).toEqual([]);
       expect(said()).toContain('2 Portionen, 50 Gramm');
       expect(text('.frozen-on')).toMatch(/^Eingefroren am \d+\. /);
@@ -622,9 +621,10 @@ describe('BeanCardComponent', () => {
 
     it('offers thawing on a frozen bean and taking back an archived one', async () => {
       await show(stored({ frozenDate: frozen }), { expanded: true });
-      expect(text('app-bean-rest')).toBe('1 Portion · 178 g');
-      // One portion shows the bar of what is left of it.
-      expect(filled()).toEqual([1, 1, 0.85, 0]);
+      // In the freezer it waits: what is left after a snowflake, no bar.
+      expect(text('app-bean-rest')).toBe('178 g');
+      expect(element().querySelector('app-bean-rest ion-icon')).not.toBeNull();
+      expect(filled()).toEqual([]);
       expect(text('app-card-actions')).toContain(de.BEAN_ACTION_THAW);
       // It barely ages in the freezer: the age says it is paused.
       expect(cells()[0]).toBe('Bohnenalter: 18 Tage · pausiert');
@@ -633,6 +633,21 @@ describe('BeanCardComponent', () => {
       expect(text('app-card-actions')).toContain(de.BEANS_UNARCHIVE);
       // Archived on the day of its last brew, not frozen: no pause.
       expect(cells()[0]).toBe('Bohnenalter: 18 Tage');
+    });
+
+    it('names a bean frozen on its own in compact by its id, opened with the day frozen and its paused age', async () => {
+      await show(stored({ frozenDate: frozen, frozenId: 'g6h3j0' }), {
+        level: 'compact',
+        expanded: true,
+      });
+
+      expect(sub()).toBe('Gefroren · g6h3j0');
+      expect(text('app-bean-rest')).toBe('178 g');
+      // After the further values the card shows: frozen on and the age.
+      expect(cells('.extra').slice(-2)).toEqual([
+        jasmine.stringMatching(/^Eingefroren am: \d+\. /),
+        'Bohnenalter: 18 Tage · pausiert',
+      ]);
     });
 
     it('calls a bean frozen whole and brewed empty an empty bag', async () => {

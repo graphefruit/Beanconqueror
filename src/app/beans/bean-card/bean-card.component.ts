@@ -273,18 +273,21 @@ export class BeanCardComponent {
     const usage = this.usageStore.usage();
     return (bean: BeanEntry) => (usage.get(bean.config.uuid) ?? NO_USAGE).grams;
   });
-  /** A bag of portions in any state, or a frozen bean on its own: its portions. */
+  /** A bag of portions in any state: its portions. */
   private readonly portionsOfBag = computed(() => {
-    const bean = this.bean();
     const bag = this.portions();
-    if (bag.length <= 1 && !isFrozen(bean)) {
-      return undefined;
-    }
-    const portions = bag.length > 1 ? bag : [bean];
-    return portionsRest(portions, this.usedOf());
+    return bag.length > 1 ? portionsRest(bag, this.usedOf()) : undefined;
   });
-  /** Snowflake and flame at the end of the head (`beanSigns`). */
-  protected readonly signs = computed(() => beanSigns(this.bean()));
+  private readonly frozen = computed(() => isFrozen(this.bean()));
+  /**
+   * The flame at the end of the head (`beanSigns`); the snowflake of a
+   * frozen bean leads its rest instead.
+   */
+  protected readonly signs = computed(() =>
+    beanSigns(this.bean()).filter(
+      (sign) => !this.frozen() || sign.key !== 'FROZEN_BEANS',
+    ),
+  );
   protected readonly panelId = computed(
     () => `bean-${this.bean().config.uuid}-actions`,
   );
@@ -329,7 +332,8 @@ export class BeanCardComponent {
   /** The rest of the bag below the head, where the view shows it. */
   protected readonly rest = computed(() => {
     const portions = this.portionsOfBag();
-    if (!this.view().rest && !portions) {
+    const frozen = this.frozen();
+    if (!this.view().rest && !portions && !frozen) {
       return undefined;
     }
     return beanRestLine({
@@ -337,6 +341,7 @@ export class BeanCardComponent {
       remaining: this.remaining(),
       compact: this.level() === 'compact',
       portions,
+      frozen,
       language: this.language(),
       t: this.t,
     });
@@ -401,10 +406,14 @@ export class BeanCardComponent {
 
   /**
    * What an opened card adds after its further values: roast date, brews
-   * and last use.
+   * and last use; of a bean frozen on its own the day it was frozen and its
+   * paused age.
    */
   private readonly facts = computed((): BeanCardCell[] => {
     const bean = this.bean();
+    if (this.frozen() && this.portions().length <= 1) {
+      return this.frozenFacts(bean);
+    }
     const usage = this.usage();
     const facts: BeanCardCell[] = [];
     if (bean.roastingDate) {
@@ -438,6 +447,23 @@ export class BeanCardComponent {
     }
     return facts;
   });
+
+  /** "Eingefroren am 17. Dez.", "Bohnenalter 29 Tage · pausiert". */
+  private frozenFacts(bean: BeanEntry): BeanCardCell[] {
+    const facts: BeanCardCell[] = [];
+    if (bean.frozenDate) {
+      const day = this.day(moment(bean.frozenDate).unix());
+      facts.push({
+        key: 'frozenOn',
+        label: this.t('BEAN_CARD_FROZEN_ON_LABEL'),
+        shown: day.shown,
+        spoken: day.spoken,
+      });
+    }
+    const age = this.cell(bean, 'roastingDate');
+    // Keyed as the roast date: only compact adds it, the others show the age.
+    return age.shown ? [...facts, { ...age, key: 'roastDate' }] : facts;
+  }
 
   protected readonly portionsName = computed(() =>
     this.t('A11Y.BEANS_OF_GROUP', { name: this.bean().name }),

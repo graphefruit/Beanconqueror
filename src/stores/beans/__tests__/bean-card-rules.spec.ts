@@ -371,17 +371,33 @@ describe('bean-card-rules', () => {
         frozenId: 'KO1',
       });
       expect(
-        beanLine(frozen, new Set(), {
-          age: '7 Tage alt',
-          since: 'seit 9. Okt.',
-        }),
+        beanLine(
+          frozen,
+          new Set(),
+          { age: '7 Tage alt', since: 'seit 9. Okt.' },
+          true,
+        ),
       ).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'seit 9. Okt.' }]);
-      // Without a day of freezing, as the other beans.
-      expect(beanLine(frozen, new Set(), { age: '7 Tage alt' })).toEqual([
+    });
+
+    it('names a bean frozen on its own in compact frozen with its id, without its age', () => {
+      const frozen = bean({
+        frozenDate: '2026-10-09T10:00:00.000Z',
+        frozenId: 'KO1',
+      });
+      const compact = { age: '7 Tage alt', since: 'seit 9. Okt.' };
+      expect(beanLine(frozen, new Set(), compact)).toEqual([
         { key: 'FROZEN_BEANS' },
         { text: 'KO1' },
-        { text: '7 Tage alt' },
       ]);
+      // An old bean frozen without an id says only that it is frozen.
+      expect(
+        beanLine(
+          bean({ frozenDate: '2024-03-02T10:00:00.000Z' }),
+          new Set(),
+          compact,
+        ),
+      ).toEqual([{ key: 'FROZEN_BEANS' }]);
     });
 
     it('names no id of one portion on the card of a bag of several', () => {

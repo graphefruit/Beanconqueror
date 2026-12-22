@@ -134,6 +134,38 @@ describe('beanRestLine', () => {
     ).toBeUndefined();
   });
 
+  it('leads a frozen bean with a snowflake and shows only what is left of it', () => {
+    expect(rest(250, 50, { frozen: true })).toEqual({
+      low: false,
+      portions: false,
+      dot: false,
+      strong: `200${_}g`,
+      quiet: '',
+      spoken: 'Rest 200 Gramm',
+      frozen: true,
+    });
+    expect(rest(250, 250, { frozen: true, compact: true })).toEqual(
+      jasmine.objectContaining({
+        fills: undefined,
+        strong: 'leer',
+        quiet: `Beutel 250${_}g`,
+        frozen: true,
+      }),
+    );
+    expect(rest(0, 0, { frozen: true })).toEqual(
+      jasmine.objectContaining({
+        quiet: 'Gewicht nicht erfasst',
+        frozen: true,
+      }),
+    );
+    expect(
+      rest(0, 0, { frozen: true, portions: { count: 3, grams: 180 } }),
+    ).toEqual(
+      jasmine.objectContaining({ strong: '3 Portionen', frozen: true }),
+    );
+    expect(rest(250, 50).frozen).toBeUndefined();
+  });
+
   it('says in the details how many brews the rest is enough for, shown at the end and said after it', () => {
     expect(rest(250, 37, { brewsLeft: 11 })).toEqual(
       jasmine.objectContaining({
