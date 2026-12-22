@@ -103,6 +103,12 @@ describe('roast rules', () => {
     expect(greenFree(0, 600, 120)).toBeNull();
   });
 
+  it('has nothing free, never less, once more was roasted than recorded', () => {
+    expect(greenFree(1000, 1200, 0)).toBe(0);
+    expect(greenFree(1000, 1200, 100)).toBe(0);
+    expect(greenFree(1000, 1200, 300)).toBe(100);
+  });
+
   describe('frozen portions', () => {
     // The bag left open is stored first and keeps the group, without a
     // frozen id; the portions are made later. Older portions may lack a

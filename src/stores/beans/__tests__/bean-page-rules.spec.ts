@@ -109,6 +109,16 @@ describe('bean page rules', () => {
       });
     });
 
+    it('shows nothing left and how much more was used than recorded', () => {
+      expect(greenBeanStock(1000, { count: 6, used: 1200 }, 'de', t)).toEqual({
+        value: '0\u00a0g',
+        note: [
+          'GREEN_BEAN_OVER_USED {"weight":"200\u00a0g"}',
+          'BEAN_PAGE_ROASTS_OTHER {"count":6}',
+        ],
+      });
+    });
+
     it('reads a weight stored as text', () => {
       expect(greenBeanStock('1000', { count: 1, used: 120 }, 'en', t)).toEqual({
         value: '880 g',

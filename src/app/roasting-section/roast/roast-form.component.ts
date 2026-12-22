@@ -311,7 +311,7 @@ export class RoastFormComponent {
   });
   private readonly rest = computed(() => {
     const free = this.free();
-    return free === null ? null : free - this.green();
+    return free === null ? null : Math.max(0, free - this.green());
   });
 
   protected readonly head = computed(() =>

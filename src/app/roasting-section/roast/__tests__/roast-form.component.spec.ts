@@ -486,6 +486,33 @@ describe('RoastFormComponent', () => {
       expect(text()).toContain('15.8');
     });
 
+    it('has nothing left of a green bean roasted beyond its weight, and warns only once a weight is typed', async () => {
+      TestBed.inject(TranslateService).setTranslation('en', {
+        ROAST_HEAD_FREE: '{{grams}} free',
+        ROAST_HEAD_LEFT: '{{grams}} left',
+        ROAST_STOCK_OVER: 'more than {{grams}}',
+      });
+      TestBed.inject(TranslateService).use('en');
+      // 120 g were roasted of the 100 g bought.
+      await open(
+        { greenBeanUuid: 'kenya' },
+        [last],
+        [{ ...GREEN, weight: 100 }],
+      );
+      const warning = () =>
+        element().querySelector('#roast-form-stock-warning')?.textContent;
+
+      expect(headPieces()).toContain('0\u00a0g free');
+      expect(warning()).toBeUndefined();
+
+      await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '50');
+      expect(warning()).toBe('more than 0\u00a0g');
+      await save();
+      expect(showUndoToast).toHaveBeenCalledWith(
+        'ROAST_RECORDED\u00a0·\u00a00\u00a0g left',
+      );
+    });
+
     it('takes the weights from the scale and says so', async () => {
       await open({ greenBeanUuid: 'kenya' }, []);
       weight = 120.04;

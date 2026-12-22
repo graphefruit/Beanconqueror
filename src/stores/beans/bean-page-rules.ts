@@ -8,7 +8,10 @@ import { numberText, positiveDecimal } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { Translate } from '../core/translate';
-import { RoastUse } from '../green-beans/green-bean-rules';
+import {
+  RoastUse,
+  greenBeanStock as stockLeft,
+} from '../green-beans/green-bean-rules';
 
 /**
  * The rules of the one page that adds and edits beans and green beans: what
@@ -142,7 +145,10 @@ export function gramsText(grams: number, language: string): string {
 export interface GreenBeanStock {
   /** "2 400 g", or '' without a weight. */
   readonly value: string;
-  /** "600 g consumed", "5 roasts"; without a weight the roasts and why nothing is counted. */
+  /**
+   * "600 g consumed" or, beyond the weight recorded, "200 g more used", and
+   * "5 roasts"; without a weight the roasts and why nothing is counted.
+   */
   readonly note: readonly string[];
 }
 
@@ -164,13 +170,12 @@ export function greenBeanStock(
   if (total === 0) {
     return { value: '', note: [roasts, t('BEAN_PAGE_STOCK_NO_WEIGHT')] };
   }
-  const used = t('BEAN_PAGE_CONSUMED', {
-    weight: gramsText(use.used, language),
-  });
-  return {
-    value: gramsText(total - use.used, language),
-    note: [used, roasts],
-  };
+  const { grams, over } = stockLeft(total, use.used);
+  const used =
+    over > 0
+      ? t('GREEN_BEAN_OVER_USED', { weight: gramsText(over, language) })
+      : t('BEAN_PAGE_CONSUMED', { weight: gramsText(use.used, language) });
+  return { value: gramsText(grams, language), note: [used, roasts] };
 }
 
 /** The date a quick button sets: today, or `daysBack` days before. */
