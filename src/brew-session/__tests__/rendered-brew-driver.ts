@@ -171,7 +171,8 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public result(): BrewResult {
     const { around, page } = this;
-    return {
+    // A copy: what comes later belongs to the next result.
+    return structuredClone<BrewResult>({
       brew: page.data,
       flow: page.brewBrewing.brewBrewingGraphEl.flow_profile_raw,
       brews: around.db
@@ -193,7 +194,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       said: around.said,
       dialogs: around.opened,
       closed: around.closed.includes(BrewAddComponent.COMPONENT_ID),
-    };
+    });
   }
 
   public close(): readonly string[] {

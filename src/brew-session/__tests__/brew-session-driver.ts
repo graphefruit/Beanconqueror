@@ -1,4 +1,3 @@
-import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
@@ -43,7 +42,7 @@ export interface SavedBrew<T> {
 
 export interface BrewResult {
   /** The values of the brew now. */
-  readonly brew: Readonly<Brew>;
+  readonly brew: Readonly<IBrew>;
   /** What is recorded of it so far, in the format of the graph files. */
   readonly flow: BrewFlow;
   readonly brews: readonly SavedBrew<IBrew>[];
@@ -84,6 +83,7 @@ export interface BrewSessionDriver {
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;
+  /** What has come out up to now. */
   result(): BrewResult;
   /** Ends the test; returns what the app logged as an error, so that a swallowed one shows. */
   close(): readonly string[];
