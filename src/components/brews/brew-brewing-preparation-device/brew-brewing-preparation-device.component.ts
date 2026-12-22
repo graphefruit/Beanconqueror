@@ -47,6 +47,8 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
+import { BrewMachine } from '../../../brew-session/rules/start-rules';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -318,6 +320,12 @@ export class BrewBrewingPreparationDeviceComponent
   public get preparationDevice(): ConnectedMachine | undefined {
     return this.device();
   }
+  /** The same machine as the rules of the start take it. */
+  public readonly brewMachine = computed<BrewMachine | undefined>(() =>
+    this.device()
+      ? { type: this.shownMachine().type, choice: this.targets() ?? {} }
+      : undefined,
+  );
 
   protected readonly xenia = computed(() => this.deviceOf(XeniaDevice));
   protected readonly meticulous = computed(() =>
@@ -1366,12 +1374,9 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  /**
-   * The GaggiMate and the Gaggiuino are neither started nor read live by the
-   * app: their shots are imported, which the bar offers as its main button.
-   */
+  /** The bar offers to import a shot as its main button. */
   public readonly importOffered = computed(
-    () => !!this.gaggimate() || !!this.gaggiuino(),
+    () => MACHINE_CAPABILITIES[this.brewMachine()?.type]?.importOnly === true,
   );
 
   /** The form before the first import, which "Undo" brings back. */

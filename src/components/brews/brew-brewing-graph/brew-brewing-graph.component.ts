@@ -54,6 +54,7 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
+import { shotStart } from '../../../brew-session/rules/start-rules';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
@@ -2477,7 +2478,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
         PreparationDeviceType.XENIA
     ) {
-      if (this.data.preparationDeviceBrew.params.scriptStartId > 0) {
+      if (this.startsShotOf(PreparationDeviceType.XENIA)) {
         this.uiLog.log(`Xenia Script - Script start -  Trigger script`);
         const prepDeviceCall: XeniaDevice = this.brewComponent
           .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
@@ -2547,7 +2548,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const prepDeviceCall: MeticulousDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
 
-      if (this.data.preparationDeviceBrew.params.chosenProfileId !== '') {
+      if (this.startsShotOf(PreparationDeviceType.METICULOUS)) {
         this.uiLog.log(
           `A Meticulous profile was choosen, execute it - ${this.data.preparationDeviceBrew.params.chosenProfileId}`,
         );
@@ -3270,20 +3271,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** The brew starts this machine; the bar offers "Start" by the same rule. */
+  private startsShotOf(type: PreparationDeviceType): boolean {
+    const choice = this.data.preparationDeviceBrew?.params ?? {};
+    return shotStart({ type, choice }) === 'app';
+  }
+
   /** Starts the chosen program or place; listening modes leave the start to the machine. */
   private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
-    const params = this.data.preparationDeviceBrew?.params;
-    const mode = params?.selectedMode;
-    if (
-      mode === SanremoYOUMode.LISTENING ||
-      mode === SanremoYOUMode.LISTENING_AND_CONTROLLING
-    ) {
+    if (!this.startsShotOf(PreparationDeviceType.SANREMO_YOU)) {
       return;
     }
+    const { selectedMode, slot } = this.data.preparationDeviceBrew.params;
     const start =
-      mode === SanremoYOUMode.SLOT_CONTROLLING
-        ? prepDeviceCall.startSlot(params.slot)
-        : prepDeviceCall.startShot(mode);
+      selectedMode === SanremoYOUMode.SLOT_CONTROLLING
+        ? prepDeviceCall.startSlot(slot)
+        : prepDeviceCall.startShot(selectedMode);
     start.catch((_msg) => {
       this.uiLog.log('We could not start shot on sanremo: ' + _msg);
       this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
