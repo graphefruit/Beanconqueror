@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   EventEmitter,
   inject,
   input,
@@ -43,6 +44,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly destroyRef = inject(DestroyRef);
 
   public readonly label = input<string>();
   /**
@@ -216,9 +218,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
     this.takeClockTime();
     clearTimeout(this.fieldWrite);
-    this.fieldWrite = setTimeout(() => {
-      this.updateBrewTimerText();
-    }, 500);
+    // A machine that is still read resets the time after the form is gone.
+    if (!this.destroyRef.destroyed) {
+      this.fieldWrite = setTimeout(() => {
+        this.updateBrewTimerText();
+      }, 500);
+    }
   }
 
   private __preventEventClickOnIos(_event) {

@@ -413,14 +413,25 @@ describe('BrewTimerComponent', () => {
 
   it('lets nothing run on once its form is closed', async () => {
     await open(false);
-    press('start');
-    await settle(1.5);
+    const timer = fixture.componentInstance;
 
-    // Closed right after a reset, while the field is still to be written.
-    fixture.componentInstance.reset();
+    // Closed while it runs, with the field still to be written after a reset.
+    timer.reset();
+    timer.startTimer();
     fixture.destroy();
-    // The machine goes on reporting for a while.
-    fixture.componentInstance.startTimer(false, false);
+
+    expect(uninstallFakeClock).not.toThrow();
+  });
+
+  it('starts nothing anew for a machine that is still read once its form is closed', async () => {
+    await open(false);
+    const timer = fixture.componentInstance;
+    fixture.destroy();
+
+    // The barista mode resets a second after a shot, the next shot starts the time over.
+    timer.reset();
+    timer.initTimer(false);
+    timer.startTimer(false, false);
 
     expect(uninstallFakeClock).not.toThrow();
   });
