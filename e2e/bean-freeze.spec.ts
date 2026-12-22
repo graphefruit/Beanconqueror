@@ -209,6 +209,9 @@ test('thawing a whole frozen bean makes it available again and keeps the filters
   });
   const before = seededBean(data, BEANS.frozen);
   await showBeanSegment(page, 'Frozen');
+  // The filter sheet writes the filter of the list in full; the others stay.
+  const shown = await storedBeanFilters(page);
+  expect(shown).toMatchObject(filters);
 
   await beanAction(page, BEANS.frozen, 'Thaw');
   const sheet = thawSheet(page, BEANS.frozen);
@@ -240,7 +243,7 @@ test('thawing a whole frozen bean makes it available again and keeps the filters
 
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(3);
-  await expect.poll(() => storedBeanFilters(page)).toEqual(filters);
+  expect(await storedBeanFilters(page)).toEqual(shown);
 });
 
 test('thawing a part of a frozen portion splits it, and undo takes it back', async ({
