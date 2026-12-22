@@ -1199,6 +1199,11 @@ scale follows the Bluetooth events. The chips, the reconnect card and the
 announcement of a changed connection follow these signals, which the OnPush
 tab shell needs: a plain field would not be shown until the next tap.
 
+What the machine screen does is pinned by whole shots in
+`src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
+only through a driver, so they stay when the screen is built anew
+(rule R16 in [DEVELOPING.md](../DEVELOPING.md#rebuilding-brews-and-beans)).
+
 ### Limits in the browser
 
 The browser build runs as Capacitor's `web` platform, so every

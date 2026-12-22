@@ -958,8 +958,9 @@ change that rebuilds one of them, in addition to the rules above.
   fields; they cannot survive a rebuild and would hide what changed.
 - Enforced by: review; the rebuild change shows the pinning specs green before and after. For brewing
   they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver. Its
-  contract is `brew-session-driver.ts`; `rendered-brew-driver.ts` is the driver of the rendered form
-  and page. A rebuild brings a driver of its own and changes neither the contract nor the tests.
+  contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
+  mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page. A rebuild brings
+  a driver of its own and changes neither the contract nor the tests.
 
 **R17. What happens after saving a brew lives in the runner.**
 
