@@ -41,17 +41,54 @@ ion-content {
 .share-controls {
   display: flex;
   flex-direction: column;
+  gap: var(--bq-space-3);
+}
+
+// The switches on the edge of the sheet, in rows of 52 as every switch row.
+:host ion-list.share-switches {
+  margin: 0;
+
+  ion-item {
+    --min-height: 52px;
+  }
+}
+
+// A sentence with its symbol: a part left out (info), sharing failed (warning).
+.share-message {
+  display: flex;
   gap: var(--bq-space-2);
+  align-items: flex-start;
+  margin: 0 0 var(--bq-space-2);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+
+  ion-icon {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    margin-block-start: 0.1em;
+    color: var(--bq-text-secondary);
+  }
+}
+
+.share-failed ion-icon {
+  color: var(--bq-warn);
 }
 
 // "Colour" and the chosen one on the left, four circles on the right; when
-// the name no longer fits beside them, the circles move below it.
+// the name no longer fits beside them, the circles move below it. Below the
+// switches it keeps a section's distance.
 .share-colours {
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-1) var(--bq-space-2);
   align-items: center;
-  padding-block-start: var(--bq-space-2);
+  padding-block-start: var(--bq-space-1);
+}
+
+.share-top + .share-colours {
+  padding-block-start: var(--bq-space-6);
 }
 
 .share-colours-name {
@@ -161,6 +198,7 @@ ion-content {
   line-height: 1.3;
   text-align: start;
   overflow-wrap: break-word;
+  hyphens: manual;
 }
 
 // With a graph 9:16 at least, and the graph takes the height.
@@ -219,22 +257,16 @@ ion-content {
 }
 
 .share-foot {
-  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
+  padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
   border-block-start: 1px solid var(--bq-border-card);
   background: var(--bq-surface-sheet);
 }
 
-.share-failed {
-  margin: 0 0 var(--bq-space-2);
-  color: var(--bq-text-primary);
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-}
-
-.share-go {
-  --border-radius: var(--bq-radius-pill);
-  min-height: var(--bq-touch-target);
-  margin: 0;
+// As wide as the sheet, also in the tablet dialog (app.scss narrows a block
+// button there), and 48 high as the main action of the redesigned screens.
+:host ion-footer ion-button.share-go {
+  min-height: var(--bq-space-12);
+  max-width: none;
 }
 
 // Looks disabled while busy but stays focusable: a disabled button would drop

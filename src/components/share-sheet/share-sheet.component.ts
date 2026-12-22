@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,14 +9,27 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
 
-import { IonButton, IonContent, IonFooter, IonIcon } from '@ionic/angular';
+import {
+  IonButton,
+  IonContent,
+  IonFooter,
+  IonIcon,
+  IonItem,
+  IonList,
+  IonToggle,
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { shareOutline } from 'ionicons/icons';
+import {
+  informationCircleOutline,
+  shareOutline,
+  warningOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -30,9 +44,43 @@ export const SHARE_IMAGE_WIDTH = 1080;
 /** Width the picture is laid out at before it is scaled to the preview. */
 const STAGE_WIDTH = 360;
 
+function lines(element: HTMLElement): number {
+  return Math.round(
+    element.offsetHeight / parseFloat(getComputedStyle(element).lineHeight),
+  );
+}
+
+/**
+ * Moves the column beside the name of a picture (rating, frozen id) below
+ * the name, onto its edge, when the name beside it runs over or takes more
+ * lines than below it. Measured, not guessed from its letters: the picture is
+ * laid out at one width, so it holds for the image as well.
+ */
+export function fitShareHead(head: HTMLElement | null): void {
+  const name = head?.querySelector<HTMLElement>('.share-bean');
+  if (!head?.querySelector('.share-side') || !name) {
+    return;
+  }
+  head.classList.remove('share-head-below');
+  const beside = lines(name);
+  const over = name.scrollWidth > name.clientWidth + 1;
+  head.classList.add('share-head-below');
+  if (!over && lines(name) >= beside) {
+    head.classList.remove('share-head-below');
+  }
+}
+
+/** A switch of what goes into the picture, e.g. "Show graph". */
+export interface ShareSwitch {
+  readonly key: string;
+  readonly labelKey: string;
+  readonly on: boolean;
+}
+
 /**
  * The sheet a brew or a bean is shared from: on top what goes into the
- * picture (the switches the page puts in `[share-top]`), then the colour,
+ * picture (`switches`, and a `notice` of a part that could not be drawn),
+ * then the colour,
  * then the picture itself, which is what is shared; "Share" in a fixed foot.
  * The page puts the content of the card in; frame and brand are drawn here.
  * Shared, the sheet closes; cancelled, it stays without a word; failed, a
@@ -43,12 +91,16 @@ const STAGE_WIDTH = 360;
   templateUrl: './share-sheet.component.html',
   styleUrl: './share-sheet.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonContent,
     IonFooter,
     IonButton,
     IonIcon,
+    IonList,
+    IonItem,
+    IonToggle,
     SheetHeadComponent,
   ],
 })
@@ -67,6 +119,10 @@ export class ShareSheetComponent {
   public readonly ready = input(true);
   /** The tablet dialog: the picture beside the controls. */
   public readonly wide = input(false);
+  public readonly switches = input<readonly ShareSwitch[]>([]);
+  /** Key of a sentence above the switches, e.g. that the graph is missing. */
+  public readonly notice = input<string | undefined>(undefined);
+  public readonly switched = output<{ key: string; on: boolean }>();
 
   protected readonly palettes = SHARE_PALETTES;
   protected readonly sharing = signal(false);
@@ -86,13 +142,26 @@ export class ShareSheetComponent {
   protected readonly boxHeight = signal<number | undefined>(undefined);
 
   public constructor() {
-    addIcons({ shareOutline });
+    addIcons({ informationCircleOutline, shareOutline, warningOutline });
     const fit = new ResizeObserver(() => this.fit());
     inject(DestroyRef).onDestroy(() => fit.disconnect());
     afterNextRender(() => {
       fit.observe(this.box().nativeElement);
       fit.observe(this.stage().nativeElement);
+      // The name is measured once more in the font of the picture.
+      void document.fonts?.ready.then(() => this.fitHead());
     });
+    // Without graph or photo the head is a step larger.
+    afterRenderEffect(() => {
+      this.plain();
+      this.fitHead();
+    });
+  }
+
+  private fitHead(): void {
+    fitShareHead(
+      this.picture().nativeElement.querySelector<HTMLElement>('.share-head'),
+    );
   }
 
   /** Scales the picture to the width of the preview, which takes its height. */

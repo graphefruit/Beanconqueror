@@ -21,6 +21,7 @@ import { UILog } from '../../../services/uiLog';
 import { BeanUsage } from '../../../stores/beans/bean-usage.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { ShareSheetComponent } from '../../share-sheet/share-sheet.component';
+import { ShareStarsComponent } from '../../share-sheet/share-stars.component';
 import { BeanShareComponent } from '../bean-share.component';
 
 type Spies<K extends string> = Record<K, jasmine.Spy>;
@@ -62,7 +63,7 @@ describe('BeanShareComponent', () => {
 
     TestBed.overrideComponent(BeanShareComponent, {
       set: {
-        imports: [TranslatePipe, ShareSheetComponent],
+        imports: [TranslatePipe, ShareSheetComponent, ShareStarsComponent],
         schemas: [NO_ERRORS_SCHEMA],
       },
     });
@@ -128,7 +129,7 @@ describe('BeanShareComponent', () => {
     host.querySelectorAll<HTMLButtonElement>('[role="radio"]');
 
   const picture = (host: HTMLElement) =>
-    host.querySelector<HTMLElement>('[role="img"]');
+    host.querySelector<HTMLElement>('.share-frame[role="img"]');
 
   it('shows the bean card as a picture named after its content, without its price', async () => {
     const host = await show();
@@ -157,9 +158,17 @@ describe('BeanShareComponent', () => {
 
     expect(picture(host).querySelectorAll('svg.share-mark').length).toBe(2);
     expect(picture(host).querySelector('ion-icon')).toBeNull();
-    expect(picture(host).querySelector('.share-frozen-id').textContent).toBe(
-      'F-7',
-    );
+    const frozenId = picture(host).querySelector('.share-frozen-id');
+    expect(frozenId.textContent).toBe('F-7');
+    // Set apart as a code, as on the label of the bag.
+    const look = getComputedStyle(frozenId);
+    expect([look.fontWeight, parseFloat(look.letterSpacing) > 0]).toEqual([
+      '600',
+      true,
+    ]);
+    expect(
+      picture(host).querySelector('.share-tile img').getAttribute('src'),
+    ).toBe('assets/custom-ion-icons/beanconqueror-beans.svg');
     expect(picture(host).getAttribute('aria-label')).toMatch(
       /^Image of the bean: Frozen\. Favourite\. Yirgacheffe, Tonino\. Frozen id: F - 7\./,
     );
@@ -172,13 +181,13 @@ describe('BeanShareComponent', () => {
     expect(ratings.length).toBe(2);
     expect(ratings[0].querySelectorAll('svg.share-bean-mark').length).toBe(5);
     expect(ratings[0].querySelectorAll('.share-star-empty').length).toBe(3);
-    expect(ratings[1].querySelectorAll('.share-star-empty').length).toBe(1);
+    expect(ratings[1].querySelectorAll('[data-star="empty"]').length).toBe(1);
 
     settings.bean_rating_steps = 0.5;
     host = await show(makeBean({ rating: 3.5 }));
     const halves = picture(host).querySelector('.share-rating');
-    expect(halves.querySelectorAll('.share-star-half').length).toBe(1);
-    expect(halves.querySelectorAll('.share-star-empty').length).toBe(1);
+    expect(halves.querySelectorAll('[data-star="half"]').length).toBe(1);
+    expect(halves.querySelectorAll('[data-star="empty"]').length).toBe(1);
     expect(halves.textContent).not.toContain('3.5');
 
     settings.bean_rating = 10;
@@ -277,7 +286,9 @@ describe('BeanShareComponent', () => {
   });
 
   const photoToggle = (host: HTMLElement) =>
-    host.querySelector('.share-photo-toggle');
+    [...host.querySelectorAll('ion-toggle')].find((toggle) =>
+      toggle.textContent.includes('SHARE_CARD.SHOW_PHOTO'),
+    ) ?? null;
 
   /** Until the photo is read and decoded, or it is clear it never will be. */
   async function photoSettled(): Promise<void> {
@@ -309,14 +320,14 @@ describe('BeanShareComponent', () => {
       'beans/a.png',
     );
     expect(photoToggle(host)).not.toBeNull();
-    expect(picture(host).querySelector('img')).toBeNull();
+    expect(picture(host).querySelector('img.share-photo')).toBeNull();
     expect(picture(host).getAttribute('aria-label')).not.toContain('Photo');
 
     photoToggle(host).dispatchEvent(
       new CustomEvent('ionChange', { detail: { checked: true } }),
     );
     fixture.detectChanges();
-    const photo = picture(host).querySelector('img');
+    const photo = picture(host).querySelector('img.share-photo');
     expect(photo.getAttribute('src')).toBe(`data:image/png;base64,${PIXEL}`);
     expect(photo.getAttribute('alt')).toBe('');
     expect(picture(host).getAttribute('aria-label')).toMatch(
@@ -327,7 +338,7 @@ describe('BeanShareComponent', () => {
       new CustomEvent('ionChange', { detail: { checked: false } }),
     );
     fixture.detectChanges();
-    expect(picture(host).querySelector('img')).toBeNull();
+    expect(picture(host).querySelector('img.share-photo')).toBeNull();
   });
 
   it('leaves the photo away when its file is missing or cannot be drawn', async () => {

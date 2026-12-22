@@ -7,41 +7,13 @@
   [plain]="!graphShown()"
   [ready]="ready()"
   [wide]="tablet()"
+  [switches]="switches()"
+  [notice]="notice()"
+  (switched)="switched($event)"
 >
-  <div share-top>
-    @if (graphFailed()) {
-      <p class="share-hint" role="status">{{ 'SHARE_CARD.GRAPH_FAILED' | translate }}</p>
-    }
-    @if (graphOffered() || content.note) {
-      <ion-list class="bq-rows share-switches">
-        @if (graphOffered()) {
-          <ion-item>
-            <ion-toggle
-              justify="space-between"
-              [checked]="showGraph()"
-              (ionChange)="showGraph.set($event.detail.checked)"
-            >
-              {{ 'SHARE_CARD.SHOW_GRAPH' | translate }}
-            </ion-toggle>
-          </ion-item>
-        }
-        @if (content.note) {
-          <ion-item>
-            <ion-toggle
-              justify="space-between"
-              [checked]="showNote()"
-              (ionChange)="showNote.set($event.detail.checked)"
-            >
-              {{ 'SHARE_CARD.SHOW_NOTE' | translate }}
-            </ion-toggle>
-          </ion-item>
-        }
-      </ion-list>
-    }
-  </div>
     <div class="share-head">
       <!-- As the brew card shows it: some icons are photos of the device. -->
-      <img class="share-icon" [src]="icon()" alt="" />
+      <span class="share-tile"><img [src]="icon()" alt="" /></span>
       <div class="share-title">
         <div class="share-date">
           <!-- The marks of the brew card, drawn inline: an ion-icon would
@@ -75,23 +47,20 @@
             @if (frozen === 'unfrozen') {)}
           }
           {{ content.bean }}
-          @if (content.roaster) {
-            <span class="share-roaster">({{ content.roaster }})</span>
-          }
         </div>
+        @if (content.roaster) {
+          <div class="share-roaster">({{ content.roaster }})</div>
+        }
       </div>
       @if (content.rating; as rating) {
-        <div class="share-rating">
-          @if (rating.stars !== undefined) {
-            @for (star of [1, 2, 3, 4, 5]; track star) {
-              <span
-                [class.share-star-half]="star === rating.stars + 0.5"
-                [class.share-star-empty]="star > rating.stars + 0.5"
-              >★</span>
+        <div class="share-side">
+          <div class="share-rating">
+            @if (rating.stars !== undefined) {
+              <app-share-stars [stars]="rating.stars" />
+            } @else {
+              {{ rating.value }}
             }
-          } @else {
-            {{ rating.value }}
-          }
+          </div>
         </div>
       }
     </div>

@@ -5,40 +5,12 @@
   [(palette)]="palette"
   [plain]="!photoShown()"
   [wide]="tablet()"
+  [switches]="switches()"
+  [notice]="notice()"
+  (switched)="switched($event)"
 >
-  <div share-top>
-    @if (photoFailed()) {
-      <p class="share-hint" role="status">{{ 'SHARE_CARD.PHOTO_FAILED' | translate }}</p>
-    }
-    @if (photoSrc() || content.hasNote) {
-      <ion-list class="bq-rows share-switches">
-        @if (photoSrc()) {
-          <ion-item>
-            <ion-toggle
-              class="share-photo-toggle"
-              justify="space-between"
-              [checked]="showPhoto()"
-              (ionChange)="showPhoto.set($event.detail.checked)"
-            >
-              {{ 'SHARE_CARD.SHOW_PHOTO' | translate }}
-            </ion-toggle>
-          </ion-item>
-        }
-        @if (content.hasNote) {
-          <ion-item>
-            <ion-toggle
-              justify="space-between"
-              [checked]="showNote()"
-              (ionChange)="showNote.set($event.detail.checked)"
-            >
-              {{ 'SHARE_CARD.SHOW_NOTE' | translate }}
-            </ion-toggle>
-          </ion-item>
-        }
-      </ion-list>
-    }
-  </div>
     <div class="share-head">
+      <span class="share-tile"><img src="assets/custom-ion-icons/beanconqueror-beans.svg" alt="" /></span>
       <div class="share-title">
         <div class="share-bean">
           <!-- The marks of the bean card, drawn inline: an ion-icon would
@@ -73,10 +45,10 @@
           @if (content.roastingType) {
             <span class="share-roasting-type">({{ content.roastingType }})</span>
           }
-          @if (content.roaster) {
-            <span class="share-roaster">{{ content.roaster }}</span>
-          }
         </div>
+        @if (content.roaster) {
+          <div class="share-roaster">{{ content.roaster }}</div>
+        }
       </div>
       <div class="share-side">
         @if (content.frozenId) {
@@ -101,12 +73,7 @@
         @if (content.rating; as rating) {
           <div class="share-rating">
             @if (rating.stars !== undefined) {
-              @for (star of [1, 2, 3, 4, 5]; track star) {
-                <span
-                [class.share-star-half]="star === rating.stars + 0.5"
-                [class.share-star-empty]="star > rating.stars + 0.5"
-              >★</span>
-              }
+              <app-share-stars [stars]="rating.stars" />
             } @else {
               {{ rating.value }}
             }
