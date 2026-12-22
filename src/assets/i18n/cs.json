@@ -1020,7 +1020,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nepodařilo se navázat spojení se zařízením Move 2. Ujistěte se, že jste dostatečně blízko zařízení a že je zapnutá funkce Bluetooth.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nepodařilo se obnovit připojení k Move 2. Ujistěte se prosím, že jste dostatečně blízko zařízení a že je zapnutá funkce Bluetooth.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Znovu se podařilo navázat spojení",
             "STOP_AT_WEIGHT": "Zastavit při váze",
             "TITLE": "Move 2",

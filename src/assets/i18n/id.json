@@ -1020,7 +1020,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Koneksi ke Move 2 tidak dapat dibuat. Pastikan Anda cukup dekat dengan perangkat dan Bluetooth telah diaktifkan.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Koneksi ke Move 2 tidak dapat dipulihkan. Pastikan Anda cukup dekat dengan perangkat dan Bluetooth telah diaktifkan.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Penyambungan kembali berhasil.",
             "STOP_AT_WEIGHT": "Berhenti berdasarkan berat",
             "TITLE": "Langkah 2",

@@ -1100,7 +1100,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "اتصال به Move 2 برقرار نشد. مطمئن شوید به دستگاه نزدیک هستید و بلوتوث فعال است",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "اتصال مجدد به Move 2 برقرار نشد. مطمئن شوید به دستگاه نزدیک هستید و بلوتوث فعال است",
             "RECONNECTION_COULD_BE_ESTABLISHED": "اتصال مجدد موفق بود",
             "STOP_AT_WEIGHT": "توقف در وزن تعیین‌شده",
             "TITLE": "Move 2",

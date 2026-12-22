@@ -1020,7 +1020,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Kunne ikke opprette tilkobling til Move 2. Sørg for at du er nær nok maskinen og at Bluetooth er aktivert.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Kunne ikke gjenopprette tilkoblingen til Move 2. Sørg for at du er nær nok maskinen og at Bluetooth er aktivert.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Gjenoppkoblingen var vellykket",
             "STOP_AT_WEIGHT": "Stopp ved vektterskel",
             "TITLE": "Move 2",
