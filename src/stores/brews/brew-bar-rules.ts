@@ -22,10 +22,8 @@ export interface BrewBarInput {
   readonly listening: boolean;
   readonly scale: boolean;
   readonly canTare: boolean;
-  /** "Start timer automatically?" is on for the connected scale. */
-  readonly autoStart: boolean;
-  /** A connected machine starts the brew, so "Start" starts it. */
-  readonly machine: boolean;
+  /** The first weight on the scale starts the brew, not the tap (startTriggers). */
+  readonly waitsForScale: boolean;
   /** Names what "Start" starts at the machine. */
   readonly startLabel?: BrewBarLabel;
   /** The setting that offers to ignore the weight of the scale. */
@@ -57,15 +55,15 @@ export function brewBarPhase(
 }
 
 /**
- * Before the start "Tare" · "Start" (without a scale only "Start"); with
- * "Start timer automatically?" the main button waits for the scale, then
+ * Before the start "Tare" · "Start" (without a scale only "Start"); where the
+ * first weight starts the brew the main button waits for the scale, then
  * "Start now". While the timer runs "Done"; beside it what can be taken
  * now: tare, ignoring the weight, bloom and first drip time while their
  * field is still open. After "Done" "Save", beside it reset, resume and the
  * rating. No button disappears that the timer offered before: reset and
  * resume stay reachable. A machine whose shots are imported offers "Import
- * brew" before the start and "Start timer" beside it; an imported shot is
- * saved with only the rating beside "Save".
+ * brew" before the start and the start of the timer beside it; an imported
+ * shot is saved with only the rating beside "Save".
  */
 export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
   const phase = brewBarPhase(_input);
@@ -104,7 +102,7 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
 function mainBefore(
   _input: BrewBarInput,
 ): Pick<BrewBarButtons, 'main' | 'mainLabel'> {
-  if (_input.autoStart && _input.scale && !_input.machine) {
+  if (_input.waitsForScale) {
     return { main: 'waitForScale' };
   }
   return _input.startLabel
@@ -113,9 +111,9 @@ function mainBefore(
 }
 
 /**
- * A machine whose shots are imported: "Import brew" before the start with
- * "Start timer" beside it, so the time by hand stays possible (V5 T8 point
- * 1); an imported shot is only saved, as "Start" would start it again.
+ * A machine whose shots are imported: "Import brew" before the start, and
+ * beside it the timer, by hand or from the first weight on; an imported shot
+ * is only saved, as "Start" would start it again.
  */
 function shotImportButtons(
   _input: BrewBarInput,
@@ -132,7 +130,11 @@ function shotImportButtons(
   if (_input.importOffered && _phase === 'before') {
     return {
       phase: _phase,
-      side: [..._tare, 'timer', ...(_input.hasTime ? ['reset' as const] : [])],
+      side: [
+        ..._tare,
+        _input.waitsForScale ? 'waitForScale' : 'timer',
+        ...(_input.hasTime ? ['reset' as const] : []),
+      ],
       main: 'import',
     };
   }

@@ -305,7 +305,8 @@ export class BrewBrewingPreparationDeviceComponent
   /**
    * The machine's target values of the brew. It is the brew's own object, so
    * that the form writes into the brew; code that changes it outside a
-   * template event publishes it again with publishTargets().
+   * template event publishes it again with publishTargets(), and so does a
+   * field that the bar follows.
    */
   protected readonly targets = computed(
     () => {
@@ -513,7 +514,7 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  private publishTargets(): void {
+  protected publishTargets(): void {
     this.targetsVersion.update((version) => version + 1);
   }
 

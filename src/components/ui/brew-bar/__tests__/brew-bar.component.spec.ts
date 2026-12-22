@@ -294,6 +294,7 @@ describe('BrewBarComponent names in the shipped texts', () => {
           'resume',
           'rate',
           'timer',
+          'waitForScale',
         ],
         main: 'save',
       });
@@ -302,7 +303,7 @@ describe('BrewBarComponent names in the shipped texts', () => {
       const sides = [
         ...(fixture.nativeElement as HTMLElement).querySelectorAll('.side'),
       ];
-      expect(sides.length).toBe(8);
+      expect(sides.length).toBe(9);
       for (const side of sides) {
         const word = side.querySelector('.word').textContent.trim();
         const name = side.getAttribute('aria-label');

@@ -3,7 +3,15 @@ export type BrewBarPhase = 'before' | 'waiting' | 'running' | 'done';
 
 /** A button beside the main button. */
 export type BrewBarSide =
-  'tare' | 'ignore' | 'bloom' | 'drip' | 'reset' | 'resume' | 'rate' | 'timer';
+  | 'tare'
+  | 'ignore'
+  | 'bloom'
+  | 'drip'
+  | 'reset'
+  | 'resume'
+  | 'rate'
+  | 'timer'
+  | 'waitForScale';
 
 /** The main button, which fills the rest of the line. */
 export type BrewBarMain =

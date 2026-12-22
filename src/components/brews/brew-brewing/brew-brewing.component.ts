@@ -81,7 +81,11 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
-import { startLockedBy } from '../../../brew-session/rules/start-rules';
+import {
+  shotStart,
+  startLockedBy,
+  startTriggers,
+} from '../../../brew-session/rules/start-rules';
 import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
@@ -619,6 +623,26 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
   /** Whole seconds of the timer, so the bar renders once a second. */
   private readonly timerSeconds = signal(0);
+  /** How the bar offers the start, by who starts the brew: a tap, the machine or the scale. */
+  private readonly offeredStart = computed(() => {
+    const graph = this.graph();
+    const section = this.preparationDeviceSection();
+    const triggers = startTriggers({
+      shot: shotStart(section?.brewMachine()),
+      barista: this.baristamode,
+      espresso: this.espresso(),
+      devices: {
+        scale: graph?.uiSmartScaleConnected === true,
+        pressureSensor: graph?.uiPressureConnected === true,
+        thermometer: graph?.uiTemperatureConnected === true,
+      },
+      settings: this.layoutSettings(),
+    });
+    return {
+      waitsForScale: triggers.weight,
+      startLabel: section?.sanremoStart(),
+    };
+  });
   /** The buttons of the bar "Brewing" of the add and edit form. */
   public readonly barButtons = computed(() => {
     const timer = this.brewTimer();
@@ -626,8 +650,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const graph = this.graph();
     const scale = graph?.uiSmartScaleConnected === true;
     const autoStart =
-      this.settings?.bluetooth_scale_listening_threshold_active === true;
-    const startLabel = this.preparationDeviceSection()?.sanremoStart();
+      this.layoutSettings().bluetooth_scale_listening_threshold_active === true;
     return brewBarButtons({
       started: status.started,
       running: status.running,
@@ -635,9 +658,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       listening: scale && autoStart && timer?.showListeningButton === false,
       scale,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
-      autoStart,
-      machine: !!startLabel,
-      startLabel,
+      ...this.offeredStart(),
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
       bloom: timer?.showBloomTimer === true,

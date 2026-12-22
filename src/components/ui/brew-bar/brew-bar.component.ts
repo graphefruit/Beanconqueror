@@ -71,6 +71,11 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
     word: 'A11Y.START_TIMER',
     name: 'A11Y.START_TIMER',
   },
+  waitForScale: {
+    icon: 'beanconqueror-listening-start',
+    word: 'A11Y.START_LISTENING_TO_SCALE',
+    name: 'A11Y.START_LISTENING_TO_SCALE',
+  },
 };
 
 interface MainButton {

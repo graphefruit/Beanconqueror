@@ -1,6 +1,7 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import {
   BrewSessionDriver,
   brewSessionDriver,
@@ -25,6 +26,11 @@ const {
   PROFILE_P1_CONTROLLING,
   SLOT_CONTROLLING,
 } = SanremoYOUMode;
+
+/** "Start timer automatically?" is on, so the first weight may start a brew. */
+const STARTS_BY_WEIGHT: Partial<ISettings> = {
+  bluetooth_scale_listening_threshold_active: true,
+};
 
 const sanremo = (mode: SanremoYOUMode) => new SanremoStub({ mode });
 const meticulous = (chosen = '') =>
@@ -71,7 +77,7 @@ describe('Starting a brew', () => {
     offered: BrewBarMain,
     told: readonly string[],
   ][] = [
-    ['no machine', () => undefined, 'start', []],
+    ['no machine', () => undefined, 'waitForScale', []],
     [
       'P1 of a Sanremo YOU',
       () => sanremo(PROFILE_P1_CONTROLLING),
@@ -97,15 +103,16 @@ describe('Starting a brew', () => {
       ['load evening', 'start'],
     ],
     ['the start script of a Xenia', () => xeniaStub(2), 'start', ['script 2']],
-    ['a Xenia without a start script', () => xeniaStub(0), 'start', []],
+    ['a Xenia without a start script', () => xeniaStub(0), 'waitForScale', []],
     ['a Move 2', () => move2Stub(), 'start', ['start']],
   ];
 
   for (const [name, make, offered, commands] of machines) {
-    it(`offers "${offered}" for ${name}`, async () => {
+    it(`offers "${offered}" for ${name}, where the weight could start it too`, async () => {
       await open({
         machine: make(),
         scale: new RecordedScale(),
+        settings: STARTS_BY_WEIGHT,
       });
       expect(driver.buttons()).toEqual({
         phase: 'before',
@@ -123,6 +130,7 @@ describe('Starting a brew', () => {
     await open({
       machine: sanremoPlace(),
       scale: new RecordedScale(),
+      settings: STARTS_BY_WEIGHT,
     });
 
     expect(main()).toBe('start');
@@ -130,18 +138,58 @@ describe('Starting a brew', () => {
   });
 
   for (const machine of ['GAGGIMATE', 'GAGGIUINO'] as const) {
-    it(`starts the timer by hand beside the import from a ${machine}`, async () => {
-      await open({ machine: importedMachineStub(machine) });
+    it(`waits for the scale beside the import from a ${machine}, and starts with the weight`, async () => {
+      const scale = new RecordedScale();
+      await open({
+        machine: importedMachineStub(machine),
+        scale,
+        settings: STARTS_BY_WEIGHT,
+      });
       expect(driver.buttons()).toEqual({
         phase: 'before',
-        side: ['timer'],
+        side: ['tare', 'waitForScale'],
         main: 'import',
       });
+
+      await driver.press('waitForScale');
+      scale.put({ brew: 0.5 });
+      await driver.wait(1000);
+      expect(phase()).toBe('running');
+    });
+
+    it(`starts the timer by hand beside the import from a ${machine} without a scale`, async () => {
+      await open({
+        machine: importedMachineStub(machine),
+        settings: STARTS_BY_WEIGHT,
+      });
+      expect(driver.buttons().side).toEqual(['timer']);
 
       await driver.press('timer');
       expect(phase()).toBe('running');
     });
   }
+
+  it('offers what fits the script chosen for a Xenia', async () => {
+    await open({
+      machine: xeniaStub(0),
+      scale: new RecordedScale(),
+      settings: STARTS_BY_WEIGHT,
+    });
+    const choice = [...document.querySelectorAll('ion-select')].find(
+      ({ label }) =>
+        label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
+    );
+    const choose = async (value: number) => {
+      choice.value = value;
+      choice.dispatchEvent(new CustomEvent('ionChange', { detail: { value } }));
+      await driver.wait(200);
+    };
+
+    await choose(1);
+    expect(main()).toBe('start');
+    await choose(0);
+    expect(main()).toBe('waitForScale');
+  });
 
   it('begins a shot started at a Meticulous with its report', async () => {
     const machine = meticulous();
