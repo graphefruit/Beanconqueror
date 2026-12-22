@@ -30,13 +30,12 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { timerDisplayFormat } from '../../../brew-session/rules/timer-status';
+import { timerText } from '../../../brew-session/rules/timer-status';
 import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
-import { UIHelper } from '../../../services/uiHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 
 @Component({
@@ -60,7 +59,6 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 })
 export class BrewMaximizeControlsComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  readonly uiHelper = inject(UIHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly platform = inject(Platform);
   private readonly destroyRef = inject(DestroyRef);
@@ -101,25 +99,13 @@ export class BrewMaximizeControlsComponent implements OnInit {
   }
 
   private __writeTimeNative() {
-    const format = timerDisplayFormat(
-      this.brew.brew_time >= 3600,
+    const writingVal = timerText(
+      {
+        seconds: this.brew.brew_time,
+        milliseconds: this.brew.brew_time_milliseconds,
+      },
       this.settings,
     );
-    let writingVal = '';
-    if (this.settings.brew_milliseconds === false) {
-      writingVal = String(
-        this.uiHelper.formatSeconds(this.brew.brew_time, format),
-      );
-    } else {
-      writingVal = String(
-        this.uiHelper.formatSecondsAndMilliseconds(
-          this.brew.brew_time,
-          this.brew.brew_time_milliseconds,
-          format,
-        ),
-      );
-    }
-
     if (this.timerElement?.nativeElement) {
       window.requestAnimationFrame(() => {
         this.timerElement.nativeElement.innerHTML = writingVal;

@@ -33,10 +33,9 @@ import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { CameraPreview } from '@capgo/camera-preview';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { UIHelper } from 'src/services/uiHelper';
 import { UILog } from 'src/services/uiLog';
 import { UIToast } from 'src/services/uiToast';
-import { timerDisplayFormat } from '../../../brew-session/rules/timer-status';
+import { timerText } from '../../../brew-session/rules/timer-status';
 import { Brew } from '../../../classes/brew/brew';
 import { sleep } from '../../../classes/devices';
 import { PressureDevice } from '../../../classes/devices/pressureBluetoothDevice';
@@ -115,7 +114,6 @@ const LIVE_UNIT: Readonly<Record<LiveValue, string>> = {
 })
 export class BrewFlowComponent implements OnDestroy, OnInit {
   private readonly modalController = inject(ModalController);
-  readonly uiHelper = inject(UIHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly platform = inject(Platform);
@@ -342,18 +340,12 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   }
 
   private __writeTimeNative() {
-    const format = timerDisplayFormat(
-      this.brew.brew_time >= 3600,
+    const writingVal = timerText(
+      {
+        seconds: this.brew.brew_time,
+        milliseconds: this.brew.brew_time_milliseconds,
+      },
       this.settings,
-    );
-    const writingVal = String(
-      this.settings.brew_milliseconds === false
-        ? this.uiHelper.formatSeconds(this.brew.brew_time, format)
-        : this.uiHelper.formatSecondsAndMilliseconds(
-            this.brew.brew_time,
-            this.brew.brew_time_milliseconds,
-            format,
-          ),
     );
     const drip = liveDripSeconds(
       this.brew.brew_time,

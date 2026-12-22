@@ -11,7 +11,6 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewTimerComponent } from '../../../../components/brew-timer/brew-timer.component';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
-import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewMaximizeControlsComponent } from '../brew-maximize-controls.component';
 
@@ -35,10 +34,6 @@ describe('BrewMaximizeControlsComponent', () => {
         {
           provide: ModalController,
           useValue: { dismiss },
-        },
-        {
-          provide: UIHelper,
-          useValue: jasmine.createSpyObj('UIHelper', ['formatSeconds']),
         },
         { provide: UISettingsStorage, useValue: settingsStorage },
         {
@@ -140,13 +135,10 @@ describe('BrewMaximizeControlsComponent', () => {
     Object.assign(fixture.componentInstance, {
       brewTimerTickedEvent: ticked,
     });
-    const helper = TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>;
-    helper.formatSeconds.and.returnValue('0:00');
     fixture.detectChanges();
     fixture.componentInstance.ionViewDidEnter();
 
     fixture.componentInstance.brew.brew_time = 7;
-    helper.formatSeconds.and.returnValue('0:07');
     ticked.emit();
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -154,15 +146,12 @@ describe('BrewMaximizeControlsComponent', () => {
       '.information-tile-no-overflow',
     );
     expect(time.textContent).toBe('0:07');
-    expect(helper.formatSeconds.calls.mostRecent().args).toEqual([7, 'm:ss']);
 
     // A brew that runs past the hour while the view is open shows the hours.
     fixture.componentInstance.brew.brew_time = 3605;
     ticked.emit();
-    expect(helper.formatSeconds.calls.mostRecent().args).toEqual([
-      3605,
-      'H:mm:ss',
-    ]);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(time.textContent).toBe('1:00:05');
 
     fixture.destroy();
     expect(ticked.observed).toBeFalse();

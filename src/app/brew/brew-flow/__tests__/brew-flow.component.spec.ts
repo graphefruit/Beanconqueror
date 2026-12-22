@@ -81,7 +81,6 @@ describe('BrewFlowComponent', () => {
         brewTemperatureGraphEvent: new EventEmitter(),
         brewTimerTickedEvent: new EventEmitter(),
         bleManager: { getScale: () => undefined },
-        uiHelper: { formatSeconds: () => '00:00' },
         modalController: jasmine.createSpyObj('modal', ['dismiss']),
         releaseBack: () => undefined,
         destroyRef: { onDestroy: () => () => undefined },
@@ -134,13 +133,7 @@ describe('BrewFlowComponent', () => {
 
     it('shows the hours of a brew that runs past an hour', async () => {
       const time = document.createElement('span');
-      Object.assign(component, {
-        timerElement: { nativeElement: time },
-        // Shows the format the time is written in.
-        uiHelper: {
-          formatSeconds: (_seconds: number, format: string) => format,
-        },
-      });
+      Object.assign(component, { timerElement: { nativeElement: time } });
       await component.ionViewDidEnter();
 
       component.brew.brew_time = 3661;
@@ -149,7 +142,7 @@ describe('BrewFlowComponent', () => {
       ].emit();
       await new Promise((resolve) => requestAnimationFrame(resolve));
 
-      expect(time.textContent).toBe('H:mm:ss');
+      expect(time.textContent).toBe('1:01:01');
     });
 
     it('lets go of its graph when closed and sizes nothing after', async () => {
