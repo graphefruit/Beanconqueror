@@ -22,7 +22,7 @@
     'titles titles titles';
   grid-template-columns: var(--bq-touch-target) minmax(0, 1fr) auto;
   align-items: center;
-  padding-block-start: 2px;
+  padding-block-start: calc(var(--bq-space-1) / 2);
   padding-inline: var(--bq-space-2);
 }
 
@@ -33,7 +33,7 @@
 .titles {
   grid-area: titles;
   min-width: 0;
-  padding: 2px var(--bq-space-2) var(--bq-space-2);
+  padding: calc(var(--bq-space-1) / 2) var(--bq-space-2) var(--bq-space-2);
 }
 
 h1 {
@@ -55,7 +55,7 @@ h1 {
   display: flex;
   grid-area: actions;
   align-items: center;
-  gap: 2px;
+  gap: calc(var(--bq-space-1) / 2);
 }
 
 ion-button {
