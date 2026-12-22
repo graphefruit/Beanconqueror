@@ -4,7 +4,6 @@ import {
   uninstallFakeClock,
   useFakeClock,
 } from '../../test-utils/fake-clock';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { NEW_TIMER_STATUS } from '../rules/timer-status';
 import { ClockPace, SessionClock } from '../session-clock';
 
@@ -313,34 +312,50 @@ describe('SessionClock', () => {
     }
   });
 
-  itKnownWrong(
-    'leaves the whole pause out when it is paused twice',
-    'the time between the two pauses counts',
-    async () => {
-      clock.start();
-      await advance(2000);
-      clock.pause();
-      await advance(3000);
-      clock.pause();
-      await advance(1000);
-      clock.resume();
+  it('leaves the whole pause out when it is paused twice', async () => {
+    clock.start();
+    await advance(2000);
+    clock.pause();
+    await advance(3000);
+    clock.pause();
+    await advance(1000);
+    clock.resume();
 
-      expect(clock.elapsed()).toBe(2000);
-    },
-  );
+    expect(clock.elapsed()).toBe(2000);
+  });
 
-  itKnownWrong(
-    'leaves a pause out once when it is resumed twice',
-    'the pause is taken off twice, so the time runs below zero',
-    async () => {
-      clock.start();
-      await advance(2000);
-      clock.pause();
-      await advance(3000);
-      clock.resume();
-      clock.resume();
+  it('leaves a pause out once when it is resumed twice', async () => {
+    clock.start();
+    await advance(2000);
+    clock.pause();
+    await advance(3000);
+    clock.resume();
+    clock.resume();
 
-      expect(clock.elapsed()).toBe(2000);
-    },
-  );
+    expect(clock.elapsed()).toBe(2000);
+  });
+
+  it('counts on undisturbed when it is resumed while it runs', async () => {
+    clock.start({ seconds: 10, milliseconds: 0 });
+    await advance(2400);
+
+    clock.resume();
+    expect(clock.elapsed()).toBe(12_400);
+    await advance(600);
+
+    expect(ticks.slice(2)).toEqual([[3000, 13, 0]]);
+  });
+
+  it('counts from zero when it is resumed after a reset', async () => {
+    clock.start();
+    await advance(5400);
+    clock.pause();
+
+    clock.reset();
+    clock.resume();
+    expect(clock.elapsed()).toBe(0);
+    await advance(1000);
+
+    expect(clock.seconds()).toBe(1);
+  });
 });

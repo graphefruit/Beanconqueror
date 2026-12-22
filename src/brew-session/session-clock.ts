@@ -27,9 +27,10 @@ export class SessionClock {
   private readonly shownSeconds = signal(0);
   /** No signal: it can change a hundred times a second. */
   private shownMilliseconds = 0;
-  /** When the clock would have started, had it never been paused. */
+  /** When the running clock would have started, had it never been paused. */
   private startedAt = 0;
-  private pausedAt = 0;
+  /** The exact milliseconds a standing clock resumes from. */
+  private held = 0;
   private nextTick: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
   private readonly ticked = new Subject<ClockTime>();
@@ -74,28 +75,33 @@ export class SessionClock {
     this.run();
   }
 
-  /** Stops at the time of the last tick; it resumes from the exact one. */
+  /**
+   * Stops at the time of the last tick; it resumes from the exact one. The
+   * scale, a machine and the user can stop the same brew: the first one counts.
+   */
   public pause(): void {
     this.stop();
-    this.pausedAt = Date.now();
   }
 
   public resume(): void {
-    this.startedAt += Date.now() - this.pausedAt;
+    if (this.running()) {
+      return;
+    }
+    this.startedAt = Date.now() - this.held;
     this.run();
   }
 
   public reset(): void {
     this.stop();
     this.started.set(false);
-    this.show({ seconds: 0, milliseconds: 0 });
+    this.set({ seconds: 0, milliseconds: 0 });
   }
 
   /** Sets the time to go on from: at once while it runs, after a pause once it resumes. */
   public set(time: ClockTime): void {
     this.show(time);
-    this.pausedAt = Date.now();
-    this.startedAt = this.pausedAt - inMilliseconds(time);
+    this.held = inMilliseconds(time);
+    this.startedAt = Date.now() - this.held;
   }
 
   /** Shows a stored or imported time, which only a new start counts on from. */
@@ -124,6 +130,10 @@ export class SessionClock {
   }
 
   private stop(): void {
+    if (!this.running()) {
+      return;
+    }
+    this.held = this.elapsed();
     clearTimeout(this.nextTick);
     this.running.set(false);
   }
