@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  forwardRef,
   HostListener,
   inject,
   Input,
@@ -63,7 +64,8 @@ declare var window;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     BrewDeviceChipComponent,
-    BrewBrewingComponent,
+    // The graph of the form loads the helper that opens this page.
+    forwardRef(() => BrewBrewingComponent),
     TranslatePipe,
     IonHeader,
     IonButton,

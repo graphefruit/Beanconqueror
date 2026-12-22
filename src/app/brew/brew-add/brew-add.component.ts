@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   ElementRef,
+  forwardRef,
   HostListener,
   inject,
   Input,
@@ -93,7 +94,8 @@ import { SettingsPopoverBluetoothActionsComponent } from '../../settings/setting
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     BrewDeviceChipComponent,
-    BrewBrewingComponent,
+    // The graph of the form loads the helper that opens this page.
+    forwardRef(() => BrewBrewingComponent),
     DisableDoubleClickDirective,
     TranslatePipe,
     IonHeader,
