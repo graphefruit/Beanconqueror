@@ -48,6 +48,20 @@ function chain(
   return grindChain(prefillIndex(brews), choice, options);
 }
 
+/** The brews as a list that counts how often one is taken out of it. */
+function counted(brews: readonly unknown[]) {
+  let taken = 0;
+  const list = new Proxy(brews, {
+    get(target, key) {
+      if (/^\d+$/.test(String(key))) {
+        taken++;
+      }
+      return Reflect.get(target, key) as unknown;
+    },
+  });
+  return { list, read: () => taken };
+}
+
 describe('grindChain', () => {
   it('takes the newest setting of this bean, grinder and preparation', () => {
     const brews = [
@@ -223,22 +237,23 @@ describe('grindChain', () => {
     ).toBeUndefined();
   });
 
-  it('indexes 30,000 brews in one pass and answers a change within a few milliseconds', () => {
-    const brews = Array.from({ length: 30_000 }, (_, i) =>
-      brew({
-        at: 1_600_000_000 + i * 60,
-        bean: `bean${i % 400}`,
-        mill: `mill${i % 4}`,
-        prep: `prep${i % 7}`,
-        grind: String(i % 30),
-        speed: i % 3 === 0 ? 900 : 0,
-      }),
+  it('reads each of 30,000 brews once for the index and none for a change', () => {
+    const { list, read } = counted(
+      Array.from({ length: 30_000 }, (_, i) =>
+        brew({
+          at: 1_600_000_000 + i * 60,
+          bean: `bean${i % 400}`,
+          mill: `mill${i % 4}`,
+          prep: `prep${i % 7}`,
+          grind: String(i % 30),
+          speed: i % 3 === 0 ? 900 : 0,
+        }),
+      ),
     );
 
-    let started = performance.now();
-    const index = prefillIndex(brews);
-    const indexing = performance.now() - started;
-    started = performance.now();
+    const index = prefillIndex(list);
+    expect(read()).toBe(30_000);
+
     for (let i = 0; i < 100; i++) {
       grindChain(index, {
         group: `bean${i}`,
@@ -246,10 +261,7 @@ describe('grindChain', () => {
         preparation: `prep${i % 7}`,
       });
     }
-    const perChange = (performance.now() - started) / 100;
-
-    expect(indexing).toBeLessThan(150);
-    expect(perChange).toBeLessThan(2);
+    expect(read()).toBe(30_000);
   });
 });
 
