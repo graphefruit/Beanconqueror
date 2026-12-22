@@ -9,6 +9,7 @@ import {
   Move2Params,
 } from '../../../../classes/preparationDevice/move2/move2Device';
 import { Settings } from '../../../../classes/settings/settings';
+import { Vessel } from '../../../../classes/vessel/vessel';
 import { Water } from '../../../../classes/water/water';
 import { BrewTimerComponent } from '../../../../components/brew-timer/brew-timer.component';
 import { TimerComponent } from '../../../../components/timer/timer.component';
@@ -485,6 +486,32 @@ describe('A new brew that starts from an earlier one', () => {
         expect(brew.grind_size).toBe('20');
       });
 
+      for (const { how, enter } of [
+        {
+          how: 'the form opens with it',
+          enter: () => open({ preparation: 'espresso' }),
+        },
+        {
+          how: 'it is chosen in the form',
+          enter: async () => {
+            const brew = await open({ preparation: 'aeropress' });
+            await form.choose('Preparation', 'espresso');
+            return brew;
+          },
+        },
+      ]) {
+        it(`fills in the vessel of a preparation that does when ${how}`, async () => {
+          espresso.manage_parameters.set_last_coffee_brew = true;
+          last.vessel = 'mug';
+          stored = { ...stored, vessels: [named(new Vessel(), 'mug')] };
+
+          const brew = await enter();
+
+          expect(brew.method_of_preparation).toBe('espresso');
+          expect(brew.vessel).toBe('mug');
+        });
+      }
+
       it('leaves an archived preparation out of it', async () => {
         espresso.manage_parameters.set_last_coffee_brew = true;
         espresso.finished = true;
@@ -560,10 +587,7 @@ describe('A new brew that starts from an earlier one', () => {
 
       await repeatOnScreen();
 
-      const grinder = [...form.element.querySelectorAll('ion-select')].find(
-        (select) => select.label === 'Grinder',
-      );
-      expect(grinder.selectedText).toBe('niche – ssp');
+      expect(form.choice('Grinder').selectedText).toBe('niche – ssp');
     });
 
     it('sets no time any more once it was left', async () => {
@@ -585,10 +609,7 @@ describe('A new brew that starts from an earlier one', () => {
 
       await repeatOnScreen();
 
-      const water = [...form.element.querySelectorAll('ion-select')].find(
-        (select) => select.label === 'Water',
-      );
-      expect(water.selectedText).toBe('Tap water');
+      expect(form.choice('Water').selectedText).toBe('Tap water');
     });
   });
 });

@@ -170,6 +170,7 @@ import { changeMill } from '../../../stores/brews/brew-draft-change-rules';
 import {
   brewToStartFrom,
   draftFrom,
+  filledFields,
   lastBrewWith,
   valuesOfBrew,
   writeValues,
@@ -218,7 +219,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   beverageFromScale,
   BeverageNote,
-  prefillsVessel,
   recentVesselUuids,
   vesselOfMethod,
 } from '../../../stores/vessels/vessel-choice-rules';
@@ -1113,7 +1113,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (
       !this.isEdit &&
       !this.vesselChosenByHand &&
-      prefillsVessel(this.getPreparation(), this.settings)
+      // In a repeated brew, too, it follows the switches of a new one.
+      filledFields('new', this.getPreparation(), this.settings)('vessel')
     ) {
       this.data.vessel = this.vesselOfTheMethod(
         this.data.method_of_preparation,

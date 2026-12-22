@@ -1,7 +1,6 @@
 import { EquipmentUsage } from '../../brews/brew-usage-rules';
 import {
   beverageFromScale,
-  prefillsVessel,
   recentVesselUuids,
   vesselChoices,
   vesselChoicesMatching,
@@ -209,63 +208,5 @@ describe('beverageFromScale', () => {
       quantity: 221.4,
       note: undefined,
     });
-  });
-});
-
-describe('prefillsVessel', () => {
-  const fields = (setLast: boolean, vessel: boolean, inForm = true) => ({
-    manage_parameters: { set_last_coffee_brew: setLast, vessel: inForm },
-    default_last_coffee_parameters: { vessel },
-  });
-
-  it('follows the general prefill without fields of the method', () => {
-    expect(prefillsVessel(undefined, fields(true, true))).toBeTrue();
-    expect(prefillsVessel(undefined, fields(true, false))).toBeFalse();
-    expect(prefillsVessel(undefined, fields(false, true))).toBeFalse();
-    expect(
-      prefillsVessel(
-        { use_custom_parameters: false, ...fields(true, false) },
-        fields(true, true),
-      ),
-    ).toBeTrue();
-  });
-
-  it('follows the prefill of a method with its own fields', () => {
-    expect(
-      prefillsVessel(
-        { use_custom_parameters: true, ...fields(true, true) },
-        fields(false, false),
-      ),
-    ).toBeTrue();
-    expect(
-      prefillsVessel(
-        { use_custom_parameters: true, ...fields(true, false) },
-        fields(true, true),
-      ),
-    ).toBeFalse();
-    // Its own fields without prefill: the general prefill decides.
-    expect(
-      prefillsVessel(
-        { use_custom_parameters: true, ...fields(false, true) },
-        fields(true, false),
-      ),
-    ).toBeFalse();
-  });
-
-  it('takes no vessel while the vessel is out of the form', () => {
-    expect(prefillsVessel(undefined, fields(true, true, false))).toBeFalse();
-    // A method with its own fields brings its own form.
-    expect(
-      prefillsVessel(
-        { use_custom_parameters: true, ...fields(false, true, false) },
-        fields(true, true),
-      ),
-    ).toBeFalse();
-    expect(
-      prefillsVessel(
-        { use_custom_parameters: true, ...fields(true, true) },
-        fields(true, true, false),
-      ),
-    ).toBeTrue();
   });
 });

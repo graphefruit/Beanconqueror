@@ -247,7 +247,8 @@ describe('filledFields', () => {
     entry: 'new' | 'repeat',
     method: Parameters<typeof switches>[0],
     global: Parameters<typeof switches>[0],
-  ) => filledFields(entry, preparation(true, method), switches(global));
+    own = true,
+  ) => filledFields(entry, preparation(own, method), switches(global));
 
   it('are none of a new brew while nothing prefills it', () => {
     const none = fills('new', {}, {});
@@ -261,6 +262,15 @@ describe('filledFields', () => {
 
     expect(DRAFT_FIELDS.filter(fills('new', byMethod, {}))).toEqual(['note']);
     expect(DRAFT_FIELDS.filter(fills('new', {}, inGeneral))).toEqual(['water']);
+  });
+
+  it('follow the list of the settings while a preparation that prefills has no fields of its own', () => {
+    const method = { prefills: true, prefill: list('note') };
+    const global = { prefill: list('water') };
+
+    expect(DRAFT_FIELDS.filter(fills('new', method, global, false))).toEqual([
+      'water',
+    ]);
   });
 
   it('are those that are repeated in a repeated brew, prefilled or not', () => {
