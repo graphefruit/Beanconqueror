@@ -17,6 +17,7 @@ import {
   secondsText,
   stopEntries,
   withLag,
+  withParams,
   withStop,
   wizardSteps,
 } from '../machine-rules';
@@ -581,6 +582,39 @@ describe('withStop', () => {
       stopAtWeightP1: 36,
       residualLagTimeP1: 0.85,
     });
+  });
+});
+
+describe('withParams', () => {
+  it('sets the given settings and keeps the others and the connection', () => {
+    const before = device(
+      PreparationDeviceType.SANREMO_YOU,
+      { stopAtWeightP1: 36, stopAtWeightP2: 40 },
+      { url: 'http://10.0.0.2' },
+    );
+
+    expect(
+      withParams(before, { stopAtWeightP2: 44, residualLagTimeP1: 0.8 }),
+    ).toEqual({
+      ...before,
+      customParams: {
+        stopAtWeightP1: 36,
+        stopAtWeightP2: 44,
+        residualLagTimeP1: 0.8,
+      },
+    });
+    expect(before.customParams).toEqual({
+      stopAtWeightP1: 36,
+      stopAtWeightP2: 40,
+    });
+  });
+
+  it('starts the settings of a machine that has none stored', () => {
+    expect(
+      withParams(device(PreparationDeviceType.XENIA, undefined), {
+        apiVersion: 'V2',
+      }).customParams,
+    ).toEqual({ apiVersion: 'V2' });
   });
 });
 

@@ -155,11 +155,9 @@ export function connectionFor(
 export function disconnectedConnection(
   device: Connection,
 ): IConnectedPreparationDevice {
-  const kept = jsonCopy(device as IConnectedPreparationDevice);
   return {
-    ...kept,
+    ...withParams(device, { machine: device.type }),
     type: PreparationDeviceType.NONE,
-    customParams: { ...(kept.customParams as Params), machine: device.type },
   };
 }
 
@@ -402,6 +400,16 @@ export function lagEntries(
   }
 }
 
+/** The connection with these settings of the machine; all others stay. */
+export function withParams(
+  device: Connection,
+  settings: Readonly<Params>,
+): IConnectedPreparationDevice {
+  const changed = jsonCopy(device as IConnectedPreparationDevice);
+  changed.customParams = { ...(changed.customParams as Params), ...settings };
+  return changed;
+}
+
 /**
  * The connection with one lag set, to two decimals; a program lag also with
  * when (unix seconds), as its shots before tell nothing about the new value.
@@ -412,15 +420,12 @@ export function withLag(
   seconds: number,
   setAt: number,
 ): IConnectedPreparationDevice {
-  const changed = jsonCopy(device as IConnectedPreparationDevice);
-  changed.customParams = {
-    ...(changed.customParams as Params),
+  return withParams(device, {
     [param]: Math.round(seconds * 100) / 100,
     ...(SANREMO_PROGRAMS.some((program) => program.lagParam === param) && {
       [setAtParam(param)]: setAt,
     }),
-  };
-  return changed;
+  });
 }
 
 /** One program of a machine in one mode: where it stops, with its lag. */
@@ -478,25 +483,17 @@ export function withStop(
   setAt: number,
 ): IConnectedPreparationDevice | undefined {
   let changed: IConnectedPreparationDevice | undefined;
-  const params = () => (changed ?? device).customParams as Params;
   const weight = Math.round(Math.max(0, values.weight) * 10) / 10;
   if (weight !== stop.weight) {
-    changed = {
-      ...jsonCopy(device as IConnectedPreparationDevice),
-      customParams: { ...params(), [stop.weightParam]: weight },
-    };
+    changed = withParams(device, { [stop.weightParam]: weight });
   }
   if (
     values.brewByWeight !== undefined &&
     values.brewByWeight !== stop.brewByWeight
   ) {
-    changed = {
-      ...jsonCopy(changed ?? (device as IConnectedPreparationDevice)),
-      customParams: {
-        ...params(),
-        [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,
-      },
-    };
+    changed = withParams(changed ?? device, {
+      [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,
+    });
   }
   if (Math.round(values.lag * 100) !== Math.round(stop.lag.seconds * 100)) {
     changed = withLag(changed ?? device, stop.lag.param, values.lag, setAt);
