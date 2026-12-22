@@ -150,7 +150,7 @@ layer").
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
-| `src/stores/`                  | Per feature: signal store, pure `*-rules.ts` and `*-commands.ts` (the write path)             |
+| `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
 | `src/data/`                    | Static data (cupping flavors, default graph colors, tracking names)                           |
 | `src/theme/`                   | Global theme: `variables.scss` (Ionic palette), `bq-tokens.scss` (design tokens)              |
@@ -1558,11 +1558,13 @@ page, screen, building block    src/app/<feature>/, src/components/ui/
         │
 brew session                    src/brew-session/ (its rules/ stand at the bottom)
         │
-commands, runners, helpers      src/stores/<feature>/*-commands.ts
+commands, runners, helpers      src/stores/<feature>/*-commands.ts, CoffeeBluetoothDevicesService
         │
-store                           src/stores/<feature>/*.store.ts
+store, shared connection        src/stores/<feature>/*.store.ts, DeviceState, SanremoMachines
         │
 storage                         StorageClass, UI*Storage, UIStorage, src/services/ports/
+        │
+device driver                   src/classes/devices/, src/classes/preparationDevice/
         │
 rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules/, src/classes/, src/interfaces/
 ```
@@ -1581,13 +1583,20 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   opens a session for a screen will be the one exception. ESLint checks this
   (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with the
   packages and folders of the app.
-- Rules, data classes and interfaces import no service, no store and no UI;
-  what they need comes in as a parameter. For `src/brew-session/rules/` ESLint
-  checks this as well: of the stores they import other rules and the helpers in
-  `src/stores/core/`, of the brew session itself only types, of the classes only
-  types and the enums in `src/classes/devices/types.ts`, and of the packages only
-  `moment`. It also refuses them a clock, a storage, a timer and a `let` outside a
-  function: a rule is given the time and remembers nothing.
+- A device driver talks to one scale, sensor or machine. The layers above use it,
+  a rule only its types and enums. A connection that several parts of the app
+  share is held once, and new code takes it from there: the scale and the sensors
+  from `DeviceState` (`src/stores/devices/device-state.ts`), where
+  `CoffeeBluetoothDevicesService` puts them once they are connected, a Sanremo YOU
+  from `SanremoMachines` ([section 3](#3-devices)).
+- Rules, data classes, device drivers and interfaces import no service, no store
+  and no UI; what they need comes in as a parameter. For
+  `src/brew-session/rules/` ESLint checks this as well: of the stores they import
+  other rules and the helpers in `src/stores/core/`, of the brew session itself
+  only types, of the classes only types and the enums in
+  `src/classes/devices/types.ts`, and of the packages only `moment`. It also
+  refuses them a clock, a storage, a timer and a `let` outside a function: a rule
+  is given the time and remembers nothing.
 - Storage knows no store, no helper and no UI; errors go up as a result or a
   signal.
 - Commands, runners and helpers import no screen class; the page or the overlay
@@ -1597,10 +1606,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - Data changes reach the UI through store signals, not through
   `EventQueueService` or `attachOnEvent` (rule R3).
 
-Legacy code breaks these rules in known places: data classes fetch services
-with `getInstance()`, the `ui*Helper.ts` services import the screens that
-inject them, and `UIAlert` reaches storage back through its popovers. The
-legacy areas are described in [section 5](#5-known-legacy-areas).
+Legacy code breaks these rules in known places: data classes and device drivers
+fetch services with `getInstance()`, the brew form and its parts take the
+devices from the Bluetooth service, the `ui*Helper.ts` services import the
+screens that inject them, and `UIAlert` reaches storage back through its
+popovers. The legacy areas are described in
+[section 5](#5-known-legacy-areas).
 
 ### Names and places
 
