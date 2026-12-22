@@ -16,6 +16,7 @@ import { routes } from './app/app.routes';
 import { provideAppStorage } from './classes/angular/app-storage';
 import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
+import { followTextSize } from './classes/angular/follow-text-size';
 import { showStartFailure } from './classes/angular/start-failure';
 import { followAndroidTextZoom } from './classes/angular/text-scale';
 import { environment } from './environments/environment';
@@ -29,6 +30,7 @@ if (environment.production) {
 }
 
 followAndroidTextZoom(window);
+followTextSize(document);
 
 bootstrapApplication(AppComponent, {
   providers: [
