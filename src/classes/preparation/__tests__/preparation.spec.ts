@@ -5,6 +5,7 @@ import '../../../services/uiPreparationHelper';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { preparationCounts } from '../../../stores/preparations/preparation-rules';
 import { OrderBrewParameter } from '../../parameter/orderBrewParameter';
 import { PreparationDeviceType } from '../../preparationDevice';
 import { Preparation } from '../preparation';
@@ -181,6 +182,21 @@ describe('Preparation method', () => {
       ).toBe(
         new Preparation().default_last_coffee_parameters.coffee_first_drip_time,
       );
+    });
+
+    it('is current with an archive mark that is no yes or no; only a real yes archives it', () => {
+      const damaged = ['x', 'true', 1, null].map((mark) =>
+        loaded({ finished: mark as unknown as boolean }),
+      );
+
+      expect(damaged.map((preparation) => preparation.finished)).toEqual([
+        false,
+        false,
+        false,
+        false,
+      ]);
+      expect(preparationCounts(damaged)).toEqual({ open: 4, archive: 0 });
+      expect(loaded({ finished: true }).finished).toBeTrue();
     });
   });
 

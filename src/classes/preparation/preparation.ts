@@ -68,6 +68,10 @@ export class Preparation implements IPreparation {
 
   public initializeByObject(preparationObj: IPreparation): void {
     Object.assign(this, storedFields(this, preparationObj));
+    // Some readers ask for yes, others for no. A damaged mark ("x") is neither,
+    // so the method was archived in one list and current in the next. As with
+    // the grinders, only a real yes archives.
+    this.finished = (this.finished as unknown) === true;
 
     // We need to reassign brew order here, else the class would be dismissed.
     this.brew_order = new OrderBrewParameter();
