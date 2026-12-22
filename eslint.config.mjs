@@ -285,7 +285,7 @@ export default defineConfig(
     },
   },
   {
-    // Runs a brew without a screen: every view reads the same brew, and it is tested without a DOM.
+    // For what runs a brew without a screen: every view can read the same brew, a test needs no DOM.
     files: ['src/brew-session/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {

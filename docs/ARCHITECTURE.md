@@ -186,7 +186,7 @@ layer").
 | Page                  | A routed screen in `src/app/<feature>/`; reads stores and opens other screens                  |
 | Screen                | What the user sees as one view: a page, a modal or a sheet                                     |
 | Building block        | Shared presentation in `src/components/ui/`: data in through `input()`, out through `output()` |
-| Brew session          | What runs a brew without a screen: clock, recording, devices (`src/brew-session/`)             |
+| Brew session          | What will run a brew without a screen (`src/brew-session/`); its state: [Layers](#layers)      |
 | Store                 | Signal store of one collection in `src/stores/<feature>/`, reading on top of `StorageClass`    |
 | Rules                 | Pure functions in a `*-rules.ts` next to the store, with a spec and without Angular            |
 | Commands              | `*-commands.ts` next to the store: the only way new code changes stored data                   |
@@ -1569,16 +1569,18 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
-- The brew session runs a brew without a screen: clock, recording, scale,
-  sensors and machine. The brew form, the barista mode and the live view read
-  it; it hands measured values to whoever opened it and never writes into a
-  `Brew`. It imports no screen, no component and no native plugin, and of the
-  packages only `rxjs`, `moment` and the signals of Angular, so a brew is tested
-  without a DOM; the service that opens a session for a screen will be the one
-  exception. ESLint checks this (`eslint.config.mjs`), and
-  `e2e/layers.check.ts` tries its lists with the packages and folders of the
-  app. What has not moved there yet still sits in the
-  [components of the brew form](#coupling-in-the-brew-area).
+- The brew session will run a brew without a screen: clock, recording, scale,
+  sensors and machine. So far its folder holds rules only; the rest still sits
+  in the [components of the brew form](#coupling-in-the-brew-area) and moves over
+  step by step. The brew form, the barista mode and the live view will then read
+  the session; it will hand measured values to whoever opened it and never write
+  into a `Brew`.
+- What that folder imports is limited already, so that a brew can be tested
+  without a DOM: no screen, no component and no native plugin, and of the
+  packages only `rxjs`, `moment` and the signals of Angular. The service that
+  opens a session for a screen will be the one exception. ESLint checks this
+  (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with the
+  packages and folders of the app.
 - Rules, data classes and interfaces import no service, no store and no UI;
   what they need comes in as a parameter. For `src/brew-session/rules/` ESLint
   checks this as well: of the stores they import other rules and the helpers in
