@@ -1710,7 +1710,7 @@ describe('UIExcel', () => {
       ]);
     });
 
-    it('appends the milliseconds to the times when the setting is on', async () => {
+    it('appends the milliseconds in three digits to the times when the setting is on', async () => {
       settings.brew_milliseconds = true;
       brewStorage.entries = [
         brew(),
@@ -1736,13 +1736,26 @@ describe('UIExcel', () => {
         row[13],
       ];
       expect(times(withMilliseconds)).toEqual([
-        '12.5',
-        '30.4',
+        '12.005',
+        '30.004',
         '150.250',
-        '40.3',
-        '8.2',
+        '40.003',
+        '8.002',
       ]);
       expect(times(without)).toEqual(['12', '30', '150', '40', '8']);
+    });
+
+    it('writes no more than 999 milliseconds, also for a brew cut by an older version', async () => {
+      settings.brew_milliseconds = true;
+      // Such a cut stored the whole duration once more as milliseconds.
+      brewStorage.entries = [
+        brew({ brew_time: 25, brew_time_milliseconds: 24600 }),
+      ];
+
+      await excel.export();
+
+      const [, row] = (await exportedFile()).rows('NAV_BREWS');
+      expect(row[11]).toBe('25.999');
     });
 
     it('adds the water column only when the water section is switched on', async () => {

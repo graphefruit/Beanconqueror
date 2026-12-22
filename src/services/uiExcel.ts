@@ -53,6 +53,16 @@ function exportedRatio(brew: Brew): string {
     : '1 / ?';
 }
 
+/**
+ * A time as the export writes it: "24", with milliseconds "24.050", as "24.50"
+ * reads as half a second. A brew cut by an older version holds more than 999.
+ */
+function exportedTime(seconds: number, milliseconds: number): string {
+  return milliseconds > 0
+    ? `${seconds}.${String(Math.min(999, Math.floor(milliseconds))).padStart(3, '0')}`
+    : String(seconds);
+}
+
 // Loaded on the first export or import: bundled at start it would push the
 // app past its start-up size budget for a feature few people open.
 let XLSX: typeof Xlsx;
@@ -640,37 +650,11 @@ export class UIExcel {
 
     const millisecondsEnabled: boolean =
       this.uiSettingsStorage.getSettings().brew_milliseconds;
+    const time = (seconds: number, milliseconds: number): string =>
+      exportedTime(seconds, millisecondsEnabled ? milliseconds : 0);
 
     const wsData: any[][] = [header];
     for (const brew of this.uiBrewStorage.getAllEntries()) {
-      let brewTime: string = String(brew.brew_time);
-      let bloomingTime: string = String(brew.coffee_blooming_time);
-      let dripTime: string = String(brew.coffee_first_drip_time);
-      let temperatureTime: string = String(brew.brew_temperature_time);
-      let millTime: string = String(brew.mill_timer);
-      if (millisecondsEnabled) {
-        if (brew.brew_time_milliseconds > 0) {
-          brewTime = brewTime + '.' + brew.brew_time_milliseconds;
-        }
-        if (brew.coffee_blooming_time_milliseconds) {
-          bloomingTime =
-            bloomingTime + '.' + brew.coffee_blooming_time_milliseconds;
-        }
-
-        if (brew.coffee_first_drip_time_milliseconds) {
-          dripTime = dripTime + '.' + brew.coffee_first_drip_time_milliseconds;
-        }
-
-        if (brew.brew_temperature_time_milliseconds) {
-          temperatureTime =
-            temperatureTime + '.' + brew.brew_temperature_time_milliseconds;
-        }
-
-        if (brew.mill_timer_milliseconds) {
-          millTime = millTime + '.' + brew.mill_timer_milliseconds;
-        }
-      }
-
       const entry: Array<any> = [
         brew.grind_size,
         brew.grind_weight,
@@ -679,7 +663,7 @@ export class UIExcel {
         brew.getBean().name,
         brew.getMill().name,
         brew.mill_speed,
-        millTime,
+        time(brew.mill_timer, brew.mill_timer_milliseconds),
         brew.pressure_profile,
         brew
           .getPreparation()
@@ -689,10 +673,16 @@ export class UIExcel {
           )
           .map((e) => e.name)
           .join(','),
-        temperatureTime,
-        brewTime,
-        bloomingTime,
-        dripTime,
+        time(
+          brew.brew_temperature_time,
+          brew.brew_temperature_time_milliseconds,
+        ),
+        time(brew.brew_time, brew.brew_time_milliseconds),
+        time(brew.coffee_blooming_time, brew.coffee_blooming_time_milliseconds),
+        time(
+          brew.coffee_first_drip_time,
+          brew.coffee_first_drip_time_milliseconds,
+        ),
         brew.brew_quantity,
         brew.coffee_type,
         brew.coffee_concentration,
