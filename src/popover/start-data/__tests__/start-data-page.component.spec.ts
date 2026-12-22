@@ -20,6 +20,8 @@ function readable(element: Element | null | undefined): string {
 }
 
 const TRANSLATIONS = { en, de } as const;
+/** 4210 as each language writes it. */
+const THOUSANDS = { en: '4,210', de: '4.210' } as const;
 
 const LOSS: StartView = {
   kind: 'loss',
@@ -162,6 +164,10 @@ for (const language of ['en', 'de'] as const) {
       expect(readable(rows[0].querySelector('.more'))).toBe(
         `312, ${t('START_DATA.MORE')}`,
       );
+      // Thousands are grouped as in the language of the app.
+      expect(readable(rows[1].querySelector('.more'))).toBe(
+        `${THOUSANDS[language]}, ${t('START_DATA.MORE')}`,
+      );
     });
 
     it('shows a dash for each device number it could not count, said as unknown', async () => {
@@ -259,7 +265,7 @@ for (const language of ['en', 'de'] as const) {
       expect(list.getAttribute('aria-label')).toBe(t('START_DATA.ON_DEVICE'));
       expect([...list.querySelectorAll('li')].map(readable)).toEqual([
         `${t('NAV_BEANS')}312`,
-        `${t('NAV_BREWS')}4210`,
+        `${t('NAV_BREWS')}${THOUSANDS[language]}`,
         `${t('NAV_PREPARATION')}6`,
         `${t('NAV_MILL')}3`,
       ]);

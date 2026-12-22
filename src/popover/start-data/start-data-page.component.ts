@@ -21,7 +21,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircleOutline } from 'ionicons/icons';
+import { checkmarkCircleOutline, checkmarkOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -35,6 +35,7 @@ import {
   StepListComponent,
   StepRow,
 } from '../../components/ui/step-list/step-list.component';
+import { AppNumberPipe } from '../../pipes/app-number';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { appLanguage } from '../../services/i18n/app-language';
 import { UIAlert } from '../../services/uiAlert';
@@ -70,6 +71,7 @@ function startTimeText(time: number, language: string): string {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    AppNumberPipe,
     ButtonHintComponent,
     StepListComponent,
     IonContent,
@@ -136,7 +138,7 @@ export class StartDataPageComponent {
   });
 
   public constructor() {
-    addIcons({ checkmarkCircleOutline });
+    addIcons({ checkmarkCircleOutline, checkmarkOutline });
     const hardwareBack = inject(Platform).backButton.subscribeWithPriority(
       9999,
       () => undefined,

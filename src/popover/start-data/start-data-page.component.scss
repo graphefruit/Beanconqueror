@@ -1,81 +1,59 @@
-// One column in the reading measure, as the welcome: the words on top, the
-// buttons at its end. The choice about a backup keeps both ways in a footer,
-// so "Keep" is in view without scrolling. It follows the theme of the app.
+// A page of the start. The choice about a backup keeps both ways in a fixed
+// foot, so "Keep" is in view without scrolling.
+@use '../../theme/start-page';
+
 :host {
   padding-bottom: 0;
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  min-height: 100%;
-  margin-inline: auto;
-  padding: var(--bq-space-6) var(--bq-gutter) var(--bq-space-6);
-}
-
-:host-context(.bq-tablet) .column {
-  justify-content: center;
-  max-width: var(--bq-pane-max-width);
-}
-
-.title {
-  margin: var(--bq-space-4) 0 var(--bq-space-2);
-  font-size: var(--bq-type-screen-title);
-  font-weight: 700;
-  line-height: var(--bq-leading-display);
-  color: var(--bq-text-primary);
-  overflow-wrap: anywhere;
 }
 
 .centred {
   text-align: center;
 }
 
-.sub,
-.text {
-  margin: 0 0 var(--bq-space-4);
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
-}
-
-.sub,
-.hint {
-  color: var(--bq-text-secondary);
-}
-
-.hint {
-  margin: 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-}
-
 .done {
   align-self: center;
   width: 56px;
   height: 56px;
-  margin-block-start: var(--bq-space-6);
+  margin-block-start: var(--bq-space-8);
+  color: var(--bq-text-ok);
+}
+
+// The comparison and the numbers after an import as a card on the page.
+.card {
+  margin: 0;
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
   color: var(--bq-text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 // Device and backup side by side; the numbers at the end of their column.
+.compare-card {
+  padding: var(--bq-space-1) var(--bq-space-3);
+}
+
 .compare {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  line-height: var(--bq-leading-caption);
 
   th,
   td {
-    padding: var(--bq-space-2) var(--bq-space-1);
-    border-block-end: 1px solid var(--bq-border-subtle);
+    padding: calc(var(--bq-space-2) + var(--bq-space-1) / 2) 0;
+    border-block-start: 1px solid var(--bq-border-subtle);
     text-align: start;
-    vertical-align: top;
+    vertical-align: baseline;
   }
 
   thead th {
+    padding: var(--bq-space-3) 0 var(--bq-space-2);
+    border-block-start: 0;
     font-size: var(--bq-type-caption);
-    font-weight: 600;
+    font-weight: 400;
+    line-height: var(--bq-leading-heading);
     color: var(--bq-text-secondary);
   }
 
@@ -84,8 +62,8 @@
   }
 
   .number {
+    padding-inline-start: var(--bq-space-3);
     text-align: end;
-    font-variant-numeric: tabular-nums;
   }
 
   .more {
@@ -93,62 +71,63 @@
   }
 }
 
-.contact {
-  align-self: flex-start;
-  margin-block-start: var(--bq-space-4);
-}
-
+// Label and number in a row of 48, the number in the weight of a value.
 .counts {
-  margin: 0 0 var(--bq-space-4);
   padding: 0;
   list-style: none;
+  line-height: var(--bq-leading-caption);
 
   li {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--bq-space-3);
-    padding: var(--bq-space-2) 0;
-    border-block-end: 1px solid var(--bq-border-subtle);
+    gap: calc(var(--bq-space-1) / 2) var(--bq-space-3);
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: var(--bq-space-2) var(--bq-space-3);
+
+    + li {
+      border-block-start: 1px solid var(--bq-border-subtle);
+    }
+
+    > :first-child {
+      color: var(--bq-text-secondary);
+    }
   }
 
   .number {
-    font-variant-numeric: tabular-nums;
+    font-weight: 600;
   }
 }
 
-.before {
-  margin-block-end: var(--bq-space-2);
-  background: transparent;
+// :host wins over the page edge of a card of rows: here it sits in the column.
+:host .before {
+  margin: var(--bq-card-gap) 0 0;
+
+  .tick {
+    color: var(--bq-text-ok);
+  }
 }
 
 .steps {
   margin-block: var(--bq-space-2) var(--bq-space-4);
 }
 
-.answers {
+.foot {
   display: flex;
   flex-direction: column;
-  gap: var(--bq-space-3);
-  margin-block-start: auto;
-  padding-block-start: var(--bq-space-6);
+  gap: var(--bq-space-2);
 
-  ion-button {
-    width: 100%;
-    white-space: normal;
-  }
-
-  .hint {
-    margin-block-start: calc(-1 * var(--bq-space-2));
-    text-align: center;
+  > .hint {
+    margin-block: calc(var(--bq-space-1) / -2) var(--bq-space-1);
   }
 }
 
-.foot {
-  margin-inline: auto;
-  padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
-  background: var(--ion-background-color);
-}
-
-:host-context(.bq-tablet) .foot {
-  max-width: var(--bq-pane-max-width);
+@media (max-width: 359px) {
+  .done {
+    width: 40px;
+    height: 40px;
+    margin-block-start: var(--bq-space-2);
+  }
 }
