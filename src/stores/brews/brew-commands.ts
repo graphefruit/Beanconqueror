@@ -10,7 +10,7 @@ import { StoreHub, writesInTurn } from '../core/store-hub';
 import { formerBestBrews } from './brew-command-rules';
 import { StoredBrew } from './brew-overview-rules';
 import { toLegacyBrew } from './brew-overview.store';
-import { applyFlowCut, FlowCutSave } from './flow-cut-rules';
+import { applyFlowCut, FlowCutBrewFields, FlowCutSave } from './flow-cut-rules';
 
 /**
  * The writes of the brew forms, the brew list, its cards and the brew detail.
@@ -110,6 +110,16 @@ export class BrewCommands {
   public cutFlow(uuid: string, cut: FlowCutSave): Promise<boolean> {
     return this.change(uuid, (brew) => {
       applyFlowCut(brew, cut);
+    });
+  }
+
+  /** The values from before a cut whose flow profile could not be kept. */
+  public takeBackFlowCut(
+    uuid: string,
+    before: FlowCutBrewFields,
+  ): Promise<boolean> {
+    return this.change(uuid, (brew) => {
+      Object.assign(brew, before);
     });
   }
 

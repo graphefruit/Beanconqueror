@@ -29,21 +29,22 @@ import { FlowCutSave } from '../../../../stores/brews/flow-cut-rules';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { FakeDisk } from '../../../../test-utils/fake-disk';
 import { createMockTranslateService } from '../../../../test-utils/mock-services';
 import { VesselWording } from '../../../vessel/vessel-wording';
 import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const PATH = 'brews/abc_flow_profile.json';
-const BEFORE_CUT = 'brews/abc_flow_profile.before-cut.json';
+/** The graph on the disk, before it is cut. */
+const WHOLE = JSON.stringify(new BrewFlow());
 
 /** Cutting the flow profile from the brew details. */
 describe('BrewDetailComponent cut flow profile', () => {
   let component: BrewDetailComponent;
-  let readFile: jasmine.Spy;
-  let replaceFile: jasmine.Spy;
-  let restoreFile: jasmine.Spy;
-  let update: jasmine.Spy;
+  let disk: FakeDisk;
+  let cutFlow: jasmine.Spy;
+  let takeBackFlowCut: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let createModal: jasmine.Spy;
   let platforms: string[];
@@ -51,14 +52,10 @@ describe('BrewDetailComponent cut flow profile', () => {
 
   beforeEach(() => {
     platforms = ['capacitor', 'android'];
-    readFile = jasmine.createSpy('readInternalJSONFile');
-    readFile.and.resolveTo(new BrewFlow());
-    replaceFile = jasmine.createSpy('replaceInternalFileKeepingCopy');
-    replaceFile.and.resolveTo();
-    restoreFile = jasmine.createSpy('renameInternalFile');
-    restoreFile.and.resolveTo();
-    update = jasmine.createSpy('cutFlow');
-    update.and.resolveTo(true);
+    disk = new FakeDisk();
+    disk.files.set(PATH, WHOLE);
+    cutFlow = jasmine.createSpy('cutFlow').and.resolveTo(true);
+    takeBackFlowCut = jasmine.createSpy('takeBackFlowCut').and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage');
     showMessage.and.resolveTo();
 
@@ -97,15 +94,8 @@ describe('BrewDetailComponent cut flow profile', () => {
         { provide: UISettingsStorage, useValue: settings },
         { provide: SettingsStore, useValue: { settings: signal({}) } },
         { provide: PreparationStore, useValue: { entries: signal([]) } },
-        {
-          provide: UIFileHelper,
-          useValue: {
-            readInternalJSONFile: readFile,
-            replaceInternalFileKeepingCopy: replaceFile,
-            renameInternalFile: restoreFile,
-          },
-        },
-        { provide: BrewCommands, useValue: { cutFlow: update } },
+        { provide: UIFileHelper, useValue: disk },
+        { provide: BrewCommands, useValue: { cutFlow, takeBackFlowCut } },
         { provide: UIAlert, useValue: { showMessage } },
         {
           provide: Platform,
@@ -146,15 +136,12 @@ describe('BrewDetailComponent cut flow profile', () => {
     return (component as unknown as { flow: () => BrewFlow | null }).flow();
   }
 
-  it('writes the cut profile, keeps the one from before and saves the brew', async () => {
+  it('replaces the graph by the cut one and saves the brew', async () => {
     await component.cutFlowProfile();
 
-    expect(replaceFile).toHaveBeenCalledOnceWith(
-      JSON.stringify(cut.flowProfile),
-      PATH,
-      BEFORE_CUT,
-    );
-    expect(update).toHaveBeenCalledOnceWith('abc', cut);
+    expect([...disk.files]).toEqual([[PATH, JSON.stringify(cut.flowProfile)]]);
+    expect(cutFlow).toHaveBeenCalledOnceWith('abc', cut);
+    expect(takeBackFlowCut).not.toHaveBeenCalled();
     expect(component.data().brew_time).toBe(20);
     expect(component.data().brew_beverage_quantity).toBe(36);
     expect(component.data().coffee_first_drip_time).toBe(2);
@@ -163,12 +150,13 @@ describe('BrewDetailComponent cut flow profile', () => {
   });
 
   it('changes nothing of the brew and says so when the file cannot be written', async () => {
-    replaceFile.and.rejectWith(new Error('disk full'));
+    disk.refuses = (action) => action === 'write';
     const before = component.data();
 
     await component.cutFlowProfile();
 
-    expect(update).not.toHaveBeenCalled();
+    expect(cutFlow).not.toHaveBeenCalled();
+    expect([...disk.files]).toEqual([[PATH, WHOLE]]);
     expect(component.data()).toBe(before);
     expect(component.data().brew_time).toBe(30);
     expect(component.data().brew_beverage_quantity).toBe(40);
@@ -181,26 +169,48 @@ describe('BrewDetailComponent cut flow profile', () => {
     );
   });
 
-  it('puts the profile from before back when the brew cannot be saved', async () => {
-    update.and.resolveTo(false);
+  it('keeps the whole graph when the brew cannot be saved', async () => {
+    cutFlow.and.resolveTo(false);
     const before = component.data();
 
     await component.cutFlowProfile();
 
-    expect(restoreFile).toHaveBeenCalledOnceWith(BEFORE_CUT, PATH);
+    expect([...disk.files]).toEqual([[PATH, WHOLE]]);
     expect(component.data()).toBe(before);
     expect(component.data().brew_time).toBe(30);
     expect(showMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('still says so when the profile cannot be put back either', async () => {
-    update.and.resolveTo(false);
-    restoreFile.and.rejectWith(new Error('gone'));
+  it('keeps the whole graph when the brew cannot be saved and no file can be moved', async () => {
+    cutFlow.and.resolveTo(false);
+    disk.refuses = (action) => action === 'move';
 
     await component.cutFlowProfile();
 
+    expect([...disk.files]).toEqual([[PATH, WHOLE]]);
     expect(showMessage).toHaveBeenCalledTimes(1);
     expect(component.data().brew_time).toBe(30);
+  });
+
+  it('keeps the whole graph and takes the times back when the cut one cannot take its place', async () => {
+    disk.refuses = (action) => action === 'move';
+    const before = component.data();
+
+    await component.cutFlowProfile();
+
+    expect([...disk.files]).toEqual([[PATH, WHOLE]]);
+    expect(takeBackFlowCut).toHaveBeenCalledOnceWith(
+      'abc',
+      jasmine.objectContaining({ brew_time: 30, brew_beverage_quantity: 40 }),
+    );
+    expect(component.data()).toBe(before);
+    expect(shownFlow()).toBeUndefined();
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'CUT_FLOW_PROFILE_SAVE_FAILED',
+      'ERROR_OCCURED',
+      undefined,
+      true,
+    );
   });
 
   it('saves only the brew in the browser, which shows a sample profile', async () => {
@@ -208,9 +218,8 @@ describe('BrewDetailComponent cut flow profile', () => {
 
     await component.cutFlowProfile();
 
-    expect(readFile).not.toHaveBeenCalled();
-    expect(replaceFile).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledTimes(1);
+    expect([...disk.files]).toEqual([[PATH, WHOLE]]);
+    expect(cutFlow).toHaveBeenCalledTimes(1);
     expect(component.data().brew_time).toBe(20);
   });
 
@@ -224,7 +233,7 @@ describe('BrewDetailComponent cut flow profile', () => {
 
     await component.cutFlowProfile();
 
-    expect(replaceFile).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
+    expect([...disk.files]).toEqual([[PATH, WHOLE]]);
+    expect(cutFlow).not.toHaveBeenCalled();
   });
 });

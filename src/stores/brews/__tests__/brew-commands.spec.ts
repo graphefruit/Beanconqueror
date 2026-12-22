@@ -183,6 +183,20 @@ describe('BrewCommands', () => {
     expect(storedOne('a').brew_beverage_quantity).toBe(36);
   });
 
+  it('takes the times and weight of a cut back', async () => {
+    const before = {
+      brew_time: 30,
+      brew_time_milliseconds: 0,
+      brew_beverage_quantity: 40,
+      brew_quantity: 0,
+    };
+
+    expect(await commands.takeBackFlowCut('a', before)).toBeTrue();
+
+    expect(storedOne('a')).toEqual(jasmine.objectContaining(before));
+    expect(storedOne('a').note).toBe('old');
+  });
+
   it('stores a repeated brew as a new one', async () => {
     const copy = new Brew();
     copy.bean = 'bean';

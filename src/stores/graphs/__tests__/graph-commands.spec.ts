@@ -11,6 +11,7 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
 import { UILog } from '../../../services/uiLog';
+import { FakeDisk } from '../../../test-utils/fake-disk';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import {
   GraphCommands,
@@ -20,6 +21,8 @@ import {
 import { GraphStore } from '../graph.store';
 
 const NOW = Date.parse('2026-04-01T09:00:00.000Z');
+/** The profile file of the graph "a". */
+const PROFILE = 'graphs/a_flow_profile.json';
 
 function storedGraph(uuid: string, fields: Partial<IGraph> = {}): IGraph {
   const graph = new Graph();
@@ -53,12 +56,7 @@ describe('GraphCommands', () => {
   let storage: UIGraphStorage;
   let commands: GraphCommands;
   let native: boolean;
-  /** Paths of the profile files there are, with their text. */
-  let files: Map<string, string>;
-  let replaceInternalFileFromText: jasmine.Spy;
-  let deleteInternalFile: jasmine.Spy;
-  let replaceInternalFileKeepingCopy: jasmine.Spy;
-  let renameInternalFile: jasmine.Spy;
+  let disk: FakeDisk;
   let logError: jasmine.Spy;
   let logWarn: jasmine.Spy;
 
@@ -69,37 +67,8 @@ describe('GraphCommands', () => {
   beforeEach(async () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     native = true;
-    files = new Map([['graphs/a_flow_profile.json', 'old']]);
-    replaceInternalFileFromText = jasmine
-      .createSpy('replaceInternalFileFromText')
-      .and.callFake((text: string, path: string) => {
-        files.set(path, text);
-        return Promise.resolve();
-      });
-    deleteInternalFile = jasmine
-      .createSpy('deleteInternalFile')
-      .and.callFake((path: string) =>
-        files.delete(path)
-          ? Promise.resolve()
-          : Promise.reject(new Error('no file')),
-      );
-    replaceInternalFileKeepingCopy = jasmine
-      .createSpy('replaceInternalFileKeepingCopy')
-      .and.callFake((text: string, path: string, copyPath: string) => {
-        if (!files.has(path)) {
-          return Promise.reject(new Error('no file'));
-        }
-        files.set(copyPath, files.get(path));
-        files.set(path, text);
-        return Promise.resolve();
-      });
-    renameInternalFile = jasmine
-      .createSpy('renameInternalFile')
-      .and.callFake((from: string, to: string) => {
-        files.set(to, files.get(from));
-        files.delete(from);
-        return Promise.resolve();
-      });
+    disk = new FakeDisk();
+    disk.files.set(PROFILE, 'old');
     logError = jasmine.createSpy('error');
     logWarn = jasmine.createSpy('warn');
     db = new MemoryDatabase();
@@ -107,17 +76,7 @@ describe('GraphCommands', () => {
       providers: [
         ...db.providers(),
         { provide: Platform, useValue: { is: () => native } },
-        {
-          provide: UIFileHelper,
-          useValue: {
-            deleteInternalFile,
-            replaceInternalFileFromText,
-            replaceInternalFileKeepingCopy,
-            renameInternalFile,
-            statInternalFile: (path: string) =>
-              Promise.resolve(files.has(path) ? {} : undefined),
-          },
-        },
+        { provide: UIFileHelper, useValue: disk },
         { provide: UIBrewStorage, useValue: {} },
         {
           provide: UILog,
@@ -135,7 +94,7 @@ describe('GraphCommands', () => {
       storedGraph('a', {
         name: 'Turbo',
         note: 'Fast',
-        flow_profile: 'graphs/a_flow_profile.json',
+        flow_profile: PROFILE,
       }),
       storedGraph('b', { name: 'Blooming', finished: true }),
     ]);
@@ -180,12 +139,12 @@ describe('GraphCommands', () => {
       const uuid = added.config.uuid;
       expect(added.flow_profile).toBe('graphs/' + uuid + '_flow_profile.json');
       expect(referenceFile(uuid)).toBe(added.flow_profile);
-      expect(files.get(added.flow_profile)).toBe(JSON.stringify(flow()));
+      expect(disk.files.get(added.flow_profile)).toBe(JSON.stringify(flow()));
       expect(graph.flow_profile).toBe('');
     });
 
     it('takes the graph back and says so when the profile is not written', async () => {
-      replaceInternalFileFromText.and.rejectWith(new Error('disk full'));
+      disk.refuses = (action) => action === 'write';
 
       expect(await commands.add(new Graph(), flow())).toBe('profileNotSaved');
 
@@ -203,7 +162,7 @@ describe('GraphCommands', () => {
       expect(await commands.add(new Graph(), flow())).toBe('notSaved');
 
       expect(stored().length).toBe(2);
-      expect([...files.keys()]).toEqual(['graphs/a_flow_profile.json']);
+      expect([...disk.files.keys()]).toEqual([PROFILE]);
     });
 
     it('keeps the file of a graph it could not take back', async () => {
@@ -214,7 +173,7 @@ describe('GraphCommands', () => {
       expect(await commands.add(new Graph(), flow())).toBe('notSaved');
 
       const added = stored()[2];
-      expect(files.has(referenceFile(added.config.uuid) ?? '')).toBeTrue();
+      expect(disk.files.has(referenceFile(added.config.uuid) ?? '')).toBeTrue();
       expect(logError).toHaveBeenCalledWith(
         'Graph - Add - graph without its profile not taken back',
       );
@@ -225,8 +184,7 @@ describe('GraphCommands', () => {
 
       expect(await commands.add(new Graph(), flow())).toBe('notSaved');
 
-      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
-      expect([...files.keys()]).toEqual(['graphs/a_flow_profile.json']);
+      expect([...disk.files.keys()]).toEqual([PROFILE]);
       expect(storage.getAllEntries().length).toBe(2);
     });
 
@@ -235,7 +193,7 @@ describe('GraphCommands', () => {
 
       expect(await commands.add(new Graph(), flow())).toBe('saved');
 
-      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
+      expect([...disk.files.keys()]).toEqual([PROFILE]);
       expect(stored()[2].flow_profile).toBe('');
     });
   });
@@ -258,32 +216,24 @@ describe('GraphCommands', () => {
         'Faster',
         false,
       ]);
-      expect(edited.flow_profile).toBe('graphs/a_flow_profile.json');
+      expect(edited.flow_profile).toBe(PROFILE);
       expect(edited.config.rev).toBe(4);
       expect(edited.config.updated_at).toBe(NOW);
       expect(edited.config.created_at).toBe(1_700_000_000_000);
-      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
-      expect(files.get('graphs/a_flow_profile.json')).toBe('old');
+      expect(disk.files.get(PROFILE)).toBe('old');
     });
 
     it('replaces the profile at the path brews read and keeps no copy', async () => {
       expect(await commands.edit(form('a', {}), flow())).toBe('saved');
 
-      expect(storedOne('a').flow_profile).toBe('graphs/a_flow_profile.json');
-      expect(referenceFile('a')).toBe('graphs/a_flow_profile.json');
-      expect([...files.keys()]).toEqual(['graphs/a_flow_profile.json']);
-      expect(files.get('graphs/a_flow_profile.json')).toBe(
-        JSON.stringify(flow()),
-      );
-      expect(replaceInternalFileKeepingCopy).toHaveBeenCalledOnceWith(
-        JSON.stringify(flow()),
-        'graphs/a_flow_profile.json',
-        'graphs/a_flow_profile.before-edit.json',
-      );
+      expect(storedOne('a').flow_profile).toBe(PROFILE);
+      expect(referenceFile('a')).toBe(PROFILE);
+      expect([...disk.files.keys()]).toEqual([PROFILE]);
+      expect(disk.files.get(PROFILE)).toBe(JSON.stringify(flow()));
     });
 
     it('keeps graph and old profile when the new profile is not written', async () => {
-      replaceInternalFileKeepingCopy.and.rejectWith(new Error('disk full'));
+      disk.refuses = (action) => action === 'write';
       const writes = db.writes('GRAPH');
 
       expect(await commands.edit(form('a', { name: 'Lost' }), flow())).toBe(
@@ -292,14 +242,14 @@ describe('GraphCommands', () => {
 
       expect(db.writes('GRAPH')).toBe(writes);
       expect(storage.getByUUID('a').name).toBe('Turbo');
-      expect(files.get('graphs/a_flow_profile.json')).toBe('old');
+      expect(disk.files.get(PROFILE)).toBe('old');
       expect(logError).toHaveBeenCalledWith(
-        'Graph - Edit - flow profile not saved',
+        jasmine.any(String),
         jasmine.any(Error),
       );
     });
 
-    it('moves the old profile back when the graph is not saved', async () => {
+    it('keeps the old profile when the graph is not saved', async () => {
       db.failingWrites.add('GRAPH');
 
       expect(await commands.edit(form('a', { name: 'Lost' }), flow())).toBe(
@@ -307,32 +257,40 @@ describe('GraphCommands', () => {
       );
 
       expect(storage.getByUUID('a').name).toBe('Turbo');
-      expect(storage.getByUUID('a').flow_profile).toBe(
-        'graphs/a_flow_profile.json',
-      );
-      expect([...files.keys()]).toEqual(['graphs/a_flow_profile.json']);
-      expect(files.get('graphs/a_flow_profile.json')).toBe('old');
+      expect(storage.getByUUID('a').flow_profile).toBe(PROFILE);
+      expect([...disk.files.keys()]).toEqual([PROFILE]);
+      expect(disk.files.get(PROFILE)).toBe('old');
     });
 
-    it('logs when the old profile could not be moved back', async () => {
+    it('keeps the old profile when the graph is not saved and no file can be moved', async () => {
       db.failingWrites.add('GRAPH');
-      renameInternalFile.and.rejectWith(new Error('busy'));
+      disk.refuses = (action) => action === 'move';
 
       expect(await commands.edit(form('a', {}), flow())).toBe('notSaved');
 
-      expect(files.get('graphs/a_flow_profile.before-edit.json')).toBe('old');
-      expect(logError).toHaveBeenCalledWith(
-        'Graph - Edit - flow profile from before not restored',
-        jasmine.any(Error),
+      expect([...disk.files]).toEqual([[PROFILE, 'old']]);
+    });
+
+    it('keeps graph and old profile when the new profile cannot take its place', async () => {
+      disk.refuses = (action) => action === 'move';
+
+      expect(await commands.edit(form('a', { name: 'Lost' }), flow())).toBe(
+        'profileNotSaved',
       );
+
+      expect(storedOne('a').name).toBe('Turbo');
+      expect(storedOne('a').note).toBe('Fast');
+      expect(storedOne('a').flow_profile).toBe(PROFILE);
+      expect([...disk.files]).toEqual([[PROFILE, 'old']]);
     });
 
     it('gives a graph without a file its profile at the path brews read', async () => {
       expect(await commands.edit(form('b', {}), flow())).toBe('saved');
 
       expect(storedOne('b').flow_profile).toBe('graphs/b_flow_profile.json');
-      expect(files.get(referenceFile('b') ?? '')).toBe(JSON.stringify(flow()));
-      expect(replaceInternalFileKeepingCopy).not.toHaveBeenCalled();
+      expect(disk.files.get(referenceFile('b') ?? '')).toBe(
+        JSON.stringify(flow()),
+      );
     });
 
     it('deletes the new file of a graph without one when it is not saved', async () => {
@@ -341,7 +299,7 @@ describe('GraphCommands', () => {
       expect(await commands.edit(form('b', {}), flow())).toBe('notSaved');
 
       expect(storage.getByUUID('b').flow_profile).toBe('');
-      expect([...files.keys()]).toEqual(['graphs/a_flow_profile.json']);
+      expect([...disk.files.keys()]).toEqual([PROFILE]);
     });
 
     it('keeps the stored path in the browser build', async () => {
@@ -349,8 +307,8 @@ describe('GraphCommands', () => {
 
       expect(await commands.edit(form('a', {}), flow())).toBe('saved');
 
-      expect(storedOne('a').flow_profile).toBe('graphs/a_flow_profile.json');
-      expect(files.size).toBe(1);
+      expect(storedOne('a').flow_profile).toBe(PROFILE);
+      expect(disk.files.size).toBe(1);
     });
 
     it('stores nothing for a graph that is not stored', async () => {
@@ -391,17 +349,17 @@ describe('GraphCommands', () => {
 
     it('deletes the entry, then its file', async () => {
       const graph = entry('a');
-      deleteInternalFile.and.callFake((path: string) => {
+      spyOn(disk, 'deleteInternalFile').and.callFake((path: string) => {
         // The entry is gone before its file.
         expect(storedOne('a')).toBeUndefined();
-        files.delete(path);
+        disk.files.delete(path);
         return Promise.resolve();
       });
 
       expect(await commands.delete(graph)).toBeTrue();
 
       expect(stored().map((stays) => stays.config.uuid)).toEqual(['b']);
-      expect(files.size).toBe(0);
+      expect(disk.files.size).toBe(0);
     });
 
     it('keeps entry and file when the entry could not be deleted', async () => {
@@ -410,7 +368,7 @@ describe('GraphCommands', () => {
       expect(await commands.delete(entry('a'))).toBeFalse();
 
       expect(storage.getByUUID('a')).toBeDefined();
-      expect(files.size).toBe(1);
+      expect(disk.files.size).toBe(1);
     });
 
     it('takes a graph that is gone already as deleted', async () => {
@@ -421,11 +379,11 @@ describe('GraphCommands', () => {
       expect(await commands.delete(graph)).toBeTrue();
 
       expect(db.writes('GRAPH')).toBe(writes);
-      expect(files.size).toBe(0);
+      expect(disk.files.size).toBe(0);
     });
 
     it('deletes a graph whose file is missing', async () => {
-      files.clear();
+      disk.files.clear();
 
       expect(await commands.delete(entry('a'))).toBeTrue();
 
@@ -439,7 +397,7 @@ describe('GraphCommands', () => {
     it('deletes no file for a graph without one', async () => {
       expect(await commands.delete(entry('b'))).toBeTrue();
 
-      expect(deleteInternalFile).not.toHaveBeenCalled();
+      expect([...disk.files.keys()]).toEqual([PROFILE]);
     });
   });
 });

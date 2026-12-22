@@ -254,10 +254,25 @@ export function applyFlowCut(brew: FlowCutBrewFields, cut: FlowCutSave): void {
   }
 }
 
-/**
- * Where the flow profile from before the last cut is kept, one per brew:
- * `brews/<uuid>_flow_profile.json` → `brews/<uuid>_flow_profile.before-cut.json`.
- */
-export function beforeCutPathOf(flowProfilePath: string): string {
-  return flowProfilePath.replace(/(\.json)?$/, '.before-cut.json');
+/** The values of `brew` that a cut sets, to take it back with. */
+export function flowCutFields({
+  brew_time,
+  brew_time_milliseconds,
+  brew_beverage_quantity,
+  brew_quantity,
+  coffee_first_drip_time,
+  coffee_first_drip_time_milliseconds,
+  coffee_blooming_time,
+  coffee_blooming_time_milliseconds,
+}: FlowCutBrewFields): FlowCutBrewFields {
+  return {
+    brew_time,
+    brew_time_milliseconds,
+    brew_beverage_quantity,
+    brew_quantity,
+    coffee_first_drip_time,
+    coffee_first_drip_time_milliseconds,
+    coffee_blooming_time,
+    coffee_blooming_time_milliseconds,
+  };
 }

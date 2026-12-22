@@ -7,8 +7,8 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 
 /**
- * What became of an entry that was to be stored with another graph. Only
- * after `notReplaced` it is stored, but with its former graph; after
+ * What became of an entry that was to be stored with another graph. After
+ * `notReplaced` it is stored, but still has its former graph; after
  * `notWritten` and `notStored` entry and graph are as they were.
  */
 export type GraphReplacement =

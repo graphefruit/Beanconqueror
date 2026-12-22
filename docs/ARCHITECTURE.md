@@ -791,10 +791,9 @@ new code ◀─signal── CollectionStore      entries
   (`Graph.getGraphPath()`), because brews that use it as reference and the
   import read it there. Adding stores the graph, writes the file under its
   new uuid and saves the path; a failure takes the graph back. Editing
-  replaces the file in place and keeps the one from before beside it until
-  the graph is saved, and moves it back when that save fails. Deleting
-  removes the entry first, then its file. The browser build has no file system and stores no
-  profile file.
+  replaces the file with the save ([files](#files-on-the-file-system)). Deleting
+  removes the entry first, then its file. The browser build has no file system
+  and stores no profile file.
 - The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
   aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
   and takes changes back from their outputs. Score, radar axes, the aroma
@@ -821,11 +820,16 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   (`src/stores/brews/flow-files.ts`); imported reference graphs live under
   `importedGraph/` (`Brew.getGraphPath()` in `src/classes/brew/brew.ts`). The
   file is written before the brew is stored.
-  Where the brew already has one, the new one is written beside it as
-  `brews/<uuid>_flow_profile.new.json`: it takes its place once the brew is
-  stored and is deleted when that fails, so a failed save leaves brew and
-  graph as they were. When only the move fails, the brew still names the
-  former file, and the next save writes the new one again.
+- A stored graph is replaced in one way, `FlowFiles.replace()`: when a brew is
+  edited, when its graph is cut and in the graph library. The new file is
+  written beside the former one (`<uuid>_flow_profile.new.json`), then the
+  entry is stored, and only then the new file takes the place of the former;
+  so a failed save leaves entry and graph as they were. The file plugin deletes
+  the file at the target before it moves one there. That is why the former
+  graph steps aside first (`<uuid>_flow_profile.former.json`): it comes back
+  where the new one does not arrive, and is deleted last. An edited brew is
+  stored all the same then, and the user is told (`BREW_GRAPH_NOT_SAVED`); a
+  cut, and an edit in the graph library, is taken back.
 
 `AttachmentManifestService`
 (`src/services/attachmentManifest/attachment-manifest.service.ts`) keeps a

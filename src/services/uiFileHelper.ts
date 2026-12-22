@@ -388,38 +388,6 @@ export class UIFileHelper extends InstanceClass {
     );
   }
 
-  /**
-   * Replaces the text file at `path` as replaceInternalFileFromText does and
-   * keeps the file from before at `copyPath`, in place of an older copy.
-   * Rejects without touching `path` when the copy cannot be made. When the
-   * replacing fails and leaves no file at `path`, the copy is moved back there.
-   */
-  public async replaceInternalFileKeepingCopy(
-    text: string,
-    path: string,
-    copyPath: string,
-  ): Promise<void> {
-    const directory = this.getDataDirectory();
-    await this.__copyInternalFile(path, copyPath);
-    try {
-      await this.replaceInternalFileFromText(text, path);
-    } catch (error) {
-      if (!(await this.fileExists({ path, directory }))) {
-        // When moving fails too, the file from before stays at copyPath.
-        await this.renameInternalFile(copyPath, path)
-          .then(() => this.deleteFile(path + '.part', directory))
-          .catch(() => undefined);
-      }
-      throw error;
-    }
-  }
-
-  private async __copyInternalFile(from: string, to: string): Promise<void> {
-    const directory = this.getDataDirectory();
-    await this.deleteFile(to, directory).catch(() => undefined);
-    await Filesystem.copy({ from, to, directory, toDirectory: directory });
-  }
-
   public async renameInternalFile(from: string, to: string): Promise<void> {
     this.uiLog.debug('renameInternalFile from', from, 'to', to);
     await Filesystem.rename({
