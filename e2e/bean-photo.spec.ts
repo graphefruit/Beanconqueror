@@ -426,7 +426,10 @@ test.describe('with the largest text on the smallest phone', () => {
     await beanAction(page, BEANS.blend, 'Photo Gallery');
     const gallery = photoGallery(page, BEANS.blend);
     await gallery.getByRole('button', { name: 'Next photo' }).click();
-    const photo = galleryPhoto(gallery, BEANS.blend, 2, 2);
+    const photo = gallery.getByRole('img', {
+      name: `${BEANS.blend}, photo 2 of 2, not found`,
+      exact: true,
+    });
     await expect(photo).toBeVisible();
 
     // Each line can be scrolled to and then shows whole.
