@@ -811,6 +811,27 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.at(-1).actual_weight).toBe(0);
     });
 
+    it('is recorded in a browser too, where there is no scale', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await driver.open({
+        mode: 'barista',
+        style: ESPRESSO,
+        machine,
+        settings: ENDS_WHEN_DRY,
+        inBrowser: true,
+      });
+      machine.pressProgram(1);
+      await driver.wait(8000);
+      machine.endShot();
+      await driver.wait(3000);
+
+      expect(
+        driver
+          .result()
+          .shots.map(({ brew }) => [brew.pressure_profile, brew.brew_time]),
+      ).toEqual([['P1', 8]]);
+    });
+
     itKnownWrong(
       'leaves the lag of a program without a target as it is',
       'every weight is enough for 0 g, so its lag goes up to two seconds',

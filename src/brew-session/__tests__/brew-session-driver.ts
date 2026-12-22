@@ -39,6 +39,8 @@ export interface BrewSetup {
   readonly pressure?: RecordedPressure;
   /** What differs from the settings of a new installation. */
   readonly settings?: Partial<ISettings>;
+  /** The app runs in a browser, where it makes readings up in place of the devices. */
+  readonly inBrowser?: boolean;
   /** Grams of coffee, typed in before the start. */
   readonly dose?: number;
 }
@@ -156,7 +158,7 @@ class RenderedBrewDriver implements BrewSessionDriver {
   private playedFrom = 0;
 
   public async open(setup: BrewSetup): Promise<void> {
-    this.around = new BrewSurroundings();
+    this.around = new BrewSurroundings(setup.inBrowser);
     await this.around.setUp(storedData(setup));
     this.machine = setup.machine;
     this.machine?.install();

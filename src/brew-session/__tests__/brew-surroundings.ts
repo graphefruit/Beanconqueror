@@ -177,6 +177,9 @@ export class BrewSurroundings {
   private removeIcons: () => void = nothing;
   private readonly cached: Subscription[] = [];
 
+  /** `inBrowser`: the build that runs without the plugins of a phone. */
+  public constructor(private readonly inBrowser = false) {}
+
   /** Installs the clock and reads the entries `stored` under each key. */
   public async setUp(stored: Record<string, unknown[]>): Promise<void> {
     installFakeClock();
@@ -276,7 +279,7 @@ export class BrewSurroundings {
   }
 
   private phone(): Provider[] {
-    const names = ['capacitor', 'android'];
+    const names = this.inBrowser ? ['mobileweb'] : ['capacitor', 'android'];
     return [
       {
         provide: Platform,
