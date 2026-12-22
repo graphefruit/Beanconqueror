@@ -99,6 +99,7 @@ import {
 } from '../../../stores/brews/flow-cut-rules';
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
 import { sanremoMachineValues } from '../../../stores/brews/sanremo-brew-rules';
+import { storedSeconds } from '../../../stores/core/local-day';
 import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import {
@@ -361,12 +362,16 @@ export class BrewDetailComponent {
               ? this.t('BREW_DETAIL_BEAN_AGE', { day: age })
               : '',
           ].filter((part) => !!part);
-    const at = brew.config.unix_timestamp;
-    const when = [
-      settingsDay(at, this.dateFormat()) ?? '',
-      timeText(at, this.language()),
-    ];
-    return first.length > 0 ? [first, when] : [when];
+    const at = storedSeconds(brew.config.unix_timestamp);
+    // An imported brew can be without a time.
+    const when =
+      at === undefined
+        ? []
+        : [
+            settingsDay(at, this.dateFormat()) ?? '',
+            timeText(at, this.language()),
+          ];
+    return [first, when].filter((line) => line.length > 0);
   });
   protected readonly picture = computed(() =>
     preparationPicture(this.preparation().type),

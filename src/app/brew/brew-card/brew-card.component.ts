@@ -198,7 +198,10 @@ export class BrewCardComponent {
   );
   private readonly dateFormat = computed(() => this.settings().date_format);
   private readonly today = inject(AppClock).today;
-  /** ["Today", "08:14"], following the day, the date format and the language. */
+  /**
+   * ["Today", "08:14"], following the day, the date format and the language;
+   * empty for an imported brew without a time.
+   */
   private readonly whenParts = computed(() => {
     const { date, time } = brewWhen(
       this.brew().config.unix_timestamp,
@@ -207,18 +210,18 @@ export class BrewCardComponent {
       this.language(),
       moment(this.today()),
     );
-    return [date, time];
+    return time ? [date, time] : [];
   });
   private readonly when = computed(() => this.whenParts().join(' · '));
   /** "Kiambu AA, Today · 08:14": names the heart, the bar and "…". */
-  protected readonly actionsName = computed(
-    () => `${this.name()}, ${this.when()}`,
+  protected readonly actionsName = computed(() =>
+    [this.name(), this.when()].filter((part) => !!part).join(', '),
   );
   /** "Today 08:14 · V60", under the head of its day "08:14 · V60". */
   protected readonly subtitle = computed(() => {
-    const [date, time] = this.whenParts();
+    const parts = this.whenParts();
     return [
-      this.timeOnly() ? time : `${date} ${time}`,
+      this.timeOnly() ? parts[1] : parts.join(' '),
       this.preparation().name,
     ].filter((part) => !!part);
   });
