@@ -21,15 +21,18 @@ class Plate {
   private readonly on = { vessel: 0, brew: 0, secondCell: 0 };
   private tared = { first: 0, second: 0 };
 
+  public constructor(private readonly tareTakes: number) {}
+
   public put(change: Partial<typeof this.on>): void {
     Object.assign(this.on, change);
   }
 
   public tare(): void {
-    this.tared = {
-      first: this.on.vessel + this.on.brew,
-      second: this.on.secondCell,
-    };
+    if (this.tareTakes > 0) {
+      setTimeout(() => this.zero(), this.tareTakes);
+    } else {
+      this.zero();
+    }
   }
 
   /** What it shows; scales tell tenths of a gram. */
@@ -40,13 +43,20 @@ class Plate {
       second: tenths(this.on.secondCell - this.tared.second),
     };
   }
+
+  private zero(): void {
+    this.tared = {
+      first: this.on.vessel + this.on.brew,
+      second: this.on.secondCell,
+    };
+  }
 }
 
 /**
  * A scale without a radio. A test puts something on it and lets it report;
  * the real base class smooths the reading, keeps the one before and emits it.
- * A tare works as on a real scale: from the next reading on, what lies on it
- * counts as 0.
+ * A tare works as with a real scale: the app counts from 0 at once, the scale
+ * from its next reading on, or later when its tare takes a moment.
  */
 export class RecordedScale extends FakeScale {
   private readonly plate: Plate;
@@ -56,11 +66,17 @@ export class RecordedScale extends FakeScale {
     id = 'scale',
     {
       twoCells = false,
+      tareTakes = 0,
       before,
-    }: { twoCells?: boolean; before?: RecordedScale } = {},
+    }: {
+      twoCells?: boolean;
+      /** Milliseconds in which it still reports what a tare takes off. */
+      tareTakes?: number;
+      before?: RecordedScale;
+    } = {},
   ) {
     super(id);
-    this.plate = before?.plate ?? new Plate();
+    this.plate = before?.plate ?? new Plate(tareTakes);
     this.supportsTwoWeights = before?.supportsTwoWeights ?? twoCells;
     this.weight = nothing();
     this.secondWeight = nothing();
@@ -95,7 +111,14 @@ export class RecordedScale extends FakeScale {
     );
   }
 
+  /** As the drivers of the scales: they forget the weight and report 0 g, then the command goes out. */
   public override tare(): Promise<void> {
+    this.weight = nothing();
+    this.setWeight(0);
+    if (this.supportsTwoWeights) {
+      this.secondWeight = nothing();
+      this.setSecondWeight(0);
+    }
     this.plate.commands.push('TARE');
     this.plate.tare();
     return Promise.resolve();

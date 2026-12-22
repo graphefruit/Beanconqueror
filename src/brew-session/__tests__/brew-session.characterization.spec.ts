@@ -39,6 +39,7 @@ const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
 const SET_BACK = ['TARE', 'STOP', 'RESET'];
 
 const rounded = (value: number) => Number(value.toFixed(3));
+const least = (values: readonly number[]) => Math.min(...values);
 
 /**
  * A series in two numbers: how many samples it has, and their sum, which any
@@ -115,6 +116,9 @@ describe('Brew session', () => {
   });
 
   const phase = () => driver.buttons().phase;
+  /** The flow with each reading, in grams a second. */
+  const flows = () =>
+    driver.result().flow.realtimeFlow.map(({ flow_value }) => flow_value);
 
   describe('a pour-over on a scale', () => {
     beforeEach(async () => {
@@ -652,8 +656,9 @@ describe('Brew session', () => {
     const open = async (
       machine: SanremoStub,
       settings: Partial<ISettings> = ENDS_WHEN_DRY,
+      tareTakes = 0,
     ) => {
-      scale = new RecordedScale();
+      scale = new RecordedScale('scale', { tareTakes });
       await driver.open({
         mode: 'barista',
         style: ESPRESSO,
@@ -709,15 +714,14 @@ describe('Brew session', () => {
           stopped_by_weight: true,
         }),
       ]);
-      // The smoothed weight comes down from the cup it was tared with.
       expect(shots.map(({ flow }) => inNumbers(flow))).toEqual([
         {
           readAt: [376, 7021026],
           weight: [376, 5365],
-          weightBefore: [376, 5413.1],
-          smoothed: [376, 5466],
+          weightBefore: [376, 5329.1],
+          smoothed: [376, 5281.3],
           raw: [376, 5365],
-          flow: [376, -513.09],
+          flow: [376, 360.797],
           flowPerSecond: [371, 348.763],
           pressure: [375, 2923.5],
           temperature: [375, 34875],
@@ -727,7 +731,7 @@ describe('Brew session', () => {
         {
           readAt: [108, 574648],
           weight: [108, 2139.6],
-          weightBefore: [108, 2075],
+          weightBefore: [108, 2103.9],
           smoothed: [108, 2056],
           raw: [108, 2139.6],
           flow: [108, 356.861],
@@ -831,6 +835,20 @@ describe('Brew session', () => {
           .shots.map(({ brew }) => [brew.pressure_profile, brew.brew_time]),
       ).toEqual([['P1', 8]]);
     });
+
+    itKnownWrong(
+      'has no flow below zero when the scale takes a moment to tare the cup',
+      'what it still reports of the cup flows in and then out again',
+      async () => {
+        const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+        await open(machine, ENDS_WHEN_DRY, 300);
+        scale.put({ vessel: 84 });
+        await driver.wait(500);
+        machine.pressProgram(1);
+        await driver.wait(3000);
+        expect(least(flows())).toBe(0);
+      },
+    );
 
     itKnownWrong(
       'leaves the lag of a program without a target as it is',
@@ -1136,7 +1154,6 @@ describe('Brew session', () => {
 
     it('takes no weight below zero into the brew', () => {
       const { flow } = driver.result();
-      const least = (values: number[]) => Math.min(...values);
       expect(least(flow.weight.map((sample) => sample.not_mutated_weight)))
         .withContext('reported')
         .toBe(-302.2);
