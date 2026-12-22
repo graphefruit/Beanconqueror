@@ -223,15 +223,14 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.length).toBe(61);
     });
 
-    itKnownWrong(
-      'takes a first drip in the first second once',
-      'takes it anew with every reading until the second is over, as its time is 0',
-      async () => {
-        await startEspresso({ settings: {} });
-        await driver.play(weighed(3, (second) => second));
-        expect(driver.result().said).toEqual(['LIVE.FIRST_DRIP']);
-      },
-    );
+    it('takes a first drip in the first second once, as one after a second', async () => {
+      await startEspresso({ settings: {} });
+      await driver.play(weighed(3, (second) => second));
+
+      const { brew, said } = driver.result();
+      expect(said).toEqual(['LIVE.FIRST_DRIP']);
+      expect(brew.coffee_first_drip_time).toBe(1);
+    });
   });
 
   describe('an espresso with a pressure sensor', () => {

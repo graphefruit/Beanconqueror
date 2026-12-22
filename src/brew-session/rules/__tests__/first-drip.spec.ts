@@ -1,7 +1,7 @@
 import filterBrew from '../../__tests__/recordings/filter.json';
 import gap from '../../__tests__/recordings/gap.json';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { firstDripReached } from '../first-drip';
+import { firstDripReached, firstDripTime } from '../first-drip';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -44,5 +44,27 @@ describe('firstDripReached', () => {
       )?.[0];
     expect(drip(gap.readings, ESPRESSO)).toBe(6360);
     expect(drip(filterBrew.readings, POUR_OVER)).toBeUndefined();
+  });
+});
+
+describe('firstDripTime', () => {
+  it('is the time of the clock from its first second on', () => {
+    const time = { seconds: 7, milliseconds: 250 };
+    expect(firstDripTime(time)).toEqual(time);
+  });
+
+  it('is the end of the first second within it, so the brew has a first drip', () => {
+    const kept = firstDripTime({ seconds: 0, milliseconds: 400 });
+    expect(kept).toEqual({ seconds: 1, milliseconds: 0 });
+    expect(
+      firstDripReached({
+        style: ESPRESSO,
+        weight: 1,
+        threshold: 0.1,
+        firstDripSec: kept.seconds,
+        fieldShown: () => true,
+        baristamode: false,
+      }),
+    ).toBeFalse();
   });
 });

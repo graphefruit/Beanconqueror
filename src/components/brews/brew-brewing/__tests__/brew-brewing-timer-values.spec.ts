@@ -209,6 +209,18 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(data.coffee_first_drip_time_milliseconds).toBe(250);
     });
 
+    it('keeps a first drip within the first second as one after a second, as 0 stands for none', () => {
+      Object.assign(component, { timer: timerField(0, 250) });
+      for (const milliseconds of [false, true]) {
+        settings.brew_milliseconds = milliseconds;
+
+        component.setCoffeeDripTime(undefined);
+
+        expect(data.coffee_first_drip_time).toBe(1);
+        expect(data.coffee_first_drip_time_milliseconds).toBe(0);
+      }
+    });
+
     it('marks the brew time as measured whenever the running timer ticks, also when a machine started it without an event', () => {
       component.timer = {
         ...timerField(28, 0),

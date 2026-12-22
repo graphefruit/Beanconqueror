@@ -77,6 +77,7 @@ import {
   firstFields,
 } from '../../../brew-session/rules/brewFieldLayout';
 import { storedBrewTexts } from '../../../brew-session/rules/brewSuggestions';
+import { firstDripTime } from '../../../brew-session/rules/first-drip';
 import {
   GraphDeviceState,
   graphDeviceStep,
@@ -1147,10 +1148,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public setCoffeeDripTime($event): void {
     this.measured.add('coffee_first_drip_time');
-    this.data.coffee_first_drip_time = this.getTime();
+    const { seconds, milliseconds } = firstDripTime({
+      seconds: this.getTime(),
+      milliseconds: this.timer?.getMilliseconds() ?? 0,
+    });
+    this.data.coffee_first_drip_time = seconds;
     if (this.settings.brew_milliseconds) {
-      this.data.coffee_first_drip_time_milliseconds =
-        this.timer.getMilliseconds();
+      this.data.coffee_first_drip_time_milliseconds = milliseconds;
     }
     this.brewFirstDripTime?.setTime(
       this.data.coffee_first_drip_time,
