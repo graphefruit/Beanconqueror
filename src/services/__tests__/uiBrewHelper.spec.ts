@@ -90,9 +90,10 @@ class FakeModalController {
   }
 }
 
-/** Lets every pending step of the brew helper run. */
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve));
+/** Lets every pending step of the brew helper run, the loading of the brew form too. */
+async function settle(): Promise<void> {
+  await import('../../app/brew/brew-add/brew-add.component');
+  await new Promise((resolve) => setTimeout(resolve));
 }
 
 describe('UIBrewHelper opening the brew form', () => {

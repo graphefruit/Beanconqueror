@@ -5,10 +5,8 @@ import { ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
-import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
 import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.component';
-import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { Bean } from '../classes/bean/bean';
@@ -70,6 +68,13 @@ interface IEventPayload {
   name?: string;
   value?: number;
 }
+/**
+ * The brew form leads back to this helper through the machine, bean and method
+ * screens; a static import would close that cycle, and whichever of its modules
+ * loads first could leave the form without its machine section.
+ */
+const loadBrewForm = () => import('../app/brew/brew-add/brew-add.component');
+
 @Service()
 export class UIBrewHelper {
   private readonly uiBeanStorage = inject(UIBeanStorage);
@@ -128,6 +133,9 @@ export class UIBrewHelper {
     if (UIBrewHelper.instance === undefined) {
       UIBrewHelper.instance = this;
     }
+    // Fetched ahead, so the first form opens as fast as a bundled one; a
+    // failure surfaces when the form is opened.
+    void loadBrewForm().catch(() => undefined);
   }
 
   public fieldVisible(
@@ -502,6 +510,7 @@ export class UIBrewHelper {
     }
     this.brewFormOpen = true;
     try {
+      const { BrewAddComponent } = await loadBrewForm();
       const modal = await this.modalController.create({
         component: BrewAddComponent,
         id: BrewAddComponent.COMPONENT_ID,
@@ -651,6 +660,9 @@ export class UIBrewHelper {
   }
   public async editBrew(_brew: Brew): Promise<Brew> {
     const promise: Promise<Brew> = new Promise(async (resolve, reject) => {
+      // Loaded here for the same reason as the form of a new brew.
+      const { BrewEditComponent } =
+        await import('../app/brew/brew-edit/brew-edit.component');
       const modal = await this.modalController.create({
         component: BrewEditComponent,
         id: BrewEditComponent.COMPONENT_ID,
