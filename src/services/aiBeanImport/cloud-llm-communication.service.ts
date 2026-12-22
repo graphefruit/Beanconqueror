@@ -160,7 +160,8 @@ class AnthropicProtocol implements ProviderProtocol {
     const userMsgs = messages.filter((m) => m.role !== 'system');
     return {
       model,
-      max_tokens: 4096,
+      // What the model thinks before it answers counts as well.
+      max_tokens: 16000,
       ...(options.includeTemperature
         ? { temperature: DEFAULT_TEMPERATURE }
         : {}),
@@ -172,8 +173,13 @@ class AnthropicProtocol implements ProviderProtocol {
   // API response shape is not validated — access defensively.
   parseResponse(body: unknown): CloudLLMResponse {
     const usage = dig(body, 'usage') as Record<string, unknown> | undefined;
+    const blocks = dig(body, 'content');
+    // A model that thinks puts its thoughts first, in blocks without a text.
+    const answer: unknown = Array.isArray(blocks)
+      ? blocks.find((block) => typeof dig(block, 'text') === 'string')
+      : undefined;
     return {
-      content: String(dig(body, 'content', 0, 'text') ?? ''),
+      content: String(dig(answer, 'text') ?? ''),
       model: String(dig(body, 'model') ?? ''),
       usage: usage
         ? {

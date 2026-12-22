@@ -176,7 +176,8 @@ describe('cloud-llm-communication.service', () => {
 
       const body = JSON.parse(options.body);
       expect(body.model).toBe('claude-sonnet-4-20250514');
-      expect(body.max_tokens).toBe(4096);
+      // What a model thinks before it answers counts as well.
+      expect(body.max_tokens).toBe(16000);
       expect(body.temperature).toBe(0.1);
       expect(body.system).toBe('You are a helpful assistant.');
       expect(body.messages.length).toBe(1);
@@ -339,6 +340,29 @@ describe('cloud-llm-communication.service', () => {
         prompt_tokens: 80,
         completion_tokens: 40,
       });
+    });
+
+    it('reads the answer of an Anthropic model that thinks first', async () => {
+      const config = createConfig({
+        provider: AI_PROVIDER_ENUM.ANTHROPIC,
+        model: 'claude-haiku-5-5',
+      });
+      fetchSpy.and.returnValue(
+        Promise.resolve(
+          mockFetchResponse({
+            content: [
+              { type: 'thinking', thinking: '', signature: 'signed' },
+              { type: 'redacted_thinking', data: 'encrypted' },
+              { type: 'text', text: '{"name":"Guji"}' },
+            ],
+            model: 'claude-haiku-5-5',
+          }),
+        ),
+      );
+
+      const result = await sendCloudLLMPrompt(config, messages);
+
+      expect(result.content).toBe('{"name":"Guji"}');
     });
 
     it('should handle empty/missing content gracefully', async () => {
