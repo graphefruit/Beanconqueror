@@ -4,12 +4,10 @@ import { Brew } from '../../classes/brew/brew';
 import { storedOrReported } from '../../classes/storedOrReported';
 import BREW_TRACKING from '../../data/tracking/brewTracking';
 import { BREW_ACTION } from '../../enums/brews/brewAction';
-import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIGraphHelper } from '../../services/uiGraphHelper';
-import { UIHealthKit } from '../../services/uiHealthKit';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import { UIToast } from '../../services/uiToast';
@@ -18,6 +16,7 @@ import { DeleteCommands } from '../delete-commands';
 import { confirmAndDelete } from '../delete-flow';
 import { SettingsStore } from '../settings/settings.store';
 import { BrewCommands } from './brew-commands';
+import { BrewFollowUps } from './brew-follow-ups';
 
 /**
  * Runs what the user picked for a brew: asks, writes through the commands,
@@ -29,14 +28,13 @@ export class BrewActionRunner {
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brewCommands = inject(BrewCommands);
+  private readonly followUps = inject(BrewFollowUps);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiImage = inject(UIImage);
   private readonly uiHelper = inject(UIHelper);
-  private readonly brewTracking = inject(BrewTrackingService);
-  private readonly uiHealthKit = inject(UIHealthKit);
   private readonly visualizerService = inject(VisualizerService);
   private readonly uiGraphHelper = inject(UIGraphHelper);
 
@@ -170,25 +168,10 @@ export class BrewActionRunner {
       return;
     }
 
-    this.brewTracking.trackBrew(repeatBrew);
-    if (
-      this.settings().track_caffeine_consumption &&
-      repeatBrew.getCaffeinatedAmount() > 0
-    ) {
-      this.uiHealthKit.trackCaffeineConsumption(
-        repeatBrew.getCaffeinatedAmount(),
-        new Date(),
-      );
-    }
-
-    void this.uiToast.showInfoToast('TOAST_BREW_REPEATED_SUCCESSFULLY');
-
-    // The repeat uses up beans, so a package can be empty now.
-    for (const bean of brew.getBeans()) {
-      await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-        bean,
-      );
-    }
+    await this.followUps.run(
+      { brew: repeatBrew, flowProfileLost: false },
+      'quickRepeat',
+    );
   }
 
   private delete(brew: Brew): Promise<void> {

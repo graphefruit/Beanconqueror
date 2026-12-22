@@ -27,6 +27,7 @@ import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 
 /** Stands in for a service, with nothing in it unless a value is given. */
 export const stub = (token: unknown, value: unknown = {}) => ({
@@ -35,8 +36,9 @@ export const stub = (token: unknown, value: unknown = {}) => ({
 });
 
 /**
- * All the form of a new brew injects, without beans, methods and grinders. A
- * test builds the real form with them and provides what it needs after them.
+ * All the form of a new brew and what saves it inject, without beans, methods
+ * and grinders. A test builds the real form with them and provides what it
+ * needs after them.
  */
 export function brewAddStubs(): ReturnType<typeof stub>[] {
   const empty = { getAllEntries: (): unknown[] => [] };
@@ -45,6 +47,7 @@ export function brewAddStubs(): ReturnType<typeof stub>[] {
     stub(UIPreparationStorage, empty),
     stub(MillStore, { entries: (): unknown[] => [] }),
     stub(UISettingsStorage, { getSettings: () => new Settings() }),
+    stub(SettingsStore, { settings: () => new Settings() }),
     stub(BrewUsageStore, { byPreparation: () => new Map() }),
     stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
     stub(ElementRef, new ElementRef(document.createElement('div'))),

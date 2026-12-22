@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
@@ -15,9 +16,11 @@ import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UILog } from '../../../../services/uiLog';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
+import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { stub } from '../../brew-add/__tests__/brew-add-stubs';
 import { BrewEditComponent } from '../brew-edit.component';
 import { brewEditStubs } from './brew-edit-stubs';
@@ -110,12 +113,17 @@ describe('BrewEditComponent flow profile file', () => {
     uiAlert = jasmine.createSpyObj('UIAlert', {
       showMessage: Promise.resolve(),
       showMessageWithDetails: Promise.resolve(),
+      hideLoadingSpinner: Promise.resolve(),
+      isLoadingSpinnerShown: false,
     });
+    const settings = new Settings();
     const spies = (token: { name: string }, ...methods: string[]) =>
       stub(token, jasmine.createSpyObj(token.name, methods));
     TestBed.configureTestingModule({
       providers: [
         ...brewEditStubs(),
+        stub(UISettingsStorage, { getSettings: () => settings }),
+        stub(SettingsStore, { settings: () => settings }),
         stub(UIFileHelper, uiFileHelper),
         stub(UIImage, uiImage),
         stub(BrewCommands, brewCommands),

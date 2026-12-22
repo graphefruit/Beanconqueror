@@ -28,6 +28,7 @@ import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   createMockTranslateService,
   createMockUIAlert,
@@ -47,6 +48,9 @@ describe('BrewAddComponent finish', () => {
     use_custom_parameters: boolean;
     manage_parameters?: { set_custom_brew_time: boolean };
   };
+  let uiBrewHelper: Record<string, jasmine.Spy>;
+  /** The beans whose package looked empty, so that the user was asked. */
+  let askedAbout: unknown[];
   let brewing: any;
   let component: BrewAddComponent;
   let dismiss: jasmine.Spy;
@@ -88,6 +92,21 @@ describe('BrewAddComponent finish', () => {
     settings = new Settings();
     settings.bean_manage_parameters.openDate = false;
     preparation = { use_custom_parameters: false };
+    askedAbout = [];
+    uiBrewHelper = jasmine.createSpyObj('UIBrewHelper', {
+      cleanInvisibleBrewData: undefined,
+      logUsedBrewParameters: undefined,
+      checkIfBeanPackageIsConsumed: false,
+      checkIfBeanPackageIsConsumedTriggerMessageAndArchive: undefined,
+    });
+    uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.and.callFake(
+      (_bean: unknown) => {
+        if (uiBrewHelper.checkIfBeanPackageIsConsumed(_bean)) {
+          askedAbout.push(_bean);
+        }
+        return Promise.resolve();
+      },
+    );
     TestBed.configureTestingModule({
       providers: [
         ...brewAddStubs(),
@@ -96,26 +115,23 @@ describe('BrewAddComponent finish', () => {
         stub(TranslateService, createMockTranslateService()),
         stub(DeviceIdentityService, { getDeviceId: () => 'device-a' }),
         stub(UISettingsStorage, { getSettings: () => settings }),
+        stub(SettingsStore, { settings: () => settings }),
         stub(UIPreparationStorage, {
           getAllEntries: (): unknown[] => [],
           getByUUID: () => preparation,
         }),
         { provide: BrewCommands, useClass: BrewCommands },
-        spies(UIAlert, [
-          'showLoadingMessage',
-          'hideLoadingSpinner',
-          'showMessage',
-          'showMessageWithDetails',
-        ]),
         stub(
-          UIBrewHelper,
-          jasmine.createSpyObj('UIBrewHelper', {
-            cleanInvisibleBrewData: undefined,
-            logUsedBrewParameters: undefined,
-            checkIfBeanPackageIsConsumed: false,
-            checkIfBeanPackageIsConsumedTriggerMessageAndArchive: undefined,
+          UIAlert,
+          jasmine.createSpyObj('UIAlert', {
+            showLoadingMessage: Promise.resolve(),
+            isLoadingSpinnerShown: true,
+            hideLoadingSpinner: Promise.resolve(),
+            showMessage: Promise.resolve(),
+            showMessageWithDetails: Promise.resolve(),
           }),
         ),
+        stub(UIBrewHelper, uiBrewHelper),
         spies(UIPreparationHelper, ['doMachineSpecificSyncs']),
         spies(VisualizerService, ['uploadToVisualizer']),
         spies(UIHealthKit, ['trackCaffeineConsumption']),
@@ -244,21 +260,17 @@ describe('BrewAddComponent finish', () => {
     const brazil = { name: 'Brazil' };
     spyOn(Brew.prototype, 'getBeans').and.returnValue([kenya, brazil] as any);
     component = createComponent(false);
-    const helper = service(UIBrewHelper);
-    helper.checkIfBeanPackageIsConsumed.and.callFake(
+    uiBrewHelper.checkIfBeanPackageIsConsumed.and.callFake(
       (_bean: unknown) => _bean === brazil,
     );
-    helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.and.resolveTo();
 
     await component.finish();
 
-    expect(helper.checkIfBeanPackageIsConsumed.calls.allArgs()).toEqual([
+    expect(uiBrewHelper.checkIfBeanPackageIsConsumed.calls.allArgs()).toEqual([
       [kenya],
       [brazil],
     ]);
-    expect(
-      helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.calls.allArgs(),
-    ).toEqual([[brazil]]);
+    expect(askedAbout).toEqual([brazil]);
   });
 
   describe('what is tracked', () => {

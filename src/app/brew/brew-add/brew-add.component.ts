@@ -48,7 +48,6 @@ import { HeaderButtonComponent } from '../../../components/header/header-button.
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
-import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
@@ -56,7 +55,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
-import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import {
@@ -68,24 +66,20 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { UIToast } from '../../../services/uiToast';
-import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
-import { BeanCommands } from '../../../stores/beans/bean-commands';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
   brewFormChanged,
   BrewFormState,
   brewFormState,
   flowPoints,
 } from '../../../stores/brews/brew-form-rules';
-import { afterSaving, SavedBrew } from '../../../stores/brews/brew-save-runner';
+import { BrewSaveRunner } from '../../../stores/brews/brew-save-runner';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   magicTapAction,
@@ -96,14 +90,6 @@ import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
-
-// Define this interface if not already globally available or imported
-interface IEventPayload {
-  category: string;
-  action: string;
-  name?: string;
-  value?: number;
-}
 
 @Component({
   selector: 'brew-add',
@@ -130,22 +116,17 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly brewCommands = inject(BrewCommands);
-  private readonly beanCommands = inject(BeanCommands);
+  private readonly saveRunner = inject(BrewSaveRunner);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly millStore = inject(MillStore);
   private readonly brewUsage = inject(BrewUsageStore);
   private readonly beanSortFilter = inject(BeanSortFilterHelperService);
-  private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly uiHealthKit = inject(UIHealthKit);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiImage = inject(UIImage);
-  private readonly brewTracking = inject(BrewTrackingService);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
-  private readonly visualizerService = inject(VisualizerService);
   private readonly uiHelper = inject(UIHelper);
   private readonly elementRef = inject(ElementRef);
   private readonly textToSpeech = inject(TextToSpeechService);
@@ -187,7 +168,7 @@ export class BrewAddComponent implements OnDestroy {
 
   private brewUuid: string | undefined;
   /** From the save on, until it failed: the brew is neither saved twice nor given up. */
-  private saving = false;
+  private readonly saving = signal(false);
 
   /** The keyboard covers the footer, so it goes while the keyboard is shown. */
   public readonly showFooter = signal(true);
@@ -198,7 +179,7 @@ export class BrewAddComponent implements OnDestroy {
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
     discarded: () => this.uiImage.deleteAddedPhotos(this.data),
-    saving: () => this.saving,
+    saving: this.saving,
   });
   /**
    * The form is built a frame after the modal, so choosing the beans and
@@ -470,75 +451,13 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  public async finish(_automaticSave: boolean = false) {
-    if (this.saving) {
-      return;
-    }
-    this.saving = true;
-    this.brewBrewing?.endAutomaticSave();
-    let saved: SavedBrew | undefined;
-    try {
-      await this.uiAlert.showLoadingMessage(undefined, undefined, true);
-      await sleep(50);
-      saved = await this.storeBrew();
-    } catch (error) {
-      this.uiLog.error('Brew add - The brew could not be saved', error);
-      // Before the message, which would wait behind the spinner.
-      await this.uiAlert.hideLoadingSpinner();
-      await this.uiAlert.showMessageWithDetails('BREW_NOT_SAVED', error);
-    } finally {
-      this.saving = saved !== undefined;
-    }
-    if (!saved) {
-      // The form stays open with what was entered.
-      return;
-    }
-    try {
-      await this.followUp(saved, _automaticSave);
-    } finally {
-      this.dismiss();
-    }
-  }
-
-  /** What follows the stored brew, each step whether or not another failed. */
-  private async followUp(
-    { brew, flowProfileLost }: SavedBrew,
-    _automaticSave: boolean,
-  ): Promise<void> {
-    const step = (name: string, run: () => unknown) =>
-      afterSaving(this.uiLog, name, run);
-    // What goes over the network is not awaited, else the form stays open for it.
-    void step('telling the machine', () =>
-      this.uiPreparationHelper.doMachineSpecificSyncs(brew),
-    );
-    void step('uploading to Visualizer', () =>
-      this.manageUploadToVisualizer(brew),
-    );
-    await step('tracking the caffeine', () => this.manageCaffeineConsumption());
-    await step('setting the opening date', () => this.manageOpenDateForBean());
-    this.uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
-    await step('tracking the brew', () => this.brewTracking.trackBrew(brew));
-    await this.uiAlert.hideLoadingSpinner();
-    await sleep(100);
-
-    if (flowProfileLost) {
-      await this.uiAlert.showMessage(
-        'BREW_GRAPH_NOT_SAVED',
-        'CARE',
-        undefined,
-        true,
-      );
-    }
-    if (_automaticSave === false) {
-      await step('asking about empty packages', () =>
-        this.askAboutEmptyPackages(),
-      );
-    }
-    await step('the statistics of the fields', () =>
-      this.uiBrewHelper.logUsedBrewParameters(this.data),
-    );
-    void step('the statistics of the brew', () => this.trackAddedBrew(brew));
-    await step('keeping the log of the machine', () => this.keepXeniaLog(brew));
+  public finish(_automaticSave: boolean = false): Promise<void> {
+    return this.saveRunner.saveForm({
+      way: _automaticSave ? 'automatic' : 'byHand',
+      saving: this.saving,
+      store: () => this.storeBrew(),
+      close: () => void this.dismiss(),
+    });
   }
 
   /**
@@ -546,6 +465,9 @@ export class BrewAddComponent implements OnDestroy {
    * stored, which has been reported then.
    */
   private async storeBrew(): Promise<SavedBrew | undefined> {
+    this.brewBrewing?.endAutomaticSave();
+    await this.uiAlert.showLoadingMessage(undefined, undefined, true);
+    await sleep(50);
     this.uiLog.log('Brew add - Step 1');
     await this.manageBrewBrewingTimer();
 
@@ -563,6 +485,8 @@ export class BrewAddComponent implements OnDestroy {
     const uuid = this.brewUuid;
     this.uiLog.log('Brew add - Step 3');
     const flowProfileLost = await this.manageFlowProfile(uuid);
+    const brewedAt = this.brewedAt();
+    const readMachineLog = this.machineLogReader();
 
     this.uiLog.log('Brew add - Step 4');
     let brew: Brew;
@@ -578,133 +502,28 @@ export class BrewAddComponent implements OnDestroy {
       }
       return added.saved;
     });
-    return stored ? { brew, flowProfileLost } : undefined;
+    return stored
+      ? { brew, flowProfileLost, brewedAt, readMachineLog }
+      : undefined;
   }
 
-  /** Each bean of the brew can have emptied its package. */
-  private async askAboutEmptyPackages(): Promise<void> {
-    for (const bean of this.data.getBeans()) {
-      if (this.uiBrewHelper.checkIfBeanPackageIsConsumed(bean)) {
-        await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-          bean,
-        );
-      }
-    }
+  private brewedAt(): Date | undefined {
+    const { customCreationDate } = this.brewBrewing;
+    return customCreationDate ? moment(customCreationDate).toDate() : undefined;
   }
 
-  private trackAddedBrew(brew: Brew): Promise<void> {
-    const preparation = brew.getPreparation();
-    const events: IEventPayload[] = [
-      {
-        category: BREW_TRACKING.TITLE,
-        action: BREW_TRACKING.ACTIONS.ADD_FINISH,
-      },
-      {
-        category: BREW_TRACKING.TITLE,
-        action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_TYPE,
-        name: preparation.type,
-      },
-      {
-        category: BREW_TRACKING.TITLE,
-        action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_STYLE,
-        name: preparation.style_type,
-      },
-    ];
-
-    const bean = this.data.getBean();
-    if (bean.roaster) {
-      const { TITLE, PARAMETER } = BEAN_TRACKING.ACTIONS.BREW_TRACKED;
-      const brewedWith: [parameter: string, value: string][] = [
-        [PARAMETER.PREPARATION_NAME, preparation.name],
-        [PARAMETER.PREPARATION_TYPE, preparation.type],
-        [PARAMETER.PREPARATION_STYLE, preparation.style_type],
-      ];
-      const water = this.data.getWater()?.name;
-      if (water) {
-        brewedWith.push([PARAMETER.WATER_NAME, water]);
-      }
-      const grinder = this.data.getMill()?.name;
-      if (grinder) {
-        brewedWith.push([PARAMETER.GRINDER_NAME, grinder]);
-      }
-      for (const [parameter, value] of brewedWith) {
-        events.push({
-          category: BEAN_TRACKING.TITLE,
-          action: `${TITLE}_${bean.roaster}_${bean.name}`,
-          name: `${parameter}_${value}`,
-        });
-      }
-    }
-
-    return this.uiAnalytics.trackBulkEvents(events);
-  }
-
-  /** The log of a Xenia goes into the note of the brew, with a second save. */
-  private async keepXeniaLog(addedBrewObj: Brew): Promise<void> {
+  /** Reads the log of a connected Xenia, where the user wants it in the note. */
+  private machineLogReader(): (() => Promise<unknown>) | undefined {
+    const section = this.brewBrewing.brewBrewingPreparationDeviceEl;
     if (
-      this.brewBrewing?.brewBrewingPreparationDeviceEl?.getDataPreparationDeviceType() ===
-      PreparationDeviceType.XENIA
+      section?.getDataPreparationDeviceType() !== PreparationDeviceType.XENIA
     ) {
-      const prepDeviceCall: XeniaDevice = this.brewBrewing
-        .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-      if (prepDeviceCall.getSaveLogfilesFromMachine()) {
-        try {
-          const logs = await prepDeviceCall.getLogs();
-          addedBrewObj.note = addedBrewObj.note + '\r\n' + JSON.stringify(logs);
-          await this.brewCommands.update(addedBrewObj);
-        } catch (ex) {
-          this.uiLog.log('We could not get the logs from xenia', ex);
-          this.uiToast.showInfoToast(
-            'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
-          );
-        }
-      }
+      return undefined;
     }
-  }
-
-  private manageCaffeineConsumption(): void {
-    this.uiLog.log('Brew add - Step 7');
-    if (
-      this.settings.track_caffeine_consumption &&
-      this.data.getCaffeinatedAmount() > 0
-    ) {
-      this.uiHealthKit.trackCaffeineConsumption(
-        this.data.getCaffeinatedAmount(),
-        moment(this.brewBrewing.customCreationDate).toDate(),
-      );
-    }
-  }
-
-  private async manageOpenDateForBean() {
-    //#825
-    this.uiLog.log('Brew add - Step OpenDateForBean');
-    for (const bean of this.data.getBeans()) {
-      if (bean && !bean.openDate) {
-        if (this.settings.bean_manage_parameters.openDate === true) {
-          await this.beanCommands.setOpenDate(
-            bean.config.uuid,
-            this.brewBrewing.customCreationDate ||
-              moment(new Date()).toISOString(),
-          );
-        }
-      }
-    }
-  }
-
-  private async manageUploadToVisualizer(addedBrewObj: Brew): Promise<void> {
-    if (
-      this.settings.visualizer_active &&
-      this.settings.visualizer_upload_automatic
-    ) {
-      if (addedBrewObj.flow_profile) {
-        this.uiLog.log('Upload shot to visualizer');
-        await this.visualizerService.uploadToVisualizer(addedBrewObj);
-      } else {
-        this.uiLog.log('No flow profile given, dont upload');
-      }
-    } else {
-      this.uiLog.log('Visualizer not active or upload automatic not activated');
-    }
+    const xenia = section.preparationDevice as XeniaDevice | undefined;
+    return xenia?.getSaveLogfilesFromMachine()
+      ? () => xenia.getLogs()
+      : undefined;
   }
 
   /**

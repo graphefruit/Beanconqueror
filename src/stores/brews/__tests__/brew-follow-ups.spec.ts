@@ -1,0 +1,200 @@
+import { TestBed } from '@angular/core/testing';
+
+import { Brew } from '../../../classes/brew/brew';
+import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { UIHealthKit } from '../../../services/uiHealthKit';
+import { UIImage } from '../../../services/uiImage';
+import { UILog } from '../../../services/uiLog';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { UIToast } from '../../../services/uiToast';
+import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../beans/bean-commands';
+import { SettingsStore } from '../../settings/settings.store';
+import { BrewCommands } from '../brew-commands';
+import { afterSaving, BrewFollowUps, SaveWay } from '../brew-follow-ups';
+
+describe('afterSaving', () => {
+  const failure = new Error('no connection');
+  let log: { error: jasmine.Spy };
+
+  beforeEach(() => (log = { error: jasmine.createSpy('error') }));
+
+  it('waits for the step and says nothing when it worked', async () => {
+    const done: string[] = [];
+
+    await afterSaving(log, 'the upload', async () => {
+      await Promise.resolve();
+      done.push('uploaded');
+    });
+
+    expect(done).toEqual(['uploaded']);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it('starts the step at once, so one nobody waits for is under way', () => {
+    const run = jasmine.createSpy('run').and.resolveTo();
+
+    void afterSaving(log, 'the upload', run);
+
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [name, run] of Object.entries({
+    'at once': () => {
+      throw failure;
+    },
+    later: () => Promise.reject(failure),
+  })) {
+    it(`only logs a step that fails ${name}`, async () => {
+      await expectAsync(afterSaving(log, 'the upload', run)).toBeResolved();
+
+      expect(log.error).toHaveBeenCalledOnceWith(
+        'Brew saved, but the upload failed',
+        failure,
+      );
+    });
+  }
+});
+
+/** The ways of saving have specs of their own, with the real forms. */
+describe('BrewFollowUps', () => {
+  let settings: Record<string, unknown>;
+  let services: Record<
+    | 'deleteRemovedPhotos'
+    | 'doMachineSpecificSyncs'
+    | 'logUsedBrewParameters'
+    | 'showInfoToast'
+    | 'trackBrew'
+    | 'uploadToVisualizer'
+    | 'error',
+    jasmine.Spy
+  >;
+
+  beforeEach(() => {
+    settings = {
+      visualizer_active: true,
+      visualizer_upload_automatic: true,
+      track_caffeine_consumption: true,
+      bean_manage_parameters: { openDate: true },
+    };
+    services = jasmine.createSpyObj('services', [
+      'deleteRemovedPhotos',
+      'doMachineSpecificSyncs',
+      'logUsedBrewParameters',
+      'showInfoToast',
+      'trackBrew',
+      'uploadToVisualizer',
+      'error',
+    ]);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SettingsStore, useValue: { settings: () => settings } },
+        { provide: UIAlert, useValue: { isLoadingSpinnerShown: () => false } },
+        ...[
+          BrewTrackingService,
+          UIBrewHelper,
+          UIImage,
+          UILog,
+          UIPreparationHelper,
+          UIToast,
+          VisualizerService,
+        ].map((provide) => ({ provide, useValue: services })),
+        ...[BeanCommands, BrewCommands, UIAnalytics, UIHealthKit].map(
+          (provide) => ({ provide, useValue: {} }),
+        ),
+      ],
+    });
+  });
+
+  const followUp = (brew: Brew, way: SaveWay) =>
+    TestBed.inject(BrewFollowUps).run({ brew, flowProfileLost: false }, way);
+
+  describe('goes on though every step after the save fails, and says that the brew is saved', () => {
+    const afterANewBrew = [
+      'telling the machine',
+      'uploading to Visualizer',
+      'tracking the caffeine',
+      'setting the opening dates',
+      'telling the roaster',
+      'counting the fields used',
+      'counting the new brew',
+    ];
+    const steps: Record<SaveWay, string[]> = {
+      byHand: [...afterANewBrew, 'asking about empty packages'],
+      automatic: afterANewBrew,
+      quickRepeat: [
+        'tracking the caffeine',
+        'telling the roaster',
+        'asking about empty packages',
+      ],
+      edit: [
+        'deleting the removed photos',
+        'telling the machine',
+        'uploading to Visualizer',
+        'telling the roaster',
+        'counting the edited brew',
+      ],
+    };
+
+    for (const [way, names] of Object.entries(steps)) {
+      it(way, async () => {
+        const fails = () => {
+          throw new Error('no connection');
+        };
+        for (const [name, service] of Object.entries(services)) {
+          if (name !== 'error' && name !== 'showInfoToast') {
+            service.and.callFake(fails);
+          }
+        }
+        const brew = {
+          flow_profile: 'brews/a_flow_profile.json',
+          getBeans: fails,
+          getCaffeinatedAmount: fails,
+          getPreparation: fails,
+        } as unknown as Brew;
+
+        await followUp(brew, way as SaveWay);
+
+        const logged = services.error.calls
+          .allArgs()
+          .map(([message]) => message as string);
+        expect(logged).toEqual(
+          jasmine.arrayWithExactContents(
+            names.map((name) => `Brew saved, but ${name} failed`),
+          ),
+        );
+        expect(services.showInfoToast).toHaveBeenCalledTimes(1);
+      });
+    }
+  });
+
+  describe('uploads to Visualizer', () => {
+    it('a brew with a graph', async () => {
+      const brew = new Brew();
+      brew.flow_profile = 'brews/b_flow_profile.json';
+
+      await followUp(brew, 'byHand');
+
+      expect(services.uploadToVisualizer).toHaveBeenCalledOnceWith(brew);
+    });
+
+    it('nothing for a brew without a graph', async () => {
+      await followUp(new Brew(), 'byHand');
+
+      expect(services.uploadToVisualizer).not.toHaveBeenCalled();
+    });
+
+    it('nothing while automatic upload is off', async () => {
+      settings.visualizer_upload_automatic = false;
+      const brew = new Brew();
+      brew.flow_profile = 'brews/b_flow_profile.json';
+
+      await followUp(brew, 'byHand');
+
+      expect(services.uploadToVisualizer).not.toHaveBeenCalled();
+    });
+  });
+});

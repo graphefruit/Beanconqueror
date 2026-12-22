@@ -40,10 +40,12 @@ import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
 import { BrewActionRunner } from '../../../stores/brews/brew-action-runner';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../../stores/delete-commands';
@@ -146,6 +148,7 @@ describe('BrewInformationComponent', () => {
           useValue: jasmine.createSpyObj('UIAlert', [
             'showLoadingSpinner',
             'hideLoadingSpinner',
+            'isLoadingSpinnerShown',
             'withLoadingSpinner',
             'showConfirm',
             'showMessage',
@@ -160,6 +163,8 @@ describe('BrewInformationComponent', () => {
           useValue: jasmine.createSpyObj('ModalController', ['create']),
         },
         { provide: UIHelper, useValue: uiHelper },
+        { provide: UIPreparationHelper, useValue: {} },
+        { provide: BeanCommands, useValue: {} },
         {
           provide: BrewTrackingService,
           useValue: jasmine.createSpyObj('BrewTrackingService', ['trackBrew']),

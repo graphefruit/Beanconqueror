@@ -8,6 +8,7 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
+import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UILog } from '../../../../services/uiLog';
@@ -15,17 +16,21 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../../stores/beans/bean-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { stub } from '../../brew-add/__tests__/brew-add-stubs';
 
 /**
- * All the form of an edited brew injects. A test builds the real form with
- * them and provides what it needs after them.
+ * All the form of an edited brew and what saves it inject. A test builds the
+ * real form with them and provides what it needs after them.
  */
 export function brewEditStubs(): ReturnType<typeof stub>[] {
   return [
     stub(UISettingsStorage, { getSettings: () => new Settings() }),
+    stub(SettingsStore, { settings: () => new Settings() }),
     ...[
       AlertController,
+      BeanCommands,
       BrewTrackingService,
       CoffeeBluetoothDevicesService,
       ModalController,
@@ -35,6 +40,7 @@ export function brewEditStubs(): ReturnType<typeof stub>[] {
       UIBrewHelper,
       UIBrewStorage,
       UIFileHelper,
+      UIHealthKit,
       UIHelper,
       UIImage,
       UILog,

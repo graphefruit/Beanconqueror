@@ -20,6 +20,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { stub } from '../../brew-add/__tests__/brew-add-stubs';
 import { BrewEditComponent } from '../brew-edit.component';
@@ -33,6 +34,8 @@ describe('BrewEditComponent around saving', () => {
     showConfirm: jasmine.Spy;
     showMessage: jasmine.Spy;
     showMessageWithDetails: jasmine.Spy;
+    hideLoadingSpinner: jasmine.Spy;
+    isLoadingSpinnerShown: jasmine.Spy;
   };
   let uiHelper: {
     deviceKeepAwake: jasmine.Spy;
@@ -60,6 +63,8 @@ describe('BrewEditComponent around saving', () => {
       'showConfirm',
       'showMessage',
       'showMessageWithDetails',
+      'hideLoadingSpinner',
+      'isLoadingSpinnerShown',
     ]);
     uiHelper = jasmine.createSpyObj('UIHelper', [
       'deviceKeepAwake',
@@ -73,6 +78,7 @@ describe('BrewEditComponent around saving', () => {
       providers: [
         ...brewEditStubs(),
         stub(UISettingsStorage, { getSettings: () => settings }),
+        stub(SettingsStore, { settings: () => settings }),
         stub(ModalController, modalController),
         stub(UIAlert, uiAlert),
         stub(UIHelper, uiHelper),

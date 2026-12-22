@@ -458,6 +458,7 @@ export class BrewSaveHarness {
           showLoadingSpinner: done,
           setLoadingSpinnerMessage: done,
           hideLoadingSpinner: done,
+          isLoadingSpinnerShown: () => false,
           showMessage: message,
           showMessageWithDetails: message,
         },
