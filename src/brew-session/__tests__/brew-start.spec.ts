@@ -46,6 +46,16 @@ const STARTS_BY_WEIGHT: Partial<ISettings> = {
   bluetooth_scale_listening_threshold_active: true,
 };
 
+/** The start of a brew is felt, and spoken with its time. */
+const FELT_AND_SPOKEN: Partial<ISettings> = {
+  haptic_feedback_active: true,
+  haptic_feedback_brew_started: true,
+  text_to_speech_active: true,
+  text_to_speech_brew_start_end: true,
+  text_to_speech_brew_time: true,
+  text_to_speech_brew_time_interval: 1,
+};
+
 const sanremo = (mode: SanremoYOUMode) => new SanremoStub({ mode });
 const meticulous = (chosen = '') =>
   new MeticulousStub({ profiles: { evening: 'Evening' }, chosen });
@@ -86,6 +96,12 @@ describe('Starting a brew', () => {
   const main = () => driver.buttons().main;
   const phase = () => driver.buttons().phase;
   const told = () => driver.result().toMachine.map(([, command]) => command);
+  /** What tells the user that a brew begins, beside the app itself. */
+  const heardAndFelt = () => ({
+    vibrate: spyOn(TestBed.inject(HapticService), 'vibrate'),
+    speak: spyOn(TestBed.inject(TextToSpeechService), 'speakInFull'),
+    speakTime: spyOn(TestBed.inject(TextToSpeechService), 'speakTime'),
+  });
   /** What a screen reader calls the main button: its key, as no texts are loaded. */
   const mainName = () =>
     document.querySelector('app-brew-bar .main').getAttribute('aria-label');
@@ -359,21 +375,8 @@ describe('Starting a brew', () => {
       });
 
       it('is felt and said to begin with that report, not with the tap', async () => {
-        await open({
-          machine,
-          settings: {
-            haptic_feedback_active: true,
-            haptic_feedback_brew_started: true,
-            text_to_speech_active: true,
-            text_to_speech_brew_start_end: true,
-            text_to_speech_brew_time: true,
-            text_to_speech_brew_time_interval: 1,
-          },
-        });
-        const vibrate = spyOn(TestBed.inject(HapticService), 'vibrate');
-        const speech = TestBed.inject(TextToSpeechService);
-        const speak = spyOn(speech, 'speakInFull');
-        const speakTime = spyOn(speech, 'speakTime');
+        await open({ machine, settings: FELT_AND_SPOKEN });
+        const { vibrate, speak, speakTime } = heardAndFelt();
         await driver.press('waitForMachine');
         await driver.wait(3000);
         for (const spy of [vibrate, speak, speakTime]) {
@@ -415,11 +418,14 @@ describe('Starting a brew', () => {
 
       it('is timed from the tap on when the machine cannot be reached', async () => {
         logged = [jasmine.stringContaining('could not connect')];
-        await open({ machine });
+        await open({ machine, settings: FELT_AND_SPOKEN });
         spyOn(prototype, 'connectToSocket').and.resolveTo(false);
+        const { vibrate, speak } = heardAndFelt();
         await driver.press('waitForMachine');
         await driver.wait(2000);
 
+        expect(vibrate).toHaveBeenCalledTimes(1);
+        expect(speak).toHaveBeenCalledOnceWith('TEXT_TO_SPEECH.BREW_STARTED');
         expect(phase()).toBe('running');
         expect(driver.result().brew.brew_time).toBe(2);
         expect(driver.result().messages).toEqual([

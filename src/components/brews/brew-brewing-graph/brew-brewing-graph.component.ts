@@ -2014,11 +2014,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The machine reports its shot, or the awaited one is timed by hand: its times begin. */
   public beginShot(): void {
-    if (this.awaitsShot()) {
-      this.awaitsShot.set(false);
-      this.speakBrewStart();
-      this.shotBegan.emit();
-    }
+    this.endWait();
     this.startingFlowTime = Date.now();
     this.data.brew_time = 0;
     this.data.brew_time_milliseconds = 0;
@@ -2032,6 +2028,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.brewComponent.timer?.startTimer(false, false);
     this.updateChart();
+  }
+
+  /** The app waits no longer and the brew runs, with the report of the machine or without. */
+  private endWait(): void {
+    if (this.awaitsShot()) {
+      this.awaitsShot.set(false);
+      this.speakBrewStart();
+      this.shotBegan.emit();
+    }
   }
 
   public startFetchingDataFromMeticulous() {
@@ -2098,7 +2103,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.uiLog.error(
       `Brew-Brewing-Graph - ${machine} - We could not connect to websocket`,
     );
-    this.awaitsShot.set(false);
+    this.endWait();
     void this.uiAlert.showMessage(
       'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
       undefined,
