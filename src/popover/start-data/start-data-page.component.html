@@ -42,6 +42,12 @@
             </tbody>
           </table>
           </div>
+          <!-- At large text both ways follow what they decide about. -->
+          @if (footFlows()) {
+            <div #foot class="foot flow">
+              <ng-container [ngTemplateOutlet]="choice" />
+            </div>
+          }
           <div class="answers">
             <ion-button class="contact bq-text" fill="clear" (click)="contact()">{{ 'START_DATA.UNSURE' | translate }}</ion-button>
           </div>
@@ -100,14 +106,17 @@
       }
     </div>
   </ion-content>
-  @if (view.kind === 'loss') {
+  @if (view.kind === 'loss' && !footFlows()) {
     <ion-footer class="ion-no-border">
-      <div class="foot">
-        <ion-button id="start-import" class="bq-primary" color="accent" (click)="give('import')">{{ 'DATA_CORRUPTION_FOUND.IMPORT' | translate }}</ion-button>
-        <app-button-hint class="hint" button="start-import" [text]="'START_DATA.IMPORT_HINT' | translate" />
-        <ion-button id="start-keep" class="bq-secondary" fill="outline" (click)="give('keep')">{{ 'START_DATA.KEEP' | translate }}</ion-button>
-        <app-button-hint class="hint" button="start-keep" [text]="'START_DATA.KEEP_HINT' | translate" />
+      <div #foot class="foot">
+        <ng-container [ngTemplateOutlet]="choice" />
       </div>
     </ion-footer>
   }
 }
+<ng-template #choice>
+  <ion-button id="start-import" class="bq-primary" color="accent" (click)="give('import')">{{ 'DATA_CORRUPTION_FOUND.IMPORT' | translate }}</ion-button>
+  <app-button-hint class="hint" button="start-import" [text]="'START_DATA.IMPORT_HINT' | translate" />
+  <ion-button id="start-keep" class="bq-secondary" fill="outline" (click)="give('keep')">{{ 'START_DATA.KEEP' | translate }}</ion-button>
+  <app-button-hint class="hint" button="start-keep" [text]="'START_DATA.KEEP_HINT' | translate" />
+</ng-template>

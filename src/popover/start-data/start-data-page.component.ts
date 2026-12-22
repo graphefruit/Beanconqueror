@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -31,12 +33,14 @@ import {
   STEP_KEYS,
 } from '../../app/profile/data/import-sheet.component';
 import { ButtonHintComponent } from '../../components/ui/button-hint/button-hint.component';
+import { footFlowsOf } from '../../components/ui/page-foot/page-foot';
 import {
   StepListComponent,
   StepRow,
 } from '../../components/ui/step-list/step-list.component';
 import { AppNumberPipe } from '../../pipes/app-number';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { nameDialogAfterTitle } from '../../services/a11y/overlay-stack-a11y.service';
 import { appLanguage } from '../../services/i18n/app-language';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
@@ -70,6 +74,7 @@ function startTimeText(time: number, language: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     AppNumberPipe,
     ButtonHintComponent,
@@ -93,6 +98,9 @@ export class StartDataPageComponent {
 
   public readonly flow = input.required<StartPageFlow>();
   protected readonly view = computed(() => this.flow().view());
+  private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
+  /** Import and keep in a fixed foot, at large text after the comparison. */
+  protected readonly footFlows = footFlowsOf(() => this.foot()?.nativeElement);
 
   /** The line below the title of the comparison. */
   protected readonly backupDate = computed(() => {
@@ -145,12 +153,17 @@ export class StartDataPageComponent {
     );
     inject(DestroyRef).onDestroy(() => hardwareBack.unsubscribe());
     // The reader starts at the title of each view; the first one once Ionic
-    // has shown the page.
+    // has shown the page. The modal stays open from view to view, so its
+    // dialog takes the name of each new title.
     effect(() => {
       if (this.view()) {
-        focusAfterRender(this.injector, () =>
-          this.host.querySelector<HTMLElement>('h1'),
-        );
+        focusAfterRender(this.injector, () => {
+          const modal = this.host.closest<HTMLElement>('ion-modal');
+          if (modal) {
+            nameDialogAfterTitle(modal, true);
+          }
+          return this.host.querySelector<HTMLElement>('h1');
+        });
       }
     });
   }

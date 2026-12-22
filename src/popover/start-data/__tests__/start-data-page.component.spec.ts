@@ -199,6 +199,35 @@ for (const language of ['en', 'de'] as const) {
       expect(give.calls.allArgs()).toEqual([['import'], ['keep']]);
     });
 
+    it('puts import and keep after the comparison at large text, before the contact', async () => {
+      // The foot grows with the text and is measured again after a frame.
+      const settle = async () => {
+        for (let frame = 0; frame < 2; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        await fixture.whenStable();
+      };
+      host().style.fontSize = '32px';
+      await settle();
+
+      expect(host().querySelector('ion-footer')).toBeNull();
+      const order = [
+        ...host().querySelectorAll('ion-content table, ion-content ion-button'),
+      ].map((element) =>
+        element.tagName === 'TABLE' ? 'table' : readable(element),
+      );
+      expect(order).toEqual([
+        'table',
+        t('DATA_CORRUPTION_FOUND.IMPORT'),
+        t('START_DATA.KEEP'),
+        t('START_DATA.UNSURE'),
+      ]);
+
+      host().style.fontSize = '';
+      await settle();
+      expect(host().querySelectorAll('ion-footer ion-button').length).toBe(2);
+    });
+
     it('shows the contact text and writes to the support only when asked', async () => {
       // Capacitor loads the web plugin on the first call.
       await AppLauncher.canOpenUrl({ url: 'mailto:' });
@@ -351,6 +380,44 @@ for (const language of ['en', 'de'] as const) {
       expect(document.activeElement?.textContent?.trim()).toBe(
         t('START_DATA.UNREADABLE_TITLE'),
       );
+    });
+
+    it('names the dialog after the title of each view it shows', async () => {
+      // The page reuses its open modal; Ionic renders the dialog role in its shadow root.
+      const modal = document.createElement('ion-modal');
+      document.body.appendChild(modal);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      modal.appendChild(host());
+      const dialog = modal.shadowRoot.querySelector('[role="dialog"]');
+      dialog.setAttribute('aria-label', t('START_DATA.LOSS_TITLE'));
+      try {
+        for (const [next, title] of [
+          [
+            {
+              kind: 'done',
+              titleKey: 'DATA_BACKUP.DONE_TITLE',
+              asOf: undefined,
+              counts: { BEANS: 1, BREWS: 2, PREPARATION: 1, MILL: 1 },
+              backedUp: false,
+            },
+            'DATA_BACKUP.DONE_TITLE',
+          ],
+          [
+            {
+              kind: 'failed',
+              messageKey: 'START_DATA.NOT_ROLLED_BACK_NO_BACKUP',
+              previous: false,
+            },
+            'DATA_BACKUP.FAILED_TITLE',
+          ],
+        ] as [StartView, string][]) {
+          await show(next);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          expect(dialog.getAttribute('aria-label')).toBe(t(title));
+        }
+      } finally {
+        modal.remove();
+      }
     });
 
     it('holds hardware back until the page is closed', () => {

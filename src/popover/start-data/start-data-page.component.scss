@@ -1,5 +1,6 @@
 // A page of the start. The choice about a backup keeps both ways in a fixed
-// foot, so "Keep" is in view without scrolling.
+// foot, so "Keep" is in view without scrolling; at large text they follow
+// the comparison.
 @use '../../theme/start-page';
 
 :host {
@@ -48,8 +49,9 @@
     vertical-align: baseline;
   }
 
+  // Only the block padding: the heads of the numbers keep their space apart.
   thead th {
-    padding: var(--bq-space-3) 0 var(--bq-space-2);
+    padding-block: var(--bq-space-3) var(--bq-space-2);
     border-block-start: 0;
     font-size: var(--bq-type-caption);
     font-weight: 400;
