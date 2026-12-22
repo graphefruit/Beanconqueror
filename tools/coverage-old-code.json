@@ -1,6 +1,5 @@
 [
   "src/app/app.component.ts",
-  "src/app/baristamode/barista/barista.page.ts",
   "src/app/baristamode/baristamode.page.ts",
   "src/app/baristamode/baristamode.routes.ts",
   "src/app/beans/bean-popover-frozen-list/bean-popover-frozen-list.component.ts",
@@ -14,7 +13,6 @@
   "src/classes/devices/basicGrillThermometer.ts",
   "src/classes/devices/blackcoffeeScale.ts",
   "src/classes/devices/ble.types.ts",
-  "src/classes/devices/bluetoothDevice.ts",
   "src/classes/devices/bokooScale.ts",
   "src/classes/devices/bookooPressure.ts",
   "src/classes/devices/coffeeSensorPressure.ts",
@@ -54,7 +52,6 @@
   "src/classes/preparationDevice/bluetoothPreparationDevice.ts",
   "src/classes/preparationDevice/gaggimate/gaggimateDevice.ts",
   "src/classes/preparationDevice/gaggiuino/gaggiuinoDevice.ts",
-  "src/classes/preparationDevice/meticulous/meticulousDevice.ts",
   "src/classes/preparationDevice/move2/move2Device.ts",
   "src/classes/preparationDevice/preparationDevice.ts",
   "src/classes/preparationDevice/xenia/xeniaDevice.ts",

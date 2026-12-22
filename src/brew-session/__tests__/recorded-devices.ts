@@ -1,0 +1,154 @@
+import {
+  SCALE_TIMER_COMMAND,
+  Weight,
+} from '../../classes/devices/bluetoothDevice';
+import {
+  FakePressure,
+  FakeScale,
+} from '../../stores/devices/__tests__/fake-devices';
+
+const nothing = (): Weight => ({
+  actual: 0,
+  old: 0,
+  smoothed: 0,
+  oldSmoothed: 0,
+  notMutatedWeight: 0,
+});
+
+/** The scale itself, which outlives a lost connection; weights in grams. */
+class Plate {
+  public readonly commands: string[] = [];
+  private readonly on = { vessel: 0, brew: 0, secondCell: 0 };
+  private tared = { first: 0, second: 0 };
+
+  public put(change: Partial<typeof this.on>): void {
+    Object.assign(this.on, change);
+  }
+
+  public tare(): void {
+    this.tared = {
+      first: this.on.vessel + this.on.brew,
+      second: this.on.secondCell,
+    };
+  }
+
+  /** What it shows; scales tell tenths of a gram. */
+  public shown(): { first: number; second: number } {
+    const tenths = (grams: number) => Math.round(grams * 10) / 10;
+    return {
+      first: tenths(this.on.vessel + this.on.brew - this.tared.first),
+      second: tenths(this.on.secondCell - this.tared.second),
+    };
+  }
+}
+
+/**
+ * A scale without a radio. A test puts something on it and lets it report;
+ * the real base class smooths the reading, keeps the one before and emits it.
+ * A tare works as on a real scale: from the next reading on, what lies on it
+ * counts as 0.
+ */
+export class RecordedScale extends FakeScale {
+  private readonly plate: Plate;
+
+  /** With `before`, the same scale on a new connection: it knows nothing of the readings before. */
+  public constructor(
+    id = 'scale',
+    {
+      twoCells = false,
+      before,
+    }: { twoCells?: boolean; before?: RecordedScale } = {},
+  ) {
+    super(id);
+    this.plate = before?.plate ?? new Plate();
+    this.supportsTwoWeights = before?.supportsTwoWeights ?? twoCells;
+    this.weight = nothing();
+    this.secondWeight = nothing();
+  }
+
+  public connectedAgain(): RecordedScale {
+    return new RecordedScale(this.device_id, { before: this });
+  }
+
+  /** What the app told the scale, in order. */
+  public get commands(): readonly string[] {
+    return this.plate.commands;
+  }
+
+  public put(what: Parameters<Plate['put']>[0]): void {
+    this.plate.put(what);
+  }
+
+  /** One reading of what lies on it now. */
+  public report(): void {
+    const { first, second } = this.plate.shown();
+    this.setWeight(first);
+    if (this.supportsTwoWeights) {
+      this.setSecondWeight(second);
+    }
+  }
+
+  /** A button of the scale; `null` for a scale whose one button starts and stops. */
+  public pressButton(command: SCALE_TIMER_COMMAND | null): void {
+    this.timerEvent.emit(
+      command === null ? null : { command, data: undefined },
+    );
+  }
+
+  public override tare(): Promise<void> {
+    this.plate.commands.push('TARE');
+    this.plate.tare();
+    return Promise.resolve();
+  }
+
+  public override setTimer(command: SCALE_TIMER_COMMAND): Promise<void> {
+    this.plate.commands.push(command);
+    return Promise.resolve();
+  }
+
+  public override getWeight(): number {
+    return this.weight.actual;
+  }
+
+  public override getSecondWeight(): number {
+    return this.secondWeight.actual;
+  }
+
+  public override getSmoothedWeight(): number {
+    return this.weight.smoothed;
+  }
+
+  public override getOldSmoothedWeight(): number {
+    return this.weight.oldSmoothed;
+  }
+}
+
+/** A pressure sensor without a radio; the real base class emits its readings. */
+export class RecordedPressure extends FakePressure {
+  /** What the app told the sensor, in order. */
+  public readonly commands: string[] = [];
+  private bar = 0;
+
+  public put(bar: number): void {
+    this.bar = bar;
+  }
+
+  /** One reading of the pressure now. */
+  public report(): void {
+    this.setPressure(this.bar, undefined, undefined);
+  }
+
+  public override updateZero(): Promise<void> {
+    this.commands.push('ZERO');
+    return Promise.resolve();
+  }
+
+  public override enableValueTransmission(): void {
+    this.commands.push('ENABLE');
+  }
+
+  public override disableValueTransmission(): Promise<void> {
+    this.commands.push('DISABLE');
+    return Promise.resolve();
+  }
+}
