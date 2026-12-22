@@ -32,7 +32,9 @@ describe('The page views of the app', () => {
         requireConsent: () => undefined,
         setConsentGiven: () => undefined,
         setCustomDimension: () => undefined,
+        setCustomUrl: () => undefined,
         setDocumentTitle: () => undefined,
+        setReferrerUrl: () => undefined,
         setUserId: () => undefined,
       }),
     };

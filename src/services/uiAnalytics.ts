@@ -19,8 +19,17 @@ import { UISettingsStorage } from './uiSettingsStorage';
 
 declare var Matomo;
 
-/** The id of an entry in the name of its page; a title has spaces for the hyphens. */
-const ENTRY_ID = /[\da-f]{8}(?:[- ][\da-f]{4}){3}[- ][\da-f]{12}/gi;
+/**
+ * The address or title of a page without the id of its entry, which would tell
+ * which entries the user has and make each one a page of its own in the
+ * reports. A title has spaces for the hyphens.
+ */
+function withoutEntryId(page: string): string {
+  return page.replace(
+    /[\da-f]{8}(?:[- ][\da-f]{4}){3}[- ][\da-f]{12}/gi,
+    ':uuid',
+  );
+}
 
 interface IEventPayload {
   category: string;
@@ -52,6 +61,11 @@ export class UIAnalytics {
 
         await this.uiSettings.storageReady();
         this.matomoTracker = Matomo.getTracker(); // Still useful for other tracking methods
+        // It sends the address of the start and its referrer with every request.
+        // After a reload both can be the page of an entry: Chromium takes a page
+        // that reloads itself for its own referrer.
+        this.matomoTracker.setCustomUrl(withoutEntryId(window.location.href));
+        this.matomoTracker.setReferrerUrl(withoutEntryId(document.referrer));
         const settings: Settings = this.uiSettings.getSettings();
         if (settings.matomo_analytics === true) {
           await this.enableTracking();
@@ -111,9 +125,7 @@ export class UIAnalytics {
   }
 
   public trackPage(_pageName: string) {
-    // The id would tell which entries the user has, and make each one a page
-    // of its own in the reports.
-    const pageName = _pageName.replace(ENTRY_ID, ':uuid');
+    const pageName = withoutEntryId(_pageName);
     if (this.canTrack && this.matomoTracker) {
       this.__trackPageFB(pageName);
     } else {
