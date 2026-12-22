@@ -54,7 +54,7 @@ with a retry link.
 
 ### Start sequence
 
-`src/main.ts` registers the providers (storage driver order, router, translations
+`src/main.ts` registers the providers (storage driver, router, translations
 with `en` as default and fallback, Ionic in `md` mode, the global
 `BeanconquerorErrorHandler`) and bootstraps `AppComponent`
 (`src/app/app.component.ts`). The component then runs the following steps:
@@ -217,7 +217,7 @@ UIStorage                            (src/services/uiStorage.ts)
    get/set by key with retries, export/import, STORAGE_CHANGED event
         │
         ▼
-@ionic/storage  ─ driver order: IndexedDB → localStorage   (src/classes/angular/app-storage.ts)
+@ionic/storage  ─ IndexedDB   (src/classes/angular/app-storage.ts)
    database name "__baristaDB"
 ```
 
@@ -239,6 +239,13 @@ UIStorage                            (src/services/uiStorage.ts)
   database after 11 failed attempts and finally show the iOS database error
   dialog. A successful `set` dispatches `AppEventType.STORAGE_CHANGED`
   on the `EventQueueService`.
+- The storage library gets a single driver. When the database cannot be
+  opened at start-up, the library would move on to a second one without an
+  error, and the app would go on with another, empty or outdated store. With
+  one driver every read and write is refused until the page is loaded again,
+  also when the database opens later: the library keeps the attempt that
+  failed. A web view without IndexedDB (iOS in Lockdown Mode) keeps the data
+  in localStorage.
 - A database that could not be read is never taken for an empty one:
   - `UIStorage.get` resolves `null` for a missing value and for a failed read
     alike. Code that writes depending on what it read uses

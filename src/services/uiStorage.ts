@@ -99,6 +99,12 @@ export class UIStorage {
     return this._storage;
   }
 
+  /**
+   * Helps a connection that was lost. A database that could not be opened at
+   * the start stays refused until the page is loaded again, also when it
+   * opens here: the library then fails on the attempt it kept from before,
+   * and no read or write reaches the new connection.
+   */
   private async reinitializeStorage() {
     try {
       this.uiLog.log('UIStorage - ReinitializeStorage - Start');

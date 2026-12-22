@@ -54,15 +54,12 @@ describe('provideAppStorage', () => {
     await storage.remove(PROBE_KEY);
   });
 
-  it('keeps the database name, store name and driver order of existing installs', () => {
+  it('keeps the database name and store name of existing installs, without a second driver', () => {
     const config = (storage as unknown as { _config: StorageConfig })._config;
 
     expect(config.name).toBe(DB_NAME);
     expect(config.storeName).toBe(STORE_NAME);
-    expect(config.driverOrder).toEqual([
-      Drivers.IndexedDB,
-      Drivers.LocalStorage,
-    ]);
+    expect(config.driverOrder).toEqual([Drivers.IndexedDB]);
   });
 
   it('writes into the existing IndexedDB object store', async () => {
@@ -70,5 +67,22 @@ describe('provideAppStorage', () => {
 
     expect(storage.driver).toBe(Drivers.IndexedDB);
     expect(await readRaw(PROBE_KEY)).toEqual({ written: true });
+  });
+});
+
+describe('provideAppStorage in a web view without IndexedDB', () => {
+  const key = `${DB_NAME}/${STORE_NAME}/${PROBE_KEY}`;
+
+  afterEach(() => localStorage.removeItem(key));
+
+  it('keeps using localStorage, where the data of these installs is', async () => {
+    localStorage.setItem(key, '{"written":true}');
+    spyOnProperty(window, 'indexedDB').and.returnValue(undefined);
+    TestBed.configureTestingModule({ providers: [provideAppStorage()] });
+    const storage = TestBed.inject(Storage);
+    await storage.create();
+
+    expect(await storage.get(PROBE_KEY)).toEqual({ written: true });
+    expect(storage.driver).toBe(Drivers.LocalStorage);
   });
 });
