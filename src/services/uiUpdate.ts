@@ -22,6 +22,7 @@ import { BrewReferencesService } from './brewReferences/brew-references.service'
 import { ChangeTrackingMigrationService } from './changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from './changeTracking/duplicate-entries-migration.service';
 import {
+  crackInSeconds,
   DATA_UPDATES,
   DataUpdateSignal,
   dataUpdateSignal,
@@ -720,27 +721,21 @@ export class UIUpdate {
           case 'UPDATE_15': {
             const beans_v15: Array<Bean> = this.uiBeanStorage.getAllEntries();
             // Run again, it would convert the beans already stored a second
-            // time, so it does not run again.
+            // time, so a write that failed does not repeat it. An app closed
+            // in the middle does; crackInSeconds() leaves those beans alone.
             let notStored_v15 = 0;
             for (const bean of beans_v15) {
               let updated = false;
-              if (
-                bean.bean_roast_information &&
-                bean.bean_roast_information.first_crack_minute
-              ) {
-                bean.bean_roast_information.first_crack_minute = Math.round(
-                  bean.bean_roast_information.first_crack_minute * 60,
-                );
-                updated = true;
-              }
-              if (
-                bean.bean_roast_information &&
-                bean.bean_roast_information.second_crack_minute
-              ) {
-                bean.bean_roast_information.second_crack_minute = Math.round(
-                  bean.bean_roast_information.second_crack_minute * 60,
-                );
-                updated = true;
+              for (const crack of [
+                'first_crack_minute',
+                'second_crack_minute',
+              ] as const) {
+                const time = bean.bean_roast_information?.[crack];
+                const seconds = crackInSeconds(time);
+                if (seconds !== time) {
+                  bean.bean_roast_information[crack] = seconds;
+                  updated = true;
+                }
               }
               if (
                 updated &&

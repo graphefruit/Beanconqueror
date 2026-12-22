@@ -955,13 +955,15 @@ migrations after it do not run at this start, so they always run in order.
 A migration is not recorded when one of its writes was not stored
 (`__stored`): it stops at that write and runs again at the next start. That
 holds for every migration that comes to the same result when it runs again
-on data it changed in part. Three would not: `UPDATE_4` (iOS) moves the files
+on data it changed in part. Two would not: `UPDATE_4` (iOS) moves the files
 of an entry before it writes the entry, so a second run could no longer find
 them; `UPDATE_5` stores the settings first and leaves out the preparations
-once the settings carry the new order; `UPDATE_15` multiplies the crack times
-of every bean by 60, also of beans already converted. They go on with the
+once the settings carry the new order. They and `UPDATE_15` go on with the
 other entries, only log how many writes were not stored (`__logNotStored`)
-and are recorded all the same, as before. Running again also means that the
+and are recorded all the same, as before. `UPDATE_15` runs again all the same
+when the app was closed before it was recorded or `VERSION` was lost: it turns
+crack times below 60 from minutes into seconds and leaves greater ones, which
+are in seconds already (`crackInSeconds()`). Running again also means that the
 settings migrations reset filters and sorts again, `UPDATE_8` asks for the
 analytics consent again and `UPDATE_6` and `UPDATE_9` set the tools and the
 repeat parameters of the preparations again, also when the user changed them
