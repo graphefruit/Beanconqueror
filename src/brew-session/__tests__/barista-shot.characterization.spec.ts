@@ -13,7 +13,7 @@ import {
   SHOT_STARTED,
   STOP_P1,
 } from './machine-stubs';
-import { RecordedScale, SET_BACK } from './recorded-devices';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import cupRemoved from './recordings/cup-removed.json';
 import fastShot from './recordings/fast-shot.json';
 import lateStop from './recordings/late-stop.json';
@@ -28,8 +28,10 @@ describe('Brew session', () => {
     driver = brewSessionDriver();
   });
 
-  afterEach(() => {
-    expect(driver.close()).withContext('logged errors').toEqual([]);
+  afterEach(async () => {
+    expect(await driver.close())
+      .withContext('gone wrong unseen')
+      .toEqual([]);
   });
 
   /** The flow with each reading, in grams a second. */
@@ -203,6 +205,22 @@ describe('Brew session', () => {
       scale.put({ vessel: 120 });
       expect(await taresPerReading(10)).toEqual([2, 2, 2, 2, 2, 2, 2, 3, 3, 3]);
       expect(driver.result().flow.weight.at(-1).actual_weight).toBe(0);
+    });
+
+    it('is over once the page is left in the middle of it', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine, pressure: new RecordedPressure() });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.leave();
+      const left = driver.result();
+      expect(left.toSensor.at(-1)).toBe('DISABLE');
+
+      // The coffee flows on, past the weight the app would have stopped it at.
+      await driver.play(stopAtWeight, { from: 20_000 });
+      await driver.wait(5000);
+      expect(driver.result()).toEqual(left);
+      expect(driver.running()).toEqual([]);
     });
 
     it('is recorded in a browser too, where there is no scale', async () => {

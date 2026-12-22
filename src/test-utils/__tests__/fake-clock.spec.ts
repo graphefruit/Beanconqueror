@@ -4,6 +4,7 @@ import {
   drainMicrotasks,
   flushTimers,
   installFakeClock,
+  pendingTimers,
   settle,
   uninstallFakeClock,
   useFakeClock,
@@ -68,6 +69,21 @@ describe('fake clock', () => {
     await flushTimers();
 
     expect(runs).toBe(3);
+  });
+
+  it('tells which timers are pending and where they were started', async () => {
+    setTimeout(() => undefined, 300);
+    const interval = setInterval(() => undefined, 1000);
+
+    await advance(100);
+    expect(pendingTimers()).toEqual([
+      jasmine.stringMatching(/^200 ms, started at .+/),
+      jasmine.stringMatching(/^900 ms, started at .+/),
+    ]);
+
+    await advance(200);
+    clearInterval(interval);
+    expect(pendingTimers()).toEqual([]);
   });
 
   it('flushes until no timer is left', async () => {

@@ -83,10 +83,23 @@ export interface BrewSessionDriver {
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;
+  /**
+   * Goes back, also in the middle of a brew; a question about it is answered
+   * with yes. The clock and the devices go on, and so does result().
+   */
+  leave(): Promise<void>;
+  /**
+   * What goes on by itself: timers with the place that started them, and
+   * events the app listens to. Nothing a few seconds after leaving.
+   */
+  running(): readonly string[];
   /** What has come out up to now. */
   result(): BrewResult;
-  /** Ends the test; returns what the app logged as an error, so that a swallowed one shows. */
-  close(): readonly string[];
+  /**
+   * Leaves the brew and ends the test. Returns what went wrong without a word
+   * to the user: logged errors, and what still goes on a few seconds later.
+   */
+  close(): Promise<readonly string[]>;
 }
 
 /** The driver of what runs a brew today. */

@@ -39,16 +39,18 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  /** The errors the app logs: none, unless the spec is about one. */
-  let logged: (string | jasmine.AsymmetricMatcher<string>)[];
+  /** What goes wrong without a word to the user: nothing, unless the spec is about it. */
+  let unseen: (string | jasmine.AsymmetricMatcher<string>)[];
 
   beforeEach(() => {
     driver = brewSessionDriver();
-    logged = [];
+    unseen = [];
   });
 
-  afterEach(() => {
-    expect(driver.close()).withContext('logged errors').toEqual(logged);
+  afterEach(async () => {
+    expect(await driver.close())
+      .withContext('gone wrong unseen')
+      .toEqual(unseen);
   });
 
   /** Opens the form on a scale and taps "Start"; `setup` says what is different. */
@@ -433,7 +435,7 @@ describe('Brew session', () => {
     });
 
     it('is sent the stop once more when it goes on brewing, but no third time', async () => {
-      logged = [jasmine.stringContaining('Stop not confirmed')];
+      unseen = [jasmine.stringContaining('Stop not confirmed')];
       const machine = new SanremoStub({ stopAtWeight: 40 });
       machine.ignoresStops = true;
       await startEspresso({ machine });
@@ -1009,6 +1011,26 @@ describe('Brew session', () => {
     });
   });
 
+  it('is over once the form is left, also in the middle of a shot', async () => {
+    await startEspresso({
+      machine: new SanremoStub({ stopAtWeight: 36 }),
+      pressure: new RecordedPressure(),
+    });
+    await driver.play(stopAtWeight, { to: 20_000 });
+    await driver.leave();
+    const left = driver.result();
+    expect(left.messages).toEqual([SHOT_STARTED, 'PAGE_BREW_DISCARD_CONFIRM']);
+    expect(left.toScale).toEqual([...SET_BACK, 'START', 'STOP']);
+    expect(left.toMachine).toEqual([[0, START_P1]]);
+    expect(left.toSensor.at(-1)).toBe('DISABLE');
+
+    // The coffee flows on, past the weight the app would have stopped it at.
+    await driver.play(stopAtWeight, { from: 20_000 });
+    await driver.wait(5000);
+    expect(driver.result()).toEqual(left);
+    expect(driver.running()).toEqual([]);
+  });
+
   it('joins a brew that was opened before the scale connected', async () => {
     await driver.open({
       mode: 'form',
@@ -1144,6 +1166,17 @@ describe('Brew session', () => {
         const more = weighed(10, (second) => 37 + 2 * second);
         await rejectedWhile(() => driver.play(more));
         expect(driver.result().brews).toEqual([]);
+      },
+    );
+
+    itKnownWrong(
+      'stops the countdown once the form is left',
+      'it goes on, and at its end the views of a brew are closed',
+      async () => {
+        await driver.leave();
+        await driver.wait(1000);
+        expect(driver.running()).toEqual([]);
+        await rejectedWhile(() => driver.wait(5000));
       },
     );
 

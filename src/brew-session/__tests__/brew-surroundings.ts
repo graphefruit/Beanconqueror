@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import {
   EnvironmentProviders,
+  EventEmitter,
   Provider,
   provideZonelessChangeDetection,
   signal,
@@ -56,6 +57,7 @@ import { DeviceState } from '../../stores/devices/device-state';
 import {
   discardPendingTimers,
   installFakeClock,
+  pendingTimers,
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../test-utils/memory-database';
@@ -133,9 +135,16 @@ const WITHOUT_A_PART: readonly Provider[] = [
   },
   { provide: BrewTrackingService, useValue: { trackBrew: nothing } },
   { provide: UIHealthKit, useValue: {} },
-  { provide: UIImage, useValue: {} },
+  { provide: UIImage, useValue: { deleteAddedPhotos: nothing } },
   { provide: VisualizerService, useValue: {} },
 ];
+
+/** The events of a device that someone listens to. */
+function heardEvents(device: BluetoothScale | PressureDevice): string[] {
+  return Object.entries(device)
+    .filter(([, event]) => event instanceof EventEmitter && event.observed)
+    .map(([name]) => name);
+}
 
 /**
  * Runs animation frames at once instead of with the screen. The app builds the
@@ -222,6 +231,8 @@ export class BrewSurroundings {
   public busy = false;
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
+  /** Every device the app was connected to. */
+  private readonly devices = new Set<BluetoothScale | PressureDevice>();
   /** What waits for the end of each dialog that is open. */
   private readonly dialogs = new Map<string, (result: object) => void>();
   private answerCountdown: (role: string) => void = nothing;
@@ -246,10 +257,21 @@ export class BrewSurroundings {
     await this.readStorages();
   }
 
+  /** Timers that are due and events the app listens to. */
+  public running(): string[] {
+    return [
+      // The clock of the app ticks on every page.
+      ...pendingTimers().filter((timer) => !timer.includes('AppClock')),
+      ...[...this.devices].flatMap(heardEvents),
+      ...(this.bluetooth.observed ? ['Bluetooth'] : []),
+    ];
+  }
+
   public tearDown(): void {
     this.cached.forEach((subscription) => subscription.unsubscribe());
     this.removeIcons();
     BrewInstanceHelper.setEntryAmountBackToZero();
+    // Due are only the clock of the app and what running() has told of.
     discardPendingTimers();
     uninstallFakeClock();
   }
@@ -273,6 +295,9 @@ export class BrewSurroundings {
 
   /** Connects the scale, or loses it with `null`, and tells whoever listens. */
   public setScale(scale: BluetoothScale | null): void {
+    if (scale) {
+      this.devices.add(scale);
+    }
     TestBed.inject(DeviceState).setScale(scale);
     this.bluetooth.next(
       scale
@@ -282,6 +307,7 @@ export class BrewSurroundings {
   }
 
   public setPressure(sensor: PressureDevice): void {
+    this.devices.add(sensor);
     TestBed.inject(DeviceState).setPressureDevice(sensor);
     this.bluetooth.next(CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE);
   }
@@ -351,6 +377,7 @@ export class BrewSurroundings {
           platforms: () => names,
           pause: EMPTY,
           resume: EMPTY,
+          backButton: { subscribeWithPriority: () => new Subscription() },
         },
       },
       {

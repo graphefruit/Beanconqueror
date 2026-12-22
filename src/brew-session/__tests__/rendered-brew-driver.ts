@@ -2,7 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
+import { BrewFlowComponent } from '../../app/brew/brew-flow/brew-flow.component';
 import { BrewFlow } from '../../classes/brew/brewFlow';
+import { BrewBrewingGraphComponent } from '../../components/brews/brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
@@ -27,11 +29,15 @@ const FRAMES_TO_BUILD = 60;
 const OPENING_MS = 2000;
 /** Taring, the start delay, resetting and saving take less. */
 const LONGEST_WAIT_MS = 10_000;
+/** What the app does only once after a brew was left is over by then. */
+const AFTERWARDS_MS = 6000;
 
 /** Runs the brew form and the page of the barista mode as they are rendered. */
 export class RenderedBrewDriver implements BrewSessionDriver {
   private around: BrewSurroundings | undefined;
   private fixture: ComponentFixture<BrewAddComponent | BaristaPage> | undefined;
+  /** Holds what is recorded, also when the view is gone. */
+  private graph: BrewBrewingGraphComponent | undefined;
   private machine: MachineStub | undefined;
   private scale: RecordedScale | undefined;
   private pressure: RecordedPressure | undefined;
@@ -51,7 +57,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await this.connectScale(setup.scale);
     }
     if (setup.mode === 'form') {
-      void this.around.openDialog(BrewAddComponent.COMPONENT_ID);
+      // Ionic takes away what a closed dialog has shown.
+      void this.around
+        .openDialog(BrewAddComponent.COMPONENT_ID)
+        .then(() => this.fixture.destroy());
     }
     this.fixture = TestBed.createComponent<BrewAddComponent | BaristaPage>(
       setup.mode === 'form' ? BrewAddComponent : BaristaPage,
@@ -69,6 +78,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (!loaded) {
       throw new Error('The brew was not ready in time');
     }
+    this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     this.page.data.grind_weight = setup.dose ?? 0;
     this.playedFrom = Date.now();
   }
@@ -169,12 +179,34 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await this.wait(1000);
   }
 
+  public async leave(): Promise<void> {
+    if (this.fixture.componentRef.hostView.destroyed) {
+      return;
+    }
+    if (this.page instanceof BrewAddComponent) {
+      // The live view lies over the form and goes first.
+      this.around.closeDialog(BrewFlowComponent.COMPONENT_ID);
+      this.find(
+        'app-header-dismiss-button ion-button',
+        'button to go back',
+      ).click();
+    } else {
+      // As the router does with a page it goes back from.
+      this.fixture.destroy();
+    }
+    await advance();
+  }
+
+  public running(): readonly string[] {
+    return this.around.running();
+  }
+
   public result(): BrewResult {
     const { around, page } = this;
     // A copy: what comes later belongs to the next result.
     return structuredClone<BrewResult>({
       brew: page.data,
-      flow: page.brewBrewing.brewBrewingGraphEl.flow_profile_raw,
+      flow: this.graph.flow_profile_raw,
       brews: around.db
         .entries<IBrew>('BREWS')
         .filter((brew) => brew.config.uuid !== 'before')
@@ -197,14 +229,22 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     });
   }
 
-  public close(): readonly string[] {
-    this.fixture?.destroy();
-    this.around?.tearDown();
-    return this.around?.errors ?? [];
+  public async close(): Promise<readonly string[]> {
+    try {
+      await this.leave();
+      await advance(AFTERWARDS_MS);
+      return [...this.around.errors, ...this.running()];
+    } finally {
+      this.around.tearDown();
+    }
   }
 
   private get page(): BrewAddComponent | BaristaPage {
     return this.fixture.componentInstance;
+  }
+
+  private get element(): HTMLElement {
+    return this.fixture.nativeElement as HTMLElement;
   }
 
   private reportWeight(): void {
@@ -214,13 +254,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   private bar(): Element {
-    const bar = (this.fixture.nativeElement as HTMLElement).querySelector(
+    return this.find(
       'app-brew-bar [role=region]',
+      'bar with the buttons of the brew',
     );
-    if (!bar) {
-      throw new Error('There is no bar with the buttons of the brew');
+  }
+
+  private find(selector: string, what: string): HTMLElement {
+    const found = this.element.querySelector<HTMLElement>(selector);
+    if (!found) {
+      throw new Error(`There is no ${what}`);
     }
-    return bar;
+    return found;
   }
 
   private withFlow<T extends { flow_profile: string }>(brew: T): SavedBrew<T> {
