@@ -9,33 +9,12 @@
   padding: var(--bq-space-2) var(--bq-gutter) 0;
 }
 
-// A track of 3 around the two options, the chosen one a card-white pill
-// with its label in ink: the coral is kept for the one call to action.
-.segment ion-segment {
-  padding: calc(var(--bq-space-1) * 0.75);
-  border-radius: var(--bq-radius-pill);
-  background: var(--bq-segment-track);
+ion-segment {
+  padding-inline: 0;
 }
 
-.segment ion-segment-button {
-  --background: transparent;
-  --background-checked: transparent;
-  --color: var(--bq-text-primary);
-  --color-checked: var(--bq-text-primary);
-  --indicator-color: var(--bq-surface-card);
-  --indicator-box-shadow:
-    var(--bq-shadow-card), inset 0 0 0 1px var(--bq-card-edge);
+ion-segment-button {
   min-height: var(--bq-touch-target);
-  border-radius: var(--bq-radius-pill);
-  box-shadow: none;
-}
-
-.segment ion-segment-button::part(indicator) {
-  inset: 0;
-}
-
-.segment ion-segment-button::part(indicator-background) {
-  border-radius: var(--bq-radius-pill);
 }
 
 // At large text "Vorschau" breaks with a hyphen ("Vor-schau"), never inside
@@ -45,21 +24,6 @@ ion-segment-button ion-label {
   text-overflow: clip;
   hyphens: auto;
   overflow-wrap: normal;
-}
-
-// 15/500, the chosen one 600, instead of the larger label of the segment;
-// without Ionic's margins the option is 44 high.
-.segment ion-label {
-  margin-block: 0;
-}
-
-.word {
-  font-size: var(--bq-type-group);
-  font-weight: 500;
-}
-
-.segment-button-checked .word {
-  font-weight: 600;
 }
 
 // Below the list while the columns would be too narrow for the text: at

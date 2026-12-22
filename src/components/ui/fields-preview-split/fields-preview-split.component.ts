@@ -64,18 +64,10 @@ export type SplitView = 'list' | 'preview';
           (ngModelChange)="view.set($event)"
         >
           <ion-segment-button value="list">
-            <ion-label
-              ><span class="word">{{
-                listLabel() | translate
-              }}</span></ion-label
-            >
+            <ion-label>{{ listLabel() | translate }}</ion-label>
           </ion-segment-button>
           <ion-segment-button value="preview">
-            <ion-label
-              ><span class="word">{{
-                previewLabel() | translate
-              }}</span></ion-label
-            >
+            <ion-label>{{ previewLabel() | translate }}</ion-label>
           </ion-segment-button>
         </ion-segment>
       </div>
