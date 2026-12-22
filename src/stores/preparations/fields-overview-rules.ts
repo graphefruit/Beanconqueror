@@ -1,5 +1,6 @@
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { BrewFieldSummary } from '../brews/brew-field-summary-rules';
+import { languageTag } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { ownFieldSummary } from './preparation-detail-rules';
 
@@ -28,7 +29,7 @@ export function fieldsOverview(
 ): FieldsOverview {
   const methods = preparations
     .filter((preparation) => !preparation.finished)
-    .sort((a, b) => a.name.localeCompare(b.name, language))
+    .sort((a, b) => a.name.localeCompare(b.name, languageTag(language)))
     .map((preparation) => ({
       uuid: preparation.config.uuid,
       preparation,
