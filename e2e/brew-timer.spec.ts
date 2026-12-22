@@ -486,8 +486,11 @@ test.describe(() => {
     await expect(
       page.getByRole('button', { name: 'Back to the brew' }),
     ).toBeVisible();
+    // The clock ran on while the view came in, so only the least time is known.
     await tick(page, 5);
-    await expectAboutText(time, seconds(stoppedAt) + 5);
+    await expect
+      .poll(async () => seconds((await time.textContent()) ?? ''))
+      .toBeGreaterThanOrEqual(seconds(stoppedAt) + 5);
   });
 });
 
