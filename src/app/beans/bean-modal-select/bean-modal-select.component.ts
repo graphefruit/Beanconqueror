@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  forwardRef,
   inject,
   input,
   OnInit,
@@ -68,6 +67,7 @@ import {
   countBySegment,
   perSegment,
 } from '../../../stores/beans/bean-list-rules';
+import { beanAgeInDays } from '../../../stores/beans/bean-rules';
 import {
   BeanUsageStore,
   NO_USAGE,
@@ -76,12 +76,15 @@ import {
   BeanStore,
   readOnlyLegacyBean,
 } from '../../../stores/beans/bean.store';
+import { AppClock } from '../../../stores/core/app-clock';
 
 /** A bean of the chooser with what its row shows beside the bean. */
 export interface BeanChoice {
   readonly bean: Bean;
   readonly usedGrams: number;
   readonly roastKnown: boolean;
+  /** In days; worked out only for the rows near the screen. */
+  readonly age: Signal<number>;
 }
 
 /** The keys of a segment in the stored sort and filter of the chooser. */
@@ -106,8 +109,7 @@ const SETTINGS_KEY = {
     PluralKeyPipe,
     TranslatePipe,
     FormatDatePipe,
-    // The pipe loads Bean, whose helpers lead back to this chooser.
-    forwardRef(() => BeanFunction),
+    BeanFunction,
     IonHeader,
     IonContent,
     IonButton,
@@ -137,6 +139,7 @@ export class BeanModalSelectComponent implements OnInit {
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly beanSortFilterHelper = inject(BeanSortFilterHelperService);
+  private readonly today = inject(AppClock).today;
 
   public static COMPONENT_ID = 'bean-modal-select';
 
@@ -264,12 +267,17 @@ export class BeanModalSelectComponent implements OnInit {
           this.filter[segment](),
         )
         .filter((bean: Bean) => !excluded.has(bean.config.uuid))
-        .map((bean: Bean) => ({
-          bean,
-          usedGrams: (usage.get(bean.config.uuid) ?? NO_USAGE).grams,
-          roastKnown:
-            bean.bean_roasting_type !== ('UNKNOWN' as BEAN_ROASTING_TYPE_ENUM),
-        }));
+        .map((bean: Bean) => {
+          const { grams, lastBrewAt } = usage.get(bean.config.uuid) ?? NO_USAGE;
+          return {
+            bean,
+            usedGrams: grams,
+            roastKnown:
+              bean.bean_roasting_type !==
+              ('UNKNOWN' as BEAN_ROASTING_TYPE_ENUM),
+            age: computed(() => beanAgeInDays(bean, this.today(), lastBrewAt)),
+          };
+        });
     });
   }
 

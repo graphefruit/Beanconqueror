@@ -206,7 +206,6 @@ export class BeanSortFilterHelperService {
         case BEAN_SORT_AFTER.BEAN_AGE: {
           const usage = this.beanUsageStore.usage();
           const now = Date.now();
-          // As Bean.beanAgeInDays()
           filterBeans = this.sortByNumber(filterBeans, (bean) =>
             beanAgeInDays(bean, now, usage.get(bean.config.uuid)?.lastBrewAt),
           );
@@ -214,7 +213,7 @@ export class BeanSortFilterHelperService {
         }
         case BEAN_SORT_AFTER.RECENTLY_USED: {
           const usage = this.beanUsageStore.usage();
-          // As Bean.getLastUsed()
+          // A bean never used counts as used before all others.
           filterBeans = this.sortByNumber(
             filterBeans,
             (bean) => usage.get(bean.config.uuid)?.lastBrewAt ?? -1,

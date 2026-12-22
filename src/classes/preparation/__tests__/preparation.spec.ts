@@ -1,7 +1,3 @@
-// Loaded first: preparation.ts and this helper import each other through the
-// brew detail page, which needs the finished Preparation class on load.
-import '../../../services/uiPreparationHelper';
-
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';

@@ -4,7 +4,6 @@ import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParamete
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { UIHelper } from '../../services/uiHelper';
-import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import {
   preparationIcon,
   presetStyleOf,
@@ -16,9 +15,7 @@ import { ManageBrewParameter } from '../parameter/manageBrewParameter';
 import { OrderBrewParameter } from '../parameter/orderBrewParameter';
 import { RepeatBrewParameter } from '../parameter/repeatBrewParameter';
 import { PreparationDeviceType } from '../preparationDevice';
-import { BluetoothPreparationDevice } from '../preparationDevice/bluetoothPreparationDevice';
 import { ConnectedPreparationDevice } from '../preparationDevice/connectedPreparationDevice';
-import { PreparationDevice } from '../preparationDevice/preparationDevice';
 import { storedFields } from '../storedFields';
 import { PreparationTool } from './preparationTool';
 
@@ -130,18 +127,5 @@ export class Preparation implements IPreparation {
   }
   public hasDeviceConnection(): boolean {
     return this.connectedPreparationDevice?.type !== PreparationDeviceType.NONE;
-  }
-
-  private getUIPreparationHelperInstance(): UIPreparationHelper {
-    let uiPreparationHelper: UIPreparationHelper;
-    uiPreparationHelper = UIPreparationHelper.getInstance();
-
-    return uiPreparationHelper;
-  }
-
-  public getConnectedDevice(): PreparationDevice {
-    const connectedDevice: PreparationDevice =
-      this.getUIPreparationHelperInstance().getConnectedDevice(this);
-    return connectedDevice;
   }
 }

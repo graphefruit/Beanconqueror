@@ -7,8 +7,8 @@ import { DeepReadonly } from '../core/read-only';
 
 /**
  * Rules about a single bean for new code, as pure functions of store data.
- * Each gives the same result as the method of the same name on `Bean`; the
- * current time comes in as a parameter.
+ * One with the name of a method of `Bean` gives the same result; the current
+ * time comes in as a parameter.
  */
 
 type BeanFields<K extends keyof IBean> = Pick<DeepReadonly<IBean>, K>;

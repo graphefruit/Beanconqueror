@@ -1,5 +1,3 @@
-import moment from 'moment';
-
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../enums/beans/beanFreezingStorage';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
@@ -9,7 +7,6 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { emptyOrigin } from '../../stores/beans/bean-origin-rules';
 import { roastShownAs } from '../../stores/beans/bean-rules';
 import { storedRoast } from '../../stores/roasts/stored-roast';
@@ -259,80 +256,6 @@ export class Bean implements IBean {
 
     return fixNeeded;
   }
-  public beanAgeInDays(): number {
-    if (
-      this.roastingDate !== null &&
-      this.roastingDate !== undefined &&
-      this.roastingDate !== ''
-    ) {
-      let today = moment(Date.now()).startOf('day');
-      if (this.finished) {
-        /** If the bean is archived, we search for all brews, and take the latest one, and stop the counting of bean age then
-         *
-         */
-        const lastBrewAt = UIBeanHelper.getInstance().getLastBrewAt(
-          this.config.uuid,
-        );
-        if (lastBrewAt !== undefined) {
-          today = moment.unix(lastBrewAt).startOf('day');
-        }
-      }
-      const roastingDate = moment(this.roastingDate).startOf('day');
-
-      let hasFrozenDate: boolean = false;
-      if (this.frozenDate) {
-        hasFrozenDate = true;
-      }
-      let hasUnFrozenDate: boolean = false;
-      if (this.unfrozenDate) {
-        hasUnFrozenDate = true;
-      }
-
-      if (hasFrozenDate === false) {
-        // Normal calculcation as always
-        return today.diff(roastingDate, 'days');
-      } else {
-        // Something has been frozen, now its going down to the deep :)
-        let normalDaysToAdd: number = 0;
-        const frozenDate = moment(this.frozenDate).startOf('day');
-
-        const frozenDateDiff: number = frozenDate.diff(roastingDate, 'days');
-        // We add now the time between roasting and the first freezing.
-        normalDaysToAdd = normalDaysToAdd + frozenDateDiff;
-
-        if (hasUnFrozenDate) {
-          /**
-           * We did unfreeze the bean and maybe it was still there one day or more.
-           * We calculate now the unfreeze - freeze date and take into account that 90 days of freezing is one real day time.
-           */
-          const unfrozenDate = moment(this.unfrozenDate).startOf('day');
-          const freezingPeriodTime = unfrozenDate.diff(frozenDate, 'days');
-          const priorToNormalDays = Math.floor(freezingPeriodTime / 90);
-          normalDaysToAdd = normalDaysToAdd + priorToNormalDays;
-
-          /**
-           * After we've calculcated the time in between we check how much time has been gone after unfreezing
-           */
-          const diffOfBrewTime = today.diff(unfrozenDate, 'days');
-          normalDaysToAdd = normalDaysToAdd + diffOfBrewTime;
-        } else {
-          /** We didn't unfreeze the bean, and the bean was directly used.
-           * So the beans where actually taken directly in frozen state.
-           */
-          const diffOfBrewTime = today.diff(frozenDate, 'days');
-          const priorToNormalDays = Math.floor(diffOfBrewTime / 90);
-          normalDaysToAdd = normalDaysToAdd + priorToNormalDays;
-        }
-        return normalDaysToAdd;
-      }
-    }
-    return 0;
-  }
-
-  public getLastUsed(): number {
-    return UIBeanHelper.getInstance().getLastBrewAt(this.config.uuid) ?? -1;
-  }
-
   public isSelfRoasted(): boolean {
     if (this.bean_roast_information && this.bean_roast_information.bean_uuid) {
       return true;

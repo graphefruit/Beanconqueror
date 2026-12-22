@@ -136,11 +136,7 @@ import { BrewMenu } from '../brew-menu';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
-/**
- * Lays out a brew whose preparation method is gone, as `getPreparation()`
- * does. Made on first use: the class of a method reaches this file through
- * its helpers, so it may not be defined yet while this file loads.
- */
+/** Lays out a brew whose preparation method is gone, as `getPreparation()` does. */
 let noPreparation: Preparation | undefined;
 
 /** The values of the recipe the card of the brew writes, by its field. */

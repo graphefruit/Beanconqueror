@@ -1716,9 +1716,6 @@
   "src/classes/preparation/preparation.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "src/classes/preparationDevice/bluetoothPreparationDevice.ts": {

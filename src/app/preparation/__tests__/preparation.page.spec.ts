@@ -1,7 +1,3 @@
-// Loaded first: preparation.ts and this helper import each other through the
-// brew detail page, which needs the finished Preparation class on load.
-import '../../../services/uiPreparationHelper';
-
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 

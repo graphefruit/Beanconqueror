@@ -2,7 +2,6 @@ import { Bean } from '../../../classes/bean/bean';
 import { ROASTS_ENUM } from '../../../enums/beans/roasts';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import {
   beanAgeInDays,
   hasFrozenInformation,
@@ -96,201 +95,182 @@ describe('bean rules', () => {
   describe('beanAgeInDays', () => {
     afterEach(() => jasmine.clock().uninstall());
 
+    /** A local time as a bean stores its dates. */
+    const utc = (local: string) => new Date(local).toISOString();
+
     interface AgeCase {
       name: string;
       now: string;
       bean: Partial<IBean>;
-      /** Brews of an archived bean, as `config.unix_timestamp`. */
-      brews?: number[];
-      /** In Europe/Berlin; without, only compared with Bean. */
-      expected?: number;
+      /** The last brew of an archived bean. */
+      lastBrew?: string;
+      expected: number;
     }
 
-    // Times are given in UTC; the days are counted in the local time zone
-    // of the test run, by the rule and by the model alike. The expected
-    // values hold for Europe/Berlin, where the tests run.
+    // Local times: the rule counts local days, so the ages are the same in
+    // every zone. In Europe/Berlin and in the USA some of them lie across a
+    // change of summer time.
     const cases: AgeCase[] = [
       {
         name: 'without a roasting date',
-        now: '2026-03-01T08:00:00.000Z',
+        now: '2026-03-01T09:00',
         bean: { roastingDate: '' },
         expected: 0,
       },
       {
         name: 'with a roasting date of null',
-        now: '2026-03-01T08:00:00.000Z',
+        now: '2026-03-01T09:00',
         bean: { roastingDate: null },
         expected: 0,
       },
       {
         name: 'roasted ten days ago',
-        now: '2026-03-01T08:00:00.000Z',
-        bean: { roastingDate: '2026-02-19T08:00:00.000Z' },
+        now: '2026-03-01T09:00',
+        bean: { roastingDate: utc('2026-02-19T09:00') },
         expected: 10,
       },
       {
         name: 'roasted yesterday late, now early in the morning',
-        now: '2026-03-01T00:30:00.000Z',
-        bean: { roastingDate: '2026-02-28T22:00:00.000Z' },
+        now: '2026-03-01T01:30',
+        bean: { roastingDate: utc('2026-02-28T23:00') },
         expected: 1,
       },
       {
         name: 'over the start of summer time (Europe)',
-        now: '2026-03-30T00:30:00.000Z',
-        bean: { roastingDate: '2026-03-28T23:30:00.000Z' },
+        now: '2026-03-30T02:30',
+        bean: { roastingDate: utc('2026-03-29T00:30') },
         expected: 1,
       },
       {
         name: 'over the start of summer time, late in the day',
-        now: '2026-03-29T21:59:00.000Z',
-        bean: { roastingDate: '2026-03-28T00:00:00.000Z' },
+        now: '2026-03-29T23:59',
+        bean: { roastingDate: utc('2026-03-28T01:00') },
         expected: 1,
       },
       {
         name: 'over the end of summer time (Europe)',
-        now: '2026-10-26T00:30:00.000Z',
-        bean: { roastingDate: '2026-10-24T22:30:00.000Z' },
+        now: '2026-10-26T01:30',
+        bean: { roastingDate: utc('2026-10-25T00:30') },
         expected: 1,
       },
       {
         name: 'over the start of summer time (USA)',
-        now: '2026-03-09T12:00:00.000Z',
-        bean: { roastingDate: '2026-03-07T12:00:00.000Z' },
+        now: '2026-03-09T13:00',
+        bean: { roastingDate: utc('2026-03-07T13:00') },
         expected: 2,
       },
       {
         name: 'over the end of summer time (USA)',
-        now: '2026-11-02T12:00:00.000Z',
-        bean: { roastingDate: '2026-10-31T12:00:00.000Z' },
+        now: '2026-11-02T13:00',
+        bean: { roastingDate: utc('2026-10-31T13:00') },
         expected: 2,
       },
       {
         name: 'frozen: 10 days, then 200 days in the freezer',
-        now: '2026-03-01T08:00:00.000Z',
+        now: '2026-03-01T09:00',
         bean: {
-          roastingDate: '2025-08-03T08:00:00.000Z',
-          frozenDate: '2025-08-13T08:00:00.000Z',
+          roastingDate: utc('2025-08-03T10:00'),
+          frozenDate: utc('2025-08-13T10:00'),
         },
         expected: 12,
       },
       {
         name: 'thawed: 20 days, 95 frozen, 5 thawed',
-        now: '2026-03-01T08:00:00.000Z',
+        now: '2026-03-01T09:00',
         bean: {
-          roastingDate: '2025-11-01T08:00:00.000Z',
-          frozenDate: '2025-11-21T08:00:00.000Z',
-          unfrozenDate: '2026-02-24T08:00:00.000Z',
+          roastingDate: utc('2025-11-01T09:00'),
+          frozenDate: utc('2025-11-21T09:00'),
+          unfrozenDate: utc('2026-02-24T09:00'),
         },
         expected: 26,
       },
       {
         name: 'frozen: 89 days in the freezer do not count yet',
-        now: '2026-02-12T08:00:00.000Z',
+        now: '2026-02-12T09:00',
         bean: {
-          roastingDate: '2025-11-05T08:00:00.000Z',
-          frozenDate: '2025-11-15T08:00:00.000Z',
+          roastingDate: utc('2025-11-05T09:00'),
+          frozenDate: utc('2025-11-15T09:00'),
         },
         expected: 10,
       },
       {
         name: 'frozen: 90 days in the freezer count as one',
-        now: '2026-02-13T08:00:00.000Z',
+        now: '2026-02-13T09:00',
         bean: {
-          roastingDate: '2025-11-05T08:00:00.000Z',
-          frozenDate: '2025-11-15T08:00:00.000Z',
+          roastingDate: utc('2025-11-05T09:00'),
+          frozenDate: utc('2025-11-15T09:00'),
         },
         expected: 11,
       },
       {
         name: 'thawed: 10 days, 89 frozen, 3 thawed',
-        now: '2026-02-15T08:00:00.000Z',
+        now: '2026-02-15T09:00',
         bean: {
-          roastingDate: '2025-11-05T08:00:00.000Z',
-          frozenDate: '2025-11-15T08:00:00.000Z',
-          unfrozenDate: '2026-02-12T08:00:00.000Z',
+          roastingDate: utc('2025-11-05T09:00'),
+          frozenDate: utc('2025-11-15T09:00'),
+          unfrozenDate: utc('2026-02-12T09:00'),
         },
         expected: 13,
       },
       {
         name: 'thawed: 10 days, 90 frozen, 3 thawed',
-        now: '2026-02-16T08:00:00.000Z',
+        now: '2026-02-16T09:00',
         bean: {
-          roastingDate: '2025-11-05T08:00:00.000Z',
-          frozenDate: '2025-11-15T08:00:00.000Z',
-          unfrozenDate: '2026-02-13T08:00:00.000Z',
+          roastingDate: utc('2025-11-05T09:00'),
+          frozenDate: utc('2025-11-15T09:00'),
+          unfrozenDate: utc('2026-02-13T09:00'),
         },
         expected: 14,
       },
       {
         name: 'frozen and thawed over a change of summer time',
-        now: '2026-11-01T08:00:00.000Z',
+        now: '2026-11-01T09:00',
         bean: {
-          roastingDate: '2026-03-20T08:00:00.000Z',
-          frozenDate: '2026-03-30T08:00:00.000Z',
-          unfrozenDate: '2026-10-27T08:00:00.000Z',
+          roastingDate: utc('2026-03-20T09:00'),
+          frozenDate: utc('2026-03-30T10:00'),
+          unfrozenDate: utc('2026-10-27T09:00'),
         },
         expected: 17,
       },
       {
         name: 'archived: stops on the day of the last brew',
-        now: '2026-03-01T08:00:00.000Z',
-        bean: { roastingDate: '2026-01-01T08:00:00.000Z', finished: true },
-        brews: [
-          unix('2026-01-11T08:00:00.000Z'),
-          unix('2026-01-21T23:30:00.000Z'),
-          unix('2026-01-05T08:00:00.000Z'),
-        ],
+        now: '2026-03-01T09:00',
+        bean: { roastingDate: utc('2026-01-01T09:00'), finished: true },
+        lastBrew: '2026-01-22T00:30',
         expected: 21,
       },
       {
         name: 'archived without brews: counts until today',
-        now: '2026-03-01T08:00:00.000Z',
-        bean: { roastingDate: '2026-01-01T08:00:00.000Z', finished: true },
-        brews: [],
+        now: '2026-03-01T09:00',
+        bean: { roastingDate: utc('2026-01-01T09:00'), finished: true },
         expected: 59,
       },
       {
         name: 'archived and frozen, last brew before freezing',
-        now: '2026-03-01T08:00:00.000Z',
+        now: '2026-03-01T09:00',
         bean: {
-          roastingDate: '2026-01-10T08:00:00.000Z',
-          frozenDate: '2026-02-09T08:00:00.000Z',
+          roastingDate: utc('2026-01-10T09:00'),
+          frozenDate: utc('2026-02-09T09:00'),
           finished: true,
         },
-        brews: [unix('2026-01-15T08:00:00.000Z')],
+        lastBrew: '2026-01-15T09:00',
         // The days from freezing to the last brew are negative: -25 / 90
         // rounds down to -1.
         expected: 29,
       },
-      {
-        name: 'a brew in milliseconds counts as it is',
-        now: '2026-03-01T08:00:00.000Z',
-        bean: { roastingDate: '2026-01-01T08:00:00.000Z', finished: true },
-        brews: [unix('2026-01-11T08:00:00.000Z') * 1000],
-      },
     ];
 
-    for (const testCase of cases) {
-      it(`gives the same age as Bean: ${testCase.name}`, () => {
-        const now = Date.parse(testCase.now);
-        const brews = testCase.brews ?? [];
-        const lastBrewAt = brews.length ? Math.max(...brews) : undefined;
-        spyOn(UIBeanHelper, 'getInstance').and.returnValue({
-          getLastBrewAt: () => lastBrewAt,
-        } as unknown as UIBeanHelper);
-        jasmine.clock().install();
-        jasmine.clock().mockDate(new Date(now));
-        const bean = legacyBean(testCase.bean);
+    for (const { name, now, bean, lastBrew, expected } of cases) {
+      it(`gives the age of a bean ${name}`, () => {
+        const lastBrewAt = lastBrew === undefined ? undefined : unix(lastBrew);
 
-        const age = beanAgeInDays(storeBean(bean), now, lastBrewAt);
-
-        expect(age).toBe(bean.beanAgeInDays());
-        if (
-          testCase.expected !== undefined &&
-          Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Berlin'
-        ) {
-          expect(age).toBe(testCase.expected);
-        }
+        expect(
+          beanAgeInDays(
+            storeBean(legacyBean(bean)),
+            Date.parse(now),
+            lastBrewAt,
+          ),
+        ).toBe(expected);
       });
     }
 

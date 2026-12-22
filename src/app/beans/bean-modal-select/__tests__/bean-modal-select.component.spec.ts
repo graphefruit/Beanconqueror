@@ -1,12 +1,25 @@
-import { computed, signal, WritableSignal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  contentChild,
+  input,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { IonContent, ModalController } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
+import {
+  VirtualListComponent,
+  VirtualRowDirective,
+} from '../../../../components/virtual-list/virtual-list.component';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../../enums/beans/beanSortOrder';
@@ -20,8 +33,31 @@ import {
   BeanUsageStore,
 } from '../../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { BeanModalSelectComponent } from '../bean-modal-select.component';
+
+/** The list without its scroller: every row is rendered. */
+@Component({
+  selector: 'app-virtual-list',
+  imports: [NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @for (item of items(); track item) {
+      <ng-container
+        [ngTemplateOutlet]="row().template"
+        [ngTemplateOutletContext]="{ $implicit: item }"
+      />
+    }
+  `,
+})
+class AllRowsComponent {
+  public readonly items = input.required<readonly unknown[]>();
+  public readonly itemKey = input<unknown>();
+  public readonly estimateSize = input<number>();
+  public readonly clearOfAddButton = input<boolean>();
+  protected readonly row = contentChild.required(VirtualRowDirective);
+}
 
 /** A bean as the store holds it. */
 function bean(
@@ -57,6 +93,8 @@ describe('BeanModalSelectComponent', () => {
   let helper: jasmine.SpyObj<BeanSortFilterHelperService>;
   let dismiss: jasmine.Spy;
   let saveSettings: jasmine.Spy;
+  /** 21 March 2026. */
+  const today = signal(new Date(2026, 2, 21).getTime());
 
   function create(
     inputs: Partial<{
@@ -117,6 +155,7 @@ describe('BeanModalSelectComponent', () => {
           },
         },
         { provide: BeanUsageStore, useValue: { usage } },
+        { provide: AppClock, useValue: { today } },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings, saveSettings },
@@ -213,6 +252,39 @@ describe('BeanModalSelectComponent', () => {
 
     usage.set(new Map([['Ethiopia', { brews: 1, grams: 18, lastBrewAt: 2 }]]));
     expect(component.shownRows()[0].usedGrams).toBe(18);
+  });
+
+  it('shows the age of a bean today, of an archived one on the day of its last brew', async () => {
+    const march = (day: number) => new Date(2026, 2, day, 12);
+    const roastingDate = march(1).toISOString();
+    entries.set([
+      bean('Kenya', 'open', { roastingDate }),
+      bean('Colombia', 'archive', { roastingDate }),
+      bean('Peru', 'archive', { roastingDate }),
+    ]);
+    const lastBrewAt = march(8).getTime() / 1000;
+    usage.set(new Map([['Colombia', { brews: 1, grams: 18, lastBrewAt }]]));
+    TestBed.overrideComponent(BeanModalSelectComponent, {
+      remove: { imports: [VirtualListComponent] },
+      add: { imports: [AllRowsComponent] },
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      BEAN_AGE: { DAYS_OTHER: '{{count}} days' },
+    });
+    translate.use('en');
+    const fixture = TestBed.createComponent(BeanModalSelectComponent);
+    const ages = async () => {
+      await fixture.whenStable();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      return [...text.matchAll(/\((\S*) days\)/g)].map(([, days]) => days);
+    };
+
+    expect(await ages()).toEqual(['20']);
+
+    fixture.componentInstance.segment.set('archive');
+    // Colombia was brewed last on the 8th, Peru never.
+    expect(await ages()).toEqual(['7', '20']);
   });
 
   it('keys a row by the bean', () => {
