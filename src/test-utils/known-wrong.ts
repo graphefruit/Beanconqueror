@@ -15,6 +15,9 @@ const specPrototype = (
   }
 ).Spec.prototype;
 
+/** What is right, in the words of each itKnownWrong() there is. */
+const knownWrong = new Set<string>();
+
 /**
  * Describes the right behaviour of the app where it is wrong today. The spec
  * passes while `assertions` fail, so the suite stays green and the right
@@ -35,6 +38,7 @@ export function itKnownWrong(
   today: string,
   assertions: () => void | Promise<void>,
 ): void {
+  knownWrong.add(expectation);
   it(`${expectation} [known wrong: ${today}]`, async () => {
     if ((await failuresOf(assertions)) === 0) {
       fail(
@@ -42,6 +46,25 @@ export function itKnownWrong(
       );
     }
   });
+}
+
+/**
+ * Stands in for a value that is wrong today in a spec about something else.
+ * `expectation` is that of the itKnownWrong() in the same file that says what
+ * is right. While there is one, any value will do; once it is an ordinary
+ * it(), the placeholder fails until the right value is written in its place,
+ * so a fix leaves no hole in the specs around it.
+ */
+export function wrongToday(
+  expectation: string,
+): jasmine.AsymmetricMatcher<unknown> {
+  return {
+    asymmetricMatch: () => knownWrong.has(expectation),
+    jasmineToString: () =>
+      knownWrong.has(expectation)
+        ? `<wrong today: "${expectation}">`
+        : `<the right value: no itKnownWrong() says "${expectation}">`,
+  };
 }
 
 /** Runs `assertions` and counts their failures without reporting them. */
