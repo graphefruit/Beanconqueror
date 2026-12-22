@@ -499,8 +499,6 @@ export class BrewAddComponent implements OnDestroy {
     }
     try {
       await this.followUp(saved, _automaticSave);
-      await this.uiAlert.hideLoadingSpinner();
-      await sleep(100);
     } finally {
       this.dismiss();
     }

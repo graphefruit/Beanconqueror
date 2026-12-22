@@ -334,12 +334,7 @@ describe('BrewAddComponent finish', () => {
       true,
     );
     // The message would wait behind the spinner; the form closes after it.
-    expect(order).toEqual([
-      'spinner gone',
-      'message',
-      'spinner gone',
-      'closed',
-    ]);
+    expect(order).toEqual(['spinner gone', 'message', 'closed']);
   });
 
   it('refers to no reference graph that could not be written, and only logs it: the graph of the brew is saved', async () => {
