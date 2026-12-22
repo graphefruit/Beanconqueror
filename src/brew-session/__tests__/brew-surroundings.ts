@@ -104,13 +104,17 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
       type: machine?.connection.type,
       params: machine?.brewParams,
     },
+    ...setup.before,
   });
   return {
     SETTINGS: [stored(settings, 'settings')],
     BEANS: [stored(Object.assign(new Bean(), { name: 'Bean' }), 'bean')],
     MILL: [stored(Object.assign(new Mill(), { name: 'Grinder' }), 'mill')],
     PREPARATION: [stored(method, METHOD)],
-    BREWS: machine && setup.mode === 'form' ? [stored(before, 'before')] : [],
+    BREWS:
+      (machine || setup.before) && setup.mode === 'form'
+        ? [stored(before, 'before')]
+        : [],
   };
 }
 

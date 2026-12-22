@@ -21,6 +21,8 @@ export interface BrewSetup {
   readonly machine?: MachineStub;
   readonly scale?: RecordedScale;
   readonly pressure?: RecordedPressure;
+  /** Values of the brew before, which a new one takes over as the settings say. */
+  readonly before?: Partial<IBrew>;
   /** What differs from the settings of a new installation. */
   readonly settings?: Partial<ISettings>;
   /** The app runs in a browser, where it makes readings up in place of the devices. */

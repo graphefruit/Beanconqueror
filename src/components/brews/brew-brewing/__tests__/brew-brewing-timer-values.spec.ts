@@ -336,8 +336,13 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     const startTimer = () =>
       (component.timer as unknown as { startTimer: jasmine.Spy }).startTimer;
 
+    /** The timer or its dialog set the time of this brew. */
     beforeEach(() => {
-      data.brew_time = 25;
+      component.timer = timerField(
+        25,
+        0,
+      ) as unknown as BrewBrewingComponent['timer'];
+      component.brewTimeTicked(undefined);
     });
 
     const blockedWith = () =>
@@ -398,6 +403,43 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(showMessage).not.toHaveBeenCalled();
       expect(graph.timerStartPressed).toHaveBeenCalled();
       expect(startTimer()).toHaveBeenCalled();
+    });
+
+    describe('that no timer of this brew has set', () => {
+      let resetWithoutEmit: jasmine.Spy;
+      const imported = signal<object | undefined>(undefined);
+
+      beforeEach(() => {
+        resetWithoutEmit = jasmine
+          .createSpy('resetWithoutEmit')
+          .and.callFake(() => (data.brew_time = 0));
+        Object.assign(component, {
+          timeIsOwn: false,
+          timer: { ...timerField(25, 0), resetWithoutEmit },
+          shotImport: imported,
+        });
+        imported.set(undefined);
+        graph.smartScaleConnected.and.returnValue(true);
+      });
+
+      it('starts at 0 when it is that of the last brew', async () => {
+        await component.timerStartPressed('AUTO_START_PRESSURE');
+
+        expect(resetWithoutEmit).toHaveBeenCalledOnceWith(false);
+        expect(showMessage).not.toHaveBeenCalled();
+        expect(startTimer()).toHaveBeenCalled();
+      });
+
+      it('asks to reset it when it is stored with an edited brew or came with an imported shot', async () => {
+        component.isEdit = true;
+        await component.timerStartPressed(undefined);
+        component.isEdit = false;
+        imported.set({});
+        await component.timerStartPressed(undefined);
+
+        expect(showMessage).toHaveBeenCalledTimes(2);
+        expect(resetWithoutEmit).not.toHaveBeenCalled();
+      });
     });
 
     it('starts a reset timer also with a scale connected', async () => {

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
@@ -480,4 +481,62 @@ describe('Starting a brew', () => {
       });
     });
   }
+
+  describe('the time of the last brew', () => {
+    /** Presetting with the last brew is on, with all its measured values. */
+    const takeOver = (setup: Parameters<typeof open>[0] = {}) =>
+      open({
+        before: {
+          brew_time: 27,
+          brew_beverage_quantity: 38,
+          coffee_first_drip_time: 6,
+        },
+        ...setup,
+        settings: {
+          manage_parameters: Object.assign(new Settings().manage_parameters, {
+            set_last_coffee_brew: true,
+          }),
+          ...setup.settings,
+        },
+      });
+
+    it('makes way for a start with a tap', async () => {
+      await takeOver({ scale: new RecordedScale() });
+      expect(driver.result().brew.brew_time).toBe(27);
+
+      await driver.press('start');
+      await driver.wait(3000);
+
+      expect(driver.result().messages).toEqual([]);
+      expect(phase()).toBe('running');
+      expect(driver.result().brew.brew_time).toBe(3);
+    });
+
+    it('makes way for a start by pressure', async () => {
+      const pressure = new RecordedPressure();
+      await takeOver({
+        pressure,
+        settings: { pressure_threshold_active: true },
+      });
+
+      pressure.put(2);
+      await driver.wait(3000);
+
+      expect(driver.result().messages).toEqual([]);
+      expect(phase()).toBe('running');
+      expect(driver.result().brew.brew_time).toBeLessThan(4);
+    });
+
+    it('does not count on without a device, while the other values stay', async () => {
+      await takeOver();
+
+      await driver.press('start');
+      await driver.wait(3000);
+
+      const { brew } = driver.result();
+      expect(brew.brew_time).toBe(3);
+      expect(brew.brew_beverage_quantity).toBe(38);
+      expect(brew.coffee_first_drip_time).toBe(6);
+    });
+  });
 });

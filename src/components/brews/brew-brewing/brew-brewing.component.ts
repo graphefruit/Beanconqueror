@@ -1599,7 +1599,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
+  /** The timer or its dialog set the time of this brew; else it may be that of the last one. */
+  private timeIsOwn = false;
+
   public brewTimeTicked(_event): void {
+    this.timeIsOwn = true;
     this.timerSeconds.set(this.timer?.getSeconds() ?? 0);
     // A machine starts the timer without telling, so its ticks say it runs.
     if (this.timer?.isTimerRunning()) {
@@ -1703,7 +1707,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
   }
 
+  private holdsTimeOfLastBrew(): boolean {
+    return (
+      this.data.brew_time > 0 &&
+      !this.timeIsOwn &&
+      !this.isEdit &&
+      !this.shotImport()
+    );
+  }
+
   private async startPressed(_event) {
+    if (this.holdsTimeOfLastBrew()) {
+      // The timer would count on from it.
+      this.timer.resetWithoutEmit(false);
+    }
     const lockedBy = this.startLocked();
     if (lockedBy) {
       this.uiAlert.showMessage(
