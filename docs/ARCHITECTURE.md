@@ -1687,6 +1687,7 @@ has about 7,000 brews and 600 beans, so the data sets have 7,000 brews and
 migrations have all run, change info included). `pnpm e2e:perf` checks app start, the brew
 list (open and scroll 300 screens), search, the bean list, statistics, export and
 import in an emulated Pixel 2 XL with 4x CPU throttling against
-`e2e/perf/budgets.ts`. How to run it and how to measure the same flows on the
-device is described in `DEVELOPING.md`. Opening the brew form is not covered
-yet.
+`e2e/perf/budgets.ts`. Opening the brew form has a budget too; changing its
+preparation or grinder and the start that opens the live view are measured
+without one so far. How to run it and how to measure the same flows on the
+device is described in `DEVELOPING.md`.

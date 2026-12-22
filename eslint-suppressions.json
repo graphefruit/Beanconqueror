@@ -134,11 +134,6 @@
       "count": 5
     }
   },
-  "e2e/device/device.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/device/large-data.device.ts": {
     "playwright/no-raw-locators": {
       "count": 1
