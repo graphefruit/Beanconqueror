@@ -133,3 +133,14 @@ describe('the rules of a brew', () => {
     );
   });
 });
+
+test('the brew session and its rules fetch nothing past their imports', async () => {
+  const fetches = [
+    "void import('../app/brew/brew.page');",
+    'UIAlert.getInstance().showMessage();',
+    'UISettingsStorage.instance.getSettings();',
+    'class Session { private static instance: Session; }',
+  ];
+  assert.deepEqual(await allowedIn(SESSION, fetches), []);
+  assert.deepEqual(await allowedIn(RULE, fetches), []);
+});

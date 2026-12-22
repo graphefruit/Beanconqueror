@@ -296,6 +296,20 @@ export default defineConfig(
           selector: 'NewExpression[callee.name="EventEmitter"]',
           message: 'The brew session reports through an Observable (R3).',
         },
+        {
+          selector: 'ImportExpression',
+          message:
+            'Import at the top of the file, where the layers are checked (R4).',
+        },
+        {
+          selector: [
+            'CallExpression[callee.property.name="getInstance"]',
+            'MemberExpression[object.name=/^[A-Z]/][property.name="instance"]',
+            'PropertyDefinition[static=true][key.name="instance"]',
+          ].join(),
+          message:
+            'What the brew session needs comes in as a parameter, not from a static instance (R4).',
+        },
       ],
     },
   },
