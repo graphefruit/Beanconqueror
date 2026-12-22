@@ -7,10 +7,12 @@ import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
 import { beanAction, beanFilterButton } from '../support/beans';
 import {
+  BREW_FORM,
   brewField,
   brewList,
   fillBrewField,
   tapAddBrew,
+  uncovered,
 } from '../support/brew-form';
 import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
@@ -204,19 +206,13 @@ function greenCoffeeStock(data: SyntheticDataSet) {
   };
 }
 
-/** The chooser of a field of the brew form; the one for grinders takes a row at once. */
-const CHOOSER = {
-  Preparation: 'preparation-modal-select',
-  Grinder: 'mill-modal-select',
-} as const;
-
 /**
  * Changes a field of the open brew form and measures from the tap that chooses `option` until the
  * chooser has left the page and the form has settled.
  */
 async function changeInForm(
   page: Page,
-  field: keyof typeof CHOOSER,
+  field: 'Preparation' | 'Grinder',
   option: string,
 ): Promise<TapTiming> {
   const select = page.getByRole('button', { name: new RegExp(`^${field}, `) });
@@ -229,7 +225,7 @@ async function changeInForm(
     choose = page.getByRole('button', { name: 'Choose', exact: true });
   }
   const changed = await measureTap(page, () => choose.click(), {
-    selector: `body:not(:has(${CHOOSER[field]})) brew-add brew-brewing ion-input`,
+    selector: uncovered(BREW_FORM.fields),
   });
   await expect(select).toHaveAccessibleName(`${field}, ${option}`);
   return changed;
@@ -431,7 +427,7 @@ for (const tier of TIERS) {
     test('brew form opens', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
       const form = await measureTap(page, () => tapAddBrew(page), {
-        selector: 'brew-add brew-brewing ion-input',
+        selector: BREW_FORM.fields,
       });
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'brew form open', { ...form });
@@ -453,11 +449,7 @@ for (const tier of TIERS) {
     }, testInfo) => {
       await startWithData(page, tier, testInfo);
       await tapAddBrew(page);
-      await waitUntilSettled(
-        page,
-        { selector: 'brew-add brew-brewing ion-input' },
-        'input',
-      );
+      await waitUntilSettled(page, { selector: BREW_FORM.fields }, 'input');
       const preparation = await changeInForm(page, 'Preparation', 'V60');
       const grinder = await changeInForm(page, 'Grinder', 'Flat burr grinder');
       await measureMachineLoad(testInfo, 'after');

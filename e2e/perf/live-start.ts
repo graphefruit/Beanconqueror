@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { saveBrew } from '../support/brew-form';
+import { BREW_FORM, saveBrew, uncovered } from '../support/brew-form';
 import type { SyntheticDataSet } from '../support/synthetic-data';
 import {
   LIVE_GRAPH,
@@ -22,10 +22,6 @@ import {
 
 /** The simulation sends one reading of every line this often; without a machine nothing else does. */
 const SIMULATION_MS = 100;
-
-/** "Save" in the bar of the form, once no live view is left in front of it. */
-const FORM_SAVE =
-  'body:not(:has(brew-flow)) brew-add app-brew-bar [data-action="save"]';
 
 export const THERMOMETER = { id: 'AA:BB:CC:DD:EE:0B', name: 'ThermaQ Blue' };
 
@@ -115,11 +111,7 @@ async function waitForThermometer(page: Page): Promise<void> {
 export async function measureLiveStart(page: Page): Promise<LiveStart> {
   await waitForThermometer(page);
   // The form is at rest before the tap, so only the start is measured.
-  await waitUntilSettled(
-    page,
-    { selector: 'brew-add brew-brewing ion-input' },
-    'input',
-  );
+  await waitUntilSettled(page, { selector: BREW_FORM.fields }, 'input');
   await recordReadings(page);
   const opening = await measureTap(
     page,
@@ -134,7 +126,7 @@ export function measureBackToForm(page: Page): Promise<TapTiming> {
   return measureTap(
     page,
     () => page.getByRole('button', { name: /^Done\b/ }).click(),
-    { selector: FORM_SAVE },
+    { selector: uncovered(BREW_FORM.save) },
   );
 }
 

@@ -13,6 +13,25 @@ import { openFromProfile, settingsGroupPage } from './profile';
 export { BREW_TEST_START } from './test-start';
 
 /**
+ * The brew form by its markup, for the performance specs: they look for it in
+ * the page itself on every frame (`waitUntilSettled`), where no locator works.
+ */
+export const BREW_FORM = {
+  /** Its fields, which show once the form is built. */
+  fields: 'brew-add brew-brewing ion-input',
+  /** "Save" in its bar. */
+  save: 'brew-add app-brew-bar [data-action="save"]',
+} as const;
+
+/**
+ * `part` of the brew form once no other dialog (a chooser, the live view) lies
+ * over it.
+ */
+export function uncovered(part: string): string {
+  return `body:not(:has(ion-modal ~ ion-modal)) ${part}`;
+}
+
+/**
  * A text field of the brew form; one that suggests earlier values is a
  * combobox. Ionic's scroll assist briefly shows a disabled copy of a focused
  * input with the same name; the user only ever types into the enabled one.
