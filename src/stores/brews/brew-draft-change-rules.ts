@@ -8,11 +8,17 @@ import {
   DraftField,
   DraftValues,
   FieldChange,
+  FoundValue,
   Origin,
   Origins,
-  Suggestion,
 } from './brew-draft';
-import { burrOf, MillSources, takenMill } from './brew-draft-mill-rules';
+import {
+  fittingGrind,
+  followingGrind,
+  GRIND_FIELDS,
+  MillSources,
+  takenMill,
+} from './brew-draft-mill-rules';
 import {
   copiedValues,
   DraftStart,
@@ -24,7 +30,7 @@ import {
   valuesOfBrew,
 } from './brew-draft-rules';
 import { beanAsGroup, GrindField } from './brew-prefill-index';
-import { grindChain, newestWith } from './prefill-rules';
+import { newestWith } from './prefill-rules';
 
 /**
  * What follows when bean, preparation or grinder of a brew change, as pure
@@ -49,14 +55,8 @@ export type PreparationSources = ChangeSources &
 /** What the choice means for a field; without a value found it is emptied. */
 interface Offer {
   readonly field: DraftField;
-  readonly found?: Suggestion;
+  readonly found?: FoundValue;
 }
-
-const GRIND_FIELDS: readonly GrindField[] = [
-  'grind_size',
-  'mill_speed',
-  'mill_timer',
-];
 
 /** Fields that follow a preparation in a way of their own, or never. */
 const NOT_OF_RECIPE: ReadonlySet<DraftField> = new Set<DraftField>([
@@ -87,11 +87,7 @@ export function changeBean(
   );
 }
 
-/**
- * Grind size, speed and timer follow grinder and burrs. A repeated brew keeps
- * the speed and timer it repeats; only its grind size means nothing on another
- * grinder.
- */
+/** Grind size, speed and timer follow grinder and burrs. */
 export function changeMill(
   draft: BrewDraft,
   mill: Pick<DraftValues, 'mill' | 'mill_burr'>,
@@ -101,13 +97,11 @@ export function changeMill(
   if (!follows(draft)) {
     return changed(draft, 'mill', chosen);
   }
-  const fields: readonly GrindField[] =
-    draft.entry === 'repeat' ? ['grind_size'] : GRIND_FIELDS;
   return changed(
     draft,
     'mill',
     chosen,
-    grindOffers(draft, chosen, fields, sources),
+    grindOffers(draft, chosen, followingGrind(draft.entry), sources),
     intersection(GRIND_FIELDS, hidden(draft, sources.shows)),
   );
 }
@@ -174,27 +168,13 @@ function grindOffers(
   fields: readonly GrindField[],
   sources: ChangeSources,
 ): Offer[] {
-  const values = { ...draft.values, ...chosen };
-  const chain = grindChain(sources.index(), {
-    group: beanAsGroup({ bean: values.bean }),
-    mill: values.mill,
-    burr: burrOf(values, sources),
-    preparation: values.method_of_preparation,
-  });
-  return fields.map((field) => {
-    const { value, source } = chain[field];
+  const fitting = fittingGrind({ ...draft.values, ...chosen }, sources);
+  return fields.map((field) =>
     // An own value gets its suggestion also while nothing is filled.
-    return value === undefined ||
-      !(sources.fills(field) || isEntered(draft, field))
-      ? { field }
-      : {
-          field,
-          found: {
-            values: typeof value === 'object' ? value : { [field]: value },
-            source,
-          },
-        };
-  });
+    sources.fills(field) || isEntered(draft, field)
+      ? { field, found: fitting(field) }
+      : { field },
+  );
 }
 
 function recipeOffers(

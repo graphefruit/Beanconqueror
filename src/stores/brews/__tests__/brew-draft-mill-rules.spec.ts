@@ -1,6 +1,12 @@
 import { IMillBurr } from '../../../interfaces/mill/iMill';
 import { BurrMill } from '../../mills/burr-rules';
-import { burrOf, MillSources, takenMill } from '../brew-draft-mill-rules';
+import { EMPTY_VALUES } from '../brew-draft';
+import {
+  fittingGrind,
+  followingGrind,
+  MillSources,
+  takenMill,
+} from '../brew-draft-mill-rules';
 import { prefillIndex } from '../brew-prefill-index';
 
 /** The DF64 with its original burrs and an SSP set that was added later. */
@@ -69,12 +75,66 @@ describe('takenMill', () => {
   });
 });
 
-describe('burrOf', () => {
-  it('is the burrs a brew names, else those in its grinder', () => {
-    const from = sources(df64(), brewOn('ssp', 400));
+describe('followingGrind', () => {
+  it('is the grind size alone in a repeated brew', () => {
+    expect(followingGrind('repeat')).toEqual(['grind_size']);
+    expect(followingGrind('new')).toEqual([
+      'grind_size',
+      'mill_speed',
+      'mill_timer',
+    ]);
+  });
+});
 
-    expect(burrOf(brewOn('df64', 1), from)).toBe('df64');
-    expect(burrOf(brewOn(undefined, 1), from)).toBe('ssp');
-    expect(burrOf({ mill: 'gone' }, from)).toBeUndefined();
+describe('fittingGrind', () => {
+  const ground = (mill_burr: string, at: number, grind_size: string) => ({
+    ...brewOn(mill_burr, at),
+    bean: 'kenya',
+    method_of_preparation: 'v60',
+    grind_size,
+    mill_timer: 9,
+    mill_timer_milliseconds: 500,
+  });
+  const from = sources(
+    df64(),
+    ground('df64', 300, '14'),
+    ground('ssp', 400, '38'),
+  );
+  const choice = {
+    ...EMPTY_VALUES,
+    mill: 'df64',
+    method_of_preparation: 'v60',
+  };
+
+  it('goes with the burrs a brew names, else with those in its grinder', () => {
+    const sizeOn = (mill_burr?: string) =>
+      fittingGrind({ ...choice, mill_burr }, from)('grind_size').values;
+
+    expect(sizeOn('df64')).toEqual({ grind_size: '14' });
+    expect(sizeOn('ssp')).toEqual({ grind_size: '38' });
+    expect(sizeOn()).toEqual({ grind_size: '38' });
+  });
+
+  it('says where a value comes from, first of all from the same bean', () => {
+    const timerOf = (bean: string) =>
+      fittingGrind({ ...choice, bean }, from)('mill_timer');
+
+    expect(timerOf('kenya')).toEqual({
+      values: { mill_timer: 9, mill_timer_milliseconds: 500 },
+      source: { rule: 'group-mill-preparation', brew: '400', at: 400 },
+    });
+    expect(timerOf('brazil').source).toEqual(
+      jasmine.objectContaining({ rule: 'mill-preparation' }),
+    );
+  });
+
+  it('is nothing with a preparation or a grinder without a brew', () => {
+    const espresso = { ...choice, method_of_preparation: 'espresso' };
+
+    expect(fittingGrind(espresso, from)('grind_size')).toBeUndefined();
+    expect(
+      fittingGrind({ ...choice, mill: 'niche' }, from)('grind_size'),
+    ).toBeUndefined();
+    expect(fittingGrind(choice, from)('mill_speed')).toBeUndefined();
   });
 });

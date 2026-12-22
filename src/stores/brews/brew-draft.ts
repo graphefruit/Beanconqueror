@@ -126,8 +126,8 @@ export type Origin =
 /** A field without an origin is empty or holds what the form started with. */
 export type Origins = Readonly<Partial<Record<DraftField, Origin>>>;
 
-/** What a field could get instead of what the user entered. */
-export interface Suggestion {
+/** What a rule found for a field, to take over or to offer. */
+export interface FoundValue {
   readonly values: Readonly<Partial<DraftValues>>;
   readonly source: PrefillSource;
 }
@@ -143,8 +143,8 @@ export interface FieldChange {
   readonly became: 'changed' | 'emptied' | 'dropped' | 'kept';
   readonly before: Readonly<Partial<DraftValues>>;
   readonly after: Readonly<Partial<DraftValues>>;
-  /** Only for a value the user entered. */
-  readonly suggestion?: Suggestion;
+  /** What the field could get instead; only for a value the user entered. */
+  readonly suggestion?: FoundValue;
 }
 
 /** The last change of bean, preparation or grinder, to show and to undo it. */

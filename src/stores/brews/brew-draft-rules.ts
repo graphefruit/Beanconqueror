@@ -14,6 +14,7 @@ import {
   DraftField,
   DraftValues,
   EMPTY_VALUES,
+  FoundValue,
   Origin,
 } from './brew-draft';
 import { MillSources, takenMill } from './brew-draft-mill-rules';
@@ -237,14 +238,11 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
     field === 'method_of_preparation'
       ? brought !== undefined
       : start.always?.has(field) === true || switchedOn(field);
-  const source = sourceOf(
-    brew,
-    start.entry === 'repeat' ? 'repeated' : start.rule,
-  );
   const from: Earlier = {
     values: takes('bean_type')
       ? withOpenBeans(earlier, takes, start.openBean)
       : earlier,
+    source: sourceOf(brew, start.entry === 'repeat' ? 'repeated' : start.rule),
     method: (brought ? earlier : start.values).method_of_preparation,
     tools: preparation.tools,
   };
@@ -252,15 +250,10 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
   const values = pick(start.values, ALL_KEYS) as DraftValues;
   const origins: Partial<Record<DraftField, Origin>> = {};
   for (const field of DRAFT_FIELDS.filter(takes)) {
-    const taken = takenValues(field, from, start);
-    Object.assign(values, taken);
-    if (taken && !isEmpty(field, taken)) {
-      origins[field] = {
-        kind: 'prefilled',
-        ...(field === 'vessel' && start.entry === 'new'
-          ? { rule: 'vessel-of-preparation' }
-          : source),
-      };
+    const taken = takenValue(field, from, start);
+    Object.assign(values, taken?.values);
+    if (taken && !isEmpty(field, taken.values)) {
+      origins[field] = { kind: 'prefilled', ...taken.source };
     }
   }
   return { entry: start.entry, values, origins };
@@ -309,40 +302,47 @@ function withOpenBeans(
 /** What the fields are taken from, with the preparation the brew gets. */
 interface Earlier {
   readonly values: DraftValues;
+  readonly source: BrewSource;
   readonly method: string;
   readonly tools: DraftPreparation['tools'];
 }
 
-/** What `field` takes over; undefined when the brew keeps what it has. */
-function takenValues(
+/**
+ * What `field` takes over and from where; undefined when the brew keeps what it
+ * has.
+ */
+function takenValue(
   field: DraftField,
-  { values, method, tools }: Earlier,
+  { values, source, method, tools }: Earlier,
   start: DraftStart,
-): Partial<DraftValues> | undefined {
+): FoundValue | undefined {
+  const ofBrew = (taken: Partial<DraftValues>) => ({ values: taken, source });
   switch (field) {
     case 'bean_type':
       return values.bean === ''
         ? undefined
-        : { bean: values.bean, bean_parts: values.bean_parts };
-    case 'mill':
-      return takenMill(values, start.entry, start);
+        : ofBrew({ bean: values.bean, bean_parts: values.bean_parts });
+    case 'mill': {
+      const mill = takenMill(values, start.entry, start);
+      return mill && ofBrew(mill);
+    }
     case 'vessel':
-      return {
-        vessel:
-          start.entry === 'repeat'
-            ? values.vessel
-            : (start.vesselOf?.(method) ?? ''),
-      };
+      return start.entry === 'repeat'
+        ? ofBrew({ vessel: values.vessel })
+        : {
+            values: { vessel: start.vesselOf?.(method) ?? '' },
+            source: { rule: 'vessel-of-preparation' },
+          };
     case 'method_of_preparation_tool':
-      return {
+      return ofBrew({
         method_of_preparation_tools: values.method_of_preparation_tools.filter(
           (uuid) =>
             // Tools stored before the archive existed carry no flag.
             tools.some((tool) => tool.config.uuid === uuid && !tool.archived),
         ),
-      };
+      });
     default:
-      return copiedValues(field, values, start.milliseconds);
+      return ofBrew(copiedValues(field, values, start.milliseconds));
   }
 }
 

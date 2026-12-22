@@ -1,9 +1,13 @@
 import { BurrMill, takenBurr } from '../mills/burr-rules';
-import { DraftValues } from './brew-draft';
-import { PrefillIndex } from './brew-prefill-index';
-import { burrInMill } from './prefill-rules';
+import { BrewDraft, DraftValues, FoundValue } from './brew-draft';
+import { beanAsGroup, GrindField, PrefillIndex } from './brew-prefill-index';
+import { burrInMill, grindChain } from './prefill-rules';
 
-/** The grinder and the burrs of a brew while it is prepared, as pure functions. */
+/**
+ * The grinder and the burrs of a brew while it is prepared, and the grind
+ * settings that go with them, as pure functions. The same grind size means
+ * something else on another grinder or other burrs.
+ */
 
 /** Where grinders and earlier brews are looked up. */
 export interface MillSources {
@@ -15,8 +19,24 @@ export interface MillSources {
 
 type MillValues = Readonly<Pick<DraftValues, 'mill' | 'mill_burr'>>;
 
+export const GRIND_FIELDS: readonly GrindField[] = [
+  'grind_size',
+  'mill_speed',
+  'mill_timer',
+];
+
+/**
+ * What follows another grinder or other burrs. A repeated brew keeps the speed
+ * and timer it repeats; only its grind size means nothing there.
+ */
+export function followingGrind(
+  entry: BrewDraft['entry'],
+): readonly GrindField[] {
+  return entry === 'repeat' ? ['grind_size'] : GRIND_FIELDS;
+}
+
 /** The burrs a brew is ground with: those it names, else those in its grinder. */
-export function burrOf(
+function burrOf(
   { mill, mill_burr }: MillValues,
   { index, openMill }: MillSources,
 ): string | undefined {
@@ -47,4 +67,26 @@ export function takenMill(
           : takenBurr(open, { mill_burr }),
     }
   );
+}
+
+/** The grind settings that go with what a brew has chosen, see `grindChain`. */
+export function fittingGrind(
+  values: Readonly<DraftValues>,
+  sources: MillSources,
+): (field: GrindField) => FoundValue | undefined {
+  const chain = grindChain(sources.index(), {
+    group: beanAsGroup({ bean: values.bean }),
+    mill: values.mill,
+    burr: burrOf(values, sources),
+    preparation: values.method_of_preparation,
+  });
+  return (field) => {
+    const { value, source } = chain[field];
+    return value === undefined
+      ? undefined
+      : {
+          values: typeof value === 'object' ? value : { [field]: value },
+          source,
+        };
+  };
 }
