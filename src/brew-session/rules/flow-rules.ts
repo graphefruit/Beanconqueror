@@ -1,0 +1,131 @@
+import type { IBrewRealtimeWaterFlow } from '../../classes/brew/brewFlow';
+import { ScaleType } from '../../classes/devices/types';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+
+/** The flow of a brew in g/s, worked out from the weights of its scale. */
+
+/** A reading the brew has taken over, with the milliseconds of its clock. */
+export interface TimedWeight {
+  readonly unixTime: number;
+  readonly smoothedWeight: number;
+}
+
+/**
+ * What the weights of one second say:
+ * - 'flowing': they rise as water or coffee makes them rise.
+ * - 'still': nothing to speak of was added.
+ * - 'implausible': they fall, jump or are below zero, so neither a flow nor an
+ *   amount can be taken from them.
+ */
+export type SecondState = 'flowing' | 'still' | 'implausible';
+
+/** Grams a second has to gain: a scale is never quite steady. */
+const LEAST_ESPRESSO = 0.1;
+const LEAST_OTHER = 0.5;
+/** Grams a second can gain at most: more was put on the scale and did not flow. */
+const MOST = 100;
+/** The g/s from which a flow is an error as well. */
+const WRONG_FLOW = 70;
+/** So many readings of a second without a change, and nothing is being poured. */
+const STANDSTILLS = 5;
+
+/**
+ * The flow with the last of the readings: the change of the smoothed weight over
+ * about a second, or since the first reading while a second had three or less.
+ *
+ * @param perSecond how many readings the last whole second had, 0 before there was one
+ */
+export function flowOfReading(
+  readings: readonly TimedWeight[],
+  perSecond: number,
+): { readonly elapsed: number; readonly flow: number } {
+  const count = perSecond > 3 ? perSecond : readings.length;
+  const before = readings[readings.length - count];
+  if (!before) {
+    // A second cell or a new brew has not had that many readings yet.
+    return { elapsed: 0, flow: 0 };
+  }
+  const last = readings[readings.length - 1];
+  const elapsed = readings.length > 2 ? last.unixTime - before.unixTime : 0;
+  const flow = (last.smoothedWeight - before.smoothedWeight) * (1000 / elapsed);
+  return { elapsed, flow: Number.isNaN(flow) ? 0 : flow };
+}
+
+/** What the readings of one second say, by the weights they had. */
+export function secondState(
+  weights: readonly number[],
+  style: PREPARATION_STYLE_TYPE,
+  scaleType: ScaleType | undefined,
+): SecondState {
+  const lunar = scaleType === ScaleType.LUNAR;
+  if (weights.some((_, i) => isFault(weights, i, lunar))) {
+    return 'implausible';
+  }
+  const espresso = style === PREPARATION_STYLE_TYPE.ESPRESSO;
+  // An espresso gains so little that readings of the same weight are normal.
+  if (!espresso && standstills(weights) >= STANDSTILLS) {
+    return weights.some((weight) => weight < 0) ? 'implausible' : 'still';
+  }
+  const first = weights[0];
+  const last = weights[weights.length - 1];
+  if (first === last) {
+    return 'still';
+  }
+  const rise = last - first;
+  if (rise > MOST) {
+    return 'implausible';
+  }
+  if (espresso) {
+    return rise < LEAST_ESPRESSO ? 'still' : 'flowing';
+  }
+  // The last reading alone can be a jump; the one before it has to have risen as well.
+  const riseBefore =
+    weights.length > 2 ? weights[weights.length - 2] - first : rise;
+  return Math.min(rise, riseBefore) < LEAST_OTHER ? 'still' : 'flowing';
+}
+
+/**
+ * The flow of a second that is 'flowing': the mean of the flow with each of its
+ * readings, which are the last ones of `flows`.
+ */
+export function flowOfSecond(
+  flows: readonly Pick<IBrewRealtimeWaterFlow, 'flow_value'>[],
+  readings: number,
+): number {
+  const ofSecond = flows.slice(-readings);
+  const share = 1 / ofSecond.length;
+  let mean = 0;
+  for (const { flow_value } of ofSecond) {
+    mean += share * flow_value;
+  }
+  return mean < 0 || mean >= WRONG_FLOW ? 0 : mean;
+}
+
+/** Whether a weight is below zero or higher than the one after it. */
+function isFault(
+  weights: readonly number[],
+  i: number,
+  lunar: boolean,
+): boolean {
+  const weight = weights[i];
+  return (
+    (weight > weights[i + 1] || weight < 0) &&
+    !(lunar && fallsBriefly(weights, i))
+  );
+}
+
+/**
+ * Now and then a Lunar reports one weight that is too low, and the one after it
+ * is right again. Where that is the last of the second, a fall of 0.2 g or more
+ * is enough.
+ */
+function fallsBriefly(weights: readonly number[], i: number): boolean {
+  const afterNext =
+    i + 2 === weights.length - 1 ? weights[i] - 0.2 : weights[i + 2];
+  return afterNext >= weights[i + 1];
+}
+
+/** How often a reading was the same as the one before it. */
+function standstills(weights: readonly number[]): number {
+  return weights.filter((weight, i) => weight === weights[i + 1]).length;
+}

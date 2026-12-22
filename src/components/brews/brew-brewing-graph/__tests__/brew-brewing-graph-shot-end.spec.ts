@@ -146,7 +146,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         liveBuffer: new FlowSeriesBuffer(),
         flowProfileArr: [],
         flowProfileArrObjs: [],
-        flowProfileArrCalculated: [],
         flowProfileTempAll: [],
         flowTime: undefined,
         flowSecondTick: 0,

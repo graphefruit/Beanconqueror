@@ -1,12 +1,25 @@
-import type { BrewFlow } from '../../classes/brew/brewFlow';
+import type { BrewFlow, IBrewWaterFlow } from '../../classes/brew/brewFlow';
 
-function averageOfPositive(values: readonly unknown[]): number {
-  const positive = values.filter(
-    (value): value is number => typeof value === 'number' && value > 0,
-  );
-  return positive.length > 0
-    ? positive.reduce((sum, value) => sum + value, 0) / positive.length
-    : 0;
+/** A running brew asks with every reading, so its series is not copied for the answer. */
+function averageOfPositive<T>(
+  entries: readonly T[],
+  valueOf: (entry: T) => unknown,
+): number {
+  let sum = 0;
+  let count = 0;
+  for (const entry of entries) {
+    const value = valueOf(entry);
+    if (typeof value === 'number' && value > 0) {
+      sum += value;
+      count++;
+    }
+  }
+  return count > 0 ? sum / count : 0;
+}
+
+/** The average of the flow per second of a scale in g/s, over the seconds in which something flowed. */
+export function averageScaleFlow(flow: readonly IBrewWaterFlow[]): number {
+  return averageOfPositive(flow, (entry) => entry?.value);
 }
 
 /**
@@ -16,12 +29,10 @@ function averageOfPositive(values: readonly unknown[]): number {
  */
 export function averageFlow(flow: BrewFlow | null | undefined): number {
   if (flow?.waterFlow?.length > 0) {
-    return averageOfPositive(flow.waterFlow.map((entry) => entry?.value));
+    return averageScaleFlow(flow.waterFlow);
   }
   if (flow?.realtimeFlow?.length > 0) {
-    return averageOfPositive(
-      flow.realtimeFlow.map((entry) => entry?.flow_value),
-    );
+    return averageOfPositive(flow.realtimeFlow, (entry) => entry?.flow_value);
   }
   return 0;
 }

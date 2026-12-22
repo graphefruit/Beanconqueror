@@ -1,0 +1,248 @@
+import { counted } from '../../__tests__/brew-in-numbers';
+import type { Recording } from '../../__tests__/brew-session-driver';
+import filterBrew from '../../__tests__/recordings/filter.json';
+import gap from '../../__tests__/recordings/gap.json';
+import { ScaleType } from '../../../classes/devices/types';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
+import {
+  flowOfReading,
+  flowOfSecond,
+  secondState,
+  type TimedWeight,
+} from '../flow-rules';
+import { inTenths } from '../scale-reading';
+import { inSeconds } from './in-seconds';
+
+const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+
+/** Ten readings a second that gain `step` g each, on from `start`. */
+const rising = (step: number, start = 20) =>
+  Array.from({ length: 10 }, (_, i) => start + (i + 1) * step);
+
+const state = (
+  weights: readonly number[],
+  style = POUR_OVER,
+  scaleType = ScaleType.DECENT,
+) => secondState(weights, style, scaleType);
+
+/** Works the flows of a recorded brew out reading by reading, as a brew does. */
+function flowsOf({ readings }: Recording, style: PREPARATION_STYLE_TYPE) {
+  const taken: TimedWeight[] = [];
+  const flows: { flow_value: number }[] = [];
+  const perSecond: number[] = [];
+  let smoothed = 0;
+  let count = 0;
+  for (const { ms, grams, ended } of inSeconds({ readings })) {
+    if (ended) {
+      const flowing = state(ended, style) === 'flowing';
+      const flow = flowing ? flowOfSecond(flows, ended.length) : 0;
+      perSecond.push(...ended.map(() => flow));
+      count = ended.length;
+    }
+    // As a scale smooths its weight.
+    smoothed = grams * 0.3 + smoothed * 0.7;
+    taken.push({
+      unixTime: ms,
+      smoothedWeight: inTenths({ smoothed }).smoothed,
+    });
+    flows.push({ flow_value: flowOfReading(taken, count).flow });
+  }
+  return { flows: flows.map(({ flow_value }) => flow_value), perSecond };
+}
+
+describe('flow rules', () => {
+  it('give a recorded espresso the flows it has as a whole brew', () => {
+    // The brew ends with the 290th reading, see brew-session.characterization.spec.ts.
+    const { flows, perSecond } = flowsOf(
+      { readings: gap.readings.slice(0, 290) },
+      ESPRESSO,
+    );
+    expect(counted(flows)).toEqual([290, 59838.082]);
+    expect(counted(perSecond)).toEqual([284, 59572.415]);
+  });
+});
+
+describe('flowOfReading', () => {
+  /** Readings every tenth of a second. */
+  const weighed = (...smoothed: number[]): TimedWeight[] =>
+    smoothed.map((smoothedWeight, i) => ({
+      unixTime: i * 100,
+      smoothedWeight,
+    }));
+
+  it('is the change over the readings of a second, once their number is known', () => {
+    const readings = weighed(0, 0, 0.3, 0.6, 0.9, 1.2);
+    // From the fourth last reading: 0.9 g in 300 ms.
+    const { elapsed, flow } = flowOfReading(readings, 4);
+    expect(elapsed).toBe(300);
+    expect(flow).toBeCloseTo(3, 10);
+  });
+
+  it('is the change since the first reading before, and after a second with three or less', () => {
+    const readings = weighed(0, 0, 0.3, 0.6, 0.9);
+    for (const perSecond of [0, 1, 3]) {
+      const { elapsed, flow } = flowOfReading(readings, perSecond);
+      expect(elapsed).toBe(400);
+      expect(flow).toBeCloseTo(2.25, 10);
+    }
+  });
+
+  it('is below zero while the weight falls', () => {
+    expect(flowOfReading(weighed(3, 2, 1, 0), 4).flow).toBeCloseTo(-10, 10);
+  });
+
+  it('is 0 while the weight stands still, and with the first reading', () => {
+    const steady = weighed(20, 20, 20, 20);
+    for (let count = 1; count <= steady.length; count++) {
+      expect(flowOfReading(steady.slice(0, count), 0).flow).toBe(0);
+    }
+  });
+
+  it('is 0 without as many readings as the second before had', () => {
+    expect(flowOfReading(weighed(1, 2, 3), 9)).toEqual({ elapsed: 0, flow: 0 });
+  });
+
+  itKnownWrong(
+    'is never endless, also when the weight changes between the first two readings',
+    'the time between them counts as 0',
+    () => {
+      const { flow } = flowOfReading(weighed(0, 0.5), 0);
+      expect(Number.isFinite(flow)).toBeTrue();
+    },
+  );
+
+  itKnownWrong(
+    'has no peak of 70 g/s or more from a single wrong reading of a pour-over',
+    'has peaks of more than 100 g/s',
+    () => {
+      const weights = [...rising(0.2), -300, ...rising(0.2, 22)];
+      const { flows } = flowsOf(
+        { readings: weights.map((grams, i) => [i * 100, grams]) },
+        POUR_OVER,
+      );
+      expect(Math.max(...flows.slice(2))).toBeLessThan(70);
+    },
+  );
+});
+
+describe('secondState', () => {
+  it('finds water flowing in a recorded pour-over only while it is poured', () => {
+    const seconds = [...inSeconds(filterBrew)].flatMap(({ ended }) =>
+      ended ? [state(ended) === 'flowing'] : [],
+    );
+    const changes = seconds.flatMap((flowing, second) =>
+      flowing === (seconds[second - 1] ?? false) ? [] : [second],
+    );
+    // Four pours, each from its first second to the one after it.
+    expect(changes).toEqual([0, 13, 32, 43, 52, 86, 99, 109]);
+  });
+
+  it('is flowing while the weight rises steadily', () => {
+    for (const style of [ESPRESSO, POUR_OVER]) {
+      expect(state(rising(0.1), style)).toBe('flowing');
+      expect(state(rising(2), style)).toBe('flowing');
+    }
+  });
+
+  it('is still without a change, with a single reading and without any', () => {
+    for (const style of [ESPRESSO, POUR_OVER]) {
+      expect(state(Array<number>(10).fill(20), style)).toBe('still');
+      expect(state([20], style)).toBe('still');
+      expect(state([], style)).toBe('still');
+    }
+  });
+
+  it('is implausible when a weight falls or is below zero', () => {
+    for (const style of [ESPRESSO, POUR_OVER]) {
+      expect(state([21, 22, 23, 22, 22, 22], style)).toBe('implausible');
+      expect(state([21, 22, -1, 23, 24, 25], style)).toBe('implausible');
+      expect(state([21, 22, -1], style)).toBe('implausible');
+      expect(state([-1], style)).toBe('implausible');
+    }
+  });
+
+  it('is implausible with more than 100 g in a second', () => {
+    for (const style of [ESPRESSO, POUR_OVER]) {
+      expect(state([0, 1, 2, 100], style)).toBe('flowing');
+      expect(state([0, 1, 2, 100.1], style)).toBe('implausible');
+    }
+  });
+
+  it('is still for a pour-over whose weight did not change for half a second, but not for an espresso', () => {
+    const paused = [21, 22, 23, 24, 24, 24, 24, 24, 24];
+    expect(state(paused)).toBe('still');
+    expect(state(paused, ESPRESSO)).toBe('flowing');
+    // Four times the same is not enough.
+    expect(state([21, 22, 23, 24, 24, 24, 24, 24])).toBe('flowing');
+  });
+
+  it('is still for a pour-over that gains less than 0.5 g, and for an espresso below 0.1 g', () => {
+    // Five readings a second, so none is the same as the one before.
+    expect(state([0.6, 0.7, 0.8, 0.9, 1])).toBe('still');
+    expect(state([0.6, 0.7, 0.8, 0.9, 1], ESPRESSO)).toBe('flowing');
+    expect(state([1, 1, 1.05], ESPRESSO)).toBe('still');
+    expect(state([1, 1, 1.125], ESPRESSO)).toBe('flowing');
+  });
+
+  it('is still for a pour-over that gains 0.5 g only with its last reading', () => {
+    expect(state([1, 1.2, 1.4, 1.5])).toBe('still');
+    expect(state([1, 1.2, 1.5, 1.6])).toBe('flowing');
+    expect(state([1, 1.5], ESPRESSO)).toBe('flowing');
+  });
+
+  it('asks a pour-over with two readings a second for 0.5 g as well', () => {
+    expect(state([0.2, 0.6])).toBe('still');
+    expect(state([1, 2])).toBe('flowing');
+  });
+
+  describe('on a Lunar', () => {
+    const lunar = (weights: readonly number[], style = POUR_OVER) =>
+      state(weights, style, ScaleType.LUNAR);
+    const jumpingBack = [21, 22, 23, 22.9, 24, 25, 26, 27, 28, 29];
+
+    it('leaves out a single weight that is too low', () => {
+      expect(state(jumpingBack)).toBe('implausible');
+      expect(lunar(jumpingBack)).toBe('flowing');
+      expect(lunar(jumpingBack, ESPRESSO)).toBe('flowing');
+    });
+
+    it('leaves it out as well when the scale stays there for one more reading', () => {
+      expect(lunar([21, 22, 23, 22.9, 22.9, 24, 25, 26])).toBe('flowing');
+    });
+
+    it('is implausible when the weight goes on falling', () => {
+      expect(lunar([21, 22, 23, 22.9, 22.8, 24, 25])).toBe('implausible');
+      expect(lunar([21, 22, 23, 22.9])).toBe('implausible');
+    });
+
+    it('leaves out a fall before the last reading only from 0.2 g on', () => {
+      expect(lunar([20, 22, 24, 23.8, 25])).toBe('flowing');
+      expect(lunar([20, 22, 24, 23.9, 25])).toBe('implausible');
+    });
+
+    it('takes no amount from a second that was below zero and stands still', () => {
+      expect(lunar([1, -1, 2, 2, 2, 2, 2, 2])).toBe('implausible');
+      expect(lunar([1, 1, 2, 2, 2, 2, 2, 2])).toBe('still');
+    });
+  });
+});
+
+describe('flowOfSecond', () => {
+  const flows = (...values: number[]) =>
+    values.map((flow_value) => ({ flow_value }));
+
+  it('is the mean over the readings of the second only', () => {
+    expect(flowOfSecond(flows(50, 50, 4, 5, 6), 3)).toBeCloseTo(5, 10);
+  });
+
+  it('is 0 when more would flow back than in', () => {
+    expect(flowOfSecond(flows(1, -4), 2)).toBe(0);
+  });
+
+  it('is 0 from 70 g/s on', () => {
+    expect(flowOfSecond(flows(69.9), 1)).toBe(69.9);
+    expect(flowOfSecond(flows(70), 1)).toBe(0);
+    expect(flowOfSecond(flows(4, Infinity), 2)).toBe(0);
+  });
+});

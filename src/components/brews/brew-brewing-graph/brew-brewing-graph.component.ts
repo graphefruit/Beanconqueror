@@ -54,7 +54,16 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
-import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
+import {
+  flowOfReading,
+  flowOfSecond,
+  secondState,
+  type TimedWeight,
+} from '../../../brew-session/rules/flow-rules';
+import {
+  inTenths,
+  type ScaleReading,
+} from '../../../brew-session/rules/scale-reading';
 import {
   filterWeight,
   MAX_RISE,
@@ -125,6 +134,7 @@ import {
   firstDripDetected,
   hasPreparationDevice,
 } from '../../../stores/brews/brew-visibility-rules';
+import { averageScaleFlow } from '../../../stores/brews/flow-stats-rules';
 import { liveViewOnStart } from '../../../stores/brews/live-view-rules';
 import {
   sanremoProgramTarget,
@@ -334,7 +344,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private flowProfileArr = [];
   private flowProfileArrObjs = [];
-  private flowProfileArrCalculated = [];
   private flowProfileTempAll = [];
   private flowProfileSecondTempAll = [];
 
@@ -2131,7 +2140,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               this.setActualSmartInformation(shotData.weight);
 
               // We have found a written weight which is above 5 grams at least
-              this.__setScaleWeight(shotData.weight, false, false);
+              this.__setScaleWeight(shotData.weight);
             }
           }, 100);
         }
@@ -2618,19 +2627,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public getAvgFlow(): number {
-    const waterFlows: IBrewWaterFlow[] = this.flow_profile_raw.waterFlow;
-    let calculatedFlow = 0;
-    let foundEntries = 0;
-    for (const water of waterFlows) {
-      if (water.value > 0) {
-        calculatedFlow += water.value;
-        foundEntries += 1;
-      }
-    }
-    if (calculatedFlow > 0) {
-      return calculatedFlow / foundEntries;
-    }
-    return 0;
+    return averageScaleFlow(this.flow_profile_raw.waterFlow);
   }
 
   public async startListeningToScaleChange($event) {
@@ -3663,199 +3660,70 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.setActualTemperatureInformation(temperatureObj.actual);
   }
 
-  private __setFlowProfile(_scaleChange: any) {
-    const weight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.actual,
-      1,
-    );
-    const oldWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.old,
-      1,
-    );
-    const smoothedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.smoothed,
-      1,
-    );
-    const oldSmoothedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.oldSmoothed,
-      1,
-    );
-    const notMutatedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.notMutatedWeight,
-      1,
-    );
-
-    if (this.flowTime === undefined) {
-      this.flowTime = this.brewComponent.getTime();
-    }
-    const scaleType = this.bleManager.getScale()?.getScaleType();
-    const prep = this.brewComponent.choosenPreparation;
-
-    const flowObj = {
+  /** A reading as the brew keeps it, with its second and the time of the clock. */
+  private takenOver(_scaleChange: Partial<ScaleReading>) {
+    const { actual, old, smoothed, oldSmoothed, notMutatedWeight } =
+      inTenths(_scaleChange);
+    return {
       unixTime: moment(new Date())
         .startOf('day')
         .add('milliseconds', Date.now() - this.startingFlowTime)
         .toDate()
         .getTime(),
-      weight: weight,
-      oldWeight: oldWeight,
-      smoothedWeight: smoothedWeight,
-      oldSmoothedWeight: oldSmoothedWeight,
+      weight: actual,
+      oldWeight: old,
+      smoothedWeight: smoothed,
+      oldSmoothedWeight: oldSmoothed,
       flowTime: this.flowTime,
       flowTimeSecond: this.flowTime + '.' + this.flowSecondTick,
       flowTimestamp: this.uiHelper.getActualTimeWithMilliseconds(),
-      notMutatedWeight: notMutatedWeight,
+      notMutatedWeight,
     };
+  }
+
+  /** The flow with the last of the readings, of either cell of the scale. */
+  private realtimeFlowOf(
+    _readings: readonly (TimedWeight & {
+      flowTimeSecond: string;
+      flowTimestamp: string;
+    })[],
+  ): IBrewRealtimeWaterFlow {
+    const last = _readings[_readings.length - 1];
+    const { elapsed, flow } = flowOfReading(_readings, this.flowNCalculation);
+    return {
+      brew_time: last.flowTimeSecond,
+      timestamp: last.flowTimestamp,
+      smoothed_weight: last.smoothedWeight,
+      timestampdelta: elapsed,
+      flow_value: flow,
+    };
+  }
+
+  private __setFlowProfile(_scaleChange: Partial<ScaleReading>) {
+    if (this.flowTime === undefined) {
+      this.flowTime = this.brewComponent.getTime();
+    }
+    const prep = this.brewComponent.choosenPreparation;
+    const flowObj = this.takenOver(_scaleChange);
+    const { weight } = flowObj;
 
     this.flowProfileTempAll.push(flowObj);
 
     if (this.flowTime !== this.brewComponent.getTime()) {
       // Old solution: We wait for 10 entries,
       // New solution: We wait for the new second, even when their are just 8 entries.
-      let wrongFlow = false;
-      let weightDidntChange = false;
-      let sameFlowPerTenHerzCounter = 0;
-
-      let flowHasSomeMinusValueInIt = false;
-
-      for (let i = 0; i < this.flowProfileArr.length; i++) {
-        const val: number = this.flowProfileArr[i];
-
-        // We ignore the latest value in this check.
-        if (i !== this.flowProfileArr.length - 1) {
-          const nextVal = this.flowProfileArr[i + 1];
-
-          if (val > nextVal || val < 0) {
-            // The first value is taller then the second value... somethings is wrong
-            // Also if the value is negative, something strange happend.
-
-            let skip = false;
-            if (scaleType === ScaleType.LUNAR) {
-              let overNextVal = val - 0.2;
-              if (i + 2 !== this.flowProfileArr.length - 1) {
-                overNextVal = this.flowProfileArr[i + 2];
-              }
-              if (overNextVal >= nextVal) {
-                skip = true;
-              }
-            }
-
-            if (skip === false) {
-              wrongFlow = true;
-              weightDidntChange = false;
-              break;
-            }
-          }
-
-          if (prep.style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
-            // Treat this as same level as other if and not else if.
-            // We just check this when we're not on espresso, cause sometimes we just get 0.1 or 0.2g changes in 1 second
-            if (val === nextVal) {
-              sameFlowPerTenHerzCounter += 1;
-              if (sameFlowPerTenHerzCounter >= 5) {
-                //
-                wrongFlow = true;
-                weightDidntChange = true;
-                // We don't get out of the loop here, why? because the next value could be negative, and we then need to say that the weight changed, else we would maybe set wrong data.
-              }
-            }
-          }
-        } else {
-          // This is the latest value of this time
-          if (val < 0) {
-            wrongFlow = true;
-            weightDidntChange = false;
-            break;
-          }
-        }
-
-        if (val < 0) {
-          flowHasSomeMinusValueInIt = true;
-        }
-      }
-
-      // Maybe we got 8 tickets with minus values, we would set above that the weight didn't change, this would be wrong
-      if (weightDidntChange === true && flowHasSomeMinusValueInIt === true) {
-        weightDidntChange = false;
-      }
-
-      // If the first anomalie check is done, we check the second anomalie
-      if (wrongFlow === false) {
-        const firstVal: number = this.flowProfileArr[0];
-        const lastVal: number =
-          this.flowProfileArr[this.flowProfileArr.length - 1];
-
-        if (prep.style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
-          // We do some calculations on filter
-          if (lastVal - firstVal > 100) {
-            // Threshhold reached, more then 100g in on esecond is to much
-            wrongFlow = true;
-          } else if (firstVal === lastVal) {
-            // Weight didn't change at all.
-            weightDidntChange = true;
-            wrongFlow = true;
-          } else if (
-            lastVal - firstVal < 0.5 ||
-            (this.flowProfileArr.length > 2 &&
-              this.flowProfileArr[this.flowProfileArr.length - 2] - firstVal <
-                0.5)
-          ) {
-            // Threshold for filter is bigger, 0.5g
-            // Threshshold, weight changes because of strange thing happening.
-            // Sometimes the weight changes so strange, that the last two preVal's came above
-            wrongFlow = true;
-            weightDidntChange = true;
-          }
-        } else {
-          if (lastVal - firstVal > 100) {
-            // Threshhold reached, more then 100g in on esecond is to much
-            wrongFlow = true;
-          } else if (firstVal === lastVal) {
-            // Weight didn't change at all.
-            weightDidntChange = true;
-            wrongFlow = true;
-          } else if (lastVal - firstVal < 0.1) {
-            // Threshshold, weight changes because of strange thing happening.
-            // Sometimes the weight changes so strange, that the last two preVal's came above
-            wrongFlow = true;
-            weightDidntChange = true;
-          }
-        }
-      }
-
-      let actualFlowValue = 0;
-
-      if (wrongFlow === false) {
-        // Overwrite to make sure to have the latest data to save.
-        // Get the latest flow, why?? -> Because we're on a new time actually, and thats why we need to get the latest push value
-
-        let calculatedFlowWeight = 0;
-        for (const flowWeight of this.flowProfileArrCalculated) {
-          calculatedFlowWeight += flowWeight;
-        }
-
-        const realtimeFlowSplit: IBrewRealtimeWaterFlow[] =
-          this.flow_profile_raw.realtimeFlow.slice(
-            -this.flowProfileArrCalculated.length,
-          );
-        const slopeWeight = 1 / realtimeFlowSplit.length;
-        let avgCalculation = 0;
-        for (const entry of realtimeFlowSplit) {
-          avgCalculation = avgCalculation + slopeWeight * entry.flow_value;
-        }
-        calculatedFlowWeight = avgCalculation;
-
-        // Ignore flowing weight when we're below zero
-        if (calculatedFlowWeight < 0) {
-          calculatedFlowWeight = 0;
-        }
-        actualFlowValue = calculatedFlowWeight;
-      }
-
-      if (actualFlowValue >= 70) {
-        // Something went broken, more then 70 flow seems like miserable.
-        actualFlowValue = 0;
-      }
+      const state = secondState(
+        this.flowProfileArr,
+        prep.style_type,
+        this.bleManager.getScale()?.getScaleType(),
+      );
+      const actualFlowValue =
+        state === 'flowing'
+          ? flowOfSecond(
+              this.flow_profile_raw.realtimeFlow,
+              this.flowProfileArr.length,
+            )
+          : 0;
 
       for (const item of this.flowProfileArrObjs) {
         const waterFlow: IBrewWaterFlow = {} as IBrewWaterFlow;
@@ -3871,7 +3739,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         );
       }
 
-      this.__setScaleWeight(weight, wrongFlow, weightDidntChange);
+      if (state !== 'implausible') {
+        this.__setScaleWeight(weight);
+      }
 
       // Reset
       this.flowTime = this.brewComponent.getTime();
@@ -3881,64 +3751,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       this.flowProfileArr = [];
       this.flowProfileArrObjs = [];
-      this.flowProfileArrCalculated = [];
     }
 
     this.flowProfileArr.push(weight);
     this.flowProfileArrObjs.push(flowObj);
-    this.flowProfileArrCalculated.push(weight - oldWeight);
 
-    /* Realtime flow start**/
-
-    const newSmoothedWeight = flowObj.smoothedWeight;
-    const realtimeWaterFlow: IBrewRealtimeWaterFlow =
-      {} as IBrewRealtimeWaterFlow;
-
-    realtimeWaterFlow.brew_time = flowObj.flowTimeSecond;
-    realtimeWaterFlow.timestamp = flowObj.flowTimestamp;
-    realtimeWaterFlow.smoothed_weight = newSmoothedWeight;
-
-    let timeStampDelta: any = 0;
-    let n: number;
-
-    if (this.flowNCalculation > 0 && this.flowNCalculation > 3) {
-      n = this.flowNCalculation;
-    } else {
-      //Fallback if N cant be 3
-      n = this.flowProfileTempAll.length;
-    }
-
-    // After the flowProfileTempAll will be stored directly, we'd have one entry at start already, but we need to wait for another one
-    if (this.flowProfileTempAll.length > 2) {
-      try {
-        timeStampDelta =
-          flowObj.unixTime -
-          this.flowProfileTempAll[this.flowProfileTempAll.length - n].unixTime;
-      } catch (ex) {}
-    }
-
-    realtimeWaterFlow.timestampdelta = timeStampDelta;
-
-    let calcFlowValue = 0;
-    try {
-      calcFlowValue =
-        (newSmoothedWeight -
-          this.flowProfileTempAll[this.flowProfileTempAll.length - n]
-            .smoothedWeight) *
-        (1000 / timeStampDelta);
-    } catch (ex) {}
-    if (Number.isNaN(calcFlowValue)) {
-      calcFlowValue = 0;
-    }
-    realtimeWaterFlow.flow_value = calcFlowValue;
-
+    const realtimeWaterFlow = this.realtimeFlowOf(this.flowProfileTempAll);
     this.flow_profile_raw.realtimeFlow.push(realtimeWaterFlow);
     this.liveBuffer.appendSample(
       'realtimeFlow',
       realtimeWaterFlow,
       realtimeWaterFlow.flow_value,
     );
-    /* Realtime flow End **/
 
     if (
       firstDripReached({
@@ -4005,7 +3829,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // Meticulous is stopped by status, not by Beanconqueror logic
       if (!isMeticulous) {
         // We have found a written weight which is above 5 grams at least
-        this.__setScaleWeight(weight, false, false);
+        this.__setScaleWeight(weight);
         this.brewComponent.timer?.pauseTimer('shot_ended');
         this.changeDetectorRef.markForCheck();
       }
@@ -4014,100 +3838,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.flowSecondTick = this.flowSecondTick + 1;
   }
 
-  private __setFlowSecondProfile(_scaleChange: any) {
-    const weight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.actual,
-      1,
-    );
-    const oldWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.old,
-      1,
-    );
-    const smoothedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.smoothed,
-      1,
-    );
-    const oldSmoothedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.oldSmoothed,
-      1,
-    );
-    const notMutatedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.notMutatedWeight,
-      1,
-    );
-
-    const flowObj = {
-      unixTime: moment(new Date())
-        .startOf('day')
-        .add('milliseconds', Date.now() - this.startingFlowTime)
-        .toDate()
-        .getTime(),
-      weight: weight,
-      oldWeight: oldWeight,
-      smoothedWeight: smoothedWeight,
-      oldSmoothedWeight: oldSmoothedWeight,
-      flowTime: this.flowTime,
-      flowTimeSecond: this.flowTime + '.' + this.flowSecondTick,
-      flowTimestamp: this.uiHelper.getActualTimeWithMilliseconds(),
-      notMutatedWeight: notMutatedWeight,
-    };
-
+  private __setFlowSecondProfile(_scaleChange: Partial<ScaleReading>) {
+    const flowObj = this.takenOver(_scaleChange);
     this.flowProfileSecondTempAll.push(flowObj);
 
-    /* Realtime flow start**/
-
-    const newSmoothedWeight = flowObj.smoothedWeight;
-    const realtimeWaterFlow: IBrewRealtimeWaterFlow =
-      {} as IBrewRealtimeWaterFlow;
-
-    realtimeWaterFlow.brew_time = flowObj.flowTimeSecond;
-    realtimeWaterFlow.timestamp = flowObj.flowTimestamp;
-    realtimeWaterFlow.smoothed_weight = newSmoothedWeight;
-
-    let timeStampDelta: any = 0;
-    let n: number;
-
-    if (this.flowNCalculation > 0 && this.flowNCalculation > 3) {
-      n = this.flowNCalculation;
-    } else {
-      //Fallback if N cant be 3
-      n = this.flowProfileSecondTempAll.length;
-    }
-
-    // After the flowProfileSecondTempAll will be stored directly, we'd have one entry at start already, but we need to wait for another one
-    if (this.flowProfileSecondTempAll.length > 2) {
-      try {
-        timeStampDelta =
-          flowObj.unixTime -
-          this.flowProfileSecondTempAll[
-            this.flowProfileSecondTempAll.length - n
-          ].unixTime;
-      } catch (ex) {}
-    }
-
-    realtimeWaterFlow.timestampdelta = timeStampDelta;
-
-    let calcFlowValue = 0;
-    try {
-      calcFlowValue =
-        (newSmoothedWeight -
-          this.flowProfileSecondTempAll[
-            this.flowProfileSecondTempAll.length - n
-          ].smoothedWeight) *
-        (1000 / timeStampDelta);
-    } catch (ex) {}
-    if (Number.isNaN(calcFlowValue)) {
-      calcFlowValue = 0;
-    }
-    realtimeWaterFlow.flow_value = calcFlowValue;
-
+    const realtimeWaterFlow = this.realtimeFlowOf(
+      this.flowProfileSecondTempAll,
+    );
     this.flow_profile_raw.realtimeFlowSecond.push(realtimeWaterFlow);
     this.liveBuffer.appendSample(
       'realtimeFlowSecond',
       realtimeWaterFlow,
       realtimeWaterFlow.flow_value,
     );
-    /* Realtime flow End **/
 
     this.pushFlowProfileSecond(
       flowObj.flowTimestamp,
@@ -4118,40 +3861,28 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       flowObj.oldSmoothedWeight,
       flowObj.notMutatedWeight,
     );
-    this.__setScaleSecondWeight(weight);
+    this.__setScaleSecondWeight(flowObj.weight);
   }
 
-  private __setScaleWeight(
-    _weight: number,
-    _wrongFlow: boolean,
-    _weightDidntChange: boolean,
-  ) {
-    if (_wrongFlow === false || _weightDidntChange === true) {
-      if (
-        this.data.getPreparation().style_type !==
-        PREPARATION_STYLE_TYPE.ESPRESSO
-      ) {
-        if (_weight > 0) {
-          this.brewComponent.measured.add('brew_quantity');
-          this.data.brew_quantity = this.uiHelper.toFixedIfNecessary(
-            _weight,
-            1,
-          );
-        }
-      } else {
-        if (_weight > 0) {
-          this.brewComponent.measured.add('brew_beverage_quantity');
-          // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
-          this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
-            _weight,
-            1,
-          );
-        }
+  private __setScaleWeight(_weight: number) {
+    if (
+      this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
+    ) {
+      if (_weight > 0) {
+        this.brewComponent.measured.add('brew_quantity');
+        this.data.brew_quantity = this.uiHelper.toFixedIfNecessary(_weight, 1);
       }
-      this.brewComponent.checkChanges();
     } else {
-      // Pah. Shit here.
+      if (_weight > 0) {
+        this.brewComponent.measured.add('brew_beverage_quantity');
+        // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
+        this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
+          _weight,
+          1,
+        );
+      }
     }
+    this.brewComponent.checkChanges();
   }
 
   private __setScaleSecondWeight(_weight: number) {
