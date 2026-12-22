@@ -28,6 +28,8 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
@@ -141,6 +143,10 @@ describe('BrewBrewingPreparationDeviceComponent - stop weight of the user', () =
               stored('brazil', 200, 42),
             ],
           },
+        },
+        {
+          provide: BrewPrefillStore,
+          useValue: { index: () => prefillIndex([last]) },
         },
         {
           provide: UIHelper,

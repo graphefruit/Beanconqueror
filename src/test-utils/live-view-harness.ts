@@ -62,6 +62,8 @@ import { UISettingsStorage } from '../services/uiSettingsStorage';
 import { UIToast } from '../services/uiToast';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import { BeanStore } from '../stores/beans/bean.store';
+import { prefillIndex } from '../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { FakePressure } from '../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../stores/devices/device-state';
@@ -428,6 +430,10 @@ export class LiveViewHarness {
       { provide: VesselStore, useValue: none },
       { provide: UIWaterStorage, useValue: { getAllEntries: () => [] } },
       { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+      {
+        provide: BrewPrefillStore,
+        useValue: { index: () => prefillIndex([]) },
+      },
     ];
   }
 
