@@ -540,6 +540,20 @@ describe('AiImportPage', () => {
         );
       });
 
+      for (const result of ['read', 'unreadable', 'otherCoffee'] as const) {
+        it(`keeps the typed address over one read from the label when the page is ${result}`, async () => {
+          pageResult = result;
+          bean.url = 'https://label.example/';
+          await open(['a.jpg']);
+          type('https://roaster.example/kiambu');
+
+          start();
+          await settle();
+
+          expect(bean.url).toBe('https://roaster.example/kiambu');
+        });
+      }
+
       it('shows reading it as a step of its own', async () => {
         const answer = later<Bean>();
         cloudExtract.and.callFake((_paths, progress) => {
