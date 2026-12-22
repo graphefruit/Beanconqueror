@@ -211,11 +211,17 @@ describe('BeanThawFlow', () => {
     expect(toast.showUndoToast).not.toHaveBeenCalled();
   });
 
-  it('offers the archive for a bag brewed empty', async () => {
+  it('thaws a bag brewed empty at once and offers the archive', async () => {
     usage.set(new Map([['gesha', { brews: 3, grams: 60, lastBrewAt: 1 }]]));
-    sheet = { role: 'thawed', data: { thawed: thawed('whole'), photos: [] } };
 
     await flow.thaw(stored());
+
+    // Nothing left to share: no sheet, thawed whole.
+    expect(commands.thaw).toHaveBeenCalledOnceWith('gesha', {
+      mode: 'whole',
+      grams: 0,
+      date: new Date(NOW).toISOString(),
+    });
 
     const shown = await message();
     expect(shown.key).toBe('BEAN_THAW_DONE_EMPTY');

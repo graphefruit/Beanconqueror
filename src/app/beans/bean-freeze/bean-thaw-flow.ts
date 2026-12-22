@@ -33,9 +33,9 @@ import {
 } from './bean-thaw-sheet.component';
 
 /**
- * "Thaw" of a frozen bean: the sheet, or at once for an old bean frozen
- * without a weight, then the message with "Undo"; a bag brewed empty is
- * offered to the archive there.
+ * "Thaw" of a frozen bean: the sheet, or at once where nothing is left to
+ * share (an old bean frozen without a weight, a bag brewed empty), then the
+ * message with "Undo"; a bag brewed empty is offered to the archive there.
  */
 @Service()
 export class BeanThawFlow {
@@ -56,8 +56,11 @@ export class BeanThawFlow {
 
   /** Resolves the uuid of the card to show afterwards; none when nothing was thawed. */
   public async thaw(bean: DeepReadonly<IBean>): Promise<string | undefined> {
+    const brewed = (this.usage().get(bean.config.uuid) ?? NO_USAGE).grams;
     const answer =
-      amount(bean.weight) > 0 ? await this.ask(bean) : await this.thawOld(bean);
+      freezeRest(bean.weight, brewed) > 0
+        ? await this.ask(bean)
+        : await this.thawAtOnce(bean);
     if (!answer) {
       return undefined;
     }
@@ -81,8 +84,11 @@ export class BeanThawFlow {
     return role === THAWED_ROLE ? data : undefined;
   }
 
-  /** An old bean without a weight has nothing to share: thawed whole at once. */
-  private async thawOld(
+  /**
+   * Nothing to share, as an old bean frozen without a weight or a bag brewed
+   * empty: thawed whole at once, with "Undo".
+   */
+  private async thawAtOnce(
     bean: DeepReadonly<IBean>,
   ): Promise<ThawAnswer | undefined> {
     let thawed: Thawed | undefined;
