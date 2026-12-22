@@ -527,7 +527,7 @@ export class BeanCardComponent {
         spoken: day.spoken,
       });
     }
-    const age = this.cell(bean, 'roastingDate');
+    const age = this.cell(bean, 'roastingDate', this.portions());
     // Keyed as the roast date: only compact adds it, the others show the age.
     return age.shown ? [...facts, { ...age, key: 'roastDate' }] : facts;
   }
