@@ -149,7 +149,7 @@ layer").
 | `src/interfaces/`              | `I*` interfaces of the stored data model                                                      |
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
-| `src/brew-session/`            | What runs a brew, without a view (`session-clock.ts` counts the time for the brew form)       |
+| `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
 | `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
@@ -1573,11 +1573,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
-  sensors and machine. So far its folder holds rules only; the rest still sits
-  in the [components of the brew form](#coupling-in-the-brew-area) and moves over
-  step by step. The brew form, the barista mode and the live view will then read
-  the session; it will hand measured values to whoever opened it and never write
-  into a `Brew`.
+  sensors and machine. So far its folder holds rules and the clock that the
+  timers of the brew form run on; the rest still sits in the
+  [components of the brew form](#coupling-in-the-brew-area) and moves over step
+  by step. The brew form, the barista mode and the live view will then read the
+  session; it will hand measured values to whoever opened it and never write into
+  a `Brew`.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
