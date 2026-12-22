@@ -123,6 +123,29 @@ describe('the app language', () => {
   });
 });
 
+describe('the rules of the stores', () => {
+  test('get what they need as a parameter and import at most its type', async () => {
+    const allowed = [
+      importOf('./mill-rules'),
+      importOf('../core/number-text'),
+      "import type { MillStore } from './mill.store';",
+      "import type { UIBrewStorage } from '../../services/uiBrewStorage';",
+    ];
+    assert.deepEqual(
+      await allowedIn('src/stores/mills/probe-rules.ts', [
+        ...allowed,
+        importOf('./mill.store'),
+        importOf('./mill-commands'),
+        importOf('./mill-action-runner'),
+        importOf('../../services/uiBrewStorage'),
+        importOf('../../app/mill/mill-menu'),
+        importOf('../../popover/actions/actions.component'),
+      ]),
+      allowed,
+    );
+  });
+});
+
 describe('the brew session', () => {
   test('uses rxjs and moment of the packages of the app', async () => {
     const { dependencies, devDependencies } = JSON.parse(

@@ -457,6 +457,34 @@ export default defineConfig(
     },
   },
   {
+    // Rules calculate with plain data (R4, R19). A type disappears when the app is built, so it is no
+    // dependency.
+    files: ['src/stores/**/*-rules.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/*.store',
+                '**/*-commands',
+                '**/*-runner',
+                '**/services/ui*',
+                '**/app/**',
+                '**/popover/**',
+              ],
+              allowTypeImports: true,
+              message:
+                'What a rule needs comes in as a parameter; import its type with "import type" (R4).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // For what runs a brew without a screen: every view can read the same brew, a test needs no DOM.
     files: ['src/brew-session/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],

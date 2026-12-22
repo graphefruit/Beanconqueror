@@ -1011,8 +1011,8 @@ change that rebuilds one of them, in addition to the rules above.
   `new Bean()`. Rules import neither stores nor classes from `src/classes`.
 - Why: Building a legacy instance pulls storages and UI services into the rules and closes import
   cycles.
-- Enforced by: ESLint for `src/brew-session/rules/**`, otherwise review. Planned: a lint block for
-  `src/stores/**/*-rules.ts`.
+- Enforced by: ESLint for `src/brew-session/rules/**`, and for `src/stores/**/*-rules.ts` against
+  values of stores, commands, runners, `services/ui*` and screens; otherwise review.
 
 **R20. Settings and texts follow their signals.**
 
