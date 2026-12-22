@@ -96,7 +96,7 @@ describe('BrewBrewingComponent vessel', () => {
       vesselStore: { entries: () => vessels },
       uiBeanStorage: { getByUUID: () => undefined },
       millStore: { entries: () => [] },
-      uiPreparationStorage: { getByUUID: () => undefined },
+      preparations: () => [],
     });
     spyOn(component, 'checkChanges').and.stub();
     spyOn(component, 'setChoosenPreparation').and.stub();

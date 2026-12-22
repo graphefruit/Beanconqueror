@@ -16,6 +16,8 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
@@ -85,6 +87,10 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
     TestBed.configureTestingModule({
       providers: [
         { provide: UIBrewStorage, useValue: { getAllEntries: () => brews } },
+        {
+          provide: BrewPrefillStore,
+          useValue: { index: () => prefillIndex(brews) },
+        },
         { provide: UIHelper, useValue: { cloneData } },
         {
           provide: UIAlert,

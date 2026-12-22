@@ -14,6 +14,7 @@ import {
   nfcWrittenHint,
   noCodeHint,
   readErrorsAt,
+  reportedCode,
   scanButtonLabel,
   scanProblemView,
   tagOutcome,
@@ -215,6 +216,42 @@ describe('bean scan rules', () => {
         kind: 'beanCode',
         link: undefined,
       });
+    });
+  });
+
+  describe('reportedCode', () => {
+    it('keeps the link of the code of a roaster, which is public', () => {
+      for (const link of [
+        'https://beanconqueror.com/?qr=e7ada0a6',
+        'beanconqueror://ADD_BEAN_ONLINE?id=b41c09f2',
+        'https://beanconqueror.com/app/roaster/bean.html?id=e7ada0a6',
+      ]) {
+        expect(reportedCode(link)).toBe(link);
+      }
+    });
+
+    it('keeps only the kind of any other code, which can hold a bean, a brew or a name', () => {
+      expect(
+        [
+          'https://beanconqueror.com/app/sanremo-you-profile/#v1?qr=1',
+          'https://beanconqueror.com/app/userbean/?shareUserBean0=abc',
+          'beanconqueror://ADD_BREWS?shareBrew0=abc',
+          'beanconqueror://ADD_BREW?shareBrew0=abc',
+          'beanconqueror://NEW_MILL?note=abc',
+          'https://beanconqueror.com/?visualizerShare=JRKJ',
+          TAG_LINK,
+          'WIFI:S:Home;P:secret;;',
+        ].map(reportedCode),
+      ).toEqual([
+        'sanremoProfile',
+        'sharedBean',
+        'brews',
+        'brew',
+        'quickAction',
+        'visualizer',
+        'beanCode',
+        'unknown',
+      ]);
     });
   });
 

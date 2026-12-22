@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { Preparation } from '../preparation/preparation';
 import { GaggimateDevice } from './gaggimate/gaggimateDevice';
 import { GaggiuinoDevice } from './gaggiuino/gaggiuinoDevice';
@@ -9,15 +10,7 @@ import { PreparationDevice } from './preparationDevice';
 import { SanremoYOUDevice } from './sanremo/sanremoYOUDevice';
 import { XeniaDevice } from './xenia/xeniaDevice';
 
-export enum PreparationDeviceType {
-  NONE = 'NONE',
-  XENIA = 'XENIA',
-  METICULOUS = 'METICULOUS',
-  SANREMO_YOU = 'SANREMO_YOU',
-  GAGGIUINO = 'GAGGIUINO',
-  MOVE2 = 'MOVE2',
-  GAGGIMATE = 'GAGGIMATE',
-}
+export { PreparationDeviceType };
 
 export function makePreparationDevice(
   _type: PreparationDeviceType,

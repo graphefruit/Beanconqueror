@@ -1,10 +1,18 @@
-import { ChangeDetectorRef } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { Brew } from '../../../../classes/brew/brew';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
+
+import en from '../../../../assets/i18n/en.json';
+import { Brew, BrewInstanceHelper } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -15,73 +23,183 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
+import { MemoryDatabase } from '../../../../test-utils/memory-database';
+import { until } from '../../../../test-utils/settings-section-harness';
+import { typeInto } from '../../../../test-utils/type-into';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
-/** The machine settings the form stores in the preparation as they change. */
+/** By the number the machine reports, which starts with 1. */
+const PROGRAMS = ['P1', 'P2', 'P3', 'M'];
+/** What the machine has stored at first. */
+const STORED = {
+  stopAtWeightP1: 36,
+  stopAtWeightP2: 40,
+  residualLagTimeP1: 0.8,
+};
+
+/**
+ * The barista mode keeps the weight typed for a program, and the lag a shot
+ * taught it, with the machine of the method.
+ */
 describe('BrewBrewingPreparationDeviceComponent - storing the machine settings', () => {
+  let db: MemoryDatabase;
+  let fixture: ComponentFixture<BrewBrewingPreparationDeviceComponent>;
   let component: BrewBrewingPreparationDeviceComponent;
-  let update: jasmine.Spy;
+  let device: SanremoYOUDevice;
   let showMessage: jasmine.Spy;
+  let cache: Subscription[];
 
-  const changes: {
-    name: string;
-    change: (device: BrewBrewingPreparationDeviceComponent) => Promise<void>;
-  }[] = [
-    {
-      name: 'a stop weight',
-      change: (device) => device.baristaModeWeightChanged('P1'),
-    },
-    {
-      name: 'a learnt lag time',
-      change: (device) => device.setResidualLagTimeByProgram(2, 1.4),
-    },
-  ];
+  const method = () => db.entry<IPreparation>('PREPARATION', 'method');
+  const settings = () =>
+    method().connectedPreparationDevice.customParams as Record<string, unknown>;
 
-  beforeEach(() => {
-    update = jasmine.createSpy('update').and.resolveTo(true);
+  /** Types a weight for a program into its field and leaves it. */
+  async function type(program: string, grams: string): Promise<void> {
+    await typeInto(
+      fixture.nativeElement as HTMLElement,
+      `${program}: stop at weight in grams`,
+      grams,
+    );
+    // The save goes on after the field was left.
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+
+  beforeEach(async () => {
+    db = new MemoryDatabase();
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
-    const stubs = [
-      UIBrewStorage,
-      UIHelper,
-      UIPreparationHelper,
-      UIBeanStorage,
-      UIToast,
-      UISettingsStorage,
-      ChangeDetectorRef,
-      ModalController,
-      UIBrewHelper,
-      EventQueueService,
-    ].map((provide) => ({ provide, useValue: {} }));
+    const alert = {
+      showMessage,
+      showLoadingSpinner: () => Promise.resolve(),
+      hideLoadingSpinner: () => Promise.resolve(),
+    };
     TestBed.configureTestingModule({
+      imports: [BrewBrewingPreparationDeviceComponent],
       providers: [
-        ...stubs,
-        { provide: UIAlert, useValue: { showMessage } },
-        { provide: UIPreparationStorage, useValue: { update } },
+        ...db.providers(),
+        ...[
+          UIHelper,
+          UIBeanStorage,
+          UIBrewStorage,
+          UIToast,
+          ModalController,
+          UIBrewHelper,
+          EventQueueService,
+        ].map((provide) => ({ provide, useValue: {} })),
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        { provide: UIAlert, useValue: alert },
+        { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
+        {
+          provide: UIPreparationHelper,
+          useValue: { getConnectedDevice: () => device },
+        },
+        {
+          provide: SanremoMachines,
+          useValue: { hold: () => ({ device, release: () => undefined }) },
+        },
       ],
     });
-    component = TestBed.runInInjectionContext(
-      () => new BrewBrewingPreparationDeviceComponent(),
-    );
-    component.data = new Brew();
-    component.data.preparationDeviceBrew.params = { stopAtWeightP1: 36 };
-    component.preparation = new Preparation();
+    // The storage tells of a failed save itself.
+    (UIAlert.getInstance as jasmine.Spy).and.returnValue(alert);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+
+    const stored = new Preparation();
+    stored.name = 'Espresso';
+    stored.config.uuid = 'method';
+    stored.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    Object.assign(stored.connectedPreparationDevice, {
+      type: PreparationDeviceType.SANREMO_YOU,
+      url: 'http://sanremo.test',
+      customParams: STORED,
+    });
+    db.values.set('PREPARATION', [JSON.parse(JSON.stringify(stored))]);
+    const storage = TestBed.inject(UIPreparationStorage);
+    spyOn(UIPreparationStorage, 'getInstance').and.returnValue(storage);
+    await storage.initializeStorage();
+    // As the app does at its start: a changed method leaves the cache of the brews.
+    BrewInstanceHelper.setEntryAmountBackToZero();
+    cache = BrewInstanceHelper.forgetOnChange({
+      preparations: storage,
+    } as unknown as Parameters<typeof BrewInstanceHelper.forgetOnChange>[0]);
+
+    const data = new Brew();
+    data.method_of_preparation = 'method';
+    device = new SanremoYOUDevice(undefined, data.getPreparation());
+    spyOn(device, 'deviceConnected').and.resolveTo(true);
+
+    fixture = TestBed.createComponent(BrewBrewingPreparationDeviceComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('baristamode', true);
+    fixture.componentRef.setInput('data', data);
+    fixture.componentRef.setInput('brewComponent', {
+      brewBrewingGraphEl: { sanremoYOUModeSelected: () => undefined },
+    });
+    await fixture.whenStable();
+    await component.instancePreparationDevice();
+    await fixture.whenStable();
   });
 
-  for (const { name, change } of changes) {
-    it(`stores ${name} without a message`, async () => {
-      await change(component);
+  afterEach(() => {
+    cache.forEach((subscription) => subscription.unsubscribe());
+    BrewInstanceHelper.setEntryAmountBackToZero();
+  });
 
-      expect(update).toHaveBeenCalledOnceWith(component.preparation);
-      expect(
-        component.preparation.connectedPreparationDevice.customParams,
-      ).not.toEqual({});
+  PROGRAMS.forEach((program, i) => {
+    it(`stores the weight typed for ${program} once its field is left, and nothing else`, async () => {
+      const before = method();
+      const writes = db.writes('PREPARATION');
+
+      await type(program, '38.5');
+
+      expect(settings()).toEqual({
+        ...STORED,
+        [`stopAtWeight${program}`]: 38.5,
+      });
+      const { config, connectedPreparationDevice } = method();
+      expect(method()).toEqual({
+        ...before,
+        config,
+        connectedPreparationDevice,
+      });
+      expect(db.writes('PREPARATION')).toBe(writes + 1);
       expect(showMessage).not.toHaveBeenCalled();
     });
 
-    it(`reports ${name} that could not be stored`, async () => {
-      update.and.resolveTo(false);
+    it(`stores the lag a shot taught ${program}, and the machine stops the next shot with it`, async () => {
+      await component.setResidualLagTimeByProgram(i + 1, 1.4);
 
-      await change(component);
+      expect(settings()).toEqual({
+        ...STORED,
+        [`residualLagTime${program}`]: 1.4,
+      });
+      expect(device.getResidualLagTimeByProgram(i + 1)).toBe(1.4);
+      expect(showMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  it('stores 0 g for a field that is left empty, so the program stops at no weight', async () => {
+    await type('P2', '');
+
+    expect(settings().stopAtWeightP2).toBe(0);
+  });
+
+  for (const { name, change } of [
+    { name: 'a weight', change: () => type('P1', '38') },
+    {
+      name: 'a learned lag',
+      change: () => component.setResidualLagTimeByProgram(2, 1.4),
+    },
+  ]) {
+    it(`tells once that ${name} could not be stored`, async () => {
+      db.failingWrites.add('PREPARATION');
+
+      await change();
+      await until(() => showMessage.calls.any());
+      // Another message would follow once the failed save is over.
+      await new Promise((resolve) => setTimeout(resolve));
 
       expect(showMessage).toHaveBeenCalledOnceWith(
         'STORAGE_SAVE_FAILED',
@@ -89,6 +207,7 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
         undefined,
         true,
       );
+      expect(settings()).toEqual(STORED);
     });
   }
 });
