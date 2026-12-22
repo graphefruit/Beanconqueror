@@ -122,7 +122,7 @@ export class BookooScale extends BluetoothScale {
 
   private async parseStatusUpdate(bookooRawStatus: Uint8Array) {
     if (bookooRawStatus.length === 20) {
-      this.batteryLevel = bookooRawStatus[13];
+      this.setBattery(bookooRawStatus[13]);
       let weight =
         (bookooRawStatus[7] << 16) +
         (bookooRawStatus[8] << 8) +

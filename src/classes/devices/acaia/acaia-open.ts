@@ -213,6 +213,7 @@ export class AcaiaOpenScale {
   private lastTimerEvent = { type: EventType.WEIGHT, at: -Infinity };
   private statusUnit: AcaiaUnit = 'g';
   private battery: number | null = null;
+  private readonly loggedShapes = new Set<string>();
   private timerRunning = false;
   private timerPaused = false;
 
@@ -448,7 +449,9 @@ export class AcaiaOpenScale {
           this.lastFrameAt = Date.now();
           this.onFrame(result.frame);
         } else {
-          this.logger.debug('Rejected a frame', result.error);
+          this.logger.debug('Rejected a frame', result.error, [
+            ...new Uint8Array(value),
+          ]);
         }
       }
     } catch (error) {
@@ -458,10 +461,12 @@ export class AcaiaOpenScale {
 
   private onFrame({ type, payload }: AcaiaFrame): void {
     if (type === EVENT_MESSAGE) {
+      this.logOnce(type, payload);
       parseEvent(payload, this.traits, this.statusUnit).forEach((item) =>
         this.onItem(item),
       );
     } else if (type === STATUS_MESSAGE) {
+      this.logOnce(type, payload);
       const status = parseStatus(payload, this.traits.unitOffset);
       if (status.battery !== null) {
         this.setBattery(status.battery);
@@ -469,6 +474,18 @@ export class AcaiaOpenScale {
       this.statusUnit = status.unit ?? this.statusUnit;
     } else if (this.traits.model === 'pyxis_2') {
       this.onTimerMessage(payload[1]);
+    }
+  }
+
+  /**
+   * The bytes of the first message of each kind and length: they tell from a user's log why a
+   * scale shows no battery, which the new Pyxis still does not.
+   */
+  private logOnce(type: number, payload: Uint8Array): void {
+    const shape = `${type}/${payload.length}`;
+    if (!this.loggedShapes.has(shape)) {
+      this.loggedShapes.add(shape);
+      this.logger.info('First message', type, [...payload]);
     }
   }
 

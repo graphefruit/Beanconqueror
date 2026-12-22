@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 
 import { FakeBle, settle } from '../../../../test-utils/fake-ble';
 import { Characteristic, PeripheralData } from '../../ble.types';
+import { Logger } from '../../common/logger';
 import { EventType } from '../acaia';
 import {
   AcaiaOpenScale,
@@ -539,6 +540,26 @@ describe('Acaia Open Protocol scale', () => {
         expect(sent()).toEqual([STATUS_REQUEST, STATUS_REQUEST]);
         expect(events.filter(([type]) => type === EventType.BATTERY)).toEqual([
           [EventType.BATTERY, 75],
+        ]);
+      });
+
+      it('logs the bytes of the first message of each kind and length', async () => {
+        await connect('ACAIAS-P1A2B');
+        const logged: string[] = [];
+        const log = Logger.attachOnLog().subscribe(({ log: line }) => {
+          if (line.includes('First message')) {
+            logged.push(line);
+          }
+        });
+
+        await receive(event([0x7e, 0x01]));
+        await receive(event([0x7e, 0x02]));
+        await receive(frame(0x08, [0x05, 0x4b, 0x00, 0x01, 0x02]));
+        log.unsubscribe();
+
+        expect(logged).toEqual([
+          'ACAIA open: ["First message",12,[3,126,1]]',
+          'ACAIA open: ["First message",8,[5,75,0,1,2]]',
         ]);
       });
 

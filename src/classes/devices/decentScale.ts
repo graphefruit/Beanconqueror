@@ -28,10 +28,11 @@ export class DecentScale extends BluetoothScale {
 
   private apiVersion: string = undefined;
   private heartbeatTimer: any = undefined;
+  /** The Half Decent Scale and the first two firmwares of the Decent Scale send 7 bytes. */
+  private shortWeights: boolean | undefined = undefined;
 
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
-    this.batteryLevel = 0;
     this.buffer = new Uint8Array();
     this.connect();
   }
@@ -229,6 +230,9 @@ export class DecentScale extends BluetoothScale {
           const newWeight = dataview.getInt16(2, false) ?? 0;
           const weightIsStable = uScaleData[1] === 0xce;
           this.setWeight(newWeight / 10.0, weightIsStable);
+          this.requestBatteryOnce(uScaleData.length);
+        } else if (uScaleData[1] === 0x0a) {
+          this.readBattery(uScaleData);
         } else if (uScaleData[1] === 0xaa && uScaleData[2] === 0x01) {
           // Tare button pressed.
           //this.tareEvent.emit();
@@ -240,6 +244,36 @@ export class DecentScale extends BluetoothScale {
       },
       (_data: any) => {},
     );
+  }
+
+  /**
+   * The scale tells its battery only in the answer to the LED command. The one of connect() is
+   * sent before the app listens, so it is sent again once, with the first weight; not
+   * repeatedly, because it also turns on a display that was turned off.
+   */
+  private requestBatteryOnce(weightLength: number) {
+    if (this.shortWeights !== undefined) {
+      return;
+    }
+    this.shortWeights = weightLength === 7;
+    if (this.shortWeights) {
+      void this.setLed(true, true);
+    }
+  }
+
+  /**
+   * Only the Half Decent Scale measures its battery; the Decent Scale always answers 100 %. Both
+   * have the same name: the Decent Scale sends longer weights since firmware 1.2 and gives the
+   * firmware 0xFE or 0x02 before.
+   */
+  private readBattery(answer: Uint8Array) {
+    const [, , , , battery, firmware] = answer;
+    const measured =
+      this.shortWeights === true && firmware !== 0xfe && firmware !== 0x02;
+    // 0xFF: runs on USB, the charge is unknown.
+    if (measured && battery <= 100) {
+      this.setBattery(battery);
+    }
   }
 
   private async deattachNotification() {

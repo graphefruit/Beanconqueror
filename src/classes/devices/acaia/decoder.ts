@@ -11,9 +11,11 @@ import {
   Units,
 } from './common';
 import { MAGIC1, MAGIC2 } from './constants';
+import { parseEvent } from './protocol';
 
-// The battery item, asked for every 20 s by the notification request, can open an event message.
 const BATTERY_ITEM = 6;
+// How the scales of this decoder send the items of an event message.
+const EVENT_TRAITS = { timerItemLength: 3, decimalsFromStatus: false } as const;
 
 export class Decoder {
   private readonly log: Logger;
@@ -40,13 +42,12 @@ export class Decoder {
     const msgs: ParsedMessage[] = [];
 
     while (true) {
-      let msg: ParsedMessage;
-      [msg, this.packet] = this.decode(this.packet);
-      if (!msg) {
+      let decoded: ParsedMessage[] | null;
+      [decoded, this.packet] = this.decode(this.packet);
+      if (!decoded) {
         break;
-      } else {
-        msgs.push(msg);
       }
+      msgs.push(...decoded);
     }
 
     return msgs;
@@ -65,7 +66,7 @@ export class Decoder {
 
   private decode(
     bytes: Uint8Array<ArrayBuffer>,
-  ): [ParsedMessage, Uint8Array<ArrayBuffer>] {
+  ): [ParsedMessage[] | null, Uint8Array<ArrayBuffer>] {
     let messageStart = -1;
     let msgType: number;
     let payloadIn: Uint8Array<ArrayBuffer>;
@@ -90,17 +91,25 @@ export class Decoder {
     if (cmd === 12) {
       msgType = bytes[messageStart + 4];
       payloadIn = bytes.slice(messageStart + 5, messageEnd);
-      if (msgType === BATTERY_ITEM) {
-        return [this.batterySettings(payloadIn[0]), bytes.slice(messageEnd)];
-      }
+      // The battery, asked for every 20 s by the notification request, can open the message or
+      // follow the weight or the timer in it.
+      const battery = parseEvent(
+        bytes.slice(messageStart + 3, messageEnd - 2),
+        EVENT_TRAITS,
+      ).find((item) => item.kind === 'battery');
       return [
-        this.parseMessage(msgType, payloadIn.buffer),
+        [
+          ...(msgType === BATTERY_ITEM
+            ? []
+            : [this.parseMessage(msgType, payloadIn.buffer)]),
+          ...(battery ? [this.batterySettings(battery.percent)] : []),
+        ],
         bytes.slice(messageEnd),
       ];
     }
     if (cmd === 8) {
       return [
-        this.parseSettings(bytes.slice(messageStart + 3).buffer),
+        [this.parseSettings(bytes.slice(messageStart + 3).buffer)],
         bytes.slice(messageEnd),
       ];
     }

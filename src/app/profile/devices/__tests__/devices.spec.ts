@@ -15,6 +15,7 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import {
+  FakePressure,
   FakeRefractometer,
   FakeScale,
 } from '../../../../stores/devices/__tests__/fake-devices';
@@ -1362,6 +1363,34 @@ describe('devices group', () => {
       expect(
         toggles().filter((each) => nameOf(each).includes('Maximize')),
       ).toEqual([]);
+    });
+
+    it('says the battery of the connected pressure sensor once it reported it, 0 % too', async () => {
+      await show(PressureDeviceComponent, {
+        pressure_id: 'P1',
+        pressure_type: 'POPSICLE',
+      });
+      const status = () =>
+        harness.element
+          .querySelector('.bq-status')
+          .textContent.replace(/\s+/g, ' ')
+          .trim();
+      const sensor = new FakePressure('P1');
+      TestBed.inject(DeviceState).setPressureDevice(sensor);
+      await harness.settle();
+      expect(status()).not.toContain('Battery');
+
+      sensor.reportBattery(80);
+      await harness.settle();
+      expect(status()).toMatch(/POPSICLE connected\s?,.*Battery 80%$/);
+
+      sensor.reportBattery(0);
+      await harness.settle();
+      expect(status()).toContain('Battery 0%');
+
+      TestBed.inject(DeviceState).setPressureDevice(null);
+      await harness.settle();
+      expect(status()).not.toContain('Battery');
     });
 
     it('links the one Bluetooth log to the logs page and says whether it is on', async () => {
