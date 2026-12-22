@@ -152,6 +152,54 @@ const SESSION_SYNTAX = [
   },
 ];
 
+/** UI files from before the redesign rules. Whoever rebuilds one takes it out here; no file is added. */
+const OLD_UI_FILES = [
+  'src/app/app.component.ts',
+  'src/app/baristamode/barista/barista.page.ts',
+  'src/app/baristamode/baristamode-statistics/baristamode-statistics.page.ts',
+  'src/app/beans/bean-archive-popover/bean-archive-popover.component.ts',
+  'src/app/beans/bean-filter/bean-filter.component.ts',
+  'src/app/beans/bean-menu.ts',
+  'src/app/beans/bean-modal-select/bean-modal-select.component.ts',
+  'src/app/beans/bean-popover-freeze/bean-popover-freeze.component.ts',
+  'src/app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component.ts',
+  'src/app/beans/beans.page.ts',
+  'src/app/brew/brew-add/brew-add.component.ts',
+  'src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts',
+  'src/app/brew/brew-edit/brew-edit.component.ts',
+  'src/app/brew/brew-filter/brew-filter.component.ts',
+  'src/app/brew/brew-flow/brew-flow.component.ts',
+  'src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts',
+  'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',
+  'src/app/brew/brew-rating/brew-rating.component.ts',
+  'src/app/brew/brew.page.ts',
+  'src/app/settings/sections/rating-scale.component.ts',
+  'src/app/settings/sections/settings-visualizer.component.ts',
+  'src/app/unwrapped/unwrapped-modal.component.ts',
+  'src/components/bean-information/bean-information.component.ts',
+  'src/components/beans/detail/bean-detail-sort-information/bean-detail-sort-information.component.ts',
+  'src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts',
+  'src/components/brew-information/brew-information.component.ts',
+  'src/components/brew-timer/brew-timer.component.ts',
+  'src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts',
+  'src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts',
+  'src/components/brews/brew-brewing/brew-brewing.component.ts',
+  'src/components/brews/graph/brew-graph-view/brew-graph-view.component.ts',
+  'src/components/brews/graph/flow-profile-reader.service.ts',
+  'src/components/timer/timer.component.ts',
+  'src/directive/long-press.directive.ts',
+  'src/directive/stars-name.directive.ts',
+  'src/directive/transform-date.ts',
+  'src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts',
+  'src/popover/loading-popover/loading-popover.component.ts',
+  'src/popover/photo-popover/photo-popover.component.ts',
+  'src/popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component.ts',
+  // These come with branches that were open when the list was made.
+  'src/app/beans/bean-archive/bean-archive-flow.ts',
+  'src/app/graph-section/graph/graph-detail/graph-detail.component.ts',
+  'src/popover/whats-new/whats-new-start.ts',
+];
+
 export default defineConfig(
   {
     // A disable comment that no longer disables anything fails, so it cannot outlive its reason.
@@ -268,6 +316,21 @@ export default defineConfig(
     files: ['src/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: { 'no-restricted-syntax': ['error', ...RAW_LANGUAGE] },
+  },
+  {
+    // The rules of the redesigned screens hold for every UI file, so that a new screen is covered
+    // before someone adds its folder to the list below.
+    files: [
+      'src/app/**/*.ts',
+      'src/components/**/*.ts',
+      'src/directive/**/*.ts',
+      'src/popover/**/*.ts',
+    ],
+    ignores: ['**/*.spec.ts', '**/__tests__/**', ...OLD_UI_FILES],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: REDESIGN_IMPORTS }],
+      'no-restricted-syntax': ['error', ...REDESIGN_SYNTAX],
+    },
   },
   {
     // Redesigned screens read stores and write through store commands (R2, R3, R4 in

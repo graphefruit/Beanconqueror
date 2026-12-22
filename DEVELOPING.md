@@ -714,13 +714,14 @@ description. Lint suppressions follow [Running tests](#running-tests).
   collection is blocked for all UI files in the same branch.
 - Why: Two write paths overwrite each other silently. In the UI folders (`src/app`,
   `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
-- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
-  redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
-  Info & help, `src/app/mill/**` and `src/app/statistic/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
-  `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
-  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
-  collection for all UI folders once its last screen has moved: done for the grinders
-  (`UIMillStorage`; only the app start still opens the storage).
+- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and all UI
+  folders (`src/app`, `src/components`, `src/directive`, `src/popover`): no `UI*Storage`, no
+  Bluetooth service, no queue service or `AppEvent`, no `@angular/animations`, no
+  `new EventEmitter`, `new Chart`, `Camera.getPhoto` or `bypassSecurityTrust*`
+  (`eslint.config.mjs`, tried in `e2e/layers.check.ts`). The older files are named in
+  `OLD_UI_FILES`; whoever rebuilds one takes it out, and no file is added. Per collection for the
+  older files, too, once its last screen has moved: done for the grinders (`UIMillStorage`; only the
+  app start still opens the storage).
 
 **R3. One way to change data, no global bus, everything that runs has an end.**
 

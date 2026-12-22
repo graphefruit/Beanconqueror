@@ -47,6 +47,31 @@ async function allowedIn(
 
 const importOf = (source: string) => `import { it } from '${source}';`;
 
+describe('the screens and components', () => {
+  const FOLDERS = [
+    'app/new-screen',
+    'app/mill',
+    'components/new-part',
+    'components/ui/new-block',
+    'directive',
+    'popover/new-dialog',
+  ];
+
+  test('read stores and know no bus, also in a folder no list names', async () => {
+    for (const folder of FOLDERS) {
+      assert.deepEqual(
+        await allowedIn(`src/${folder}/probe.ts`, [
+          importOf('../../services/uiBrewStorage'),
+          importOf('../../services/queueService/queue-service.service'),
+          'const chosen = new EventEmitter<string>();',
+        ]),
+        [],
+        folder,
+      );
+    }
+  });
+});
+
 describe('the app language', () => {
   // One file per block of the configuration: a later block replaces the list of an earlier one.
   const FILES = [
