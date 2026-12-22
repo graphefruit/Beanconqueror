@@ -98,6 +98,12 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <ru
 twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
 function both use; add a new folder of new code to the script.
 
+`pnpm lint` also fails on references to private notes in comments and test titles
+(`tools/private-ids.mjs`): concept versions and frames, bundle names, names of people and dates of
+notes. The repository is public, so a comment states its reason in its own words. Examples of what
+the app shows stand in quotes. `tools/private-ids.json` lists the files that still hold some; its
+numbers may only fall.
+
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
 `origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
 report the rule as an error yet.
