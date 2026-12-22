@@ -48,7 +48,7 @@ test('merging a grinder as burrs and splitting it off again keeps every brew', a
   const electric = (await storedMill(page, MILLS.electric))!.config.uuid;
 
   // Merging starts in the menu of a grinder, the head of the list has no
-  // "…" (V4 K10).
+  // "…".
   await expect(
     page.getByRole('button', { name: 'More actions for Grinders' }),
   ).toHaveCount(0);

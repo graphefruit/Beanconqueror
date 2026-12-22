@@ -1,7 +1,7 @@
 import { nameMatches } from './name-match';
 
 /**
- * The rows of an equipment list with its archive as a state (V5 T10): the
+ * The rows of an equipment list with its archive as a state: the
  * grinders and the waters. Pure functions of store data.
  */
 
@@ -39,7 +39,7 @@ export function nameMatching<T extends { readonly name?: string }>(
  * The rows for the entries found by `query`: the current ones, ending with
  * the row of the archive while there is one and `archive` shows it; while
  * searching, the archived hits under their head instead, as the search finds
- * every entry (V5-11). The archive alone: its chip under the search names
+ * every entry. The archive alone: its chip under the search names
  * it.
  */
 export function archiveListRows<T extends Named>(

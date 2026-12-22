@@ -14,7 +14,7 @@ import { ChoiceOption } from '../choice-sheet/choice-sheet.component';
 import { chooseByKey, radioTabStop } from '../radio-keys/radio-keys';
 
 /**
- * A single choice as chips of text (V4: 32 to the eye, a 44 target): a radio
+ * A single choice as chips of text (32 to the eye, a 44 target): a radio
  * group whose chips wrap into further lines. Tab reaches the chosen chip, the arrow keys
  * choose the neighbour (roving tabindex), as in a native radio group. Labels
  * are translated text keys or text, as in the choice sheet. The value is a

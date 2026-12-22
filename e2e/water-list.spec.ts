@@ -18,8 +18,7 @@ import {
 } from './support/waters';
 
 /**
- * The water page in the list pattern of the equipment (V4 K3, V5 T1, T10,
- * 3.2): two-line rows without a picture, hardness, alkalinity and brews
+ * The water page in the list pattern of the equipment: two-line rows without a picture, hardness, alkalinity and brews
  * below the name, the archive as the last row while waters are archived,
  * and a card that is one button and shows its values once opened.
  */
@@ -32,7 +31,7 @@ test('the water page lists the current waters used last first with hardness, alk
 }) => {
   await startWithWaters(page);
 
-  // Used last first (V4 K3); the unused one last.
+  // Used last first; the unused one last.
   await expect
     .poll(() => waterNames(page))
     .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
@@ -56,7 +55,7 @@ test('the water page lists the current waters used last first with hardness, alk
   ]);
   // Without values and brews there is no line below the name.
   expect(await subline(page, WATERS.spring)).toEqual([]);
-  // Every water has a tile (V5-12 b), hidden from screen readers: the
+  // Every water has a tile, hidden from screen readers: the
   // packing of its profile over the drawing of water, the drawing alone for
   // a custom water.
   const tiles = waterCards(page).locator('app-thumb');
@@ -159,7 +158,7 @@ test('the archive row counts the archived waters, shows them and Back leaves the
 
   await expect.poll(() => waterNames(page)).toEqual([WATERS.archived]);
   // A state of the same list: its title, the chip "Archive ×" and the "+",
-  // which adds a current water (V4 K3).
+  // which adds a current water.
   await expect(
     page.getByRole('heading', { level: 1, name: 'Water' }),
   ).toBeVisible();
@@ -180,7 +179,7 @@ test('the archive row counts the archived waters, shows them and Back leaves the
   await expect
     .poll(() => waterNames(page))
     .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
-  // The focus lands on the way back to the archive (V4 2.1).
+  // The focus lands on the way back to the archive.
   await expect(waterArchiveRow(page)).toBeFocused();
 
   // The chip leaves the archive, too.
@@ -198,7 +197,7 @@ test('an archived water is restored from the bar of its card', async ({
   await waterArchiveRow(page).click();
   await openWaterCard(page, WATERS.archived);
 
-  // Edit · Restore · "…" (V4 K3): Restore in place of Details.
+  // Edit · Restore · "…": Restore in place of Details.
   const card = waterCard(page, WATERS.archived);
   await expect(card.getByRole('button', { name: 'Details' })).toHaveCount(0);
   await card.getByRole('button', { name: 'Restore', exact: true }).click();
@@ -251,7 +250,7 @@ test('an empty list says that no water was added and adds the first', async ({
   await expect(waterCards(page)).toHaveCount(0);
   await expect(page.getByText('No water yet.')).toBeVisible();
   await expect(page.getByRole('searchbox')).toHaveCount(0);
-  // V4 C7: the first water is added right from the empty list.
+  // The first water is added right from the empty list.
   await page.getByRole('button', { name: 'Add the first water' }).click();
   await expect(
     page.getByRole('heading', { name: 'New water', level: 1 }),

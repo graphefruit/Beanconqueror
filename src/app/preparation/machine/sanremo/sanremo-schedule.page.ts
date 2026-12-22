@@ -67,7 +67,7 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
 };
 
 /**
- * The scheduler of a Sanremo YOU (concept K9, k9-sr-zeitplan): on or off,
+ * The scheduler of a Sanremo YOU: on or off,
  * its windows, and a window more up to six. The machine keeps all of it;
  * a window is written only over what the machine still holds, read back at
  * once, and the page shows what the machine holds then.

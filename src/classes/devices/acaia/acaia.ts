@@ -289,7 +289,7 @@ export class AcaiaScale {
     if (this.connected) {
       if (this.device_id && this.weight_uuid && this.tx_char_uuid) {
         this.logger.debug('Disconnect the device with its characteristics');
-        // Lars - I don't know if we need this, but the problem is when the scale is disconnected via settings, or shutdown, it will crash everything.
+        // Possibly not needed, but the problem is when the scale is disconnected via settings, or shutdown, it will crash everything.
         // Try catch won't help here, because the device is already deattached.
         // await promisify(ble.stopNotification)((this.device_id, this.weight_uuid, this.tx_char_uuid));
       } else {

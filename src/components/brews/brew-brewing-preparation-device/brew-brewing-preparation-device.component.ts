@@ -1378,7 +1378,7 @@ export class BrewBrewingPreparationDeviceComponent
   private beforeImport: BeforeShotImport | undefined;
 
   /**
-   * "Import brew" (V5 T8): the sheet lists the shots of the machine and says
+   * "Import brew": the sheet lists the shots of the machine and says
    * what the brew takes over; the chosen shot fills the form, which then
    * names its origin and offers to take it back.
    */

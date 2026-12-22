@@ -459,7 +459,7 @@ export class BrewPage {
 
   /**
    * What shows without a row: no brew yet, or nothing found with a sentence
-   * about matching archived brews and "Reset filters" (V5 T3, Jan 11.12.).
+   * about matching archived brews and "Reset filters".
    */
   public readonly empty = computed(() => {
     if (this.rows().length > 0) {
@@ -608,7 +608,7 @@ export class BrewPage {
     this.list()?.scrollToTop();
   }
 
-  /** A suggestion becomes a filter; the field empties (V5 T3). */
+  /** A suggestion becomes a filter; the field empties. */
   public async suggest(key: string): Promise<void> {
     const chosen = this.suggestionsFound()[Number(key)];
     if (!chosen) {
@@ -710,7 +710,7 @@ export class BrewPage {
     await this.uiBrewHelper.addBrew();
   }
 
-  /** A long press on "+": brew with a preset (V5 T4, a quiet shortcut). */
+  /** A long press on "+": brew with a preset (a quiet shortcut). */
   public async longPressAdd(event: Event): Promise<void> {
     event.preventDefault();
     event.stopPropagation();

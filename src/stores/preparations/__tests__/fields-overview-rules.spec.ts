@@ -32,6 +32,15 @@ describe('fieldsOverview', () => {
     expect(overview.templateFor).toEqual(['AeroPress', 'Chemex']);
   });
 
+  it('lists the methods in Traditional Chinese, whose key is no language tag', () => {
+    const overview = fieldsOverview(
+      [template('v', 'V60'), template('a', 'AeroPress')],
+      'zh_TW',
+    );
+
+    expect(overview.templateFor).toEqual(['AeroPress', 'V60']);
+  });
+
   it('leaves out archived methods, also from those of the template', () => {
     const archived = template('x', 'Old press');
     archived.finished = true;

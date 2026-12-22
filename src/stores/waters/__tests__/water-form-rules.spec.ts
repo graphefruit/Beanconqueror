@@ -33,7 +33,7 @@ describe('waterDraft', () => {
     expect(draft.calcium_type).toBe('MG_L');
   });
 
-  it('reads minerals without a unit, as 8.x stored them, in mg/l, and keeps every other unit (V4 K3)', () => {
+  it('reads minerals without a unit, as 8.x stored them, in mg/l, and keeps every other unit', () => {
     const draft = waterDraft(
       stored({
         calcium_type: 'UNKNOWN' as WATER_UNIT,
@@ -155,7 +155,7 @@ describe('savedWater', () => {
 });
 
 describe('newWaterUnits', () => {
-  it('starts the hardness by language, German in °dH, else in ppm, and the minerals in mg/l (V4 K3)', () => {
+  it('starts the hardness by language, German in °dH, else in ppm, and the minerals in mg/l', () => {
     expect(newWaterUnits('de')).toEqual(
       jasmine.objectContaining({
         general_hardness_type: 'DH',

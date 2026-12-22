@@ -2,7 +2,7 @@
 <ion-content>
   @if (code()) {
     <ion-card>
-      <!-- The outcome of "Write NFC tag" heads the sheet (K12), in view after writing. -->
+      <!-- The outcome of "Write NFC tag" heads the sheet, in view after writing. -->
       @if (written(); as outcome) {
         <div #outcome class="nfc-result" [class.failed]="!outcome.ok">
           @if (outcome.ok) {

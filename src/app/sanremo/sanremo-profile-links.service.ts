@@ -19,7 +19,7 @@ import { openSrSheet, SR_APPLY } from './sr-sheet';
 
 /**
  * A shared profile, from a link or a file, shown before it is saved and
- * saved as a new profile only with "Save" (K9 "Profil aus Link"). It opens
+ * saved as a new profile only with "Save". It opens
  * over whatever page is shown.
  */
 @Service()

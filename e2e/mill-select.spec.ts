@@ -55,7 +55,7 @@ test('the brew form offers the current grinders with kind, scale and brews', asy
   ).toBeVisible();
   // Ionic puts the content of a dialog into it through a slot, so it is found by element.
   const chooser = page.locator('mill-modal-select');
-  // No tabs; the brew form leaves the archived grinders out (V4 K10 frame 16).
+  // No tabs; the brew form leaves the archived grinders out.
   await expect(chooser.getByRole('tab')).toHaveCount(0);
   // A new grinder first, then one line per grinder: kind (none without a model), scale, brews.
   await expect(

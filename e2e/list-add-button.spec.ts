@@ -27,7 +27,7 @@ interface List {
   expand?: (card: Locator) => Promise<void>;
   /** A field of the form the button opens. */
   opens: (page: Page) => Locator;
-  /** The search of the list, while it is used the button gives way (V5 T4). */
+  /** The search of the list, while it is used the button gives way. */
   search?: string;
 }
 
@@ -127,7 +127,7 @@ for (const list of LISTS) {
       const bar = (await tabBar(page).boundingBox())!;
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
-      // 16 from the end edge and above the tab bar, as on every list (V5 T4).
+      // 16 from the end edge and above the tab bar, as on every list.
       expect(bar.y - (button.y + button.height)).toBeCloseTo(16, 0);
       expect(viewport.width - (button.x + button.width)).toBeCloseTo(16, 0);
     }).toPass();

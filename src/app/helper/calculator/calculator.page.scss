@@ -1,6 +1,6 @@
 @use '../../../theme/amount-row';
 
-// A narrow column on a tablet: name and number stay close (V5 T14).
+// A narrow column on a tablet: name and number stay close.
 :host {
   --bq-content-max-width: var(--bq-pane-max-width);
 }
@@ -15,7 +15,7 @@
 }
 
 // Both fields have the same unit, so they line up without a wide column;
-// "g" keeps a column of 14 (V5 T14).
+// "g" keeps a column of 14.
 .amount-unit {
   min-width: 1em;
 }
@@ -54,7 +54,7 @@ ion-label {
   }
 }
 
-// The result a step larger than the fields above it (V5 T14).
+// The result a step larger than the fields above it.
 .field-value {
   font-size: var(--bq-type-value-large);
   font-weight: 600;

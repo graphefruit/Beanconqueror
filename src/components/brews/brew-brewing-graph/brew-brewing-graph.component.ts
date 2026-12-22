@@ -279,7 +279,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public brewComponent: BrewBrewingComponent;
   /**
    * The app tared the scale in this brew while it showed more than 0 g, so a
-   * vessel on it no longer weighs in (V5 T13).
+   * vessel on it no longer weighs in.
    */
   public scaleTaredWithLoad = false;
 

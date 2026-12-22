@@ -21,7 +21,7 @@ import {
 } from './support/waters';
 
 /**
- * The sheet "More actions" of a water card (V5 T2): details, editing, the
+ * The sheet "More actions" of a water card: details, editing, the
  * brews, duplicating, archiving and restoring with Undo, deleting a water
  * without brews after the plain question with Undo, and before deleting one with brews the
  * sheet that offers to archive it instead (Brain 2: the brews stay).

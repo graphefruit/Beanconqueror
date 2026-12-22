@@ -47,6 +47,106 @@ async function allowedIn(
 
 const importOf = (source: string) => `import { it } from '${source}';`;
 
+describe('the screens and components', () => {
+  const FOLDERS = [
+    'app/new-screen',
+    'app/mill',
+    'components/new-part',
+    'components/ui/new-block',
+    'directive',
+    'popover/new-dialog',
+  ];
+
+  test('read stores and know no bus, also in a folder no list names', async () => {
+    for (const folder of FOLDERS) {
+      assert.deepEqual(
+        await allowedIn(`src/${folder}/probe.ts`, [
+          importOf('../../services/uiBrewStorage'),
+          importOf('../../services/queueService/queue-service.service'),
+          'const chosen = new EventEmitter<string>();',
+        ]),
+        [],
+        folder,
+      );
+    }
+  });
+
+  test('stay below 600 lines, but for the large files of before', async () => {
+    const limit = async (file: string): Promise<number | undefined> => {
+      const config = await eslint.calculateConfigForFile(join(ROOT, file));
+      const entry = (config?.rules?.['max-lines'] ?? []) as unknown[];
+      return (entry[1] as { max: number } | undefined)?.max;
+    };
+    assert.equal(await limit('src/app/new-screen/probe.ts'), 600);
+    assert.equal(await limit('src/services/probe.ts'), 600);
+    assert.equal(await limit('src/app/app.component.ts'), undefined);
+    assert.equal(await limit('src/app/new-screen/probe.spec.ts'), undefined);
+  });
+});
+
+describe('the app language', () => {
+  // One file per block of the configuration: a later block replaces the list of an earlier one.
+  const FILES = [
+    'src/services/probe.ts',
+    'src/stores/mills/probe-rules.ts',
+    'src/app/app.component.ts',
+    'src/app/mill/probe.ts',
+    'src/components/ui/probe.ts',
+    SESSION,
+    RULE,
+  ];
+
+  test('reaches Intl, toLocale* and localeCompare as a language tag only', async () => {
+    const allowed = [
+      'new Intl.NumberFormat(languageTag(language), { signDisplay: "always" });',
+      "new Intl.DisplayNames([languageTag(language), 'en'], { type: 'region' });",
+      'new Intl.NumberFormat(undefined, {});',
+      'new Intl.Segmenter();',
+      "day.toLocaleLowerCase(); day.toLocaleLowerCase('en-US');",
+      'day.toLocaleDateString(languageTag(language), {});',
+      'a.localeCompare(b); a.localeCompare(b, undefined, { numeric: true });',
+      'a.localeCompare(b, languageTag(language));',
+    ];
+    for (const file of FILES) {
+      assert.deepEqual(
+        await allowedIn(file, [
+          ...allowed,
+          'new Intl.NumberFormat(language);',
+          'new Intl.DateTimeFormat(this.language(), { weekday: "long" });',
+          'day.toLocaleDateString(this.translate.getCurrentLang());',
+          'day.toLocaleLowerCase(this.language());',
+          'a.localeCompare(b, language);',
+        ]),
+        allowed,
+        file,
+      );
+    }
+  });
+});
+
+describe('the rules of the stores', () => {
+  test('get what they need as a parameter and import at most its type', async () => {
+    const allowed = [
+      importOf('./mill-rules'),
+      importOf('../core/number-text'),
+      "import type { MillStore } from './mill.store';",
+      "import type { UIBrewStorage } from '../../services/uiBrewStorage';",
+    ];
+    assert.deepEqual(
+      await allowedIn('src/stores/mills/probe-rules.ts', [
+        ...allowed,
+        importOf('./mill.store'),
+        importOf('./mill-commands'),
+        importOf('./mill-action-runner'),
+        importOf('../../services/uiBrewStorage'),
+        importOf('../../app/mill/mill-menu'),
+        importOf('../../popover/actions/actions.component'),
+      ]),
+      allowed,
+    );
+  });
+});
+
 describe('the brew session', () => {
   test('uses rxjs and moment of the packages of the app', async () => {
     const { dependencies, devDependencies } = JSON.parse(

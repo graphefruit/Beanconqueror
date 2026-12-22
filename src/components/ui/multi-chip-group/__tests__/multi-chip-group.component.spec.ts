@@ -82,7 +82,7 @@ describe('MultiChipGroupComponent', () => {
     ]);
   });
 
-  // V5 T9: the label quietly above, so the line keeps its width for up to
+  // The label quietly above, so the line keeps its width for up to
   // three suggestions; what runs past its end is clipped.
   it('shows its label above the suggestions and fits two in a narrow line', () => {
     suggest(['Paper filter', 'Metal filter'], '320px');

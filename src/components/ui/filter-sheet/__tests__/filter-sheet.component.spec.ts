@@ -197,7 +197,7 @@ describe('FilterSheetComponent', () => {
     await settle();
     expect(chip('Espresso').getAttribute('aria-pressed')).toBe('true');
     expect(reset.disabled).toBeFalse();
-    // "Show" in two words at most, what it shows above it (V5 3.2).
+    // "Show" in two words at most, what it shows above it.
     const apply = element().querySelector('.foot ion-button');
     expect(apply.querySelector('[aria-hidden]').textContent).toBe('Anzeigen');
     expect(apply.querySelector('.visually-hidden').textContent).toBe(

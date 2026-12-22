@@ -88,7 +88,7 @@ const BACKUP_DAY_KEYS = {
 } as const;
 
 /**
- * The group "Data & backup" (K5, section 6): the state of the backups on top
+ * The group "Data & backup": the state of the backups on top
  * with "Export now" as the one main action, then the ways to replace all data
  * as rows. Each replacing way opens the import sheet, which compares device
  * and file and saves the current data before anything is replaced. Only
@@ -661,7 +661,7 @@ export class DataBackupComponent {
       component: ImportSheetComponent,
       id: IMPORT_SHEET_ID,
       // A sheet as high as its content on a phone; a centred dialog on a
-      // tablet (W14), where a sheet would span the whole width.
+      // tablet, where a sheet would span the whole width.
       cssClass: 'bq-sheet',
       ...(this.tabletLayout.tablet()
         ? {}

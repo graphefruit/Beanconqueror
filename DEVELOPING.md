@@ -100,6 +100,12 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <ru
 twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
 function both use; add a new folder of new code to the script.
 
+`pnpm lint` also fails on references to private notes in comments and test titles
+(`tools/private-ids.mjs`): concept versions and frames, bundle names, names of people and dates of
+notes. The repository is public, so a comment states its reason in its own words. Examples of what
+the app shows stand in quotes. `tools/private-ids.json` lists the files that still hold some; its
+numbers may only fall.
+
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
 `origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
 report the rule as an error yet.
@@ -710,13 +716,14 @@ description. Lint suppressions follow [Running tests](#running-tests).
   collection is blocked for all UI files in the same branch.
 - Why: Two write paths overwrite each other silently. In the UI folders (`src/app`,
   `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
-- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
-  redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
-  Info & help, `src/app/mill/**` and `src/app/statistic/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
-  `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
-  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
-  collection for all UI folders once its last screen has moved: done for the grinders
-  (`UIMillStorage`; only the app start still opens the storage).
+- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and all UI
+  folders (`src/app`, `src/components`, `src/directive`, `src/popover`): no `UI*Storage`, no
+  Bluetooth service, no queue service or `AppEvent`, no `@angular/animations`, no
+  `new EventEmitter`, `new Chart`, `Camera.getPhoto` or `bypassSecurityTrust*`
+  (`eslint.config.mjs`, tried in `e2e/layers.check.ts`). The older files are named in
+  `OLD_UI_FILES`; whoever rebuilds one takes it out, and no file is added. Per collection for the
+  older files, too, once its last screen has moved: done for the grinders (`UIMillStorage`; only the
+  app start still opens the storage).
 
 **R3. One way to change data, no global bus, everything that runs has an end.**
 
@@ -823,8 +830,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   lines.
 - Enforced by: ESLint (`max-lines-per-function`, `complexity`; the 127 longer and 76 more complex
   functions of the trial run on 03.12.2026 are frozen) and `pnpm lint:clones` (jscpd, 60 tokens),
-  both in `pnpm lint`. `max-lines` and `max-depth` are left out: the first never fires on a growing
-  legacy file, the second is covered by `complexity`.
+  both in `pnpm lint`. `max-lines` keeps new files at 600 lines (blank and comment lines do not
+  count); the larger files of before are named in `LARGE_FILES`. `max-depth` is left out, `complexity`
+  covers it.
 
 ### Data and robustness
 
@@ -1005,8 +1013,8 @@ change that rebuilds one of them, in addition to the rules above.
   `new Bean()`. Rules import neither stores nor classes from `src/classes`.
 - Why: Building a legacy instance pulls storages and UI services into the rules and closes import
   cycles.
-- Enforced by: ESLint for `src/brew-session/rules/**`, otherwise review. Planned: a lint block for
-  `src/stores/**/*-rules.ts`.
+- Enforced by: ESLint for `src/brew-session/rules/**`, and for `src/stores/**/*-rules.ts` against
+  values of stores, commands, runners, `services/ui*` and screens; otherwise review.
 
 **R20. Settings and texts follow their signals.**
 
@@ -1121,7 +1129,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
-`Intl` or `toLocale*String`: it is not a valid language tag and throws.
+`Intl`, `toLocale*` or `localeCompare`: it is not a valid language tag and throws. ESLint asks for
+`languageTag()` there.
 
 ## Building and Running Beanconqueror
 
