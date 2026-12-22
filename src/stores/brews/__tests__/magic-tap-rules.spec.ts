@@ -6,6 +6,7 @@ import {
 
 const UNUSED: MagicTapTimer = {
   running: false,
+  started: false,
   seconds: 0,
   milliseconds: 0,
   flowPoints: 0,
@@ -25,13 +26,27 @@ describe('magic tap rules', () => {
       { running: true },
       'stop',
     ],
-    ['resets a stopped timer first', { seconds: 42 }, 'resetAndStart'],
     [
-      'resets a timer with milliseconds only',
+      'leaves a finished brew alone',
+      { started: true, seconds: 42 },
+      'resetFirst',
+    ],
+    [
+      'leaves a brew alone that was stopped before its first second',
+      { started: true },
+      'resetFirst',
+    ],
+    ['leaves a graph alone that holds values', { flowPoints: 3 }, 'resetFirst'],
+    [
+      'resets a time taken over from another brew first',
+      { seconds: 42 },
+      'resetAndStart',
+    ],
+    [
+      'resets such a time with milliseconds only',
       { milliseconds: 250 },
       'resetAndStart',
     ],
-    ['resets a graph that holds values', { flowPoints: 3 }, 'resetAndStart'],
   ];
   cases.forEach(([name, timer, action]) =>
     it(name, () => {

@@ -18,7 +18,9 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
       'getMilliseconds',
       'resetWithoutEmit',
       'pauseTimer',
+      'status',
     ]);
+    timer.status.and.returnValue({ started: false });
     timer.isTimerRunning.and.returnValue(false);
     timer.getSeconds.and.returnValue(0);
     timer.getMilliseconds.and.returnValue(0);
@@ -61,7 +63,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     expect(brewing.timerReset).not.toHaveBeenCalled();
   });
 
-  it('awaits reset before starting a previously used timer', async () => {
+  it('awaits reset before starting a timer with a time taken over from another brew', async () => {
     timer.getSeconds.and.returnValue(42);
     let finishReset: () => void;
     brewing.timerReset.and.returnValue(
@@ -150,17 +152,35 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     );
   });
 
-  it('resets a graph with values and says so', async () => {
-    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [{}, {}];
+  it('says that it reset a time taken over from another brew', async () => {
+    timer.getSeconds.and.returnValue(42);
 
     await component.handleVoiceOverMagicTap();
 
-    expect(timer.resetWithoutEmit).toHaveBeenCalledOnceWith();
-    expect(brewing.timerReset).toHaveBeenCalledOnceWith(undefined);
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_RESET_AND_STARTED',
     );
   });
+
+  for (const unsaved of ['time', 'graph'] as const) {
+    it(`leaves a finished brew alone and says to reset it first (${unsaved})`, async () => {
+      timer.getSeconds.and.returnValue(42);
+      if (unsaved === 'time') {
+        timer.status.and.returnValue({ started: true });
+      } else {
+        brewing.brewBrewingGraphEl.flow_profile_raw.weight = [{}, {}];
+      }
+
+      await component.handleVoiceOverMagicTap();
+
+      expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
+      expect(brewing.timerReset).not.toHaveBeenCalled();
+      expect(brewing.timerStartPressed).not.toHaveBeenCalled();
+      expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
+        'TEXT_TO_SPEECH.MAGIC_TAP_RESET_FIRST 0:42',
+      );
+    });
+  }
 
   it('says nothing when the timer did not start', async () => {
     brewing.timerStartPressed.and.resolveTo();

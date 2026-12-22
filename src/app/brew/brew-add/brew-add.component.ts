@@ -340,6 +340,7 @@ export class BrewAddComponent implements OnDestroy {
       const timer = this.brewBrewing.timer;
       const action = magicTapAction({
         running: timer.isTimerRunning(),
+        started: timer.status().started,
         seconds: timer.getSeconds(),
         milliseconds: timer.getMilliseconds(),
         flowPoints: flowPoints(
@@ -350,6 +351,10 @@ export class BrewAddComponent implements OnDestroy {
         // Pausing says the brew end first, so this follows it.
         timer.pauseTimer('click');
         this.speakMagicTapStop(timer.getSeconds());
+        return;
+      }
+      if (action === 'resetFirst') {
+        this.speakResetFirst(timer.getSeconds());
         return;
       }
       if (action === 'resetAndStart') {
@@ -371,6 +376,13 @@ export class BrewAddComponent implements OnDestroy {
     } finally {
       this.magicTapBusy = false;
     }
+  }
+
+  private speakResetFirst(seconds: number): void {
+    const time = spokenStopTime(seconds);
+    this.textToSpeech.speakInFull(
+      this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_RESET_FIRST', { time }),
+    );
   }
 
   private speakMagicTapStop(seconds: number): void {
