@@ -237,7 +237,7 @@ export class BrewSurroundings {
   private readonly dialogs = new Map<string, (result: object) => void>();
   private answerCountdown: (role: string) => void = nothing;
   private removeIcons: () => void = nothing;
-  private readonly cached: Subscription[] = [];
+  private readonly cacheSubscriptions: Subscription[] = [];
 
   /** `inBrowser`: the build that runs without the plugins of a phone. */
   public constructor(private readonly inBrowser = false) {}
@@ -268,7 +268,9 @@ export class BrewSurroundings {
   }
 
   public tearDown(): void {
-    this.cached.forEach((subscription) => subscription.unsubscribe());
+    this.cacheSubscriptions.forEach((subscription) =>
+      subscription.unsubscribe(),
+    );
     this.removeIcons();
     BrewInstanceHelper.setEntryAmountBackToZero();
     // Due are only the clock of the app and what running() has told of.
@@ -325,7 +327,7 @@ export class BrewSurroundings {
     await this.read(UIBrewStorage);
     await this.read(UIBaristamodeBrewStorage);
     // As the app does at its start: a changed entry leaves the cache of the brews.
-    this.cached.push(...BrewInstanceHelper.forgetOnChange(shared));
+    this.cacheSubscriptions.push(...BrewInstanceHelper.forgetOnChange(shared));
   }
 
   /** The brews find most storages through their static instance. */
