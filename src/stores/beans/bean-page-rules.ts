@@ -12,6 +12,7 @@ import {
   RoastUse,
   greenBeanStock as stockLeft,
 } from '../green-beans/green-bean-rules';
+import { weightLoss } from './bean-rules';
 
 /**
  * The rules of the one page that adds and edits beans and green beans: what
@@ -228,18 +229,18 @@ export function roastValues(
 ): RoastValue[] {
   const roast = bean.bean_roast_information;
   const green = positiveDecimal(roast?.green_bean_weight);
-  const roasted = positiveDecimal(bean.weight);
-  const loss =
-    green > 0 && roasted > 0 && green >= roasted
-      ? numberText(((green - roasted) / green) * 100, language, { max: 1 })
-      : '';
+  const loss = weightLoss(green, positiveDecimal(bean.weight));
   return [
     {
       label: 'ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT',
       value: green > 0 ? numberText(green, language, { max: 1 }) : '',
       unit: 'g',
     },
-    { label: 'ROASTING_SECTION.BEAN.WEIGHT_LOSS', value: loss, unit: '%' },
+    {
+      label: 'ROASTING_SECTION.BEAN.WEIGHT_LOSS',
+      value: loss === null ? '' : numberText(loss, language, { max: 1 }),
+      unit: '%',
+    },
     {
       label: 'ROASTING_SECTION.BEAN.ROASTER_MACHINE',
       value: machineName,
