@@ -27,6 +27,7 @@ import { BrewCardComponent } from '../brew-card.component';
 /** The card with brews as they are stored, as the list hands them to it. */
 describe('BrewCardComponent with a stored brew', () => {
   let fixture: ComponentFixture<BrewCardComponent>;
+  let readFlowProfile: jasmine.Spy;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -40,6 +41,9 @@ describe('BrewCardComponent with a stored brew', () => {
     spyOn(Brew.prototype, 'getMill').and.returnValue(new Mill());
     spyOn(Brew.prototype, 'getBean').and.returnValue(new Bean());
     spyOn(Brew.prototype, 'isArchived').and.returnValue(false);
+    readFlowProfile = jasmine
+      .createSpy('readFlowProfile')
+      .and.callFake(() => Promise.resolve(new BrewFlow()));
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
@@ -58,10 +62,7 @@ describe('BrewCardComponent with a stored brew', () => {
           provide: AppClock,
           useValue: { today: signal(new Date(2026, 11, 14, 20).getTime()) },
         },
-        {
-          provide: GraphHelperService,
-          useValue: { readFlowProfile: () => Promise.resolve(new BrewFlow()) },
-        },
+        { provide: GraphHelperService, useValue: { readFlowProfile } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: UILog, useValue: { error: () => undefined } },
       ],
@@ -70,13 +71,25 @@ describe('BrewCardComponent with a stored brew', () => {
     translate.setTranslation('de', de);
     translate.use('de');
     fixture = TestBed.createComponent(BrewCardComponent);
+    // First in the page and wide enough, so that the graph is on screen.
+    element().style.width = '358px';
+    document.body.prepend(element());
   });
+
+  afterEach(() => element().remove());
 
   /** Shows the opened card of `stored`. */
   async function show(stored: StoredEntry): Promise<void> {
     fixture.componentRef.setInput('brew', toLegacyBrew(stored));
     fixture.componentRef.setInput('expanded', true);
     await fixture.whenStable();
+  }
+
+  async function until(done: () => boolean): Promise<void> {
+    for (let frame = 0; frame < 40 && !done(); frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await fixture.whenStable();
+    }
   }
 
   it('shows an imported brew without a time under its beans and method, with its actions', async () => {
@@ -96,5 +109,18 @@ describe('BrewCardComponent with a stored brew', () => {
       element().querySelector('button.heart').getAttribute('aria-label'),
     ).toBe('Favorit, Kiambu AA');
     expect(element().querySelector('app-card-actions .more')).not.toBeNull();
+  });
+
+  it('reads the graph again when it was cut or replaced, which keeps its path', async () => {
+    const stored = createLegacyData({ brews: 1, beans: 1 }).BREWS[0];
+    stored.config.rev = 1;
+    await show(stored);
+    await until(() => readFlowProfile.calls.count() > 0);
+    expect(readFlowProfile).toHaveBeenCalledOnceWith(stored.flow_profile);
+
+    await show({ ...stored, config: { ...stored.config, rev: 2 } });
+    await until(() => readFlowProfile.calls.count() > 1);
+
+    expect(readFlowProfile).toHaveBeenCalledTimes(2);
   });
 });

@@ -133,6 +133,7 @@ const GRAPH_HEIGHT = 120;
           class="graph"
           [chartHeight]="graphHeight"
           [flowProfilePath]="brew().flow_profile"
+          [flowProfileRevision]="brew().config.rev"
         />
       }
       @if (expanded()) {
