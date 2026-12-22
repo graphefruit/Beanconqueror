@@ -123,6 +123,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     Object.assign(component.brewComponent, {
       brewBrewingPreparationDeviceEl: {
         preparationDeviceConnected: () => true,
+        machineEndsShot: () => true,
       },
     });
     Object.assign(component, {
@@ -168,6 +169,7 @@ describe('BrewBrewingGraphComponent marks', () => {
       Object.assign(component.brewComponent, {
         brewBrewingPreparationDeviceEl: {
           preparationDeviceConnected: () => connected,
+          machineEndsShot: () => true,
         },
       });
     });

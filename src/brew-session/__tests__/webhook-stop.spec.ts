@@ -1,4 +1,6 @@
 import { Settings } from '../../classes/settings/settings';
+import { ChartAnnotation } from '../../components/brews/graph/brew-chart-port';
+import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarAction } from '../../interfaces/brew/brew-bar';
@@ -96,6 +98,13 @@ describe('The webhook at the weight of a brew', () => {
           .allArgs()
           .filter(([url]) => url === PLUG).length,
       ).toBe(calls);
+      // The graph has a line at the weight it is called at.
+      const [marks] = (
+        UplotRenderer.prototype.setAnnotations as jasmine.Spy
+      ).calls.mostRecent().args as [readonly ChartAnnotation[]];
+      expect(
+        marks.filter(({ id }) => id === 'target').map(({ y }) => y),
+      ).toEqual(calls ? [36] : []);
     });
   }
 });

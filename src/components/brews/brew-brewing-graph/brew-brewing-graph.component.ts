@@ -997,7 +997,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       machineConnected:
         this.isEdit && !this.timerTouched
           ? undefined
-          : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected(),
+          : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
+            this.machineEndsShot(),
       programTarget: this.baristamode
         ? this.baristaModeTargetWeight
         : undefined,
