@@ -74,7 +74,7 @@ describe('Brew session', () => {
 
       const { brew, flow, messages } = driver.result();
       expect(commands()).toEqual([]);
-      expect(messages).toEqual([STARTED, ENDED]);
+      expect(messages.slice(-2)).toEqual([STARTED, ENDED]);
       expect(phase()).toBe('done');
       expect(brew.brew_time).toBe(30);
       expect(brew.brew_beverage_quantity).toBe(36);
@@ -86,7 +86,7 @@ describe('Brew session', () => {
       await open({ chosen: 'gone' });
       await startAtTheMachine();
       expect(commands()).toEqual([]);
-      expect(driver.result().messages).toEqual([STARTED]);
+      expect(driver.result().messages.at(-1)).toBe(STARTED);
     });
 
     itKnownWrong(

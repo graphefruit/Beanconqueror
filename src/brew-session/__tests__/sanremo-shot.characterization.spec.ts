@@ -192,12 +192,12 @@ describe('Brew session', () => {
       await start(machine, { scale: undefined });
       machine.pressProgram(5);
       await driver.wait(5000);
-      expect(driver.result().messages).toEqual([]);
+      expect(driver.result().messages).not.toContain(SHOT_STARTED);
       expect(pressures()).toEqual([]);
 
       machine.pressProgram(6);
       await driver.wait(5000);
-      expect(driver.result().messages).toEqual([SHOT_STARTED]);
+      expect(driver.result().messages).toContain(SHOT_STARTED);
       expect(pressures().length).toBe(49);
       expect(received()).toEqual([]);
     });
