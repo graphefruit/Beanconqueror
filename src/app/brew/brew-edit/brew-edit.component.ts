@@ -304,10 +304,12 @@ export class BrewEditComponent implements OnInit {
   }
 
   /**
-   * Writes the graph of the form beside the one of the stored brew, which
-   * stays until this brew is stored: a save that fails leaves both as they
-   * were. Resolves the path, empty when there is nothing to write, undefined
-   * when it could not be written.
+   * Writes the graph of the form before the brew is stored. A graph the brew
+   * already has stays until then, and the new one is written beside it: a
+   * save that fails leaves both as they were. A first graph gets its name at
+   * once, so nothing can go wrong with it once the brew is stored. Resolves
+   * the path, empty when there is nothing to write, undefined when it could
+   * not be written.
    */
   private async writeNewGraph(): Promise<string | undefined> {
     const flow = this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw;
@@ -317,7 +319,7 @@ export class BrewEditComponent implements OnInit {
     try {
       return await this.brewBrewing.saveFlowProfile(
         this.data.config.uuid,
-        true,
+        !!this.brew?.flow_profile,
       );
     } catch (error) {
       this.uiLog.error('Brew edit - The graph could not be written', error);
@@ -329,6 +331,9 @@ export class BrewEditComponent implements OnInit {
   private async takeNewGraph(path: string | undefined): Promise<boolean> {
     if (!path) {
       return path === '';
+    }
+    if (path === this.data.flow_profile) {
+      return true;
     }
     try {
       await this.uiFileHelper.renameInternalFile(path, this.data.flow_profile);

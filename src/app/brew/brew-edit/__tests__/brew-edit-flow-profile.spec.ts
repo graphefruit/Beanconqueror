@@ -299,12 +299,27 @@ describe('BrewEditComponent flow profile file', () => {
       expect([...files]).toEqual([[STORED_PATH, newGraph()]]);
     });
 
+    // A brew that is stored must never name a graph that is not there.
+    it('needs no move for the first graph of a brew, so it is not lost where none succeeds', async () => {
+      files.clear();
+      onDisk('');
+      graph.flow_profile_raw = recordedFlow();
+      uiFileHelper.renameInternalFile.and.rejectWith(new Error('no access'));
+
+      await component.updateBrew();
+
+      expect(storedFlowProfile).toBe(STORED_PATH);
+      expect([...files]).toEqual([[STORED_PATH, newGraph()]]);
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    });
+
     it('refers to no first graph when the save after a failed one has none', async () => {
       files.clear();
       onDisk('');
       graph.flow_profile_raw = recordedFlow();
       brewCommands.update.and.resolveTo(false);
       await component.updateBrew();
+      expect([...files]).toEqual([]);
       graph.flow_profile_raw = new BrewFlow();
       brewCommands.update.and.callFake((_brew: Brew) => {
         storedFlowProfile = _brew.flow_profile;
