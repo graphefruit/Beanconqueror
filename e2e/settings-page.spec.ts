@@ -33,7 +33,7 @@ import { toast } from './support/toast';
 
 /** The section headings of the groups, below the page title (web build). */
 const SECTIONS: Record<SettingsGroup, string[]> = {
-  Devices: ['Bluetooth devices', 'Machines', 'For all devices'],
+  Devices: ['Bluetooth devices', 'For all devices'],
   Brewing: ['Timer', 'Card & fields', 'Rating'],
   Beans: ['Stock', 'Rating', 'Fields'],
   'Data & backup': ['Status', 'Restore', 'Excel', 'On this device'],
@@ -111,7 +111,11 @@ test('every group opens from the hub and leads back', async ({ page }) => {
     await page
       .getByRole('banner')
       .filter({ hasText: group })
-      .getByRole('button', { name: 'Back', exact: true })
+      // The devices name where Back leads, as their pages do.
+      .getByRole('button', {
+        name: group === 'Devices' ? 'Back to Profile' : 'Back',
+        exact: true,
+      })
       .click();
     await expect(page).toHaveURL(/\/home\/profile$/);
   }

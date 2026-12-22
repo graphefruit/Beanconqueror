@@ -12,7 +12,8 @@
     [attr.aria-label]="row.said" (click)="open(row, index)">
     <ion-label class="ion-text-wrap">
       <!-- The space keeps name and line apart in the text a label is checked against. -->
-      <div class="known-name">{{ row.shownTitle }}</div>&ngsp;<p class="known-line">{{ row.line }}</p>
+      <!-- A long name stays on one line and ends in "…"; it is whole in the title, the name of the row and the sheet. -->
+      <span class="known-name device-name bq-oneline" [title]="row.shownTitle">{{ row.shownTitle }}</span>&ngsp;<p class="known-line">{{ row.lead }}@if (row.word) {<span class="bq-state-word">{{ row.word }}</span>}</p>
     </ion-label>
   </ion-item>
   }

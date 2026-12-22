@@ -1,5 +1,4 @@
 import { BluetoothTypes } from '../../classes/devices/types';
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { STARTUP_VIEW_ENUM } from '../../enums/settings/startupView';
@@ -21,24 +20,12 @@ import {
   privacyState,
   sectionSwitch,
 } from '../profile-hub-rules';
-import {
-  BluetoothDeviceRow,
-  DeviceConnection,
-  MachineRow,
-} from '../settings/device-rules';
+import { BluetoothDeviceRow, DeviceConnection } from '../settings/device-rules';
 
 const entry = (finished = false) => ({ finished });
 const method = (type: PREPARATION_TYPES, finished = false) => ({
   type,
   finished,
-});
-
-const machine = (type: PreparationDeviceType): MachineRow => ({
-  preparationUuid: type,
-  preparationName: type,
-  type,
-  picture: { icon: 'beanconqueror-preparation-portafilter' },
-  bluetooth: type === PreparationDeviceType.MOVE2,
 });
 
 describe('profile hub rules', () => {
@@ -50,18 +37,6 @@ describe('profile hub rules', () => {
         'ru',
       ),
     ).toEqual({ key: 'PROFILE_MILLS_COUNT_ONE', params: { count: 21 } });
-    expect(
-      devicesState(
-        {
-          bluetooth: [],
-          machines: [
-            machine(PreparationDeviceType.XENIA),
-            machine(PreparationDeviceType.MOVE2),
-          ],
-        },
-        'ar',
-      )[1],
-    ).toEqual({ key: 'PROFILE_HUB.MACHINES_TWO', params: { count: 2 } });
   });
 
   it('says yesterday for a backup a day old, and counts more days by language', () => {
@@ -144,48 +119,31 @@ describe('profile hub rules', () => {
       short: '',
       count: connection === 'none' ? 0 : 1,
     });
-    expect(devicesState({ bluetooth: [], machines: [] }, 'en')).toEqual([
+    expect(devicesState({ bluetooth: [] })).toEqual([
+      { key: 'PROFILE_HUB.NO_SCALE' },
+    ]);
+    expect(devicesState({ bluetooth: [scale('none')] })).toEqual([
       { key: 'PROFILE_HUB.NO_SCALE' },
     ]);
     expect(
-      devicesState({ bluetooth: [scale('none')], machines: [] }, 'en'),
-    ).toEqual([{ key: 'PROFILE_HUB.NO_SCALE' }]);
-    expect(
-      devicesState(
-        {
-          bluetooth: [scale('connected', 'Acaia Pearl S')],
-          machines: [machine(PreparationDeviceType.SANREMO_YOU)],
-        },
-        'en',
-      ),
+      devicesState({ bluetooth: [scale('connected', 'Acaia Pearl S')] }),
     ).toEqual([
       { key: 'PROFILE_HUB.SCALE_CONNECTED', params: { name: 'Acaia Pearl S' } },
-      { key: 'PROFILE_HUB.MACHINES_ONE', params: { count: 1 } },
     ]);
     expect(
-      devicesState(
-        {
-          bluetooth: [
-            {
-              kind: BluetoothTypes.PRESSURE,
-              connection: 'connected',
-              name: 'P',
-              short: '',
-              count: 1,
-            },
-            scale('saved', 'Decent'),
-          ],
-          machines: [
-            machine(PreparationDeviceType.XENIA),
-            machine(PreparationDeviceType.MOVE2),
-          ],
-        },
-        'en',
-      ),
-    ).toEqual([
-      { key: 'PROFILE_HUB.SCALE_SAVED', params: { name: 'Decent' } },
-      { key: 'PROFILE_HUB.MACHINES_OTHER', params: { count: 2 } },
-    ]);
+      devicesState({
+        bluetooth: [
+          {
+            kind: BluetoothTypes.PRESSURE,
+            connection: 'connected',
+            name: 'P',
+            short: '',
+            count: 1,
+          },
+          scale('saved', 'Decent'),
+        ],
+      }),
+    ).toEqual([{ key: 'PROFILE_HUB.SCALE_SAVED', params: { name: 'Decent' } }]);
   });
 
   it('describes brewing and beans by their rating scale', () => {

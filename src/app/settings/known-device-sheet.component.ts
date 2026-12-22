@@ -10,7 +10,7 @@ import {
 
 import { IonButton, IonIcon, IonInput, ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { createOutline, trashOutline } from 'ionicons/icons';
+import { pencilOutline, trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -124,7 +124,7 @@ const CHOSEN = 'chosen';
             class="entry rename"
             (click)="startRenaming()"
           >
-            <ion-icon name="create-outline" aria-hidden="true" />
+            <ion-icon name="pencil-outline" aria-hidden="true" />
             <span class="label">{{
               'KNOWN_DEVICES.RENAME_ACTION' | translate
             }}</span>
@@ -171,7 +171,7 @@ export class KnownDeviceSheetComponent {
   private readonly injector = inject(Injector);
 
   public constructor() {
-    addIcons({ createOutline, trashOutline });
+    addIcons({ pencilOutline, trashOutline });
   }
 
   /**
@@ -194,6 +194,7 @@ export class KnownDeviceSheetComponent {
       component: KnownDeviceSheetComponent,
       props: { ...props },
       tablet,
+      focus: 'title',
       label: props.title,
     });
     return role === CHOSEN ? data : undefined;

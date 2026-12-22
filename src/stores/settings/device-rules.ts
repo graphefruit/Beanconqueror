@@ -1,12 +1,8 @@
 import { BluetoothTypes } from '../../classes/devices/types';
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { Settings } from '../../classes/settings/settings';
-import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { TypePicture } from '../core/list-picture';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
-import { preparationPicture } from '../preparations/preparation-rules';
 import {
   activeId,
   deviceTitle,
@@ -45,25 +41,9 @@ export interface BluetoothDeviceRow {
   readonly count: number;
 }
 
-export interface MachineRow {
-  readonly preparationUuid: string;
-  readonly preparationName: string;
-  readonly type: PreparationDeviceType;
-  /** The picture of the method, the photo of the machine where there is one. */
-  readonly picture: TypePicture;
-  /** The Move 2 talks Bluetooth, every other machine the local network. */
-  readonly bluetooth: boolean;
-}
-
 export interface DevicesOverview {
   readonly bluetooth: readonly BluetoothDeviceRow[];
-  readonly machines: readonly MachineRow[];
 }
-
-type Preparation = Pick<
-  DeepReadonly<IPreparation>,
-  'name' | 'type' | 'finished' | 'config' | 'connectedPreparationDevice'
->;
 
 /** The device of a kind: connected, saved but not connected, or none set up. */
 export function deviceConnection(
@@ -95,15 +75,12 @@ export function activeDeviceName(
 }
 
 /**
- * The devices group: the Bluetooth devices of the settings, the machines
- * connected to a method in use (they are connected there, as before) and how
- * many devices are known. A machine has no state here: the app only reaches
- * it from its method. `connectedId` is the id of the connected device of a
- * kind, '' for none.
+ * The devices group: the Bluetooth devices of the settings. A machine is not
+ * listed; it is connected on its method. `connectedId` is the id of the
+ * connected device of a kind, '' for none.
  */
 export function devicesOverview(
   settings: DeepReadonly<ISettings>,
-  preparations: readonly Preparation[],
   connectedId: (kind: KnownDeviceKind) => string,
 ): DevicesOverview {
   return {
@@ -129,23 +106,6 @@ export function devicesOverview(
         count: setups?.length ?? (activeId(settings, kind) === '' ? 0 : 1),
       };
     }),
-    machines: preparations
-      .filter(
-        (preparation) =>
-          !preparation.finished &&
-          preparation.connectedPreparationDevice?.type !== undefined &&
-          preparation.connectedPreparationDevice.type !==
-            PreparationDeviceType.NONE,
-      )
-      .map((preparation) => ({
-        preparationUuid: preparation.config.uuid,
-        preparationName: preparation.name,
-        type: preparation.connectedPreparationDevice.type,
-        picture: preparationPicture(preparation.type),
-        bluetooth:
-          preparation.connectedPreparationDevice.type ===
-          PreparationDeviceType.MOVE2,
-      })),
   };
 }
 

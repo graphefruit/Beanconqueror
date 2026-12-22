@@ -540,15 +540,27 @@ export function inUseFields(
  * applies, "3F2A · for filter · connected", and what a screen reader hears
  * for the whole row: "BOOKOO_SC, 3F2A, for filter, connected". The id is
  * said as shown, so that a name spoken by voice control matches the label.
+ * The word of the state comes last and apart (`word`), in bold after the
+ * rest of the line (`lead`, with its separator).
  */
 export function deviceLine(
   title: string,
   short: string,
   extras: readonly (string | undefined)[] = [],
-): { readonly line: string; readonly said: string } {
+  word = '',
+): {
+  readonly line: string;
+  readonly said: string;
+  readonly lead: string;
+  readonly word: string;
+} {
   const shown = extras.filter((extra): extra is string => !!extra);
+  const parts = word ? [short, ...shown, word] : [short, ...shown];
+  const line = parts.join(' · ');
   return {
-    line: [short, ...shown].join(' · '),
-    said: [title, short, ...shown].join(', '),
+    line,
+    said: [title, ...parts].join(', '),
+    lead: line.slice(0, line.length - word.length),
+    word,
   };
 }

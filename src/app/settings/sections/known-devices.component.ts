@@ -115,10 +115,12 @@ export class KnownDevicesComponent {
       return {
         ...row,
         shownTitle,
-        ...deviceLine(shownTitle, row.short, [
-          role,
+        ...deviceLine(
+          shownTitle,
+          row.short,
+          [role],
           word && (this.translate.instant(KNOWN_ROW_WORD_KEYS[word]) as string),
-        ]),
+        ),
       };
     });
   });

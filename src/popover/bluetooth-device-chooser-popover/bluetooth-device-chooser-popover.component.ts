@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,16 +18,11 @@ import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCol,
   IonContent,
   IonFooter,
-  IonHeader,
   IonItem,
   IonRadio,
   IonRadioGroup,
-  IonRow,
   IonSpinner,
   ModalController,
   Platform,
@@ -38,10 +34,10 @@ import { Device } from '@capacitor/device';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, Subscription, tap } from 'rxjs';
 
+import { appTextScale } from '../../classes/angular/text-scale';
 import { BluetoothTypes, ScaleType, sleep } from '../../classes/devices';
 import { storedOrReported } from '../../classes/storedOrReported';
-import { HeaderButtonComponent } from '../../components/header/header-button.component';
-import { HeaderComponent } from '../../components/header/header.component';
+import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
@@ -152,6 +148,9 @@ const NO_LOCATION: SearchHint = {
   text: 'BLUETOOTH_DEVICE_CHOOSER_HINT.ALLOW',
 };
 
+/** Text size from which the foot of the chooser scrolls with its content. */
+const FOOT_SCROLLS_FROM = 1.75;
+
 /** Android up to 11 finds Bluetooth devices only with the location on. */
 const LAST_SDK_WITH_LOCATION = 30;
 
@@ -237,23 +236,20 @@ function isKnownKind(
   templateUrl: './bluetooth-device-chooser-popover.component.html',
   styleUrls: ['./bluetooth-device-chooser-popover.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Pills, cards and words of the redesigned pages.
+  host: { class: 'bq-page' },
   imports: [
     FormsModule,
+    NgTemplateOutlet,
     TranslatePipe,
-    IonHeader,
+    SheetHeadComponent,
     IonContent,
     IonButton,
-    HeaderComponent,
-    HeaderButtonComponent,
-    IonCard,
-    IonCardContent,
     IonRadioGroup,
     IonItem,
     IonRadio,
     IonSpinner,
     IonFooter,
-    IonRow,
-    IonCol,
   ],
 })
 export class BluetoothDeviceChooserPopoverComponent
@@ -329,9 +325,12 @@ export class BluetoothDeviceChooserPopoverComponent
       const key = STATUS_KEYS[row.status];
       return {
         ...row,
-        ...deviceLine(row.title, row.short, [
+        ...deviceLine(
+          row.title,
+          row.short,
+          [],
           key && (this.translate.instant(key) as string),
-        ]),
+        ),
       };
     });
   });
@@ -447,6 +446,15 @@ export class BluetoothDeviceChooserPopoverComponent
 
   private readonly problemText =
     viewChild<ElementRef<HTMLElement>>('problemText');
+
+  private readonly textScale = appTextScale();
+  /**
+   * The foot stays in view up to large text; from there it scrolls with the
+   * devices, which would else have little room above it.
+   */
+  protected readonly footScrolls = computed(
+    () => this.textScale() >= FOOT_SCROLLS_FROM,
+  );
 
   /** Each pick counts up; a step of an older pick ends without effect. */
   private attempt = 0;

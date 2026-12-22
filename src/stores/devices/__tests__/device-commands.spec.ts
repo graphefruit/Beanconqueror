@@ -10,6 +10,7 @@ import {
 import { Logger } from '../../../classes/devices/common/logger';
 import { StorageClass } from '../../../classes/storageClass';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { SectionHarness } from '../../../test-utils/settings-section-harness';
 import { rolePatch, scaleValuesPatch } from '../../settings/scale-role-rules';
 import { DeviceCommands } from '../device-commands';
@@ -80,7 +81,19 @@ describe('DeviceCommands', () => {
     );
 
     it('lets the chooser connect a scale', async () => {
+      const title = document.createElement('h1');
+      title.tabIndex = -1;
+      document.body.append(title);
+      harness.modal.querySelector.and.returnValue(title);
+
       await devices.connect(BluetoothTypes.SCALE);
+
+      // Shown, the chooser starts on its title.
+      expect(harness.modal.querySelector).toHaveBeenCalledWith(
+        'app-sheet-head h1',
+      );
+      expect(document.activeElement).toBe(title);
+      title.remove();
 
       expect(harness.modalCtrl.create.calls.mostRecent().args).toEqual([
         jasmine.objectContaining({
@@ -88,6 +101,23 @@ describe('DeviceCommands', () => {
         }),
       ]);
       expect(harness.modal.onWillDismiss.calls.any()).toBeTrue();
+      // On a phone it fills the screen.
+      expect(
+        harness.modalCtrl.create.calls.mostRecent().args[0].cssClass,
+      ).toBeUndefined();
+    });
+
+    it('opens the chooser as a dialog on a tablet', async () => {
+      const layout = TestBed.inject(TabletLayoutService) as {
+        tablet: () => boolean;
+      };
+      layout.tablet = () => true;
+
+      await devices.connect(BluetoothTypes.SCALE);
+
+      expect(
+        harness.modalCtrl.create.calls.mostRecent().args[0].cssClass,
+      ).toEqual(['bq-sheet', 'bq-device-chooser']);
     });
 
     it('disconnects the connected scale before it forgets it', async () => {

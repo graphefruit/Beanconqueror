@@ -856,15 +856,29 @@ describe('known Bluetooth devices', () => {
   describe('deviceLine', () => {
     it('puts the short id first and leaves out what does not apply', () => {
       expect(
-        deviceLine('BOOKOO_SC', '3F2A', ['for filter', undefined, 'connected']),
+        deviceLine('BOOKOO_SC', '3F2A', ['for filter', undefined], 'connected'),
       ).toEqual({
         line: '3F2A · for filter · connected',
         said: 'BOOKOO_SC, 3F2A, for filter, connected',
+        lead: '3F2A · for filter · ',
+        word: 'connected',
       });
       expect(deviceLine('MEATER', 'EE11')).toEqual({
         line: 'EE11',
         said: 'MEATER, EE11',
+        lead: 'EE11',
+        word: '',
       });
+    });
+
+    it('keeps the word of the state apart, to be set in bold', () => {
+      expect(deviceLine('Popsicle', '0C02', [], 'from another phone')).toEqual({
+        line: '0C02 · from another phone',
+        said: 'Popsicle, 0C02, from another phone',
+        lead: '0C02 · ',
+        word: 'from another phone',
+      });
+      expect(deviceLine('Office', '', [], undefined).lead).toBe('');
     });
   });
 

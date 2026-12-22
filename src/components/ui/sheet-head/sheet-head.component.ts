@@ -62,6 +62,16 @@ export function setSheetDismissible(
       <h1 class="title" tabindex="-1">{{ title() }}</h1>
       <ng-content />
     </div>
+    @if (actionIcon(); as icon) {
+      <button
+        type="button"
+        class="close action"
+        [attr.aria-label]="actionName()"
+        (click)="acted.emit()"
+      >
+        <ion-icon [name]="icon" aria-hidden="true" />
+      </button>
+    }
     @if (closable()) {
       <button
         type="button"
@@ -82,6 +92,10 @@ export class SheetHeadComponent {
   /** Name of "‹", "Back" or e.g. "Back to View"; without it the head has none. */
   public readonly backName = input<string>();
   public readonly back = output<EventTarget | null>();
+  /** A symbol before "✕", e.g. searching again; named by `actionName`. */
+  public readonly actionIcon = input<string>();
+  public readonly actionName = input('');
+  public readonly acted = output<void>();
 
   public constructor() {
     addIcons({ closeOutline, chevronBackOutline });

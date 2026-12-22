@@ -157,12 +157,22 @@ describe('KnownDevicesComponent', () => {
       ['Kitchen', 'T2 · in use'],
       ['MEATER 1', 'T1'],
     ]);
+    // The word of the state stands out in bold; the id does not.
+    expect(
+      items.map(
+        (row) => row.querySelector('.bq-state-word')?.textContent ?? '',
+      ),
+    ).toEqual(['in use', '']);
     // Ionic hands the name on to the button in its shadow root.
     expect(
       items.map((row) =>
         row.shadowRoot.querySelector('button').getAttribute('aria-label'),
       ),
     ).toEqual(['Kitchen, T2, in use', 'MEATER 1, T1']);
+    // A long name keeps to one line and ends in "…"; the title holds it whole.
+    const name = items[0].querySelector('.known-name');
+    expect(name.classList).toContain('bq-oneline');
+    expect(name.getAttribute('title')).toBe('Kitchen');
   });
 
   it('goes one heading level down where the page is shown below another title', async () => {

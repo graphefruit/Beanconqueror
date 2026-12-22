@@ -116,7 +116,6 @@ test('the devices group lists the devices by kind and opens a page per device', 
   const group = settingsPage(page);
   await expect(group.getByRole('heading', { level: 2 })).toHaveText([
     'Bluetooth devices',
-    'Machines',
     'For all devices',
   ]);
   await expect(
@@ -125,7 +124,6 @@ test('the devices group lists the devices by kind and opens a page per device', 
   await expect(
     group.getByRole('button', { name: /^Thermometer/ }),
   ).toHaveAccessibleName(/Not set up/);
-  await expect(group.getByText('No machine connected')).toBeVisible();
   await expect(
     group.getByRole('switch', { name: /^Bluetooth log file active/ }),
   ).not.toBeChecked();
@@ -144,7 +142,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   ).toHaveCount(0);
   await expectNoAxeViolations(page);
   await devicePage(page)
-    .getByRole('button', { name: 'Back', exact: true })
+    .getByRole('button', { name: 'Back to Scale', exact: true })
     .click();
   await expect(page).toHaveURL(/\/geraete\/waage$/);
   // The one Bluetooth log is switched on the logs page, with focus on it.
@@ -266,7 +264,7 @@ for (const name of ['Scale', 'Live graph'] as const) {
   });
 }
 
-test('a device page centres its title, starts its rows at one edge in one size, folds the expert values into one card and shows its sliders in the accent', async ({
+test('a device page starts its large title at the edge of its cards, starts its rows at one edge in one size, folds the expert values into one card and shows its sliders in the accent', async ({
   page,
 }) => {
   await startOnSettings(page, undefined, 'Devices');
@@ -278,7 +276,7 @@ test('a device page centres its title, starts its rows at one edge in one size, 
     cardWith(devicePage(page), /Troubleshooting & expert/),
   );
   const scale = await devicePageLayout(page);
-  expect(Math.abs(scale.titleOffset)).toBeLessThanOrEqual(1);
+  expect(Math.abs(scale.titleInset)).toBeLessThanOrEqual(1);
   expect(scale.foldIsOneCard).toBe(true);
   // 12 below the card above, a line under the open head (concept frame).
   expect(scale.foldGap).toBeCloseTo(12, 0);
@@ -300,7 +298,7 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   await backToDevices(page);
   await openDevicePage(page, 'Live graph');
   const graph = await devicePageLayout(page);
-  expect(Math.abs(graph.titleOffset)).toBeLessThanOrEqual(1);
+  expect(Math.abs(graph.titleInset)).toBeLessThanOrEqual(1);
   await expect
     .poll(async () => (await devicePageLayout(page)).slidersInAccent)
     .toBe(true);
@@ -309,7 +307,7 @@ test('a device page centres its title, starts its rows at one edge in one size, 
   }
 });
 
-test('the devices group starts the names of devices and machines at one edge, the method tiles of Fields stay 40', async ({
+test('the devices group starts every row with its name at one edge and lists no machine, the method tiles of Fields stay 40', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -317,17 +315,22 @@ test('the devices group starts the names of devices and machines at one edge, th
     addSanremo(data);
   });
   await openSettings(page, 'Devices');
-  await expect(
-    settingsPage(page).getByRole('button', { name: /^Sanremo YOU/ }),
-  ).toBeVisible();
+  const group = settingsPage(page);
+  await expect(group.getByRole('button', { name: /^Scale/ })).toBeVisible();
+  // A machine is connected on its method, not here.
+  await expect(group.getByText(/Sanremo/)).toHaveCount(0);
+  expect(
+    await group.evaluate(
+      (root) => root.querySelectorAll('ion-list.bq-rows [slot="start"]').length,
+    ),
+  ).toBe(0);
   const starts = await deviceRowNameStarts(page);
-  expect(Object.keys(starts)).toContain('Sanremo YOU');
-  expect(Object.keys(starts)).toContain('Scale');
+  expect(Object.keys(starts)).toEqual(
+    expect.arrayContaining(['Scale', 'Refractometer', 'Known devices']),
+  );
   for (const [row, start] of Object.entries(starts)) {
     expect(start, row).toBeCloseTo(starts['Scale'], 0);
   }
-  // The column of the device symbols is the devices group's own: list tiles keep 40.
-  expect(await rowPictureSizes(page)).toContain(34);
 
   await openFromProfile(page, 'Fields');
   await expect(page).toHaveURL(/\/home\/profile\/fields$/);
@@ -677,11 +680,16 @@ function withKnownThermometers(settings: StoredSettings): void {
 }
 
 /**
- * Waits until the dialog has opened: at the end of its animation Ionic moves
- * the focus to the dialog, so a key sent before would be lost.
+ * Waits until the sheet named `name` has opened: at the end of its animation
+ * the focus moves to its title, so a key sent before would be lost. The title
+ * is looked up on the page: Ionic slots the content into the dialog, so it is
+ * no descendant of the element with the dialog role.
  */
-async function opened(dialog: Locator): Promise<void> {
-  await expect(dialog).toBeFocused();
+async function opened(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole('dialog', { name })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name, exact: true }),
+  ).toBeFocused();
 }
 
 async function knownIds(page: Page): Promise<unknown[]> {
@@ -711,8 +719,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
 
   // Renaming with the keyboard: the row opens its sheet, which has a named field.
   await page.getByRole('button', { name: 'MEATER 1, EE11' }).press('Enter');
-  const sheet = page.getByRole('dialog', { name: 'MEATER 1' });
-  await opened(sheet);
+  await opened(page, 'MEATER 1');
   await page.getByRole('menuitem', { name: 'Rename' }).press('Enter');
   const field = page.getByRole('textbox', { name: 'Name' });
   await expect(field).toBeFocused();
@@ -729,7 +736,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
 
   // Forgetting a device that is not connected asks nothing; Undo is offered.
   await page.getByRole('button', { name: 'Kitchen, EE12' }).press('Enter');
-  await opened(page.getByRole('dialog', { name: 'Kitchen' }));
+  await opened(page, 'Kitchen');
   await page
     .getByRole('menuitem', { name: 'Forget Brews stay' })
     .press('Enter');
@@ -742,7 +749,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
   // The thermometer in use is offline: forgotten at once as well, and
   // forgetting still stops its connecting by its id.
   await page.getByRole('button', { name: 'Grill, EE11' }).press('Enter');
-  await opened(page.getByRole('dialog', { name: 'Grill' }));
+  await opened(page, 'Grill');
   await page
     .getByRole('menuitem', { name: 'Forget Brews stay' })
     .press('Enter');

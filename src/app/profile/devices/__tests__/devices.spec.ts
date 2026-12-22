@@ -1,6 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
 import { NavController } from '@ionic/angular';
 
@@ -12,7 +17,6 @@ import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBlu
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import {
   FakeRefractometer,
@@ -72,7 +76,6 @@ function known(fields: Partial<IKnownBluetoothDevice>): IKnownBluetoothDevice {
 describe('devices group', () => {
   let harness: SectionHarness<unknown>;
   let preparations: ReturnType<typeof signal<Partial<IPreparation>[]>>;
-  let connectDevice: jasmine.Spy;
   let confirm: jasmine.Spy;
   let undo: jasmine.Spy;
   let infoToast: jasmine.Spy;
@@ -86,13 +89,14 @@ describe('devices group', () => {
     options: {
       platforms?: string[];
       page?: string;
+      /** The query of the route, e.g. a setting to focus. */
+      query?: Record<string, string>;
       pane?: boolean;
       language?: 'en' | 'de';
       inputs?: Record<string, unknown>;
     } = {},
   ): Promise<HTMLElement> {
     preparations = signal([]);
-    connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
     confirm = jasmine.createSpy('confirm').and.resolveTo('YES');
     undo = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     infoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
@@ -103,7 +107,6 @@ describe('devices group', () => {
       { provide: UIHelper, useValue: { openExternalWebpage } },
       provideRouter([]),
       { provide: PreparationStore, useValue: { entries: preparations } },
-      { provide: UIPreparationHelper, useValue: { connectDevice } },
       {
         provide: UIToast,
         useValue: {
@@ -116,7 +119,12 @@ describe('devices group', () => {
       { provide: NavController, useValue: {} },
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { data: { page: options.page ?? 'waage' } } },
+        useValue: {
+          snapshot: {
+            data: { page: options.page ?? 'waage' },
+            queryParamMap: convertToParamMap(options.query ?? {}),
+          },
+        },
       },
       // Beside the hub on a wide tablet, the profile page provides the pane.
       ...(options.pane ? [ProfilePane] : []),
@@ -169,6 +177,14 @@ describe('devices group', () => {
     );
   }
 
+  /** Ionic hands the name of Back on to the button in its shadow root. */
+  function backName(): string {
+    return harness.element
+      .querySelector('ion-back-button')
+      .shadowRoot.querySelector('button')
+      .getAttribute('aria-label');
+  }
+
   describe('overview', () => {
     it('lists each kind with its device as in its sheet and its state as a word, without a dot', async () => {
       await show(DevicesOverviewComponent, {
@@ -185,14 +201,16 @@ describe('devices group', () => {
         'POPSICLE · P1 · not connected',
       );
       expect(nameOf(item('Thermometer'))).toContain('Not set up');
+      // The word of the state in bold, not the name or the id.
+      expect(
+        [...harness.element.querySelectorAll('.bq-state-word')].map((each) =>
+          each.textContent.trim(),
+        ),
+      ).toEqual(['connected', 'not connected']);
       expect(harness.element.querySelector('.state-dot')).toBeNull();
       // No count below the known devices.
       expect(nameOf(item('Known devices')).trim()).toBe('Known devices');
-      expect(headings()).toEqual([
-        'Bluetooth devices',
-        'Machines',
-        'For all devices',
-      ]);
+      expect(headings()).toEqual(['Bluetooth devices', 'For all devices']);
     });
 
     it('names the connected one of two scales and says that there are two', async () => {
@@ -248,7 +266,7 @@ describe('devices group', () => {
       ]);
     });
 
-    it('lists the machines of the methods and opens their connection on the method', async () => {
+    it('lists no machines: a machine is connected on its method', async () => {
       await show(DevicesOverviewComponent);
       preparations.set([
         method('Espresso', PreparationDeviceType.MOVE2),
@@ -256,43 +274,16 @@ describe('devices group', () => {
       ]);
       await harness.settle();
 
-      expect(nameOf(item('Move 2'))).toContain('Bluetooth · on “Espresso”');
-      expect(nameOf(item('Sanremo YOU'))).toContain('Wi-Fi · on “Sanremo”');
-      // The picture of the method, not a cup for every machine.
-      expect(
-        item('Move 2').querySelector('app-thumb ion-icon').getAttribute('name'),
-      ).toBe('beanconqueror-preparation-custom');
-
-      item('Move 2').click();
-      await harness.settle();
-
-      expect(connectDevice).toHaveBeenCalledOnceWith(preparations()[0]);
-    });
-
-    it('says when no machine is connected, with the note on connecting in the same card', async () => {
-      await show(DevicesOverviewComponent);
-
-      const empty = item('No machine connected');
-      expect(empty.parentElement).toBe(
-        item('connected on its preparation').parentElement,
+      expect(items().map(nameOf).join(' ')).not.toMatch(
+        /Move 2|Sanremo|machine/i,
       );
+      expect(harness.element.querySelector('app-thumb')).toBeNull();
     });
 
-    it('marks the rows that open a page with their kind and a chevron', async () => {
+    it('starts each row with its name, rows that open a page end in a chevron', async () => {
       await show(DevicesOverviewComponent);
 
-      const icon = (text: string) =>
-        item(text)
-          .querySelector('.bq-iconcircle ion-icon')
-          .getAttribute('name');
-      expect(
-        ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'].map(icon),
-      ).toEqual([
-        'beanconqueror-scale-outline',
-        'beanconqueror-pressure',
-        'thermometer-outline',
-        'beanconqueror-refractometer-outline',
-      ]);
+      expect(harness.element.querySelector('[slot="start"]')).toBeNull();
       for (const text of ['Scale', 'Known devices', 'Live graph']) {
         expect(item(text).getAttribute('detail'))
           .withContext(text)
@@ -331,7 +322,7 @@ describe('devices group', () => {
     function actions(): string[] {
       return [
         ...harness.element.querySelectorAll<HTMLElement>(
-          'app-device-connection .device-buttons ion-button.bq-secondary',
+          'app-device-connection .device-buttons .device-pill',
         ),
       ].map((each) => nameOf(each).trim());
     }
@@ -423,7 +414,7 @@ describe('devices group', () => {
       function pills(): string[] {
         return [
           ...harness.element.querySelectorAll<HTMLElement>(
-            '.device-buttons ion-button.bq-secondary',
+            '.device-buttons .device-pill',
           ),
         ].map((each) => each.textContent.trim());
       }
@@ -450,7 +441,6 @@ describe('devices group', () => {
         expect(
           harness.element
             .querySelector('[id="scale.setup.connect"]')
-            .shadowRoot.querySelector('button')
             .hasAttribute('aria-description'),
         ).toBeFalse();
         // Alone it is for everything: nothing to choose, nothing to say.
@@ -468,7 +458,7 @@ describe('devices group', () => {
         await harness.settle();
 
         expect(pills()).toEqual(['Disconnect', 'Switch device']);
-        [...harness.element.querySelectorAll<HTMLElement>('ion-button')]
+        [...harness.element.querySelectorAll<HTMLElement>('.device-pill')]
           .find((each) => each.textContent.includes('Disconnect'))
           .click();
         await harness.settle();
@@ -670,8 +660,10 @@ describe('devices group', () => {
       it('names the page of a scale after the scale and shows its setup', async () => {
         await show(DevicePageComponent, two, { page: 'waage-2' });
 
-        const title = harness.element.querySelector('[role="heading"]');
+        const title = harness.element.querySelector('app-list-head h1');
         expect(title.textContent.trim()).toBe('LUNAR-2');
+        // Back leads to the scale page and is named after it.
+        expect(backName()).toBe('Back to Scale');
         expect(harness.element.querySelector('app-scale-setup')).not.toBeNull();
       });
     });
@@ -699,7 +691,9 @@ describe('devices group', () => {
 
       function button(text: string): HTMLElement {
         const found = [
-          ...harness.element.querySelectorAll<HTMLElement>('ion-button'),
+          ...harness.element.querySelectorAll<HTMLElement>(
+            'ion-button, .device-pill',
+          ),
         ].find((each) => (each.textContent ?? '').includes(text));
         expect(found).withContext(text).toBeDefined();
         return found;
@@ -751,9 +745,7 @@ describe('devices group', () => {
         // The same pills below the card as on the page of one scale.
         expect(
           [
-            ...harness.element.querySelectorAll(
-              '.device-buttons ion-button.bq-secondary',
-            ),
+            ...harness.element.querySelectorAll('.device-buttons .device-pill'),
           ].map((each) => each.textContent.trim()),
         ).toEqual(['Connect', 'Switch device']);
 
@@ -835,13 +827,7 @@ describe('devices group', () => {
           harness.element.querySelector<HTMLElement>('.connect-note');
 
         expect(note()?.textContent.trim()).toBe(hint);
-        // Ionic moves the description into the button of its shadow root, where an id
-        // below the pills could not be found.
-        expect(
-          button('Connect')
-            .shadowRoot.querySelector('button')
-            .getAttribute('aria-description'),
-        ).toBe(hint);
+        expect(button('Connect').getAttribute('aria-description')).toBe(hint);
 
         // Connected, there is nothing to connect: the note goes with the pill.
         TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
@@ -1421,6 +1407,23 @@ describe('devices group', () => {
       ).toEqual([]);
     });
 
+    it('heads the status card with the device in use in bold, its state word in bold below, and pills of 40 below the card', async () => {
+      await show(PressureDeviceComponent, {
+        pressure_id: 'P1',
+        pressure_type: 'POPSICLE',
+      });
+      const card = harness.element.querySelector('app-device-connection');
+
+      const name = card.querySelector('.status-name');
+      expect(name.textContent.trim()).toBe('POPSICLE');
+      expect(getComputedStyle(name).fontWeight).toBe('600');
+      const word = card.querySelector('.bq-state-word');
+      expect(word.textContent.trim()).toBe('not connected');
+      const pill = card.querySelector<HTMLElement>('.device-pill');
+      expect(pill.tagName).toBe('BUTTON');
+      expect(pill.classList).toContain('bq-outline-pill');
+    });
+
     it('links the one Bluetooth log to the logs page and says whether it is on', async () => {
       await show(PressureDeviceComponent, { bluetooth_log: true });
       const navigate = spyOn(
@@ -1585,15 +1588,34 @@ describe('devices group', () => {
   });
 
   describe('page', () => {
-    it('shows the page of the route with its title as the heading', async () => {
+    it('shows the page of the route with its large title below Back to the devices', async () => {
       await show(DevicePageComponent, {}, { page: 'drucksensor' });
 
-      const title = harness.element.querySelector('[role="heading"]');
-      expect(title.getAttribute('aria-level')).toBe('1');
-      expect(title.textContent.trim()).toBe('Pressure sensor');
+      const headings = harness.element.querySelectorAll('h1, [role="heading"]');
+      expect(headings.length).toBe(1);
+      expect(headings[0].closest('app-list-head')).not.toBeNull();
+      expect(headings[0].textContent.trim()).toBe('Pressure sensor');
+      const back = harness.element.querySelector('ion-back-button');
+      expect(back.classList).toContain('bq-backlink');
+      expect(backName()).toBe('Back to Devices');
       expect(
         harness.element.querySelector('app-pressure-device'),
       ).not.toBeNull();
+    });
+
+    it('leaves Back unnamed where a setting to focus opened the page, as Back returns to where that was', async () => {
+      await show(
+        DevicePageComponent,
+        {},
+        { page: 'waage', query: { focus: 'scale.tareOnOpen' } },
+      );
+
+      expect(backName()).toBe('Back');
+      expect(
+        harness.element.querySelector<HTMLIonBackButtonElement>(
+          'ion-back-button',
+        ).text,
+      ).toBe('');
     });
 
     it('holds the sliders while the page scrolls', async () => {
