@@ -177,6 +177,20 @@ describe('StorageClass', () => {
     );
   });
 
+  it('tells the user what the caller has for a failed save, not the general text', async () => {
+    mockUIStorage.set.and.resolveTo(false);
+    const failedMessage = 'STILL_OPEN';
+
+    await storage.addAndConfirm(entry(), { failedMessage });
+    storage.setEntries([entry('update-uuid')]);
+    await storage.update(entry('update-uuid'), { failedMessage });
+
+    expect(mockUIAlert.showMessage.calls.allArgs()).toEqual([
+      ['STILL_OPEN', undefined, undefined, true],
+      ['STILL_OPEN', undefined, undefined, true],
+    ]);
+  });
+
   it('counts the message of a failed save as shown by the collection', async () => {
     mockUIStorage.set.and.resolveTo(false);
     const shown = StorageClass.getMessagesShown();

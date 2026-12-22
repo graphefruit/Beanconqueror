@@ -62,7 +62,7 @@ describe('An edited brew that is saved', () => {
       // The opened form, not a save.
       statistics: ['EDIT'],
       toasts: [],
-      messages: ['STORAGE_SAVE_FAILED'],
+      messages: ['BREW_STORAGE_SAVE_FAILED'],
     });
   });
 });

@@ -77,7 +77,8 @@ describe('A new brew saved by hand', () => {
       asked: [],
       statistics: [],
       toasts: [],
-      messages: ['STORAGE_SAVE_FAILED'],
+      // The general text would ask to close the app, and the brew with it.
+      messages: ['BREW_STORAGE_SAVE_FAILED'],
     });
 
     world.db.failingWrites.clear();

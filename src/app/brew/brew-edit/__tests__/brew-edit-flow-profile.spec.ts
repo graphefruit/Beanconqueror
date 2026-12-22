@@ -471,7 +471,8 @@ describe('BrewEditComponent flow profile file', () => {
     await component.updateBrew();
 
     expect(service(UIBrewHelper).cleanInvisibleBrewData).not.toHaveBeenCalled();
-    expect(brewCommands.update).toHaveBeenCalledWith(
+    const [stored] = brewCommands.update.calls.mostRecent().args;
+    expect(stored).toEqual(
       jasmine.objectContaining({ note: 'Sweet', rating: 4 }),
     );
   });

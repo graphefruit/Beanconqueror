@@ -332,8 +332,11 @@ writes:
   the flow profile files are written again under the same names.
 - Both brew forms save through `BrewSaveRunner`
   (`src/stores/brews/brew-save-runner.ts`); a form only hands over what it
-  holds and how it closes. It stays open for an error before the brew is
-  stored as well, which is reported with its technical cause
+  holds and how it closes. When its save fails, the user is told to free
+  storage and to save again before closing the app: the form hands that text
+  to the collection (`failedMessage`), as the general one asks to close the
+  app, which would lose the brew. The form stays open for an error before the
+  brew is stored as well, which is reported with its technical cause
   (`BREW_NOT_SAVED`). A new brew is stored from a copy, so a failed try leaves
   nothing of itself in the form. It is stored once: the log of a machine that
   keeps one is read before, for five seconds at most, and goes into the note;

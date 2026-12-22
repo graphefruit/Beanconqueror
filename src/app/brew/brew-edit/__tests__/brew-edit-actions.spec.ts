@@ -151,7 +151,8 @@ describe('BrewEditComponent around saving', () => {
 
     press('save');
     await new Promise((_resolve) => setTimeout(_resolve));
-    expect(storage.update).toHaveBeenCalledOnceWith(component.data);
+    expect(storage.update).toHaveBeenCalledTimes(1);
+    expect(storage.update.calls.mostRecent().args[0]).toBe(component.data);
     expect(brewBrewing.barPressed).toHaveBeenCalledTimes(1);
   });
 

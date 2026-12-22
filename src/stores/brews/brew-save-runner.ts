@@ -19,6 +19,9 @@ import { FlowFiles } from './flow-files';
 /** A machine that is out of reach holds the save of a brew no longer than that. */
 const MACHINE_LOG_LIMIT_MS = 5000;
 
+/** The form still holds the brew: closing the app first, as elsewhere, loses it. */
+const FROM_A_FORM = { failedMessage: 'BREW_STORAGE_SAVE_FAILED' };
+
 /** A new brew that is to be stored. */
 export interface NewBrew {
   readonly brew: Brew;
@@ -108,6 +111,7 @@ export class BrewSaveRunner {
     const flowProfileLost = !(await this.keepGraphs(brew, toAdd));
     const machineLogLost = !(await this.keepMachineLog(brew, toAdd));
     const stored = await this.storeNew(brew, {
+      ...FROM_A_FORM,
       uuid,
       unix_timestamp: unixTimestamp,
     });
@@ -259,7 +263,7 @@ export class BrewSaveRunner {
     try {
       brew.flow_profile = path || before;
       stored = await storedOrReported(this.uiAlert, () =>
-        this.brewCommands.update(brew),
+        this.brewCommands.update(brew, FROM_A_FORM),
       );
     } finally {
       if (!stored) {

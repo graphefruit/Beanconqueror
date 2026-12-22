@@ -1,7 +1,10 @@
 import { inject, Service } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
-import { StorageAddOptions } from '../../classes/storageClass';
+import {
+  StorageAddOptions,
+  StorageWriteOptions,
+} from '../../classes/storageClass';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -41,8 +44,11 @@ export class BrewCommands {
   }
 
   /** Stores the brew of the edit form in place of the stored one. */
-  public update(brew: Brew): Promise<boolean> {
-    return this.inTurn(() => this.brews.update(brew));
+  public update(
+    brew: Brew,
+    options: StorageWriteOptions = {},
+  ): Promise<boolean> {
+    return this.inTurn(() => this.brews.update(brew, options));
   }
 
   public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {

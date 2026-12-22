@@ -66,6 +66,7 @@ describe('A brew repeated without its form', () => {
       // The tap, not a save.
       statistics: ['FAST_REPEAT'],
       toasts: [],
+      // No form holds it, so there is nothing to lose by closing the app.
       messages: ['STORAGE_SAVE_FAILED'],
     });
   });
