@@ -28,7 +28,6 @@ import moment from 'moment';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import {
   BluetoothScale,
   SCALE_TIMER_COMMAND,
@@ -38,7 +37,6 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
-import { storedOrReported } from '../../../classes/storedOrReported';
 import {
   BrewBrewingComponent,
   STOP_TO_SAVE,
@@ -50,8 +48,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
-import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes'; // Added import
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
@@ -71,7 +67,6 @@ import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
   brewFormChanged,
@@ -115,7 +110,6 @@ export class BrewAddComponent implements OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly brewCommands = inject(BrewCommands);
   private readonly saveRunner = inject(BrewSaveRunner);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly millStore = inject(MillStore);
@@ -166,6 +160,7 @@ export class BrewAddComponent implements OnDestroy {
     this.brewBrewing?.barPressed(_action);
   }
 
+  /** Once for the form, so another try after a failed save writes the same files. */
   private brewUuid: string | undefined;
   /** From the save on, until it failed: the brew is neither saved twice nor given up. */
   private readonly saving = signal(false);
@@ -460,51 +455,26 @@ export class BrewAddComponent implements OnDestroy {
     });
   }
 
-  /**
-   * Stores the brew of the form. Resolves undefined when it could not be
-   * stored, which has been reported then.
-   */
   private async storeBrew(): Promise<SavedBrew | undefined> {
     this.brewBrewing?.endAutomaticSave();
     await this.uiAlert.showLoadingMessage(undefined, undefined, true);
     await sleep(50);
-    this.uiLog.log('Brew add - Step 1');
     await this.manageBrewBrewingTimer();
-
-    this.uiLog.log('Brew add - Step 2');
     this.uiBrewHelper.cleanInvisibleBrewData(
       this.data,
       this.brewBrewing?.measured,
     );
-
-    // The brew is complete before it is stored, so the brew collection is
-    // written once. Its flow profile files are named after it, so the uuid
-    // is fixed beforehand: once for the form, so another try after a failed
-    // save writes the same files again instead of leaving them behind.
     this.brewUuid ??= crypto.randomUUID();
-    const uuid = this.brewUuid;
-    this.uiLog.log('Brew add - Step 3');
-    const flowProfileLost = await this.manageFlowProfile(uuid);
-    const brewedAt = this.brewedAt();
-    const readMachineLog = this.machineLogReader();
-
-    this.uiLog.log('Brew add - Step 4');
-    let brew: Brew;
-    const stored = await storedOrReported(this.uiAlert, async () => {
-      const added = await this.brewCommands.add(this.data, {
-        uuid,
-        unix_timestamp: this.getCustomBrewTime(),
-      });
-      brew = added.entry;
-      if (!added.saved) {
-        // Before the message, which would wait behind the spinner.
-        await this.uiAlert.hideLoadingSpinner();
-      }
-      return added.saved;
+    const graph = this.brewBrewing.brewBrewingGraphEl;
+    return this.saveRunner.add({
+      brew: this.data,
+      uuid: this.brewUuid,
+      unixTimestamp: this.getCustomBrewTime(),
+      flow: graph?.flow_profile_raw,
+      reference: this.brew_flow_preset && graph?.reference_profile_raw,
+      brewedAt: this.brewedAt(),
+      readMachineLog: this.machineLogReader(),
     });
-    return stored
-      ? { brew, flowProfileLost, brewedAt, readMachineLog }
-      : undefined;
   }
 
   private brewedAt(): Date | undefined {
@@ -532,15 +502,11 @@ export class BrewAddComponent implements OnDestroy {
    */
   private getCustomBrewTime(): number | undefined {
     const checkData = this.getSettingsOrPreparation();
-    const unix = savedBrewUnix({
+    return savedBrewUnix({
       fieldShown: checkData.manage_parameters.set_custom_brew_time === true,
       imported: !!this.brewBrewing.shotImport(),
       custom: this.brewBrewing.customCreationDate,
     });
-    if (unix !== undefined) {
-      this.uiLog.log('Brew add - Step 6');
-    }
-    return unix;
   }
 
   private getSettingsOrPreparation(): Settings | Preparation {
@@ -549,54 +515,6 @@ export class BrewAddComponent implements OnDestroy {
     } else {
       return this.settings;
     }
-  }
-
-  /**
-   * Writes the flow profile files of the brew to be stored under `_uuid` and
-   * sets their paths on it. A failure here never keeps the brew from being
-   * stored: it resolves whether the graph of the brew was lost.
-   */
-  private async manageFlowProfile(_uuid: string): Promise<boolean> {
-    // A try before that failed can have set it for a graph reset since.
-    this.data.flow_profile = '';
-    const graph = this.brewBrewing.brewBrewingGraphEl;
-    if (flowPoints(graph?.flow_profile_raw) === 0) {
-      return false;
-    }
-    this.uiLog.log('Brew add - Step 5');
-    try {
-      this.data.flow_profile = await this.brewBrewing.saveFlowProfile(_uuid);
-    } catch (error) {
-      this.uiLog.error('Brew add - Flow profile could not be saved', error);
-      return true;
-    }
-    await this.keepImportedReference(_uuid);
-    return false;
-  }
-
-  /**
-   * A brew made against a shot from Visualizer keeps it as its reference,
-   * since that shot is stored nowhere yet. One that cannot be written is only
-   * logged: the graph of the brew itself is saved.
-   */
-  private async keepImportedReference(_uuid: string): Promise<void> {
-    if (
-      !this.brew_flow_preset ||
-      flowPoints(this.brewBrewing.brewBrewingGraphEl.reference_profile_raw) ===
-        0 ||
-      this.data.reference_flow_profile.type !== REFERENCE_GRAPH_TYPE.NONE
-    ) {
-      return;
-    }
-    try {
-      await this.brewBrewing.saveReferenceFlowProfile(_uuid);
-    } catch (error) {
-      this.uiLog.error('Brew add - Reference graph could not be saved', error);
-      return;
-    }
-    this.data.reference_flow_profile = new ReferenceGraph();
-    this.data.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH;
-    this.data.reference_flow_profile.uuid = _uuid;
   }
 
   private async manageBrewBrewingTimer() {

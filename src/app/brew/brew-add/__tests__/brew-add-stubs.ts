@@ -13,6 +13,7 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UIImage } from '../../../../services/uiImage';
@@ -66,6 +67,7 @@ export function brewAddStubs(): ReturnType<typeof stub>[] {
       UIAnalytics,
       UIBeanHelper,
       UIBrewHelper,
+      UIFileHelper,
       UIHealthKit,
       UIImage,
       UILog,

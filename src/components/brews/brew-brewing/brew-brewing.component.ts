@@ -135,7 +135,6 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIExcel } from '../../../services/uiExcel';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -332,7 +331,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiExcel = inject(UIExcel);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly recordings = inject(BrewRecordings);
@@ -2053,41 +2051,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (typeof this.brewStars !== 'undefined') {
       this.brewStars.setRating(this.data.rating);
     }
-  }
-
-  /**
-   * Writes the graph of the brew and resolves its path; fails when the file
-   * cannot be written. The browser has no files and gives no path. Called by
-   * the add and edit form, as only they know the uuid that names the file.
-   * `_beside` leaves the file of a stored brew alone and writes next to it.
-   */
-  public saveFlowProfile(_uuid: string, _beside = false): Promise<string> {
-    return this.writeGraphFile(
-      'brews/' + _uuid + `_flow_profile${_beside ? '.new' : ''}.json`,
-      this.brewBrewingGraphEl.flow_profile_raw,
-    );
-  }
-
-  /** The same for the reference graph an imported brew brought along. */
-  public saveReferenceFlowProfile(_uuid: string): Promise<string> {
-    return this.writeGraphFile(
-      'importedGraph/' + _uuid + '_flow_profile.json',
-      this.brewBrewingGraphEl.reference_profile_raw,
-    );
-  }
-
-  private async writeGraphFile(
-    _path: string,
-    _flow: BrewFlow,
-  ): Promise<string> {
-    if (!this.platform.is('capacitor')) {
-      return '';
-    }
-    await this.uiFileHelper.replaceInternalFileFromText(
-      JSON.stringify(_flow),
-      _path,
-    );
-    return _path;
   }
 
   public async downloadFlowProfile() {

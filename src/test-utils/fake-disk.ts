@@ -6,17 +6,16 @@
  */
 export class FakeDisk {
   public readonly files = new Map<string, string>();
-  /** Targets a file cannot be moved to. */
-  public readonly failingMoves = new Set<string>();
-  /** Nothing can be written any more, but files can be moved and deleted. */
-  public full = false;
+  /** Says which writes and moves fail, by the path written or moved to. */
+  public refuses: (action: 'write' | 'move', path: string) => boolean = () =>
+    false;
 
   public replaceInternalFileFromText(
     text: string,
     path: string,
   ): Promise<void> {
-    if (this.full) {
-      return Promise.reject(new Error('no space left'));
+    if (this.refuses('write', path)) {
+      return Promise.reject(new Error(`cannot write ${path}`));
     }
     this.files.set(path, text);
     return Promise.resolve();
@@ -28,7 +27,7 @@ export class FakeDisk {
       return Promise.reject(new Error(`no file ${from}`));
     }
     this.files.delete(to);
-    if (this.failingMoves.has(to)) {
+    if (this.refuses('move', to)) {
       return Promise.reject(new Error(`cannot move to ${to}`));
     }
     this.files.delete(from);
@@ -42,7 +41,7 @@ export class FakeDisk {
       : Promise.reject(new Error(`no file ${path}`));
   }
 
-  /** Any information says that the file is there. */
+  /** What it tells of a file does not matter, only that there is one. */
   public statInternalFile(path: string): Promise<object | undefined> {
     return Promise.resolve(this.files.has(path) ? {} : undefined);
   }

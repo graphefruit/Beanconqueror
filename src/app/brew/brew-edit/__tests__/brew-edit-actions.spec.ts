@@ -106,7 +106,7 @@ describe('BrewEditComponent around saving', () => {
         ),
         stub(UIToast, jasmine.createSpyObj('UIToast', ['showInfoToast'])),
         stub(UIAnalytics, jasmine.createSpyObj('UIAnalytics', ['trackEvent'])),
-        stub(UILog, jasmine.createSpyObj('UILog', ['error'])),
+        stub(UILog, jasmine.createSpyObj('UILog', ['log', 'error'])),
         stub(Platform, {
           backButton: {
             subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
@@ -123,7 +123,6 @@ describe('BrewEditComponent around saving', () => {
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
       brewBrewingGraphEl: { flow_profile_raw: new BrewFlow() },
       timer: { isTimerRunning: () => timerRunning, pauseTimer },
-      saveFlowProfile: () => Promise.resolve(''),
     };
     component.brewBrewing = brewBrewing as never;
     component.data = new Brew();

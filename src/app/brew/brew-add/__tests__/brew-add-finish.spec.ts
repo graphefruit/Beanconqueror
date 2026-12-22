@@ -1,6 +1,8 @@
 import { ProviderToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
@@ -18,6 +20,7 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UILog } from '../../../../services/uiLog';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
@@ -34,6 +37,7 @@ import {
   createMockUIAlert,
   createMockUILog,
 } from '../../../../test-utils';
+import { FakeDisk } from '../../../../test-utils/fake-disk';
 import { BrewAddComponent } from '../brew-add.component';
 import { brewAddStubs, stub } from './brew-add-stubs';
 
@@ -54,6 +58,8 @@ describe('BrewAddComponent finish', () => {
   let brewing: any;
   let component: BrewAddComponent;
   let dismiss: jasmine.Spy;
+  let disk: FakeDisk;
+  let capacitor: boolean;
 
   /** A service whose methods answer with a promise. */
   const spies = (token: { name: string }, methods: string[]) =>
@@ -89,6 +95,8 @@ describe('BrewAddComponent finish', () => {
     ]);
     mockUIStorage.getOrFail.and.resolveTo(null);
     mockUIStorage.set.and.resolveTo(true);
+    disk = new FakeDisk();
+    capacitor = true;
     settings = new Settings();
     settings.bean_manage_parameters.openDate = false;
     preparation = { use_custom_parameters: false };
@@ -110,6 +118,8 @@ describe('BrewAddComponent finish', () => {
     TestBed.configureTestingModule({
       providers: [
         ...brewAddStubs(),
+        stub(UIFileHelper, disk),
+        stub(Platform, { is: () => capacitor }),
         stub(UIStorage, mockUIStorage),
         stub(UILog, createMockUILog()),
         stub(TranslateService, createMockTranslateService()),
@@ -167,16 +177,6 @@ describe('BrewAddComponent finish', () => {
         },
         reference_profile_raw: { weight: [2] },
       },
-      saveFlowProfile: jasmine
-        .createSpy('saveFlowProfile')
-        .and.callFake((uuid: string) =>
-          Promise.resolve(`brews/${uuid}_flow_profile.json`),
-        ),
-      saveReferenceFlowProfile: jasmine
-        .createSpy('saveReferenceFlowProfile')
-        .and.callFake((uuid: string) =>
-          Promise.resolve(`importedGraph/${uuid}_flow_profile.json`),
-        ),
     };
   });
 
@@ -196,8 +196,15 @@ describe('BrewAddComponent finish', () => {
     const [stored] = brewStorage.getAllEntries();
     const uuid = stored.config.uuid;
     expect(uuid).toBeTruthy();
-    expect(brewing.saveFlowProfile).toHaveBeenCalledOnceWith(uuid);
-    expect(brewing.saveReferenceFlowProfile).toHaveBeenCalledOnceWith(uuid);
+    const { flow_profile_raw, reference_profile_raw } =
+      brewing.brewBrewingGraphEl;
+    expect([...disk.files]).toEqual([
+      [`brews/${uuid}_flow_profile.json`, JSON.stringify(flow_profile_raw)],
+      [
+        `importedGraph/${uuid}_flow_profile.json`,
+        JSON.stringify(reference_profile_raw),
+      ],
+    ]);
 
     const { config, ...fields } = JSON.parse(JSON.stringify(stored));
     const expected = before;
@@ -369,14 +376,14 @@ describe('BrewAddComponent finish', () => {
     expect(mockUIStorage.set.calls.count()).toBe(1);
     expect(events.map((event) => event.type)).toEqual(['ADD']);
     const [stored] = brewStorage.getAllEntries();
-    expect(brewing.saveFlowProfile).not.toHaveBeenCalled();
+    expect(disk.files.size).toBe(0);
     expect(stored.flow_profile).toBe('');
     expect(stored.reference_flow_profile.type).toBe(REFERENCE_GRAPH_TYPE.NONE);
     expect(stored.config.unix_timestamp).toBeGreaterThanOrEqual(savedAfter);
   });
 
   it('keeps the flow profile empty without a file system, and says nothing', async () => {
-    brewing.saveFlowProfile.and.resolveTo('');
+    capacitor = false;
     component = createComponent(true);
 
     await component.finish();
@@ -388,7 +395,7 @@ describe('BrewAddComponent finish', () => {
   });
 
   it('still stores the brew when its flow profile cannot be written, and says so', async () => {
-    brewing.saveFlowProfile.and.rejectWith(new Error('disk full'));
+    disk.refuses = (action) => action === 'write';
     component = createComponent(true);
     const order: string[] = [];
     const { showMessage, hideLoadingSpinner } = service(UIAlert);
@@ -413,8 +420,7 @@ describe('BrewAddComponent finish', () => {
   });
 
   it('refers to no reference graph that could not be written, and only logs it: the graph of the brew is saved', async () => {
-    const failure = new Error('disk full');
-    brewing.saveReferenceFlowProfile.and.rejectWith(failure);
+    disk.refuses = (_action, path) => path.startsWith('importedGraph/');
     component = createComponent(true);
 
     await component.finish();
@@ -427,7 +433,7 @@ describe('BrewAddComponent finish', () => {
     expect(service(UIAlert).showMessage).not.toHaveBeenCalled();
     expect(service(UILog).error).toHaveBeenCalledOnceWith(
       jasmine.any(String),
-      failure,
+      jasmine.any(Error),
     );
   });
 
@@ -465,13 +471,10 @@ describe('BrewAddComponent finish', () => {
     expect(brewStorage.getAllEntries().length).toBe(1);
     expect(stored.note).toBe('Sweet');
     // The same files again, none is left behind under another name.
-    expect(brewing.saveFlowProfile.calls.allArgs()).toEqual([
-      [stored.config.uuid],
-      [stored.config.uuid],
+    expect([...disk.files.keys()]).toEqual([
+      `brews/${stored.config.uuid}_flow_profile.json`,
+      `importedGraph/${stored.config.uuid}_flow_profile.json`,
     ]);
-    expect(brewing.saveReferenceFlowProfile).toHaveBeenCalledOnceWith(
-      stored.config.uuid,
-    );
     expect(service(UIToast).showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_BREW_ADDED_SUCCESSFULLY',
     );

@@ -29,7 +29,6 @@ import {
   sleep,
 } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
-import { storedOrReported } from '../../../classes/storedOrReported';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
@@ -41,24 +40,16 @@ import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
-import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
-import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import {
-  reconcileFormBeans,
-  writeBeansToSave,
-} from '../../../stores/brews/brew-bean-form-rules';
-import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { reconcileFormBeans } from '../../../stores/brews/brew-bean-form-rules';
 import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
   brewFormChanged,
   BrewFormState,
   brewFormState,
-  flowPoints,
 } from '../../../stores/brews/brew-form-rules';
 import { BrewSaveRunner } from '../../../stores/brews/brew-save-runner';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
@@ -86,16 +77,12 @@ declare var window;
 })
 export class BrewEditComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly brewCommands = inject(BrewCommands);
   private readonly uiHelper = inject(UIHelper);
   private readonly saveRunner = inject(BrewSaveRunner);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiImage = inject(UIImage);
-  private readonly uiLog = inject(UILog);
 
   public static readonly COMPONENT_ID: string = 'brew-edit';
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
@@ -216,10 +203,6 @@ export class BrewEditComponent implements OnInit {
     });
   }
 
-  /**
-   * Stores the brew of the form and its graph. Resolves undefined when the
-   * brew could not be stored, which has been reported then.
-   */
   private async storeBrew(): Promise<SavedBrew | undefined> {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
       this.brewBrewing?.timer?.pauseTimer('click');
@@ -231,109 +214,11 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
-    // Editing empties nothing: a value stays when its field is off by now.
-    writeBeansToSave(this.data);
-
-    const { path, lost } = await this.writeNewGraph();
-    if (!(await this.storeWithGraph(path))) {
-      return undefined;
-    }
-    const flowProfileLost = path ? !(await this.takeNewGraph(path)) : lost;
-    await this.deleteUnreferencedFlowProfile();
-    return { brew: this.data, flowProfileLost };
-  }
-
-  /**
-   * Writes the graph of the form before the brew is stored. A graph the brew
-   * already has stays until then, and the new one is written beside it: a
-   * save that fails leaves both as they were. A first graph gets its name at
-   * once, so nothing can go wrong with it once the brew is stored. There is
-   * no path without a graph, nor in the browser, which has no files.
-   */
-  private async writeNewGraph(): Promise<{ path?: string; lost: boolean }> {
-    const flow = this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw;
-    if (flowPoints(flow) === 0) {
-      return { lost: false };
-    }
-    try {
-      const path = await this.brewBrewing.saveFlowProfile(
-        this.data.config.uuid,
-        !!this.brew?.flow_profile,
-      );
-      return { path, lost: false };
-    } catch (error) {
-      this.uiLog.error('Brew edit - The graph could not be written', error);
-      return { lost: true };
-    }
-  }
-
-  /**
-   * Stores the brew, with the graph written at `path` if there is one. When
-   * that fails, the brew of the form has the graph from before, and the new
-   * file is gone.
-   */
-  private async storeWithGraph(path: string | undefined): Promise<boolean> {
-    const before = this.data.flow_profile;
-    let stored = false;
-    try {
-      if (path) {
-        this.data.flow_profile = this.data.getGraphPath();
-      }
-      stored = await storedOrReported(this.uiAlert, () =>
-        this.brewCommands.update(this.data),
-      );
-    } finally {
-      if (!stored) {
-        this.data.flow_profile = before;
-        await this.dropNewGraph(path);
-      }
-    }
-    return stored;
-  }
-
-  /**
-   * The brew is stored, so a graph written beside the former one takes its
-   * place. Resolves whether it did; else the brew keeps the former one.
-   */
-  private async takeNewGraph(path: string): Promise<boolean> {
-    if (path === this.data.flow_profile) {
-      return true;
-    }
-    try {
-      await this.uiFileHelper.renameInternalFile(path, this.data.flow_profile);
-      return true;
-    } catch (error) {
-      this.uiLog.error('Brew edit - The graph could not be replaced', error);
-      return false;
-    }
-  }
-
-  private async dropNewGraph(path: string | undefined): Promise<void> {
-    if (!path) {
-      return;
-    }
-    try {
-      await this.uiFileHelper.deleteInternalFile(path);
-    } catch {
-      // The next save writes it again; a file that is left over does no harm.
-    }
-  }
-
-  /**
-   * Removes the graph file the brew had when editing started, once the
-   * stored brew no longer refers to it. Runs only after the brew was stored,
-   * so a failure leaves a file too many and not a brew without its file.
-   */
-  private async deleteUnreferencedFlowProfile(): Promise<void> {
-    const storedFlowProfile = this.brew?.flow_profile;
-    if (!storedFlowProfile || storedFlowProfile === this.data.flow_profile) {
-      return;
-    }
-    try {
-      await this.uiFileHelper.deleteInternalFile(storedFlowProfile);
-    } catch {
-      // The brew is stored; a file that is left over does no harm.
-    }
+    return this.saveRunner.edit({
+      brew: this.data,
+      flow: this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
+      formerGraph: this.brew?.flow_profile,
+    });
   }
 
   public async popoverActionsBrew() {

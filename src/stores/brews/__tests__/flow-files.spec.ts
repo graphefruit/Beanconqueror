@@ -1,0 +1,170 @@
+import { TestBed } from '@angular/core/testing';
+
+import { Platform } from '@ionic/angular';
+
+import { BrewFlow } from '../../../classes/brew/brewFlow';
+import { UIFileHelper } from '../../../services/uiFileHelper';
+import { UILog } from '../../../services/uiLog';
+import { createMockUILog, itKnownWrong } from '../../../test-utils';
+import { FakeDisk } from '../../../test-utils/fake-disk';
+import { FlowFiles } from '../flow-files';
+
+const PATH = 'brews/a_flow_profile.json';
+
+describe('FlowFiles', () => {
+  const flow = new BrewFlow();
+  const graph = JSON.stringify(flow);
+  let disk: FakeDisk;
+  let capacitor: boolean;
+  let files: FlowFiles;
+
+  beforeEach(() => {
+    disk = new FakeDisk();
+    capacitor = true;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UIFileHelper, useValue: disk },
+        { provide: Platform, useValue: { is: () => capacitor } },
+        { provide: UILog, useValue: createMockUILog() },
+      ],
+    });
+    files = TestBed.inject(FlowFiles);
+  });
+
+  describe('writing a graph', () => {
+    it('gives the path its entry is to name', async () => {
+      expect(await files.write(PATH, flow)).toBe(PATH);
+
+      expect([...disk.files]).toEqual([[PATH, graph]]);
+    });
+
+    it('fails when the file cannot be written, so the caller can tell', async () => {
+      disk.refuses = (action) => action === 'write';
+
+      await expectAsync(files.write(PATH, flow)).toBeRejected();
+    });
+
+    it('gives no path in the browser, which has no files', async () => {
+      capacitor = false;
+
+      expect(await files.write(PATH, flow)).toBe('');
+      expect(disk.files.size).toBe(0);
+    });
+  });
+
+  describe('storing an entry with its graph', () => {
+    let store: jasmine.Spy<(path: string) => Promise<boolean>>;
+    let onDiskWhileStoring: [string, string][];
+
+    beforeEach(() => {
+      store = jasmine.createSpy('store').and.callFake(() => {
+        onDiskWhileStoring = [...disk.files];
+        return Promise.resolve(true);
+      });
+    });
+
+    it('replaces the former graph only once the entry is stored', async () => {
+      disk.files.set(PATH, 'former');
+
+      expect(await files.replace(PATH, flow, store)).toBe('replaced');
+
+      expect(store).toHaveBeenCalledOnceWith(PATH);
+      expect(onDiskWhileStoring).toContain([PATH, 'former']);
+      expect([...disk.files]).toEqual([[PATH, graph]]);
+    });
+
+    it('gives a first graph its name at once, so it needs no move', async () => {
+      disk.refuses = (action) => action === 'move';
+
+      expect(await files.replace(PATH, flow, store)).toBe('replaced');
+
+      expect(store).toHaveBeenCalledOnceWith(PATH);
+      expect([...disk.files]).toEqual([[PATH, graph]]);
+    });
+
+    for (const [name, answer] of Object.entries({
+      'is not stored': () => Promise.resolve(false),
+      'cannot be stored for an error': () =>
+        Promise.reject(new Error('storage closed')),
+    })) {
+      it(`keeps the former graph when the entry ${name}`, async () => {
+        disk.files.set(PATH, 'former');
+
+        const result = await files
+          .replace(PATH, flow, answer)
+          .catch(() => 'failed');
+
+        expect(['notStored', 'failed']).toContain(result);
+        expect([...disk.files]).toEqual([[PATH, 'former']]);
+      });
+
+      it(`leaves no first graph behind when the entry ${name}`, async () => {
+        const result = await files
+          .replace(PATH, flow, answer)
+          .catch(() => 'failed');
+
+        expect(['notStored', 'failed']).toContain(result);
+        expect(disk.files.size).toBe(0);
+      });
+    }
+
+    it('stores nothing when the graph cannot be written', async () => {
+      disk.files.set(PATH, 'former');
+      disk.refuses = (action) => action === 'write';
+
+      expect(await files.replace(PATH, flow, store)).toBe('notWritten');
+
+      expect(store).not.toHaveBeenCalled();
+      expect([...disk.files]).toEqual([[PATH, 'former']]);
+    });
+
+    it('tells when the new graph cannot take the place of the former one', async () => {
+      disk.files.set(PATH, 'former');
+      disk.refuses = (action) => action === 'move';
+
+      expect(await files.replace(PATH, flow, store)).toBe('notReplaced');
+
+      expect(store).toHaveBeenCalledTimes(1);
+    });
+
+    itKnownWrong(
+      'keeps the former graph when the new one cannot take its place',
+      'it is gone: a move deletes the file at its target before it fails',
+      async () => {
+        disk.files.set(PATH, 'former');
+        disk.refuses = (action) => action === 'move';
+
+        await files.replace(PATH, flow, store);
+
+        expect(disk.files.get(PATH)).toBe('former');
+      },
+    );
+
+    it('stores the entry without a path in the browser', async () => {
+      capacitor = false;
+
+      expect(await files.replace(PATH, flow, store)).toBe('replaced');
+      expect(store).toHaveBeenCalledOnceWith('');
+
+      store.and.resolveTo(false);
+      expect(await files.replace(PATH, flow, store)).toBe('notStored');
+      expect(disk.files.size).toBe(0);
+    });
+  });
+
+  describe('deleting a graph', () => {
+    it('removes its file', async () => {
+      disk.files.set(PATH, 'former');
+
+      await files.delete(PATH);
+
+      expect(disk.files.size).toBe(0);
+    });
+
+    it('goes on where there is no file or no path', async () => {
+      await expectAsync(files.delete(PATH)).toBeResolved();
+      await expectAsync(files.delete('')).toBeResolved();
+      await expectAsync(files.delete(undefined)).toBeResolved();
+    });
+  });
+});
