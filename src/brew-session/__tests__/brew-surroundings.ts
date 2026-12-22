@@ -10,12 +10,18 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
-import { ModalController, NavController, Platform } from '@ionic/angular';
+import {
+  IonModalToken,
+  ModalController,
+  NavController,
+  Platform,
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject, Subscription } from 'rxjs';
 
+import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
 import { Brew, BrewInstanceHelper } from '../../classes/brew/brew';
 import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
@@ -25,6 +31,7 @@ import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { beanconquerorIcons } from '../../generated/icon-registry';
 import { Announcer } from '../../services/a11y/announcer.service';
@@ -33,8 +40,6 @@ import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../services/hapticService/haptic.service';
-import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -61,12 +66,15 @@ import {
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../test-utils/memory-database';
+import { BrewPhone } from './brew-phone';
 import type { BrewSetup } from './brew-session-driver';
+import { MachineStub } from './machine-stubs';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
-/** The uuid of the stored method. */
+/** The uuid of the stored method, and of the one to change to. */
 export const METHOD = 'method';
+export const OTHER_METHOD = 'other method';
 
 const BLANK_ICON =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>';
@@ -83,20 +91,30 @@ function stored<T extends { config: { uuid: string } }>(
   return jsonCopy(entry);
 }
 
-/** The database of someone with one bean, one grinder and one method. */
+/** A method of the style, with the machine that is connected to it. */
+function storedMethod(
+  uuid: string,
+  style: PREPARATION_STYLE_TYPE,
+  machine: MachineStub | undefined,
+): Preparation {
+  const entry: Preparation = Object.assign(new Preparation(), {
+    name: uuid,
+    style_type: style,
+    type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
+  });
+  Object.assign(entry.connectedPreparationDevice, machine?.connection);
+  return stored(entry, uuid);
+}
+
+/** The database of someone with one bean, one grinder and a method or two. */
 export function storedData(setup: BrewSetup): Record<string, unknown[]> {
-  const { machine } = setup;
+  const { style, otherMachine } = setup;
+  const machine = setup.machine ?? otherMachine;
   const settings = Object.assign(
     new Settings(),
     { scale_id: 'scale' },
     setup.settings,
   );
-  const method: Preparation = Object.assign(new Preparation(), {
-    name: 'Method',
-    style_type: setup.style,
-    type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
-  });
-  Object.assign(method.connectedPreparationDevice, machine?.connection);
   // A new brew takes the settings of the machine from the brew before.
   const before = Object.assign(new Brew(), {
     method_of_preparation: METHOD,
@@ -104,13 +122,22 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
       type: machine?.connection.type,
       params: machine?.brewParams,
     },
+    ...setup.before,
   });
   return {
     SETTINGS: [stored(settings, 'settings')],
     BEANS: [stored(Object.assign(new Bean(), { name: 'Bean' }), 'bean')],
     MILL: [stored(Object.assign(new Mill(), { name: 'Grinder' }), 'mill')],
-    PREPARATION: [stored(method, METHOD)],
-    BREWS: machine && setup.mode === 'form' ? [stored(before, 'before')] : [],
+    PREPARATION: [
+      storedMethod(METHOD, style, setup.machine),
+      ...(otherMachine
+        ? [storedMethod(OTHER_METHOD, style, otherMachine)]
+        : []),
+    ],
+    BREWS:
+      (machine || setup.before) && setup.mode === 'form'
+        ? [stored(before, 'before')]
+        : [],
   };
 }
 
@@ -118,16 +145,6 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
 const WITHOUT_A_PART: readonly Provider[] = [
   { provide: HttpClient, useValue: {} },
   { provide: NavController, useValue: {} },
-  { provide: HapticService, useValue: { vibrate: done } },
-  {
-    provide: TextToSpeechService,
-    useValue: {
-      speak: nothing,
-      speakInFull: nothing,
-      speakTime: nothing,
-      end: nothing,
-    },
-  },
   { provide: ThemeService, useValue: { dark: signal(false) } },
   {
     provide: UIAnalytics,
@@ -227,20 +244,35 @@ export class BrewSurroundings {
   public readonly errors: string[] = [];
   public readonly files = new Map<string, string>();
   public readonly db = new MemoryDatabase();
+  public readonly phone: BrewPhone;
   /** A message to wait is shown. */
   public busy = false;
+  /** How the user answers a question of the app. */
+  public answer: 'YES' | 'NO' = 'YES';
+  /** The form in its dialog. */
+  public form: Element | undefined;
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
   /** Every device the app was connected to. */
   private readonly devices = new Set<BluetoothScale | PressureDevice>();
-  /** What waits for the end of each dialog that is open. */
+  /** What waits for the end of each dialog that is open, that of the form first. */
   private readonly dialogs = new Map<string, (result: object) => void>();
+  /** The dialog around the form, as far as the form knows it. */
+  private readonly formDialog = new EventTarget() as HTMLIonModalElement;
   private answerCountdown: (role: string) => void = nothing;
   private removeIcons: () => void = nothing;
   private readonly cacheSubscriptions: Subscription[] = [];
 
-  /** `inBrowser`: the build that runs without the plugins of a phone. */
-  public constructor(private readonly inBrowser = false) {}
+  /**
+   * `inBrowser`: the build that runs without the plugins of a phone.
+   * `voiceOver`: the phone is an iPhone with VoiceOver.
+   */
+  public constructor(
+    private readonly inBrowser = false,
+    voiceOver = false,
+  ) {
+    this.phone = new BrewPhone(voiceOver);
+  }
 
   /** Installs the clock and reads the entries `stored` under each key. */
   public async setUp(stored: Record<string, unknown[]>): Promise<void> {
@@ -288,6 +320,27 @@ export class BrewSurroundings {
     const close = this.dialogs.get(id);
     close?.(result);
     return this.dialogs.delete(id);
+  }
+
+  /** The back button closes the dialog on top, as Ionic has it; that of the form may ask first. */
+  public async pressBack(): Promise<void> {
+    const open = [...this.dialogs.keys()];
+    const { canDismiss } = this.formDialog;
+    if (
+      open.length === 1 &&
+      typeof canDismiss === 'function' &&
+      !(await canDismiss(undefined, 'backdrop'))
+    ) {
+      return;
+    }
+    this.closeDialog(open.at(-1));
+  }
+
+  /** The texts of the app in English instead of their keys. */
+  public speakEnglish(): void {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
   }
 
   /** Taps a button of the countdown before an automatic save. */
@@ -362,15 +415,17 @@ export class BrewSurroundings {
       { provide: UILog, useValue: log },
       { provide: UIToast, useValue: this.toasts() },
       { provide: ModalController, useValue: this.modals() },
+      { provide: IonModalToken, useValue: this.formDialog },
       { provide: UIFileHelper, useValue: this.fileHelper() },
       { provide: Announcer, useValue: this.announcer() },
-      ...this.phone(),
+      ...this.phone.providers(),
+      ...this.platform(),
       ...WITHOUT_A_PART,
     ];
   }
 
-  private phone(): Provider[] {
-    const names = this.inBrowser ? ['mobileweb'] : ['capacitor', 'android'];
+  private platform(): Provider[] {
+    const names = this.inBrowser ? ['mobileweb'] : this.phone.platforms;
     return [
       {
         provide: Platform,
@@ -441,7 +496,7 @@ export class BrewSurroundings {
         return Promise.resolve();
       },
       showMessage: tell,
-      showConfirm: (message: string) => tell(message).then(() => 'YES'),
+      showConfirm: (message: string) => tell(message).then(() => this.answer),
     };
   }
 
@@ -481,6 +536,10 @@ export class BrewSurroundings {
         this.closed.push(id);
         return Promise.resolve(true);
       },
+      getTop: () =>
+        Promise.resolve({
+          querySelector: () => (this.dialogs.size === 1 ? this.form : null),
+        }),
     };
   }
 
