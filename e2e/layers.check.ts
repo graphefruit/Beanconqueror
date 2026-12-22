@@ -72,10 +72,11 @@ describe('the screens and components', () => {
   });
 
   test('stay below 600 lines, but for the large files of before', async () => {
-    const limit = async (file: string) =>
-      (await eslint.calculateConfigForFile(join(ROOT, file))).rules?.[
-        'max-lines'
-      ]?.[1]?.max;
+    const limit = async (file: string): Promise<number | undefined> => {
+      const config = await eslint.calculateConfigForFile(join(ROOT, file));
+      const entry = (config?.rules?.['max-lines'] ?? []) as unknown[];
+      return (entry[1] as { max: number } | undefined)?.max;
+    };
     assert.equal(await limit('src/app/new-screen/probe.ts'), 600);
     assert.equal(await limit('src/services/probe.ts'), 600);
     assert.equal(await limit('src/app/app.component.ts'), undefined);
