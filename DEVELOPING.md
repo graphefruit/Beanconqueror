@@ -63,6 +63,8 @@ pnpm test:coverage # as in CI; the HTML report lands in coverage/
 or lines covered, or when no unit test loads it. New files need no list entry. Only the old code in
 `tools/coverage-old-code.json` is exempt, and that list may only shrink: an entry that reaches 80 %
 or no longer exists fails the run until it is removed, and `pnpm check:ratchets` fails a new entry.
+New code in an old file needs tests, too: `tools/coverage-floor.json` holds how many statements of
+each may lack one, and a run with more fails.
 Spec files, `__tests__` folders and files without code of their own (only types, re-exports or an
 `export default` value without functions) are skipped. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage).
 
