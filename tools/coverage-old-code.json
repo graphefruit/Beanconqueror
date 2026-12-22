@@ -52,7 +52,6 @@
   "src/classes/preparationDevice/gaggimate/gaggimateDevice.ts",
   "src/classes/preparationDevice/gaggiuino/gaggiuinoDevice.ts",
   "src/classes/preparationDevice/preparationDevice.ts",
-  "src/classes/preparationDevice/xenia/xeniaDevice.ts",
   "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts",
   "src/generated/src/classes/bean/bean.ts",
   "src/main.ts",
