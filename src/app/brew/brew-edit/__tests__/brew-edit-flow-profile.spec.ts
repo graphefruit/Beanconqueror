@@ -14,7 +14,9 @@ describe('BrewEditComponent flow profile file', () => {
   let brewCommands: jasmine.SpyObj<any>;
   let brewBrewing: jasmine.SpyObj<any>;
   let modalController: jasmine.SpyObj<any>;
-  let uiAlert: jasmine.SpyObj<Pick<UIAlert, 'showMessage'>>;
+  let uiAlert: jasmine.SpyObj<
+    Pick<UIAlert, 'showMessage' | 'showMessageWithDetails'>
+  >;
   let graph: { flow_profile_raw: BrewFlow };
   let calls: string[];
   let storedFlowProfile: string | undefined;
@@ -52,6 +54,7 @@ describe('BrewEditComponent flow profile file', () => {
     modalController = jasmine.createSpyObj('ModalController', ['dismiss']);
     uiAlert = jasmine.createSpyObj('UIAlert', {
       showMessage: Promise.resolve(),
+      showMessageWithDetails: Promise.resolve(),
     });
 
     component = Object.assign(Object.create(BrewEditComponent.prototype), {
@@ -253,15 +256,35 @@ describe('BrewEditComponent flow profile file', () => {
       ) as BrewBrewingComponent;
     }
 
-    it('keeps brew and graph as they were when the brew could not be stored', async () => {
-      resetGraph();
-      graph.flow_profile_raw = recordedFlow();
-      brewCommands.update.and.resolveTo(false);
+    const failures: Record<string, () => Promise<boolean>> = {
+      'could not be stored': () => Promise.resolve(false),
+      'could not be stored for an error': () =>
+        Promise.reject(new Error('storage closed')),
+    };
+    for (const [name, update] of Object.entries(failures)) {
+      it(`keeps brew and graph as they were when the brew ${name}`, async () => {
+        resetGraph();
+        graph.flow_profile_raw = recordedFlow();
+        brewCommands.update.and.callFake(update);
 
-      await component.updateBrew();
+        await component.updateBrew();
 
-      expect([...files]).toEqual([[STORED_PATH, 'stored graph']]);
-    });
+        expect([...files]).toEqual([[STORED_PATH, 'stored graph']]);
+        expect(component.data.flow_profile).toBe('');
+      });
+
+      it(`leaves no first graph behind when the brew ${name}`, async () => {
+        files.clear();
+        onDisk('');
+        graph.flow_profile_raw = recordedFlow();
+        brewCommands.update.and.callFake(update);
+
+        await component.updateBrew();
+
+        expect([...files]).toEqual([]);
+        expect(component.data.flow_profile).toBe('');
+      });
+    }
 
     it('replaces the stored graph only once the brew is stored', async () => {
       let whileStoring: string | undefined;
@@ -319,7 +342,6 @@ describe('BrewEditComponent flow profile file', () => {
       graph.flow_profile_raw = recordedFlow();
       brewCommands.update.and.resolveTo(false);
       await component.updateBrew();
-      expect([...files]).toEqual([]);
       graph.flow_profile_raw = new BrewFlow();
       brewCommands.update.and.callFake((_brew: Brew) => {
         storedFlowProfile = _brew.flow_profile;

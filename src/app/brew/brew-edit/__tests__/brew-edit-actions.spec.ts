@@ -1,3 +1,4 @@
+import { ProviderToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
@@ -27,7 +28,11 @@ import { BrewEditComponent } from '../brew-edit.component';
 describe('BrewEditComponent around saving', () => {
   let settings: Settings;
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
-  let uiAlert: { showConfirm: jasmine.Spy; showMessage: jasmine.Spy };
+  let uiAlert: {
+    showConfirm: jasmine.Spy;
+    showMessage: jasmine.Spy;
+    showMessageWithDetails: jasmine.Spy;
+  };
   let uiHelper: {
     deviceKeepAwake: jasmine.Spy;
     deviceAllowSleepAgain: jasmine.Spy;
@@ -50,7 +55,11 @@ describe('BrewEditComponent around saving', () => {
       'dismiss',
       'create',
     ]);
-    uiAlert = jasmine.createSpyObj('UIAlert', ['showConfirm', 'showMessage']);
+    uiAlert = jasmine.createSpyObj('UIAlert', [
+      'showConfirm',
+      'showMessage',
+      'showMessageWithDetails',
+    ]);
     uiHelper = jasmine.createSpyObj('UIHelper', [
       'deviceKeepAwake',
       'deviceAllowSleepAgain',
@@ -75,21 +84,31 @@ describe('BrewEditComponent around saving', () => {
           update: jasmine.createSpy('update').and.resolveTo(true),
         }),
         stub(UIFileHelper, { deleteInternalFile: () => Promise.resolve() }),
-        stub(UIPreparationHelper, {
-          doMachineSpecificSyncs: () => Promise.resolve(),
-        }),
-        stub(VisualizerService, {
-          uploadToVisualizer: jasmine.createSpy('uploadToVisualizer'),
-        }),
-        stub(BrewTrackingService, { trackBrew: () => undefined }),
-        stub(UIToast, { showInfoToast: () => undefined }),
-        stub(UIAnalytics, { trackEvent: () => undefined }),
+        stub(
+          UIPreparationHelper,
+          jasmine.createSpyObj('UIPreparationHelper', {
+            doMachineSpecificSyncs: Promise.resolve(),
+          }),
+        ),
+        stub(
+          VisualizerService,
+          jasmine.createSpyObj('VisualizerService', {
+            uploadToVisualizer: Promise.resolve(),
+          }),
+        ),
+        stub(
+          BrewTrackingService,
+          jasmine.createSpyObj('BrewTrackingService', ['trackBrew']),
+        ),
+        stub(UIToast, jasmine.createSpyObj('UIToast', ['showInfoToast'])),
+        stub(UIAnalytics, jasmine.createSpyObj('UIAnalytics', ['trackEvent'])),
+        stub(UILog, jasmine.createSpyObj('UILog', ['error'])),
         stub(Platform, {
           backButton: {
             subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
           },
         }),
-        ...[AlertController, UIBrewHelper, UILog].map((token) => stub(token)),
+        ...[AlertController, UIBrewHelper].map((token) => stub(token)),
       ],
     });
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());
@@ -108,6 +127,11 @@ describe('BrewEditComponent around saving', () => {
     component.data.config.unix_timestamp = 1700000000;
     spyOn(component.data, 'getPreparation').and.returnValue({} as never);
   });
+
+  /** A service of the form that a test reads or lets fail. */
+  function service(token: ProviderToken<unknown>): Record<string, jasmine.Spy> {
+    return TestBed.inject(token) as Record<string, jasmine.Spy>;
+  }
 
   function press(_action: string): void {
     (component as unknown as { barPressed: (_a: string) => void }).barPressed(
@@ -225,17 +249,93 @@ describe('BrewEditComponent around saving', () => {
     expect(modalController.dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('can be saved again after an error', async () => {
-    const storage = TestBed.inject(UIBrewStorage) as unknown as {
-      update: jasmine.Spy;
-    };
-    storage.update.and.rejectWith(new Error('storage closed'));
-    await expectAsync(component.updateBrew()).toBeRejected();
+  it('says that an error kept the brew from being stored, stays open and can be saved again', async () => {
+    const { update } = service(UIBrewStorage);
+    const error = new Error('storage closed');
+    update.and.rejectWith(error);
+    component.data.note = 'Sweet';
 
-    storage.update.and.resolveTo(true);
     await component.updateBrew();
 
+    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'BREW_NOT_SAVED',
+      error,
+    );
+    expect(modalController.dismiss).not.toHaveBeenCalled();
+    expect(service(UIToast).showInfoToast).not.toHaveBeenCalled();
+    expect(component.data.note).toBe('Sweet');
+
+    update.and.resolveTo(true);
+    await component.updateBrew();
+
+    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledTimes(1);
     expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a step that fails after the brew was stored', () => {
+    /** `later`: the step is asynchronous, so it rejects. */
+    const steps: {
+      name: string;
+      ran: () => jasmine.Spy;
+      later?: boolean;
+    }[] = [
+      {
+        name: 'the photos removed in the form',
+        ran: () => service(UIImage).deleteRemovedPhotos,
+        later: true,
+      },
+      {
+        name: 'the note to the machine',
+        ran: () => service(UIPreparationHelper).doMachineSpecificSyncs,
+        later: true,
+      },
+      {
+        name: 'the upload to Visualizer',
+        ran: () => service(VisualizerService).uploadToVisualizer,
+        later: true,
+      },
+      {
+        name: 'the brew of a scanned bean',
+        ran: () => service(BrewTrackingService).trackBrew,
+      },
+      {
+        name: 'the statistics of the brew',
+        ran: () => service(UIAnalytics).trackEvent,
+      },
+    ];
+
+    for (const { name, ran, later } of steps) {
+      it(`leaves the brew saved and the form closed: ${name}`, async () => {
+        settings.visualizer_active = true;
+        settings.visualizer_upload_automatic = true;
+        component.data.flow_profile = 'brews/brew-1_flow_profile.json';
+        const failure = new Error('no connection');
+        if (later) {
+          ran().and.rejectWith(failure);
+        } else {
+          ran().and.throwError(failure);
+        }
+
+        await component.updateBrew();
+        // A step nobody waits for reports a moment later.
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(service(UIBrewStorage).update).toHaveBeenCalledTimes(1);
+        expect(service(UIToast).showInfoToast).toHaveBeenCalledOnceWith(
+          'TOAST_BREW_EDITED_SUCCESSFULLY',
+        );
+        expect(uiAlert.showMessage).not.toHaveBeenCalled();
+        expect(uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
+        expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+        for (const step of steps) {
+          expect(step.ran()).withContext(step.name).toHaveBeenCalled();
+        }
+        expect(service(UILog).error).toHaveBeenCalledOnceWith(
+          jasmine.any(String),
+          failure,
+        );
+      });
+    }
   });
 
   it('pauses a running timer before saving and stores the changed date', async () => {

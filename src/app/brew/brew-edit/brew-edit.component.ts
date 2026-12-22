@@ -66,6 +66,7 @@ import {
   brewFormState,
   flowPoints,
 } from '../../../stores/brews/brew-form-rules';
+import { afterSaving, SavedBrew } from '../../../stores/brews/brew-save-runner';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 
 declare var window;
@@ -221,16 +222,31 @@ export class BrewEditComponent implements OnInit {
       return;
     }
     this.saving = true;
-    let saved = false;
+    let saved: SavedBrew | undefined;
     try {
-      saved = await this.saveBrew();
+      saved = await this.storeBrew();
+    } catch (error) {
+      this.uiLog.error('Brew edit - The brew could not be saved', error);
+      await this.uiAlert.showMessageWithDetails('BREW_NOT_SAVED', error);
     } finally {
-      this.saving = saved;
+      this.saving = saved !== undefined;
+    }
+    if (!saved) {
+      // The form stays open with what was entered.
+      return;
+    }
+    try {
+      await this.followUp(saved);
+    } finally {
+      this.dismiss();
     }
   }
 
-  /** Resolves whether the brew was stored; the form closes then. */
-  private async saveBrew(): Promise<boolean> {
+  /**
+   * Stores the brew of the form and its graph. Resolves undefined when the
+   * brew could not be stored, which has been reported then.
+   */
+  private async storeBrew(): Promise<SavedBrew | undefined> {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
       this.brewBrewing?.timer?.pauseTimer('click');
 
@@ -244,54 +260,35 @@ export class BrewEditComponent implements OnInit {
     // Editing empties nothing: a value stays when its field is off by now.
     writeBeansToSave(this.data);
 
-    const newGraph = await this.writeNewGraph();
-    const flowProfile = this.data.flow_profile;
-    if (newGraph) {
-      this.data.flow_profile = this.data.getGraphPath();
+    const { path, lost } = await this.writeNewGraph();
+    if (!(await this.storeWithGraph(path))) {
+      return undefined;
     }
-    if (
-      !(await storedOrReported(this.uiAlert, () =>
-        this.brewCommands.update(this.data),
-      ))
-    ) {
-      // The form stays open with what was entered.
-      this.data.flow_profile = flowProfile;
-      await this.dropNewGraph(newGraph);
-      return false;
-    }
-    const graphSaved = await this.takeNewGraph(newGraph);
+    return {
+      brew: this.data,
+      flowProfileLost: path ? !(await this.takeNewGraph(path)) : lost,
+    };
+  }
+
+  /** What follows the stored brew, each step whether or not another failed. */
+  private async followUp({ brew, flowProfileLost }: SavedBrew): Promise<void> {
+    const step = (name: string, run: () => unknown) =>
+      afterSaving(this.uiLog, name, run);
     await this.deleteUnreferencedFlowProfile();
-    await this.uiImage.deleteRemovedPhotos(this.data);
-
-    void this.uiPreparationHelper.doMachineSpecificSyncs(this.data);
-
-    if (
-      this.settings.visualizer_active &&
-      this.settings.visualizer_upload_automatic
-    ) {
-      if (this.data.flow_profile && graphSaved) {
-        this.visualizerService.uploadToVisualizer(this.data);
-      }
+    await step('deleting the removed photos', () =>
+      this.uiImage.deleteRemovedPhotos(brew),
+    );
+    // What goes over the network is not awaited, else the form stays open for it.
+    void step('telling the machine', () =>
+      this.uiPreparationHelper.doMachineSpecificSyncs(brew),
+    );
+    if (!flowProfileLost) {
+      void step('uploading to Visualizer', () => this.uploadToVisualizer(brew));
     }
-
-    this.brewTracking.trackBrew(this.data);
-
+    await step('tracking the brew', () => this.brewTracking.trackBrew(brew));
     this.uiToast.showInfoToast('TOAST_BREW_EDITED_SUCCESSFULLY');
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.EDIT_FINISH,
-    );
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.EDIT_FINISH_PREPARATION_TYPE,
-      this.data.getPreparation().type,
-    );
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.EDIT_FINISH_PREPARATION_STYLE,
-      this.data.getPreparation().style_type,
-    );
-    if (!graphSaved) {
+    await step('the statistics of the brew', () => this.trackEditedBrew(brew));
+    if (flowProfileLost) {
       await this.uiAlert.showMessage(
         'BREW_GRAPH_NOT_SAVED',
         'CARE',
@@ -299,39 +296,87 @@ export class BrewEditComponent implements OnInit {
         true,
       );
     }
-    this.dismiss();
-    return true;
+  }
+
+  private async uploadToVisualizer(brew: Brew): Promise<void> {
+    if (
+      this.settings.visualizer_active &&
+      this.settings.visualizer_upload_automatic &&
+      brew.flow_profile
+    ) {
+      await this.visualizerService.uploadToVisualizer(brew);
+    }
+  }
+
+  private trackEditedBrew(brew: Brew): void {
+    const { type, style_type } = brew.getPreparation();
+    const { TITLE, ACTIONS } = BREW_TRACKING;
+    this.uiAnalytics.trackEvent(TITLE, ACTIONS.EDIT_FINISH);
+    this.uiAnalytics.trackEvent(
+      TITLE,
+      ACTIONS.EDIT_FINISH_PREPARATION_TYPE,
+      type,
+    );
+    this.uiAnalytics.trackEvent(
+      TITLE,
+      ACTIONS.EDIT_FINISH_PREPARATION_STYLE,
+      style_type,
+    );
   }
 
   /**
    * Writes the graph of the form before the brew is stored. A graph the brew
    * already has stays until then, and the new one is written beside it: a
    * save that fails leaves both as they were. A first graph gets its name at
-   * once, so nothing can go wrong with it once the brew is stored. Resolves
-   * the path, empty when there is nothing to write, undefined when it could
-   * not be written.
+   * once, so nothing can go wrong with it once the brew is stored. There is
+   * no path without a graph, nor in the browser, which has no files.
    */
-  private async writeNewGraph(): Promise<string | undefined> {
+  private async writeNewGraph(): Promise<{ path?: string; lost: boolean }> {
     const flow = this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw;
     if (flowPoints(flow) === 0) {
-      return '';
+      return { lost: false };
     }
     try {
-      return await this.brewBrewing.saveFlowProfile(
+      const path = await this.brewBrewing.saveFlowProfile(
         this.data.config.uuid,
         !!this.brew?.flow_profile,
       );
+      return { path, lost: false };
     } catch (error) {
       this.uiLog.error('Brew edit - The graph could not be written', error);
-      return undefined;
+      return { lost: true };
     }
   }
 
-  /** The brew is stored, so its new graph replaces the former one. */
-  private async takeNewGraph(path: string | undefined): Promise<boolean> {
-    if (!path) {
-      return path === '';
+  /**
+   * Stores the brew, with the graph written at `path` if there is one. When
+   * that fails, the brew of the form has the graph from before, and the new
+   * file is gone.
+   */
+  private async storeWithGraph(path: string | undefined): Promise<boolean> {
+    const before = this.data.flow_profile;
+    let stored = false;
+    try {
+      if (path) {
+        this.data.flow_profile = this.data.getGraphPath();
+      }
+      stored = await storedOrReported(this.uiAlert, () =>
+        this.brewCommands.update(this.data),
+      );
+    } finally {
+      if (!stored) {
+        this.data.flow_profile = before;
+        await this.dropNewGraph(path);
+      }
     }
+    return stored;
+  }
+
+  /**
+   * The brew is stored, so a graph written beside the former one takes its
+   * place. Resolves whether it did; else the brew keeps the former one.
+   */
+  private async takeNewGraph(path: string): Promise<boolean> {
     if (path === this.data.flow_profile) {
       return true;
     }
