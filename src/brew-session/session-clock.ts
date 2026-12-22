@@ -31,6 +31,8 @@ export class SessionClock {
   private startedAt = 0;
   /** The exact milliseconds a standing clock resumes from. */
   private held = 0;
+  /** As the pace said at the last start. */
+  private withMilliseconds = false;
   private nextTick: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
   private readonly ticked = new Subject<ClockTime>();
@@ -62,11 +64,9 @@ export class SessionClock {
     };
   }
 
-  /** The exact milliseconds of a running clock, for a view that writes them with each frame. */
+  /** The exact milliseconds it has counted, for a view that writes them with each frame. */
   public elapsed(): number {
-    return this.running()
-      ? Date.now() - this.startedAt
-      : inMilliseconds(this.now());
+    return this.running() ? Date.now() - this.startedAt : this.held;
   }
 
   /** Counts on from the time it shows, or from the given one. */
@@ -76,11 +76,18 @@ export class SessionClock {
   }
 
   /**
-   * Stops at the time of the last tick; it resumes from the exact one. The
+   * Stops, to resume from the exact time. Where milliseconds count, a last
+   * tick shows that time; whole seconds stay as they were last seen. The
    * scale, a machine and the user can stop the same brew: the first one counts.
    */
   public pause(): void {
+    if (!this.running()) {
+      return;
+    }
     this.stop();
+    if (this.withMilliseconds) {
+      this.tick();
+    }
   }
 
   public resume(): void {
@@ -124,9 +131,11 @@ export class SessionClock {
     if (this.disposed) {
       return;
     }
+    const { tickMs, withMilliseconds } = this.pace();
+    this.withMilliseconds = withMilliseconds;
     this.started.set(true);
     this.running.set(true);
-    this.scheduleTick(this.pace());
+    this.scheduleTick(tickMs);
   }
 
   private stop(): void {
@@ -139,20 +148,25 @@ export class SessionClock {
   }
 
   /** Takes back the tick still due, so a clock that starts anew never ticks twice. */
-  private scheduleTick(pace: ClockPace): void {
+  private scheduleTick(tickMs: number): void {
     clearTimeout(this.nextTick);
     this.nextTick = setTimeout(() => {
-      // Below zero for a moment when the device sets its clock back.
-      const elapsed = this.elapsed();
-      this.show({
-        seconds: Math.trunc(elapsed / 1000),
-        milliseconds: pace.withMilliseconds
-          ? new Date(elapsed).getUTCMilliseconds()
-          : this.shownMilliseconds,
-      });
-      this.scheduleTick(pace);
-      this.ticked.next(this.now());
-    }, pace.tickMs);
+      // The next one first: who listens to a tick can stop the clock in it.
+      this.scheduleTick(tickMs);
+      this.tick();
+    }, tickMs);
+  }
+
+  private tick(): void {
+    // Below zero for a moment when the device sets its clock back.
+    const elapsed = this.elapsed();
+    this.show({
+      seconds: Math.trunc(elapsed / 1000),
+      milliseconds: this.withMilliseconds
+        ? new Date(elapsed).getUTCMilliseconds()
+        : this.shownMilliseconds,
+    });
+    this.ticked.next(this.now());
   }
 }
 

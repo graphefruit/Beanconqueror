@@ -21,7 +21,11 @@ import {
   uninstallFakeClock,
 } from '../../../test-utils/fake-clock';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
-import { recordTicks, timeDialog } from '../../../test-utils/timer-testing';
+import {
+  recordTicks,
+  timeDialog,
+  type RecordedTick,
+} from '../../../test-utils/timer-testing';
 import { BrewTimerComponent } from '../brew-timer.component';
 
 /**
@@ -352,14 +356,17 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
-  it('tells the form every 10 ms where milliseconds are shown', async () => {
+  it('tells the form every 10 ms where milliseconds are shown, and the exact time of a pause', async () => {
     settings.brew_milliseconds = true;
-    settings.brew_milliseconds_leading_digits = 2;
     await open(false, { seconds: 95, milliseconds: 980 });
     const ticks = recordTicks(fixture.componentInstance);
+    let toldAtPause: RecordedTick;
+    fixture.componentInstance.timerPaused.subscribe(
+      () => (toldAtPause = ticks.at(-1)),
+    );
 
     press('start');
-    await settle(0.03);
+    await settle(0.034);
     press('finish');
     await settle(1);
 
@@ -368,9 +375,12 @@ describe('BrewTimerComponent', () => {
       [10, 95, 990],
       [20, 96, 0],
       [30, 96, 10],
-      [30, 96, 10],
+      [34, 96, 14],
+      [34, 96, 14],
     ]);
-    expect(shownTime()).toBe('1:36.01');
+    // The graph starts its pause at the time the form has by then.
+    expect(toldAtPause).toEqual([34, 96, 14]);
+    expect(shownTime()).toBe('1:36.014');
     await stop();
   });
 

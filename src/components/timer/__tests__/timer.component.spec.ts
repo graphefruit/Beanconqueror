@@ -240,15 +240,17 @@ describe('TimerComponent', () => {
     const ticks = recordTicks(component);
 
     component.startTimer();
-    await advance(30);
+    await advance(34);
     expect(shownTime()).toBe('00:31.010');
     component.pauseTimer();
     await advance();
 
+    // A pause takes the exact time, also between two ticks.
     expect(ticks).toEqual([
       [0, 30, 980],
-      [30, 31, 10],
+      [34, 31, 14],
     ]);
+    expect(shownTime()).toBe('00:31.014');
   });
 
   it('goes on from a time set in its dialog after a pause', async () => {

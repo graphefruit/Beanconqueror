@@ -74,16 +74,41 @@ describe('SessionClock', () => {
     expect(clock.now()).toEqual({ seconds: 5, milliseconds: 5 });
   });
 
-  it('gives the exact milliseconds between two ticks, and the time it shows once it stands', async () => {
+  it('gives the exact milliseconds between two ticks and once it stands, beside the seconds it shows', async () => {
     clock.start();
     await advance(2400);
     expect(clock.elapsed()).toBe(2400);
-    expect(clock.now()).toEqual({ seconds: 2, milliseconds: 0 });
 
     clock.pause();
     await advance(5000);
+    expect(clock.elapsed()).toBe(2400);
+    expect(clock.now()).toEqual({ seconds: 2, milliseconds: 0 });
 
-    expect(clock.elapsed()).toBe(2000);
+    clock.resume();
+    await advance(100);
+    // It stays for a view that is still closing.
+    clock.dispose();
+    await advance(5000);
+    expect(clock.elapsed()).toBe(2500);
+  });
+
+  it('shows the exact time of a pause where milliseconds count, and tells it with a last tick', async () => {
+    make(() => ({ tickMs: 1000, withMilliseconds: true }));
+    let running: boolean;
+    clock.ticks$.subscribe(() => (running = clock.status().running));
+    clock.start();
+    await advance(5400);
+
+    clock.pause();
+    await advance(3000);
+
+    expect(ticks.slice(4)).toEqual([
+      [5000, 5, 0],
+      [5400, 5, 400],
+    ]);
+    expect(running).toBeFalse();
+    expect(clock.now()).toEqual({ seconds: 5, milliseconds: 400 });
+    expect(clock.elapsed()).toBe(5400);
   });
 
   it('has the time of a tick in its signals before it says so', async () => {
@@ -224,6 +249,7 @@ describe('SessionClock', () => {
     clock.pause();
     await advance(5000);
     clock.show({ seconds: 28, milliseconds: 500 });
+    expect(clock.elapsed()).toBe(3000);
     clock.resume();
     await advance(1000);
     expect(clock.seconds()).toBe(4);
@@ -357,5 +383,16 @@ describe('SessionClock', () => {
     await advance(1000);
 
     expect(clock.seconds()).toBe(1);
+  });
+
+  it('stands at once when a listener pauses it in a tick', async () => {
+    make(() => EVERY_10_MS);
+    clock.ticks$.subscribe(() => clock.pause());
+    clock.start();
+
+    await advance(1000);
+
+    expect(clock.status().running).toBeFalse();
+    expect(clock.now()).toEqual({ seconds: 0, milliseconds: 10 });
   });
 });
