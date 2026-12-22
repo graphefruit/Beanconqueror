@@ -409,7 +409,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly loaded = output<void>();
   /** The countdown after a stop has run out: the brew is to be saved. */
   public readonly automaticSave = output<void>();
-  /** Ends the countdown, which belongs to this form; undefined without one. */
+  /** From a stop until its countdown is over; ended, the brew is not saved. */
   private savingCountdown: AbortController | undefined;
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
@@ -1744,6 +1744,27 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async timerPaused(_event) {
+    // Before the first wait: what ends the countdown can come while the
+    // devices still stop.
+    const countdown = this.claimCountdown(_event);
+    try {
+      await this.followStop(_event);
+      if (!countdown || !(await this.countDown(countdown.signal))) {
+        return;
+      }
+    } finally {
+      if (this.savingCountdown === countdown) {
+        this.savingCountdown = undefined;
+      }
+    }
+    // Not awaited: a view that does not close must not hold back the save.
+    void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
+    void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
+    this.automaticSave.emit();
+  }
+
+  /** The devices stop, the lag is learned and the barista mode gets its shot. */
+  private async followStop(_event: unknown): Promise<void> {
     await this.brewBrewingGraphEl.timerPaused(_event);
     await this.learnWebhookLag();
     if (this.baristamode) {
@@ -1839,41 +1860,40 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     ) {
       this.hapticService.vibrate();
     }
-    await this.countDownToSave(_event);
   }
 
   /**
    * "Save brew automatically": a new brew that stopped, by hand or by itself,
-   * is saved once the countdown has run out. Not while it is saved by hand,
-   * nor when it runs again by the time the devices have stopped.
+   * is saved once a countdown has run out. A brew saved by hand needs none,
+   * and a machine that reports its end several times gets no second one.
    */
-  private async countDownToSave(_stop: unknown): Promise<void> {
+  private claimCountdown(_stop: unknown): AbortController | undefined {
     if (
       !this.settings.brew_save_automatic_active ||
       this.baristamode ||
       this.isEdit ||
       _stop === STOP_TO_SAVE ||
-      this.savingCountdown ||
-      this.timer?.isTimerRunning()
+      this.savingCountdown
     ) {
-      return;
+      return undefined;
     }
-    const countdown = new AbortController();
-    this.savingCountdown = countdown;
+    this.savingCountdown = new AbortController();
+    return this.savingCountdown;
+  }
+
+  /**
+   * Resolves whether the countdown ran out. Not when it was ended, nor when
+   * a machine started the timer again meanwhile.
+   */
+  private async countDown(_end: AbortSignal): Promise<boolean> {
+    if (_end.aborted || this.timer?.isTimerRunning()) {
+      return false;
+    }
     const role = await this.uiToast.showAutomaticSaveTimer(
       this.settings.brew_save_automatic_active_delay,
-      countdown.signal,
+      _end,
     );
-    if (this.savingCountdown === countdown) {
-      this.savingCountdown = undefined;
-    }
-    if (role === 'cancel') {
-      return;
-    }
-    // Not awaited: a view that does not close must not hold back the save.
-    void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
-    void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
-    this.automaticSave.emit();
+    return role !== 'cancel' && !_end.aborted;
   }
 
   private async closeIfOpen(_id: string): Promise<void> {

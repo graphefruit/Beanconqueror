@@ -438,6 +438,44 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
+  /** A new brew that the webhook stopped a second too late, so it learns. */
+  function stoppedByWebhook(saveSettings: jasmine.Spy): void {
+    settings.brew_by_weight_webhook.active = true;
+    settings.brew_by_weight_webhook.predictiveMode = true;
+    settings.brew_by_weight_webhook.learnedLagTime = 0.5;
+    // The webhook writes frames only until it fires; the cup is weighed
+    // by the scale after the drip.
+    const flow = new BrewFlow();
+    flow.brewbyweight = [
+      {
+        calc_exceeds_weight: false,
+        average_flow_rate: 2,
+        target_weight: 36,
+        actual_scale_weight: 33.8,
+      },
+      {
+        calc_exceeds_weight: true,
+        average_flow_rate: 2,
+        target_weight: 36,
+        actual_scale_weight: 35,
+      },
+    ] as never;
+    flow.weight = [
+      { actual_weight: 35 },
+      { actual_weight: 36.6 },
+      { actual_weight: 37 },
+    ] as never;
+    graph.flow_profile_raw = flow;
+    // A new brew the webhook stopped: no machine the app stops itself.
+    Object.assign(component, {
+      baristamode: false,
+      uiSettingsStorage: { saveSettings },
+      brewBrewingPreparationDeviceEl: {
+        preparationDeviceConnected: () => false,
+      },
+    });
+  }
+
   describe('saving automatically when the timer stops', () => {
     /** How the countdown closes: what was tapped, nothing when it ran out. */
     let close: (_role?: string) => void;
@@ -616,7 +654,50 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         expect(showAutomaticSaveTimer).toHaveBeenCalledTimes(2);
         expect(saved).toHaveBeenCalledTimes(1);
       });
+
+      it(`never shows when ${name} while the lag of the webhook is still stored`, async () => {
+        let settingsStored: () => void;
+        stoppedByWebhook(
+          jasmine
+            .createSpy('saveSettings')
+            .and.returnValue(
+              new Promise<void>((resolve) => (settingsStored = resolve)),
+            ),
+        );
+        await stop('click');
+        expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
+
+        void leave();
+        settingsStored();
+        await settle();
+
+        expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
+        expect(saved).not.toHaveBeenCalled();
+      });
     }
+
+    it('does not save when the brew goes on in the moment the toast closes', async () => {
+      await stop('click');
+
+      close('timeout');
+      void component.timerResumed('');
+      await settle();
+
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('counts down again after a stop that failed', async () => {
+      graph.timerPaused.and.rejectWith(new Error('scale gone'));
+      await expectAsync(component.timerPaused('click')).toBeRejectedWithError(
+        'scale gone',
+      );
+
+      graph.timerPaused.and.resolveTo();
+      await stop('click');
+      await countdownRunsOut();
+
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
 
     it('counts nothing down when a running brew is saved by hand', async () => {
       await stop(STOP_TO_SAVE);
@@ -805,40 +886,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         .createSpy('saveSettings')
         .and.returnValue(Promise.resolve());
       settings.brew_save_automatic_active = false;
-      settings.brew_by_weight_webhook.active = true;
-      settings.brew_by_weight_webhook.predictiveMode = true;
-      settings.brew_by_weight_webhook.learnedLagTime = 0.5;
-      // The webhook writes frames only until it fires; the cup is weighed
-      // by the scale after the drip.
-      const flow = new BrewFlow();
-      flow.brewbyweight = [
-        {
-          calc_exceeds_weight: false,
-          average_flow_rate: 2,
-          target_weight: 36,
-          actual_scale_weight: 33.8,
-        },
-        {
-          calc_exceeds_weight: true,
-          average_flow_rate: 2,
-          target_weight: 36,
-          actual_scale_weight: 35,
-        },
-      ] as never;
-      flow.weight = [
-        { actual_weight: 35 },
-        { actual_weight: 36.6 },
-        { actual_weight: 37 },
-      ] as never;
-      graph.flow_profile_raw = flow;
-      // A new brew the webhook stopped: no machine the app stops itself.
-      Object.assign(component, {
-        baristamode: false,
-        uiSettingsStorage: { saveSettings },
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => false,
-        },
-      });
+      stoppedByWebhook(saveSettings);
     });
 
     it('learns like the machine and saves it in the settings', async () => {
