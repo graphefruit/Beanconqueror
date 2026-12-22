@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 
+import { Subject } from 'rxjs';
+
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent maximized graph', () => {
@@ -21,6 +23,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         modalController,
         maximizeFlowGraphIsShown: false,
         liveOpen: signal(false),
+        stopped: new Subject<void>(),
         brewBrewingGraphEl: { closeMaximized: () => undefined },
         brewRatio: signal('1 / ?'),
         language: () => 'de',
@@ -58,6 +61,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         }),
         maximizeFlowGraphIsShown: false,
         liveOpen: signal(false),
+        stopped: new Subject<void>(),
         brewBrewingGraphEl: { closeMaximized },
         brewRatio: signal('1 / ?'),
         language: () => 'de',

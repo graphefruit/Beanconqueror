@@ -118,6 +118,60 @@ describe('BrewBrewingComponent full-screen views', () => {
     });
   });
 
+  describe('the live view of a brew that stops by itself', () => {
+    beforeEach(async () => {
+      await form.open();
+      await form.connect();
+      await form.press('start');
+      await form.setTime(24);
+    });
+
+    it('goes back to the form and says so', async () => {
+      await form.openLiveView();
+      expect(form.liveView).not.toBeNull();
+      form.announced.length = 0;
+
+      await form.stopByItself();
+
+      expect(form.liveView).toBeNull();
+      expect(form.announced).toEqual(['LIVE.STOPPED']);
+      expect(await form.paints()).toEqual([]);
+    });
+
+    it('goes back also when it was still coming in', async () => {
+      const enter = form.openLiveViewSlowly();
+      await form.settle();
+      await form.stopByItself();
+      expect(form.liveView).not.toBeNull();
+
+      enter();
+      await form.settle();
+      await form.settle();
+
+      expect(form.liveView).toBeNull();
+      expect(await form.paints()).toEqual([]);
+    });
+
+    it('stays while the brew is about to save itself', async () => {
+      form.settings.brew_save_automatic_active = true;
+      await form.openLiveView();
+
+      await form.stopByItself();
+      expect(form.liveView).not.toBeNull();
+
+      await form.cancelSaving();
+      expect(form.liveView).toBeNull();
+    });
+
+    it('stays when it is opened only then', async () => {
+      await form.stopByItself();
+
+      await form.openLiveView();
+
+      expect(form.liveView).not.toBeNull();
+    });
+  });
+
   describe('what the form hands its views', () => {
     /** The values in `given`, also those of the objects made for it. */
     const values = (given: object): unknown[] =>

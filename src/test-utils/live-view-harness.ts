@@ -127,10 +127,10 @@ export interface ViewOptions {
 
 /**
  * Shows a view as Ionic does: with the props it is given, until it is
- * dismissed by its id.
+ * dismissed by its id, which finds none before it has come in.
  */
 class Modals {
-  /** What the next view waits for before it comes in. */
+  /** How long the next view takes to come in. */
   public entering: Promise<void> = done();
   public readonly opened: ViewOptions[] = [];
   private readonly shown = new Map<string, ComponentRef<unknown>>();
@@ -142,7 +142,12 @@ class Modals {
       this.willDismiss.set(options.id, resolve),
     );
     return Promise.resolve({
-      present: () => this.entering.then(() => this.show(options)),
+      present: async () => {
+        const view = this.render(options);
+        await this.entering;
+        this.shown.set(options.id, view);
+        (view.instance as { ionViewDidEnter?(): void }).ionViewDidEnter?.();
+      },
       onWillDismiss: () => dismissed,
     });
   }
@@ -164,7 +169,10 @@ class Modals {
     this.shown.clear();
   }
 
-  private show({ component, id, componentProps }: ViewOptions): void {
+  private render({
+    component,
+    componentProps,
+  }: ViewOptions): ComponentRef<unknown> {
     const view = createComponent(component, {
       environmentInjector: TestBed.inject(EnvironmentInjector),
     });
@@ -180,8 +188,7 @@ class Modals {
       display: 'block',
       height: '500px',
     });
-    this.shown.set(id, view);
-    (view.instance as { ionViewDidEnter?(): void }).ionViewDidEnter?.();
+    return view;
   }
 }
 
@@ -197,6 +204,7 @@ export class LiveViewHarness {
   /** What a screen reader was told. */
   public readonly announced: string[] = [];
   public readonly sensor = new FakePressure();
+  private answerCountdown: (answer: 'cancel') => void = nothing;
   private readonly modals = new Modals();
   /** A graph clears its canvas before it paints. */
   private readonly cleared = spyOn(
@@ -260,6 +268,18 @@ export class LiveViewHarness {
     await this.settle();
   }
 
+  /** A device or the machine ends the brew. */
+  public async stopByItself(): Promise<void> {
+    this.component.timer.pauseTimer('shot_ended');
+    await this.settle();
+  }
+
+  /** The user cancels the countdown before the brew saves itself. */
+  public async cancelSaving(): Promise<void> {
+    this.answerCountdown('cancel');
+    await this.settle();
+  }
+
   /** The timer shows another time, as after the shot of a machine was imported. */
   public async setTime(seconds: number): Promise<void> {
     this.component.timer.setTime(seconds);
@@ -306,7 +326,7 @@ export class LiveViewHarness {
     await this.settle();
   }
 
-  /** Opens the live view, which comes in only once the returned function is called. */
+  /** Opens the live view, which has come in only once the returned function is called. */
   public openLiveViewSlowly(): () => void {
     let enter: () => void = nothing;
     this.modals.entering = new Promise((resolve) => (enter = resolve));
@@ -443,7 +463,13 @@ export class LiveViewHarness {
       { provide: ScaleSwitch, useValue: { follow: nothing } },
       { provide: TextToSpeechService, useValue: { end: nothing } },
       { provide: UILog, useValue: { warn: nothing } },
-      { provide: UIToast, useValue: {} },
+      {
+        provide: UIToast,
+        useValue: {
+          showAutomaticSaveTimer: () =>
+            new Promise((resolve) => (this.answerCountdown = resolve)),
+        },
+      },
       { provide: EventQueueService, useValue: {} },
       {
         provide: UIAlert,

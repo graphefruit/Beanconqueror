@@ -8,6 +8,7 @@ import {
   Injector,
   input,
   OnDestroy,
+  OnInit,
   runInInjectionContext,
   signal,
   ViewChild,
@@ -30,6 +31,7 @@ import { chevronBackOutline, optionsOutline } from 'ionicons/icons';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { CameraPreview } from '@capgo/camera-preview';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { UILog } from 'src/services/uiLog';
 import { UIToast } from 'src/services/uiToast';
@@ -102,7 +104,7 @@ const LIVE_UNIT: Readonly<Record<LiveValue, string>> = {
     GraphMarkButtonComponent,
   ],
 })
-export class BrewFlowComponent implements OnDestroy {
+export class BrewFlowComponent implements OnInit, OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
@@ -143,8 +145,16 @@ export class BrewFlowComponent implements OnDestroy {
     this.platform,
     this.destroyRef,
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
-    () => this.dismiss(),
+    () => void this.dismiss(),
   );
+  private stops: Subscription;
+  private enter: () => void;
+  /** Resolves once the view has come in; Ionic closes none before. */
+  private readonly entered = new Promise<void>(
+    (resolve) => (this.enter = resolve),
+  );
+  /** The sheet "View", until the user has closed it. */
+  private sheet: Promise<unknown> = Promise.resolve();
   /** Sizes the graph whenever the view, the values or the camera change. */
   private graphSizes: ResizeObserver | null = null;
 
@@ -224,6 +234,12 @@ export class BrewFlowComponent implements OnDestroy {
     addIcons({ chevronBackOutline, optionsOutline });
   }
 
+  public ngOnInit(): void {
+    this.stops = this.brew()
+      .stopped$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.returnToForm());
+  }
+
   public async ionViewDidEnter() {
     this.focusHeading();
     const { graph, readings$, timer } = this.brew();
@@ -250,6 +266,7 @@ export class BrewFlowComponent implements OnDestroy {
 
     this.writeTime();
     timer.ticks$.pipe(untilDestroyed).subscribe(() => this.writeTime());
+    this.enter();
   }
 
   /** The focus starts on the heading; a running brew says it is recorded. */
@@ -298,13 +315,34 @@ export class BrewFlowComponent implements OnDestroy {
   /** A button of the bar. After "Done" the brew goes on in the form. */
   protected barPressed(_action: BrewBarAction): void {
     if (_action === 'save' || _action === 'rate') {
-      this.dismiss();
+      void this.dismiss();
       return;
     }
     this.brew().bar.press(_action);
     if (_action === 'finish') {
-      this.dismiss();
+      void this.dismiss();
     }
+  }
+
+  /**
+   * A device ended the brew, which goes on in the form as after "Done". A
+   * sheet the user has open stays until then, and a brew that runs again by
+   * then keeps its view.
+   */
+  private async returnToForm(): Promise<void> {
+    await this.entered;
+    await this.sheet;
+    const { buttons, clock } = this.brew().bar;
+    if (this.stops.closed || buttons().phase !== 'done') {
+      return;
+    }
+    const announcer = this.injector.get(Announcer);
+    const words: string = this.translate.instant('LIVE.STOPPED', {
+      time: clock(),
+    });
+    // After the focus has moved, which would cut the words off.
+    await this.dismiss();
+    announcer.announce(words);
   }
 
   /** The sheet "View": curves, "Graph only", camera and reference graph. */
@@ -319,13 +357,14 @@ export class BrewFlowComponent implements OnDestroy {
       toggleCamera: () => void this.toggleCamera(),
       chooseReference: () => graph.chooseReference(),
     };
-    await openMachineSheet(
+    this.sheet = openMachineSheet(
       this.modalController,
       this.platform.is('tablet'),
       LiveViewSheetComponent,
       { controls },
       this.translate.instant('LIVE.VIEW'),
     );
+    await this.sheet;
   }
 
   private setGraphOnly(on: boolean): void {
@@ -460,11 +499,13 @@ export class BrewFlowComponent implements OnDestroy {
     this.brew().graph.close();
   }
 
-  public dismiss() {
+  public dismiss(): Promise<boolean> {
+    // "Done" stops the brew as well, and the view closes only once.
+    this.stops.unsubscribe();
     this.releaseGraph();
     this.releaseBack();
     void this.stopCamera();
-    this.modalController.dismiss(
+    return this.modalController.dismiss(
       {
         dismissed: true,
       },

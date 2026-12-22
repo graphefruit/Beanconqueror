@@ -8,6 +8,7 @@ import { Subscription } from 'rxjs';
 
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
@@ -286,6 +287,113 @@ describe('BrewFlowComponent from signals', () => {
     component.barPressed('finish');
     expect(brew.bar.press).toHaveBeenCalledWith('finish');
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  describe('when a device ends the brew', () => {
+    let announce: jasmine.Spy;
+    /** Until everything that waited for a promise has gone on. */
+    const turn = () => new Promise((resolve) => setTimeout(resolve));
+
+    beforeEach(() => {
+      announce = spyOn(TestBed.inject(Announcer), 'announce');
+      dismiss.and.resolveTo(true);
+      brew.bar.buttons.set({ phase: 'done', side: ['resume'], main: 'save' });
+    });
+
+    it('goes back to the form, but not before it has come in', async () => {
+      brew.stopped$.next();
+      await turn();
+      expect(dismiss).not.toHaveBeenCalled();
+
+      await fixture.componentInstance.ionViewDidEnter();
+      await turn();
+
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { dismissed: true },
+        undefined,
+        BrewFlowComponent.COMPONENT_ID,
+      );
+    });
+
+    it('says so once the form is there again', async () => {
+      let gone: (value: boolean) => void;
+      dismiss.and.returnValue(new Promise((resolve) => (gone = resolve)));
+      await fixture.componentInstance.ionViewDidEnter();
+
+      brew.stopped$.next();
+      await turn();
+      expect(announce).not.toHaveBeenCalled();
+
+      gone(true);
+      await turn();
+      expect(announce).toHaveBeenCalledOnceWith('LIVE.STOPPED');
+    });
+
+    it('leaves the sheet "View" to the user first', async () => {
+      let closeSheet: () => void;
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () =>
+          new Promise(
+            (resolve) => (closeSheet = () => resolve({ role: 'cancel' })),
+          ),
+      });
+      const component = fixture.componentInstance as unknown as {
+        openView(): Promise<void>;
+      };
+      await fixture.componentInstance.ionViewDidEnter();
+      void component.openView();
+      await turn();
+
+      brew.stopped$.next();
+      await turn();
+      expect(dismiss).not.toHaveBeenCalled();
+
+      closeSheet();
+      await turn();
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays with a brew that runs again by then', async () => {
+      brew.stopped$.next();
+      brew.bar.buttons.set({ phase: 'running', side: [], main: 'finish' });
+
+      await fixture.componentInstance.ionViewDidEnter();
+      await turn();
+
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    it('closes only once when it was "Done" that ended it', async () => {
+      const component = fixture.componentInstance as unknown as {
+        barPressed(action: string): void;
+      };
+      await fixture.componentInstance.ionViewDidEnter();
+      brew.bar.press.and.callFake(
+        () => void turn().then(() => brew.stopped$.next()),
+      );
+
+      component.barPressed('finish');
+      await turn();
+      await turn();
+
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      expect(announce).not.toHaveBeenCalled();
+    });
+  });
+
+  it('listens to nothing of the brew once it is gone', async () => {
+    const listens = () =>
+      [brew.readings$, brew.timer.ticks$, brew.stopped$].map(
+        ({ observed }) => observed,
+      );
+    await fixture.componentInstance.ionViewDidEnter();
+    expect(listens()).toEqual([true, true, true]);
+
+    fixture.destroy();
+
+    expect(listens()).toEqual([false, false, false]);
+    expect(brew.graph.close).toHaveBeenCalled();
   });
 
   it('opens the sheet "View" with the curves of the graph', async () => {

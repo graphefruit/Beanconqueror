@@ -79,6 +79,8 @@ export interface LiveBrew {
   readonly faults: Signal<readonly string[]>;
   /** Every value as it comes; a signal would drop all but the last of a moment. */
   readonly readings$: Observable<LiveReading>;
+  /** The brew stopped and goes on in the form: it is not about to save itself. */
+  readonly stopped$: Observable<void>;
   readonly firstDrip: LiveFirstDrip;
   readonly graph: LiveGraph;
   /** Sets the pressure sensor to zero. */

@@ -441,6 +441,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }),
     ticks$: this.timeTicked.asObservable(),
   };
+  /** The brew stopped and goes on in the form: it is not about to save itself. */
+  private readonly stopped = new Subject<void>();
   public maximizeFlowGraphIsShown: boolean = false;
   /** The live view is open; the form shows no second live picture then. */
   public readonly liveOpen = signal(false);
@@ -1107,6 +1109,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       devices: this.liveDevices,
       faults: graph.deviceSilenceHints,
       readings$: graph.readings$,
+      stopped$: this.stopped.asObservable(),
       firstDrip: {
         seconds: () => this.data.coffee_first_drip_time,
         button: graph.firstDripButton,
@@ -1890,7 +1893,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             );
           } catch (ex) {}
         }, 250);
+        return;
       }
+    }
+    // The barista mode goes on with the next shot, so its live view stays.
+    if (!this.baristamode) {
+      this.stopped.next();
     }
   }
 

@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 
+import { Subscription } from 'rxjs';
+
 import { FakeLiveBrew } from '../../../../test-utils/fake-live-brew';
 import { BrewFlowComponent } from '../brew-flow.component';
 
@@ -71,6 +73,8 @@ describe('BrewFlowComponent', () => {
         brewFlowContainer: ref(container),
         modalController: jasmine.createSpyObj('modal', ['dismiss']),
         releaseBack: () => undefined,
+        enter: () => undefined,
+        stops: new Subscription(),
         destroyRef: { onDestroy: () => () => undefined },
         cameraVisible: signal(false),
       });

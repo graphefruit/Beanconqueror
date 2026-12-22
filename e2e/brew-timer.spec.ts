@@ -115,6 +115,23 @@ async function startTimer(
   await expect(page.getByRole('button', { name: running })).toBeVisible();
 }
 
+/**
+ * A device ends the brew, as a machine does that reports the end of its shot.
+ * The browser has no such device, so the timer is stopped as the graph would
+ * stop it, through Angular's development hooks.
+ */
+async function endByDevice(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { ng } = window as unknown as {
+      ng: { getComponent(element: Element): unknown };
+    };
+    const timer = ng.getComponent(document.querySelector('brew-timer')!) as {
+      pauseTimer(reason: string): void;
+    };
+    timer.pauseTimer('shot_ended');
+  });
+}
+
 // Untitled, so that the tests keep their names.
 test.describe(() => {
   test.beforeEach(async ({ page }) => start(page));
@@ -392,6 +409,29 @@ test.describe(() => {
     await expect(graph.view).toHaveCount(0);
     // The form shows the time the brew stopped at.
     await expect(timeField(page)).toHaveValue(about(seconds(pausedTime)));
+  });
+
+  test('the live view goes back to the form also when a device ends the brew', async ({
+    page,
+  }) => {
+    await openAddBrew(page);
+    await page.getByRole('button', { name: 'Maximize flow graph' }).click();
+    const { view, time } = maximizedGraph(page);
+    await startTimer(page);
+    await tick(page, 24);
+    await expectAboutText(time, 24);
+
+    await endByDevice(page);
+
+    await expect(view).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Resume timer' }),
+    ).toBeVisible();
+    const stoppedAt = await expectAbout(timeField(page), 24);
+    // Nobody tapped, so a screen reader says why the view is gone.
+    await expect(
+      page.getByText(`Recording stopped, ${stoppedAt}`),
+    ).toBeAttached();
   });
 });
 

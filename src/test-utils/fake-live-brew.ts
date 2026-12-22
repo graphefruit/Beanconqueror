@@ -47,6 +47,7 @@ export class FakeLiveBrew implements LiveBrew {
   });
   public readonly faults = signal<readonly string[]>([]);
   public readonly readings$ = new Subject<LiveReading>();
+  public readonly stopped$ = new Subject<void>();
   public readonly firstDrip = {
     seconds: () => this.firstDripAt,
     button: signal<string | null>(null),

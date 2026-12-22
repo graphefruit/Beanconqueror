@@ -45,6 +45,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     flow_profile_raw: BrewFlow;
   };
   let showMessage: jasmine.Spy;
+  let stopped: jasmine.Spy;
   let isCapacitor: boolean;
 
   beforeEach(() => {
@@ -54,6 +55,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     data = new Brew();
     isCapacitor = true;
     showMessage = jasmine.createSpy('showMessage');
+    stopped = jasmine.createSpy('stopped');
     graph = {
       timerStartPressed: jasmine.createSpy('timerStartPressed'),
       timerStarted: jasmine.createSpy('timerStarted'),
@@ -90,6 +92,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       platform: { is: () => isCapacitor },
       timer: timerField(0, 0),
       timeTicked: { next: () => undefined },
+      stopped: { next: stopped },
       scaleRecording: signal(false),
       graph: () => graph,
       beverageNote: signal(''),
@@ -461,21 +464,44 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(savedAutomatically()).toBeFalse();
     });
 
-    it('does not save in barista mode', async () => {
-      Object.assign(component, {
-        baristamode: true,
-        brewBrewingPreparationDeviceEl: {
-          preparationDevice: {
-            lastRunnedProgramm: 1,
-            getActualShotData: () => undefined,
+    it('tells the live view of the stop unless it saves', async () => {
+      await component.timerPaused(undefined);
+      expect(stopped).not.toHaveBeenCalled();
+
+      toastAnswer = 'cancel';
+      await component.timerPaused(undefined);
+      expect(stopped).toHaveBeenCalledTimes(1);
+
+      settings.brew_save_automatic_active = false;
+      await component.timerPaused(undefined);
+      expect(stopped).toHaveBeenCalledTimes(2);
+    });
+
+    describe('in barista mode', () => {
+      beforeEach(() =>
+        Object.assign(component, {
+          baristamode: true,
+          brewBrewingPreparationDeviceEl: {
+            preparationDevice: {
+              lastRunnedProgramm: 1,
+              getActualShotData: () => undefined,
+            },
           },
-        },
-        lastShotInformation: { emit: () => undefined },
+          lastShotInformation: { emit: () => undefined },
+        }),
+      );
+
+      it('does not save', async () => {
+        await component.timerPaused(undefined);
+
+        expect(savedAutomatically()).toBeFalse();
       });
 
-      await component.timerPaused(undefined);
+      it('leaves the live view open for the next shot', async () => {
+        await component.timerPaused(undefined);
 
-      expect(savedAutomatically()).toBeFalse();
+        expect(stopped).not.toHaveBeenCalled();
+      });
     });
   });
 
