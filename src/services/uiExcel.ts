@@ -14,6 +14,7 @@ import { sleep } from '../classes/devices';
 import { GreenBean } from '../classes/green-bean/green-bean';
 import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
+import { storedYesNo } from '../classes/storedFields';
 import { BEAN_ROASTING_TYPE_ENUM } from '../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../enums/beans/mix';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
@@ -1038,6 +1039,22 @@ export class UIExcel {
     return date;
   }
 
+  /**
+   * The value of a yes/no cell, no when it is empty. A value that is neither
+   * counts as no and is noted in `_issues` and logged.
+   */
+  private readYesNo(
+    _entry: unknown,
+    _field: string,
+    _issues: ExcelImportIssue[],
+  ): boolean {
+    const value = storedYesNo((_entry as Record<string, unknown>)[_field]);
+    if (value === undefined) {
+      this.noteIssue(_entry, _field, _issues);
+    }
+    return value ?? false;
+  }
+
   /** Notes a cell that was not read, without its value: it can be anything. */
   private noteIssue(
     _entry: unknown,
@@ -1128,10 +1145,7 @@ export class UIExcel {
           bean.ean_article_number = eanArticleNumberEntry.toString();
         }
 
-        const decaffeinatedEntry = entry['Decaffeinated'];
-        if (decaffeinatedEntry) {
-          bean.decaffeinated = decaffeinatedEntry;
-        }
+        bean.decaffeinated = this.readYesNo(entry, 'Decaffeinated', issues);
 
         const cuppingPointsEntry = entry['Cupping points'];
         if (cuppingPointsEntry) {
@@ -1143,10 +1157,7 @@ export class UIExcel {
           bean.cost = Number(costEntry);
         }
 
-        const archivedEntry = entry['Archived'];
-        if (archivedEntry) {
-          bean.finished = archivedEntry;
-        }
+        bean.finished = this.readYesNo(entry, 'Archived', issues);
 
         for (let i = 1; i < 5; i++) {
           const beanInformation: IBeanInformation = {} as IBeanInformation;
@@ -1386,10 +1397,7 @@ export class UIExcel {
           }
         }
 
-        const decaffeinatedEntry = entry['Decaffeinated'];
-        if (decaffeinatedEntry) {
-          bean.decaffeinated = decaffeinatedEntry;
-        }
+        bean.decaffeinated = this.readYesNo(entry, 'Decaffeinated', issues);
 
         const cuppingPointsEntry = entry['Cupping points'];
         if (cuppingPointsEntry) {
@@ -1408,10 +1416,7 @@ export class UIExcel {
           bean.beanMix = beanMix;
         }
 
-        const archivedEntry = entry['Archived'];
-        if (archivedEntry) {
-          bean.finished = archivedEntry;
-        }
+        bean.finished = this.readYesNo(entry, 'Archived', issues);
 
         for (let i = 1; i < 5; i++) {
           const beanInformation: IBeanInformation = {} as IBeanInformation;

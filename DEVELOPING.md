@@ -1081,6 +1081,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Four segments of a bag filled in proportion, red from a quarter        | `beanRemaining()`, `portionsRest()`                                    | `src/stores/beans/bean-card-rules.ts`                         |
 | Line below a bean name (what yields, age or since); origin as one text | `beanLine()`, `beanOrigin()`                                           | `src/stores/beans/bean-card-rules.ts`                         |
 | A number stored as text ("250", "12,50") read as a number              | `storedNumber()`, `numberField()`                                      | `src/classes/storedFields.ts`, `stored-entry-fields.ts`       |
+| A yes or no stored as text or number ("no", 1), or of an Excel cell    | `storedYesNo()`                                                        | `src/classes/storedFields.ts`                                 |
 | A missing value at its place ("–"); a note as a cell                   | `heldEmpty()`, `noteCells()`                                           | `src/stores/core/value-text.ts`                               |
 | Line below the title in two lines, short forms, parts that yield       | `app-list-row fitSubline`, `sublineFit()`                              | `src/components/ui/list-row/`                                 |
 | A count that changes with the size of the window                       | `windowSizes()`                                                        | `src/classes/angular/window-size.ts`                          |

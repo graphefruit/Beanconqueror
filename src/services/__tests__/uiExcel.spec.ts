@@ -646,15 +646,53 @@ describe('UIExcel', () => {
       ]);
     });
 
-    it('known gap: stores unknown values and text in typed fields unchecked', async () => {
+    it('reads yes and no as text in English and German and as 1 and 0', async () => {
+      const beans = await importBeans([
+        { Name: 'No', Archived: 'no', Decaffeinated: 'false' },
+        { Name: 'Nein', Archived: 'Nein', Decaffeinated: ' FALSCH ' },
+        { Name: 'Zero', Archived: 0, Decaffeinated: '0' },
+        { Name: 'Yes', Archived: 'yes', Decaffeinated: 'true' },
+        { Name: 'Ja', Archived: 'Ja', Decaffeinated: 'WAHR' },
+        { Name: 'One', Archived: 1, Decaffeinated: '1' },
+      ]);
+
+      expect(
+        beans.map((bean) => [bean.name, bean.finished, bean.decaffeinated]),
+      ).toEqual([
+        ['No', false, false],
+        ['Nein', false, false],
+        ['Zero', false, false],
+        ['Yes', true, true],
+        ['Ja', true, true],
+        ['One', true, true],
+      ]);
+      expect(issues).toEqual([]);
+    });
+
+    it('keeps a bean out of the archive and names the cell when it says neither yes nor no', async () => {
+      const [bean] = await importBeans([
+        { Name: 'Unclear', Archived: 'maybe', Decaffeinated: 'a bit' },
+      ]);
+
+      expect(bean.finished).toBeFalse();
+      expect(bean.decaffeinated).toBeFalse();
+      expect(issues).toEqual([
+        { row: 2, field: 'Decaffeinated' },
+        { row: 2, field: 'Archived' },
+      ]);
+      expect(uiLog.warn.calls.allArgs()).toEqual([
+        ['Excel import - row 2, Decaffeinated: not read'],
+        ['Excel import - row 2, Archived: not read'],
+      ]);
+    });
+
+    it('known gap: stores unknown values in typed fields unchecked', async () => {
       const [bean] = await importBeans([
         {
           Name: 'Unchecked',
           'Roast type': 'Light filter',
           'Degree of Roast': 3,
           Cost: 'twelve',
-          Decaffeinated: 'no',
-          Archived: 'false',
         },
       ]);
 
@@ -662,9 +700,6 @@ describe('UIExcel', () => {
       expect(bean.roast as unknown).toBe(3);
       // NaN, which the database stores as null.
       expect(bean.cost).toBeNull();
-      // Text in the yes/no fields counts as yes: the bean lands in the archive.
-      expect(bean.decaffeinated as unknown).toBe('no');
-      expect(bean.finished as unknown).toBe('false');
     });
 
     describe('variety information', () => {
@@ -1166,6 +1201,23 @@ describe('UIExcel', () => {
       expect(uiLog.warn).toHaveBeenCalledOnceWith(
         'Excel import - row 5, Buy Date: not read',
       );
+    });
+
+    it('reads yes and no as text and names a cell that says neither', async () => {
+      const beans = await importGreenBeans([
+        { Name: 'No', Archived: 'no', Decaffeinated: 'nein' },
+        { Name: 'Yes', Archived: 'ja', Decaffeinated: 'yes' },
+        { Name: 'Unclear', Archived: 'maybe' },
+      ]);
+
+      expect(
+        beans.map((bean) => [bean.name, bean.finished, bean.decaffeinated]),
+      ).toEqual([
+        ['No', false, false],
+        ['Yes', true, true],
+        ['Unclear', false, false],
+      ]);
+      expect(issues).toEqual([{ row: 4, field: 'Archived' }]);
     });
 
     it('does not import the rating column', async () => {

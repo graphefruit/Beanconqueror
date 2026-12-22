@@ -14,7 +14,7 @@ import { emptyOrigin } from '../../stores/beans/bean-origin-rules';
 import { roastShownAs } from '../../stores/beans/bean-rules';
 import { storedRoast } from '../../stores/roasts/stored-roast';
 import { Config } from '../objectConfig/objectConfig';
-import { storedFields, storedNumber } from '../storedFields';
+import { storedFields, storedNumber, storedYesNo } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
 
 /** An origin with all fields empty. */
@@ -186,6 +186,10 @@ export class Bean implements IBean {
     // bag count with numbers.
     this.weight = storedNumber(this.weight);
     this.cost = storedNumber(this.cost);
+    // The Excel import once kept "no" as it was: the bean was in the archive,
+    // and its menu could not bring it back.
+    this.finished = storedYesNo(this.finished) ?? false;
+    this.decaffeinated = storedYesNo(this.decaffeinated) ?? false;
     // Origins of old backups hold the same null and number forms. Fields an
     // origin lacks stay missing, so that saving writes back what was stored.
     if (Array.isArray(beanObj.bean_information)) {

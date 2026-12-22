@@ -1,4 +1,6 @@
 import { IBean } from '../../../interfaces/bean/iBean';
+import { beanMenu } from '../../../stores/beans/bean-action-rules';
+import { segmentOf } from '../../../stores/beans/bean-list-rules';
 import { Bean } from '../bean';
 
 /**
@@ -53,5 +55,56 @@ describe('Bean text fields of older data', () => {
     bean.initializeByObject({ weight: 'n/a' } as unknown as IBean);
 
     expect(bean.weight).toBe(0);
+  });
+});
+
+/**
+ * The Excel import stored the text of the columns "Archived" and
+ * "Decaffeinated" as it was. Such a bean stood in the archive, whatever the
+ * text said, and its menu could not bring it back.
+ */
+describe('Bean with yes and no kept as text', () => {
+  function read(finished: unknown, decaffeinated: unknown = false): Bean {
+    const bean = new Bean();
+    bean.initializeByObject({ finished, decaffeinated } as unknown as IBean);
+    return bean;
+  }
+
+  function roles(bean: Bean): string[] {
+    return beanMenu(bean, {
+      freezeEnabled: false,
+      hasActiveBrews: false,
+      brews: 0,
+    })
+      .flat()
+      .map((action) => action.role);
+  }
+
+  it('is current when the text says no, and can be archived', () => {
+    for (const no of ['no', 'false', 'Nein', 0]) {
+      const bean = read(no);
+      expect(bean.finished).withContext(String(no)).toBeFalse();
+      expect(segmentOf(bean)).toBe('open');
+      expect(roles(bean)).toContain('BEANS_CONSUMED');
+    }
+  });
+
+  it('is archived when the text says yes, and can be brought back', () => {
+    for (const yes of ['yes', 'true', 'ja', 1]) {
+      const bean = read(yes);
+      expect(bean.finished).withContext(String(yes)).toBeTrue();
+      expect(segmentOf(bean)).toBe('archive');
+      expect(roles(bean)).toContain('UNARCHIVE');
+    }
+  });
+
+  it('is current when the text says neither, so it never disappears', () => {
+    expect(read('maybe').finished).toBeFalse();
+    expect(read(null).finished).toBeFalse();
+  });
+
+  it('is decaffeinated only when the text says yes', () => {
+    expect(read(false, 'no').decaffeinated).toBeFalse();
+    expect(read(false, 'yes').decaffeinated).toBeTrue();
   });
 });
