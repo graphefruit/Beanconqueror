@@ -1,4 +1,9 @@
-import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+  useFakeClock,
+} from '../../test-utils/fake-clock';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { NEW_TIMER_STATUS } from '../rules/timer-status';
 import { ClockPace, SessionClock } from '../session-clock';
@@ -15,10 +20,8 @@ describe('SessionClock', () => {
 
   beforeEach(() => make(() => EVERY_SECOND));
 
-  afterEach(async () => {
-    clock.dispose();
-    await advance(1000);
-  });
+  // The fake clock fails a test that leaves a tick behind.
+  afterEach(() => clock.dispose());
 
   function make(pace: () => ClockPace): void {
     clock?.dispose();
@@ -250,40 +253,52 @@ describe('SessionClock', () => {
     expect(complete).toHaveBeenCalledTimes(1);
   });
 
-  itKnownWrong(
-    'ticks once a second after a quick pause and resume',
-    'the tick from before the pause goes on beside the new one',
-    async () => {
-      clock.start();
-      await advance(2400);
-      clock.pause();
-      await advance(200);
-      clock.resume();
-      await advance(2000);
+  it('ticks once a second after a quick pause and resume', async () => {
+    clock.start();
+    await advance(2400);
+    clock.pause();
+    await advance(200);
+    clock.resume();
+    await advance(2000);
 
-      expect(ticks.slice(2)).toEqual([
-        [3600, 3, 0],
-        [4600, 4, 0],
-      ]);
-    },
-  );
+    expect(ticks.slice(2)).toEqual([
+      [3600, 3, 0],
+      [4600, 4, 0],
+    ]);
+  });
 
-  itKnownWrong(
-    'ticks once a second when it starts over while it runs',
-    'the tick from before goes on beside the new one',
-    async () => {
-      clock.start();
-      await advance(2400);
-      clock.reset();
-      clock.start();
-      await advance(2000);
+  it('ticks once a second when it starts over while it runs', async () => {
+    clock.start();
+    await advance(2400);
+    clock.reset();
+    clock.start();
+    await advance(2000);
+    clock.start();
+    await advance(1000);
 
-      expect(ticks.slice(2)).toEqual([
-        [3400, 1, 0],
-        [4400, 2, 0],
-      ]);
-    },
-  );
+    expect(ticks.slice(2)).toEqual([
+      [3400, 1, 0],
+      [4400, 2, 0],
+      [5400, 3, 0],
+    ]);
+  });
+
+  it('lets no tick wait once it stands', async () => {
+    const stops: Record<string, () => void> = {
+      pause: () => clock.pause(),
+      reset: () => clock.reset(),
+      dispose: () => clock.dispose(),
+    };
+    for (const [name, stop] of Object.entries(stops)) {
+      clock.start();
+      await advance(1500);
+
+      stop();
+
+      expect(uninstallFakeClock).withContext(name).not.toThrow();
+      installFakeClock();
+    }
+  });
 
   itKnownWrong(
     'leaves the whole pause out when it is paused twice',

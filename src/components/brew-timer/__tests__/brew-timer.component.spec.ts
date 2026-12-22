@@ -461,50 +461,42 @@ describe('BrewTimerComponent', () => {
     },
   );
 
-  itKnownWrong(
-    'tells the form once a second after a quick pause and resume',
-    'the tick from before the pause goes on beside the new one',
-    async () => {
-      await open(false);
-      const ticks = recordTicks(fixture.componentInstance);
+  it('tells the form once a second after a quick pause and resume', async () => {
+    await open(false);
+    const ticks = recordTicks(fixture.componentInstance);
 
-      press('start');
-      await settle(2.4);
-      press('finish');
-      await settle(0.2);
-      press('resume');
-      await settle(2);
+    press('start');
+    await settle(2.4);
+    press('finish');
+    await settle(0.2);
+    press('resume');
+    await settle(2);
 
-      expect(ticks.slice(5)).toEqual([
-        [3600, 3, 0],
-        [4600, 4, 0],
-      ]);
-      await stop();
-    },
-  );
+    expect(ticks.slice(5)).toEqual([
+      [3600, 3, 0],
+      [4600, 4, 0],
+    ]);
+    await stop();
+  });
 
-  itKnownWrong(
-    'tells the form once a second when a machine starts the brew anew',
-    'the tick from before goes on beside the new one',
-    async () => {
-      await open(false);
-      const ticks = recordTicks(fixture.componentInstance);
+  it('tells the form once a second when a machine starts the brew anew', async () => {
+    await open(false);
+    const ticks = recordTicks(fixture.componentInstance);
 
-      press('start');
-      await settle(2.4);
-      // The machine reports its shot; the time starts over with it.
-      fixture.componentInstance.initTimer(false);
-      fixture.componentInstance.startTimer(false, false);
-      await settle(2);
+    press('start');
+    await settle(2.4);
+    // The machine reports its shot; the time starts over with it.
+    fixture.componentInstance.initTimer(false);
+    fixture.componentInstance.startTimer(false, false);
+    await settle(2);
 
-      expect(ticks.slice(3)).toEqual([
-        [2400, 0, 0],
-        [3400, 1, 0],
-        [4400, 2, 0],
-      ]);
-      await stop();
-    },
-  );
+    expect(ticks.slice(3)).toEqual([
+      [2400, 0, 0],
+      [3400, 1, 0],
+      [4400, 2, 0],
+    ]);
+    await stop();
+  });
 });
 
 /**

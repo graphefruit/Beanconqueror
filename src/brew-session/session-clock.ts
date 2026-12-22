@@ -30,6 +30,7 @@ export class SessionClock {
   /** When the clock would have started, had it never been paused. */
   private startedAt = 0;
   private pausedAt = 0;
+  private nextTick: ReturnType<typeof setTimeout> | undefined;
   private readonly ticked = new Subject<ClockTime>();
 
   public readonly status = computed(
@@ -71,7 +72,7 @@ export class SessionClock {
 
   /** Stops at the time of the last tick; it resumes from the exact one. */
   public pause(): void {
-    this.running.set(false);
+    this.stop();
     this.pausedAt = Date.now();
   }
 
@@ -81,7 +82,7 @@ export class SessionClock {
   }
 
   public reset(): void {
-    this.running.set(false);
+    this.stop();
     this.started.set(false);
     this.show({ seconds: 0, milliseconds: 0 });
   }
@@ -101,7 +102,7 @@ export class SessionClock {
 
   /** Ends the clock and its ticks; whoever made it calls this when it goes. */
   public dispose(): void {
-    this.running.set(false);
+    this.stop();
     this.ticked.complete();
   }
 
@@ -111,11 +112,15 @@ export class SessionClock {
     this.scheduleTick(this.pace());
   }
 
+  private stop(): void {
+    clearTimeout(this.nextTick);
+    this.running.set(false);
+  }
+
+  /** Takes back the tick still due, so a clock that starts anew never ticks twice. */
   private scheduleTick(pace: ClockPace): void {
-    setTimeout(() => {
-      if (!this.running()) {
-        return;
-      }
+    clearTimeout(this.nextTick);
+    this.nextTick = setTimeout(() => {
       // Below zero for a moment when the device sets its clock back.
       const elapsed = this.elapsed();
       this.show({

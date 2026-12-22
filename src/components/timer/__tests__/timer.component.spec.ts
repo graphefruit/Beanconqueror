@@ -199,8 +199,8 @@ describe('TimerComponent', () => {
     component.startTimer();
     await advance(2300);
     component.pauseTimer();
-    // The tick that was waiting when the timer was paused.
-    await advance(10);
+    // Angular renders the pause; the fake clock fails the test if a tick waits.
+    await advance();
 
     expect(component.getSeconds()).toBe(32);
     expect(component.getMilliseconds()).toBe(550);
@@ -219,7 +219,7 @@ describe('TimerComponent', () => {
     component.resumeTimer();
     await advance(20);
     component.pauseTimer();
-    await advance(10);
+    await advance();
 
     expect(ticks).toEqual([
       [0, 30, 980],
@@ -244,7 +244,7 @@ describe('TimerComponent', () => {
     await advance(30);
     expect(shownTime()).toBe('00:31.010');
     component.pauseTimer();
-    await advance(10);
+    await advance();
 
     expect(ticks).toEqual([
       [0, 30, 980],
@@ -365,8 +365,6 @@ describe('TimerComponent without zone.js', () => {
       expect(fieldText()).toBe('0:01');
 
       component.pauseTimer();
-      // The tick that was waiting when the timer was paused.
-      await advance(10);
       await fixture.whenStable();
       expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
     }),
@@ -404,7 +402,7 @@ describe('TimerComponent without zone.js', () => {
       component.resumeTimer();
       await advance(2000);
       component.pauseTimer();
-      await advance(10);
+      await advance();
 
       expect(component.getSeconds()).toBe(77);
     }),
