@@ -1870,12 +1870,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (role === 'cancel') {
       return;
     }
+    // Not awaited: a view that does not close must not hold back the save.
+    void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
+    void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
     this.automaticSave.emit();
-
-    setTimeout(() => {
-      void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
-      void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
-    }, 250);
   }
 
   private async closeIfOpen(_id: string): Promise<void> {

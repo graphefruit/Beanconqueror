@@ -9,6 +9,7 @@ import { Vessel } from '../../../../classes/vessel/vessel';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewRecordings } from '../../../../stores/brews/brew-recordings';
+import { useFakeClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingComponent, STOP_TO_SAVE } from '../brew-brewing.component';
 
 /** A stand-in for a timer field of the form, as the timer component reports. */
@@ -444,8 +445,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     let showAutomaticSaveTimer: jasmine.Spy;
     let running: boolean;
 
+    // Fails when the form leaves a timer behind.
+    useFakeClock();
+
     beforeEach(() => {
-      jasmine.clock().install();
       running = false;
       saved = jasmine.createSpy('automaticSave');
       showAutomaticSaveTimer = jasmine
@@ -471,8 +474,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
       Object.assign(component.timer, { isTimerRunning: () => running });
     });
-
-    afterEach(() => jasmine.clock().uninstall());
 
     /** Lets the pending steps of the form run. */
     const settle = async () => {
@@ -514,17 +515,21 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
     }
 
-    it('closes the live view over the form it saves', async () => {
+    it('closes the live views over the form before it saves, and waits for none', async () => {
+      const dismiss = jasmine
+        .createSpy('dismiss')
+        .and.returnValue(new Promise(() => undefined));
+      Object.assign(component, { modalController: { dismiss } });
+
       await stop('click');
       await countdownRunsOut();
-      jasmine.clock().tick(250);
 
-      const { modalController } = component as unknown as {
-        modalController: { dismiss: jasmine.Spy };
-      };
-      expect(
-        modalController.dismiss.calls.allArgs().map(([, , id]) => id as string),
-      ).toEqual(['brew-flow', 'brew-maximize-controls']);
+      expect(dismiss.calls.allArgs().map(([, , id]) => id as string)).toEqual([
+        'brew-flow',
+        'brew-maximize-controls',
+      ]);
+      expect(dismiss).toHaveBeenCalledBefore(saved);
+      expect(saved).toHaveBeenCalledTimes(1);
     });
 
     it('leaves no error behind when no live view is open', async () => {
@@ -537,7 +542,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await jasmine.spyOnGlobalErrorsAsync(async (reported) => {
         await stop('click');
         await countdownRunsOut();
-        jasmine.clock().tick(250);
         // The browser reports a rejection nobody caught with the next task.
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
