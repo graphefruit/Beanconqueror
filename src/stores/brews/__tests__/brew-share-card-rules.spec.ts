@@ -223,7 +223,9 @@ describe('brew share card rules', () => {
     const value = (label: string) =>
       card.rows.find((row) => row.labelKey === label);
     expect(value('BREW_DATA_GRIND_SIZE').value).toBe('15 @ 800');
-    expect(value('BREW_DATA_TDS_EY').value).toBe('1.4, %20.1');
+    expect(value('BREW_DATA_TDS_EY').value).toBe(
+      '1.4\u00a0%\u00a0· 20.1\u00a0%',
+    );
     expect(value('BREW_DATA_VESSEL').value).toBe('Cup\u00a0· 180\u00a0g');
     expect(value('BREW_DATA_PREPARATION_METHOD_TOOL')).toEqual({
       labelKey: 'BREW_DATA_PREPARATION_METHOD_TOOL',
@@ -250,6 +252,25 @@ describe('brew share card rules', () => {
     expect(vessel('Carafe', 238.5)).toBe('Carafe\u00a0· 238,5\u00a0g');
     expect(vessel('182 g', 182)).toBe('182\u00a0g');
     expect(vessel('Only name', 0)).toBe('Only name');
+  });
+
+  it('writes TDS and extraction yield as the brew card does: in the numbers of the language, each with "%"', () => {
+    showEveryField();
+    brew.brew_beverage_quantity = 36.4;
+    brew.tds = 9.8;
+    const tdsEy = (extractionYield: string) =>
+      rows(
+        brewShareCard(
+          source({
+            texts: { ...TEXTS, extractionYield },
+            formatNumber: (value) => String(value).replace('.', ','),
+          }),
+        ),
+      ).find(([label]) => label === 'BREW_DATA_TDS_EY')?.[1];
+
+    expect(tdsEy('21.89')).toBe('9,8\u00a0%\u00a0· 21,89\u00a0%');
+    // A yield the brew cannot work out leaves TDS alone.
+    expect(tdsEy('')).toBe('9,8\u00a0%');
   });
 
   it('shows the mill speed alone when the grind setting is empty', () => {
