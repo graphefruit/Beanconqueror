@@ -5,21 +5,33 @@ export const rounded = (value: number) => Number(value.toFixed(3));
 export const least = (values: readonly number[]) => Math.min(...values);
 
 /**
- * A series in two numbers: how many samples it has, and their sum, which any
- * other sample changes.
+ * A series in two numbers: how many samples it has, and the sum of each value
+ * times its place. A sample with another value or at another place changes it.
  */
 function counted(values: readonly number[]): [count: number, sum: number] {
-  return [values.length, rounded(values.reduce((a, b) => a + b, 0))];
+  return [
+    values.length,
+    rounded(values.reduce((sum, value, i) => sum + value * (i + 1), 0)),
+  ];
+}
+
+/** The time a sample is stored with: "29.10" is the tenth of its second, not the first. */
+function timeOf({ brew_time }: { brew_time: string }): number {
+  const [second, place] = brew_time.split('.').map(Number);
+  return second + place / 100;
 }
 
 /**
- * The flow with each reading. The second one is 0 here: where a brew begins
- * with a weight it is endless today, which an itKnownWrong() describes.
+ * The flow with each reading. An endless one counts as 0: that is wrong today,
+ * see 'has no endless flow when the weight changes between the first two
+ * readings', and with it the numbers of those brews will change.
  */
 const flowOf = (samples: BrewFlow['realtimeFlow']) =>
-  samples.map(({ flow_value }, index) => (index === 1 ? 0 : flow_value));
+  samples.map(({ flow_value }) =>
+    Number.isFinite(flow_value) ? flow_value : 0,
+  );
 
-/** Every series of a graph that has samples. */
+/** Every series of a graph that has samples, each as counted() says. */
 export function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
   const clock = (time: string) => Date.parse(`2026-01-15T${time}`);
   const series = {
@@ -27,22 +39,25 @@ export function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
     readAt: flow.weight.map(
       ({ timestamp }) => clock(timestamp) - clock(flow.weight[0].timestamp),
     ),
+    weightTime: flow.weight.map(timeOf),
     weight: flow.weight.map((sample) => sample.actual_weight),
     weightBefore: flow.weight.map((sample) => sample.old_weight),
     smoothed: flow.weight.map((sample) => sample.actual_smoothed_weight),
     raw: flow.weight.map((sample) => sample.not_mutated_weight),
     flow: flowOf(flow.realtimeFlow),
-    // The first second is 0 here too: with an endless flow in it, it has none today.
-    flowPerSecond: flow.waterFlow.map(({ brew_time, value }) =>
-      brew_time === '0' ? 0 : value,
-    ),
+    flowPerSecond: flow.waterFlow.map(({ value }) => value),
     secondWeight: flow.weightSecond.map((sample) => sample.actual_weight),
     secondFlow: flowOf(flow.realtimeFlowSecond),
+    pressureTime: flow.pressureFlow.map(timeOf),
     pressure: flow.pressureFlow.map((sample) => sample.actual_pressure),
+    temperatureTime: flow.temperatureFlow.map(timeOf),
     temperature: flow.temperatureFlow.map(
       (sample) => sample.actual_temperature,
     ),
     water: flow.waterDispensed.map((sample) => sample.actual),
+    waterPerSecond: flow.waterDispensedFlowSecond.map(
+      (sample) => sample.actual,
+    ),
     predictedFlow: flow.brewbyweight.map((frame) => frame.average_flow_rate),
   };
   return Object.fromEntries(

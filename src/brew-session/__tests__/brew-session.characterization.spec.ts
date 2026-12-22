@@ -86,13 +86,14 @@ describe('Brew session', () => {
         filter.readings.map(([, grams]) => grams),
       );
       expect(inNumbers(flow)).toEqual({
-        readAt: [1492, 111383665],
-        weight: [1492, 666413.3],
-        weightBefore: [1492, 665712.2],
-        smoothed: [1492, 664777.1],
-        raw: [1492, 666413.3],
-        flow: [1492, 7014.746],
-        flowPerSecond: [1488, 6645.396],
+        readAt: [1492, 110871961350],
+        weightTime: [1492, 110269283.98],
+        weight: [1492, 641674654.5],
+        weightBefore: [1492, 641294325.5],
+        smoothed: [1492, 640782822],
+        raw: [1492, 641674654.5],
+        flow: [1492, 3839731.685],
+        flowPerSecond: [1488, 3623834.578],
       });
       expect(brew.brew_time).toBe(149);
       expect(brew.brew_quantity).toBe(701.1);
@@ -178,13 +179,14 @@ describe('Brew session', () => {
         .withContext('without the last readings')
         .toBeLessThan(gap.readings.length);
       expect(inNumbers(flow)).toEqual({
-        readAt: [290, 5024089],
-        weight: [290, 4146.2],
-        weightBefore: [290, 4110],
-        smoothed: [290, 4061.7],
-        raw: [290, 4146.2],
-        flow: [290, 317.322],
-        flowPerSecond: [284, 316.418],
+        readAt: [290, 969657869],
+        weightTime: [290, 947463.2],
+        weight: [290, 902912.5],
+        weightBefore: [290, 896524.5],
+        smoothed: [290, 887773.1],
+        raw: [290, 902912.5],
+        flow: [290, 59838.082],
+        flowPerSecond: [284, 59572.415],
       });
       expect(brew.brew_time).toBe(33);
       expect(brew.brew_beverage_quantity).toBe(36.2);
@@ -247,7 +249,10 @@ describe('Brew session', () => {
 
       const { brew, flow, toSensor } = driver.result();
       expect(phase()).toBe('done');
-      expect(inNumbers(flow)).toEqual({ pressure: [220, 1336.73] });
+      expect(inNumbers(flow)).toEqual({
+        pressureTime: [220, 449642.5],
+        pressure: [220, 155905.87],
+      });
       expect(flow.pressureFlow[0].old_pressure)
         .withContext('at the start')
         .toBe(0.52);
@@ -283,16 +288,38 @@ describe('Brew session', () => {
       });
       expect(phase()).toBe('running');
       expect(inNumbers(driver.result().flow)).toEqual({
-        readAt: [269, 3791740],
-        weight: [269, 3748.1],
-        weightBefore: [269, 3714.2],
-        smoothed: [269, 3669.3],
-        raw: [269, 3748.1],
-        flow: [269, 319.017],
-        flowPerSecond: [266, 316.872],
-        pressure: [252, 1377.37],
+        readAt: [269, 682648905],
+        weightTime: [269, 664751.11],
+        weight: [269, 745185.7],
+        weightBefore: [269, 739780.8],
+        smoothed: [269, 732457.5],
+        raw: [269, 745185.7],
+        flow: [269, 52351.846],
+        flowPerSecond: [266, 51765.604],
+        pressureTime: [
+          252,
+          wrongToday(
+            'dates the pressure by the clock when the scale falls silent',
+          ),
+        ],
+        pressure: [252, 165493.12],
       });
     });
+
+    itKnownWrong(
+      'dates the pressure by the clock when the scale falls silent',
+      'keeps the second of the last weight',
+      async () => {
+        await open(ESPRESSO, new RecordedScale());
+        await driver.play({
+          pressure: espresso.pressure.filter(([ms]) => ms < 10_000),
+          readings: espresso.readings.filter(([ms]) => ms < 5000),
+        });
+        const { brew, flow } = driver.result();
+        const [second] = flow.pressureFlow.at(-1).brew_time.split('.');
+        expect(Number(second)).toBe(brew.brew_time);
+      },
+    );
 
     it('neither starts nor records a pour-over', async () => {
       await open(POUR_OVER);
@@ -338,17 +365,21 @@ describe('Brew session', () => {
       expect(brew.brew_time).toBe(37);
       expect(brew.brew_beverage_quantity).toBe(35.9);
       expect(inNumbers(flow)).toEqual({
-        readAt: [379, 7134124],
-        weight: [379, 5365],
-        weightBefore: [379, 5329.1],
-        smoothed: [379, 5281.3],
-        raw: [379, 5365],
-        flow: [379, 360.464],
-        flowPerSecond: [378, 343.834],
-        pressure: [371, 2887.5],
-        temperature: [371, 34503],
-        water: [371, 14963],
-        predictedFlow: [378, 360.97],
+        readAt: [379, 1807318647],
+        weightTime: [379, 1723084.96],
+        weight: [379, 1543085.4],
+        weightBefore: [379, 1534808.4],
+        smoothed: [379, 1523543],
+        raw: [379, 1543085.4],
+        flow: [379, 85410.262],
+        flowPerSecond: [378, 80740.577],
+        pressureTime: [371, 1667406.33],
+        pressure: [371, 508096.5],
+        temperatureTime: [371, 1667406.33],
+        temperature: [371, 6417558],
+        water: [371, 3801999.3],
+        waterPerSecond: [371, 140468.4],
+        predictedFlow: [378, 84257.24],
       });
       expect(messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
       expect(toScale).toEqual([...SET_BACK, 'START', 'STOP']);
@@ -614,16 +645,18 @@ describe('Brew session', () => {
       expect(brew.coffee_first_drip_time).toBe(8);
       // Without a series for the flow per second (see 'has a flow per second').
       expect(inNumbers(flow)).toEqual({
-        readAt: [300, 4485000],
-        weight: [300, 4058],
-        weightBefore: [300, 4022],
-        smoothed: [300, 3970],
+        readAt: [300, 899990000],
+        weightTime: [300, 883989.5],
+        weight: [300, 903006],
+        weightBefore: [300, 896228],
+        smoothed: [300, 886339.2],
         raw: [300, wrongToday('keeps what it weighed as the raw reading too')],
         flow: [
           300,
           wrongToday('has no flow while the coffee stops in between'),
         ],
-        pressure: [300, 1940],
+        pressureTime: [300, 880034.8],
+        pressure: [300, 330770],
       });
       expect(waits).toEqual([
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
@@ -758,13 +791,14 @@ describe('Brew session', () => {
       expect(flow.weight[after].actual_weight).toBe(463);
       expect(brew.brew_quantity).toBe(501);
       expect(inNumbers(flow)).toEqual({
-        readAt: [749, 28043373],
-        weight: [749, 173612.4],
-        weightBefore: [749, 173148.8],
-        smoothed: [749, 172393.2],
-        raw: [749, 178488.1],
-        flow: [749, 5043.764],
-        flowPerSecond: [740, 3672.762],
+        readAt: [749, 14023758533],
+        weightTime: [749, 13869767.95],
+        weight: [749, 83459539.2],
+        weightBefore: [749, 83285742.2],
+        smoothed: [749, 82962213.7],
+        raw: [749, 86714934.1],
+        flow: [749, 2068657.075],
+        flowPerSecond: [740, 1198157.928],
       });
     });
 
@@ -823,16 +857,17 @@ describe('Brew session', () => {
         .toBe(-302.2);
       expect(least(flow.weight.map((sample) => sample.actual_weight))).toBe(0);
       expect(inNumbers(flow)).toEqual({
-        readAt: [331, 5747906],
-        weight: [331, 5031.1],
-        weightBefore: [331, 5015.5],
+        readAt: [331, 1272292638],
+        weightTime: [331, 1242278.47],
+        weight: [331, 1222325.6],
+        weightBefore: [331, 1221626.2],
         smoothed: [
           331,
           wrongToday('leaves the smoothed weight above zero as well'),
         ],
-        raw: [331, -2856.4],
+        raw: [331, -1240717.6],
         flow: [331, wrongToday('has no flow below zero')],
-        flowPerSecond: [323, 314.453],
+        flowPerSecond: [323, 57871.248],
       });
     });
 
@@ -915,17 +950,21 @@ describe('Brew session', () => {
         'has no flow below zero when the scale comes back',
       );
       expect(inNumbers(flow)).toEqual({
-        readAt: [349, 6490227],
-        weight: [349, 4918.9],
+        readAt: [349, 1533039169],
+        weightTime: [349, 1461943.82],
+        weight: [349, 1318328.6],
         weightBefore: [349, begunAgain],
         smoothed: [349, begunAgain],
-        raw: [349, 4918.9],
+        raw: [349, 1318328.6],
         flow: [349, begunAgain],
         flowPerSecond: [348, begunAgain],
-        pressure: [371, 2887.5],
-        temperature: [371, 34503],
-        water: [371, 14963],
-        predictedFlow: [348, 365.14],
+        pressureTime: [371, 1667953.6],
+        pressure: [371, 508096.5],
+        temperatureTime: [371, 1668530.89],
+        temperature: [371, 6417558],
+        water: [371, 3801999.3],
+        waterPerSecond: [371, 140468.4],
+        predictedFlow: [348, 78822.25],
       });
     });
 
@@ -1067,11 +1106,12 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(51.7);
       const withTheLoad = wrongToday('is no flow for an espresso either');
       expect(inNumbers(driver.result().flow)).toEqual({
-        readAt: [279, 4178593],
-        weight: [279, 7169.8],
-        weightBefore: [279, 7134.4],
+        readAt: [279, 781862615],
+        weightTime: [279, 759842.03],
+        weight: [279, 1337633.8],
+        weightBefore: [279, 1331080.1],
         smoothed: [279, withTheLoad],
-        raw: [279, 7711.5],
+        raw: [279, 1358173.5],
         flow: [279, withTheLoad],
         flowPerSecond: [277, withTheLoad],
       });
@@ -1091,13 +1131,14 @@ describe('Brew session', () => {
       expect(Math.max(...(await play(POUR_OVER)))).toBe(44.6);
       expect(driver.result().brew.brew_quantity).toBe(51.7);
       expect(inNumbers(driver.result().flow)).toEqual({
-        readAt: [279, 4178593],
-        weight: [279, 7711.5],
-        weightBefore: [279, 7659.6],
-        smoothed: [279, 7590],
-        raw: [279, 7711.5],
-        flow: [279, 486.611],
-        flowPerSecond: [277, 410.526],
+        readAt: [279, 781862615],
+        weightTime: [279, 759842.03],
+        weight: [279, 1358173.5],
+        weightBefore: [279, 1351353],
+        smoothed: [279, 1341948],
+        raw: [279, 1358173.5],
+        flow: [279, 64280.883],
+        flowPerSecond: [277, 65054.066],
       });
     });
   });
@@ -1153,7 +1194,7 @@ describe('Brew session', () => {
           flow_profile: `brews/${brew.config.uuid}_flow_profile.json`,
         }),
       );
-      expect(inNumbers(flow).weight).toEqual([290, 4146.2]);
+      expect(inNumbers(flow).weight).toEqual([290, 902912.5]);
     });
 
     itKnownWrong(
@@ -1250,13 +1291,14 @@ describe('Brew session', () => {
     expect(toScale).toEqual([...SET_BACK, 'START', 'STOP', 'START']);
     expect(phase()).toBe('running');
     expect(inNumbers(flow)).toEqual({
-      readAt: [600, 19986826],
-      weight: [600, 113171.4],
-      weightBefore: [600, 112805],
-      smoothed: [600, 112329.5],
-      raw: [600, 113171.4],
-      flow: [600, 3600.7],
-      flowPerSecond: [590, 3250.407],
+      readAt: [600, 8208981377],
+      weightTime: [600, 7109622.56],
+      weight: [600, 42359971.3],
+      weightBefore: [600, 42252936.3],
+      smoothed: [600, 42114673.9],
+      raw: [600, 42359971.3],
+      flow: [600, 1046061.484],
+      flowPerSecond: [590, 909945.388],
     });
   });
 
@@ -1305,15 +1347,16 @@ describe('Brew session', () => {
     expect(brew.brew_quantity).toBe(200);
     expect(brew.brew_beverage_quantity).toBe(160);
     expect(inNumbers(flow)).toEqual({
-      readAt: [200, 1990000],
-      weight: [200, 20100],
-      weightBefore: [200, 19900],
-      smoothed: [200, 19645],
-      raw: [200, 20100],
-      flow: [200, 1955.932],
-      flowPerSecond: [199, 1895.75],
-      secondWeight: [200, 16080],
-      secondFlow: [200, 1564.827],
+      readAt: [200, 266660000],
+      weightTime: [200, 258571.45],
+      weight: [200, 2686700],
+      weightBefore: [200, 2666600],
+      smoothed: [200, 2640484.5],
+      raw: [200, 2686700],
+      flow: [200, 200811.057],
+      flowPerSecond: [199, 198488.375],
+      secondWeight: [200, 2149360],
+      secondFlow: [200, 160639.536],
     });
   });
 
@@ -1342,12 +1385,16 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
       expect(driver.result().brew.brew_beverage_quantity).toBe(36.2);
       expect(inNumbers(driver.result().flow)).toEqual({
-        readAt: [290, 5024089],
-        weight: [290, 4146.2],
-        weightBefore: [290, 4110],
-        smoothed: [290, 4061.7],
-        raw: [290, 4146.2],
-        flow: [290, 317.322],
+        readAt: [290, 969657869],
+        weightTime: [
+          290,
+          wrongToday('starts the next brew with the first second'),
+        ],
+        weight: [290, 902912.5],
+        weightBefore: [290, 896524.5],
+        smoothed: [290, 887773.1],
+        raw: [290, 902912.5],
+        flow: [290, 59838.082],
         flowPerSecond: wrongToday(
           'leaves nothing of the brew before in the next one',
         ),
@@ -1360,7 +1407,8 @@ describe('Brew session', () => {
       async () => {
         await driver.press('start');
         await driver.play(fastShot);
-        expect(inNumbers(driver.result().flow)).toEqual(before);
+        const { flowPerSecond } = inNumbers(driver.result().flow);
+        expect(flowPerSecond).toEqual(before.flowPerSecond);
       },
     );
 

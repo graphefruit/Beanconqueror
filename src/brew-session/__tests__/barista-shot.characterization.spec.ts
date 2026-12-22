@@ -106,32 +106,43 @@ describe('Brew session', () => {
       const ofTheShotBefore = wrongToday(
         'leaves nothing of the shot before in the next one',
       );
+      const lateSecond = wrongToday(
+        'starts the next shot with the first second',
+      );
       expect(shots.map(({ flow }) => inNumbers(flow))).toEqual([
         {
-          readAt: [376, 7021026],
-          weight: [376, 5365],
-          weightBefore: [376, 5329.1],
-          smoothed: [376, 5281.3],
-          raw: [376, 5365],
-          flow: [376, 360.797],
-          flowPerSecond: [371, 348.763],
-          pressure: [375, 2923.5],
-          temperature: [375, 34875],
-          water: [375, 15391.2],
-          predictedFlow: [306, 361.05],
+          readAt: [376, 1764653564],
+          weightTime: [376, 1731840.69],
+          weight: [376, 1526990.4],
+          weightBefore: [376, 1518821.1],
+          smoothed: [376, 1507699.1],
+          raw: [376, 1526990.4],
+          flow: [376, 84394.281],
+          flowPerSecond: [371, 81027.505],
+          pressureTime: [375, 1722900.1],
+          pressure: [375, 517362],
+          temperatureTime: [375, 1722900.1],
+          temperature: [375, 6556500],
+          water: [375, 3946155],
+          waterPerSecond: [375, 143065.8],
+          predictedFlow: [306, 58289.11],
         },
         {
-          readAt: [108, 574648],
-          weight: [108, 2139.6],
-          weightBefore: [108, 2103.9],
-          smoothed: [108, 2056],
-          raw: [108, 2139.6],
+          readAt: [108, 41773756],
+          weightTime: [108, lateSecond],
+          weight: [108, 157665.7],
+          weightBefore: [108, 155914],
+          smoothed: [108, 153372.5],
+          raw: [108, 157665.7],
           flow: [108, ofTheShotBefore],
           flowPerSecond: ofTheShotBefore,
-          pressure: [107, 703.5],
-          temperature: [107, 9951],
-          water: [107, 868.6],
-          predictedFlow: [37, 99.7],
+          pressureTime: [107, lateSecond],
+          pressure: [107, 37938],
+          temperatureTime: [107, lateSecond],
+          temperature: [107, 537354],
+          water: [107, 67065.3],
+          waterPerSecond: [107, 9855.9],
+          predictedFlow: [37, 1282.8],
         },
       ]);
       // Each cup is tared when its shot starts; after it the scale is set back.
@@ -263,6 +274,15 @@ describe('Brew session', () => {
       async () => {
         const { waterFlow } = await nextShot();
         expect(waterFlow[0].brew_time).toBe('0');
+      },
+    );
+
+    itKnownWrong(
+      'starts the next shot with the first second',
+      'its first reading still has the last second of the shot before',
+      async () => {
+        const { weight } = await nextShot();
+        expect(weight[0].brew_time).toBe('0.0');
       },
     );
 
