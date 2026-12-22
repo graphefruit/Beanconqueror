@@ -11,14 +11,14 @@ import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UILog } from '../../../services/uiLog';
 import { ToastAction, UIToast } from '../../../services/uiToast';
 import { BeanFreezeCommands } from '../../../stores/beans/bean-freeze-commands';
 import { FreezeDone, spelledId } from '../../../stores/beans/bean-freeze-rules';
-import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { BeanArchiveFlow } from '../bean-archive/bean-archive-flow';
 import {
   ARCHIVE_ROLE,
   BeanFreezeSheetComponent,
@@ -47,7 +47,7 @@ export class BeanFreezeFlow {
   private readonly beanStore = inject(BeanStore);
   private readonly commands = inject(BeanFreezeCommands);
   private readonly photoCopies = inject(BeanPhotoCopies);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly archiveFlow = inject(BeanArchiveFlow);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -72,7 +72,7 @@ export class BeanFreezeFlow {
       tablet: this.tabletLayout.tablet(),
     });
     if (role === ARCHIVE_ROLE) {
-      await this.uiBeanHelper.archiveBeanWithRatingQuestion(toLegacyBean(bean));
+      await this.archiveFlow.archive(bean);
       return undefined;
     }
     if (role !== FROZEN_ROLE || !data) {
@@ -98,9 +98,7 @@ export class BeanFreezeFlow {
     const bag = this.beanStore.byUuid().get(uuid);
     try {
       if (bag) {
-        await this.uiBeanHelper.archiveBeanWithRatingQuestion(
-          toLegacyBean(bag),
-        );
+        await this.archiveFlow.archive(bag, { frozen: true });
       }
     } catch (error) {
       this.uiLog.error('Freeze bean - Archive sheet not shown', error);

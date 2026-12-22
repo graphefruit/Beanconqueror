@@ -11,12 +11,12 @@ import { IBean } from '../../../../interfaces/bean/iBean';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UILog } from '../../../../services/uiLog';
 import { ToastAction, UIToast } from '../../../../services/uiToast';
 import { BeanFreezeCommands } from '../../../../stores/beans/bean-freeze-commands';
 import { BeanStore, ingestBean } from '../../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { BeanArchiveFlow } from '../../bean-archive/bean-archive-flow';
 import { BeanFreezeFlow, FREEZE_CLIPBOARD } from '../bean-freeze-flow';
 import { FreezeAnswer } from '../bean-freeze-sheet.component';
 import { BeanPhotoCopies } from '../bean-photo-copies';
@@ -32,7 +32,7 @@ describe('BeanFreezeFlow', () => {
   let flow: BeanFreezeFlow;
   let sheet: { data?: FreezeAnswer; role?: string };
   let toast: Record<string, jasmine.Spy>;
-  let helper: Record<string, jasmine.Spy>;
+  let archiveFlow: Record<string, jasmine.Spy>;
   let commands: Record<string, jasmine.Spy>;
   let photos: Record<string, jasmine.Spy>;
   let alert: Record<string, jasmine.Spy>;
@@ -60,10 +60,8 @@ describe('BeanFreezeFlow', () => {
       'announceUndone',
     ]);
     toast.showUndoToast.and.resolveTo(false);
-    helper = jasmine.createSpyObj('UIBeanHelper', [
-      'archiveBeanWithRatingQuestion',
-    ]);
-    helper.archiveBeanWithRatingQuestion.and.resolveTo();
+    archiveFlow = jasmine.createSpyObj('BeanArchiveFlow', ['archive']);
+    archiveFlow.archive.and.resolveTo(true);
     commands = jasmine.createSpyObj('BeanFreezeCommands', ['undo']);
     commands.undo.and.resolveTo(true);
     photos = jasmine.createSpyObj('BeanPhotoCopies', ['remove']);
@@ -91,7 +89,7 @@ describe('BeanFreezeFlow', () => {
         { provide: BeanStore, useValue: { byUuid } },
         { provide: BeanFreezeCommands, useValue: commands },
         { provide: BeanPhotoCopies, useValue: photos },
-        { provide: UIBeanHelper, useValue: helper },
+        { provide: BeanArchiveFlow, useValue: archiveFlow },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
         { provide: UIAnalytics, useValue: { trackEvent: track } },
@@ -134,7 +132,7 @@ describe('BeanFreezeFlow', () => {
 
     expect(await flow.freeze(stored())).toBeUndefined();
 
-    expect(helper.archiveBeanWithRatingQuestion).toHaveBeenCalledTimes(1);
+    expect(archiveFlow.archive).toHaveBeenCalledTimes(1);
   });
 
   it('names the frozen ids, spelled for a screen reader, and shows the first portion', async () => {
@@ -240,16 +238,20 @@ describe('BeanFreezeFlow', () => {
   it('archives a used up bag with brews, and Undo takes the archiving back too', async () => {
     toast.showUndoToast.and.resolveTo(true);
     byUuid.set(new Map([['kiambu', stored({ weight: 50 })]]));
-    helper.archiveBeanWithRatingQuestion.and.callFake(() => {
+    archiveFlow.archive.and.callFake(() => {
       byUuid.set(new Map([['kiambu', stored({ weight: 50, finished: true })]]));
-      return Promise.resolve();
+      return Promise.resolve(true);
     });
     sheet = { role: 'frozen', data: answer('archive', ['a1', 'a2']) };
 
     await flow.freeze(stored());
     const shown = await message();
 
-    expect(helper.archiveBeanWithRatingQuestion).toHaveBeenCalledTimes(1);
+    // The sheet says all of the bag went into the portions.
+    expect(archiveFlow.archive).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ weight: 50 }),
+      { frozen: true },
+    );
     expect(shown.key).toBe('BEAN_FREEZE_DONE_ARCHIVED_OTHER');
     expect(commands.undo.calls.mostRecent().args[0].after?.finished).toBeTrue();
   });

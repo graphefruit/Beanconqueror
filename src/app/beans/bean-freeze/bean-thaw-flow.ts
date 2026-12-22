@@ -9,7 +9,6 @@ import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import {
@@ -22,9 +21,10 @@ import {
   BeanUsageStore,
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
-import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { BeanArchiveFlow } from '../bean-archive/bean-archive-flow';
 import { BeanPhotoCopies } from './bean-photo-copies';
 import {
   BeanThawSheetComponent,
@@ -46,7 +46,7 @@ export class BeanThawFlow {
   private readonly commands = inject(BeanFreezeCommands);
   private readonly photoCopies = inject(BeanPhotoCopies);
   private readonly clock = inject(AppClock);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly archiveFlow = inject(BeanArchiveFlow);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -170,8 +170,7 @@ export class BeanThawFlow {
       return false;
     }
     try {
-      await this.uiBeanHelper.archiveBeanWithRatingQuestion(toLegacyBean(bag));
-      return true;
+      return await this.archiveFlow.archive(bag);
     } catch (error) {
       this.uiLog.error('Thaw bean - Archive sheet not shown', error);
       return false;

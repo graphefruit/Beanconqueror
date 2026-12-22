@@ -6,7 +6,6 @@ import { ActionSheetController, ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
-import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { BeanInternalShareCodeGeneratorComponent } from '../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverListComponent } from '../app/beans/bean-popover-list/bean-popover-list.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
@@ -53,7 +52,6 @@ export class UIBeanHelper {
   private readonly uiToast = inject(UIToast);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiHelper = inject(UIHelper);
-  private readonly archiveFlow = inject(BeanArchiveFlow);
   private readonly actionSheetCtrl = inject(ActionSheetController);
   private readonly translate = inject(TranslateService);
   private readonly uiLog = inject(UILog);
@@ -429,11 +427,6 @@ export class UIBeanHelper {
     });
     await modal.present();
     await modal.onWillDismiss();
-  }
-
-  /** Asks rating and note, archives and offers Undo (`BeanArchiveFlow`). */
-  public async archiveBeanWithRatingQuestion(_bean: Bean): Promise<void> {
-    await this.archiveFlow.archive(_bean);
   }
 
   public async cupBean(_bean: Bean) {

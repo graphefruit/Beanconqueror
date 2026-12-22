@@ -476,18 +476,6 @@ describe('UIBeanHelper', () => {
         ]);
       });
     }
-
-    it('hands archiving to the archive flow, which counts it', async () => {
-      const archive = spyOn(
-        TestBed.inject(BeanArchiveFlow),
-        'archive',
-      ).and.resolveTo(true);
-      await helper.archiveBeanWithRatingQuestion(bean);
-      await helper.editBean(bean);
-
-      expect(archive).toHaveBeenCalledOnceWith(bean);
-      expect(trackEvent).not.toHaveBeenCalled();
-    });
   });
 
   describe('a bean code', () => {

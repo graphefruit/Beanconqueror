@@ -11,7 +11,6 @@ import { IBean } from '../../../../interfaces/bean/iBean';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UILog } from '../../../../services/uiLog';
 import { ToastAction, UIToast } from '../../../../services/uiToast';
 import {
@@ -25,6 +24,7 @@ import {
 import { BeanStore, ingestBean } from '../../../../stores/beans/bean.store';
 import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { BeanArchiveFlow } from '../../bean-archive/bean-archive-flow';
 import { BeanPhotoCopies } from '../bean-photo-copies';
 import { BeanThawFlow } from '../bean-thaw-flow';
 import { ThawAnswer } from '../bean-thaw-sheet.component';
@@ -55,7 +55,7 @@ describe('BeanThawFlow', () => {
   let flow: BeanThawFlow;
   let sheet: { data?: ThawAnswer; role?: string };
   let toast: Record<string, jasmine.Spy>;
-  let helper: Record<string, jasmine.Spy>;
+  let archiveFlow: Record<string, jasmine.Spy>;
   let commands: Record<string, jasmine.Spy>;
   let photos: Record<string, jasmine.Spy>;
   let alert: Record<string, jasmine.Spy>;
@@ -70,10 +70,8 @@ describe('BeanThawFlow', () => {
       'announceUndone',
     ]);
     toast.showUndoToast.and.resolveTo(false);
-    helper = jasmine.createSpyObj('UIBeanHelper', [
-      'archiveBeanWithRatingQuestion',
-    ]);
-    helper.archiveBeanWithRatingQuestion.and.resolveTo();
+    archiveFlow = jasmine.createSpyObj('BeanArchiveFlow', ['archive']);
+    archiveFlow.archive.and.resolveTo(true);
     commands = jasmine.createSpyObj('BeanFreezeCommands', ['thaw', 'undo']);
     commands.thaw.and.resolveTo(thawed('whole'));
     commands.undo.and.resolveTo(true);
@@ -104,7 +102,7 @@ describe('BeanThawFlow', () => {
         { provide: BeanFreezeCommands, useValue: commands },
         { provide: BeanPhotoCopies, useValue: photos },
         { provide: AppClock, useValue: { now: signal(NOW) } },
-        { provide: UIBeanHelper, useValue: helper },
+        { provide: BeanArchiveFlow, useValue: archiveFlow },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
         { provide: UIAnalytics, useValue: { trackEvent: track } },
@@ -228,9 +226,9 @@ describe('BeanThawFlow', () => {
     expect(shown.also?.text).toBe('Archivieren');
     expect(shown.also?.closes).toBeTrue();
     expect(await shown.also?.run()).toBeTrue();
-    expect(helper.archiveBeanWithRatingQuestion).toHaveBeenCalledTimes(1);
+    expect(archiveFlow.archive).toHaveBeenCalledTimes(1);
 
-    helper.archiveBeanWithRatingQuestion.and.rejectWith(new Error('gone'));
+    archiveFlow.archive.and.rejectWith(new Error('gone'));
     expect(await shown.also?.run()).toBeFalse();
     byUuid.set(new Map());
     expect(await shown.also?.run()).toBeFalse();
