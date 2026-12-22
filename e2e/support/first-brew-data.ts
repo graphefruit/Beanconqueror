@@ -1175,6 +1175,24 @@ export const NEW_INSTALL_SETTINGS = [
     ...FIRST_BREW_DATA.SETTINGS[0],
     brew_order: NEW_INSTALL_BREW_ORDER,
     bluetooth_scale_maximize_on_start_timer: true,
+    // A new brew starts with the last one, without what was measured in it; a
+    // repeated brew gets no rating and no note.
+    manage_parameters: {
+      ...FIRST_BREW_DATA.SETTINGS[0].manage_parameters,
+      set_last_coffee_brew: true,
+    },
+    default_last_coffee_parameters: {
+      ...FIRST_BREW_DATA.SETTINGS[0].default_last_coffee_parameters,
+      brew_time: false,
+      coffee_blooming_time: false,
+      coffee_first_drip_time: false,
+      brew_beverage_quantity: false,
+    },
+    repeat_coffee_parameters: {
+      ...FIRST_BREW_DATA.SETTINGS[0].repeat_coffee_parameters,
+      rating: false,
+      note: false,
+    },
     // A new installation shows roast degree, roast type and origin in the
     // bean form, the website not.
     bean_manage_parameters: {

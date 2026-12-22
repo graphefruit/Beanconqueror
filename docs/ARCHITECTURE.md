@@ -537,6 +537,10 @@ start and returns it as a `Settings` instance through `getSettings()`
 `Settings.user` is the user profile (`src/interfaces/settings/iUserProfile.ts`);
 new installations start in the beginner mode, stored settings without a
 profile load with the advanced mode (`Settings.normalizeUserProfile`).
+What else a new installation starts with, e.g. that a new brew takes over the
+last one, is named in `newInstallationSettings`
+(`src/stores/settings/settings-rules.ts`), never in a default of the classes:
+those also reach stored settings that lack a field, and new preparations.
 Settings that hold credentials are listed in
 `src/classes/settings/settingsSecrets.ts` (see backups).
 

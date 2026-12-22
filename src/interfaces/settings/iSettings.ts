@@ -24,6 +24,7 @@ import {
   IListViewBrewParameter,
 } from '../parameter/iBrewParameter';
 import { ICardView } from '../parameter/iCardView';
+import { IManageBrewParameter } from '../parameter/iManageBrewParameter';
 import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
 import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
@@ -62,7 +63,7 @@ export interface ISettings {
   user: IUserProfile;
 
   language: string;
-  manage_parameters: IBrewParameter;
+  manage_parameters: IManageBrewParameter;
   default_last_coffee_parameters: IBrewParameter;
   repeat_coffee_parameters: IBrewParameter;
   visible_list_view_parameters: IListViewBrewParameter;

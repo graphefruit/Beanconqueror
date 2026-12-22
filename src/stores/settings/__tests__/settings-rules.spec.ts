@@ -60,6 +60,34 @@ describe('settings rules', () => {
       ]);
     });
 
+    it('starts a brew with the last one, without what was measured in it', () => {
+      const before = plain();
+
+      const created = withPatch<ISettings>(plain(), newInstallationSettings());
+
+      expect(created.manage_parameters).toEqual({
+        ...before.manage_parameters,
+        set_last_coffee_brew: true,
+      });
+      expect(created.default_last_coffee_parameters).toEqual({
+        ...before.default_last_coffee_parameters,
+        brew_time: false,
+        coffee_blooming_time: false,
+        coffee_first_drip_time: false,
+        brew_beverage_quantity: false,
+      });
+    });
+
+    it('repeats no rating and no note', () => {
+      const created = withPatch<ISettings>(plain(), newInstallationSettings());
+
+      expect(created.repeat_coffee_parameters).toEqual({
+        ...plain().repeat_coffee_parameters,
+        rating: false,
+        note: false,
+      });
+    });
+
     it('gives a new copy each time', () => {
       const first = newInstallationSettings();
       first.brew_order.fields.reverse();
