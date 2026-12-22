@@ -23,19 +23,13 @@ const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  /** An error the app is expected to log. */
-  let expectedError: RegExp | undefined;
 
   beforeEach(() => {
     driver = brewSessionDriver();
-    expectedError = undefined;
   });
 
   afterEach(() => {
-    const logged = driver.close();
-    expect(logged.filter((error) => !expectedError?.test(error)))
-      .withContext('logged errors')
-      .toEqual([]);
+    expect(driver.close()).withContext('logged errors').toEqual([]);
   });
 
   /** The flow with each reading, in grams a second. */
@@ -303,7 +297,6 @@ describe('Brew session', () => {
       'learns nothing from a stop the machine did not take',
       'the coffee that ran on counts as its lag',
       async () => {
-        expectedError = /Stop not confirmed/;
         const machine = new SanremoStub({ stored: { stopAtWeightP1: 40 } });
         machine.ignoresStops = true;
         await open({ machine });

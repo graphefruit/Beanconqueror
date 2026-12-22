@@ -39,19 +39,16 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  /** An error the app is expected to log. */
-  let expectedError: RegExp | undefined;
+  /** The errors the app logs: none, unless the spec is about one. */
+  let logged: (string | jasmine.AsymmetricMatcher<string>)[];
 
   beforeEach(() => {
     driver = brewSessionDriver();
-    expectedError = undefined;
+    logged = [];
   });
 
   afterEach(() => {
-    const logged = driver.close();
-    expect(logged.filter((error) => !expectedError?.test(error)))
-      .withContext('logged errors')
-      .toEqual([]);
+    expect(driver.close()).withContext('logged errors').toEqual(logged);
   });
 
   /** Opens the form on a scale and taps "Start"; `setup` says what is different. */
@@ -436,7 +433,7 @@ describe('Brew session', () => {
     });
 
     it('is sent the stop once more when it goes on brewing, but no third time', async () => {
-      expectedError = /Stop not confirmed/;
+      logged = [jasmine.stringContaining('Stop not confirmed')];
       const machine = new SanremoStub({ stopAtWeight: 40 });
       machine.ignoresStops = true;
       await startEspresso({ machine });
