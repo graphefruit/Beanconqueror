@@ -968,15 +968,18 @@ describe('Brew session', () => {
       expect(brew.brew_time).toBe(30);
       expect(brew.brew_beverage_quantity).toBe(36);
       expect(brew.coffee_first_drip_time).toBe(8);
-      expect(inNumbers(flow)).toEqual({
-        readAt: [300, 4485000],
-        weight: [300, 4058],
-        weightBefore: [300, 4022],
-        smoothed: [300, 3970],
-        raw: [300, 0],
-        flow: [300, 400.18],
-        pressure: [300, 1940],
-      });
+      // The flow per second is missing, which is wrong today as well.
+      expect(inNumbers(flow)).toEqual(
+        jasmine.objectContaining({
+          readAt: [300, 4485000],
+          weight: [300, 4058],
+          weightBefore: [300, 4022],
+          smoothed: [300, 3970],
+          raw: [300, WRONG_TODAY],
+          flow: [300, WRONG_TODAY],
+          pressure: [300, 1940],
+        }),
+      );
       expect(waits).toEqual([
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
       ]);
@@ -991,6 +994,27 @@ describe('Brew session', () => {
       'names the one that was loaded when the app connected',
       () => {
         expect(driver.result().brew.pressure_profile).toBe('Evening');
+      },
+    );
+
+    itKnownWrong(
+      'keeps what it weighed as the raw reading too',
+      'the graph says that every reading was 0 g',
+      () => {
+        const { weight } = driver.result().flow;
+        expect(weight.map((sample) => sample.not_mutated_weight)).toEqual(
+          weight.map((sample) => sample.actual_weight),
+        );
+      },
+    );
+
+    itKnownWrong(
+      'has a flow per second, and none while the coffee stops in between',
+      'has no flow per second, and shows the average since the start in the pause',
+      () => {
+        expect(driver.result().flow.waterFlow.length).toBeGreaterThan(0);
+        // The last second of the pause, which goes from 18 to 22 seconds.
+        expect(new Set(flows().slice(210, 220))).toEqual(new Set([0]));
       },
     );
   });
