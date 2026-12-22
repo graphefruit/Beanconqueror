@@ -337,7 +337,11 @@ export class BeanFormComponent {
   public readonly draft = linkedSignal<BeanDraft>(() =>
     structuredClone(this.opened()),
   );
-  private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
+  /** Reset with the draft: beside a list the form stays for the entry edited next. */
+  private readonly typed = linkedSignal<ReadonlyMap<string, string>>(() => {
+    this.opened();
+    return new Map();
+  });
   protected readonly nameMissing = signal(false);
 
   protected readonly frozenOpen = linkedSignal(() =>
