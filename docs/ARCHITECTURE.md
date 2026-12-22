@@ -559,6 +559,10 @@ start and returns it as a `Settings` instance through `getSettings()`
 `Settings.user` is the user profile (`src/interfaces/settings/iUserProfile.ts`);
 new installations start in the beginner mode, stored settings without a
 profile load with the advanced mode (`Settings.normalizeUserProfile`).
+What else a new installation starts with, e.g. that a new brew takes over the
+last one, is named in `newInstallationSettings`
+(`src/stores/settings/settings-rules.ts`), never in a default of the classes:
+those also reach stored settings that lack a field, and new preparations.
 Settings that hold credentials are listed in
 `src/classes/settings/settingsSecrets.ts` (see backups).
 
@@ -660,10 +664,11 @@ new code ◀─signal── CollectionStore      entries
   method wait for a form that shows what changed.
   These rules look earlier brews up in the index of `BrewPrefillStore`
   (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
-  method and per kind of machine, and the newest grind settings per grinder,
-  burrs and method, with and without the bean. It is built in one pass after
-  each change of the brews; a form that opens and every other choice only look
-  values up in it. The stop a new brew starts with is `newBrewStop`
+  method and per kind of machine, the newest grind settings per grinder, burrs
+  and method, with and without the bean, and when the burrs of each grinder
+  were used last. It is built in one pass after each change of the brews; a
+  form that opens and every other choice only look values up in it. The stop a
+  new brew starts with is `newBrewStop`
   (`src/stores/preparations/stop-weight-rules.ts`).
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
@@ -711,8 +716,18 @@ new code ◀─signal── CollectionStore      entries
   new brew sets grind size, speed and timer by `changeMill`
   (`brew-draft-change-rules.ts`), leaves the fields the user has changed or
   that are hidden, lets only the grind size follow when a brew is repeated,
-  and announces the result once; an edited brew keeps its values. No UI file
-  but the app start imports `UIMillStorage` (ESLint).
+  and announces the result once; an edited brew keeps its values. A brew that
+  takes its grinder over from an earlier one (`takenMill` in
+  `brew-draft-mill-rules.ts`) gets it with burrs: a new brew with those that
+  are in it now, the ones used, added or installed last (`burrInMill`), a
+  repeated one with those of the brew it repeats, unless they are archived.
+  Without burrs it gets the installed ones when it is saved. Grind size, speed
+  and timer only count for the grinder and the burrs they were used with: a
+  brew that gets others takes the last ones used with these (`fittingGrind`),
+  else none, and a repeated brew keeps its speed and timer. The repeat without
+  the form leaves the grind size empty then, as nobody would see that of
+  another brew before it is saved.
+  No UI file but the app start imports `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by

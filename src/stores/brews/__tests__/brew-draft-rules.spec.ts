@@ -1,11 +1,14 @@
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
+import { BurrMill } from '../../mills/burr-rules';
 import {
+  BrewDraft,
   DRAFT_FIELDS,
   DraftField,
   DraftValues,
   EMPTY_VALUES,
 } from '../brew-draft';
 import {
+  brewToStartFrom,
   draftFrom,
   DraftPreparation,
   DraftStart,
@@ -13,13 +16,16 @@ import {
   emptiedOnSave,
   filledFields,
   isEmpty,
+  lastBrewWith,
   PrefillSwitches,
   startsFromEarlierBrew,
   takenFields,
   valuesOfBrew,
   writeValues,
 } from '../brew-draft-rules';
+import { prefillIndex } from '../brew-prefill-index';
 import { MEASURED_BREW_FIELDS } from '../brew-visibility-rules';
+import { FoundBrew } from '../prefill-rules';
 
 type Lists = Record<DraftField, boolean>;
 
@@ -81,6 +87,109 @@ describe('startsFromEarlierBrew', () => {
   }
 });
 
+describe('the brew a new one starts from', () => {
+  const brewWith = (method_of_preparation: string, unix_timestamp: number) => ({
+    config: { uuid: method_of_preparation, unix_timestamp },
+    method_of_preparation,
+  });
+  const INDEX = prefillIndex([brewWith('v60', 1), brewWith('espresso', 2)]);
+
+  /** What is found from "New brew" when "V60" stands first and `on` prefill. */
+  function found(
+    on: readonly string[],
+    settings = switches(),
+    archived?: string,
+  ): FoundBrew | undefined {
+    const preparations = ['v60', 'espresso'].map((uuid) => ({
+      ...preparation(true, { prefills: on.includes(uuid) }),
+      config: { uuid },
+      finished: uuid === archived,
+    }));
+    return brewToStartFrom(() => INDEX, 'v60', settings, preparations);
+  }
+
+  const startedFrom = (...choice: Parameters<typeof found>) =>
+    methodOf(found(...choice));
+
+  function methodOf(brew: FoundBrew | undefined): string | undefined {
+    return brew && valuesOfBrew(brew.brew).method_of_preparation;
+  }
+
+  it('is the last one while the settings prefill, whatever its preparation says', () => {
+    const settings = switches({ prefills: true });
+
+    expect(startedFrom([], settings)).toBe('espresso');
+    expect(startedFrom(['v60'], settings, 'espresso')).toBe('espresso');
+  });
+
+  it('is the last one when its preparation prefills, whichever stands first', () => {
+    expect(startedFrom(['espresso'])).toBe('espresso');
+    expect(startedFrom(['espresso', 'v60'])).toBe('espresso');
+  });
+
+  it('is the last one with the first preparation when only this one prefills', () => {
+    expect(startedFrom(['v60'])).toBe('v60');
+    expect(startedFrom(['v60', 'espresso'], switches(), 'espresso')).toBe(
+      'v60',
+    );
+  });
+
+  it('is not one whose preparation would not come along', () => {
+    const settings = switches({
+      prefill: { ...EVERYTHING, method_of_preparation: false },
+    });
+
+    expect(startedFrom(['espresso', 'v60'], settings)).toBe('v60');
+    expect(startedFrom(['espresso'], settings)).toBeUndefined();
+  });
+
+  it('is none without a brew', () => {
+    const none = () => prefillIndex([]);
+
+    expect(
+      brewToStartFrom(none, 'v60', switches({ prefills: true }), []),
+    ).toBeUndefined();
+  });
+
+  it('is none while nothing prefills, without a look at the brews', () => {
+    const index = jasmine.createSpy('index').and.returnValue(INDEX);
+    const v60 = {
+      ...preparation(true),
+      config: { uuid: 'v60' },
+      finished: false,
+    };
+
+    expect(brewToStartFrom(index, 'v60', switches(), [v60])).toBeUndefined();
+    expect(lastBrewWith(index, v60, switches())).toBeUndefined();
+    expect(index).not.toHaveBeenCalled();
+  });
+
+  it('is the last one with the preparation from "Brew" at it, when that prefills', () => {
+    const v60 = (prefills: boolean) => ({
+      ...preparation(false, { prefills }),
+      config: { uuid: 'v60' },
+    });
+    const inGeneral = switches({ prefills: true });
+
+    expect(methodOf(lastBrewWith(() => INDEX, v60(true), switches()))).toBe(
+      'v60',
+    );
+    expect(methodOf(lastBrewWith(() => INDEX, v60(false), inGeneral))).toBe(
+      'v60',
+    );
+  });
+
+  it('says whether it is the last of all or the last with the preparation', () => {
+    const inGeneral = switches({ prefills: true });
+    const v60 = { ...preparation(false), config: { uuid: 'v60' } };
+
+    expect(found([], inGeneral)?.rule).toBe('last-brew');
+    expect(found(['espresso'])?.rule).toBe('last-brew');
+    expect(found(['v60'])?.rule).toBe('preparation');
+    expect(lastBrewWith(() => INDEX, v60, inGeneral)?.rule).toBe('preparation');
+  });
+});
+
 describe('takenFields', () => {
   const OF_PREPARATION = list('note');
   const OF_SETTINGS = list('grind_size');
@@ -139,7 +248,8 @@ describe('filledFields', () => {
     entry: 'new' | 'repeat',
     method: Parameters<typeof switches>[0],
     global: Parameters<typeof switches>[0],
-  ) => filledFields(entry, preparation(true, method), switches(global));
+    own = true,
+  ) => filledFields(entry, preparation(own, method), switches(global));
 
   it('are none of a new brew while nothing prefills it', () => {
     const none = fills('new', {}, {});
@@ -153,6 +263,15 @@ describe('filledFields', () => {
 
     expect(DRAFT_FIELDS.filter(fills('new', byMethod, {}))).toEqual(['note']);
     expect(DRAFT_FIELDS.filter(fills('new', {}, inGeneral))).toEqual(['water']);
+  });
+
+  it('follow the list of the settings while a preparation that prefills has no fields of its own', () => {
+    const method = { prefills: true, prefill: list('note') };
+    const global = { prefill: list('water') };
+
+    expect(DRAFT_FIELDS.filter(fills('new', method, global, false))).toEqual([
+      'water',
+    ]);
   });
 
   it('are those that are repeated in a repeated brew, prefilled or not', () => {
@@ -222,6 +341,18 @@ describe('isEmpty', () => {
   });
 });
 
+/** A grinder with two sets of burrs, the original ones named like it. */
+function grinder(uuid: string): BurrMill {
+  return {
+    config: { uuid, unix_timestamp: 1 },
+    burrs: [uuid, 'ssp'].map((burr) => ({
+      config: { uuid: burr, unix_timestamp: 1 },
+      name: burr,
+      archived: false,
+    })),
+  };
+}
+
 describe('draftFrom', () => {
   const FIRST = {
     ...EMPTY_VALUES,
@@ -244,13 +375,15 @@ describe('draftFrom', () => {
   function start(fields: Partial<DraftStart> = {}): DraftStart {
     return {
       entry: 'new',
+      rule: 'last-brew',
+      index: () => prefillIndex([LAST]),
       values: FIRST,
       preparation: preparation(false),
       settings: switches(),
       milliseconds: true,
       openBean: () => true,
       openPreparation: () => preparation(false),
-      openMill: () => ({}),
+      openMill: grinder,
       vesselOf: (method) => `vessel of ${method}`,
       ...fields,
     };
@@ -269,6 +402,35 @@ describe('draftFrom', () => {
     expect(draftFrom(LAST, start({ entry: 'repeat' })).origins.mill).toEqual(
       jasmine.objectContaining({ rule: 'repeated', brew: 'last' }),
     );
+  });
+
+  it('tells how the brew was found, not that it is the last of all', () => {
+    const { origins } = draftFrom(LAST, start({ rule: 'preparation' }));
+
+    expect(origins.grind_size).toEqual(
+      jasmine.objectContaining({ rule: 'preparation', brew: 'last' }),
+    );
+  });
+
+  it('gives a new brew the burrs that are in its grinder and a repeated one its own', () => {
+    const onSsp = { ...LAST, mill_burr: 'ssp' };
+    const since = { ...onSsp, config: { uuid: 'x', unix_timestamp: 1.8e9 } };
+    const burrOf = (
+      entry: DraftStart['entry'],
+      brew: object,
+      ...later: object[]
+    ) =>
+      draftFrom(
+        brew,
+        start({ entry, index: () => prefillIndex([brew, ...later]) }),
+      ).values.mill_burr;
+
+    for (const entry of ['new', 'repeat'] as const) {
+      expect(burrOf(entry, onSsp)).toBe('ssp');
+      expect(burrOf(entry, LAST)).toBe('niche');
+    }
+    expect(burrOf('new', LAST, since)).toBe('ssp');
+    expect(burrOf('repeat', LAST, since)).toBe('niche');
   });
 
   it('gives no origin to a field that is empty or keeps what it had', () => {
@@ -351,9 +513,110 @@ describe('draftFrom', () => {
       method_of_preparation: 'espresso',
       bean: 'kenya',
       mill: 'niche',
-      mill_burr: undefined,
+      mill_burr: 'niche',
       grind_size: '14',
       bean_parts: undefined,
+    });
+  });
+
+  describe('from a brew on another grinder', () => {
+    const NICHE = {
+      ...LAST,
+      mill_speed: 900,
+      mill_timer: 12,
+      mill_timer_milliseconds: 500,
+    };
+    /** Older, but on the grinder the new brew has. */
+    const COMANDANTE = {
+      ...LAST,
+      config: { uuid: 'older', unix_timestamp: 1_600_000_000 },
+      mill: 'comandante',
+      grind_size: '22',
+      mill_timer: 20,
+      mill_timer_milliseconds: 100,
+    };
+    const ARCHIVED: Partial<DraftStart> = {
+      openMill: (uuid) => (uuid === 'niche' ? undefined : grinder(uuid)),
+    };
+    const from = (fields: Partial<DraftStart>, ...older: object[]) =>
+      draftFrom(
+        NICHE,
+        start({ index: () => prefillIndex([NICHE, ...older]), ...fields }),
+      );
+    const grindOf = ({ values }: BrewDraft) => [
+      values.grind_size,
+      values.mill_speed,
+      values.mill_timer,
+      values.mill_timer_milliseconds,
+    ];
+
+    it('takes the grind settings along with the grinder', () => {
+      expect(grindOf(from({}, COMANDANTE))).toEqual(['14', 900, 12, 500]);
+    });
+
+    it('takes those last used with the grinder it has when that one is archived', () => {
+      const { values, origins } = from(ARCHIVED, COMANDANTE);
+
+      expect(grindOf({ entry: 'new', values, origins })).toEqual([
+        '22',
+        0,
+        20,
+        100,
+      ]);
+      expect(origins.grind_size).toEqual({
+        kind: 'prefilled',
+        rule: 'group-mill-preparation',
+        brew: 'older',
+        at: 1_600_000_000,
+      });
+      expect(origins.mill_speed).toBeUndefined();
+    });
+
+    it('takes none when that grinder has none yet', () => {
+      const draft = from(ARCHIVED);
+
+      expect(grindOf(draft)).toEqual(['', 0, 0, 0]);
+      expect(draft.origins.grind_size).toBeUndefined();
+    });
+
+    it('keeps them all without a grinder', () => {
+      const values = { ...FIRST, mill: '' };
+
+      expect(grindOf(from({ ...ARCHIVED, values }, COMANDANTE))).toEqual([
+        '14',
+        900,
+        12,
+        500,
+      ]);
+    });
+
+    it('keeps speed and timer of the brew it repeats, but not the grind size', () => {
+      const repeated: Partial<DraftStart> = { ...ARCHIVED, entry: 'repeat' };
+
+      expect(grindOf(from(repeated, COMANDANTE))).toEqual(['22', 900, 12, 500]);
+      expect(grindOf(from(repeated))).toEqual(['', 900, 12, 500]);
+    });
+
+    it('goes by the grinder also when that is not to come along', () => {
+      const settings = switches({ prefill: { ...EVERYTHING, mill: false } });
+      const kept = (mill: string) =>
+        from({ settings, values: { ...FIRST, mill } }, COMANDANTE).values;
+
+      expect(kept('niche').grind_size).toBe('14');
+      expect(kept('comandante').grind_size).toBe('22');
+    });
+
+    it('leaves the milliseconds of the other timer where the app shows none', () => {
+      const draft = from({ ...ARCHIVED, milliseconds: false }, COMANDANTE);
+
+      expect(grindOf(draft)).toEqual(['22', 0, 20, 0]);
+    });
+
+    it('asks no stored brew for a repeated one that keeps its burrs', () => {
+      const index = jasmine.createSpy('index');
+
+      expect(from({ entry: 'repeat', index }).values.grind_size).toBe('14');
+      expect(index).not.toHaveBeenCalled();
     });
   });
 

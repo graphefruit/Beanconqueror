@@ -1,5 +1,10 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { DatedBrew, groupKey, prefillIndex } from '../brew-prefill-index';
+import {
+  DatedBrew,
+  groupKey,
+  millKey,
+  prefillIndex,
+} from '../brew-prefill-index';
 
 /** A stored brew; `at` is its time as it is stored. */
 function brew(
@@ -62,6 +67,27 @@ describe('prefillIndex', () => {
     expect(prefillIndex([brew('none', undefined)]).newest.at).toBe(0);
   });
 
+  it('gives a brew one time, for what it is the newest of and for its grind size', () => {
+    const ground = (grind_size: string) => ({ mill: 'niche', grind_size });
+    const older = brew('older', 1_700_000_000, ground('22'));
+
+    for (const [at, seconds] of [
+      ['1750000000', 1_750_000_000],
+      [1_750_000_000_500, 1_750_000_000.5],
+    ] as const) {
+      const index = prefillIndex([older, brew('newer', at, ground('24'))]);
+      const grind = index.byMillPreparation.get(millKey('niche', '', 'v60'));
+
+      expect(uuidOf(index.newest)).toBe('newer');
+      expect(index.newest.at).toBe(seconds);
+      expect(grind.grind_size).toEqual({
+        value: '24',
+        brew: 'newer',
+        at: seconds,
+      });
+    }
+  });
+
   it('keeps the brew stored first of the same time and leaves the order', () => {
     const brews = [brew('first', 1_710_000_000), brew('second', 1_710_000_000)];
     const index = prefillIndex(brews);
@@ -106,6 +132,28 @@ describe('prefillIndex', () => {
 
     expect(uuidOf(index.byPreparation.get('v60'))).toBe('no bean');
     expect(index.byGroupPreparation.size).toBe(0);
+  });
+
+  it('knows when each grinder was used last with each of its burrs', () => {
+    const on = (mill: string, mill_burr?: string) => ({ mill, mill_burr });
+
+    const { burrUsesByMill } = prefillIndex([
+      brew('ssp', 5, on('df64', 'ssp')),
+      brew('base', 6, on('df64')),
+      brew('base by its uuid', 7, on('df64', 'df64')),
+      brew('ssp before', 3, on('df64', 'ssp')),
+      brew('another grinder', 9, on('niche')),
+    ]);
+
+    expect(burrUsesByMill.get('df64')).toEqual(
+      new Map([
+        ['ssp', { lastAt: 5 }],
+        ['df64', { lastAt: 7 }],
+      ]),
+    );
+    expect(burrUsesByMill.get('niche')).toEqual(
+      new Map([['niche', { lastAt: 9 }]]),
+    );
   });
 
   describe('of the machines', () => {

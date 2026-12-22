@@ -7,10 +7,15 @@ import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import {
+  applyPatch,
+  newInstallationSettings,
+} from '../../stores/settings/settings-rules';
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import { BrewReferencesService } from '../brewReferences/brew-references.service';
 import { ChangeTrackingMigrationService } from '../changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from '../changeTracking/duplicate-entries-migration.service';
+import { DATA_UPDATES } from '../dataUpdates/data-update-rules';
 import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -344,5 +349,23 @@ describe('UIUpdate on the settings, preparations and brews of old versions', () 
       BREW_DISPLAY_IMAGE_TYPE.PREPARATION,
     );
     expect('brew_display_bean_image' in settings).toBeFalse();
+  });
+
+  it('leaves what a new installation starts with, on which every update runs', async () => {
+    const created = new Settings();
+    applyPatch(created, newInstallationSettings());
+    settings = created;
+    const before = plain(created);
+    // Later ones change entries alone.
+    const ofSettings = DATA_UPDATES.slice(0, DATA_UPDATES.indexOf('UPDATE_16'));
+
+    for (const version of ofSettings) {
+      await update(version);
+    }
+
+    const after = plain(created);
+    for (const key of Object.keys(newInstallationSettings())) {
+      expect(after[key]).withContext(key).toEqual(before[key]);
+    }
   });
 });

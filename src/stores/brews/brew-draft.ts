@@ -1,6 +1,7 @@
 import type { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import type { IBrew } from '../../interfaces/brew/iBrew';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import type { BrewRef } from './brew-prefill-index';
 import type { BrewRule, PrefillRule } from './prefill-rules';
 
 /**
@@ -100,14 +101,12 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
 };
 
 /** The rule that found a value, and the brew it found it in. */
+export interface BrewSource extends BrewRef {
+  readonly rule: 'repeated' | BrewRule | PrefillRule;
+}
+
 export type PrefillSource =
-  | {
-      readonly rule: 'last-brew' | 'repeated' | BrewRule | PrefillRule;
-      /** Uuid of the brew. */
-      readonly brew: string;
-      /** When it was brewed, in unix seconds. */
-      readonly at: number;
-    }
+  | BrewSource
   /** The vessel used last with the preparation, whatever the last brew had. */
   | { readonly rule: 'vessel-of-preparation' };
 
@@ -127,8 +126,8 @@ export type Origin =
 /** A field without an origin is empty or holds what the form started with. */
 export type Origins = Readonly<Partial<Record<DraftField, Origin>>>;
 
-/** What a field could get instead of what the user entered. */
-export interface Suggestion {
+/** What a rule found for a field, to take over or to offer. */
+export interface FoundValue {
   readonly values: Readonly<Partial<DraftValues>>;
   readonly source: PrefillSource;
 }
@@ -144,8 +143,8 @@ export interface FieldChange {
   readonly became: 'changed' | 'emptied' | 'dropped' | 'kept';
   readonly before: Readonly<Partial<DraftValues>>;
   readonly after: Readonly<Partial<DraftValues>>;
-  /** Only for a value the user entered. */
-  readonly suggestion?: Suggestion;
+  /** What the field could get instead; only for a value the user entered. */
+  readonly suggestion?: FoundValue;
 }
 
 /** The last change of bean, preparation or grinder, to show and to undo it. */

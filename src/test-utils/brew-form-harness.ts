@@ -195,6 +195,22 @@ export class BrewFormHarness {
     return this.fixture.nativeElement as HTMLElement;
   }
 
+  /** The field with this label in which something stored is chosen. */
+  public choice(label: string): HTMLIonSelectElement {
+    return [...this.element.querySelectorAll('ion-select')].find(
+      (select) => select.label === label,
+    );
+  }
+
+  /** The user chooses the entry with this uuid in the field with this label. */
+  public async choose(label: string, uuid: string): Promise<void> {
+    const select = this.choice(label);
+    select.value = uuid;
+    select.dispatchEvent(new CustomEvent('ionChange', { bubbles: true }));
+    // Another preparation connects its machine a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+
   /** The user leaves the form. */
   public leave(): void {
     this.fixture?.destroy();

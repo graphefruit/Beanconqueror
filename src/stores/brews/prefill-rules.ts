@@ -1,11 +1,12 @@
+import { BurrMill, installedBurr, showsBurrChoice } from '../mills/burr-rules';
 import {
+  BrewRef,
   DatedBrew,
   GrindField,
   GrindValues,
   groupKey,
   millKey,
   MillTimer,
-  Newest,
   PrefillIndex,
 } from './brew-prefill-index';
 
@@ -19,8 +20,7 @@ export type PrefillRule = 'group-mill-preparation' | 'mill-preparation';
 /** A prefilled field: its value, or undefined to leave it empty. */
 export interface Prefilled<T> {
   readonly value: T | undefined;
-  readonly source:
-    (Omit<Newest<T>, 'value'> & { rule: PrefillRule }) | undefined;
+  readonly source: (BrewRef & { rule: PrefillRule }) | undefined;
 }
 
 export interface GrindPrefill {
@@ -84,7 +84,24 @@ export function grindChain(
   };
 }
 
-export type BrewRule = 'group-preparation' | 'preparation';
+/**
+ * The burrs that are in a grinder; a brew that names none gets them. Only a
+ * choice of several depends on the brews, so the index is not asked for else.
+ */
+export function burrInMill(
+  mill: BurrMill,
+  index: () => PrefillIndex,
+): string | undefined {
+  const uses = showsBurrChoice(mill)
+    ? index().burrUsesByMill.get(mill.config.uuid)
+    : undefined;
+  return installedBurr(mill, uses ?? new Map())?.config.uuid;
+}
+
+export type BrewRule = 'last-brew' | 'group-preparation' | 'preparation';
+
+/** An earlier brew that a brew is filled from, and the rule that found it. */
+export type FoundBrew = DatedBrew & { readonly rule: BrewRule };
 
 /**
  * The brew a brew with another preparation is filled from: the newest one of
@@ -93,7 +110,7 @@ export type BrewRule = 'group-preparation' | 'preparation';
 export function newestWith(
   index: PrefillIndex,
   choice: Pick<GrindChoice, 'group' | 'preparation'>,
-): (DatedBrew & { readonly rule: BrewRule }) | undefined {
+): FoundBrew | undefined {
   const { group, preparation } = choice;
   const ofGroup =
     group === ''

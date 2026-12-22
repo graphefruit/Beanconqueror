@@ -1,5 +1,11 @@
+import { BurrMill, burrUses, installedBurr } from '../../mills/burr-rules';
 import { beanAsGroup, prefillIndex } from '../brew-prefill-index';
-import { grindChain, GrindChoice, newestWith } from '../prefill-rules';
+import {
+  burrInMill,
+  grindChain,
+  GrindChoice,
+  newestWith,
+} from '../prefill-rules';
 
 let counter = 0;
 function brew(fields: {
@@ -242,6 +248,42 @@ describe('grindChain', () => {
       });
     }
     expect(read()).toBe(30_000);
+  });
+});
+
+describe('burrInMill', () => {
+  const df64 = (...burrs: string[]): BurrMill => ({
+    config: { uuid: 'df64', unix_timestamp: 1 },
+    burrs: burrs.map((uuid) => ({
+      config: { uuid, unix_timestamp: 1 },
+      name: uuid,
+      archived: false,
+    })),
+  });
+
+  it('is what the pages of the grinder call installed', () => {
+    const mill = df64('df64', 'ssp', 'mizen');
+    const brews = [
+      brew({ at: 1_700_000_000, mill: 'df64', burr: 'ssp' }),
+      brew({ at: 1_700_000_100, mill: 'df64' }),
+      brew({ at: 1_600_000_000_000, mill: 'df64', burr: 'mizen' }),
+      brew({ at: 1_800_000_000, mill: 'niche', burr: 'ssp' }),
+    ];
+
+    for (const some of [[], brews.slice(0, 1), brews.slice(0, 2), brews]) {
+      expect(burrInMill(mill, () => prefillIndex(some))).toBe(
+        installedBurr(mill, burrUses(some, mill)).config.uuid,
+      );
+    }
+    expect(burrInMill(mill, () => prefillIndex(brews))).toBe('df64');
+  });
+
+  it('asks for no brew where there is no choice of burrs', () => {
+    const index = jasmine.createSpy('index');
+
+    expect(burrInMill(df64('ssp'), index)).toBe('ssp');
+    expect(burrInMill(df64(), index)).toBeUndefined();
+    expect(index).not.toHaveBeenCalled();
   });
 });
 

@@ -1108,6 +1108,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Read or write the file of a graph, replace one with its entry's save   | `FlowFiles`: `read()`, `write()`, `replace()`                          | `src/stores/brews/flow-files.ts`                              |
 | Read a stored entry into its model (legacy null, numbers)              | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
 | The newest brew, also with a method, bean or machine; grind settings   | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
+| The burrs that are in a grinder, for a brew                            | `burrInMill()`                                                         | `src/stores/brews/prefill-rules.ts`                           |
 | What a brew takes over from an earlier one, and which value from where | `draftFrom()`, `writeValues()`, `BrewDraft`                            | `src/stores/brews/brew-draft-rules.ts`                        |
 | What follows another bean, method or grinder of a brew, and its undo   | `changeBean()`, `changePreparation()`, `changeMill()`, `undoChange()`  | `src/stores/brews/brew-draft-change-rules.ts`                 |
 | Equipment list page (grinders, water, vessels)                         | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |

@@ -29,13 +29,13 @@ import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
 import { repeatBeansState } from '../stores/brews/brew-bean-rules';
-import { DRAFT_FIELDS } from '../stores/brews/brew-draft';
 import {
   draftFrom,
   emptiedOnSave,
   writeValues,
 } from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
+import { prefillIndex } from '../stores/brews/brew-prefill-index';
 import { BrewRecordings } from '../stores/brews/brew-recordings';
 import {
   brewFieldVisible,
@@ -244,7 +244,8 @@ export class UIBrewHelper {
 
   /**
    * Returns nothing unless every bean is open and the preparation and the
-   * mill still exist: a copy without them would be another brew.
+   * mill still exist: a copy without them would be another brew. What else it
+   * takes over is up to the switches for repeating, as in the form.
    */
   public copyBrewToRepeat(_brewToCopy: Brew): Brew | undefined {
     const brewPreparation: IPreparation = this.uiPreparationStorage.getByUUID(
@@ -266,8 +267,11 @@ export class UIBrewHelper {
       values: repeatBrew,
       preparation,
       settings: this.uiSettingsStorage.getSettings(),
-      always: new Set(DRAFT_FIELDS),
+      // Nobody can choose them here.
+      always: new Set(['bean_type', 'mill']),
       milliseconds: true,
+      // Nobody would see a value of another brew before it is saved.
+      index: () => prefillIndex([]),
       openBean: () => true,
       openPreparation: () =>
         brewPreparation.finished ? undefined : preparation,

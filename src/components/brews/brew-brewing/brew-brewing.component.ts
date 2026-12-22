@@ -118,7 +118,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import type { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparationDeviceBrew';
-import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
@@ -174,8 +173,10 @@ import {
 import { FieldChange, Origin, Origins } from '../../../stores/brews/brew-draft';
 import { changeMill } from '../../../stores/brews/brew-draft-change-rules';
 import {
+  brewToStartFrom,
   draftFrom,
-  startsFromEarlierBrew,
+  filledFields,
+  lastBrewWith,
   valuesOfBrew,
   writeValues,
 } from '../../../stores/brews/brew-draft-rules';
@@ -198,19 +199,18 @@ import {
   liveRecordingRow,
 } from '../../../stores/brews/live-view-rules';
 import {
+  BrewRule,
+  burrInMill,
+  FoundBrew,
+} from '../../../stores/brews/prefill-rules';
+import {
   FormShotImport,
   withShotTime,
 } from '../../../stores/brews/shot-import-rules';
 import { AppClock } from '../../../stores/core/app-clock';
 import { rangePin } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  activeBurrs,
-  BurrUse,
-  burrUses,
-  installedBurr,
-  showsBurrChoice,
-} from '../../../stores/mills/burr-rules';
+import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -228,7 +228,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   beverageFromScale,
   BeverageNote,
-  prefillsVessel,
   recentVesselUuids,
   vesselOfMethod,
 } from '../../../stores/vessels/vessel-choice-rules';
@@ -994,7 +993,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           }
         }
 
-        this.applyBeanPreset();
         this.changeDetectorRef.markForCheck();
 
         /**
@@ -1187,7 +1185,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (
       !this.isEdit &&
       !this.vesselChosenByHand &&
-      prefillsVessel(this.getPreparation(), this.settings)
+      // In a repeated brew, too, it follows the switches of a new one.
+      filledFields('new', this.getPreparation(), this.settings)('vessel')
     ) {
       this.data.vessel = this.vesselOfTheMethod(
         this.data.method_of_preparation,
@@ -1367,7 +1366,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * Called to brew directly with a bean: with this bean alone, also when the
-   * last brew used several. The dose stays.
+   * last brew used several. The dose stays. The machine starts a brew with the
+   * stop of its bean, so it is instanced after this.
    */
   public applyBeanPreset() {
     if (!this.beanPreset?.config?.uuid) {
@@ -2265,7 +2265,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   private async __loadLastBrew() {
-    await this.startFromLastBrew(this.getPreparation());
+    await this.startFrom(
+      brewToStartFrom(
+        this.prefill.index,
+        this.data.method_of_preparation,
+        this.settings,
+        this.preparations(),
+      ),
+    );
   }
 
   /**
@@ -2275,30 +2282,29 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private async __loadLastBrewOf(preparation: Preparation) {
     this.data.method_of_preparation = preparation.config.uuid;
     this.setChoosenPreparation();
-    await this.startFromLastBrew(preparation, preparation.config.uuid);
+    await this.startFrom(
+      lastBrewWith(this.prefill.index, preparation, this.settings),
+    );
   }
 
-  /** From the last brew of all, or of `_method`, where presetting is on. */
-  private async startFromLastBrew(_preparation: Preparation, _method?: string) {
-    if (startsFromEarlierBrew(_preparation, this.settings)) {
-      const index = this.prefill.index();
-      const last =
-        _method === undefined ? index.newest : index.byPreparation.get(_method);
-      if (last) {
-        await this.__loadBrew(toLegacyBrew(last.brew), false);
-        return;
-      }
+  private async startFrom(_last: FoundBrew | undefined) {
+    if (_last) {
+      await this.__loadBrew(toLegacyBrew(_last.brew), false, _last.rule);
+      return;
     }
+    this.applyBeanPreset();
     // The machine connects without a brew to start from as well.
     await this.brewBrewingPreparationDeviceEl?.instancePreparationDevice();
   }
 
-  private async __loadBrew(brew: Brew, _template: boolean) {
+  private async __loadBrew(brew: Brew, _template: boolean, _rule?: BrewRule) {
     const { values, origins } = draftFrom(brew, {
       entry: _template ? 'repeat' : 'new',
+      rule: _rule,
       values: this.data,
       preparation: this.getPreparation(),
       settings: this.settings,
+      index: this.prefill.index,
       milliseconds: this.settings.brew_milliseconds,
       openBean: (_uuid) => {
         const bean = this.uiBeanStorage.getByUUID(_uuid) as Bean | undefined;
@@ -2314,6 +2320,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.showTakenTimes(origins);
 
+    this.applyBeanPreset();
     this.data.flow_profile = '';
     this.data.reference_flow_profile = new ReferenceGraph();
     // The values are plain fields; a tick during the await below would
@@ -2404,7 +2411,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     const shown = managedBrewParameters(this.getPreparation(), this.settings);
-    const burr = this.data.mill_burr || this.installedBurrOf(mill);
+    const burr = this.data.mill_burr || burrInMill(mill, this.prefill.index);
     const { origins, change } = changeMill(
       {
         entry: this.brewTemplate ? 'repeat' : 'new',
@@ -2415,11 +2422,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       },
       { mill: mill.config.uuid, mill_burr: burr },
       {
-        index: this.prefill.index(),
+        index: this.prefill.index,
+        openMill: () => mill,
         shows: (field) => shown[field] === true,
         // Here they follow the grinder also while new brews start empty.
         fills: () => true,
-        installedBurr: () => undefined,
       },
     );
     this.writeGrind(change.fields);
@@ -2432,14 +2439,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         origins.grind_size,
       );
     }
-  }
-
-  /** The burrs a new brew gets; only a choice of burrs asks its brews. */
-  private installedBurrOf(mill: DeepReadonly<IMill>): string | undefined {
-    const uses = showsBurrChoice(mill)
-      ? burrUses(this.brewUsage.storedBrewsOf('mill', mill.config.uuid), mill)
-      : new Map<string, BurrUse>();
-    return installedBurr(mill, uses)?.config.uuid;
   }
 
   private writeGrind(fields: readonly FieldChange[]): void {
