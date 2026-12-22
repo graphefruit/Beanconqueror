@@ -6,6 +6,7 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { Settings } from '../../../../classes/settings/settings';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -20,6 +21,7 @@ import {
   PreparationStore,
 } from '../../../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewFieldListComponent } from '../brew-field-list.component';
 
 /** A change of the own fields of a method that could not be stored. */
@@ -53,6 +55,10 @@ describe('BrewFieldListComponent when storing fails', () => {
           useValue: {
             entries: signal([ingestPreparation(JSON.stringify(method))]),
           },
+        },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
         },
         {
           provide: UIAlert,
