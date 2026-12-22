@@ -13,6 +13,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import { IonButton, IonIcon, IonRange } from '@ionic/angular';
@@ -197,6 +198,11 @@ export class BrewGraphViewComponent {
   protected readonly fontSize = computed(() => `${this.fontPx()}px`);
   /** Where the shown lines end, from the drawn chart. */
   private readonly ends = signal<ReadonlyMap<SeriesId, number>>(new Map());
+  private readonly nameItems = viewChildren<ElementRef<HTMLElement>>('name');
+  /** How high each name is drawn, wrapped onto more lines where it must. */
+  private readonly nameHeights = signal<ReadonlyMap<SeriesId, number>>(
+    new Map(),
+  );
   protected readonly names = computed(() => {
     if (!this.interactive() || this.values()) {
       return [];
@@ -208,6 +214,7 @@ export class BrewGraphViewComponent {
       this.ends(),
       this.size().height,
       Math.ceil(this.fontPx() * NAME_LINE),
+      this.nameHeights(),
     ).map((name) => ({ ...name, colour: colours.get(name.id) }));
   });
   protected readonly description = computed(() => {
@@ -269,6 +276,7 @@ export class BrewGraphViewComponent {
       sizes.observe(el);
       onCleanup(() => sizes.disconnect());
     });
+    this.measureNames();
     destroyRef.onDestroy(() => {
       this.renderer?.destroy();
       this.renderer = null;
@@ -305,6 +313,24 @@ export class BrewGraphViewComponent {
     );
     this.follow(this.theme.dark, (r, dark) => r.setDark(dark));
     this.follow(this.size, (r, { width, height }) => r.resize(width, height));
+  }
+
+  /** Keeps `nameHeights` to how high the names are drawn, wrapped or not. */
+  private measureNames(): void {
+    effect((onCleanup) => {
+      const items = this.nameItems().map((item) => item.nativeElement);
+      const heights = new ResizeObserver(() => {
+        const next = new Map(
+          items.map((el) => [el.dataset.id as SeriesId, el.offsetHeight]),
+        );
+        const now = untracked(this.nameHeights);
+        if ([...next].some(([id, h]) => now.get(id) !== h)) {
+          this.nameHeights.set(next);
+        }
+      });
+      items.forEach((el) => heights.observe(el));
+      onCleanup(() => heights.disconnect());
+    });
   }
 
   /** Hands a value to the drawn graph, and again whenever it changes. */

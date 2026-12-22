@@ -8,7 +8,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { expandOutline } from 'ionicons/icons';
+import { resizeOutline } from 'ionicons/icons';
 
 import type { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ChartAnnotation } from '../brew-chart-port';
@@ -40,7 +40,7 @@ import { BrewGraphViewComponent } from '../brew-graph-view/brew-graph-view.compo
         />
       }
       <span class="enlarge" aria-hidden="true"
-        ><ion-icon name="expand-outline"
+        ><ion-icon name="resize-outline"
       /></span>
     </button>
   `,
@@ -57,6 +57,6 @@ export class GraphButtonComponent {
   public readonly view = viewChild(BrewGraphViewComponent);
 
   public constructor() {
-    addIcons({ expandOutline });
+    addIcons({ resizeOutline });
   }
 }

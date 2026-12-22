@@ -2,9 +2,9 @@ import { FlowSeriesBuffer } from '../flow-series-buffer';
 import {
   cursorClock,
   cursorStep,
-  layoutLabels,
   lineEndNames,
   readoutAt,
+  stackBoxes,
   steppedCursor,
   valueTable,
 } from '../graph-readout';
@@ -143,48 +143,58 @@ describe('graph readout', () => {
     });
   });
 
-  describe('layoutLabels', () => {
-    it('keeps far-apart labels at their targets', () => {
-      expect(layoutLabels([200, 50], 0, 400)).toEqual([200, 50]);
+  describe('stackBoxes', () => {
+    it('centres far-apart boxes on their targets', () => {
+      expect(stackBoxes([200, 50], [20, 20], 400)).toEqual([190, 40]);
     });
 
-    it('pushes overlapping labels down by the minimum gap, in input order', () => {
-      expect(layoutLabels([110, 100, 105], 0, 400)).toEqual([156, 100, 128]);
+    it('pushes overlapping boxes down, in input order', () => {
+      expect(stackBoxes([110, 100, 105], [20, 20, 20], 400)).toEqual([
+        130, 90, 110,
+      ]);
     });
 
-    it('packs labels upwards from the bottom edge', () => {
-      expect(layoutLabels([390, 395], 0, 380)).toEqual([352, 380]);
+    it('gives a wrapped box the room of its lines', () => {
+      expect(stackBoxes([100, 102], [40, 20], 400)).toEqual([80, 120]);
     });
 
-    it('moves labels closer together when the plot is too small for the gap', () => {
-      expect(layoutLabels([10, 10, 10], 15, 50)).toEqual([15, 32.5, 50]);
+    it('packs boxes upwards from the bottom edge', () => {
+      expect(stackBoxes([390, 395], [20, 20], 380)).toEqual([340, 360]);
     });
 
-    it('handles no labels', () => {
-      expect(layoutLabels([], 0, 100)).toEqual([]);
+    it('squeezes the boxes evenly when the plot is too small for them', () => {
+      expect(stackBoxes([10, 10, 10], [20, 20, 20], 30)).toEqual([0, 10, 20]);
+    });
+
+    it('handles no boxes', () => {
+      expect(stackBoxes([], [], 100)).toEqual([]);
     });
   });
 
   describe('lineEndNames', () => {
+    const names = [
+      { id: 'weight', label: 'Weight' },
+      { id: 'pressure', label: 'Pressure' },
+      { id: 'temperature', label: 'Temperature' },
+    ];
+    const ends = new Map([
+      ['weight', 30],
+      ['pressure', 32],
+    ]);
+
     it('sets each name at the end of its line, apart and inside the plot', () => {
-      const ends = new Map([
-        ['weight', 30],
-        ['pressure', 32],
-      ]);
-      expect(
-        lineEndNames(
-          [
-            { id: 'weight', label: 'Weight' },
-            { id: 'pressure', label: 'Pressure' },
-            { id: 'temperature', label: 'Temperature' },
-          ],
-          ends,
-          200,
-          20,
-        ),
-      ).toEqual([
+      expect(lineEndNames(names, ends, 200, 20)).toEqual([
         { id: 'weight', label: 'Weight', top: 20 },
         { id: 'pressure', label: 'Pressure', top: 40 },
+      ]);
+    });
+
+    it('keeps room for a name that wraps onto more lines', () => {
+      expect(
+        lineEndNames(names, ends, 200, 20, new Map([['weight', 40]])),
+      ).toEqual([
+        { id: 'weight', label: 'Weight', top: 10 },
+        { id: 'pressure', label: 'Pressure', top: 50 },
       ]);
     });
   });

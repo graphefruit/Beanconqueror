@@ -19,7 +19,7 @@
       </div>
       @if (!loading() && flow()) {
         <div class="actions">
-          <button type="button" class="values-toggle bq-outline-pill bq-outline-pill-words" [attr.aria-pressed]="values()" (click)="toggleValues()">
+          <button type="button" class="values-toggle" [attr.aria-pressed]="values()" (click)="toggleValues()">
             {{ 'GRAPH_VALUES' | translate }}
           </button>
           <ion-button class="view" fill="clear" aria-haspopup="dialog" [attr.aria-label]="'LIVE.VIEW' | translate" (click)="openView()">
@@ -27,7 +27,7 @@
           </ion-button>
           @if (shareable()) {
             <ion-button class="share" fill="clear" aria-haspopup="dialog" [attr.aria-label]="'SHARE' | translate" (click)="share()">
-              <ion-icon slot="icon-only" name="share-social-outline" aria-hidden="true" />
+              <ion-icon slot="icon-only" [name]="shareIcon" aria-hidden="true" />
             </ion-button>
           }
         </div>

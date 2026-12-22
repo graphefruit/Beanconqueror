@@ -190,6 +190,12 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // In a sheet of choices the field is an area without an edge; it keeps its
+  // size.
+  ion-searchbar.bq-search.bq-search-pick .searchbar-input {
+    border-color: transparent;
+  }
+
   // A symbol in a head stays at most 48: Ionic sizes it 3rem (in a selector
   // of 0,3,0), which at large text squeezed the title into an ellipsis.
   // Before the list bar, which keeps its 44.

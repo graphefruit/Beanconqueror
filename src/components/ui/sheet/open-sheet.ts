@@ -18,6 +18,11 @@ export interface SheetOptions {
    * group never moves what is on top.
    */
   readonly tall?: boolean;
+  /**
+   * Dims what lies behind without blurring it: the sheet changes it, and the
+   * change is to be seen at once.
+   */
+  readonly seeThrough?: boolean;
 }
 
 export interface SheetResult<T> {
@@ -33,9 +38,14 @@ export async function openSheet<T>(
   modalController: ModalController,
   options: SheetOptions,
 ): Promise<SheetResult<T>> {
+  const classes = [
+    'bq-sheet',
+    ...(options.tall ? ['bq-sheet--tall'] : []),
+    ...(options.seeThrough ? ['bq-sheet--see-through'] : []),
+  ];
   const modal = await modalController.create({
     component: options.component,
-    cssClass: options.tall ? ['bq-sheet', 'bq-sheet--tall'] : 'bq-sheet',
+    cssClass: classes.length === 1 ? classes[0] : classes,
     // One size only, so the grip has nothing to cycle: 'none' takes it out
     // of the tab order and the labels service hides it from screen readers.
     ...(options.tablet

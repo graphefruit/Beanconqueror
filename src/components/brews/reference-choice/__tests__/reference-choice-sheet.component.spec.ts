@@ -116,6 +116,7 @@ describe('ReferenceChoiceSheetComponent', () => {
       openFilter(): Promise<void>;
       removeChip(key: string): void;
       resetFilters(): void;
+      ends(): { first?: string; last?: string };
     };
   }
 
@@ -132,6 +133,29 @@ describe('ReferenceChoiceSheetComponent', () => {
     expect(keys(sheet.suggestions())).toEqual(['brew:b1', 'brew:b2']);
     expect(sheet.suggestions()[1].sub).toContain('GRAPH_SUGGESTION_BEST');
     expect(keys(sheet.all())).toEqual(['brew:b3']);
+  });
+
+  it('goes back to "View" from the large graph, with "‹" named after it', () => {
+    open({ viewOnly: true, fromView: true });
+    const back = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('app-sheet-head button.back');
+    expect(back?.getAttribute('aria-label')).toBe('GRAPH_BACK_TO_VIEW');
+    fixture.destroy();
+
+    open({ viewOnly: true });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('button.back'),
+    ).toBeNull();
+  });
+
+  it('rounds the group of "All" off at its first and last row', () => {
+    const sheet = open();
+
+    expect(sheet.ends()).toEqual({
+      first: sheet.all()[0].key,
+      last: sheet.all().at(-1)?.key,
+    });
   });
 
   it('names a brew by its beans and says each part of its line with commas', () => {
@@ -265,6 +289,10 @@ describe('ReferenceChoiceSheetComponent', () => {
     answer = { role: 'add' };
     expect(await ReferenceChoiceSheetComponent.open(modals, false, {})).toEqual(
       { role: 'add' },
+    );
+    answer = { role: 'back' };
+    expect(await ReferenceChoiceSheetComponent.open(modals, false, {})).toEqual(
+      { role: 'back' },
     );
     answer = { role: 'cancel' };
     expect(

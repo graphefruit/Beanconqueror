@@ -6,7 +6,6 @@ import {
   archiveOutline,
   arrowUndoOutline,
   pencilOutline,
-  shareSocialOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -18,6 +17,7 @@ import {
   sheetGroupsOf,
 } from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
+import { addShareIcon } from '../../../components/ui/share-icon';
 import GRAPH_TRACKING from '../../../data/tracking/graphTracking';
 import { GRAPH_ACTION } from '../../../enums/graph/graphAction';
 import { IGraph } from '../../../interfaces/graph/iGraph';
@@ -58,9 +58,9 @@ export class GraphMenu {
       archiveOutline,
       arrowUndoOutline,
       pencilOutline,
-      shareSocialOutline,
       trashOutline,
     });
+    addShareIcon();
   }
 
   /** Shows the sheet "More actions" of `graph`; the role of the entry picked. */
@@ -179,6 +179,7 @@ export class GraphMenu {
         textPlural: 'GRAPH_DELETE_SHEET_TEXT',
         params: { name: graph.name },
         archived: graph.finished,
+        cancel: true,
       },
     );
   }

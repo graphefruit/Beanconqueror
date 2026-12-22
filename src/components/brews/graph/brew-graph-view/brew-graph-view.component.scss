@@ -21,7 +21,8 @@
 }
 
 // All names share one grid cell, so the column is as wide as the longest,
-// and each moves down to the end of its line.
+// and each moves down to the end of its line. A name too long for the column
+// wraps, never cut off; its line stays before its first row.
 .names {
   display: grid;
   flex: none;
@@ -33,14 +34,21 @@
   list-style: none;
   color: var(--bq-text-primary);
   font-size: var(--graph-font);
+  font-weight: 500;
   line-height: 1.35;
 
   li {
     position: relative;
+    display: grid;
     grid-area: 1 / 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    grid-template-columns: auto minmax(0, 1fr);
+    hyphens: auto;
+    overflow-wrap: break-word;
+  }
+
+  li::before {
+    margin-block-start: 0.675em;
+    vertical-align: initial;
   }
 }
 
@@ -60,40 +68,45 @@
   border-block-start-style: dashed;
 }
 
-// The values bar under the graph: never more than a third of its height,
-// the values scroll inside it.
+// The values bar under the graph: the time and × in the first line, then the
+// values, name at the start and value at the end, its reference below it;
+// never more than a third of the graph's height, the values scroll inside.
 .values {
-  display: flex;
+  display: grid;
   flex: none;
-  flex-direction: column;
+  grid-template-areas:
+    'time hide'
+    'list list'
+    'slider slider';
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   max-block-size: 33%;
-  padding-block: var(--bq-space-2) 0;
-  padding-inline: var(--bq-gutter);
+  padding-block: 2px var(--bq-space-1);
+  padding-inline: var(--bq-gutter) var(--bq-space-3);
   border-block-start: 1px solid var(--bq-border-subtle);
   background: var(--bq-surface-card);
   font-size: var(--graph-font);
 }
 
-.readout {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--bq-space-3);
-  min-height: 0;
-}
-
 .time {
+  grid-area: time;
+  align-self: center;
   margin: 0;
-  font-size: 1.125em;
+  font-size: 1.25em;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+.hide {
+  grid-area: hide;
+  margin-inline-end: -6px;
+}
+
 .list {
   display: grid;
-  flex: 1 1 auto;
-  grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
-  gap: var(--bq-space-1) var(--bq-space-3);
-  align-self: stretch;
+  grid-area: list;
+  grid-template-columns: repeat(auto-fill, minmax(15em, 1fr));
+  gap: 2px var(--bq-space-4);
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -104,10 +117,18 @@
   &:focus-visible {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
   }
+
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
 }
 
 .value {
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: end;
 }
 
 // A number never leaves its unit.
@@ -117,13 +138,17 @@
 }
 
 .reference {
+  grid-column: 2 / -1;
+  justify-self: end;
   color: var(--bq-text-secondary);
 }
 
 // Slider, − and + in ink: the accent is kept for the one main action.
 .slider {
   display: flex;
+  grid-area: slider;
   align-items: center;
+  gap: var(--bq-space-2);
 
   ion-range {
     flex: 1 1 auto;
@@ -138,7 +163,24 @@ ion-button {
   --color: var(--bq-text-primary);
 }
 
+// − and + in a ring of 44, as the slider's ends.
+.step {
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  --border-radius: 50%;
+  --padding-start: 0;
+  --padding-end: 0;
+
+  &::part(native) {
+    box-shadow: inset 0 0 0 1.5px var(--bq-border-strong);
+  }
+}
+
 .hint {
   flex: 1 1 auto;
   padding: var(--bq-space-4);
+}
+
+.list li::before {
+  align-self: center;
 }

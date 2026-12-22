@@ -1,3 +1,4 @@
+import { SHARE_ICON } from '../../components/ui/share-icon';
 import { GRAPH_ACTION } from '../../enums/graph/graphAction';
 import { IGraph } from '../../interfaces/graph/iGraph';
 import { DeepReadonly } from '../core/read-only';
@@ -45,7 +46,7 @@ const GRAPH_SHEET: SheetOrder<GRAPH_ACTION> = {
 export function graphMenu(graph: Archived): GraphActionEntry[][] {
   const shown: [GraphActionEntry, boolean][] = [
     [EDIT, true],
-    [entry(A.SHARE, 'GRAPH_SHARE_FILE', 'share-social-outline'), true],
+    [entry(A.SHARE, 'GRAPH_SHARE_FILE', SHARE_ICON), true],
     [entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline'), !graph.finished],
     [UNARCHIVE, !!graph.finished],
     [{ ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true }, true],

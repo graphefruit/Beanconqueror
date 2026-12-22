@@ -414,6 +414,54 @@ describe('GraphDetailComponent', () => {
     expect(graphView().curves()[0].visible).toBeFalse();
   });
 
+  describe('the line "Choose reference curve" of "View"', () => {
+    async function value(): Promise<string> {
+      element().querySelector<HTMLElement>('.head .view').click();
+      await fixture.whenStable();
+      const options = create.calls.mostRecent().args[0];
+      expect(options.cssClass)
+        .withContext('dims only')
+        .toContain('bq-sheet--see-through');
+      expect(options.componentProps.controls.referenceFirst).toBeTrue();
+      return options.componentProps.controls.reference() as string;
+    }
+
+    it('says "None" while the brew has no reference', async () => {
+      files['brews/b1_flow_profile.json'] = flow();
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.NONE, uuid: '' }));
+      await open({ brew: brews.get('b1') as IBrew });
+
+      expect(await value()).toBe('GRAPH_NONE');
+    });
+
+    it('names the stored reference curve or brew', async () => {
+      files['brews/b1_flow_profile.json'] = flow();
+      files['graphs/g1.json'] = flow(3);
+      graphs.set('g1', { name: 'Turbo', getGraphPath: () => 'graphs/g1.json' });
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.GRAPH, uuid: 'g1' }));
+      await open({ brew: brews.get('b1') as IBrew });
+      expect(await value()).toBe('Turbo');
+      fixture.destroy();
+
+      files['brews/ref.json'] = flow(3);
+      brews.set('r1', {
+        getGraphPath: () => 'brews/ref.json',
+        getBean: () => ({ name: 'Kiambu' }),
+      });
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.BREW, uuid: 'r1' }));
+      await open({ brew: brews.get('b1') as IBrew });
+      expect(await value()).toBe('Kiambu');
+    });
+
+    it('says when the reference cannot be read', async () => {
+      files['brews/b1_flow_profile.json'] = flow();
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.BREW, uuid: 'gone' }));
+      await open({ brew: brews.get('b1') as IBrew });
+
+      expect(await value()).toBe('GRAPH_REFERENCE_UNREADABLE');
+    });
+  });
+
   describe('choosing a reference curve only to look at', () => {
     let sheet: jasmine.Spy;
 
@@ -460,6 +508,9 @@ describe('GraphDetailComponent', () => {
         'GRAPH_REFERENCE_VIEWED',
       );
       expect(shown.reference_flow_profile.type).toBe(REFERENCE_GRAPH_TYPE.NONE);
+      const controls = create.calls.mostRecent().args[0].componentProps
+        .controls as { reference(): string };
+      expect(controls.reference()).toBe('GRAPH_REFERENCE_VIEWED_VALUE');
     });
 
     it('shows none after "None"', async () => {
@@ -470,6 +521,20 @@ describe('GraphDetailComponent', () => {
 
       expect(graphView().reference()).toBeNull();
       expect(element().querySelector('.viewed')).toBeNull();
+    });
+
+    it('goes back to "View" with "‹" and shows nothing new', async () => {
+      await open({ flowProfileData: flow() });
+      const sheet = await choose({ role: 'back' });
+
+      expect(sheet.calls.mostRecent().args[2]).toEqual(
+        jasmine.objectContaining({ fromView: true }),
+      );
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(create.calls.mostRecent().args[0].component).toBe(
+        LiveViewSheetComponent,
+      );
+      expect(graphView().reference()).toBeNull();
     });
 
     it('adds a curve in its form', async () => {

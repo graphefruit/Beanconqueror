@@ -6,8 +6,6 @@ import { seriesColour, type SeriesDef, type SeriesId } from './series-def';
 
 /** A brew longer than this moves its cursor by five seconds, a shorter one by one. */
 export const LONG_BREW_SEC = 90;
-/** Spacing of labels laid out apart. */
-export const LABEL_MIN_GAP = 28;
 
 /** Seconds the keys and the − and + of the large graph move its cursor. */
 export function cursorStep(endSec: number): 1 | 5 {
@@ -144,41 +142,31 @@ export function valueTable(
 }
 
 /**
- * Label centres (same order as `targets`) at least `gap` apart, pushed
- * into [top, bottom]; closer together where the room is too small for that gap.
+ * Tops of boxes `heights` high (same order as `targets`), each centred on its
+ * target where it does not overlap another, all inside a plot `room` high;
+ * squeezed evenly where the room is too small for all of them.
  */
-export function layoutLabels(
+export function stackBoxes(
   targets: readonly number[],
-  top: number,
-  bottom: number,
-  gap = LABEL_MIN_GAP,
+  heights: readonly number[],
+  room: number,
 ): number[] {
-  const minGap =
-    targets.length > 1
-      ? Math.min(gap, (bottom - top) / (targets.length - 1))
-      : gap;
+  const total = heights.reduce((sum, h) => sum + h, 0);
+  const squeeze = total > room ? room / total : 1;
   const order = targets
     .map((_, i) => i)
     .sort((a, b) => targets[a] - targets[b]);
-  const ys = order.map((i) => targets[i]);
-  const n = ys.length;
-  for (let i = 1; i < n; i++) {
-    ys[i] = Math.max(ys[i], ys[i - 1] + minGap);
+  const hs = order.map((i) => heights[i] * squeeze);
+  const tops = order.map((i, k) => targets[i] - hs[k] / 2);
+  const n = tops.length;
+  for (let k = 0; k < n; k++) {
+    tops[k] = Math.max(tops[k], k > 0 ? tops[k - 1] + hs[k - 1] : 0);
   }
-  if (n > 0 && ys[n - 1] > bottom) {
-    ys[n - 1] = bottom;
-    for (let i = n - 2; i >= 0; i--) {
-      ys[i] = Math.min(ys[i], ys[i + 1] - minGap);
-    }
-  }
-  if (n > 0 && ys[0] < top) {
-    ys[0] = top;
-    for (let i = 1; i < n; i++) {
-      ys[i] = Math.max(ys[i], ys[i - 1] + minGap);
-    }
+  for (let k = n - 1; k >= 0; k--) {
+    tops[k] = Math.min(tops[k], (k < n - 1 ? tops[k + 1] : room) - hs[k]);
   }
   const result = new Array<number>(n);
-  order.forEach((original, sorted) => (result[original] = ys[sorted]));
+  order.forEach((original, k) => (result[original] = tops[k]));
   return result;
 }
 
@@ -191,26 +179,27 @@ export interface LineEndName<T> {
 }
 
 /**
- * The names of the lines that end in `ends` (y in px), each `rowHeight` high,
- * centred on the end of its line where they do not overlap, all inside a
- * chart `height` high. Names without a line end are left out.
+ * The names of the lines that end in `ends` (y in px), each `rowHeight` high
+ * or as high as `heights` measured it wrapped, centred on the end of its line
+ * where they do not overlap, all inside a chart `height` high. Names without
+ * a line end are left out.
  */
 export function lineEndNames<T>(
   names: readonly { id: T; label: string }[],
   ends: ReadonlyMap<T, number>,
   height: number,
   rowHeight: number,
+  heights: ReadonlyMap<T, number> = new Map(),
 ): LineEndName<T>[] {
   const drawn = names.filter((name) => ends.has(name.id));
-  const centres = layoutLabels(
+  const tops = stackBoxes(
     drawn.map((name) => ends.get(name.id)),
-    rowHeight / 2,
-    height - rowHeight / 2,
-    rowHeight,
+    drawn.map((name) => heights.get(name.id) ?? rowHeight),
+    height,
   );
   return drawn.map((name, i) => ({
     id: name.id,
     label: name.label,
-    top: centres[i] - rowHeight / 2,
+    top: tops[i],
   }));
 }

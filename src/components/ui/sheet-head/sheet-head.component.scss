@@ -16,6 +16,11 @@
   --sheet-title: min(1.0625rem, 24px);
 }
 
+// "‹" takes the gutter before the title.
+:host(.with-back) {
+  padding-inline-start: var(--bq-space-1);
+}
+
 // On a phone the grip lies above the head, not in it.
 :host-context(ion-modal.modal-sheet) {
   margin-top: var(--bq-space-3);

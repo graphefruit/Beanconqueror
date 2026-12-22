@@ -30,6 +30,10 @@ describe('graphMenu', () => {
     ]);
   });
 
+  it('shares with the one symbol of sharing', () => {
+    expect(graphMenu({ finished: false })[0][1].icon).toBe('share-outline');
+  });
+
   it('draws deleting in the accent', () => {
     const last = graphMenu({ finished: false })[1];
     expect(last[1].danger).toBeTrue();

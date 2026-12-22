@@ -76,7 +76,8 @@ export const NO_REFERENCE = 'none';
 /** What the sheet closed with: a key of `ReferenceOption`, or "None". */
 export type ReferenceChoice =
   | { readonly role: 'chosen'; readonly key: string; readonly name: string }
-  | { readonly role: 'add' };
+  | { readonly role: 'add' }
+  | { readonly role: 'back' };
 
 /** What a tap on a curve closes the sheet with. */
 interface Chosen {
@@ -92,6 +93,8 @@ export interface ReferenceChoiceContext {
   readonly current?: string;
   /** From the large graph: what is chosen is only shown, never saved. */
   readonly viewOnly?: boolean;
+  /** Opened from the sheet "View": "‹" goes back to it. */
+  readonly fromView?: boolean;
 }
 
 /** A row of the radio group, as shown and said. */
@@ -104,6 +107,7 @@ interface ChoiceRow {
 }
 
 const ADD_ROLE = 'add';
+const BACK_ROLE = 'back';
 const FILTER_ONLY = 'only';
 const FILTER_ARCHIVE = 'archive';
 
@@ -139,7 +143,11 @@ const FILTER_ARCHIVE = 'archive';
   template: `
     <app-sheet-head
       [title]="'CHOOSE_REFERENCE_GRAPH' | translate"
+      [backName]="
+        context().fromView ? ('GRAPH_BACK_TO_VIEW' | translate) : undefined
+      "
       (closed)="close($event)"
+      (back)="leave(backRole)"
     >
       @if (context().viewOnly) {
         <p class="sub">{{ 'GRAPH_VIEW_ONLY' | translate }}</p>
@@ -203,9 +211,10 @@ const FILTER_ARCHIVE = 'archive';
             <h2 class="bq-section-title">{{ 'GRAPH_ALL' | translate }}</h2>
             <div class="search-row">
               <ion-searchbar
-                class="bq-search"
+                class="bq-search bq-search-pick"
                 [value]="query()"
                 [searchName]="'GRAPH_SEARCH_CURVES' | translate"
+                namePlaceholder
                 [debounce]="0"
                 (ionInput)="query.set($event.detail.value ?? '')"
               />
@@ -240,8 +249,13 @@ const FILTER_ARCHIVE = 'archive';
             />
           }
           <ng-template [appVirtualRow]="all()" let-row>
-            <ion-list class="bq-rows bq-choice all" inset>
-              <ion-item lines="full">
+            <ion-list
+              class="bq-rows bq-choice all"
+              inset
+              [class.first]="row.key === ends().first"
+              [class.last]="row.key === ends().last"
+            >
+              <ion-item [lines]="row.key === ends().last ? 'none' : 'full'">
                 <ion-radio
                   [value]="row.key"
                   justify="start"
@@ -292,6 +306,7 @@ export class ReferenceChoiceSheetComponent {
   public readonly context = input<ReferenceChoiceContext>({});
 
   protected readonly addRole = ADD_ROLE;
+  protected readonly backRole = BACK_ROLE;
   protected readonly rowKey = (row: ChoiceRow): string => row.key;
 
   protected readonly query = signal('');
@@ -327,6 +342,11 @@ export class ReferenceChoiceSheetComponent {
         ]),
       ),
   );
+  /** The first and last row of "All", which round the group off. */
+  protected readonly ends = computed(() => {
+    const rows = this.all();
+    return { first: rows[0]?.key, last: rows.at(-1)?.key };
+  });
   /** There is a curve to choose at all. */
   protected readonly any = computed(() => this.byKey().size > 0);
 
@@ -426,7 +446,7 @@ export class ReferenceChoiceSheetComponent {
     if (role === CHOSEN_ROLE && data !== undefined) {
       return { role: 'chosen', ...data };
     }
-    return role === ADD_ROLE ? { role } : undefined;
+    return role === ADD_ROLE || role === BACK_ROLE ? { role } : undefined;
   }
 
   protected choose(event: RadioGroupCustomEvent<string>): void {
@@ -450,7 +470,7 @@ export class ReferenceChoiceSheetComponent {
     return closeSheet(from);
   }
 
-  /** Closes the sheet towards the form that adds a curve. */
+  /** Closes the sheet towards the form that adds a curve, or back to "View". */
   protected leave(role: string): void {
     void closeSheet(this.host.nativeElement, undefined, role);
   }

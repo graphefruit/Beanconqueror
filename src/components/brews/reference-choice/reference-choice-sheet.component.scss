@@ -24,9 +24,25 @@ ion-searchbar {
   flex: 1;
 }
 
-// The rows of "All" form one card, each row its own item of the list.
+// The rows of "All" form one group, each row its own item of the list: the
+// card is drawn round all of them, a line between two rows.
 ion-list.all {
   margin-block: 0;
+  border-block-width: 0;
+  border-radius: 0;
+  box-shadow: none;
+
+  &.first {
+    border-block-start-width: 1px;
+    border-start-start-radius: var(--bq-radius-card);
+    border-start-end-radius: var(--bq-radius-card);
+  }
+
+  &.last {
+    border-block-end-width: 1px;
+    border-end-start-radius: var(--bq-radius-card);
+    border-end-end-radius: var(--bq-radius-card);
+  }
 }
 
 // Room at the end of the sheet, above the home bar.

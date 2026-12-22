@@ -78,6 +78,22 @@ describe('openSheet', () => {
     });
   });
 
+  it('only dims what lies behind a sheet that changes it', async () => {
+    const modals = fakeModals({});
+
+    await openSheet(modals.controller, {
+      component: TestSheetComponent,
+      props: {},
+      tablet: true,
+      seeThrough: true,
+    });
+
+    expect(modals.created[0].cssClass).toEqual([
+      'bq-sheet',
+      'bq-sheet--see-through',
+    ]);
+  });
+
   it('passes the guard against closing on', async () => {
     const modals = fakeModals({});
     const canDismiss = () => Promise.resolve(false);

@@ -109,6 +109,7 @@ describe('GraphMenu', () => {
         brews: 12,
         textPlural: 'GRAPH_DELETE_SHEET_TEXT',
         deletePlural: 'GRAPH_DELETE_SHEET_DELETE',
+        cancel: true,
       }),
     );
     expect(gone).toHaveBeenCalledTimes(1);
