@@ -85,7 +85,7 @@ sequenceDiagram
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,
-which resolves once `UIHelper.isBeanconqurorAppReady()` sees the ready flag
+which waits for the promise of `UIHelper.isBeanconqurorAppReady()`
 (`src/app/app.routes.ts`, `src/services/uiHelper.ts`). Code that runs outside a
 route (services, quick actions) waits on the same promise.
 

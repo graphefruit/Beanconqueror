@@ -521,7 +521,7 @@ describe('IntentHandlerService', () => {
     await service.handleDeepLink(url);
 
     expect(uiLog.log).toHaveBeenCalledWith(
-      `Handle deeplink: ADD_BREW (${url.length} chars)`,
+      `Handle deeplink: brew (${url.length} chars)`,
     );
     expect(uiLog.log).not.toHaveBeenCalledWith('Handle deeplink: ' + url);
     expect(brewImportService.import.calls.allArgs()).toEqual([[envelope]]);
@@ -551,7 +551,7 @@ describe('IntentHandlerService', () => {
         'BeanOfSomeoneElse',
       );
       expect(uiLog.log.calls.allArgs()).toContain([
-        `Handle deeplink: ADD_USER_BEAN (${sharedUrl.length} chars)`,
+        `Handle deeplink: sharedBean (${sharedUrl.length} chars)`,
       ]);
     });
   }
@@ -621,6 +621,13 @@ describe('IntentHandlerService', () => {
       expect(handleDeepLink).toHaveBeenCalledOnceWith(link);
     });
 
+    it('logs a link without its content', () => {
+      openUrl({ url: 'https://beanconqueror.com/?visualizerShare=JRKJ' });
+
+      expect(uiLog.log.calls.count()).toBe(1);
+      expect(JSON.stringify(uiLog.log.calls.allArgs())).not.toContain('JRKJ');
+    });
+
     it('handles every link that arrives before the next run, also a repeated one', () => {
       openUrl({ url: 'beanconqueror://NEW_MILL' });
       openUrl({ url: 'beanconqueror://NEW_BEAN' });
@@ -648,6 +655,32 @@ describe('IntentHandlerService', () => {
     });
   });
 
+  describe('what the log holds of a link', () => {
+    const logged = () => JSON.stringify(uiLog.log.calls.allArgs());
+
+    for (const [kind, link] of [
+      ['visualizer', 'https://beanconqueror.com/?visualizerShare=JRKJ'],
+      ['quickAction', 'beanconqueror://NEW_MILL?note=JRKJ'],
+      ['unknown', 'WIFI:S:Home;P:JRKJ;;'],
+    ]) {
+      it(`is the kind and the length, not the content (${kind})`, async () => {
+        await service.handleQRCodeLink(link);
+
+        expect(logged()).toContain(`${kind} (${link.length} chars)`);
+        expect(logged()).not.toContain('JRKJ');
+      });
+    }
+
+    it('is the whole link for the code of a roaster, which is public', async () => {
+      const link = 'https://beanconqueror.com/?qr=e7ada0a6';
+      spyOn(service, 'addBeanFromServer').and.resolveTo();
+
+      await service.handleQRCodeLink(link);
+
+      expect(logged()).toContain(link);
+    });
+  });
+
   describe('profile links of the Sanremo YOU', () => {
     // Base64 of the standard alphabet can hold "int/" or "?qr=", which the
     // other links are told by; the profile link is checked first.
@@ -667,7 +700,7 @@ describe('IntentHandlerService', () => {
       await service.handleDeepLink(LINK);
 
       const logged = JSON.stringify(uiLog.log.calls.allArgs());
-      expect(logged).toContain(`SANREMO_PROFILE (${LINK.length} chars)`);
+      expect(logged).toContain(`sanremoProfile (${LINK.length} chars)`);
       expect(logged).not.toContain('WU1SMQ');
     });
 
