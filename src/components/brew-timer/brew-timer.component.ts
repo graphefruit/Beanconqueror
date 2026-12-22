@@ -364,9 +364,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
 
     const _date = moment(this.displayingTime);
-    // From the shown time: the time dialog sets it before the clock.
     const displayFormat = timerDisplayFormat(
-      _date.diff(moment(_date).startOf('day'), 'seconds') >= 3600,
+      this.status().hours,
       this.settings,
     );
 
@@ -405,8 +404,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         modalData.data.displayingTime !== undefined
       ) {
         this.displayingTime = modalData.data.displayingTime;
-        this.updateBrewTimerText();
         this.clock.set(clockTimeOf(this.displayingTime));
+        this.updateBrewTimerText();
         this.changeEvent();
       }
     } finally {
