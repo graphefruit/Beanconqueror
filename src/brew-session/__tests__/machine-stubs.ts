@@ -135,14 +135,19 @@ export class SanremoStub implements MachineStub {
       readyState: 0,
       send: (data) => this.take(data as string),
       close: () => {
-        this.socket = undefined;
+        // Another connection may have taken its place.
+        if (this.socket === socket) {
+          this.socket = undefined;
+        }
       },
     };
     this.socket = socket;
     setTimeout(() => {
-      socket.readyState = 1;
-      socket.onopen?.call(socket as WebSocket, new Event('open'));
-      this.report();
+      if (this.socket === socket) {
+        socket.readyState = 1;
+        socket.onopen?.call(socket as WebSocket, new Event('open'));
+        this.report(socket);
+      }
     }, 20);
     return socket as WebSocket;
   }
@@ -185,17 +190,20 @@ export class SanremoStub implements MachineStub {
       : undefined;
   }
 
-  /** One status, and the next one a moment later; pressure, flow and volume come times ten. */
-  private report(): void {
-    if (!this.socket) {
+  /**
+   * One status, and the next one a moment later while the connection lasts.
+   * Pressure, flow and volume come times ten.
+   */
+  private report(socket: Partial<WebSocket>): void {
+    if (this.socket !== socket) {
       return;
     }
     const shot = this.running();
     const seconds = shot ? (Date.now() - shot.from) / 1000 : 0;
     const flow = shot ? Math.min(25, Math.round(seconds * 5)) : 0;
     this.volume += (flow * SANREMO_FRAME_MS) / 1000;
-    this.socket.onmessage?.call(
-      this.socket as WebSocket,
+    socket.onmessage?.call(
+      socket as WebSocket,
       new MessageEvent('message', {
         data: JSON.stringify({
           status: 1,
@@ -209,11 +217,14 @@ export class SanremoStub implements MachineStub {
         }),
       }),
     );
-    setTimeout(() => this.report(), SANREMO_FRAME_MS);
+    setTimeout(() => this.report(socket), SANREMO_FRAME_MS);
   }
 }
 
 const METICULOUS_STATUS_MS = 100;
+
+/** What the app listens to on a connection to the Meticulous. */
+type MeticulousListeners = Map<string, (data?: unknown) => void>;
 
 /** A made up shot: seconds, bar, g/s; the coffee stops for four seconds in between. */
 const METICULOUS_SHOT: readonly (readonly [
@@ -241,7 +252,8 @@ export class MeticulousStub implements MachineStub {
   private readonly profiles: readonly { id: string; name: string }[];
   /** The profile the machine would brew with now. */
   private loaded: { id: string; name: string };
-  private readonly listeners = new Map<string, (data?: unknown) => void>();
+  /** Those of the connection that is open. */
+  private listeners: MeticulousListeners | undefined;
   private from: number | undefined;
   private grams = 0;
 
@@ -267,19 +279,23 @@ export class MeticulousStub implements MachineStub {
     let socket: object | undefined;
     spyOn(Api.prototype, 'getSocket').and.callFake(() => socket as Socket);
     spyOn(Api.prototype, 'connectToSocket').and.callFake(() => {
+      const listeners: MeticulousListeners = new Map();
+      this.listeners = listeners;
       socket = {
         disconnected: false,
         on: (event: string, listener: (data?: unknown) => void) =>
-          this.listeners.set(event, listener),
+          listeners.set(event, listener),
       };
       setTimeout(() => {
-        this.listeners.get('connect')?.();
-        this.report();
+        if (this.listeners === listeners) {
+          listeners.get('connect')?.();
+          this.report(listeners);
+        }
       }, 20);
     });
     spyOn(Api.prototype, 'disconnectSocket').and.callFake(() => {
       socket = undefined;
-      this.listeners.clear();
+      this.listeners = undefined;
     });
     spyOn(Api.prototype, 'listProfiles').and.resolveTo({
       data: this.profiles,
@@ -309,10 +325,9 @@ export class MeticulousStub implements MachineStub {
     this.grams = 0;
   }
 
-  /** One status, and the next one a moment later. */
-  private report(): void {
-    const status = this.listeners.get('status');
-    if (!status) {
+  /** One status, and the next one a moment later while the connection lasts. */
+  private report(listeners: MeticulousListeners): void {
+    if (this.listeners !== listeners) {
       return;
     }
     const seconds =
@@ -323,7 +338,7 @@ export class MeticulousStub implements MachineStub {
         : METICULOUS_SHOT.find(([until]) => seconds < until);
     const [, bar, flow] = phase ?? [0, 0, 0];
     this.grams += (flow * METICULOUS_STATUS_MS) / 1000;
-    status({
+    listeners.get('status')?.({
       name: phase ? 'brewing' : 'idle',
       time: phase ? Math.round(seconds * 1000) : 0,
       extracting: phase !== undefined,
@@ -337,6 +352,6 @@ export class MeticulousStub implements MachineStub {
         t: 92,
       },
     });
-    setTimeout(() => this.report(), METICULOUS_STATUS_MS);
+    setTimeout(() => this.report(listeners), METICULOUS_STATUS_MS);
   }
 }
