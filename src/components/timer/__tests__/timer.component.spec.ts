@@ -18,7 +18,7 @@ import {
   withMockClock,
 } from '../../../test-utils/fake-clock';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
-import { recordTicks } from '../../../test-utils/timer-ticks';
+import { recordTicks, timeDialog } from '../../../test-utils/timer-testing';
 import { TimerComponent } from '../timer.component';
 
 /**
@@ -30,6 +30,8 @@ describe('TimerComponent', () => {
   let fixture: ComponentFixture<TimerComponent>;
   let component: TimerComponent;
   let settings: Settings;
+  /** The time the user picks in the time dialog. */
+  let picked: string;
   /** How often the timer told the form its time. */
   let told: jasmine.Spy;
 
@@ -44,10 +46,7 @@ describe('TimerComponent', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        {
-          provide: ModalController,
-          useValue: jasmine.createSpyObj('ModalController', ['create']),
-        },
+        { provide: ModalController, useValue: timeDialog(() => picked) },
         {
           provide: Platform,
           useValue: jasmine.createSpyObj('Platform', ['is']),
@@ -252,6 +251,25 @@ describe('TimerComponent', () => {
     ]);
   });
 
+  it('goes on from a time set in its dialog after a pause', async () => {
+    installFakeClock();
+    createTimer();
+    component.startTimer();
+    await advance(3400);
+    component.pauseTimer();
+    await advance(5000);
+
+    picked = moment().startOf('day').add(75, 'seconds').toISOString();
+    await component.showTimeOverlay(new MouseEvent('click'));
+    await advance(5000);
+    component.resumeTimer();
+    await advance(2000);
+    component.pauseTimer();
+    await advance();
+
+    expect(component.getSeconds()).toBe(77);
+  });
+
   itKnownWrong(
     'shows no time once the form has set it back to zero',
     'it keeps the milliseconds it had',
@@ -308,17 +326,7 @@ describe('TimerComponent without zone.js', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        {
-          provide: ModalController,
-          useValue: {
-            create: async () => ({
-              present: async () => undefined,
-              onWillDismiss: async () => ({
-                data: { displayingTime: picked },
-              }),
-            }),
-          },
-        },
+        { provide: ModalController, useValue: timeDialog(() => picked) },
         {
           provide: Platform,
           useValue: jasmine.createSpyObj('Platform', ['is']),
@@ -385,26 +393,6 @@ describe('TimerComponent without zone.js', () => {
       expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
       await advance(50);
       expect(fieldText()).toBe('1:15');
-    }),
-  );
-
-  it(
-    'goes on from a time set in its dialog after a pause',
-    withMockClock(async () => {
-      component.startTimer();
-      await advance(3400);
-      component.pauseTimer();
-      await advance(5000);
-      picked = moment().startOf('day').add(75, 'seconds').toISOString();
-
-      await component.showTimeOverlay(new MouseEvent('click'));
-      await advance(5000);
-      component.resumeTimer();
-      await advance(2000);
-      component.pauseTimer();
-      await advance();
-
-      expect(component.getSeconds()).toBe(77);
     }),
   );
 });

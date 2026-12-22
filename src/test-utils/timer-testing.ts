@@ -23,3 +23,13 @@ export function recordTicks(timer: TickingTimer): RecordedTick[] {
   );
   return ticks;
 }
+
+/** The time dialog of the timers, in which the user picks the time `picked` gives. */
+export function timeDialog(picked: () => string) {
+  const modal = {
+    present: () => Promise.resolve(),
+    onWillDismiss: () =>
+      Promise.resolve({ data: { displayingTime: picked() } }),
+  };
+  return { create: () => Promise.resolve(modal) };
+}

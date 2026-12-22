@@ -21,7 +21,7 @@ import {
   uninstallFakeClock,
 } from '../../../test-utils/fake-clock';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
-import { recordTicks } from '../../../test-utils/timer-ticks';
+import { recordTicks, timeDialog } from '../../../test-utils/timer-testing';
 import { BrewTimerComponent } from '../brew-timer.component';
 
 /**
@@ -50,16 +50,6 @@ function offers(timer: BrewTimerComponent): string[] {
     imported: false,
   });
   return [...side, main];
-}
-
-/** The time dialog, in which the user picks the time `picked` gives. */
-function timeDialog(picked: () => string) {
-  return {
-    create: async () => ({
-      present: async () => undefined,
-      onWillDismiss: async () => ({ data: { displayingTime: picked() } }),
-    }),
-  };
 }
 
 /**
