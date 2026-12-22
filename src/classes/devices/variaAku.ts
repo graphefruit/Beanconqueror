@@ -4,6 +4,10 @@ import { Logger } from './common/logger';
 import { ScaleType } from './types';
 
 declare var ble: any;
+
+/** The scale sends it unasked. */
+const BATTERY_MESSAGE = 0x85;
+
 export class VariaAkuScale extends BluetoothScale {
   public static DEVICE_NAME = 'varia aku';
   public static DEVICE_NAME_SECOND = 'aku mini';
@@ -115,6 +119,11 @@ export class VariaAkuScale extends BluetoothScale {
       if (!isNaN(actualData)) {
         this.setWeight(actualData / 100);
       }
+    } else if (
+      rawStatus[1] === BATTERY_MESSAGE &&
+      rawStatus[4] === this.getXOR(rawStatus.subarray(1, 4))
+    ) {
+      this.setBattery(rawStatus[3]);
     }
   }
 

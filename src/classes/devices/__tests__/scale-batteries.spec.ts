@@ -8,6 +8,7 @@ import { DifluidMicrobalance } from '../difluidMicrobalance';
 import { DifluidMicrobalanceTi } from '../difluidMicrobalanceTi';
 import { FelicitaScale } from '../felicitaScale';
 import { ScaleType } from '../types';
+import { VariaAkuScale } from '../variaAku';
 
 const bytes = (text: string) =>
   text.split(' ').map((byte) => parseInt(byte, 16));
@@ -74,6 +75,21 @@ describe('The battery of the scales, as their makers describe it', () => {
 
     expect(scale.battery()).toBe(73);
     expect(scale.getWeight()).toBe(36);
+  });
+
+  it('is a message of its own of a Varia AKU, read only when its checksum is right', async () => {
+    await connected(VariaAkuScale);
+    await receive(bytes('FA 01 03 00 86 43 C7'));
+    expect(scale.battery()).toBeUndefined();
+
+    await receive(bytes('FA 85 01 2D A9'));
+    expect(scale.battery()).toBe(45);
+    expect(scale.getWeight()).toBe(343.71);
+
+    await receive(bytes('FA 85 01 50 A9'));
+    // The time of the scale.
+    await receive(bytes('FA 87 02 00 6D E8'));
+    expect(scale.battery()).toBe(45);
   });
 
   it('is byte 16 of a Felicita, from 129 for empty to 158 for full', async () => {
