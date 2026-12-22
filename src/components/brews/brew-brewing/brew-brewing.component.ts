@@ -84,8 +84,10 @@ import {
 } from '../../../brew-session/rules/graphDeviceStep';
 import {
   shotStart,
-  startLockedBy,
+  StandingTime,
   startTriggers,
+  TimeAtStart,
+  timeAtStart,
 } from '../../../brew-session/rules/start-rules';
 import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
@@ -268,10 +270,11 @@ const TIMER_BAR_ACTIONS: Partial<
 };
 
 /** Why the time shown has to be reset before the start, by who records the brew. */
-const START_LOCKED = {
-  device: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-  machine: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
-} as const;
+const START_LOCKED: Partial<Record<TimeAtStart, string>> = {
+  lockedByDevice: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+  lockedByMachine:
+    'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
+};
 
 /** Fields built per frame when the form opens, see buildNextFields. */
 const FIELDS_PER_FRAME = 2;
@@ -1690,38 +1693,31 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** The time shown has to be reset before this brew can start. */
-  private startLocked(): 'device' | 'machine' | undefined {
+  private standingTime(): StandingTime {
     const graph = this.brewBrewingGraphEl;
-    return startLockedBy({
+    return {
       seconds: this.data.brew_time,
+      stored: this.isEdit,
+      measured: this.measured.has('brew_time'),
+      entered: this.timeIsOwn,
       device:
         graph.smartScaleConnected() ||
         graph.pressureDeviceConnected() ||
         graph.temperatureDeviceConnected() ||
         !this.platform.is('capacitor'),
       machine: this.brewBrewingPreparationDeviceEl?.brewMachine()?.type,
-    });
-  }
-
-  private holdsTimeOfLastBrew(): boolean {
-    return (
-      this.data.brew_time > 0 &&
-      !this.timeIsOwn &&
-      !this.isEdit &&
-      !this.shotImport()
-    );
+    };
   }
 
   private async startPressed(_event) {
-    if (this.holdsTimeOfLastBrew()) {
-      // The timer would count on from it.
+    const time = timeAtStart(this.standingTime());
+    if (time === 'makesWay') {
       this.timer.resetWithoutEmit(false);
     }
-    const lockedBy = this.startLocked();
-    if (lockedBy) {
+    const locked = START_LOCKED[time];
+    if (locked) {
       this.uiAlert.showMessage(
-        START_LOCKED[lockedBy],
+        locked,
         'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
         undefined,
         true,

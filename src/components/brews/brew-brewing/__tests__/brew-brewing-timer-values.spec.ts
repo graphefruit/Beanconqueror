@@ -336,13 +336,14 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     const startTimer = () =>
       (component.timer as unknown as { startTimer: jasmine.Spy }).startTimer;
 
-    /** The timer or its dialog set the time of this brew. */
+    /** The timer has counted 25 seconds of this brew. */
     beforeEach(() => {
-      component.timer = timerField(
-        25,
-        0,
-      ) as unknown as BrewBrewingComponent['timer'];
+      component.timer = {
+        ...timerField(25, 0),
+        isTimerRunning: () => true,
+      } as unknown as BrewBrewingComponent['timer'];
       component.brewTimeTicked(undefined);
+      component.timer.isTimerRunning = () => false;
     });
 
     const blockedWith = () =>
@@ -407,20 +408,18 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(startTimer()).toHaveBeenCalled();
     });
 
-    describe('that no timer of this brew has set', () => {
+    describe('that no timer of this brew has counted', () => {
       let resetWithoutEmit: jasmine.Spy;
-      const imported = signal<object | undefined>(undefined);
 
       beforeEach(() => {
         resetWithoutEmit = jasmine
           .createSpy('resetWithoutEmit')
           .and.callFake(() => (data.brew_time = 0));
+        component.measured.clear();
         Object.assign(component, {
           timeIsOwn: false,
           timer: { ...timerField(25, 0), resetWithoutEmit },
-          shotImport: imported,
         });
-        imported.set(undefined);
         graph.smartScaleConnected.and.returnValue(true);
       });
 
@@ -432,14 +431,14 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         expect(startTimer()).toHaveBeenCalled();
       });
 
-      it('asks to reset it when it is stored with an edited brew or came with an imported shot', async () => {
+      it('asks to reset it when it is stored with an edited brew', async () => {
         component.isEdit = true;
-        await component.timerStartPressed(undefined);
-        component.isEdit = false;
-        imported.set({});
+
         await component.timerStartPressed(undefined);
 
-        expect(showMessage).toHaveBeenCalledTimes(2);
+        expect(blockedWith()).toBe(
+          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+        );
         expect(resetWithoutEmit).not.toHaveBeenCalled();
       });
     });
