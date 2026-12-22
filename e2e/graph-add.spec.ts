@@ -18,19 +18,19 @@ import { toast } from './support/toast';
 
 /**
  * Characterization of adding a graph as it works today. Instead of a file picker the browser
- * build takes a bundled flow profile on "Upload graph"; it cannot write the flow file, so the
+ * build takes a bundled flow profile on "Upload reference curve"; it cannot write the flow file, so the
  * graph is stored without its path.
  */
 
 async function openAddGraph(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add graph' }).click();
+  await page.getByRole('button', { name: 'Add reference curve' }).click();
   // A trial click waits until the sheet has finished sliding in.
   await page.getByRole('button', { name: 'Cancel' }).click({ trial: true });
 }
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save' });
 const upload = (page: Page) =>
-  page.getByRole('button', { name: 'Upload graph' });
+  page.getByRole('button', { name: 'Upload reference curve' });
 
 test('a graph is added with its name, note and an uploaded profile', async ({
   page,
@@ -39,7 +39,9 @@ test('a graph is added with its name, note and an uploaded profile', async ({
   await startWithGraphs(page, data);
 
   await openAddGraph(page);
-  await expect(page.getByRole('heading', { name: 'Add graph' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Add reference curve' }),
+  ).toBeVisible();
   await expect(
     page.getByText('Import a .JSON file that you can download', {
       exact: false,
@@ -70,14 +72,11 @@ test('a graph is added with its name, note and an uploaded profile', async ({
 
   await save(page).click();
 
-  await expect(toast(page, 'Graph added')).toBeVisible();
+  await expect(toast(page, 'Reference curve added')).toBeVisible();
   await dialogsClosed(page);
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    'Slayer',
-    GRAPHS.turbo,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty, 'Slayer', GRAPHS.turbo]);
   // Known gap of the browser build: without the flow path the card shows no graph.
   await expect(cardGraph(graphCard(page, 'Slayer'))).toHaveCount(0);
 
@@ -108,7 +107,7 @@ test('"Delete graph" takes the uploaded profile back', async ({ page }) => {
   await upload(page).click();
   await expect(save(page)).toBeEnabled();
 
-  await page.getByRole('button', { name: 'Delete graph' }).click();
+  await page.getByRole('button', { name: 'Remove curve' }).click();
 
   await expect(page.getByRole('button', { name: 'Show graph' })).toHaveCount(0);
   await expect(upload(page)).toBeVisible();
@@ -126,9 +125,7 @@ test('a cancelled sheet adds nothing', async ({ page }) => {
 
   await dialogsClosed(page);
   expect(await storedGraphs(page)).toEqual(data.GRAPH);
-  expect(await graphNames(page)).toEqual([
-    GRAPHS.blooming,
-    GRAPHS.empty,
-    GRAPHS.turbo,
-  ]);
+  await expect
+    .poll(() => graphNames(page))
+    .toEqual([GRAPHS.blooming, GRAPHS.empty, GRAPHS.turbo]);
 });

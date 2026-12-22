@@ -104,10 +104,7 @@
   white-space: nowrap;
 }
 
-// The search of the lists (V4 C1): field colour, its edge, radius 12.
 .presets-search {
-  --background: var(--bq-surface-icon);
-  --border-radius: var(--bq-radius-tile);
   padding-inline: var(--bq-gutter);
 }
 

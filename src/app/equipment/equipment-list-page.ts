@@ -3,10 +3,10 @@ import {
   computed,
   DestroyRef,
   Directive,
-  effect,
   ElementRef,
   inject,
   Injector,
+  linkedSignal,
   Signal,
   signal,
   viewChild,
@@ -33,8 +33,8 @@ import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
-import { Announcer } from '../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
@@ -87,8 +87,15 @@ export interface EquipmentKind<E> {
   readonly searchFrom?: number;
   /** Translation keys of sorts the kind names in its own words. */
   readonly sortLabels?: Partial<Record<UsageSort, string>>;
+  /** The sort the list opens with; used last first (V4 K3) if not given. */
+  readonly firstSort?: UsageSort;
   /** The archive counts only its own entries: "1 roasting machine in the archive". */
   readonly statusInArchive?: boolean;
+  /**
+   * No detail beside the list on a wide tablet: the cards open in the list,
+   * as on a phone, and the form is a modal.
+   */
+  readonly withoutPane?: boolean;
 }
 
 /** The sorts of the sheet "Sort and filter" (V4 C6, K3), and the custom one. */
@@ -101,8 +108,6 @@ const SHOW_KEYS: Record<ListSegment, string> = {
   archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
 };
 
-/** The count of the narrowed list is said once it rests. */
-const STATUS_PAUSE_MS = 600;
 /** Frames to wait for the archive row the list scrolls to (about a second). */
 const ROW_WITHIN_FRAMES = 60;
 
@@ -188,13 +193,15 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: ListRow<E>): string => row.key;
 
-  private readonly announcer = inject(Announcer);
   private readonly chosen = signal<ListSegment>('open');
-  /** Used last first (V4 K3); the sheet changes it while the page is open. */
-  private readonly localOrder = signal<ListOrder>({
-    sort: 'lastUsed',
+  /**
+   * Used last first (V4 K3) or the kind's first sort; the sheet changes it
+   * while the page is open. Linked, as the kind is set after this base.
+   */
+  private readonly localOrder = linkedSignal<ListOrder>(() => ({
+    sort: this.kind.firstSort ?? 'lastUsed',
     reversed: false,
-  });
+  }));
   private readonly order = computed(
     () => this.kind.ownOrder?.order() ?? this.localOrder(),
   );
@@ -214,7 +221,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   private readonly tabletLayout = inject(TabletLayoutService);
   /** List and detail side by side (TabletLayoutService.split). */
-  public readonly split = this.tabletLayout.split;
+  public readonly split = computed(
+    () => !this.kind.withoutPane && this.tabletLayout.split(),
+  );
   public readonly pane = signal<Pane<E, F>>({ kind: 'detail' });
   protected readonly chosenEntry = signal<string | null>(null);
   /** A form in the right column, kept when the tablet is turned. */
@@ -332,6 +341,22 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       total,
     }) as string;
   });
+  // The kind is set by the page after this field, so the key names none.
+  private readonly statusSaid = listStatusAnnouncer(
+    'equipment-list-status',
+    () => {
+      const text = countKey(
+        `${this.kind.texts}_COUNT`,
+        this.shownEntries().length,
+        this.translate.getCurrentLang() ?? 'en',
+      );
+      return {
+        narrowed: this.chips().length > 0,
+        status: this.status(),
+        count: this.translate.instant(text.key, text.params) as string,
+      };
+    },
+  );
   /**
    * "Archive · 2 entries" with its name; the head of the archived hits with
    * the number it shows.
@@ -425,23 +450,6 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     destroyRef.onDestroy(() =>
       document.removeEventListener(FOCUS_LOST_EVENT, onFocusLost),
     );
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const status = this.chips().length > 0 ? this.status() : '';
-      clearTimeout(timer);
-      if (status) {
-        timer = setTimeout(
-          () =>
-            this.announcer.announce(
-              status,
-              'polite',
-              `${this.kind.texts}-status`,
-            ),
-          STATUS_PAUSE_MS,
-        );
-      }
-    });
-    destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   /**
@@ -527,7 +535,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
             {
               value: 'archive',
               label: t(SHOW_KEYS.archive),
-              count: counts['archive'],
+              count: counts.archive,
             },
           ]
         : [],
@@ -550,7 +558,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   /** The chip "Archive ×": the current entries again, focus on the filter. */
   public removeChip(): void {
+    const label = this.chips()[0]?.label;
     this.toSegment('open');
+    this.statusSaid.removed(label ?? '');
     this.focusFilter();
   }
 

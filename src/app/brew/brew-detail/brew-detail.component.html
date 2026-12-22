@@ -39,17 +39,7 @@
               }
             }
             @case ('graph') {
-              <!-- The graph is the button that shows it large; its lines are named there. -->
-              <button type="button" class="graph" [attr.aria-label]="enlargeLabel()" (click)="maximizeFlowGraph()">
-                @if (flow() !== undefined) {
-                  <app-brew-graph-view
-                    [flow]="flow()"
-                    [reference]="reference()"
-                    [marks]="graphMarks()"
-                  />
-                }
-                <span class="enlarge" aria-hidden="true"><ion-icon name="expand-outline" /></span>
-              </button>
+              <app-graph-button [flow]="flow()" [reference]="reference()" [marks]="graphMarks()" [label]="enlargeLabel()" (pressed)="maximizeFlowGraph()" />
               <app-card-values class="flows" [values]="flowValues()" />
             }
             @case ('note') {

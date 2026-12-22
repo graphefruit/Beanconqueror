@@ -70,6 +70,7 @@ import { deleteAgreed, DeleteChoice } from '../../stores/delete-flow';
 import { deleteBeanSheet } from '../../stores/delete-rules';
 import { ChangeBackup } from '../../stores/settings/change-backup';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { BeanArchiveFlow } from './bean-archive/bean-archive-flow';
 import { BeanFreezeFlow } from './bean-freeze/bean-freeze-flow';
 
 type BeanEntry = DeepReadonly<IBean>;
@@ -97,6 +98,7 @@ export class BeanMenu {
   private readonly server = inject(ServerCommunicationService);
   private readonly beanCommands = inject(BeanCommands);
   private readonly freezeFlow = inject(BeanFreezeFlow);
+  private readonly archiveFlow = inject(BeanArchiveFlow);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly backup = inject(ChangeBackup);
   private readonly modalController = inject(ModalController);
@@ -228,16 +230,7 @@ export class BeanMenu {
     [BEAN_ACTION.REPEAT_LAST_OR_BEST_BREW]: (bean) =>
       this.repeatLastOrBestBrew(bean.config.uuid),
     [BEAN_ACTION.UNARCHIVE]: async (bean, gone) => {
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.UNARCHIVE,
-      );
-      if (
-        await storedOrReported(this.uiAlert, () =>
-          this.beanCommands.unarchive(bean.config.uuid),
-        )
-      ) {
-        void this.uiToast.showInfoToast('TOAST_BEAN_UNARCHIVED_SUCCESSFULLY');
+      if (await this.archiveFlow.unarchive(bean)) {
         gone();
       }
     },
@@ -489,7 +482,8 @@ export class BeanMenu {
   }
 
   private async archive(bean: Bean, gone: () => void): Promise<void> {
-    await this.uiBeanHelper.archiveBeanWithRatingQuestion(bean);
-    gone();
+    if (await this.archiveFlow.archive(bean)) {
+      gone();
+    }
   }
 }

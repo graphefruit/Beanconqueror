@@ -19,7 +19,7 @@
   },
   "e2e/a11y-tabs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 13
+      "count": 12
     }
   },
   "e2e/a11y-texts.spec.ts": {
@@ -149,11 +149,6 @@
       "count": 1
     }
   },
-  "e2e/graph-actions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 4
-    }
-  },
   "e2e/graph-add.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 2
@@ -161,12 +156,7 @@
   },
   "e2e/graph-card.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
-    }
-  },
-  "e2e/graph-detail.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
+      "count": 2
     }
   },
   "e2e/graph-library.spec.ts": {
@@ -176,7 +166,7 @@
   },
   "e2e/graph-list.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/green-bean-edit.spec.ts": {
@@ -209,7 +199,7 @@
       "count": 1
     },
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 2
     }
   },
   "e2e/mill-actions.spec.ts": {
@@ -292,7 +282,7 @@
   },
   "e2e/screens/graph.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 4
     }
   },
   "e2e/screens/info.screens.ts": {
@@ -384,11 +374,6 @@
   "e2e/support/brew-form.ts": {
     "playwright/no-raw-locators": {
       "count": 1
-    }
-  },
-  "e2e/support/graphs.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
     }
   },
   "e2e/support/headings.ts": {
@@ -616,26 +601,6 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    }
-  },
-  "src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
     }
   },
   "src/app/brew/brew-edit/__tests__/brew-edit-flow-profile.spec.ts": {
@@ -1856,22 +1821,6 @@
       "count": 3
     }
   },
-  "src/components/brew-graph-reference-card/brew-graph-reference-card.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 2
-    }
-  },
-  "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 4
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "src/components/brew-information/__tests__/brew-information.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 13
@@ -1947,7 +1896,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 10
+      "count": 9
     },
     "eqeqeq": {
       "count": 3
@@ -2075,14 +2024,6 @@
   "src/components/brews/graph/uplot-renderer.ts": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/components/graph-information-card/graph-information-card.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "no-empty": {
-      "count": 2
     }
   },
   "src/components/timer/timer.component.ts": {
@@ -2753,7 +2694,7 @@
   },
   "src/services/uiGraphHelper.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     }
   },
   "src/services/uiGraphStorage.service.ts": {

@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -13,6 +14,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import { IonButton, IonIcon, IonRange } from '@ionic/angular';
@@ -35,8 +37,12 @@ import {
   cursorClock,
   cursorStep,
   lineEndNames,
+  namesBeside,
   readoutAt,
   steppedCursor,
+  valueTable,
+  wholeRowsHeight,
+  type ValueTable,
 } from '../graph-readout';
 import { graphFontPx } from '../graph-text';
 import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
@@ -76,6 +82,12 @@ function tenths(sec: number): number {
  * says the values to a screen reader. Which lines show is chosen through
  * `curves` and `toggleCurve`, e.g. in the sheet "View".
  */
+/** The caption of the table of values by the seconds between its rows. */
+const TABLE_CAPTIONS: Record<ValueTable['step'], string> = {
+  1: 'GRAPH_VALUE_TABLE_SECOND',
+  10: 'GRAPH_VALUE_TABLE_TEN',
+};
+
 @Component({
   selector: 'app-brew-graph-view',
   templateUrl: './brew-graph-view.component.html',
@@ -102,6 +114,7 @@ export class BrewGraphViewComponent {
   public readonly valuesHidden = output<void>();
 
   private readonly chart = viewChild.required<ElementRef<HTMLElement>>('chart');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
   protected readonly live = computed(() => bufferOf(this.flow()));
   private readonly ref = computed(() => bufferOf(this.reference()));
@@ -189,19 +202,48 @@ export class BrewGraphViewComponent {
   protected readonly fontSize = computed(() => `${this.fontPx()}px`);
   /** Where the shown lines end, from the drawn chart. */
   private readonly ends = signal<ReadonlyMap<SeriesId, number>>(new Map());
+  private readonly nameItems = viewChildren<ElementRef<HTMLElement>>('name');
+  /** How high each name is drawn, wrapped onto more lines where it must. */
+  private readonly nameHeights = signal<ReadonlyMap<SeriesId, number>>(
+    new Map(),
+  );
+  /** The shown lines of the large graph with their colours, without values. */
+  private readonly named = computed(() =>
+    this.interactive() && !this.values()
+      ? this.curves().filter((curve) => curve.visible)
+      : [],
+  );
+  private readonly nameLine = computed(() =>
+    Math.ceil(this.fontPx() * NAME_LINE),
+  );
+  private readonly beside = computed(() =>
+    namesBeside(
+      this.textScale(),
+      this.named().map(
+        (c) => this.nameHeights().get(c.key as SeriesId) ?? this.nameLine(),
+      ),
+      this.size().height,
+    ),
+  );
+  /** The names at the line ends, beside the plot. */
   protected readonly names = computed(() => {
-    if (!this.interactive() || this.values()) {
+    const curves = this.named();
+    if (curves.length === 0 || !this.beside()) {
       return [];
     }
-    const curves = this.curves().filter((curve) => curve.visible);
     const colours = new Map(curves.map((c) => [c.key, c.color]));
     return lineEndNames(
       curves.map((c) => ({ id: c.key as SeriesId, label: c.name })),
       this.ends(),
       this.size().height,
-      Math.ceil(this.fontPx() * NAME_LINE),
+      this.nameLine(),
+      this.nameHeights(),
     ).map((name) => ({ ...name, colour: colours.get(name.id) }));
   });
+  /** The names as a legend below the plot, where they do not fit beside it. */
+  protected readonly legend = computed(() =>
+    this.beside() ? [] : this.named(),
+  );
   protected readonly description = computed(() => {
     const live = this.live();
     const title = String(this.translate.instant('A11Y.FLOW_PROFILE_GRAPH'));
@@ -218,6 +260,21 @@ export class BrewGraphViewComponent {
       t,
       this.marks(),
     );
+  });
+  /**
+   * The values of the shown lines as a table after the picture, for screen
+   * readers; only in the large graph, which offers to read them.
+   */
+  protected readonly table = computed(() => {
+    const live = this.live();
+    if (!live || !this.interactive()) {
+      return undefined;
+    }
+    const table = valueTable(live, this.shownLive(), this.language());
+    return {
+      ...table,
+      caption: TABLE_CAPTIONS[table.step],
+    };
   });
   /** The words of the slider: the time and what the graph shows at it. */
   protected readonly valueText = computed(() => {
@@ -246,6 +303,8 @@ export class BrewGraphViewComponent {
       sizes.observe(el);
       onCleanup(() => sizes.disconnect());
     });
+    this.measureNames();
+    this.fitValues();
     destroyRef.onDestroy(() => {
       this.renderer?.destroy();
       this.renderer = null;
@@ -282,6 +341,54 @@ export class BrewGraphViewComponent {
     );
     this.follow(this.theme.dark, (r, dark) => r.setDark(dark));
     this.follow(this.size, (r, { width, height }) => r.resize(width, height));
+  }
+
+  /** Keeps `nameHeights` to how high the names are drawn, wrapped or not. */
+  private measureNames(): void {
+    effect((onCleanup) => {
+      const items = this.nameItems().map((item) => item.nativeElement);
+      const heights = new ResizeObserver(() => {
+        const next = new Map(
+          items.map((el) => [el.dataset.id as SeriesId, el.offsetHeight]),
+        );
+        const now = untracked(this.nameHeights);
+        if ([...next].some(([id, h]) => now.get(id) !== h)) {
+          this.nameHeights.set(next);
+        }
+      });
+      items.forEach((el) => heights.observe(el));
+      onCleanup(() => heights.disconnect());
+    });
+  }
+
+  /**
+   * Ends the list of the values bar at a whole entry, after each render of
+   * its values and whenever the large graph changes its size.
+   */
+  private fitValues(): void {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterRenderEffect((onCleanup) => {
+      const list = this.list()?.nativeElement;
+      this.readout();
+      if (!list) {
+        return;
+      }
+      const fit = (): void => {
+        list.classList.remove('scrolls');
+        list.style.maxBlockSize = '';
+        const top = list.firstElementChild?.getBoundingClientRect().top ?? 0;
+        const ends = [...list.children].map(
+          (entry) => entry.getBoundingClientRect().bottom - top,
+        );
+        const height = wholeRowsHeight(ends, list.clientHeight);
+        list.style.maxBlockSize = height === undefined ? '' : `${height}px`;
+        list.classList.toggle('scrolls', height !== undefined);
+      };
+      fit();
+      const sizes = new ResizeObserver(fit);
+      sizes.observe(host);
+      onCleanup(() => sizes.disconnect());
+    });
   }
 
   /** Hands a value to the drawn graph, and again whenever it changes. */

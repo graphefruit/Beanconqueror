@@ -3,9 +3,12 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { graphBrewAction } from './support/brew-list';
 import {
+  cardGraph,
   cursorTime,
   drawnChart,
+  graphCard,
   largeGraph,
+  openGraphCard,
   viewSheet,
 } from './support/graphs';
 import { seedDatabase } from './support/seed';
@@ -107,10 +110,8 @@ test('the graph library opens a stored graph large', async ({ page }) => {
   await start(page);
   await show(page, '/home/profile/graph');
 
-  await page
-    .locator('graph-information-card')
-    .filter({ visible: true })
-    .click();
+  await openGraphCard(page, 'Turbo');
+  await cardGraph(graphCard(page, 'Turbo')).click();
 
   const detail = largeGraph(page);
   await expect(

@@ -6,6 +6,7 @@ import { UIAlert } from '../../services/uiAlert';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIExportImportHelper } from '../../services/uiExportImportHelper';
+import { UIGraphStorage } from '../../services/uiGraphStorage.service';
 import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
@@ -29,6 +30,7 @@ const STORAGES: Record<string, Type<StorageClass>> = {
   ROASTING_MACHINES: UIRoastingMachineStorage,
   WATER: UIWaterStorage,
   VESSEL: UIVesselStorage,
+  GRAPH: UIGraphStorage,
 };
 
 const NOTE = 'PENDING_DELETION';
@@ -78,6 +80,7 @@ describe('DeleteCommands', () => {
       'deleteRoastingMachine',
       'deleteWater',
       'deleteVessel',
+      'deleteGraph',
       'deleteBrew',
     ] as const) {
       const command: (uuid: string) => Promise<Deletion> =
@@ -1234,6 +1237,61 @@ describe('DeleteCommands', () => {
       expect(await commands.deleteVessel('lonely')).toBe('deleted');
 
       expect(database.written()).toEqual([NOTE, 'VESSEL', 'DELETION_JOURNAL']);
+    });
+  });
+
+  describe('a reference curve, leaving its brews without a reference', () => {
+    const against = (type: string, uuid: string) => ({
+      reference_flow_profile: { type, uuid },
+    });
+    const seed = (): Record<string, Stored[]> => ({
+      GRAPH: [stored('kept'), stored('doomed', {}, 4)],
+      BREWS: [
+        stored(
+          'brew-1',
+          { ...against('GRAPH', 'doomed'), grind_weight: 18 },
+          2,
+        ),
+        stored('other', against('GRAPH', 'kept'), 2),
+        // A brew of the same uuid as reference is another brew's curve.
+        stored('brew-ref', against('BREW', 'doomed'), 2),
+        stored('older'),
+      ],
+    });
+    const referencesOf = () =>
+      (database.values.get('BREWS') as Stored[]).map(
+        (_brew) => _brew.reference_flow_profile,
+      );
+
+    it('sets the brews to no reference with one save, then deletes it', async () => {
+      await start(seed());
+
+      expect(await commands.deleteGraph('doomed')).toBe('deleted');
+
+      expect(database.written()).toEqual([
+        NOTE,
+        'BREWS',
+        'GRAPH',
+        'DELETION_JOURNAL',
+      ]);
+      expect(referencesOf()).toEqual([
+        { type: 'NONE', uuid: '' },
+        { type: 'GRAPH', uuid: 'kept' },
+        { type: 'BREW', uuid: 'doomed' },
+        undefined,
+      ]);
+      expect((database.values.get('BREWS') as Stored[])[0]).toEqual(
+        jasmine.objectContaining({ grind_weight: 18 }),
+      );
+      expect(database.uuids('GRAPH')).toEqual(['kept']);
+    });
+
+    it('saves only the curves when no brew was brewed against it', async () => {
+      await start({ ...seed(), GRAPH: [stored('lonely')] });
+
+      expect(await commands.deleteGraph('lonely')).toBe('deleted');
+
+      expect(database.written()).toEqual([NOTE, 'GRAPH', 'DELETION_JOURNAL']);
     });
   });
 

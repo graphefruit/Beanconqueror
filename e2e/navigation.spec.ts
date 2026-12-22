@@ -128,10 +128,11 @@ const FORMER_MENU_PAGES = [
     listHead: true,
   },
   {
-    entry: 'Graphs',
+    entry: 'Reference curves',
     url: /\/home\/profile\/graph$/,
-    title: 'Graphs',
-    switchOn: 'Graphs',
+    title: 'Reference curves',
+    switchOn: 'Reference curves',
+    listHead: true,
   },
   {
     entry: 'Green beans',
@@ -285,8 +286,16 @@ for (const { from, to, title } of [
   },
   { from: '/water-section', to: '/home/profile/water', title: 'Water' },
   { from: '/water-section/water', to: '/home/profile/water', title: 'Water' },
-  { from: '/graph-section', to: '/home/profile/graph', title: 'Graphs' },
-  { from: '/graph-section/graph', to: '/home/profile/graph', title: 'Graphs' },
+  {
+    from: '/graph-section',
+    to: '/home/profile/graph',
+    title: 'Reference curves',
+  },
+  {
+    from: '/graph-section/graph',
+    to: '/home/profile/graph',
+    title: 'Reference curves',
+  },
 ] as const) {
   test(`the former menu link ${from} opens its page in the profile tab`, async ({
     page,
@@ -295,9 +304,10 @@ for (const { from, to, title } of [
 
     await followInAppLink(page, from);
     await expect(page).toHaveURL(new RegExp(`${to}$`));
-    // The water list titles itself below the bar, like every equipment list.
+    // The water list and the reference curves title themselves below the
+    // bar, like every equipment list.
     await expect(
-      to === '/home/profile/water'
+      to === '/home/profile/water' || to === '/home/profile/graph'
         ? page.getByRole('heading', { level: 1, name: title })
         : page
             .getByRole('banner')

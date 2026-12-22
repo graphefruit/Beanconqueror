@@ -20,7 +20,7 @@ import type { ShareOptions } from '@capacitor/share';
 import { ShareWeb } from '@capacitor/share/dist/esm/web';
 import { of, throwError } from 'rxjs';
 
-import { BeanArchivePopoverComponent } from '../../app/beans/bean-archive-popover/bean-archive-popover.component';
+import { BeanArchiveFlow } from '../../app/beans/bean-archive/bean-archive-flow';
 import { BeanFormComponent } from '../../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverListComponent } from '../../app/beans/bean-popover-list/bean-popover-list.component';
@@ -193,6 +193,10 @@ describe('UIBeanHelper', () => {
         },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent, trackBulkEvents } },
+        {
+          provide: BeanArchiveFlow,
+          useValue: { archive: () => Promise.resolve(true) },
+        },
         { provide: UIFileHelper, useValue: { downloadExternalFile } },
         {
           provide: UISettingsStorage,
@@ -465,18 +469,6 @@ describe('UIBeanHelper', () => {
           },
         },
       ],
-      [
-        'archiving',
-        () => helper.archiveBeanWithRatingQuestion(bean),
-        {
-          component: BeanArchivePopoverComponent,
-          cssClass: 'popover-actions',
-          id: BeanArchivePopoverComponent.COMPONENT_ID,
-          breakpoints: [0, 0.75, 1],
-          initialBreakpoint: 0.75,
-          componentProps: { bean },
-        },
-      ],
     ];
 
     for (const [name, open, expected] of cases) {
@@ -495,11 +487,16 @@ describe('UIBeanHelper', () => {
       });
     }
 
-    it('counts archiving and nothing else', async () => {
+    it('hands archiving to the archive flow, which counts it', async () => {
+      const archive = spyOn(
+        TestBed.inject(BeanArchiveFlow),
+        'archive',
+      ).and.resolveTo(true);
       await helper.archiveBeanWithRatingQuestion(bean);
       await helper.editBean(bean);
 
-      expect(trackEvent.calls.allArgs()).toEqual([['BEAN', 'ARCHIVE']]);
+      expect(archive).toHaveBeenCalledOnceWith(bean);
+      expect(trackEvent).not.toHaveBeenCalled();
     });
   });
 

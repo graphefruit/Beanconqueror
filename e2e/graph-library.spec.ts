@@ -29,7 +29,7 @@ test('the brew form loads the chart library and draws its live graph, nothing at
   await expect(graph.locator('.uplot canvas').first()).toBeAttached({
     timeout: 10_000,
   });
-  expect(uplot.length).toBe(1);
+  expect(uplot).toHaveLength(1);
   // The container names the graph; canvas and axes are hidden from screen readers.
   await expect(graph.locator('.uplot')).toHaveAttribute('aria-hidden', 'true');
 });

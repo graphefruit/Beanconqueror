@@ -21,12 +21,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  closeOutline,
-  optionsOutline,
-  shareSocialOutline,
-  warningOutline,
-} from 'ionicons/icons';
+import { closeOutline, optionsOutline, warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -36,16 +31,30 @@ import { BrewShareComponent } from '../../../../components/brew-share/brew-share
 import { BrewGraphViewComponent } from '../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { brewMarksIn } from '../../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import {
+  NO_REFERENCE,
+  ReferenceChoiceSheetComponent,
+} from '../../../../components/brews/reference-choice/reference-choice-sheet.component';
+import { addShareIcon, SHARE_ICON } from '../../../../components/ui/share-icon';
 import { openSheet } from '../../../../components/ui/sheet/open-sheet';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
+import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import type { IGraph } from '../../../../interfaces/graph/iGraph';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../../../services/a11y/focus-when-shown';
 import { BrewBeanNames } from '../../../../services/brewBeanNames/brew-bean-names';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIBrewStorage } from '../../../../services/uiBrewStorage';
+import { UIGraphHelper } from '../../../../services/uiGraphHelper';
+import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { beanUuidsOfBrew } from '../../../../stores/brews/brew-bean-rules';
 import { settingsDay, timeText } from '../../../../stores/core/value-text';
+import {
+  referenceKey,
+  referenceOf,
+} from '../../../../stores/graphs/reference-choice-rules';
 import {
   LiveViewSheetComponent,
   type LiveViewControls,
@@ -89,6 +98,9 @@ export class GraphDetailComponent implements OnInit {
   private readonly platform = inject(Platform);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly uiGraphHelper = inject(UIGraphHelper);
+  private readonly uiGraphStorage = inject(UIGraphStorage);
+  private readonly uiBrewStorage = inject(UIBrewStorage);
 
   public static COMPONENT_ID = 'graph-detail';
 
@@ -101,6 +113,14 @@ export class GraphDetailComponent implements OnInit {
   protected readonly reference = signal<BrewFlow | null>(null);
   protected readonly referenceMissing = signal(false);
   protected readonly values = signal(false);
+  protected readonly shareIcon = SHARE_ICON;
+  /**
+   * The reference chosen here to look at, never saved: its key, and its
+   * name for the line below the head. Undefined while the stored one shows.
+   */
+  protected readonly viewed = signal<
+    { readonly key: string; readonly name: string } | undefined
+  >(undefined);
   private readonly view = viewChild(BrewGraphViewComponent);
   /** Closed while a file was still read. */
   private closed = false;
@@ -138,6 +158,26 @@ export class GraphDetailComponent implements OnInit {
     }
     return { title: this.t('A11Y.FLOW_PROFILE_GRAPH'), parts: [] };
   });
+  /** What "Choose reference curve" in "View" says is shown now. */
+  private readonly referenceValue = computed((): string => {
+    const viewed = this.viewed();
+    if (viewed) {
+      return viewed.key === NO_REFERENCE
+        ? this.t('GRAPH_NONE')
+        : String(
+            this.translate.instant('GRAPH_REFERENCE_VIEWED_VALUE', {
+              name: viewed.name,
+            }),
+          );
+    }
+    if (this.referenceMissing()) {
+      return this.t('GRAPH_REFERENCE_UNREADABLE');
+    }
+    if (!this.reference()) {
+      return this.t('GRAPH_NONE');
+    }
+    return this.storedReferenceName() || this.t('GRAPH_REFERENCE_CURVE');
+  });
   /** Only a brew is shared, never a stored graph or a shot of the barista mode. */
   protected readonly shareable = computed(
     () => !!this.appBrew() && !!this.flow(),
@@ -147,9 +187,9 @@ export class GraphDetailComponent implements OnInit {
     addIcons({
       closeOutline,
       optionsOutline,
-      shareSocialOutline,
       warningOutline,
     });
+    addShareIcon();
     inject(DestroyRef).onDestroy(() => {
       this.closed = true;
       this.announcer.announce(this.t('GRAPH_FULLSCREEN_CLOSED'));
@@ -187,8 +227,11 @@ export class GraphDetailComponent implements OnInit {
     this.focus('.head .values-toggle');
   }
 
-  /** The sheet "View" with the lines of the graph as boxes. */
-  protected async openView(): Promise<void> {
+  /**
+   * The sheet "View" with the lines of the graph as boxes; back from the
+   * choice of a reference curve, the focus is on its line.
+   */
+  protected async openView(back = false): Promise<void> {
     const view = this.view();
     if (!view) {
       return;
@@ -196,13 +239,84 @@ export class GraphDetailComponent implements OnInit {
     const controls: LiveViewControls = {
       curves: view.curves,
       toggleCurve: (key) => view.toggleCurve(key),
+      chooseReference: () => void this.chooseReference(),
+      reference: this.referenceValue,
+      referenceFirst: true,
     };
     await openSheet(this.modalController, {
       component: LiveViewSheetComponent,
       props: { controls },
       tablet: this.platform.is('tablet'),
       label: this.t('LIVE.VIEW'),
+      seeThrough: true,
+      focus: back,
     });
+  }
+
+  /**
+   * "Choose reference curve" from "View", only to look at: the curve shows
+   * behind this one, nothing is saved. "Add" opens the form of a new curve.
+   * The focus goes back to "View".
+   */
+  private async chooseReference(): Promise<void> {
+    const brew = this.brew();
+    const chosen = await ReferenceChoiceSheetComponent.open(
+      this.modalController,
+      this.platform.is('tablet'),
+      {
+        for: brew
+          ? {
+              uuid: brew.config.uuid,
+              beans: beanUuidsOfBrew(brew),
+              methodId: brew.method_of_preparation,
+            }
+          : undefined,
+        current:
+          this.viewed()?.key ?? referenceKey(brew?.reference_flow_profile),
+        viewOnly: true,
+        fromView: true,
+      },
+    );
+    if (chosen?.role === 'back') {
+      await this.openView(true);
+      return;
+    }
+    if (chosen?.role === 'add') {
+      await this.uiGraphHelper.addGraph();
+    } else if (chosen?.role === 'chosen') {
+      await this.showReference(chosen.key, chosen.name);
+    }
+    this.focus('.head .view');
+  }
+
+  /** Shows the curve of `key` as reference; "None" shows none. */
+  private async showReference(key: string, name: string): Promise<void> {
+    if (key === NO_REFERENCE) {
+      this.reference.set(null);
+      this.referenceMissing.set(false);
+      this.viewed.set({ key, name: '' });
+      return;
+    }
+    const path = this.reader.referencePath(referenceOf(key));
+    const flow = path ? await this.reader.read(path) : null;
+    this.reference.set(flow);
+    this.referenceMissing.set(flow === null);
+    this.viewed.set({ key, name });
+  }
+
+  /** The name of the reference the brew was saved with, as far as it is still stored. */
+  private storedReferenceName(): string {
+    const stored = this.brew()?.reference_flow_profile;
+    switch (stored?.type) {
+      case REFERENCE_GRAPH_TYPE.GRAPH:
+        return this.uiGraphStorage.getEntryByUUID(stored.uuid)?.name ?? '';
+      case REFERENCE_GRAPH_TYPE.BREW: {
+        const brew = this.uiBrewStorage.getEntryByUUID(stored.uuid);
+        return brew ? this.beanNames.view(brew).name : '';
+      }
+      default:
+        return '';
+    }
   }
 
   protected async share(): Promise<void> {

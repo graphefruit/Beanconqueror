@@ -1,5 +1,19 @@
 import { Signal, signal, WritableSignal } from '@angular/core';
 
+/**
+ * From this text size on, the layouts count as large text: lines stack
+ * instead of being cut, and what can give way does.
+ */
+export const LARGE_TEXT_SCALE = 1.3;
+
+/**
+ * Whether `scale` counts as large text. At 130 % the measured rem is a hair
+ * below 1.3 (1.2998), so the scale is compared in whole percent.
+ */
+export function isLargeText(scale: number): boolean {
+  return Math.round(scale * 100) / 100 >= LARGE_TEXT_SCALE;
+}
+
 /** The user's text size as a share of 16px: what 1rem measures. */
 export function measureTextScale(document: Document): number {
   const probe = document.createElement('div');

@@ -609,7 +609,21 @@ describe('BeansPage', () => {
     expect(settings().bean_filter.OPEN.bean_roaster).toEqual([
       'Coffee Collective',
     ]);
-    await page().removeChip('state:archive');
+    jasmine.clock().install();
+    try {
+      announce.calls.reset();
+      await page().removeChip('state:archive');
+      fixture.detectChanges();
+      jasmine.clock().tick(600);
+      // Every list says the same: the filter and the count, "n of m" while one is left.
+      expect(announce).toHaveBeenCalledOnceWith(
+        'LIST_FILTER_REMOVED',
+        'polite',
+        'bean-list-status',
+      );
+    } finally {
+      jasmine.clock().uninstall();
+    }
     expect(page().chips()).toEqual([
       { key: 'roaster:Coffee Collective', label: 'Coffee Collective' },
     ]);

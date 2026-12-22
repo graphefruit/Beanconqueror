@@ -40,15 +40,18 @@ const formerFields: Routes = [
  * The guard of a list whose Back leaves its archive first: the page hears
  * where Back goes (`back`), and nothing on a tap on a tab, which leaves at
  * once. Ionic sends a tap on a tab to its root with navigateRoot, which
- * passes the direction of its animation along; Back pops without one.
+ * passes the direction of its animation along; Back pops without one. A
+ * route left before its page was made has none to ask.
  */
-const backLeavesArchiveFirst: CanDeactivateFn<{
-  mayLeave?: (back?: string) => boolean | Promise<boolean>;
-}> = (page, _route, _state, next) => {
+const backLeavesArchiveFirst: CanDeactivateFn<
+  {
+    mayLeave?: (back?: string) => boolean | Promise<boolean>;
+  } | null
+> = (page, _route, _state, next) => {
   const extras = inject(Router).currentNavigation()?.extras as
     { animationDirection?: unknown } | undefined;
   const tab = extras?.animationDirection !== undefined;
-  return page.mayLeave?.(tab ? undefined : next.url) ?? true;
+  return page?.mayLeave?.(tab ? undefined : next.url) ?? true;
 };
 
 /** A group of the settings exists; any other path opens the hub. */
@@ -273,6 +276,9 @@ export const routes: Routes = [
   {
     path: 'profile/graph',
     loadComponent: () => import('../graph-section/graph/graph.page'),
+    // As the other lists: Back while the archive shows goes back to the
+    // current reference curves first.
+    canDeactivate: [backLeavesArchiveFirst],
   },
   // Former tab routes, kept for existing links.
   {

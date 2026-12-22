@@ -4,39 +4,67 @@
     <!-- The names at the line ends are the legend; the picture and the sheet "View" say them. -->
     <ul class="names" aria-hidden="true">
       @for (name of names(); track name.id) {
-        <li [style.inset-block-start.px]="name.top" [style.--line]="name.colour">{{ name.label }}</li>
+        <li #name [attr.data-id]="name.id" [style.inset-block-start.px]="name.top" [style.--line]="name.colour">{{ name.label }}</li>
       }
     </ul>
   }
 </div>
+@if (legend().length > 0) {
+  <ul class="legend" aria-hidden="true" [style.--graph-font]="fontSize()">
+    @for (curve of legend(); track curve.key) {
+      <li [style.--line]="curve.color">{{ curve.name }}</li>
+    }
+  </ul>
+}
+@if (table(); as table) {
+  <table class="visually-hidden">
+    <caption>{{ table.caption | translate }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'GRAPH_VALUE_TABLE_TIME' | translate }}</th>
+        @for (head of table.heads; track $index) {
+          <th scope="col">{{ head }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of table.rows; track row.time) {
+        <tr>
+          <th scope="row">{{ row.time }}</th>
+          @for (value of row.values; track $index) {
+            <td>{{ value }}</td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+}
 @if (!live()) {
   <p class="hint">{{ 'GRAPH_CANNOT_BE_SHOWN' | translate }}</p>
 } @else if (shown()) {
   <div class="values">
-    <div class="readout">
-      <p class="time">{{ clock() }}</p>
-      <ul class="list" tabindex="0" [attr.aria-label]="'GRAPH_VALUES' | translate">
-        @for (value of readout(); track value.id) {
-          <li ngPreserveWhitespaces [style.--line]="value.colour">
-            <span class="name">{{ value.label }}</span>
-            <b class="value">{{ value.value }}</b>
-            @if (value.reference) {
-              <span class="reference"><span class="visually-hidden">{{ 'GRAPH_VALUES_REFERENCE' | translate }} </span>{{ value.reference }}</span>
-            }
-          </li>
-        }
-      </ul>
-      <ion-button class="hide" fill="clear" [attr.aria-label]="'GRAPH_VALUES_HIDE' | translate" (click)="hideValues()">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </div>
+    <p class="time">{{ clock() }}</p>
+    <ul #list class="list" tabindex="0" [attr.aria-label]="'GRAPH_VALUES' | translate">
+      @for (value of readout(); track value.id) {
+        <li ngPreserveWhitespaces [style.--line]="value.colour">
+          <span class="name">{{ value.label }}</span>
+          <b class="value">{{ value.value }}</b>
+          @if (value.reference) {
+            <span class="reference"><span class="visually-hidden">{{ 'GRAPH_VALUES_REFERENCE' | translate }} </span>{{ value.reference }}</span>
+          }
+        </li>
+      }
+    </ul>
+    <ion-button class="hide" fill="clear" [attr.aria-label]="'GRAPH_VALUES_HIDE' | translate" (click)="hideValues()">
+      <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+    </ion-button>
     <div class="slider">
-      <ion-button fill="clear" [attr.aria-label]="stepLabels().back" (click)="stepBy(-1)">
+      <ion-button class="step" fill="clear" [attr.aria-label]="stepLabels().back" (click)="stepBy(-1)">
         <ion-icon slot="icon-only" name="remove-outline" aria-hidden="true" />
       </ion-button>
       <ion-range [rangeLabel]="'BREW_GRAPH_TIME_SLIDER' | translate" rangeUnit="s" [rangeValueFormat]="valueText()"
         [rangeKeyStep]="step()" [min]="0" [max]="end()" [step]="0.1" [value]="cursor()" (ionInput)="onSlide($event)" />
-      <ion-button fill="clear" [attr.aria-label]="stepLabels().forward" (click)="stepBy(1)">
+      <ion-button class="step" fill="clear" [attr.aria-label]="stepLabels().forward" (click)="stepBy(1)">
         <ion-icon slot="icon-only" name="add-outline" aria-hidden="true" />
       </ion-button>
     </div>

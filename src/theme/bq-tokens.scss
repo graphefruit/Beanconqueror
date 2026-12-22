@@ -645,9 +645,12 @@ ion-modal.bq-always-dark {
 }
 
 // The blur itself: sheets, centred dialogs and alerts. Full-screen modals are
-// left out: their backdrop lies hidden behind them and would only cost frames.
+// left out: their backdrop lies hidden behind them and would only cost frames;
+// so is a sheet that changes what lies behind it, which only dims it.
 :root[data-overlay-blur='true'] {
-  ion-modal:is(.modal-sheet, .bq-sheet)::part(backdrop),
+  ion-modal:is(.modal-sheet, .bq-sheet):not(.bq-sheet--see-through)::part(
+      backdrop
+    ),
   :is(ion-alert, ion-action-sheet) ion-backdrop {
     backdrop-filter: blur(var(--bq-overlay-blur));
   }

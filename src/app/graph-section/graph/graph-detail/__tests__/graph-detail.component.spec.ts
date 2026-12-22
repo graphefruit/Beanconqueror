@@ -9,6 +9,7 @@ import { BrewFlow } from '../../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../../classes/settings/settings';
 import { BrewShareComponent } from '../../../../../components/brew-share/brew-share.component';
 import { BrewGraphViewComponent } from '../../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
+import { ReferenceChoiceSheetComponent } from '../../../../../components/brews/reference-choice/reference-choice-sheet.component';
 import { BREW_GRAPH_TYPE } from '../../../../../enums/brews/brewGraphType';
 import { REFERENCE_GRAPH_TYPE } from '../../../../../enums/brews/referenceGraphType';
 import type { IBrew } from '../../../../../interfaces/brew/iBrew';
@@ -19,6 +20,7 @@ import { ThemeService } from '../../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../../services/uiFileHelper';
+import { UIGraphHelper } from '../../../../../services/uiGraphHelper';
 import { UIGraphStorage } from '../../../../../services/uiGraphStorage.service';
 import { UILog } from '../../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../../services/uiSettingsStorage';
@@ -57,6 +59,7 @@ describe('GraphDetailComponent', () => {
   let logError: jasmine.Spy;
   let announce: jasmine.Spy;
   let create: jasmine.Spy;
+  let addGraph: jasmine.Spy;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -99,6 +102,7 @@ describe('GraphDetailComponent', () => {
       onWillDismiss: () => Promise.resolve({}),
       querySelector: () => null,
     });
+    addGraph = jasmine.createSpy('addGraph').and.resolveTo();
     const readInternalJSONFile = (path: string) =>
       path in files
         ? Promise.resolve(files[path])
@@ -126,6 +130,7 @@ describe('GraphDetailComponent', () => {
           useValue: { getEntryByUUID: (uuid: string) => graphs.get(uuid) },
         },
         { provide: ThemeService, useValue: { dark: () => false } },
+        { provide: UIGraphHelper, useValue: { addGraph } },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => new Settings() },
@@ -407,9 +412,139 @@ describe('GraphDetailComponent', () => {
     const controls = options.componentProps.controls;
     expect(controls.curves()).toEqual(graphView().curves());
     expect(controls.graphOnly).toBeUndefined();
-    expect(controls.chooseReference).toBeUndefined();
     const key = controls.curves()[0].key;
     controls.toggleCurve(key);
     expect(graphView().curves()[0].visible).toBeFalse();
+  });
+
+  describe('the line "Choose reference curve" of "View"', () => {
+    async function value(): Promise<string> {
+      element().querySelector<HTMLElement>('.head .view').click();
+      await fixture.whenStable();
+      const options = create.calls.mostRecent().args[0];
+      expect(options.cssClass)
+        .withContext('dims only')
+        .toContain('bq-sheet--see-through');
+      expect(options.componentProps.controls.referenceFirst).toBeTrue();
+      return options.componentProps.controls.reference() as string;
+    }
+
+    it('says "None" while the brew has no reference', async () => {
+      files['brews/b1_flow_profile.json'] = flow();
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.NONE, uuid: '' }));
+      await open({ brew: brews.get('b1') as IBrew });
+
+      expect(await value()).toBe('GRAPH_NONE');
+    });
+
+    it('names the stored reference curve or brew', async () => {
+      files['brews/b1_flow_profile.json'] = flow();
+      files['graphs/g1.json'] = flow(3);
+      graphs.set('g1', { name: 'Turbo', getGraphPath: () => 'graphs/g1.json' });
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.GRAPH, uuid: 'g1' }));
+      await open({ brew: brews.get('b1') as IBrew });
+      expect(await value()).toBe('Turbo');
+      fixture.destroy();
+
+      files['brews/ref.json'] = flow(3);
+      brews.set('r1', {
+        getGraphPath: () => 'brews/ref.json',
+        getBean: () => ({ name: 'Kiambu' }),
+      });
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.BREW, uuid: 'r1' }));
+      await open({ brew: brews.get('b1') as IBrew });
+      expect(await value()).toBe('Kiambu');
+    });
+
+    it('says when the reference cannot be read', async () => {
+      files['brews/b1_flow_profile.json'] = flow();
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.BREW, uuid: 'gone' }));
+      await open({ brew: brews.get('b1') as IBrew });
+
+      expect(await value()).toBe('GRAPH_REFERENCE_UNREADABLE');
+    });
+  });
+
+  describe('choosing a reference curve only to look at', () => {
+    let sheet: jasmine.Spy;
+
+    beforeEach(() => {
+      sheet = spyOn(ReferenceChoiceSheetComponent, 'open');
+    });
+
+    async function choose(
+      answer: Awaited<ReturnType<typeof ReferenceChoiceSheetComponent.open>>,
+    ): Promise<jasmine.Spy> {
+      sheet.and.resolveTo(answer);
+      element().querySelector<HTMLElement>('.head .view').click();
+      await fixture.whenStable();
+      const controls = create.calls.mostRecent().args[0].componentProps
+        .controls as { chooseReference(): void };
+      controls.chooseReference();
+      for (let i = 0; i < 5; i++) {
+        await fixture.whenStable();
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      fixture.detectChanges();
+      return sheet;
+    }
+
+    it('shows the curve chosen behind the brew, names it and saves nothing', async () => {
+      files['brews/b1_flow_profile.json'] = flow();
+      files['graphs/g1.json'] = flow(3);
+      brews.set('b1', brew({ type: REFERENCE_GRAPH_TYPE.NONE, uuid: '' }));
+      graphs.set('g1', { getGraphPath: () => 'graphs/g1.json' });
+      const shown = brew({ type: REFERENCE_GRAPH_TYPE.NONE, uuid: '' });
+      await open({ brew: shown });
+
+      const sheet = await choose({
+        role: 'chosen',
+        key: 'graph:g1',
+        name: 'Turbo',
+      });
+
+      expect(sheet.calls.mostRecent().args[2]).toEqual(
+        jasmine.objectContaining({ viewOnly: true, current: undefined }),
+      );
+      expect(graphView().reference()).toBe(files['graphs/g1.json']);
+      expect(element().querySelector('.viewed')?.textContent).toContain(
+        'GRAPH_REFERENCE_VIEWED',
+      );
+      expect(shown.reference_flow_profile.type).toBe(REFERENCE_GRAPH_TYPE.NONE);
+      const controls = create.calls.mostRecent().args[0].componentProps
+        .controls as { reference(): string };
+      expect(controls.reference()).toBe('GRAPH_REFERENCE_VIEWED_VALUE');
+    });
+
+    it('shows none after "None"', async () => {
+      files['graphs/g1.json'] = flow();
+      await open({ graph: { flow_profile: 'graphs/g1.json' } as IGraph });
+
+      await choose({ role: 'chosen', key: 'none', name: '' });
+
+      expect(graphView().reference()).toBeNull();
+      expect(element().querySelector('.viewed')).toBeNull();
+    });
+
+    it('goes back to "View" with "‹" and shows nothing new', async () => {
+      await open({ flowProfileData: flow() });
+      const sheet = await choose({ role: 'back' });
+
+      expect(sheet.calls.mostRecent().args[2]).toEqual(
+        jasmine.objectContaining({ fromView: true }),
+      );
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(create.calls.mostRecent().args[0].component).toBe(
+        LiveViewSheetComponent,
+      );
+      expect(graphView().reference()).toBeNull();
+    });
+
+    it('adds a curve in its form', async () => {
+      await open({ flowProfileData: flow() });
+      await choose({ role: 'add' });
+
+      expect(addGraph).toHaveBeenCalledTimes(1);
+    });
   });
 });

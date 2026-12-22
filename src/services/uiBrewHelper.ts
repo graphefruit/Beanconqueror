@@ -4,6 +4,7 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
@@ -23,6 +24,7 @@ import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { emptyBagLeft } from '../stores/beans/bean-archive-rules';
 import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
@@ -201,35 +203,31 @@ export class UIBrewHelper {
   }
 
   public checkIfBeanPackageIsConsumed(_bean: Bean): boolean {
-    const bean: Bean = _bean;
-    if (bean.weight > 0) {
-      const beanPackageWeight = bean.weight;
-      // Stored brews, without building 30,000 instances; a brew of several
-      // beans takes only its share of this one.
-      const usedWeightCount =
-        buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(bean.config.uuid)
-          ?.grams ?? 0;
-
-      // 5 grams is threshold
-      // If we just got 5 grams left, ask the user if he wants to archive his beans
-      if (beanPackageWeight - usedWeightCount <= 5) {
-        return true;
-      }
-    }
-    return false;
+    return this.beanPackageLeft(_bean) !== undefined;
   }
 
-  public async checkIfBeanPackageIsConsumedTriggerMessageAndArchive(_bean) {
-    if (this.checkIfBeanPackageIsConsumed(_bean)) {
-      const choice = await this.uiAlert.showConfirm(
-        'BEAN_LOOKS_LIKE_CONSUMED',
-        undefined,
-        true,
-      );
-      if (choice === 'YES') {
-        await UIBeanHelper.getInstance().archiveBeanWithRatingQuestion(_bean);
-      }
+  /**
+   * After a brew left at most 5 g in the bag of the bean: the archive sheet
+   * with the rest, unless it was asked at this weight of the bag before.
+   */
+  public async checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
+    _bean: Bean,
+  ): Promise<void> {
+    const left = this.beanPackageLeft(_bean);
+    if (left !== undefined) {
+      await this.injector.get(BeanArchiveFlow).archiveEmpty(_bean, left);
     }
+  }
+
+  /** The grams left when the bag looks used up (`emptyBagLeft`). */
+  private beanPackageLeft(_bean: Bean): number | undefined {
+    // Stored brews, without building 30,000 instances; a brew of several
+    // beans takes only its share of this one.
+    return emptyBagLeft(
+      Number(_bean.weight),
+      buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(_bean.config.uuid)
+        ?.grams ?? 0,
+    );
   }
 
   /** Whether the beans of a brew let fast repeat brew it as it is. */

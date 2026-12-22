@@ -2,6 +2,17 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { createBeanDataSet, type BeanDataSet } from './bean-data';
 import { BEAN_TEST_NOW } from './beans';
+import {
+  cardAction,
+  cardBarAction,
+  cardFacts,
+  listCard,
+  listCardButton,
+  listCards,
+  listNames,
+  openCardMenu,
+  openListCard,
+} from './list-cards';
 import { openFromProfile } from './profile';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
@@ -109,53 +120,34 @@ export async function startWithGraphs(
 }
 
 export async function openGraphPage(page: Page): Promise<void> {
-  await openFromProfile(page, 'Graphs');
-  await expect(page.getByRole('button', { name: 'Add graph' })).toBeVisible();
+  await openFromProfile(page, 'Reference curves');
+  // Without a curve the empty list offers adding as well.
+  await expect(
+    page.getByRole('button', { name: 'Add reference curve' }).first(),
+  ).toBeVisible();
 }
 
-/** The cards of the graph library. A card has neither a role nor a name, so it is found by its element. */
-export function graphCards(page: Page): Locator {
-  return page.locator('graph-information-card').filter({ visible: true });
-}
+/** The cards of the reference curves, as every equipment list has them. */
+export const graphCards = listCards;
+export const graphCard = listCard;
+export const graphCardButton = listCardButton;
+export const graphNames = listNames;
+export const openGraphCard = openListCard;
+export const openGraphMenu = openCardMenu;
+export const graphAction = cardAction;
+export const graphBarAction = cardBarAction;
+export const graphFacts = cardFacts;
 
-export function graphCard(page: Page, name: string): Locator {
-  return graphCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
-  });
-}
-
-/** The names of the cards on screen, from top to bottom. */
-export async function graphNames(page: Page): Promise<string[]> {
-  return (await graphCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
-  );
-}
-
-/** The small graph of a card, a picture named for screen readers. */
+/** The curve of an opened card: the button into the large graph. */
 export function cardGraph(card: Locator): Locator {
-  return card.getByRole('img', { name: 'Flow profile graph' });
+  return card.getByRole('button', { name: /^Enlarge graph: / });
 }
 
-/** One of the tabs "Current" and "Archive" above the list. */
-export function graphSegment(page: Page, name: 'Current' | 'Archive'): Locator {
-  return page.locator('app-graph').getByRole('tab', { name, exact: true });
-}
-
-/** Opens the menu of a graph card. */
-export async function openGraphMenu(page: Page, name: string): Promise<void> {
-  await graphCard(page, name)
-    .getByRole('button', { name: `More actions for ${name}` })
-    .click();
-}
-
-/** Opens the menu of a graph card and picks an entry. */
-export async function graphAction(
-  page: Page,
-  name: string,
-  action: string,
-): Promise<void> {
-  await openGraphMenu(page, name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+/** The last row of the list, "Archive · 2 reference curves", while curves are archived. */
+export function graphArchiveRow(page: Page): Locator {
+  return page.getByRole('button', {
+    name: /^Archive, \d+ reference curves?$/,
+  });
 }
 
 /** The name field of the add and edit sheets; see `beanField` for the disabled copy. */

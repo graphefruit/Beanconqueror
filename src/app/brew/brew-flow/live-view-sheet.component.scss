@@ -1,14 +1,15 @@
-// A curve is named with a short line in its colour, never a coloured area.
-.curve {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--bq-space-2);
-}
-
+// A curve is named with a short line in its colour after the name, never a
+// coloured area.
 .sample {
   flex: none;
   width: 24px;
+  margin-inline-start: var(--bq-space-3);
   border-top: 3px solid var(--bq-text-primary);
+}
+
+// What is chosen now, below "Choose reference curve".
+.value {
+  color: var(--bq-text-secondary);
 }
 
 // The last card keeps off the bottom edge and the home indicator: the sheet is

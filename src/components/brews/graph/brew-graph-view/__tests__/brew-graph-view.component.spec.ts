@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
+import { refreshTextScale } from '../../../../../classes/angular/text-scale';
 import { BrewFlow } from '../../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../../classes/settings/settings';
 import { ThemeService } from '../../../../../services/theme/theme.service';
@@ -310,6 +311,23 @@ describe('BrewGraphViewComponent', () => {
     ).not.toBeNull();
   });
 
+  it('gives screen readers the values of the shown lines as a table after the picture', async () => {
+    create();
+    await until(() => !!drawn());
+
+    const table = element().querySelector('table');
+    expect(table?.classList).toContain('visually-hidden');
+    expect(table?.querySelector('caption')?.textContent).toBe(
+      'GRAPH_VALUE_TABLE_SECOND',
+    );
+    expect(
+      [...(table?.querySelectorAll('thead th') ?? [])].map((th) =>
+        th.textContent?.trim(),
+      ),
+    ).toEqual(['GRAPH_VALUE_TABLE_TIME', 'BREW_FLOW_WEIGHT', 'pH']);
+    expect(table?.querySelectorAll('tbody tr').length).toBe(21);
+  });
+
   it('steps the cursor back and forward by a second, within the brew', async () => {
     create();
     await until(() => !!drawn());
@@ -380,6 +398,32 @@ describe('BrewGraphViewComponent', () => {
     expect(element().querySelector('.names')).toBeNull();
   });
 
+  it('sets the names below the plot in whole words with large text', async () => {
+    document.documentElement.style.fontSize = '130%';
+    refreshTextScale(document);
+    try {
+      create((h) => h.values.set(false));
+      await until(() => texts('.legend li').length > 0);
+
+      expect(texts('.legend li')).toEqual(['BREW_FLOW_WEIGHT', 'pH']);
+      expect(element().querySelector('.names')).toBeNull();
+      expect(
+        element().querySelector('.legend').getAttribute('aria-hidden'),
+      ).toBe('true');
+      const plot = element().querySelector('.plot').getBoundingClientRect();
+      const legend = element().querySelector('.legend').getBoundingClientRect();
+      expect(legend.top).toBeGreaterThanOrEqual(plot.bottom);
+
+      host.values.set(true);
+      await settle();
+      expect(element().querySelector('.legend')).toBeNull();
+    } finally {
+      document.documentElement.style.fontSize = '';
+      // The text size is measured once for the app: other specs read it after.
+      refreshTextScale(document);
+    }
+  });
+
   it('follows the theme with the graph and the curve colours', async () => {
     const setDark = spyOn(UplotRenderer.prototype, 'setDark').and.callThrough();
     create();
@@ -401,6 +445,30 @@ describe('BrewGraphViewComponent', () => {
     await until(() => resize.calls.mostRecent()?.args[0] === 280);
 
     expect(resize.calls.mostRecent().args[0]).toBe(280);
+  });
+
+  it('ends the values at a whole entry when the bar has no room for all', async () => {
+    create((h) => h.reference.set(flow(30, false)));
+    await until(() => !!drawn());
+    const list = element().querySelector<HTMLElement>('.values .list');
+    const box = element().firstElementChild as HTMLElement;
+
+    box.style.height = '240px';
+    await until(() => list.classList.contains('scrolls'));
+
+    expect(list.classList).toContain('scrolls');
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    const bottom = list.getBoundingClientRect().bottom;
+    const ends = [...list.children].map(
+      (entry) => entry.getBoundingClientRect().bottom,
+    );
+    expect(ends.some((end) => Math.abs(end - bottom) <= 1)).toBeTrue();
+
+    box.style.height = '900px';
+    await until(() => !list.classList.contains('scrolls'));
+
+    expect(list.style.maxBlockSize).toBe('');
+    expect(list.scrollHeight).toBe(list.clientHeight);
   });
 
   it('shows a hint instead of a graph for a broken or missing profile', async () => {
@@ -476,6 +544,7 @@ describe('BrewGraphViewComponent', () => {
     expect(range()).toBeNull();
     expect(element().querySelector('.values')).toBeNull();
     expect(element().querySelector('.names')).toBeNull();
+    expect(element().querySelector('table')).toBeNull();
     const over = chart().querySelector<HTMLElement>('.u-over');
     const rect = over.getBoundingClientRect();
     over.dispatchEvent(

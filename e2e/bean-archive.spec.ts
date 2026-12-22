@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
 import {
@@ -14,29 +16,43 @@ import {
   storedBean,
   storedBeanFilters,
 } from './support/beans';
-import { toast } from './support/toast';
+import { toast, toastButton } from './support/toast';
 
 /**
  * Archiving a bean and bringing it back, including what happens to the
  * stored filters of the bean list.
  */
 
-test('a bean is archived with a rating and a note and can be brought back', async ({
+/**
+ * The sheet "Archive “Alpha”?". Ionic puts the dialog role into the shadow
+ * root of the modal, so its controls are found on the page.
+ */
+function archiveSheet(page: Page) {
+  return page.getByRole('heading', {
+    level: 1,
+    name: `Archive “${BEANS.alpha}”?`,
+  });
+}
+
+test('a bean is archived with a rating and a note, undone and brought back', async ({
   page,
 }) => {
   await startWithBeans(page);
+  const before = await storedBean(page, BEANS.alpha);
 
   await beanAction(page, BEANS.alpha, 'Archive');
-  await expect(page.getByText('Average Brew Rating')).toBeVisible();
+  await expect(archiveSheet(page)).toBeVisible();
+  // What stays and where the bean is found follow the title.
   await expect(
-    page.getByRole('dialog', { name: 'Archive coffee bean' }),
+    page.getByText('You’ll find the bean under “Archive” in the filter.'),
   ).toBeVisible();
-  // The rating offered and the fields of the dialog are checked by unit
+  // The rating offered and the fields of the sheet are checked by unit
   // tests.
   await page.getByRole('textbox', { name: 'Notes' }).fill('Leer getrunken');
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
 
-  await expect(toast(page, 'Bean has been archived')).toBeVisible();
+  const archived = `“${BEANS.alpha}” archived`;
+  await expect(toast(page, archived)).toBeVisible();
   await dialogsClosed(page);
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
   await expect.poll(() => beanStateCount(page, 'Archive')).toBe(4);
@@ -46,6 +62,24 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
     note: 'Leer getrunken',
   });
 
+  // Undo takes rating and note back with the archive mark.
+  await toastButton(page, archived, 'Undo').click();
+  await expect
+    .poll(async () => (await storedBean(page, BEANS.alpha)).finished)
+    .toBe(false);
+  expect(await storedBean(page, BEANS.alpha)).toMatchObject({
+    rating: before.rating,
+    note: before.note,
+  });
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(7);
+
+  await beanAction(page, BEANS.alpha, 'Archive');
+  await expect(archiveSheet(page)).toBeVisible();
+  await page.getByRole('textbox', { name: 'Notes' }).fill('Leer getrunken');
+  await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await toastButton(page, archived, 'Close').click();
+  await dialogsClosed(page);
+
   await showBeanSegment(page, 'Archive');
   await beanCardHead(page, BEANS.alpha).click();
   await beanCard(page, BEANS.alpha)
@@ -54,9 +88,9 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
   await expect(
     page.getByRole('menuitem', { name: 'Archive', exact: true }),
   ).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Unarchive', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Restore', exact: true }).click();
 
-  await expect(toast(page, 'Bean has been unarchived')).toBeVisible();
+  await expect(toast(page, `“${BEANS.alpha}” restored`)).toBeVisible();
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(7);
   await expect.poll(() => beanStateCount(page, 'Archive')).toBe(3);
   // The rating and the note of the archiving stay.
@@ -87,7 +121,7 @@ test('a cancelled archive dialog keeps the stored filters', async ({
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
 
   await beanAction(page, BEANS.alpha, 'Archive');
-  await expect(page.getByText('Average Brew Rating')).toBeVisible();
+  await expect(archiveSheet(page)).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 

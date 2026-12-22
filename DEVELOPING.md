@@ -1024,7 +1024,6 @@ switching a sibling screen to it is part of the change, not a separate one.
 
 | Need                                                                    | Use                                                                    | Where                                                         |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
-| ----------------------------------------------------------------------  | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Format a number in the app language                                     | `numberText()`, `stepDecimals()`                                       | `src/stores/core/number-text.ts`                              |
 | A time as a clock, "0:42", "62:05", "1:02:03"                           | `clockText()`                                                          | `src/stores/core/clock-text.ts`                               |
 | Read a typed number (comma or point, grouping of the app)               | `typedDecimal()`, `positiveDecimal()`                                  | `src/stores/core/number-text.ts`                              |
@@ -1076,6 +1075,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Equipment form in a modal or beside the list                            | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | Sheet title and hiding the drag handle from screen readers              | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
 | Open a sheet (phone height, tablet dialog) and close it                 | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
+| The symbol of "Share" in a head or a sheet of actions                   | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                 | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |

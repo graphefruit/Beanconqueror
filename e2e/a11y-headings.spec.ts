@@ -127,7 +127,6 @@ const SCREENS: {
  * heading.
  */
 const LIST_CARDS: Record<string, string> = {
-  '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
 };
 

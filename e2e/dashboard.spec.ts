@@ -236,8 +236,11 @@ test('the tab bar and Home follow the archiving of the last available bean', asy
 
   await openBeansTab(page);
   await beanAction(page, BEANS.alpha, 'Archive');
+  await expect(
+    page.getByRole('heading', { name: `Archive “${BEANS.alpha}”?` }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
-  await expect(toast(page, 'Bean has been archived')).toBeVisible();
+  await expect(toast(page, `“${BEANS.alpha}” archived`)).toBeVisible();
   await dialogsClosed(page);
 
   await expect(

@@ -1,18 +1,20 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { dialogsClosed, showTab } from '../support/beans';
+import { dialogsClosed } from '../support/beans';
 import {
+  cardGraph,
   createGraphDataSet,
   graphAction,
+  graphArchiveRow,
   graphCard,
   GRAPHS,
-  graphSegment,
+  openGraphCard,
   openGraphMenu,
   startWithGraphs,
 } from '../support/graphs';
 
-/** The screens of the graph library, for `pnpm e2e:screens` (see playwright.screens.config.ts). */
+/** The screens of the reference curves, for `pnpm e2e:screens` (see playwright.screens.config.ts). */
 
 const shot = (page: Page, name: string) =>
   expect(page).toHaveScreenshot(`${name}.png`);
@@ -22,19 +24,14 @@ async function closeDialog(page: Page): Promise<void> {
   await dialogsClosed(page);
 }
 
-/** Waits until the small graphs of the cards on screen are drawn. */
-async function graphsDrawn(page: Page): Promise<void> {
-  for (const name of [GRAPHS.blooming, GRAPHS.turbo]) {
-    await expect(
-      graphCard(page, name).locator('.uplot canvas').first(),
-    ).toBeVisible();
-  }
-}
-
-test('graph library and dialogs', async ({ page }) => {
+test('reference curves and dialogs', async ({ page }) => {
   await startWithGraphs(page);
-  await graphsDrawn(page);
   await shot(page, 'list-current');
+
+  await openGraphCard(page, GRAPHS.turbo);
+  const card = graphCard(page, GRAPHS.turbo);
+  await expect(cardGraph(card).locator('.uplot canvas').first()).toBeVisible();
+  await shot(page, 'card-open');
 
   await openGraphMenu(page, GRAPHS.turbo);
   await expect(
@@ -43,7 +40,7 @@ test('graph library and dialogs', async ({ page }) => {
   await shot(page, 'card-menu');
   await closeDialog(page);
 
-  await graphCard(page, GRAPHS.turbo).locator('ion-card').click();
+  await cardGraph(card).click();
   const detail = page.locator('app-graph-detail');
   await expect(detail.locator('.uplot canvas').first()).toBeVisible();
   await shot(page, 'detail');
@@ -59,36 +56,17 @@ test('graph library and dialogs', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 
-  await page.getByRole('button', { name: 'Add graph' }).click();
+  await page.getByRole('button', { name: 'Add reference curve' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click({ trial: true });
   await shot(page, 'add');
-  await page.getByRole('button', { name: 'Upload graph' }).click();
-  await expect(
-    page.locator('app-graph-add .uplot canvas').first(),
-  ).toBeVisible();
-  await shot(page, 'add-with-profile');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 
-  await graphAction(page, GRAPHS.turbo, 'Delete');
-  await expect(page.getByRole('alertdialog')).toBeVisible();
-  await shot(page, 'delete-question');
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'No' })
-    .click();
-  await dialogsClosed(page);
-
-  await showTab(graphSegment(page, 'Archive'));
-  await expect(
-    graphCard(page, GRAPHS.archived).locator('.uplot canvas').first(),
-  ).toBeVisible();
+  await graphArchiveRow(page).click();
   await shot(page, 'list-archive');
 });
 
-test('empty graph library', async ({ page }) => {
+test('no reference curve yet', async ({ page }) => {
   await startWithGraphs(page, { ...createGraphDataSet(), GRAPH: [] });
   await shot(page, 'list-empty');
-  await showTab(graphSegment(page, 'Archive'));
-  await shot(page, 'list-archive-empty');
 });

@@ -21,7 +21,6 @@ import { addIcons } from 'ionicons';
 import {
   cutOutline,
   downloadOutline,
-  expandOutline,
   shareSocialOutline,
   trophy,
 } from 'ionicons/icons';
@@ -43,9 +42,9 @@ import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { BrewGraphViewComponent } from '../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
+import { GraphButtonComponent } from '../../../components/brews/graph/graph-button/graph-button.component';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
 import { ActionSheetComponent } from '../../../components/ui/action-sheet/action-sheet.component';
 import {
@@ -199,7 +198,7 @@ type ShownText = Partial<ValueText> & { readonly shown: string };
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    BrewGraphViewComponent,
+    GraphButtonComponent,
     PhotoViewComponent,
     CardValuesComponent,
     CardRatingComponent,
@@ -477,7 +476,6 @@ export class BrewDetailComponent {
     addIcons({
       cutOutline,
       downloadOutline,
-      expandOutline,
       shareSocialOutline,
       trophy,
     });

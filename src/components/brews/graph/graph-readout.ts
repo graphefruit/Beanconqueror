@@ -1,3 +1,4 @@
+import { isLargeText } from '../../../classes/angular/text-scale';
 import { clockText } from '../../../stores/core/clock-text';
 import { numberText } from '../../../stores/core/number-text';
 import type { FlowSeriesBuffer } from './flow-series-buffer';
@@ -6,8 +7,6 @@ import { seriesColour, type SeriesDef, type SeriesId } from './series-def';
 
 /** A brew longer than this moves its cursor by five seconds, a shorter one by one. */
 export const LONG_BREW_SEC = 90;
-/** Spacing of labels laid out apart. */
-export const LABEL_MIN_GAP = 28;
 
 /** Seconds the keys and the − and + of the large graph move its cursor. */
 export function cursorStep(endSec: number): 1 | 5 {
@@ -106,43 +105,89 @@ export function readoutAt(
   return values;
 }
 
+/** The table of the values of a stored graph, for screen readers. */
+export interface ValueTable {
+  /** Seconds between the rows: 1, or 10 on a long brew. */
+  readonly step: 1 | 10;
+  /** The names of the shown live series, the heads of the columns. */
+  readonly heads: readonly string[];
+  readonly rows: readonly {
+    readonly time: string;
+    readonly values: readonly string[];
+  }[];
+}
+
 /**
- * Label centres (same order as `targets`) at least `gap` apart, pushed
- * into [top, bottom]; closer together where the room is too small for that gap.
+ * The values of each shown live series from 0 to the end of `live`, one
+ * row a second, every ten on a brew longer than `LONG_BREW_SEC`; a series
+ * without a value at a time has "–" there.
  */
-export function layoutLabels(
+export function valueTable(
+  live: FlowSeriesBuffer,
+  shown: readonly SeriesDef[],
+  language: string,
+): ValueTable {
+  const series = shown.filter((def) => def.kind === 'live');
+  const end = live.endTime();
+  const step = end > LONG_BREW_SEC ? 10 : 1;
+  const rows = [];
+  for (let time = 0; time <= end + 1e-6; time += step) {
+    rows.push({
+      time: clockText(time),
+      values: series.map(
+        (def) => valueAt(live, def.id, time, def.unit, language) ?? '–',
+      ),
+    });
+  }
+  return { step, heads: series.map((def) => def.label), rows };
+}
+
+/**
+ * Tops of boxes `heights` high (same order as `targets`), each centred on its
+ * target where it does not overlap another, all inside a plot `room` high
+ * where they fit; where they do not, they stack from its top and run past its
+ * bottom, so no box ever covers another.
+ */
+export function stackBoxes(
   targets: readonly number[],
-  top: number,
-  bottom: number,
-  gap = LABEL_MIN_GAP,
+  heights: readonly number[],
+  room: number,
 ): number[] {
-  const minGap =
-    targets.length > 1
-      ? Math.min(gap, (bottom - top) / (targets.length - 1))
-      : gap;
   const order = targets
     .map((_, i) => i)
     .sort((a, b) => targets[a] - targets[b]);
-  const ys = order.map((i) => targets[i]);
-  const n = ys.length;
-  for (let i = 1; i < n; i++) {
-    ys[i] = Math.max(ys[i], ys[i - 1] + minGap);
+  const hs = order.map((i) => heights[i]);
+  const tops = order.map((i, k) => targets[i] - hs[k] / 2);
+  const n = tops.length;
+  const below = (k: number): number => (k > 0 ? tops[k - 1] + hs[k - 1] : 0);
+  for (let k = 0; k < n; k++) {
+    tops[k] = Math.max(tops[k], below(k));
   }
-  if (n > 0 && ys[n - 1] > bottom) {
-    ys[n - 1] = bottom;
-    for (let i = n - 2; i >= 0; i--) {
-      ys[i] = Math.min(ys[i], ys[i + 1] - minGap);
-    }
+  for (let k = n - 1; k >= 0; k--) {
+    tops[k] = Math.min(tops[k], (k < n - 1 ? tops[k + 1] : room) - hs[k]);
   }
-  if (n > 0 && ys[0] < top) {
-    ys[0] = top;
-    for (let i = 1; i < n; i++) {
-      ys[i] = Math.max(ys[i], ys[i - 1] + minGap);
-    }
+  for (let k = 0; k < n; k++) {
+    tops[k] = Math.max(tops[k], below(k));
   }
   const result = new Array<number>(n);
-  order.forEach((original, sorted) => (result[original] = ys[sorted]));
+  order.forEach((original, k) => (result[original] = tops[k]));
   return result;
+}
+
+/**
+ * Whether the names of the lines stand at their ends beside the plot, as high
+ * as `heights` measured them there: not with large text, where the narrow
+ * column breaks them into syllables and squeezes the plot, and not where they
+ * are higher together than the plot `room`. Otherwise they go below it.
+ */
+export function namesBeside(
+  textScale: number,
+  heights: readonly number[],
+  room: number,
+): boolean {
+  return (
+    !isLargeText(textScale) && heights.reduce((sum, h) => sum + h, 0) <= room
+  );
 }
 
 /** A name of a line, at the height where the line ends. */
@@ -154,26 +199,45 @@ export interface LineEndName<T> {
 }
 
 /**
- * The names of the lines that end in `ends` (y in px), each `rowHeight` high,
- * centred on the end of its line where they do not overlap, all inside a
- * chart `height` high. Names without a line end are left out.
+ * The names of the lines that end in `ends` (y in px), each `rowHeight` high
+ * or as high as `heights` measured it wrapped, centred on the end of its line
+ * where they do not overlap, all inside a chart `height` high. Names without
+ * a line end are left out.
  */
 export function lineEndNames<T>(
   names: readonly { id: T; label: string }[],
   ends: ReadonlyMap<T, number>,
   height: number,
   rowHeight: number,
+  heights: ReadonlyMap<T, number> = new Map(),
 ): LineEndName<T>[] {
   const drawn = names.filter((name) => ends.has(name.id));
-  const centres = layoutLabels(
+  const tops = stackBoxes(
     drawn.map((name) => ends.get(name.id)),
-    rowHeight / 2,
-    height - rowHeight / 2,
-    rowHeight,
+    drawn.map((name) => heights.get(name.id) ?? rowHeight),
+    height,
   );
   return drawn.map((name, i) => ({
     id: name.id,
     label: name.label,
-    top: centres[i] - rowHeight / 2,
+    top: tops[i],
   }));
+}
+
+/**
+ * How high the list of the values bar is drawn, from where each entry ends
+ * below the top of the first and the room the bar leaves it: the end of the
+ * lowest entry that fits whole, so no name shows without its value; the
+ * first entry even where it does not fit. Undefined while all of them fit.
+ */
+export function wholeRowsHeight(
+  ends: readonly number[],
+  room: number,
+): number | undefined {
+  // Layout rounds to fractions of a pixel: an entry a pixel lower still fits.
+  const fits = (end: number): boolean => end <= room + 1;
+  if (ends.every(fits)) {
+    return undefined;
+  }
+  return Math.max(ends[0], ...ends.filter(fits));
 }
