@@ -1,5 +1,9 @@
 import { followTextSize } from '../follow-text-size';
-import { appTextScale, refreshTextScale } from '../text-scale';
+import {
+  ANDROID_TEXT_ZOOM_EVENT,
+  appTextScale,
+  refreshTextScale,
+} from '../text-scale';
 
 describe('followTextSize', () => {
   let box: Element | undefined;
@@ -27,7 +31,7 @@ describe('followTextSize', () => {
     expect(scale()).toBe(1);
 
     const before = [...document.body.children];
-    followTextSize(document);
+    followTextSize(window);
     box = [...document.body.children].find((one) => !before.includes(one));
     // As iOS does it: the root font grows while the app is open.
     document.documentElement.style.fontSize = '200%';
@@ -37,5 +41,19 @@ describe('followTextSize', () => {
     document.documentElement.style.fontSize = '';
     await until(() => scale() === 1);
     expect(scale()).toBe(1);
+  });
+
+  it('takes over the text size Android hands over', () => {
+    const page = Object.assign(window, { bqAndroidTextZoom: 150 });
+    try {
+      followTextSize(page);
+      expect(appTextScale()()).toBe(1.5);
+
+      page.bqAndroidTextZoom = 100;
+      page.dispatchEvent(new Event(ANDROID_TEXT_ZOOM_EVENT));
+      expect(appTextScale()()).toBe(1);
+    } finally {
+      delete (page as Partial<typeof page>).bqAndroidTextZoom;
+    }
   });
 });
