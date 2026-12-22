@@ -49,6 +49,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         isEdit: true,
         data,
         flow_profile_raw: recordedFlow(),

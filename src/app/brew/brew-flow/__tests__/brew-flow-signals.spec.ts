@@ -319,6 +319,15 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('[data-value=waiting]')).toBe('LIVE.WAITING');
   });
 
+  it('waits for the machine in the place of the time', () => {
+    shown.set({ scale: true, pressure: false, temperature: false });
+    buttons.set({ phase: 'waiting', side: ['timer'], main: 'stopWaiting' });
+    fixture.detectChanges();
+
+    expect(values()).toEqual(['weight', 'waiting', 'flow']);
+    expect(text('[data-value=waiting]')).toBe('LIVE.WAITING_MACHINE');
+  });
+
   it('marks the weight while the scale weight is ignored', () => {
     shown.set({ scale: true, pressure: false, temperature: false });
     ignored.set(true);

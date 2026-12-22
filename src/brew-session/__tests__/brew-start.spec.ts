@@ -1,13 +1,19 @@
+import { TestBed } from '@angular/core/testing';
+
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { HapticService } from '../../services/hapticService/haptic.service';
+import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import {
   BrewSessionDriver,
   brewSessionDriver,
   BrewSetup,
+  ENDS_WHEN_DRY,
 } from './brew-session-driver';
 import {
   MachineStub,
@@ -15,7 +21,7 @@ import {
   SanremoStub,
   START_P1,
 } from './machine-stubs';
-import { RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import {
   importedMachineStub,
   move2Stub,
@@ -51,13 +57,18 @@ const sanremoPlace = () => {
  */
 describe('Starting a brew', () => {
   let driver: BrewSessionDriver;
+  /** What is only logged: nothing, unless the spec is about it. */
+  let logged: jasmine.AsymmetricMatcher<string>[];
 
-  beforeEach(() => (driver = brewSessionDriver()));
+  beforeEach(() => {
+    driver = brewSessionDriver();
+    logged = [];
+  });
 
   afterEach(async () => {
     expect(await driver.close())
       .withContext('gone wrong unseen, or still going on')
-      .toEqual([]);
+      .toEqual(logged);
   });
 
   const open = (setup: Omit<Partial<BrewSetup>, 'mode' | 'style'>) =>
@@ -95,7 +106,7 @@ describe('Starting a brew', () => {
     [
       'a Sanremo YOU that is only recorded',
       () => sanremo(LISTENING),
-      'start',
+      'waitForMachine',
       [],
     ],
     [
@@ -103,6 +114,12 @@ describe('Starting a brew', () => {
       () => meticulous('evening'),
       'start',
       ['load evening', 'start'],
+    ],
+    [
+      'a Meticulous without a profile',
+      () => meticulous(),
+      'waitForMachine',
+      [],
     ],
     ['the start script of a Xenia', () => xeniaStub(2), 'start', ['script 2']],
     ['a Xenia without a start script', () => xeniaStub(0), 'waitForScale', []],
@@ -266,16 +283,201 @@ describe('Starting a brew', () => {
     expect(driver.result().waits).toEqual([]);
   });
 
-  it('begins a shot started at a Meticulous with its report', async () => {
-    const machine = meticulous();
-    await open({ machine });
-    machine.brew();
+  for (const [name, make, brew, seconds, { prototype }] of [
+    [
+      'Sanremo YOU',
+      () => sanremo(LISTENING),
+      (machine: SanremoStub) => machine.pressProgram(1),
+      4,
+      SanremoYOUDevice as { prototype: SanremoYOUDevice | MeticulousDevice },
+    ],
+    [
+      'Meticulous',
+      () => meticulous(),
+      // Its shot begins a second after the button.
+      (machine: MeticulousStub) => machine.brew(),
+      3,
+      MeticulousDevice,
+    ],
+  ] as const) {
+    describe(`a shot started at a ${name}`, () => {
+      let machine: MachineStub;
+      /** Someone starts a shot at the machine. */
+      const startThere = () => brew(machine as SanremoStub & MeticulousStub);
 
-    await driver.press('start');
-    await driver.wait(3000);
+      beforeEach(() => (machine = make()));
 
-    expect(told()).toEqual([]);
-    expect(phase()).toBe('running');
-    expect(driver.result().brew.brew_time).toBe(3);
-  });
+      const waitForIt = async (
+        setup: Parameters<typeof open>[0] = {},
+      ): Promise<void> => {
+        await open({ machine, ...setup });
+        expect(mainName()).toBe('BREW_BAR.WAIT_FOR_MACHINE_SPOKEN');
+        await driver.press('waitForMachine');
+      };
+
+      it('is waited for after a tap, which says what to do', async () => {
+        await open({ machine });
+        const { length } = driver.result().waits;
+        await driver.press('waitForMachine');
+        await driver.wait(5000);
+
+        expect(driver.buttons()).toEqual({
+          phase: 'waiting',
+          side: ['timer'],
+          main: 'stopWaiting',
+        });
+        expect(driver.result().messages).toEqual(['BREW_BAR.WAITING']);
+        expect(driver.result().waits.length)
+          .withContext('no message covers the bar')
+          .toBe(length);
+      });
+
+      it('begins at 0 with the report of the machine', async () => {
+        await waitForIt();
+        await driver.wait(7000);
+
+        startThere();
+        await driver.wait(5000);
+
+        expect(phase()).toBe('running');
+        expect(driver.result().brew.brew_time).toBe(seconds);
+      });
+
+      it('is felt and said to begin with that report, not with the tap', async () => {
+        await open({
+          machine,
+          settings: {
+            haptic_feedback_active: true,
+            haptic_feedback_brew_started: true,
+            text_to_speech_active: true,
+            text_to_speech_brew_start_end: true,
+            text_to_speech_brew_time: true,
+            text_to_speech_brew_time_interval: 1,
+          },
+        });
+        const vibrate = spyOn(TestBed.inject(HapticService), 'vibrate');
+        const speech = TestBed.inject(TextToSpeechService);
+        const speak = spyOn(speech, 'speakInFull');
+        const speakTime = spyOn(speech, 'speakTime');
+        await driver.press('waitForMachine');
+        await driver.wait(3000);
+        for (const spy of [vibrate, speak, speakTime]) {
+          expect(spy).not.toHaveBeenCalled();
+        }
+
+        startThere();
+        await driver.wait(3000);
+
+        expect(vibrate).toHaveBeenCalledTimes(1);
+        expect(speak).toHaveBeenCalledOnceWith('TEXT_TO_SPEECH.BREW_STARTED');
+        expect(speakTime).toHaveBeenCalled();
+      });
+
+      it('is not waited for any more after "Stop waiting"', async () => {
+        await waitForIt();
+        await driver.wait(3000);
+
+        await driver.press('stopWaiting');
+
+        expect(main()).toBe('waitForMachine');
+        expect(driver.result().said).toEqual(['BREW_BAR.WAITING_STOPPED']);
+        startThere();
+        await driver.wait(2000);
+        expect(phase()).toBe('before');
+        expect(driver.result().brew.brew_time).toBe(0);
+      });
+
+      it('can be timed by hand when the machine does not report it', async () => {
+        await waitForIt();
+        await driver.wait(5000);
+
+        await driver.press('timer');
+        await driver.wait(2000);
+
+        expect(phase()).toBe('running');
+        expect(driver.result().brew.brew_time).toBe(2);
+      });
+
+      it('is timed from the tap on when the machine cannot be reached', async () => {
+        logged = [jasmine.stringContaining('could not connect')];
+        await open({ machine });
+        spyOn(prototype, 'connectToSocket').and.resolveTo(false);
+        await driver.press('waitForMachine');
+        await driver.wait(2000);
+
+        expect(phase()).toBe('running');
+        expect(driver.result().brew.brew_time).toBe(2);
+        expect(driver.result().messages).toEqual([
+          'BREW_BAR.WAITING',
+          'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
+        ]);
+      });
+
+      it('is neither ended nor dripping with the cup put on the scale before it', async () => {
+        const scale = new RecordedScale();
+        await waitForIt({ scale, settings: ENDS_WHEN_DRY });
+        scale.put({ vessel: 150 });
+        await driver.wait(9000);
+        expect(phase()).toBe('waiting');
+        expect(driver.result().brew.brew_time).toBe(9);
+        expect(driver.result().brew.coffee_first_drip_time).toBe(0);
+        expect(driver.result().said).toEqual([]);
+
+        startThere();
+        await driver.wait(2000);
+        expect(phase()).toBe('running');
+      });
+
+      it('is not ended by a pressure before it', async () => {
+        const pressure = new RecordedPressure();
+        await waitForIt({
+          pressure,
+          settings: {
+            pressure_threshold_stop_shot_active: true,
+            pressure_threshold_stop_shot_bar: 0.5,
+          },
+        });
+        pressure.put(2);
+        await driver.wait(2000);
+        pressure.put(0);
+        await driver.wait(12_000);
+
+        expect(phase()).toBe('waiting');
+        expect(driver.result().brew.brew_time).toBe(14);
+      });
+
+      it('is not waited for when a button of the scale starts the timer', async () => {
+        const scale = new RecordedScale();
+        await open({ machine, scale });
+
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
+        await driver.wait(2000);
+
+        expect(phase()).toBe('running');
+        expect(driver.result().messages).toEqual([]);
+      });
+
+      it('leaves what was recorded to be saved when the scale stops the timer', async () => {
+        const scale = new RecordedScale();
+        await waitForIt({ scale });
+        await driver.wait(3000);
+
+        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+        await driver.wait(100);
+
+        expect(phase()).toBe('done');
+        expect(main()).toBe('save');
+      });
+
+      it('is not waited for once the form was left', async () => {
+        await waitForIt();
+        await driver.leave();
+
+        startThere();
+        await driver.wait(3000);
+
+        expect(driver.running()).toEqual([]);
+      });
+    });
+  }
 });

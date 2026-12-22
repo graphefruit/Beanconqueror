@@ -131,6 +131,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         settings,
         isEdit: false,

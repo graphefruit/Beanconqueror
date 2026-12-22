@@ -107,6 +107,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.no-clock .clock {
+.short {
   display: none;
+}
+
+.short-main {
+  .clock,
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
 }

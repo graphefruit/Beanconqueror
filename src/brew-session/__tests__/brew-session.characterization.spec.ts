@@ -471,7 +471,15 @@ describe('Brew session', () => {
 
     it('is sent nothing when the app only records, and starts the clock itself', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
-      await startEspresso({ machine });
+      await driver.open({
+        mode: 'form',
+        style: ESPRESSO,
+        scale: new RecordedScale(),
+        dose: 18,
+        settings: ENDS_WHEN_DRY,
+        machine,
+      });
+      await driver.press('waitForMachine');
       await driver.wait(3000);
       expect(driver.result().brew.brew_time).toBe(3);
 
@@ -480,7 +488,7 @@ describe('Brew session', () => {
 
       const { brew, toMachine, messages, flow } = driver.result();
       expect(toMachine).toEqual([]);
-      expect(messages).toEqual([SHOT_STARTED]);
+      expect(messages).toEqual(['BREW_BAR.WAITING', SHOT_STARTED]);
       expect(brew.brew_time).toBe(37);
       // With the readings from the tap to the start at the machine.
       expect(flow.weight.length).toBe(409);

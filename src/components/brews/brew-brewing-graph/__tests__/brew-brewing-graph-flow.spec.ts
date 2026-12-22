@@ -55,6 +55,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         settings,
         baristamode: false,

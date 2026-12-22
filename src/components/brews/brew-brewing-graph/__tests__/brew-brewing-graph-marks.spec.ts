@@ -50,6 +50,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         renderer: form,
         maximizedRenderer: maximized,
@@ -294,6 +295,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         renderer: form,
         maximizedRenderer: null,

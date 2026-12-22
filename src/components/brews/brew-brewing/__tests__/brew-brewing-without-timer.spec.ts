@@ -8,6 +8,7 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
     const graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'timerStartPressed',
       'timerStarted',
+      'awaitsShot',
       'smartScaleConnected',
       'pressureDeviceConnected',
       'temperatureDeviceConnected',

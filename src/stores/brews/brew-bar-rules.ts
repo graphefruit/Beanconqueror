@@ -20,10 +20,14 @@ export interface BrewBarInput {
   readonly hasTime: boolean;
   /** The timer waits for the weight on the scale to start. */
   readonly listening: boolean;
+  /** The app waits for the machine to report the shot started at it. */
+  readonly awaitsShot: boolean;
   readonly scale: boolean;
   readonly canTare: boolean;
   /** The first weight on the scale starts the brew, not the tap (startTriggers). */
   readonly waitsForScale: boolean;
+  /** The name of the machine the shot is started at, which reports it (shotStart). */
+  readonly waitsForMachine?: string;
   /** Names what "Start" starts at the machine. */
   readonly startLabel?: BrewBarLabel;
   /** The setting that offers to ignore the weight of the scale. */
@@ -43,8 +47,15 @@ export interface BrewBarInput {
 }
 
 export function brewBarPhase(
-  _input: Pick<BrewBarInput, 'started' | 'running' | 'listening'>,
+  _input: Pick<
+    BrewBarInput,
+    'started' | 'running' | 'listening' | 'awaitsShot'
+  >,
 ): BrewBarPhase {
+  // The timer runs from the tap on, in case the machine never reports.
+  if (_input.awaitsShot) {
+    return 'waiting';
+  }
   if (_input.running) {
     return 'running';
   }
@@ -57,7 +68,9 @@ export function brewBarPhase(
 /**
  * Before the start "Tare" · "Start" (without a scale only "Start"); where the
  * first weight starts the brew the main button waits for the scale, then
- * "Start now". While the timer runs "Done"; beside it what can be taken
+ * "Start now". Where the shot is started at the machine it waits for the
+ * machine, then "Stop waiting", and the timer can still be started by hand.
+ * While the timer runs "Done"; beside it what can be taken
  * now: tare, ignoring the weight, bloom and first drip time while their
  * field is still open. After "Done" "Save", beside it reset, resume and the
  * rating. No button disappears that the timer offered before: reset and
@@ -88,7 +101,9 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
         main: 'save',
       };
     case 'waiting':
-      return { phase, side: tare, main: 'startNow' };
+      return _input.awaitsShot
+        ? { phase, side: [...tare, 'timer'], main: 'stopWaiting' }
+        : { phase, side: tare, main: 'startNow' };
     default:
       return {
         phase,
@@ -104,6 +119,12 @@ function mainBefore(
 ): Pick<BrewBarButtons, 'main' | 'mainLabel'> {
   if (_input.waitsForScale) {
     return { main: 'waitForScale' };
+  }
+  if (_input.waitsForMachine) {
+    return {
+      main: 'waitForMachine',
+      mainLabel: { params: { machine: _input.waitsForMachine } },
+    };
   }
   return _input.startLabel
     ? { main: 'start', mainLabel: _input.startLabel }

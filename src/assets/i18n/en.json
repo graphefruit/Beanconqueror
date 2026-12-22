@@ -60,6 +60,13 @@
         "RESUME": "Resume",
         "START": "Start",
         "START_NOW": "Start now",
+        "WAIT_FOR_MACHINE": "Wait for the machine",
+        "WAIT_FOR_MACHINE_SPOKEN": "Wait for the machine, {{machine}}",
+        "WAIT_SHORT": "Wait",
+        "STOP_WAITING": "Stop waiting",
+        "STOP_WAITING_SHORT": "Stop",
+        "WAITING": "Start the shot at the machine now",
+        "WAITING_STOPPED": "No longer waiting for the machine",
         "FINISH": "Done"
     },
     "SHOT_IMPORT": {
@@ -4506,6 +4513,7 @@
         "FLOW": "Flow",
         "IGNORED": "ignored",
         "WAITING": "waiting for {{weight}} g",
+        "WAITING_MACHINE": "waiting for the machine",
         "FROM": "from {{source}}",
         "STARTED": "Recording started",
         "FIRST_DRIP": "First drip detected",

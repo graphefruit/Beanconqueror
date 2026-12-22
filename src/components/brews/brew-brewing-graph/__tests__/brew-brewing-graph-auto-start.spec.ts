@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Subject } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
@@ -52,6 +54,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         settings,
         data: {
           getPreparation: () => ({

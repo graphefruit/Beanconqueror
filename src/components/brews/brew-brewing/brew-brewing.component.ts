@@ -66,6 +66,7 @@ import { BrewBeverageQuantityCalculatorComponent } from '../../../app/brew/brew-
 import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calculator/brew-brix-calculator.component';
 import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.component';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
+import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
 import {
@@ -258,7 +259,7 @@ const TIMER_BAR_ACTIONS: Partial<
   Record<BrewBarAction, (_timer: BrewTimerComponent) => void>
 > = {
   start: (_timer) => _timer.__startTimer(undefined),
-  timer: (_timer) => _timer.__startTimer(undefined),
+  waitForMachine: (_timer) => _timer.__startTimer(undefined),
   waitForScale: (_timer) => _timer.startListening(),
   finish: (_timer) => _timer.pauseTimer('click'),
   resume: (_timer) => _timer.__resumeTimer(),
@@ -642,6 +643,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
     return {
       waitsForScale: triggers.weight,
+      waitsForMachine:
+        shot === 'machine'
+          ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)
+          : undefined,
       startLabel: shot === 'app' ? section.sanremoStart() : undefined,
     };
   });
@@ -658,6 +663,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       running: status.running,
       hasTime: status.hasTime,
       listening: scale && autoStart && timer?.showListeningButton === false,
+      awaitsShot: graph?.awaitsShot() === true,
       scale,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
       ...this.offeredStart(),
@@ -692,6 +698,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     switch (_action) {
+      case 'timer':
+        this.startByHand(timer);
+        break;
+      case 'stopWaiting':
+        timer.reset(true);
+        this.announcer.announce(
+          this.translate.instant('BREW_BAR.WAITING_STOPPED'),
+        );
+        break;
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
         timer.__startTimer(undefined);
@@ -718,6 +733,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       case 'rate':
         this.focusRating();
         break;
+    }
+  }
+
+  /** The timer beside an import, or for a machine that does not report its shot. */
+  private startByHand(_timer: BrewTimerComponent): void {
+    const graph = this.brewBrewingGraphEl;
+    if (graph?.awaitsShot()) {
+      graph.beginShot();
+    } else {
+      _timer.__startTimer(undefined);
     }
   }
 
@@ -1546,6 +1571,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.brewBrewingGraphEl.timerStarted(_event);
     this.scaleRecording.set(true);
+    if (!this.brewBrewingGraphEl.awaitsShot()) {
+      this.feelStart();
+    }
+  }
+
+  /** The brew began: with the tap, or with the report of the machine. */
+  protected feelStart(): void {
     if (
       this.settings.haptic_feedback_active &&
       this.settings.haptic_feedback_brew_started
@@ -1597,7 +1629,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private speakBrewTime() {
     if (
       !this.timer?.isTimerRunning() ||
-      !spokenBrewValues(this.settings).time
+      !spokenBrewValues(this.settings).time ||
+      this.brewBrewingGraphEl?.awaitsShot()
     ) {
       this.spokenTimeStep = undefined;
       return;

@@ -60,6 +60,13 @@
         "RESUME": "Fortsetzen",
         "START": "Start",
         "START_NOW": "Jetzt starten",
+        "WAIT_FOR_MACHINE": "Auf die Maschine warten",
+        "WAIT_FOR_MACHINE_SPOKEN": "Auf die Maschine warten, {{machine}}",
+        "WAIT_SHORT": "Warten",
+        "STOP_WAITING": "Warten beenden",
+        "STOP_WAITING_SHORT": "Beenden",
+        "WAITING": "Starte den Bezug jetzt an der Maschine",
+        "WAITING_STOPPED": "Es wird nicht mehr auf die Maschine gewartet",
         "FINISH": "Fertig"
     },
     "SHOT_IMPORT": {
@@ -4506,6 +4513,7 @@
         "FLOW": "Fluss",
         "IGNORED": "ignoriert",
         "WAITING": "wartet auf {{weight}} g",
+        "WAITING_MACHINE": "wartet auf die Maschine",
         "FROM": "von {{source}}",
         "STARTED": "Aufnahme gestartet",
         "FIRST_DRIP": "Erster Tropfen erkannt",

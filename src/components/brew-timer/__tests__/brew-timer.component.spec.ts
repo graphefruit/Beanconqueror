@@ -42,6 +42,7 @@ function offers(timer: BrewTimerComponent): string[] {
     running: status.running,
     hasTime: status.hasTime,
     listening: autoStart && !timer.showListeningButton,
+    awaitsShot: false,
     scale: autoStart || ignoreOffered,
     canTare: false,
     waitsForScale: autoStart,

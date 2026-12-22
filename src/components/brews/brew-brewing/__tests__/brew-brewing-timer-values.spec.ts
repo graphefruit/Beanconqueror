@@ -33,6 +33,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   let graph: {
     timerStartPressed: jasmine.Spy;
     timerStarted: jasmine.Spy;
+    awaitsShot: () => boolean;
     timerPaused: jasmine.Spy;
     timerTicked: jasmine.Spy;
     coffeeFirstDripTimeChanged: jasmine.Spy;
@@ -57,6 +58,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     graph = {
       timerStartPressed: jasmine.createSpy('timerStartPressed'),
       timerStarted: jasmine.createSpy('timerStarted'),
+      awaitsShot: () => false,
       timerPaused: jasmine.createSpy('timerPaused'),
       timerTicked: jasmine.createSpy('timerTicked'),
       coffeeFirstDripTimeChanged: jasmine.createSpy(

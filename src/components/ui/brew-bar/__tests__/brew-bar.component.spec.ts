@@ -82,6 +82,11 @@ describe('BrewBarComponent', () => {
         RESUME: 'Fortsetzen',
         START: 'Start',
         START_NOW: 'Jetzt starten',
+        WAIT_FOR_MACHINE: 'Auf die Maschine warten',
+        WAIT_FOR_MACHINE_SPOKEN: 'Auf die Maschine warten, {{machine}}',
+        WAIT_SHORT: 'Warten',
+        STOP_WAITING: 'Warten beenden',
+        STOP_WAITING_SHORT: 'Beenden',
         FINISH: 'Fertig',
       },
       SHOT_IMPORT: { TITLE: 'Brühung importieren' },
@@ -154,10 +159,38 @@ describe('BrewBarComponent', () => {
       'Blooming-Zeit setzen',
       'Zeit des ersten Tropfens setzen',
     ]);
-    expect(line.classList).toContain('no-clock');
+    expect(line.classList).toContain('short-main');
     expect(getComputedStyle(element().querySelector('.clock')).display).toBe(
       'none',
     );
+  });
+
+  it('says a long action in one word on a narrow screen, with its full name', async () => {
+    const shown = () => buttons().at(-1).innerText.replace(/\s+/g, ' ').trim();
+    host().buttons.set({
+      phase: 'before',
+      side: ['tare'],
+      main: 'waitForMachine',
+      mainLabel: { params: { machine: 'Sanremo YOU' } },
+    });
+    host().width.set(480);
+    await settle();
+    expect(shown()).toBe('Auf die Maschine warten');
+    expect(names()[1]).toBe('Auf die Maschine warten, Sanremo YOU');
+
+    host().width.set(180);
+    await settle();
+    expect(shown()).toBe('Warten');
+    expect(names()[1]).toBe('Auf die Maschine warten, Sanremo YOU');
+
+    host().buttons.set({
+      phase: 'waiting',
+      side: ['tare', 'timer'],
+      main: 'stopWaiting',
+    });
+    await settle();
+    expect(shown()).toBe('Beenden');
+    expect(names()[2]).toBe('Warten beenden');
   });
 
   it('shows the time in "Done" and says whether the weight is ignored', async () => {

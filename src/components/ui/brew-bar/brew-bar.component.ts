@@ -82,6 +82,8 @@ interface MainButton {
   readonly icon?: string;
   /** The visible word, a translation key. */
   readonly word: string;
+  /** The word where the line is too narrow for the other; the name contains it. */
+  readonly short?: string;
   /** The name where it is not the word, a translation key. */
   readonly name?: string;
   readonly params?: Readonly<Record<string, unknown>>;
@@ -93,11 +95,21 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
     word: 'BREW_BAR.START',
     name: 'A11Y.START_TIMER',
   },
+  waitForMachine: {
+    word: 'BREW_BAR.WAIT_FOR_MACHINE',
+    short: 'BREW_BAR.WAIT_SHORT',
+    name: 'BREW_BAR.WAIT_FOR_MACHINE_SPOKEN',
+  },
   waitForScale: {
     icon: 'beanconqueror-listening-start',
     word: 'A11Y.START_LISTENING_TO_SCALE',
   },
   startNow: { word: 'BREW_BAR.START_NOW' },
+  stopWaiting: {
+    word: 'BREW_BAR.STOP_WAITING',
+    short: 'BREW_BAR.STOP_WAITING_SHORT',
+    name: 'BREW_BAR.STOP_WAITING',
+  },
   finish: { word: 'BREW_BAR.FINISH' },
   import: { word: 'SHOT_IMPORT.TITLE' },
   save: { word: 'SAVE' },
@@ -107,7 +119,8 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
  * The bar "Brewing" at the foot of a brew and of the live view: always one line, the
  * buttons 48 high, the main button last and filling the rest. The buttons
  * beside it carry their word while it fits and their symbol with the full
- * name otherwise (320 pt, large text); then the clock of "Done" goes too.
+ * name otherwise (320 pt, large text); then the clock of "Done" goes too, and
+ * a long word of the main button gives way to its short one.
  * Which buttons it shows comes from `brewBarButtons`.
  *
  * A button that took a time (bloom, first drip) goes away after the tap, so
@@ -159,8 +172,13 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
         @if (shown.icon) {
           <ion-icon aria-hidden="true" [name]="shown.icon" />
         }
-        <span
-          >{{ shown.word | translate: shown.params }}
+        <span>
+          <span [class.long]="!!shown.short">{{
+            shown.word | translate: shown.params
+          }}</span>
+          @if (shown.short) {
+            <span class="short">{{ shown.short | translate }}</span>
+          }
           @if (action === 'finish') {
             <span class="clock"
               ><span aria-hidden="true">&nbsp;·&#32;</span>{{ clock() }}</span
@@ -182,14 +200,13 @@ export class BrewBarComponent {
   protected readonly SIDE = SIDE;
   protected readonly mainButton = computed<MainButton>(() => {
     const { main, mainLabel } = this.buttons();
-    return mainLabel
-      ? {
-          ...MAIN[main],
-          word: mainLabel.key,
-          name: mainLabel.spokenKey,
-          params: mainLabel.params,
-        }
-      : MAIN[main];
+    const button = MAIN[main];
+    return {
+      ...button,
+      word: mainLabel?.key ?? button.word,
+      name: mainLabel?.spokenKey ?? button.name,
+      params: mainLabel?.params,
+    };
   });
 
   private readonly line = viewChild.required<ElementRef<HTMLElement>>('line');
@@ -221,17 +238,18 @@ export class BrewBarComponent {
   }
 
   /**
-   * Shows everything, then leaves out the words and then the clock while
-   * the line overflows. Straight on the element: measuring needs the line
-   * drawn each way, which a render per step would only delay.
+   * Shows everything, then leaves out the words beside the main button and
+   * then shortens that one while the line overflows. Straight on the element:
+   * measuring needs the line drawn each way, which a render per step would
+   * only delay.
    */
   private fitLine(): void {
     const line = this.line().nativeElement;
-    line.classList.remove('no-words', 'no-clock');
+    line.classList.remove('no-words', 'short-main');
     if (this.overflows(line)) {
       line.classList.add('no-words');
       if (this.overflows(line)) {
-        line.classList.add('no-clock');
+        line.classList.add('short-main');
       }
     }
   }

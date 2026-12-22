@@ -53,7 +53,7 @@
     @if(scaleRowShown()) {
       <brew-scale-row [started]="scaleRecording()" />
     }
-    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' />
+    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' (shotBegan)="feelStart()" />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {
       <ng-container [ngTemplateOutlet]="brewTimer" />

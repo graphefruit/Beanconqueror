@@ -77,6 +77,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
       scaleRecording: signal(false),
     });
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
+      awaitsShot: signal(false),
       brewComponent: brewing,
       bleManager: {
         getScale: () => scale,

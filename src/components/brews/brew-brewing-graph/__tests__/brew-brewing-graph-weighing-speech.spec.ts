@@ -42,6 +42,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         textToSpeech,
         bleManager,
         formText: new CoveredText(),

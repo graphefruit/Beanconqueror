@@ -54,7 +54,7 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
-import { shotStart } from '../../../brew-session/rules/start-rules';
+import { ShotStart, shotStart } from '../../../brew-session/rules/start-rules';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
@@ -287,6 +287,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public data: Brew;
   /** The barista page opened the graph, so it can be sized to the room left. */
   public readonly baristaGraphShown = output<void>();
+  /** The app waits for the machine to report the shot that is started at it. */
+  public readonly awaitsShot = signal(false);
+  /** The awaited shot began. */
+  public readonly shotBegan = output<void>();
 
   @Input() public isEdit = false;
 
@@ -1546,6 +1550,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerReset(_event) {
+    this.awaitsShot.set(false);
     this.dropTimerPauses();
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
@@ -1707,6 +1712,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerPaused(_event) {
+    this.awaitsShot.set(false);
     if (this.recording) {
       this.openTimerPause();
     }
@@ -1993,15 +1999,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           }
         }, 100);
       } else {
-        this.uiLog.error(
-          'Brew-Brewing-Graph - SanremoYOU - We could not connect to websocket',
-        );
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-          undefined,
-          undefined,
-          true,
-        );
+        this.goOnWithoutMachine('SanremoYOU');
       }
     });
 
@@ -2015,8 +2013,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         });**/
   }
 
-  /** The machine reports its shot: the times of the brew begin with it. */
-  private beginShot(): void {
+  /** The machine reports its shot, or the awaited one is timed by hand: its times begin. */
+  public beginShot(): void {
+    if (this.awaitsShot()) {
+      this.awaitsShot.set(false);
+      this.speakBrewStart();
+      this.shotBegan.emit();
+    }
     this.startingFlowTime = Date.now();
     this.data.brew_time = 0;
     this.data.brew_time_milliseconds = 0;
@@ -2042,10 +2045,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     let hasShotStarted = false;
     prepDeviceCall.connectToSocket().then(
       (_connected) => {
-        if (_connected && !read.aborted) {
-          void this.uiAlert.showLoadingSpinner(
-            'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
-          );
+        if (read.aborted) {
+          return;
+        }
+        if (_connected) {
+          if (!this.awaitsShot()) {
+            void this.uiAlert.showLoadingSpinner(
+              'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
+            );
+          }
           this.meticulousInterval = setInterval(() => {
             const shotData: MeticulousShotData =
               prepDeviceCall.getActualShotData();
@@ -2076,11 +2084,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               this.takeMeticulousReading(shotData);
             }
           }, 100);
+        } else if (this.awaitsShot()) {
+          this.goOnWithoutMachine('Meticulous');
         }
       },
       () => {
         //Should never trigger
       },
+    );
+  }
+
+  /** Without a connection no report comes, so the brew goes on from the tap. */
+  private goOnWithoutMachine(machine: string): void {
+    this.uiLog.error(
+      `Brew-Brewing-Graph - ${machine} - We could not connect to websocket`,
+    );
+    this.awaitsShot.set(false);
+    void this.uiAlert.showMessage(
+      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
+      undefined,
+      undefined,
+      true,
     );
   }
 
@@ -2349,10 +2373,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       machineConnected: prepDeviceConnected === true,
       quantity: this.data.brew_beverage_quantity,
     });
-    if (spokenBrewValues(this.settings).startAndEnd) {
-      this.textToSpeech.speakInFull(
-        this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
-      );
+    this.awaitsShot.set(this.isLeftToMachine(_event));
+    if (this.awaitsShot()) {
+      void this.uiToast.showInfoToast('BREW_BAR.WAITING');
+    } else {
+      this.speakBrewStart();
     }
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
@@ -3284,10 +3309,34 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** The brew starts this machine; the bar offers "Start" by the same rule. */
-  private startsShotOf(type: PreparationDeviceType): boolean {
+  /** The bar takes its main button from the same rule. */
+  private shotStartOf(type: PreparationDeviceType): ShotStart {
     const choice = this.data.preparationDeviceBrew?.params ?? {};
-    return shotStart({ type, choice }) === 'app';
+    return shotStart({ type, choice });
+  }
+
+  /** The brew starts this machine. */
+  private startsShotOf(type: PreparationDeviceType): boolean {
+    return this.shotStartOf(type) === 'app';
+  }
+
+  /** A tap leaves the start to the machine; a device that starts the timer does not. */
+  private isLeftToMachine(_event: unknown): boolean {
+    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    return (
+      _event === undefined &&
+      !this.baristamode &&
+      section?.preparationDeviceConnected() === true &&
+      this.shotStartOf(section.getPreparationDeviceType()) === 'machine'
+    );
+  }
+
+  private speakBrewStart(): void {
+    if (spokenBrewValues(this.settings).startAndEnd) {
+      this.textToSpeech.speakInFull(
+        this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
+      );
+    }
   }
 
   /** Starts the chosen program or place; listening modes leave the start to the machine. */
@@ -4107,6 +4156,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     /* Realtime flow End **/
 
     if (
+      !this.awaitsShot() &&
       firstDripReached({
         style: prep.style_type,
         weight: flowObj.weight,
@@ -4358,6 +4408,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private hasEspressoShotEnded(): boolean {
     // Minimum 50 scale values which means atleast 5 seconds
     if (
+      this.awaitsShot() ||
       this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
     ) {
       return false;
@@ -4406,6 +4457,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private hasEspressoShotEndedWithPressure(): boolean {
     // Minimum 50 scale values which means atleast 5 seconds
     if (
+      this.awaitsShot() ||
       this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
     ) {
       return false;
