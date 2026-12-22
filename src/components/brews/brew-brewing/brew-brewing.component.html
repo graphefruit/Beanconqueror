@@ -74,7 +74,7 @@
   <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' (baristaGraphShown)="baristaGraphShown.emit()" />
 
   <ion-item style="display:none"  lines="inset">
-    <brew-timer [baristamode]="baristamode" #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
+    <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
                 (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
                 (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"

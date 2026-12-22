@@ -1,45 +1,35 @@
 import moment from 'moment';
 
-import { ITimer } from '../../../interfaces/timer/iTimer';
 import {
+  ClockState,
+  clockTimeOf,
   NEW_TIMER_STATUS,
   sameTimerStatus,
   timerDisplayFormat,
+  timerDisplayTime,
   timerStatus,
 } from '../timer-status';
 
 describe('timer status', () => {
-  function timer(_fields: Partial<ITimer>): ITimer {
-    return {
-      runTimer: false,
-      hasStarted: false,
-      hasFinished: false,
-      seconds: 0,
-      milliseconds: 0,
-      ..._fields,
-    } as ITimer;
+  function timer(_fields: Partial<ClockState>): ClockState {
+    return { running: false, started: false, seconds: 0, ..._fields };
   }
 
   it('is the status of a new timer before the first count', () => {
     expect(timerStatus(timer({}))).toEqual(NEW_TIMER_STATUS);
   });
 
-  it('follows running, started and finished', () => {
-    expect(
-      timerStatus(
-        timer({ runTimer: true, hasStarted: true, hasFinished: true }),
-      ),
-    ).toEqual({
+  it('follows running and started', () => {
+    expect(timerStatus(timer({ running: true, started: true }))).toEqual({
       running: true,
       started: true,
-      finished: true,
       hasTime: false,
       hours: false,
     });
   });
 
   it('has a time to reset from the first second on', () => {
-    expect(timerStatus(timer({ milliseconds: 900 })).hasTime).toBeFalse();
+    expect(timerStatus(timer({ seconds: 0 })).hasTime).toBeFalse();
     expect(timerStatus(timer({ seconds: 1 })).hasTime).toBeTrue();
   });
 
@@ -49,10 +39,8 @@ describe('timer status', () => {
   });
 
   it('stays the same while only the time inside a status runs on', () => {
-    const before = timerStatus(timer({ runTimer: true, seconds: 5 }));
-    const after = timerStatus(
-      timer({ runTimer: true, seconds: 6, milliseconds: 20 }),
-    );
+    const before = timerStatus(timer({ running: true, seconds: 5 }));
+    const after = timerStatus(timer({ running: true, seconds: 6 }));
 
     expect(sameTimerStatus(before, after)).toBeTrue();
   });
@@ -110,5 +98,35 @@ describe('timerDisplayFormat', () => {
     expect(timerDisplayFormat(false, withMilliseconds(3))).toBe('m:ss.SSS');
     expect(timerDisplayFormat(false, withMilliseconds(2))).toBe('m:ss.SS');
     expect(timerDisplayFormat(true, withMilliseconds(1))).toBe('H:mm:ss.S');
+  });
+});
+
+describe('the time of a timer as a time of the day', () => {
+  const day = moment('2026-12-22T17:05:09').toISOString();
+
+  it('is that long after midnight of the day it had', () => {
+    const shown = moment(
+      timerDisplayTime(day, { seconds: 3725, milliseconds: 40 }),
+    );
+
+    expect(shown.format('YYYY-MM-DD HH:mm:ss.SSS')).toBe(
+      '2026-12-22 01:02:05.040',
+    );
+  });
+
+  it('is midnight for a time an old brew lacks', () => {
+    for (const missing of [undefined, null]) {
+      const shown = timerDisplayTime(day, {
+        seconds: missing,
+        milliseconds: missing,
+      });
+      expect(moment(shown).format('HH:mm:ss.SSS')).toBe('00:00:00.000');
+    }
+  });
+
+  it('gives its time back', () => {
+    const time = { seconds: 3725, milliseconds: 0 };
+
+    expect(clockTimeOf(timerDisplayTime(day, time))).toEqual(time);
   });
 });

@@ -787,8 +787,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   new. A rejected review is fixed in the branch; the branch is merged only after approval. Exception:
   live brewing is cut inside, step by step, with a test that the old and the new part do not
   overwrite the same brew.
-- Why: A switch doubles the test surface. The largest clones today (brew timer and timer, 227 lines)
-  are old parallel variants.
+- Why: A switch doubles the test surface. Old parallel variants are the largest clones: the brew timer
+  and the timer shared 227 lines until one clock counted for both.
 - Enforced by: review; the sign-off of each screen lists what was deleted.
 
 **R7. Size and clones are limited.**
@@ -1044,6 +1044,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Day and month of a time on this device; a stored time made safe        | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
+| Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
 | Rating, heart (a toggle), snowflake and flame in the head of a card    | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
 | Compact line of a brew card                                            | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said             | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |
