@@ -376,6 +376,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private xeniaOverviewInterval: any = undefined;
   private meticulousInterval: any = undefined;
   private sanremoYOUFetchingInterval: any = undefined;
+  /** Aborted once a Meticulous or Sanremo YOU is not to be read any more. */
+  private machineRead: AbortController | undefined;
   /** Ends the heartbeat that tells YOUmod the app holds the target weight. */
   private releaseSanremoTarget: (() => void) | undefined;
   private move2FetchingInterval: any = undefined;
@@ -1883,6 +1885,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
     this.stopFetchingDataFromSanremoYOU();
+    const read = this.beginMachineRead();
     // Before the shot starts, so YOUmod already knows the app stops it.
     this.releaseSanremoTarget = prepDeviceCall.holdWeightStop(() =>
       this.sanremoWeightStopArmed(prepDeviceCall),
@@ -1897,6 +1900,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     let hasShotStarted = false;
     prepDeviceCall.connectToSocket().then((_connected) => {
+      if (read.aborted) {
+        return;
+      }
       if (_connected) {
         this.uiLog.log(
           'Brew-Brewing-Graph - SanremoYOU - We connected to websocket',
@@ -2030,11 +2036,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
 
     this.stopFetchingDataFromMeticulous();
+    const read = this.beginMachineRead();
 
     let hasShotStarted = false;
     prepDeviceCall.connectToSocket().then(
       (_connected) => {
-        if (_connected) {
+        if (_connected && !read.aborted) {
           void this.uiAlert.showLoadingSpinner(
             'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
           );
@@ -2178,7 +2185,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** The machine may answer late: the signal tells whether it is still to be read. */
+  private beginMachineRead(): AbortSignal {
+    this.machineRead?.abort();
+    this.machineRead = new AbortController();
+    return this.machineRead.signal;
+  }
+
   public stopFetchingDataFromSanremoYOU() {
+    this.machineRead?.abort();
     if (this.sanremoYOUFetchingInterval !== undefined) {
       clearInterval(this.sanremoYOUFetchingInterval);
       this.sanremoYOUFetchingInterval = undefined;
@@ -2252,6 +2267,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public stopFetchingDataFromMeticulous() {
+    this.machineRead?.abort();
     if (this.meticulousInterval !== undefined) {
       clearInterval(this.meticulousInterval);
       this.meticulousInterval = undefined;
@@ -2552,10 +2568,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.uiLog.log(
           `A Meticulous profile was choosen, execute it - ${this.data.preparationDeviceBrew.params.chosenProfileId}`,
         );
+        const read = this.beginMachineRead();
         await prepDeviceCall.loadProfileByID(
           this.data.preparationDeviceBrew.params.chosenProfileId,
         );
         await prepDeviceCall.startExecute();
+        if (read.aborted) {
+          return;
+        }
       } else {
         this.uiLog.log(
           'No Meticulous profile was selected, just listen for the start',

@@ -1,3 +1,4 @@
+import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
@@ -198,6 +199,71 @@ describe('Starting a brew', () => {
 
     expect(main()).toBe('start');
     expect(mainName()).toBe('A11Y.START_TIMER');
+  });
+
+  for (const [name, make, { prototype }] of [
+    [
+      'Sanremo YOU',
+      () => sanremo(PROFILE_P1_CONTROLLING),
+      SanremoYOUDevice as { prototype: SanremoYOUDevice | MeticulousDevice },
+    ],
+    ['Meticulous', () => meticulous('evening'), MeticulousDevice],
+  ] as const) {
+    describe(`a ${name} that connects late`, () => {
+      let connected: () => void;
+      let reads: jasmine.Spy;
+
+      /** Taps "Start"; the machine answers when the test says so. */
+      beforeEach(async () => {
+        await open({ machine: make() });
+        spyOn(prototype, 'connectToSocket').and.returnValue(
+          new Promise((resolve) => (connected = () => resolve(true))),
+        );
+        reads = spyOn(prototype, 'getActualShotData').and.callThrough();
+        await driver.press('start');
+      });
+
+      it('is not read for a brew that was left meanwhile', async () => {
+        await driver.leave();
+        reads.calls.reset();
+        const waits = driver.result().waits.length;
+
+        connected();
+        await driver.wait(1000);
+
+        expect(reads).not.toHaveBeenCalled();
+        expect(driver.result().waits.length).toBe(waits);
+      });
+
+      it('is read once for a brew that was started again meanwhile', async () => {
+        await driver.press('finish');
+        await driver.press('reset');
+        await driver.press('start');
+        reads.calls.reset();
+
+        connected();
+        await driver.wait(1000);
+
+        // Ten times a second, not twice as often.
+        expect(reads.calls.count()).toBeLessThan(15);
+      });
+    });
+  }
+
+  it('does not read a Meticulous for a brew that was left while it loaded its profile', async () => {
+    await open({ machine: meticulous('evening') });
+    let loaded: () => void;
+    spyOn(MeticulousDevice.prototype, 'loadProfileByID').and.returnValue(
+      new Promise((resolve) => (loaded = () => resolve(undefined))),
+    );
+    await driver.press('start');
+
+    await driver.leave();
+    loaded();
+    await driver.wait(1000);
+
+    expect(driver.running()).toEqual([]);
+    expect(driver.result().waits).toEqual([]);
   });
 
   it('begins a shot started at a Meticulous with its report', async () => {
