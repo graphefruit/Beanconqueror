@@ -1073,6 +1073,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // The search for Bluetooth devices keeps one size on a tablet, 600 by 660,
+  // so the cards do not move while devices are found.
+  &.bq-tablet ion-modal.bq-sheet.bq-device-chooser:not(.modal-sheet) {
+    --width: min(600px, calc(100% - 2 * var(--bq-content-gutter)));
+    --height: min(660px, calc(100% - 2 * var(--bq-space-8)));
+  }
+
   // The details of a brew or bean: the whole screen of a phone, a window of
   // 680 over the list on a tablet, 24 from its edges.
   ion-modal.bq-detail-modal {
@@ -1144,6 +1151,22 @@ $bq-page: ':where(.bq-page):is(html *)';
     white-space: nowrap;
     text-overflow: ellipsis;
     vertical-align: bottom;
+  }
+
+  // The rows of the device pages, beside the hub too: 8 above and below the
+  // label and the name in 1.3, so a row with a line below its name is 56.
+  :is(app-devices-overview, app-device-content)
+    ion-list.bq-rows
+    ion-item
+    > ion-label {
+    margin-block: var(--bq-space-2);
+    line-height: 1.3;
+  }
+
+  // The state in the line of a device ("connected", "from another phone")
+  // stands out from its id and role.
+  .bq-state-word {
+    font-weight: 600;
   }
 
   // ── Picture of a preparation method (V4 2.12) ─────────────────────────────

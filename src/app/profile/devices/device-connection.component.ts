@@ -54,13 +54,14 @@ import { DEVICE_SETTING_ID } from './devices';
             <span class="visually-hidden">{{ status.said }}</span>
             <!-- One line, ending in "…"; the name is whole in the title and as said. -->
             <span
-              class="device-name bq-oneline"
+              class="device-name status-name bq-oneline"
               aria-hidden="true"
               [title]="status.name"
               >{{ status.name }}</span
             >
             <p class="bq-state bq-state--value" aria-hidden="true">
-              {{ status.line }}
+              {{ status.lead
+              }}<span class="bq-state-word">{{ status.word }}</span>
             </p>
           </ion-label>
         </ion-item>
@@ -77,32 +78,32 @@ import { DEVICE_SETTING_ID } from './devices';
     <!-- Pills below the card, as on the page of one of two scales. -->
     <div class="bq-btnline device-buttons">
       @if (connection() === 'connected') {
-        <ion-button
-          class="bq-secondary device-connect"
-          fill="outline"
+        <button
+          type="button"
+          class="device-pill device-connect bq-outline-pill bq-outline-pill-words"
           [id]="settingId()"
           (click)="devices.disconnect(kind())"
         >
           {{ 'DISCONNECT' | translate }}
-        </ion-button>
-        <ion-button
-          class="bq-secondary"
-          fill="outline"
+        </button>
+        <button
+          type="button"
+          class="device-pill bq-outline-pill bq-outline-pill-words"
           aria-haspopup="dialog"
           (click)="devices.connect(kind())"
         >
           {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
-        </ion-button>
+        </button>
       } @else if (connection() === 'saved') {
-        <ion-button
-          class="bq-secondary device-connect"
-          fill="outline"
+        <button
+          type="button"
+          class="device-pill device-connect bq-outline-pill bq-outline-pill-words"
           aria-haspopup="dialog"
           [id]="settingId()"
           (click)="devices.connect(kind())"
         >
           {{ 'CONNECT' | translate }}
-        </ion-button>
+        </button>
       } @else {
         <!-- Nothing set up yet: connecting is the one thing to do here. -->
         <ion-button
@@ -151,7 +152,7 @@ export class DeviceConnectionComponent {
     ) as string;
     return {
       name,
-      ...deviceLine(name, shortId(activeId(settings, this.kind())), [word]),
+      ...deviceLine(name, shortId(activeId(settings, this.kind())), [], word),
     };
   });
   /** A search hit for the device lands on its first action. */

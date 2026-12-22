@@ -1,11 +1,15 @@
 // The whole id below the head; an iOS id has no space to wrap at.
 .device-id {
   margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-space-2);
+  padding: 0 var(--bq-gutter) var(--bq-space-3);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
   overflow-wrap: anywhere;
+}
+
+.id-label {
+  font-weight: 600;
 }
 
 .id {

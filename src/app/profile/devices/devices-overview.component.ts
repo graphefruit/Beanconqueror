@@ -19,6 +19,7 @@ import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { devicesOverview } from '../../../stores/settings/device-rules';
+import { deviceLine } from '../../../stores/settings/known-device-rules';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
@@ -80,17 +81,22 @@ export class DevicesOverviewComponent {
       ...row,
       title: DEVICE_KIND_TITLE[row.kind],
       icon: DEVICE_KIND_ICON[row.kind],
-      line:
-        row.connection === 'none'
-          ? (this.translate.instant('DEVICES.STATE.NONE') as string)
-          : [
-              row.short,
-              this.translate.instant(
-                row.connection === 'connected'
-                  ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
-                  : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
-              ) as string,
-            ].join(' · '),
+      ...(row.connection === 'none'
+        ? {
+            line: this.translate.instant('DEVICES.STATE.NONE') as string,
+            lead: '',
+            word: '',
+          }
+        : deviceLine(
+            row.name,
+            row.short,
+            [],
+            this.translate.instant(
+              row.connection === 'connected'
+                ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
+                : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
+            ) as string,
+          )),
       page: DEVICE_PAGE_OF_KIND[row.kind],
       link: `${DEVICES_PATH}/${DEVICE_PAGE_OF_KIND[row.kind]}`,
     })),

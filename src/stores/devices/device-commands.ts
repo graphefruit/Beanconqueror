@@ -12,7 +12,9 @@ import {
   AddedScale,
   BluetoothDeviceChooserPopoverComponent,
 } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
+import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
@@ -91,16 +93,32 @@ export class DeviceCommands {
   private readonly uiLog = inject(UILog);
   private readonly commands = inject(SettingsCommands);
   private readonly settings = inject(SettingsStore).settings;
+  private readonly tabletLayout = inject(TabletLayoutService);
 
   /** The chooser connects the device and stores it. */
   public async connect(type: DeviceType): Promise<void> {
+    await this.openChooser({ bluetoothTypeSearch: type });
+  }
+
+  /**
+   * Opens the chooser: the whole screen of a phone, a dialog on a tablet,
+   * with the focus on its title. Resolves what it closed with.
+   */
+  private async openChooser<T>(
+    props: Record<string, unknown>,
+  ): Promise<T | undefined> {
     const modal = await this.modalCtrl.create({
       component: BluetoothDeviceChooserPopoverComponent,
       id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: { bluetoothTypeSearch: type },
+      componentProps: props,
+      ...(this.tabletLayout.tablet()
+        ? { cssClass: ['bq-sheet', 'bq-device-chooser'] }
+        : {}),
     });
     await modal.present();
-    await modal.onWillDismiss();
+    focusWhenShown(modal.querySelector<HTMLElement>('app-sheet-head h1'));
+    const { data } = await modal.onWillDismiss<T>();
+    return data;
   }
 
   /**
@@ -127,16 +145,10 @@ export class DeviceCommands {
    * first one; resolves the added scale, which still needs its role.
    */
   public async chooseSecondScale(): Promise<AddedScale | undefined> {
-    const modal = await this.modalCtrl.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: {
-        bluetoothTypeSearch: BluetoothTypes.SCALE,
-        addScale: true,
-      },
+    const data = await this.openChooser<{ added?: AddedScale }>({
+      bluetoothTypeSearch: BluetoothTypes.SCALE,
+      addScale: true,
     });
-    await modal.present();
-    const { data } = await modal.onWillDismiss<{ added?: AddedScale }>();
     return data?.added;
   }
 
@@ -175,16 +187,10 @@ export class DeviceCommands {
 
   /** "Switch device" for one of two scales: the new one takes its role. */
   public async switchScale(id: string): Promise<void> {
-    const modal = await this.modalCtrl.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: {
-        bluetoothTypeSearch: BluetoothTypes.SCALE,
-        replaceId: id,
-      },
+    await this.openChooser({
+      bluetoothTypeSearch: BluetoothTypes.SCALE,
+      replaceId: id,
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   /** Connects one of two scales now, with a search of its own; the result shows in DeviceState. */

@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 
 import {
-  IonButton,
   IonItem,
   IonLabel,
   IonList,
@@ -133,7 +132,6 @@ function knownScale(
     ButtonHintComponent,
     SaveOnReleaseDirective,
     RangeNameDirective,
-    IonButton,
     IonList,
     IonItem,
     IonLabel,
@@ -199,33 +197,33 @@ function knownScale(
       </ion-list>
       <div class="bq-btnline device-buttons">
         @if (s.connected) {
-          <ion-button
-            class="bq-secondary"
-            fill="outline"
+          <button
+            type="button"
+            class="device-pill bq-outline-pill bq-outline-pill-words"
             id="scale.setup.disconnect"
             (click)="disconnect()"
           >
             {{ 'DISCONNECT' | translate }}
-          </ion-button>
+          </button>
         } @else {
-          <ion-button
-            class="bq-secondary"
-            fill="outline"
+          <button
+            type="button"
+            class="device-pill bq-outline-pill bq-outline-pill-words"
             id="scale.setup.connect"
             [attr.aria-disabled]="s.searching ? 'true' : null"
             (click)="connect()"
           >
             {{ 'CONNECT' | translate }}
-          </ion-button>
+          </button>
         }
-        <ion-button
-          class="bq-secondary"
-          fill="outline"
+        <button
+          type="button"
+          class="device-pill bq-outline-pill bq-outline-pill-words"
           aria-haspopup="dialog"
           (click)="switchDevice()"
         >
           {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
-        </ion-button>
+        </button>
       </div>
       <!-- Only one scale is connected at a time. -->
       @if (!s.alone && !s.connected) {

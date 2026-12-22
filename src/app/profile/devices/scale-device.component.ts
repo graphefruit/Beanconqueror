@@ -182,7 +182,7 @@ export class ScaleDeviceComponent {
       return {
         id: setup.id,
         name,
-        ...deviceLine(name, shortId(setup.id, ids), [role, state]),
+        ...deviceLine(name, shortId(setup.id, ids), [role], state),
         page: SCALE_SETUP_PAGES[index],
         link: `${DEVICES_PATH}/${SCALE_SETUP_PAGES[index]}`,
       };

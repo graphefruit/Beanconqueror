@@ -6,6 +6,7 @@ import { ModalController, Platform, provideIonicAngular } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 
+import { refreshTextScale } from '../../../classes/angular/text-scale';
 import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
@@ -621,7 +622,15 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           const chooser = await openChooser(type);
 
           expect(chooser.newDevices()).toEqual([
-            { id: 'bb', type: 'X', title: 'X', line: 'BB', said: 'X, BB' },
+            {
+              id: 'bb',
+              type: 'X',
+              title: 'X',
+              line: 'BB',
+              said: 'X, BB',
+              lead: 'BB',
+              word: '',
+            },
           ]);
           chooser.ngOnDestroy();
           await drainMicrotasks();
@@ -755,11 +764,52 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     expect(element.textContent).not.toContain(
       'BLUETOOTH_DEVICE_CHOOSER.SEARCHING',
     );
-    const foot = element.querySelectorAll('ion-footer ion-button');
+    const foot = element.querySelectorAll('.chooser-foot ion-button');
     expect(foot[1].textContent?.trim()).toBe(
       'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
     );
     fixture.destroy();
+  });
+
+  it('is a sheet: its title as the heading, searching again at its end, Close and Connect as pills in a fixed foot', async () => {
+    const fixture = await render(BluetoothTypes.SCALE);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const head = element.querySelector('app-sheet-head');
+    expect(head?.querySelector('h1')?.textContent?.trim()).toBe(
+      'SEARCH_BLUETOOTH_DEVICES',
+    );
+    const headButtons = head?.querySelectorAll('button') ?? [];
+    expect(headButtons.length).toBe(1);
+    expect(headButtons[0].getAttribute('aria-label')).toBe(
+      'A11Y.SEARCH_DEVICES_AGAIN',
+    );
+    const foot = element.querySelectorAll<HTMLIonButtonElement>(
+      'ion-footer .chooser-foot ion-button',
+    );
+    expect(foot.length).toBe(2);
+    // Close in ink, Connect the one main action.
+    expect(foot[0].classList).toContain('bq-secondary');
+    expect(foot[0].color).toBeUndefined();
+    expect(foot[1].classList).toContain('bq-primary');
+    expect(foot[1].color).toBe('accent');
+    fixture.destroy();
+  });
+
+  it('lets the foot scroll with the devices at large text', async () => {
+    const root = document.documentElement;
+    root.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('ion-footer')).toBeNull();
+      expect(element.querySelector('ion-content .chooser-foot')).not.toBeNull();
+      fixture.destroy();
+    } finally {
+      root.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('enables connecting once a device is chosen and hands a machine back', async () => {
@@ -769,7 +819,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     scan.next(machine);
     await fixture.whenStable();
     const connectButton = element.querySelectorAll<HTMLIonButtonElement>(
-      'ion-footer ion-button',
+      '.chooser-foot ion-button',
     )[1];
     expect(connectButton.disabled).toBeTrue();
 
@@ -871,7 +921,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       const element = fixture.nativeElement as HTMLElement;
       const button = () =>
         element.querySelectorAll<HTMLIonButtonElement>(
-          'ion-footer ion-button',
+          '.chooser-foot ion-button',
         )[1];
 
       fixture.componentInstance.deviceSelection.set('kitchen');

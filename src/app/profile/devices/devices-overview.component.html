@@ -11,7 +11,7 @@
         {{ row.line }}
         } @else {
         <!-- In spans: the name keeps to one line, the id and state follow it. -->
-        <span class="device-name bq-oneline" [title]="row.name">{{ row.name }}</span><span> · {{ row.line }}</span>
+        <span class="device-name bq-oneline" [title]="row.name">{{ row.name }}</span><span> · {{ row.lead }}@if (row.word) {<span class="bq-state-word">{{ row.word }}</span>}</span>
         }
       </p>
       @if (row.count > 1) {

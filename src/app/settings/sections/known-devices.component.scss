@@ -3,9 +3,9 @@
   display: block;
 }
 
-// The name keeps to one line (bq-oneline); the short id is a line of its own below.
+// The name keeps to one line (bq-oneline) in the weight of a row; the short
+// id is a line of its own below.
 .known-name {
-  font-weight: 600;
   color: var(--bq-text-primary);
 }
 

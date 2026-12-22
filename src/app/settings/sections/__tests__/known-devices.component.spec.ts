@@ -157,6 +157,12 @@ describe('KnownDevicesComponent', () => {
       ['Kitchen', 'T2 · in use'],
       ['MEATER 1', 'T1'],
     ]);
+    // The word of the state stands out in bold; the id does not.
+    expect(
+      items.map(
+        (row) => row.querySelector('.bq-state-word')?.textContent ?? '',
+      ),
+    ).toEqual(['in use', '']);
     // Ionic hands the name on to the button in its shadow root.
     expect(
       items.map((row) =>

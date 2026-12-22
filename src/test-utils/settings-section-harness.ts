@@ -46,6 +46,7 @@ export class SectionHarness<T> {
     .and.resolveTo('YES');
   public readonly modal = {
     present: jasmine.createSpy('present').and.resolveTo(),
+    querySelector: jasmine.createSpy('querySelector').and.returnValue(null),
     onWillDismiss: jasmine
       .createSpy('onWillDismiss')
       .and.resolveTo({ data: undefined }),
