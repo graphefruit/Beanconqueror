@@ -269,7 +269,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   let component: BrewBrewingGraphComponent;
   let data: Brew;
   let form: FakeRenderer;
-  let setTime: jasmine.Spy;
+  let initTimer: jasmine.Spy;
   let scale: jasmine.SpyObj<{
     tare(): void;
     setTimer(): void;
@@ -291,7 +291,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       getWeight: 0,
     });
     form = new FakeRenderer();
-    setTime = jasmine.createSpy('setTime');
+    initTimer = jasmine.createSpy('initTimer');
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -326,7 +326,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         }),
         brewComponent: {
           weightDelivered: signal(true),
-          brewFirstDripTime: { setTime },
+          brewFirstDripTime: { initTimer },
           maximizeFlowGraphIsShown: true,
           timer: { isTimerRunning: () => false },
         },
@@ -357,14 +357,14 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     await component.timerStarted(undefined);
 
     expect(drip()).toEqual([0, 0]);
-    expect(setTime).toHaveBeenCalledOnceWith(0, 0);
+    expect(initTimer).toHaveBeenCalledTimes(1);
   });
 
   it('clears the first drip of the run before a reset', async () => {
     await component.timerReset(undefined);
 
     expect(drip()).toEqual([0, 0]);
-    expect(setTime).toHaveBeenCalledOnceWith(0, 0);
+    expect(initTimer).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the first drip where the app does not find it itself', async () => {
@@ -391,7 +391,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     });
     await component.timerStarted(undefined);
     expect(drip()).withContext('no field').toEqual([8, 300]);
-    expect(setTime).not.toHaveBeenCalled();
+    expect(initTimer).not.toHaveBeenCalled();
   });
 
   it('marks the saved stop of an edited brew only until its timer runs again', async () => {

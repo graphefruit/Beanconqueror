@@ -206,7 +206,11 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   protected readonly pressureZeroable = computed(() => this.devices().pressure);
 
   protected readonly measureRow = computed(() =>
-    liveMeasureRow(this.devices(), this.dripTaken()),
+    liveMeasureRow(
+      this.devices(),
+      // Until the shot begins the brew can have the first drip of the last one.
+      this.dripTaken() && this.waitingFor() === undefined,
+    ),
   );
 
   /** Who delivers each value, by name. */

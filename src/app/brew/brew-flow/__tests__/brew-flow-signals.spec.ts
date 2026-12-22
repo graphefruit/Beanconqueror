@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subscription } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -95,6 +95,7 @@ describe('BrewFlowComponent from signals', () => {
           useValue: {
             toFixedIfNecessary: (value: number, digits: number) =>
               +value.toFixed(digits),
+            formatSeconds: () => '0:00',
           },
         },
         { provide: UISettingsStorage, useValue: settingsStorage },
@@ -326,6 +327,30 @@ describe('BrewFlowComponent from signals', () => {
 
     expect(values()).toEqual(['weight', 'waiting', 'flow']);
     expect(text('[data-value=waiting]')).toBe('LIVE.WAITING_MACHINE');
+  });
+
+  it('counts no time since the first drip while it waits, as that is of the last brew', async () => {
+    const view = fixture.componentInstance;
+    view.brew.coffee_first_drip_time = 6;
+    Object.assign(view.brewComponent.brewBrewingGraphEl, {
+      showMaximized: () => Promise.resolve(),
+      resizeMaximized: () => undefined,
+    });
+    Object.assign(view, {
+      brewFlowGraphEvent: EMPTY,
+      brewPressureGraphEvent: EMPTY,
+      brewTemperatureGraphEvent: EMPTY,
+      brewTimerTickedEvent: EMPTY,
+    });
+    shown.set({ scale: true, pressure: false, temperature: false });
+    buttons.set({ phase: 'waiting', side: ['timer'], main: 'stopWaiting' });
+    await view.ionViewDidEnter();
+    fixture.detectChanges();
+    expect(values()).toEqual(['weight', 'waiting', 'flow']);
+
+    buttons.set({ phase: 'running', side: [], main: 'finish' });
+    fixture.detectChanges();
+    expect(values()).toEqual(['weight', 'flow', 'dripTime']);
   });
 
   it('marks the weight while the scale weight is ignored', () => {

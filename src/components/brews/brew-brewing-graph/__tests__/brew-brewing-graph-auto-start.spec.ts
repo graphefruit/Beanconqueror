@@ -85,7 +85,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
       },
     );
     for (const method of [
-      'timerReset',
+      'resetRecording',
       'startSilenceWatch',
       'endSilenceWatch',
     ] as const) {
@@ -112,6 +112,25 @@ describe('BrewBrewingGraphComponent automatic start', () => {
 
     expect(timerStartPressed).toHaveBeenCalledOnceWith('AUTO_LISTEN_SCALE');
     expect(markForCheck).toHaveBeenCalled();
+  });
+
+  it('clears the bloom time and the first drip of an edited brew with the wait, which records it anew', async () => {
+    const times = { coffee_blooming_time: 8, coffee_first_drip_time: 6 };
+    for (const isEdit of [false, true]) {
+      Object.assign(component, { isEdit });
+      Object.assign(component.data, times);
+
+      await component.startListeningToScaleChange(undefined);
+
+      const { coffee_blooming_time, coffee_first_drip_time } = component.data;
+      expect({ coffee_blooming_time, coffee_first_drip_time })
+        .withContext(isEdit ? 'edited' : 'new')
+        .toEqual(
+          isEdit
+            ? { coffee_blooming_time: 0, coffee_first_drip_time: 0 }
+            : times,
+        );
+    }
   });
 
   it('marks the form only once the start is done', async () => {

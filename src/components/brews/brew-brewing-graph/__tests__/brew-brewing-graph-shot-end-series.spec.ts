@@ -119,6 +119,7 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
         ]),
         brewComponent: {
           timer,
+          measured: new Set(),
           brewBrewingPreparationDeviceEl: prepDeviceEl,
         },
       },

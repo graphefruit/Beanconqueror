@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
+import { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../classes/settings/settings';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
@@ -17,6 +18,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { HapticService } from '../../services/hapticService/haptic.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ShotImport } from '../../stores/brews/shot-import-rules';
+import { clockText } from '../../stores/core/clock-text';
 import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
@@ -28,6 +30,7 @@ import {
   MachineStub,
   MeticulousStub,
   SanremoStub,
+  SHOT_STARTED,
   START_P1,
 } from './machine-stubs';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
@@ -112,6 +115,7 @@ describe('Starting a brew', () => {
     [...document.querySelectorAll('ion-input')].find(
       (input) => input.label === label,
     );
+  const shown = (label: string) => field(label).querySelector('input').value;
 
   const machines: readonly [
     name: string,
@@ -295,6 +299,31 @@ describe('Starting a brew', () => {
       });
     });
   }
+
+  it('takes a bloom time back that was taken before a Sanremo YOU reported its shot', async () => {
+    await open({
+      machine: sanremo(PROFILE_P1_CONTROLLING),
+      settings: { brew_milliseconds: true },
+    });
+    const reads = spyOn(
+      SanremoYOUDevice.prototype,
+      'getActualShotData',
+    ).and.returnValue(new SanremoShotData());
+    await driver.press('start');
+    await driver.wait(3050);
+    await driver.press('bloom');
+    expect(driver.result().brew.coffee_blooming_time).toBe(3);
+    expect(shown('BREW_DATA_COFFEE_BLOOMING_TIME')).toBe('0:03.050');
+
+    reads.and.callThrough();
+    await driver.wait(2000);
+
+    const { brew, messages } = driver.result();
+    expect(messages).toEqual([SHOT_STARTED]);
+    expect(brew.coffee_blooming_time).toBe(0);
+    expect(brew.coffee_blooming_time_milliseconds).toBe(0);
+    expect(shown('BREW_DATA_COFFEE_BLOOMING_TIME')).toBe('0:00.000');
+  });
 
   for (const [ended, end] of [
     ['left', () => driver.leave()],
@@ -485,6 +514,7 @@ describe('Starting a brew', () => {
       it('leaves what was recorded to be saved when the scale stops the timer', async () => {
         const scale = new RecordedScale();
         await waitForIt({ scale });
+        scale.put({ brew: 5 });
         await driver.wait(3000);
 
         scale.pressButton(SCALE_TIMER_COMMAND.STOP);
@@ -492,6 +522,7 @@ describe('Starting a brew', () => {
 
         expect(phase()).toBe('done');
         expect(main()).toBe('save');
+        expect(driver.result().brew.brew_beverage_quantity).toBe(5);
       });
 
       it('is not waited for once the form was left', async () => {
@@ -571,6 +602,7 @@ describe('Starting a brew', () => {
         before: {
           brew_time: 27,
           brew_beverage_quantity: 38,
+          coffee_blooming_time: 8,
           coffee_first_drip_time: 6,
         },
         ...setup,
@@ -581,6 +613,18 @@ describe('Starting a brew', () => {
           ...setup.settings,
         },
       });
+    /** The bloom time and the first drip of the brew, which their fields show. */
+    const bloomAndDrip = () => {
+      const { coffee_blooming_time: bloom, coffee_first_drip_time: drip } =
+        driver.result().brew;
+      expect([
+        shown('BREW_DATA_COFFEE_BLOOMING_TIME'),
+        shown('BREW_DATA_COFFEE_FIRST_DRIP_TIME'),
+      ])
+        .withContext('shown')
+        .toEqual([clockText(bloom), clockText(drip)]);
+      return [bloom, drip];
+    };
 
     it('makes way for a start with a tap', async () => {
       await takeOver({ scale: new RecordedScale() });
@@ -618,7 +662,7 @@ describe('Starting a brew', () => {
       const { brew } = driver.result();
       expect(brew.brew_time).toBe(3);
       expect(brew.brew_beverage_quantity).toBe(38);
-      expect(brew.coffee_first_drip_time).toBe(6);
+      expect(bloomAndDrip()).toEqual([8, 6]);
     });
 
     it('makes way as well once an imported shot was taken back', async () => {
@@ -669,6 +713,87 @@ describe('Starting a brew', () => {
       expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);
       expect(phase()).toBe('before');
       expect(driver.result().brew.brew_time).toBe(25);
+    });
+
+    for (const [name, make, drip] of [
+      ['P1 of a Sanremo YOU', () => sanremo(PROFILE_P1_CONTROLLING), 6],
+      // It weighs, so the first drip of its shot is found.
+      ['a profile of a Meticulous', () => meticulous('evening'), 0],
+    ] as const) {
+      it(`goes with the report of ${name}, while the other values stay`, async () => {
+        await takeOver({ machine: make() });
+
+        await driver.press('start');
+        await driver.wait(4000);
+
+        expect(driver.result().brew.brew_time).toBeLessThan(5);
+        expect(bloomAndDrip()).toEqual([8, drip]);
+      });
+    }
+
+    it('goes with the report, and the first drip too where a scale connected meanwhile', async () => {
+      const reads = spyOn(
+        SanremoYOUDevice.prototype,
+        'getActualShotData',
+      ).and.returnValue(new SanremoShotData());
+      await takeOver({ machine: sanremo(PROFILE_P1_CONTROLLING) });
+      await driver.press('start');
+      await driver.connectScale(new RecordedScale());
+      await driver.wait(500);
+      expect(bloomAndDrip()).toEqual([8, 6]);
+
+      reads.and.callThrough();
+      await driver.wait(2000);
+
+      expect(bloomAndDrip()).toEqual([8, 0]);
+    });
+
+    it('goes with the report of an awaited shot, whose first drip is found anew', async () => {
+      const machine = sanremo(LISTENING);
+      const scale = new RecordedScale();
+      await takeOver({ machine, scale });
+      await driver.press('waitForMachine');
+      await driver.wait(2000);
+      expect(bloomAndDrip()).toEqual([8, 6]);
+
+      machine.pressProgram(1);
+      await driver.wait(4500);
+      expect(driver.result().brew.brew_time).toBe(4);
+      expect(bloomAndDrip()).toEqual([8, 0]);
+
+      scale.put({ brew: 2 });
+      await driver.wait(1000);
+      expect(bloomAndDrip()).toEqual([8, 4]);
+    });
+
+    it('goes with the wait for the scale, while the other values stay until they are measured', async () => {
+      const scale = new RecordedScale();
+      await takeOver({ scale, settings: STARTS_BY_WEIGHT });
+
+      await driver.press('waitForScale');
+      expect(driver.result().brew.brew_time).toBe(0);
+      expect(bloomAndDrip()).toEqual([8, 6]);
+
+      scale.put({ brew: 0.5 });
+      await driver.wait(2000);
+      expect(phase()).toBe('running');
+      expect(bloomAndDrip()).toEqual([8, 1]);
+    });
+
+    it('goes with the wait for the machine, while the other values are there again after it', async () => {
+      const machine = sanremo(LISTENING);
+      const scale = new RecordedScale();
+      await takeOver({ machine, scale });
+
+      await driver.press('waitForMachine');
+      scale.put({ vessel: 150 });
+      await driver.wait(3000);
+      await driver.press('stopWaiting');
+
+      expect(phase()).toBe('before');
+      expect(driver.result().brew.brew_time).toBe(0);
+      expect(driver.result().brew.brew_beverage_quantity).toBe(38);
+      expect(bloomAndDrip()).toEqual([8, 6]);
     });
   });
 });

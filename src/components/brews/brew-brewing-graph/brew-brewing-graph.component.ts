@@ -1050,20 +1050,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         form.weightDelivered(),
       )
     ) {
-      this.data.coffee_first_drip_time = 0;
-      this.data.coffee_first_drip_time_milliseconds = 0;
-      form.brewFirstDripTime.setTime(0, 0);
+      this.clearFirstDrip();
     }
   }
 
-  /** Both belong to the run the reset throws away, also when typed in. */
-  private clearBloomingAndFirstDrip(): void {
-    this.data.coffee_blooming_time = 0;
-    this.data.coffee_blooming_time_milliseconds = 0;
+  // The field is set back, too: with setTime(0, 0) it would keep its milliseconds.
+  private clearFirstDrip(): void {
     this.data.coffee_first_drip_time = 0;
     this.data.coffee_first_drip_time_milliseconds = 0;
-    this.brewComponent?.brewCoffeeBloomingTime?.setTime(0, 0);
-    this.brewComponent?.brewFirstDripTime?.setTime(0, 0);
+    this.brewComponent?.brewFirstDripTime?.initTimer();
+  }
+
+  private clearBloomingTime(): void {
+    this.data.coffee_blooming_time = 0;
+    this.data.coffee_blooming_time_milliseconds = 0;
+    this.brewComponent?.brewCoffeeBloomingTime?.initTimer();
   }
 
   /** Opens the time input of the first drip, from a tap on its mark. */
@@ -1549,13 +1550,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerReset(_event) {
+    // Bloom time and first drip belong to the run the reset throws away, also
+    // when typed in. In a wait for the machine none has begun: they stay.
+    if (!this.awaitsShot()) {
+      this.clearBloomingTime();
+      this.clearFirstDrip();
+    }
+    await this.resetRecording();
+  }
+
+  private async resetRecording(): Promise<void> {
     this.awaitsShot.set(false);
     this.dropTimerPauses();
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
     this.recordingScale = undefined;
     this.timerTouched = true;
-    this.clearBloomingAndFirstDrip();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
@@ -1711,7 +1721,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerPaused(_event) {
-    this.awaitsShot.set(false);
+    if (this.awaitsShot()) {
+      this.awaitsShot.set(false);
+      // No report came: what was weighed since the tap is the brew.
+      const last = this.flow_profile_raw.weight.at(-1);
+      if (last) {
+        this.__setScaleWeight(last.actual_weight, false, false);
+      }
+    }
     if (this.recording) {
       this.openTimerPause();
     }
@@ -2014,20 +2031,26 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The machine reports its shot, or the awaited one is timed by hand: its times begin. */
   public beginShot(): void {
+    const { timer, measured } = this.brewComponent;
     const awaited = this.awaitsShot();
     this.endWait();
+    // What was measured before is no time of this shot. A time taken over from
+    // the last brew stays until this one takes its own.
+    if (measured.has('coffee_blooming_time')) {
+      this.clearBloomingTime();
+    }
+    if (measured.has('coffee_first_drip_time')) {
+      this.clearFirstDrip();
+    }
+    this.rearmFirstDrip();
     this.startingFlowTime = Date.now();
     this.data.brew_time = 0;
     this.data.brew_time_milliseconds = 0;
-    this.data.coffee_first_drip_time = 0;
-    this.data.coffee_first_drip_time_milliseconds = 0;
-    this.data.coffee_blooming_time = 0;
-    this.data.coffee_blooming_time_milliseconds = 0;
-    this.brewComponent.timer?.initTimer(false);
+    timer?.initTimer(false);
     if (this.baristamode) {
       this.timerStarted('sanremo_barista_mode');
     }
-    this.brewComponent.timer?.startTimer(false, false);
+    timer?.startTimer(false, false);
     if (awaited) {
       this.dropReadingsOfWait();
     }
@@ -2038,7 +2061,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private endWait(): void {
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
-      this.speakBrewStart();
+      this.brewBegins();
       this.shotBegan.emit();
     }
   }
@@ -2378,7 +2401,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = true;
     this.recordingScale = this.scaleOfRecording();
     this.timerTouched = true;
-    this.rearmFirstDrip();
 
     const prepDeviceConnected =
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
@@ -2398,7 +2420,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.awaitsShot()) {
       void this.uiToast.showInfoToast('BREW_BAR.WAITING');
     } else {
-      this.speakBrewStart();
+      this.brewBegins();
     }
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
@@ -2688,7 +2710,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         pressureDevice.updateZero();
       }
 
-      await this.timerReset(undefined);
+      // Times taken over from the last brew stay until this one takes its own;
+      // those of an edited brew belong to the run this one replaces.
+      if (this.isEdit) {
+        this.clearBloomingTime();
+        this.clearFirstDrip();
+      }
+      await this.resetRecording();
       await this.brewComponent.timer?.resetWithoutEmit(false);
 
       if (scale.getScaleType() === ScaleType.VARIA_AKU) {
@@ -3360,7 +3388,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  private speakBrewStart(): void {
+  /** The brew runs: from the start on, or once the wait for the machine is over. */
+  private brewBegins(): void {
+    this.rearmFirstDrip();
     if (spokenBrewValues(this.settings).startAndEnd) {
       this.textToSpeech.speakInFull(
         this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
@@ -4371,6 +4401,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     _wrongFlow: boolean,
     _weightDidntChange: boolean,
   ) {
+    if (this.awaitsShot()) {
+      // The cup is no amount of the brew, which still has that of the last one.
+      return;
+    }
     if (_wrongFlow === false || _weightDidntChange === true) {
       if (
         this.data.getPreparation().style_type !==
