@@ -1,7 +1,5 @@
-import { Bean } from '../../classes/bean/bean';
 import { StorageClass } from '../../classes/storageClass';
 import { BrewBrewingPreparationDeviceComponent } from '../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
-import { BeanPopoverUnfreezeComponent } from '../beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 
 type Methods = Record<string, (..._arguments: unknown[]) => Promise<unknown>>;
 
@@ -18,9 +16,6 @@ describe('Adding an entry outside the forms', () => {
     getAllEntries: () => unknown[];
   };
   let uiAlert: Record<string, jasmine.Spy>;
-  let uiToast: jasmine.SpyObj<{ showInfoToast: (_text: string) => void }>;
-  let modalController: jasmine.SpyObj<{ dismiss: () => void }>;
-  let uiFileHelper: Record<string, jasmine.Spy>;
 
   const create = (component: { prototype: object }, parts: object): Methods =>
     Object.assign(Object.create(component.prototype) as Methods, parts);
@@ -49,97 +44,6 @@ describe('Adding an entry outside the forms', () => {
     ]);
     uiAlert.showMessage.and.resolveTo();
     uiAlert.showConfirm.and.resolveTo('YES');
-    uiToast = jasmine.createSpyObj('UIToast', ['showInfoToast']);
-    modalController = jasmine.createSpyObj('ModalController', ['dismiss']);
-    uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
-      'readInternalFileAsBase64',
-      'generateInternalPath',
-      'writeInternalFileFromBase64',
-      'replaceInternalFileFromText',
-      'deleteInternalFile',
-    ]);
-    uiFileHelper.readInternalFileAsBase64.and.resolveTo('no-image');
-    uiFileHelper.generateInternalPath.and.resolveTo('photo-copy.jpg');
-    uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
-      path: 'photo-copy.jpg',
-    });
-    uiFileHelper.replaceInternalFileFromText.and.resolveTo();
-    uiFileHelper.deleteInternalFile.and.resolveTo();
-  });
-
-  describe('unfreezing a part of a bean', () => {
-    let bean: Bean;
-    let settingsStorage: Record<string, jasmine.Spy>;
-
-    const unfreeze = () => {
-      bean = new Bean();
-      bean.weight = 200;
-      bean.cost = 20;
-      bean.frozenGroupId = 'group';
-      bean.attachments = ['photo.jpg'];
-      settingsStorage = jasmine.createSpyObj('UISettingsStorage', [
-        'saveSettings',
-        'getSettings',
-      ]);
-      settingsStorage.getSettings.and.returnValue({
-        resetBeanFilter: () => undefined,
-      });
-      return create(BeanPopoverUnfreezeComponent, {
-        bean,
-        unfreezeWeight: 50,
-        maxWeight: 200,
-        copyAttachments: true,
-        quality: 100,
-        maxMB: 0.5,
-        uiBeanStorage: storage,
-        uiBeanHelper: { generateFrozenId: () => 'F1' },
-        uiHelper: {
-          cloneData: (_value: unknown) => StorageClass.cloneData(_value),
-          toFixedIfNecessary: (_value: number) => _value,
-        },
-        uiFileHelper,
-        uiAlert,
-        uiToast,
-        uiSettingsStorage: settingsStorage,
-        uiAnalytics: { trackEvent: () => undefined },
-        modalController,
-      }).save();
-    };
-
-    it('takes the part off the frozen bean when it was stored', async () => {
-      saved = true;
-
-      await unfreeze();
-
-      // The part and the rest of the bean are stored together.
-      const [changes] = storage.applyChanges.calls.mostRecent().args as [
-        { update: Bean[]; add: Bean[] },
-      ];
-      expect(changes.add.map((_part) => _part.weight)).toEqual([50]);
-      expect(changes.update.map((_rest) => _rest.weight)).toEqual([150]);
-      expect(bean.weight).toBe(150);
-      expect(bean.cost).toBe(15);
-      expect(storage.addAndConfirm).not.toHaveBeenCalled();
-      expect(storage.update).not.toHaveBeenCalled();
-      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
-      expect(uiToast.showInfoToast).toHaveBeenCalledTimes(1);
-      expect(modalController.dismiss).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves the frozen bean as it is and stays open when the part was not stored', async () => {
-      await unfreeze();
-
-      expect(bean.weight).toBe(200);
-      expect(bean.cost).toBe(20);
-      expect(storage.update).not.toHaveBeenCalled();
-      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
-        'photo-copy.jpg',
-      );
-      expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
-      expect(uiAlert.showMessage).toHaveBeenCalledTimes(1);
-      expect(uiToast.showInfoToast).not.toHaveBeenCalled();
-      expect(modalController.dismiss).not.toHaveBeenCalled();
-    });
   });
 
   describe('a bean named by an imported shot', () => {

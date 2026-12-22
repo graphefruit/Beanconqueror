@@ -34,6 +34,7 @@ let nextId = 0;
  * ion-radio-group. As a pill (`pill`) two short words stand side by side
  * like a segment, and turn into rows again where they no longer fit, e.g. at
  * large text sizes. A disabled row says why in its hint and chooses nothing.
+ * Flush (`flush`), the rows stand on the sheet without a card, 48 high.
  */
 @Component({
   selector: 'app-choice-rows',
@@ -73,7 +74,7 @@ let nextId = 0;
     </div>
   `,
   styleUrl: './choice-rows.component.scss',
-  host: { '[class.pill]': 'pill()' },
+  host: { '[class.pill]': 'pill()', '[class.flush]': 'flush()' },
 })
 export class ChoiceRowsComponent<T> {
   public readonly options = input.required<readonly ChoiceRowsOption<T>[]>();
@@ -83,6 +84,8 @@ export class ChoiceRowsComponent<T> {
   public readonly labelledBy = input<string | null>(null);
   /** Two short words side by side while they fit. */
   public readonly pill = input(false);
+  /** Rows on the ground of a sheet, as wide as it, without a card. */
+  public readonly flush = input(false);
   /** A row was chosen by a tap, Space or Enter, also the one chosen before. */
   public readonly chosen = output<T>();
 

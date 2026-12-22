@@ -865,6 +865,58 @@ describe('BeansPage', () => {
     expect(page().open()).toBeNull();
   });
 
+  it('moves the focus on when the card thawed is not in the list', async () => {
+    const [alpha, beta] = entries();
+    const moved = spyOn(
+      page() as unknown as { moveFocus: (uuid?: string) => void },
+      'moveFocus',
+    );
+    menu.run.and.callFake(
+      (_bean, _role, _gone, show: (uuid: string) => void) => {
+        show('not-listed');
+        return Promise.resolve();
+      },
+    );
+
+    await page().act(alpha, BEAN_ACTION.UNFREEZE);
+    await fixture.whenStable();
+
+    expect(moved).toHaveBeenCalledOnceWith(beta.config.uuid);
+  });
+
+  it('offers to show a frozen card the states ticked hide, never on its own', async () => {
+    const [alpha] = entries();
+    const offered: ((() => void) | undefined)[] = [];
+    menu.run.and.callFake(
+      (
+        _bean,
+        _role,
+        _gone,
+        show: (uuid: string) => (() => void) | undefined,
+      ) => {
+        offered.push(show('Alpha'), show('not-listed'), show('Gamma Frozen'));
+        return Promise.resolve();
+      },
+    );
+
+    await page().act(alpha, BEAN_ACTION.FREEZE);
+    await fixture.whenStable();
+
+    expect(offered.slice(0, 2)).toEqual([undefined, undefined]);
+    expect(keys()).not.toContain('Gamma Frozen');
+    expect(page().chips()).toEqual([]);
+
+    offered[2]?.();
+    await fixture.whenStable();
+
+    expect(keys()).toContain('Gamma Frozen');
+    expect(
+      page()
+        .chips()
+        .map((chip) => chip.key),
+    ).toEqual(['state:open', 'state:frozen']);
+  });
+
   it('leaves the focus on a card that stays', async () => {
     const [alpha] = entries();
     page().open.set(keys()[0]);

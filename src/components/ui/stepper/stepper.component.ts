@@ -243,8 +243,9 @@ function documentLanguage(): string {
       border: 1px solid var(--bq-border-strong);
     }
 
+    /* --bq-stepper-field-width: a narrow row may make the field smaller. */
     :host(.outline) .value {
-      min-width: 80px;
+      min-width: var(--bq-stepper-field-width, 80px);
       min-height: var(--bq-touch-target);
       padding-inline: var(--bq-space-2);
       border: 1px solid var(--bq-border-strong);

@@ -12,6 +12,7 @@ import {
   beanFilterButton,
   beanNames,
   beanRestFills,
+  beanRestSigns,
   dialogsClosed,
   longPress,
   openBeanFilter,
@@ -241,20 +242,21 @@ test('roast type Filter with only the beans in stock shows no frozen bean, but a
     .toEqual([]);
 });
 
-test('a frozen bean shows a snowflake in its head and the bar of its rest; several portions only their count', async ({
+test('a frozen bean leads its rest with a snowflake and shows what is left without segments; several portions only their count', async ({
   page,
 }) => {
   await startWithBeans(page);
   await showBeanSegment(page, 'Frozen');
 
   const frost = beanCard(page, BEANS.frozen);
-  await expect.poll(() => beanCardSigns(frost)).toEqual(['snow-outline']);
-  // 250 g untouched: four full segments.
-  await expect.poll(() => beanRestFills(frost)).toEqual([1, 1, 1, 1]);
+  await expect.poll(() => beanRestSigns(frost)).toEqual(['snow-outline']);
+  expect(await beanCardSigns(frost)).toEqual([]);
+  // It waits in the freezer: what is left, no segments.
+  expect(await beanRestFills(frost)).toEqual([]);
   expect(await beanRestFills(beanCard(page, BEANS.portion))).toEqual([]);
-  // Said once, with the line below the name.
+  // Said once, with the line below the name: frozen with its id.
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
-    new RegExp(`^${BEANS.frozen} ?, Frozen, since .+, 1 portion, 250 grams$`),
+    new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, Remaining 250 grams$`),
   );
 });
 
@@ -302,9 +304,9 @@ test('a search finds over all states and names the state of each card', async ({
   await expect
     .poll(() => beanNames(page))
     .toEqual([BEANS.frozen, BEANS.archived]);
-  // Compact names since when it is frozen instead of its age.
+  // Compact names a bean frozen on its own by its id instead of its age.
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
-    new RegExp(`^${BEANS.frozen} ?, Frozen, since `),
+    new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, `),
   );
   // The states found go apart, each under its head.
   await expect(stateHeads(page)).toHaveText(['Frozen · 1', 'Archived · 1']);

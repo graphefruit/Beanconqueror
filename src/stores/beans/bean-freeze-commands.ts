@@ -14,6 +14,7 @@ import {
   undoFreezeChanges,
   wholeFreezePlan,
 } from './bean-freeze-rules';
+import { ThawMode, thawPlan, ThawRequest } from './bean-thaw-rules';
 import { BeanUsageStore, NO_USAGE } from './bean-usage.store';
 import { BeanStore } from './bean.store';
 
@@ -32,8 +33,17 @@ export interface Frozen {
   readonly ids: readonly string[];
 }
 
+export interface Thawed {
+  readonly done: FreezeDone;
+  readonly mode: ThawMode;
+  /** The uuid of the bean thawed: the part, or the bean itself. */
+  readonly uuid: string;
+  /** The grams of a part; 0 for the whole bean. */
+  readonly grams: number;
+}
+
 /**
- * Freezing a bean and taking it back. Each freezing is one save of the
+ * Freezing and thawing a bean and taking either back. Each freezing is one save of the
  * portions and of the bag, as it is stored when the write runs.
  */
 @Service()
@@ -73,7 +83,39 @@ export class BeanFreezeCommands {
   }
 
   /**
-   * Takes a freezing back with one save. Resolves false when it could not:
+   * Thaws the bean `uuid` with one save of the part and of what stays
+   * frozen. Undefined when nothing was saved: then nothing changed.
+   */
+  public async thaw(
+    uuid: string,
+    request: ThawRequest,
+  ): Promise<Thawed | undefined> {
+    let before: DeepReadonly<IBean> | undefined;
+    let plan: ReturnType<typeof thawPlan>;
+    const { saved, added } = await this.beans.change((entries) => {
+      before = entries.find((bean) => bean.config.uuid === uuid);
+      const use = this.usage.usage().get(uuid) ?? NO_USAGE;
+      plan =
+        before &&
+        thawPlan(before, request, use.grams, {
+          id: newFrozenId,
+          group: () => crypto.randomUUID(),
+        });
+      return plan && { add: plan.add ? [plan.add] : [], update: [plan.update] };
+    });
+    if (!saved || !plan || !before) {
+      return undefined;
+    }
+    return {
+      done: { before, after: plan.update, portions: added },
+      mode: plan.mode,
+      uuid: added[0] ?? uuid,
+      grams: plan.add?.weight ?? 0,
+    };
+  }
+
+  /**
+   * Takes a freezing or a thawing back with one save. Resolves false when it could not:
    * a portion has been brewed with since, or the save failed.
    */
   public async undo(done: FreezeDone): Promise<boolean> {

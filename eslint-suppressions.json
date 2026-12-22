@@ -508,38 +508,6 @@
       "count": 1
     }
   },
-  "src/app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 1
-    },
-    "@typescript-eslint/await-thenable": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-async-promise-executor": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
   "src/app/brew/brew-add/__tests__/brew-add-coordinates.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

@@ -1,7 +1,12 @@
 @use '../../../theme/hairline';
 
+// A word moves down whole; only one wider than the line at a large text
+// size is hyphenated.
 :host(.bq-page) {
-  hyphens: manual;
+  overflow-wrap: break-word;
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
 }
 
 .subtitle {
@@ -12,7 +17,7 @@
 }
 
 .modes {
-  margin-block: var(--bq-space-2) var(--bq-space-3);
+  margin-block-end: var(--bq-space-2);
 }
 
 // A size: its name as the head, the two steppers below, in one card.
@@ -41,10 +46,36 @@
   }
 }
 
-.size .bq-stepper-row {
-  @include hairline.from-text-edge;
+// Name and stepper side by side, the name wrapping in its column; at large
+// text sizes the stepper goes below its name. On a narrow screen the field
+// of the value gives way, so "Portionen" still fits beside it.
+.size {
+  container-type: inline-size;
+}
 
+.size .bq-stepper-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-1));
   color: var(--bq-text-secondary);
+}
+
+.size-head + .bq-stepper-row,
+.bq-stepper-row + .bq-stepper-row {
+  @include hairline.from-text-edge;
+}
+
+:host(.large-text) .size .bq-stepper-row {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+@container (max-width: 300px) {
+  .size .bq-stepper-row {
+    --bq-stepper-field-width: 64px;
+
+    column-gap: var(--bq-space-2);
+  }
 }
 
 .remove {
@@ -144,6 +175,23 @@
 .foot .bq-textlink {
   display: block;
   margin-block-end: var(--bq-space-1);
+}
+
+// The main action as wide as the foot, "Cancel" below it in ink: coral is
+// kept for the one main action.
+.answers {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--bq-space-2);
+
+  ion-button {
+    margin: 0;
+  }
+
+  ion-button.bq-text {
+    --color: var(--bq-text-primary);
+  }
 }
 
 // Held: still reachable, so it is only drawn faint.

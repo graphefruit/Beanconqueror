@@ -9,7 +9,6 @@ import { firstValueFrom } from 'rxjs';
 import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { BeanInternalShareCodeGeneratorComponent } from '../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverListComponent } from '../app/beans/bean-popover-list/bean-popover-list.component';
-import { BeanPopoverUnfreezeComponent } from '../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { openFormModal } from '../app/equipment/equipment-form';
 import { Bean } from '../classes/bean/bean';
@@ -187,16 +186,6 @@ export class UIBeanHelper {
       props,
     );
     return closed?.role;
-  }
-
-  public async unfreezeBean(_bean: Bean) {
-    const modal = await this.modalController.create({
-      component: BeanPopoverUnfreezeComponent,
-      id: BeanPopoverUnfreezeComponent.COMPONENT_ID,
-      componentProps: { bean: _bean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public async generateQRCode(_bean: Bean) {

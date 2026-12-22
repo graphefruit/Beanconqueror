@@ -37,6 +37,8 @@ export interface BeanRestLine {
   readonly spoken: string;
   /** "reicht für 11 Brühungen" at the end, in the details. */
   readonly side?: string;
+  /** Frozen: a snowflake leads the line. */
+  readonly frozen?: true;
 }
 
 /** What the rest line of a bean is worked out from. */
@@ -52,6 +54,11 @@ export interface BeanRestInput {
   readonly portions?: { readonly count: number; readonly grams: number };
   /** The brews the rest is enough for (`beanBrewsLeft`), in the details. */
   readonly brewsLeft?: number;
+  /**
+   * A frozen bean or bag: a snowflake leads; a bean frozen on its own shows
+   * only what is left of it, without segments.
+   */
+  readonly frozen?: boolean;
   readonly language: string;
   readonly t: AppText;
 }
@@ -101,9 +108,45 @@ function portionsRestLine(
  * said after "Rest".
  */
 export function beanRestLine(input: BeanRestInput): BeanRestLine {
+  if (!input.frozen) {
+    return restLine(input);
+  }
+  const line = input.portions ? restLine(input) : frozenRestLine(input);
+  return { ...line, frozen: true };
+}
+
+/**
+ * A bean frozen on its own: "200 g", "leer · Beutel 250 g" or the missing
+ * weight; it waits in the freezer, so no segments.
+ */
+function frozenRestLine(input: BeanRestInput): BeanRestLine {
   const { remaining, language, t } = input;
   const plain = { low: false, portions: false, dot: false };
-  if (input.portions) {
+  if (remaining.level === undefined) {
+    const missing = t('BEAN_CARD_NO_WEIGHT');
+    return { ...plain, strong: '', quiet: missing, spoken: missing };
+  }
+  const label = t('BEAN_CARD_REST');
+  if (remaining.level === 0) {
+    const empty = restLine({ ...input, compact: false });
+    return { ...empty, fills: undefined, low: false };
+  }
+  return {
+    ...plain,
+    strong: amountText(remaining.grams, 'g', language, 1),
+    quiet: '',
+    spoken: `${label} ${gramsSaid(remaining.grams, language, t)}`,
+  };
+}
+
+function restLine(input: BeanRestInput): BeanRestLine {
+  const { remaining, language, t } = input;
+  const plain = { low: false, portions: false, dot: false };
+  // A bean frozen on its own reads as any bag once it is empty or has no weight.
+  const single =
+    input.portions?.count === 1 &&
+    (remaining.level === 0 || remaining.level === undefined);
+  if (input.portions && !single) {
     return portionsRestLine(input, input.portions);
   }
   const rest = restText(remaining.grams, input.weight, language, t);

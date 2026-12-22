@@ -1527,3 +1527,24 @@ $bq-page: ':where(.bq-page):is(html *)';
   left: calc(var(--bq-space-4) + var(--ion-safe-area-left, 0px));
   right: unset;
 }
+
+// A toast takes at most 40 % of the screen, with large text too; what does
+// not fit scrolls inside it, reached by Tab (UIToast).
+:root ion-toast {
+  --max-height: 40vh;
+}
+:root ion-toast::part(container) {
+  overflow-y: auto;
+}
+// Stacked (UIToast): the buttons below the message, and once the toast
+// reaches its height only the message scrolls; the buttons stay in sight.
+:root ion-toast.bq-toast-stacked::part(container) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+:root ion-toast.bq-toast-stacked::part(content) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}

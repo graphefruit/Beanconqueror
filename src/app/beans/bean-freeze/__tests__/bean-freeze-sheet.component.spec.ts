@@ -304,6 +304,8 @@ describe('BeanFreezeSheetComponent', () => {
     expect(radios()[0].textContent).toContain('Nichts mehr in der Packung');
     const archive = element.querySelector<HTMLElement>('.foot .bq-textlink');
     expect(archive.textContent?.trim()).toBe('Leere Packung archivieren');
+    // It stays a bean with its brews; brewed empty, it no longer ages.
+    expect(text('.after')).toBe('Bleibt eine Bohne mit ihren 9 Brühungen.');
   });
 
   it('says what becomes of a bag the portions use up', async () => {

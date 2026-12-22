@@ -6,19 +6,24 @@ import {
   input,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { snowOutline } from 'ionicons/icons';
+
 import { BeanRestLine } from './bean-card-texts';
 
 /**
  * The rest of a bag below the head of a bean card: four segments filled in
  * proportion to the rest and "213 g von 250 g", red from a quarter left; a
- * frozen bag its portions with their grams, whose snowflake is a sign in the
- * head. Only shown: the card says it with its name. `large`
+ * frozen bag its portions with their grams, a frozen bean what is left of
+ * it, each after a snowflake. Only shown: the card says it with its name. `large`
  * spreads it over the width of the head of the details, with how many
  * brews the rest is enough for at the end.
  */
 @Component({
   selector: 'app-bean-rest',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonIcon],
   styles: `
     /* 14, the rest 600, the bag quieter; segments of 20 by 6, 4 apart. */
     :host {
@@ -30,6 +35,13 @@ import { BeanRestLine } from './bean-card-texts';
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       font-variant-numeric: tabular-nums;
+    }
+
+    /* The snowflake the size of the text, in its colour. */
+    .frozen {
+      flex: none;
+      font-size: var(--bq-type-body);
+      color: var(--bq-text-primary);
     }
 
     .bars {
@@ -146,6 +158,9 @@ import { BeanRestLine } from './bean-card-texts';
     '[class.missing]': '!rest().portions && !rest().fills',
   },
   template: `
+    @if (rest().frozen) {
+      <ion-icon class="frozen" name="snow-outline" aria-hidden="true" />
+    }
     @if (rest().fills; as fills) {
       <span class="bars">
         @for (fill of fills; track $index) {
@@ -172,6 +187,10 @@ export class BeanRestComponent {
   public readonly rest = input.required<BeanRestLine>();
   /** In the head of the details: over the width, the rest larger. */
   public readonly large = input(false, { transform: booleanAttribute });
+
+  public constructor() {
+    addIcons({ snowOutline });
+  }
 
   /** "leer ·" where a note on the bag follows. */
   protected readonly strong = computed(() => {

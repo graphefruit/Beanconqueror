@@ -651,7 +651,7 @@ export class BeansPage {
       },
       (shown) => {
         moved = true;
-        this.reveal(shown);
+        return this.reveal(shown, next);
       },
     );
     // A card that leaves the list by a filter, such as a favourite under
@@ -905,15 +905,24 @@ export class BeansPage {
   }
 
   /**
-   * After freezing: the list scrolls to the card of `uuid`, the bag of its
-   * portions as well, which takes the focus.
+   * After freezing or thawing: the list scrolls to the card of `uuid`, the
+   * bag of its portions as well, which takes the focus. A card the list does
+   * not show, such as a thawed bean while only frozen ones show, hands the
+   * focus on to `next`. Where only the states ticked hide it, such as a new
+   * bag while the beans in stock show, it returns how to show it: its state
+   * is added, never without the user's word.
    */
-  private reveal(uuid: string): void {
+  private reveal(
+    uuid: string,
+    next: string | undefined,
+  ): (() => void) | undefined {
+    const hiddenIn = this.hiddenState(uuid);
     this.open.set(null);
     afterNextRender(
       () => {
         const row = this.rows().rows.find(this.holds(uuid));
         if (!row) {
+          this.moveFocus(next);
           return;
         }
         this.list()?.scrollToKey(row.key);
@@ -923,6 +932,28 @@ export class BeansPage {
       },
       { injector: this.injector },
     );
+    return (
+      hiddenIn &&
+      (() => {
+        this.chosenStates.set([...this.states(), hiddenIn]);
+        this.reveal(uuid, next);
+      })
+    );
+  }
+
+  /** The state of `uuid` where the list hides it only because that state is not ticked. */
+  private hiddenState(uuid: string): BeanSegment | undefined {
+    const bean = this.beanStore.byUuid().get(uuid);
+    const holds = this.holds(uuid);
+    if (!bean || this.rows().rows.some(holds)) {
+      return undefined;
+    }
+    const state = segmentOf(bean);
+    const states = [...this.states(), state];
+    const shown =
+      this.offeredStates().includes(state) &&
+      this.listOf(this.filter(), this.sort(), states).rows.some(holds);
+    return shown ? state : undefined;
   }
 
   /** Once a card has left the list: the card of `uuid`, else the search. */

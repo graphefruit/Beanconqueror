@@ -110,7 +110,7 @@ describe('BeanFreezeFlow', () => {
     key: string;
     params: Record<string, string>;
     said: string;
-    also: ToastAction;
+    also: readonly ToastAction[];
   }> {
     await new Promise((resolve) => setTimeout(resolve));
     const [key, params, options] = toast.showUndoToast.calls.mostRecent().args;
@@ -148,9 +148,39 @@ describe('BeanFreezeFlow', () => {
     expect(shown.said).toBe(
       '2 Portionen eingefroren: b 8 i 2 d 4, c 1 e 7 g 3',
     );
-    expect(shown.also.text).toBe('IDs kopieren');
-    expect(shown.also.done).toBe('✓ Kopiert');
+    expect(shown.also[0].text).toBe('IDs kopieren');
+    expect(shown.also[0].done).toBe('✓ Kopiert');
     expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the card first and offers to show it where the list hides it', async () => {
+    sheet = { role: 'frozen', data: answer('rest', ['b8i2d4', 'c1e7g3']) };
+    const shown = jasmine.createSpy('shown');
+    const show = jasmine
+      .createSpy('show')
+      .and.callFake(() =>
+        toast.showUndoToast.calls.count() === 0 ? shown : undefined,
+      );
+
+    await flow.freeze(stored(), show);
+    const offered = await message();
+
+    expect(show).toHaveBeenCalledOnceWith('p1');
+    expect(offered.also.map((action) => action.text)).toEqual([
+      'IDs kopieren',
+      'Zeigen',
+    ]);
+    expect(await offered.also[1].run()).toBeTrue();
+    expect(shown).toHaveBeenCalledTimes(1);
+    expect(offered.also[1].done).toBe('✓ Gezeigt');
+  });
+
+  it('offers no Show where the list shows the card', async () => {
+    sheet = { role: 'frozen', data: answer('rest', ['b8i2d4']) };
+
+    await flow.freeze(stored(), () => undefined);
+
+    expect((await message()).also.length).toBe(1);
   });
 
   it('names at most eight ids and copies all of them', async () => {
@@ -161,7 +191,7 @@ describe('BeanFreezeFlow', () => {
     const shown = await message();
 
     expect(shown.params.ids).toBe(`${ids.slice(0, 8).join(', ')}, …`);
-    expect(await shown.also.run()).toBeTrue();
+    expect(await shown.also[0].run()).toBeTrue();
     expect(write).toHaveBeenCalledOnceWith({ string: ids.join(', ') });
   });
 
@@ -173,8 +203,8 @@ describe('BeanFreezeFlow', () => {
     const shown = await message();
 
     expect(shown.key).toBe('BEAN_FREEZE_DONE_WHOLE');
-    expect(shown.also.text).toBe('ID kopieren');
-    expect(await shown.also.run()).toBeFalse();
+    expect(shown.also[0].text).toBe('ID kopieren');
+    expect(await shown.also[0].run()).toBeFalse();
   });
 
   it('takes the freezing back and deletes the copied photos', async () => {

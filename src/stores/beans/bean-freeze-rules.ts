@@ -48,7 +48,7 @@ export interface FreezePlan {
 }
 
 /** Old entries may hold text, null or nothing here; that counts as 0. */
-function amount(value: unknown): number {
+export function amount(value: unknown): number {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }

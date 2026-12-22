@@ -153,7 +153,6 @@ describe('BeanInformationComponent', () => {
       'archiveBeanWithRatingQuestion',
       'generateQRCode',
       'freezeBean',
-      'unfreezeBean',
       'editBean',
       'repeatBean',
     ]);

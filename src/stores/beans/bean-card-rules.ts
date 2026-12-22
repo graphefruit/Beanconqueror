@@ -286,8 +286,9 @@ export type LinePart = Part & { readonly yields?: boolean };
 /**
  * The line below the name in the order shown: the facts, then the others,
  * of which only a roaster yields, and only with something after it. Compact
- * (`compact`) names a frozen bag only frozen and since when (`since`),
- * other beans with their `age` after the facts. The card of several
+ * (`compact`) names a frozen bag only frozen and since when (`since`), a
+ * bean frozen on its own frozen with its id, other beans with their `age`
+ * after the facts. The card of several
  * portions (`group`) names none of their ids, as it stands for all of them.
  */
 export function beanLine(
@@ -310,8 +311,12 @@ export function beanLine(
       ? { ...part, yields: true }
       : part,
   );
-  if (compact?.since && isFrozen(bean)) {
-    return [facts[0], { text: compact.since }, ...rest];
+  // Compact, a bag says since when, a bean frozen on its own its id; its
+  // paused age stands in the opened card.
+  if (compact && isFrozen(bean)) {
+    return group && compact.since
+      ? [facts[0], { text: compact.since }, ...rest]
+      : [...facts, ...rest];
   }
   const age = compact?.age ? [{ text: compact.age }] : [];
   return [...facts, ...age, ...rest];

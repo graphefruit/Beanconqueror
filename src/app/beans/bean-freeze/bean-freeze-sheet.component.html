@@ -7,6 +7,7 @@
   <span class="visually-hidden" id="bean-freeze-what">{{ 'BEAN_FREEZE_WHAT' | translate }}</span>
   <app-choice-rows
     class="modes"
+    [flush]="true"
     labelledBy="bean-freeze-what"
     [options]="modes()"
     [value]="mode()"
@@ -118,21 +119,21 @@
         </p>
       }
     }
-    <div class="bq-btnline">
+    <div class="answers">
       <!-- Held, it stays reachable and is described by the reason. Ionic reads
            aria-disabled and aria-describedby once, so each state has its own button. -->
       @switch (heldBy()) {
         @case ('bean-freeze-line') {
-          <ion-button class="bq-primary off" color="accent" aria-disabled="true" aria-describedby="bean-freeze-line" (click)="freeze()">{{ saveText() }}</ion-button>
+          <ion-button class="bq-primary off" color="accent" expand="block" aria-disabled="true" aria-describedby="bean-freeze-line" (click)="freeze()">{{ saveText() }}</ion-button>
         }
         @case ('bean-freeze-date') {
-          <ion-button class="bq-primary off" color="accent" aria-disabled="true" aria-describedby="bean-freeze-date" (click)="freeze()">{{ saveText() }}</ion-button>
+          <ion-button class="bq-primary off" color="accent" expand="block" aria-disabled="true" aria-describedby="bean-freeze-date" (click)="freeze()">{{ saveText() }}</ion-button>
         }
         @case ('saving') {
-          <ion-button class="bq-primary off" color="accent" aria-disabled="true" (click)="freeze()">{{ saveText() }}</ion-button>
+          <ion-button class="bq-primary off" color="accent" expand="block" aria-disabled="true" (click)="freeze()">{{ saveText() }}</ion-button>
         }
         @default {
-          <ion-button class="bq-primary" color="accent" (click)="freeze()">{{ saveText() }}</ion-button>
+          <ion-button class="bq-primary" color="accent" expand="block" (click)="freeze()">{{ saveText() }}</ion-button>
         }
       }
       <ion-button class="bq-text" fill="clear" [disabled]="saving()" (click)="close($event.target)">{{

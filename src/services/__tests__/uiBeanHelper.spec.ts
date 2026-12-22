@@ -24,7 +24,6 @@ import { BeanArchiveFlow } from '../../app/beans/bean-archive/bean-archive-flow'
 import { BeanFormComponent } from '../../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
 import { BeanPopoverListComponent } from '../../app/beans/bean-popover-list/bean-popover-list.component';
-import { BeanPopoverUnfreezeComponent } from '../../app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 import { BeansDetailComponent } from '../../app/beans/beans-detail/beans-detail.component';
 import { CuppingPageComponent } from '../../app/cupping/cupping-page/cupping-page.component';
 import de from '../../assets/i18n/de.json';
@@ -396,15 +395,6 @@ describe('UIBeanHelper', () => {
           component: BeanFormComponent,
           id: 'bean-form',
           componentProps: { hideToastMessage: true },
-        },
-      ],
-      [
-        'unfreezing',
-        () => helper.unfreezeBean(bean),
-        {
-          component: BeanPopoverUnfreezeComponent,
-          id: 'bean-popover-unfreeze',
-          componentProps: { bean },
         },
       ],
       [
