@@ -1633,11 +1633,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
 
-      this.flow_profile_raw = new BrewFlow();
-      this.noteFlowProfile();
-      this.flowProfileTempAll = [];
-      this.flowProfileSecondTempAll = [];
-      this.flowNCalculation = 0;
+      this.dropReadings();
 
       // We just initialize flow chart for the pressure sensor when the type is espresso
       if (
@@ -1659,17 +1655,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       await this.uiAlert.showLoadingSpinner();
       // The pressure or weight went down and we need to reset the graph now still
-      this.flow_profile_raw = new BrewFlow();
-      this.noteFlowProfile();
-      this.flowProfileTempAll = [];
-      this.flowProfileSecondTempAll = [];
-      this.flowNCalculation = 0;
+      this.dropReadings();
       this.redrawGraph();
 
       // Give the buttons a bit of time, 100ms won't be an issue for user flow
       await sleep(200);
       await this.uiAlert.hideLoadingSpinner();
     }
+  }
+
+  private dropReadings(): void {
+    this.flow_profile_raw = new BrewFlow();
+    this.noteFlowProfile();
+    this.flowProfileTempAll = [];
+    this.flowProfileSecondTempAll = [];
+    this.flowNCalculation = 0;
   }
 
   /** The timer pauses at the brew's current time; the graph's clock runs on. */
@@ -2921,17 +2921,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               _val.actual >= this.settings.pressure_threshold_bar
             ) {
               this.pressureThresholdWasHit = true;
-              if (this.settings.bluetooth_scale_tare_on_start_timer === true) {
-                try {
-                  const scale: BluetoothScale = this.bleManager.getScale();
-                  if (scale) {
-                    if (scale.getWeight() !== 0) {
-                      //Just tare if the scale is not zero yet.
-                      this.appTares(scale);
-                    }
-                  }
-                } catch (ex) {}
-              }
+              this.tareAtStart();
               void this.autoStart('AUTO_START_PRESSURE');
 
               //User can press both, so deattach to scale listening, because pressure will hit before then first drops normaly.
@@ -2970,16 +2960,32 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private async startOnTemperature(): Promise<void> {
-    if (this.settings.bluetooth_scale_tare_on_start_timer === true) {
-      try {
-        const scale: BluetoothScale = this.bleManager.getScale();
-        if (scale && scale.getWeight() !== 0) {
-          this.appTares(scale);
-          await sleep(this.scaleCommandDelay());
-        }
-      } catch (ex) {}
+    if (this.tareAtStart()) {
+      await sleep(this.scaleCommandDelay());
     }
     await this.autoStart('AUTO_START_TEMPERATURE');
+  }
+
+  /**
+   * "Tare when the timer starts" for a start that no tap gives time for; a tap
+   * waits for the scale (timerStartPressed). Whether the scale was told to.
+   */
+  private tareAtStart(): boolean {
+    if (this.settings.bluetooth_scale_tare_on_start_timer !== true) {
+      return false;
+    }
+    try {
+      const scale: BluetoothScale = this.bleManager.getScale();
+      if (!scale || scale.getWeight() === 0) {
+        return false;
+      }
+      this.appTares(scale);
+      return true;
+    } catch (error) {
+      // The brew starts all the same.
+      this.uiLog.error('Brew - Scale could not be tared at the start', error);
+      return false;
+    }
   }
 
   /**
