@@ -8,7 +8,7 @@ import {
   Type,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { provideRouter, Routes } from '@angular/router';
 
 import { ModalController, NavController, Platform } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -16,6 +16,8 @@ import { addIcons } from 'ionicons';
 import { provideTranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject, Subscription } from 'rxjs';
 
+import { routes as appRoutes } from '../../app/app.routes';
+import { routes as baristamodeRoutes } from '../../app/baristamode/baristamode.routes';
 import { Bean } from '../../classes/bean/bean';
 import { Brew, BrewInstanceHelper } from '../../classes/brew/brew';
 import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
@@ -67,6 +69,24 @@ import type { BrewSetup } from './brew-session-driver';
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
 /** The uuid of the stored method. */
 export const METHOD = 'method';
+
+/** Where the page of the barista mode is, and the page its user came from. */
+export const BARISTA_PAGE = '/baristamode/barista';
+export const PAGE_BEFORE = '/home/profile';
+/**
+ * The barista mode with the routes and the guards it has in the app, so what
+ * the app asks before it is left is asked here too. The tabs around its page
+ * are not there, and the page before is empty.
+ */
+const ROUTES: Routes = [
+  {
+    path: 'baristamode',
+    canDeactivate: appRoutes.find(({ path }) => path === 'baristamode')
+      .canDeactivate,
+    children: baristamodeRoutes,
+  },
+  { path: 'home/profile', children: [] },
+];
 
 const BLANK_ICON =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>';
@@ -351,6 +371,7 @@ export class BrewSurroundings {
       ...database,
       provideZonelessChangeDetection(),
       provideTranslateService(),
+      provideRouter(ROUTES),
       {
         provide: CoffeeBluetoothDevicesService,
         useFactory: (state: DeviceState) => this.bluetoothOf(state),
@@ -381,10 +402,6 @@ export class BrewSurroundings {
           resume: EMPTY,
           backButton: { subscribeWithPriority: () => new Subscription() },
         },
-      },
-      {
-        provide: ActivatedRoute,
-        useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
       },
     ];
   }

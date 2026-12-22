@@ -113,8 +113,9 @@ export interface BrewSessionDriver {
   /** The phone is that slow to store something from now on. */
   storeSlowly(ms: number): void;
   /**
-   * Goes back, also in the middle of a brew; a question about it is answered
-   * with yes. The clock and the devices go on, and so does result().
+   * Goes back, also in the middle of a brew. What the app asks before it is
+   * answered as answerQuestions() says, and with a "no" the user stays. The
+   * clock and the devices go on, and so does result().
    */
   leave(): Promise<void>;
   /**

@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
@@ -28,7 +30,13 @@ import type {
   Recording,
   SavedBrew,
 } from './brew-session-driver';
-import { BrewSurroundings, METHOD, storedData } from './brew-surroundings';
+import {
+  BARISTA_PAGE,
+  BrewSurroundings,
+  METHOD,
+  PAGE_BEFORE,
+  storedData,
+} from './brew-surroundings';
 import { findElement } from './find-element';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
@@ -50,7 +58,10 @@ const AFTERWARDS_MS = 6000;
 /** Runs the brew form and the page of the barista mode as they are rendered. */
 export class RenderedBrewDriver implements BrewSessionDriver {
   private around: BrewSurroundings | undefined;
-  private fixture: ComponentFixture<BrewAddComponent | BaristaPage> | undefined;
+  private page: BrewAddComponent | BaristaPage | undefined;
+  private element: HTMLElement | undefined;
+  /** That of the form; the page belongs to the router. */
+  private fixture: ComponentFixture<BrewAddComponent> | undefined;
   /** Holds what is recorded, also when the view is gone. */
   private graph: BrewBrewingGraphComponent | undefined;
   private machine: MachineStub | undefined;
@@ -76,14 +87,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await this.connectScale(setup.scale);
     }
     if (setup.mode === 'form') {
-      // Ionic takes away what a closed dialog has shown.
-      void this.around
-        .openDialog(BrewAddComponent.COMPONENT_ID)
-        .then(() => this.fixture.destroy());
+      this.showForm();
+    } else {
+      await this.goToPage();
     }
-    this.fixture = TestBed.createComponent<BrewAddComponent | BaristaPage>(
-      setup.mode === 'form' ? BrewAddComponent : BaristaPage,
-    );
     let loaded = false;
     let watched = false;
     for (let frame = 0; frame < FRAMES_TO_BUILD; frame++) {
@@ -264,19 +271,16 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async leave(): Promise<void> {
-    if (this.fixture.componentRef.hostView.destroyed) {
-      return;
-    }
-    if (this.page instanceof BrewAddComponent) {
+    if (this.page instanceof BaristaPage) {
+      // Not awaited, as it waits for the answer to what the app asks.
+      void TestBed.inject(Router).navigateByUrl(PAGE_BEFORE);
+    } else if (!this.fixture.componentRef.hostView.destroyed) {
       // The live view lies over the form and goes first.
       this.around.closeDialog(BrewFlowComponent.COMPONENT_ID);
       this.find(
         'app-header-dismiss-button ion-button',
         'button to go back',
       ).click();
-    } else {
-      // As the router does with a page it goes back from.
-      this.fixture.destroy();
     }
     await advance();
   }
@@ -320,6 +324,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public async close(): Promise<readonly string[]> {
     try {
+      this.answerQuestions('yes');
       await this.leave();
       await advance(AFTERWARDS_MS);
       return [...this.around.errors, ...this.running()];
@@ -328,12 +333,20 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
   }
 
-  private get page(): BrewAddComponent | BaristaPage {
-    return this.fixture.componentInstance;
+  private showForm(): void {
+    this.fixture = TestBed.createComponent(BrewAddComponent);
+    this.page = this.fixture.componentInstance;
+    this.element = this.fixture.nativeElement as HTMLElement;
+    // Ionic takes away what a closed dialog has shown.
+    void this.around
+      .openDialog(BrewAddComponent.COMPONENT_ID)
+      .then(() => this.fixture.destroy());
   }
 
-  private get element(): HTMLElement {
-    return this.fixture.nativeElement as HTMLElement;
+  private async goToPage(): Promise<void> {
+    const harness = await RouterTestingHarness.create();
+    this.page = await harness.navigateByUrl(BARISTA_PAGE, BaristaPage);
+    this.element = harness.routeNativeElement;
   }
 
   private reportWeight(): void {

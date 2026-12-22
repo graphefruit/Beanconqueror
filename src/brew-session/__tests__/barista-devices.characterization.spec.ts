@@ -125,10 +125,11 @@ describe('A barista shot', () => {
       await driver.play(stopAtWeight, { from: 30_000 });
       return barista;
     };
-    /** The app has looked for the machine, asked and got a no. */
+    /** The app has looked for the machine, asked and got a no; what it asks later gets a yes. */
     const givenUp = async () => {
       const barista = await withoutItsMachine();
       await barista.driver.wait(15_000);
+      barista.driver.answerQuestions('yes');
       return barista;
     };
 

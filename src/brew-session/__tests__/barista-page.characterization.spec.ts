@@ -227,6 +227,31 @@ describe('The page of the barista mode', () => {
     );
   });
 
+  itKnownWrong(
+    'asks before it is left in the middle of a shot, which goes on to its end with "no"',
+    'goes without a word, and the shot is lost',
+    async () => {
+      const { driver, machine } = await open();
+      const asked = () => {
+        const { messages, dialogs } = driver.result();
+        return messages.length + dialogs.length;
+      };
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      const before = asked();
+      driver.answerQuestions('no');
+      await driver.leave();
+      const questions = asked() - before;
+
+      await driver.play(stopAtWeight, { from: 20_000 });
+      await driver.wait(3000);
+      const grams = driver
+        .result()
+        .shots.map(({ brew }) => brew.brew_beverage_quantity);
+      expect({ questions, grams }).toEqual({ questions: 1, grams: [35.9] });
+    },
+  );
+
   describe('once it is left', () => {
     it('has given the machine back and leaves the scale alone', async () => {
       const { driver, machine, pull } = await open();
@@ -254,18 +279,5 @@ describe('The page of the barista mode', () => {
       expect(messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
       expect(driver.running()).toEqual([]);
     });
-
-    itKnownWrong(
-      'has asked before, when a shot was running',
-      'goes without a word, and the shot is lost',
-      async () => {
-        const { driver, machine } = await open();
-        machine.pressProgram(1);
-        await driver.play(stopAtWeight, { to: 20_000 });
-        const { length } = driver.result().messages;
-        await driver.leave();
-        expect(driver.result().messages.length).toBe(length + 1);
-      },
-    );
   });
 });
