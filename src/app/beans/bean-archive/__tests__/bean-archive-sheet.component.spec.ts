@@ -221,9 +221,13 @@ describe('BeanArchiveSheetComponent', () => {
     expect(save).toHaveBeenCalledOnceWith({ rating: 3, note: 'Alt' });
   });
 
-  it('opens as a sheet named by its title', async () => {
+  it('opens as a sheet named by its title, the focus on that title', async () => {
+    const title = document.createElement('h1');
+    title.tabIndex = -1;
+    document.body.appendChild(title);
     const create = jasmine.createSpy('create').and.resolveTo({
       present: () => Promise.resolve(),
+      querySelector: (selector: string) => (selector === 'h1' ? title : null),
       onWillDismiss: () =>
         Promise.resolve({ data: { rating: 1, note: '' }, role: 'archived' }),
     });
@@ -245,6 +249,8 @@ describe('BeanArchiveSheetComponent', () => {
     );
 
     expect(answer).toEqual({ rating: 1, note: '' });
+    expect(document.activeElement).toBe(title);
+    title.remove();
     expect(create.calls.mostRecent().args[0].htmlAttributes).toEqual({
       'aria-label': '„Kiambu AA“ archivieren?',
     });
