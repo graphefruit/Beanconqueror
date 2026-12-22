@@ -1125,6 +1125,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const renderer = this.newRenderer();
+    if (this.maximizedRenderer) {
+      // The live view was opened before the form had found its devices.
+      renderer.setPaused(true);
+    }
     this.renderer = renderer;
     const mounted = await this.mountLive(
       renderer,

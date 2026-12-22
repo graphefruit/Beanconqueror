@@ -80,6 +80,18 @@ describe('BrewBrewingComponent full-screen views', () => {
         .toEqual(['brew-brewing-graph']);
     });
 
+    it('has it also when the form finds its devices only under it', async () => {
+      await form.open();
+      await form.openLiveView();
+      await form.connect();
+      await form.press('start');
+
+      expect(await form.paints(1, 2)).toEqual(['brew-flow']);
+
+      await form.leaveLiveView();
+      expect(await form.paints(3, 4)).toEqual(['brew-brewing-graph']);
+    });
+
     it('loses no reading while it comes and goes', async () => {
       await form.open();
       await form.connect();

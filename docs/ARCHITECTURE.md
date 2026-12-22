@@ -1382,6 +1382,9 @@ flowchart LR
   actions, the timer, the connected devices, each reading, the first drip and a
   handle for the graph. The maximised controls get the timer and the bar. What
   runs a brew later hands them the same, and the views stay as they are.
+- The live view draws the graph a second time from the same buffers, and the
+  graph it covers rests, so only one of them paints. A reading goes into the
+  record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).
 - The behaviour is pinned by browser tests
   (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,
