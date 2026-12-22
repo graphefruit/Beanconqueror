@@ -337,11 +337,11 @@
       </ion-card>
   }
 } @else if (!baristamode && away(); as texts) {
-  @let stop = machine().type === PREPARATION_DEVICE_TYPE_ENUM.MOVE2 || sanremoGroup().control ? targets()?.stopAtWeight : 0;
+  @let stop = awayStop();
   <!-- The machine did not answer: nothing to choose, but the stop the brew starts with stays in sight. -->
-  <section #awayGroup class="sanremo-group" aria-labelledby="sanremo-group-title">
+  <section #awayGroup class="sanremo-group" aria-labelledby="machine-group-title">
     <ion-list class="bq-rows" inset>
-      <p class="sanremo-name" id="sanremo-group-title" role="listitem"
+      <p class="sanremo-name" id="machine-group-title" role="listitem"
          [attr.aria-label]="texts.titleSpoken | translate: texts.titleParams">{{ texts.title | translate: texts.titleParams }}</p>
       <ion-item class="sanremo-navrow" [lines]="canConnectAgain() || stop ? 'full' : 'none'">
         <ion-label>

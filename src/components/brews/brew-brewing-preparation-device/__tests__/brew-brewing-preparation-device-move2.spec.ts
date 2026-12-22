@@ -184,7 +184,7 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     expect(text).toContain('PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT');
     expect(text).toContain('36.5 g');
     expect(awayGroup()?.getAttribute('aria-labelledby')).toBe(
-      'sanremo-group-title',
+      'machine-group-title',
     );
     expect(settings()).toBeNull();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
@@ -199,6 +199,15 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     await pass(NEXT_TRY_MS);
     expect(ble.connects).toBeGreaterThan(tries);
     expect(component.preparationDevice).toBe(machine);
+  });
+
+  it('shows the stop that was typed before the machine went out of reach', async () => {
+    await connect();
+    params.stopAtWeight = 41.5;
+
+    await lose();
+
+    expect(awayGroup()?.textContent).toContain('41.5 g');
   });
 
   it('shows the settings again once the driver got through', async () => {

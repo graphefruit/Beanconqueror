@@ -369,7 +369,6 @@ export class BrewBrewingPreparationDeviceComponent
 
   public preparation: Preparation = undefined;
   public settings: Settings = undefined;
-  public PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   public customXeniaOptions = {
     cssClass: 'xenia-script-chooser',
@@ -455,6 +454,16 @@ export class BrewBrewingPreparationDeviceComponent
       ? AWAY_TEXTS[machine.type]
       : undefined;
   });
+  /**
+   * The stop the brew starts with, which its group keeps in sight. A Sanremo
+   * YOU that only records is not stopped.
+   */
+  protected readonly awayStop = computed(() =>
+    this.shownMachine().type === PreparationDeviceType.MOVE2 ||
+    this.sanremoGroup().control
+      ? this.targets()?.stopAtWeight
+      : undefined,
+  );
   /**
    * "Connect again" of the Move 2, whose driver can. Not while the brew runs:
    * the driver tries by itself, and the stop goes to the machine it holds.
