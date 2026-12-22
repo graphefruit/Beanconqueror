@@ -29,16 +29,16 @@ import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
-import {
-  hasBeanParts,
-  repeatBeansState,
-} from '../stores/brews/brew-bean-rules';
+import { repeatBeansState } from '../stores/brews/brew-bean-rules';
 import { DRAFT_FIELDS } from '../stores/brews/brew-draft';
-import { draftFrom, writeValues } from '../stores/brews/brew-draft-rules';
+import {
+  draftFrom,
+  emptiedOnSave,
+  writeValues,
+} from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import {
   brewFieldVisible,
-  clearsHiddenValue,
   managedBrewParameters,
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
@@ -345,7 +345,7 @@ export class UIBrewHelper {
 
   /**
    * Empties the values of fields that are switched off, except the times and
-   * quantities in `kept` (see `clearsHiddenValue`).
+   * quantities in `kept` (see `emptiedOnSave`).
    */
   public cleanInvisibleBrewData(
     brew: Brew,
@@ -355,85 +355,10 @@ export class UIBrewHelper {
       brew.getPreparation(),
       this.uiSettingsStorage.getSettings(),
     );
-    const clears = (key: MeasuredBrewField) =>
-      clearsHiddenValue(parameters, key, kept);
-
-    const mill: Mill = brew.getMill();
-    // The parts of several beans hold their weights also when a weight is
-    // hidden; the totals follow from them.
-    const severalBeans = hasBeanParts(brew);
-
-    if (!parameters.grind_size) {
-      brew.grind_size = '';
-    }
-    if (!parameters.grind_weight && !severalBeans) {
-      brew.grind_weight = 0;
-    }
-
-    if (!mill.has_timer || !parameters.mill_timer) {
-      brew.mill_timer = 0;
-      brew.mill_timer_milliseconds = 0;
-    }
-    if (!mill.has_adjustable_speed || !parameters.mill_speed) {
-      brew.mill_speed = 0;
-    }
-    if (!parameters.pressure_profile) {
-      brew.pressure_profile = '';
-    }
-    if (!parameters.brew_temperature) {
-      brew.brew_temperature = 0;
-    }
-    if (clears('brew_temperature_time')) {
-      brew.brew_temperature_time = 0;
-      brew.brew_temperature_time_milliseconds = 0;
-    }
-    if (clears('brew_time')) {
-      brew.brew_time = 0;
-      brew.brew_time_milliseconds = 0;
-    }
-
-    if (clears('brew_quantity')) {
-      brew.brew_quantity = 0;
-    }
-    if (!parameters.coffee_type) {
-      brew.coffee_type = '';
-    }
-    if (!parameters.coffee_concentration) {
-      brew.coffee_concentration = '';
-    }
-    if (clears('coffee_first_drip_time')) {
-      brew.coffee_first_drip_time = 0;
-      brew.coffee_first_drip_time_milliseconds = 0;
-    }
-    if (clears('coffee_blooming_time')) {
-      brew.coffee_blooming_time = 0;
-      brew.coffee_blooming_time_milliseconds = 0;
-    }
-
-    if (!parameters.rating) {
-      brew.rating = 0;
-    }
-    if (!parameters.note) {
-      brew.note = '';
-    }
-    if (!parameters.tds) {
-      brew.tds = 0;
-    }
-    if (clears('brew_beverage_quantity')) {
-      brew.brew_beverage_quantity = 0;
-    }
-    if (!parameters.method_of_preparation_tool) {
-      brew.method_of_preparation_tools = [];
-    }
-    if (!parameters.water) {
-      brew.water = '';
-    }
-    if (!parameters.bean_weight_in && !severalBeans) {
-      brew.bean_weight_in = 0;
-    }
-    if (!parameters.vessel) {
-      brew.vessel = '';
-    }
+    writeValues(
+      brew,
+      emptiedOnSave(brew, { parameters, mill: brew.getMill(), measured: kept }),
+    );
     writeBeansToSave(brew);
   }
 

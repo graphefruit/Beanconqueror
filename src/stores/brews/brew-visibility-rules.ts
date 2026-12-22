@@ -75,19 +75,6 @@ export const MEASURED_BREW_FIELDS = [
 
 export type MeasuredBrewField = (typeof MEASURED_BREW_FIELDS)[number];
 
-/**
- * Whether saving a new brew empties the value of `key`: its field is
- * switched off, and it is not `kept` (measured in this brew). With "Start"
- * the timer runs whatever fields are shown.
- */
-export function clearsHiddenValue(
-  _parameters: IManageBrewParameter,
-  _key: BrewParameter,
-  _kept: ReadonlySet<string>,
-): boolean {
-  return !_parameters[_key] && !_kept.has(_key);
-}
-
 /** Whether the brew timer offers a button that takes the blooming time. */
 export function bloomTimerShown(
   _preparation: TimerPreparation,

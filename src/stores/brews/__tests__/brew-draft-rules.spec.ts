@@ -9,6 +9,8 @@ import {
   draftFrom,
   DraftPreparation,
   DraftStart,
+  emptied,
+  emptiedOnSave,
   isEmpty,
   PrefillSwitches,
   startsFromEarlierBrew,
@@ -16,6 +18,7 @@ import {
   valuesOfBrew,
   writeValues,
 } from '../brew-draft-rules';
+import { MEASURED_BREW_FIELDS } from '../brew-visibility-rules';
 
 type Lists = Record<DraftField, boolean>;
 
@@ -366,5 +369,86 @@ describe('draftFrom', () => {
 
     expect(brew).toEqual(LAST);
     expect(values).toEqual(FIRST);
+  });
+});
+
+describe('emptied', () => {
+  it('leaves the unit and hands out a value of its own', () => {
+    expect(emptied('brew_quantity')).toEqual({ brew_quantity: 0 });
+    expect(emptied('brew_time')).toEqual({
+      brew_time: 0,
+      brew_time_milliseconds: 0,
+    });
+    expect(emptied('method_of_preparation_tool')).not.toBe(
+      emptied('method_of_preparation_tool'),
+    );
+    expect(
+      emptied('method_of_preparation_tool').method_of_preparation_tools,
+    ).not.toBe(EMPTY_VALUES.method_of_preparation_tools);
+  });
+});
+
+describe('emptiedOnSave', () => {
+  const GRINDER = { has_timer: true, has_adjustable_speed: true };
+
+  function emptiedBy(
+    shown: readonly DraftField[],
+    measured: readonly DraftField[] = [],
+    brew: Partial<DraftValues> = {},
+    mill = GRINDER,
+  ): string[] {
+    return Object.keys(
+      emptiedOnSave(
+        { ...EMPTY_VALUES, ...brew },
+        { parameters: list(...shown), mill, measured: new Set(measured) },
+      ),
+    );
+  }
+
+  it('empties every field that is not in the form but bean, preparation and grinder', () => {
+    expect(emptiedBy(DRAFT_FIELDS)).toEqual([]);
+
+    const emptiedKeys = emptiedBy([]);
+    for (const kept of ['bean', 'method_of_preparation', 'mill', 'mill_burr']) {
+      expect(emptiedKeys).not.toContain(kept);
+    }
+    expect(emptiedKeys).toEqual(
+      jasmine.arrayContaining(['grind_size', 'note', 'vessel', 'tds']),
+    );
+  });
+
+  for (const field of MEASURED_BREW_FIELDS) {
+    it(`keeps ${field} that timer or device measured, also when its field is off`, () => {
+      expect(emptiedBy([], [field])).not.toContain(field);
+      expect(emptiedBy([])).toContain(field);
+      expect(emptiedBy([field])).not.toContain(field);
+    });
+  }
+
+  it('empties a hidden field that nothing measured', () => {
+    expect(emptiedBy([], MEASURED_BREW_FIELDS)).toContain('note');
+    expect(emptiedBy(['note'])).not.toContain('note');
+  });
+
+  it('empties speed and timer of a grinder that has none, also when they are shown', () => {
+    const plain = { has_timer: false, has_adjustable_speed: false };
+
+    expect(emptiedBy(DRAFT_FIELDS, [], {}, plain)).toEqual([
+      'mill_speed',
+      'mill_timer',
+      'mill_timer_milliseconds',
+    ]);
+  });
+
+  it('keeps the weights of several beans, which belong to its parts', () => {
+    const parts = [
+      { bean: 'a', grind_weight: 9 },
+      { bean: 'b', grind_weight: 9 },
+    ];
+
+    expect(emptiedBy([], [], { bean_parts: parts })).not.toContain(
+      'grind_weight',
+    );
+    expect(emptiedBy([])).toContain('grind_weight');
   });
 });

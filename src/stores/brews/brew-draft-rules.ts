@@ -4,8 +4,9 @@ import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import { storedFields } from '../../classes/storedFields';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
+import { jsonCopy } from '../core/read-only';
 import { formBeansOfParts } from './brew-bean-form-rules';
-import { beansFromPreviousBrew } from './brew-bean-rules';
+import { beansFromPreviousBrew, hasBeanParts } from './brew-bean-rules';
 import {
   BrewDraft,
   DRAFT_FIELDS,
@@ -18,9 +19,9 @@ import {
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 
 /**
- * How a brew starts from an earlier one, as pure functions: one rule for the
- * last brew, for "Repeat" and for a repeat without the form. What it asks of
- * the stored entries comes in as a lookup.
+ * How a brew starts from an earlier one and what is emptied when it is saved,
+ * as pure functions: one rule for the last brew, for "Repeat" and for a repeat
+ * without the form. What it asks of the stored entries comes in as a lookup.
  */
 
 /** The switches of the settings, or a preparation's own. */
@@ -86,16 +87,23 @@ const UNITS: ReadonlySet<keyof DraftValues> = new Set([
   'brew_beverage_quantity_type',
 ]);
 
+function valueKeys(field: DraftField): (keyof DraftValues)[] {
+  return DRAFT_KEYS[field].filter((key) => !UNITS.has(key));
+}
+
 /** Whether `values` hold nothing for the field. */
 export function isEmpty(
   field: DraftField,
   values: Readonly<Partial<DraftValues>>,
 ): boolean {
-  return DRAFT_KEYS[field]
-    .filter((key) => !UNITS.has(key))
-    .every((key) =>
-      isEqual(values[key] ?? EMPTY_VALUES[key], EMPTY_VALUES[key]),
-    );
+  return valueKeys(field).every((key) =>
+    isEqual(values[key] ?? EMPTY_VALUES[key], EMPTY_VALUES[key]),
+  );
+}
+
+/** The field without a value; its unit stays as chosen. */
+export function emptied(field: DraftField): Partial<DraftValues> {
+  return jsonCopy(pick(EMPTY_VALUES, valueKeys(field)));
 }
 
 /** What a stored brew has in the fields of a form; what it lacks is empty. */
@@ -270,4 +278,54 @@ function originOf(
     brew: config?.uuid ?? '',
     at: estimateCreatedAt(config?.unix_timestamp) / 1000,
   };
+}
+
+/** What every brew has, whatever its form shows. */
+const ALWAYS_KEPT: ReadonlySet<DraftField> = new Set([
+  'bean_type',
+  'method_of_preparation',
+  'mill',
+]);
+
+const WEIGHTS: ReadonlySet<DraftField> = new Set([
+  'grind_weight',
+  'bean_weight_in',
+]);
+
+/** The form a brew is saved from. */
+export interface SavedForm {
+  /** The fields that are switched on for its preparation. */
+  readonly parameters: Readonly<Partial<IManageBrewParameter>>;
+  readonly mill: {
+    readonly has_timer: boolean;
+    readonly has_adjustable_speed: boolean;
+  };
+  /** What the timer or a device measured in this brew; it is kept. */
+  readonly measured: ReadonlySet<DraftField>;
+}
+
+/**
+ * What saving a new brew empties: the values of fields its form does not show,
+ * and speed and timer of a grinder without them. The weights of several beans
+ * belong to its parts and stay; the totals follow from them.
+ */
+export function emptiedOnSave(
+  brew: Readonly<DraftValues>,
+  { parameters, mill, measured }: SavedForm,
+): Partial<DraftValues> {
+  const shows = (field: DraftField) =>
+    !!parameters[field] &&
+    (field !== 'mill_timer' || mill.has_timer) &&
+    (field !== 'mill_speed' || mill.has_adjustable_speed);
+  const severalBeans = hasBeanParts(brew);
+  return Object.assign(
+    {},
+    ...DRAFT_FIELDS.filter(
+      (field) =>
+        !shows(field) &&
+        !measured.has(field) &&
+        !ALWAYS_KEPT.has(field) &&
+        !(severalBeans && WEIGHTS.has(field)),
+    ).map(emptied),
+  ) as Partial<DraftValues>;
 }
