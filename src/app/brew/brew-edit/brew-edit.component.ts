@@ -63,6 +63,7 @@ import {
   brewFormState,
 } from '../../../stores/brews/brew-form-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { injectFooterShown } from '../brew-footer';
 
 declare var window;
 
@@ -122,8 +123,12 @@ export class BrewEditComponent implements OnInit {
   }
   public data: Brew = new Brew();
   public settings: Settings;
-  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
+  /** False while the keyboard is open. */
   public readonly showFooter = signal(true);
+  protected readonly footerShown = injectFooterShown(
+    () => !this.showFooter(),
+    () => this.brewForm()?.barButtons().phase,
+  );
   private readonly formStart = signal<BrewFormState | undefined>(undefined);
   /** Until the form has filled itself in, it is marked busy. */
   public readonly filling = computed(() => this.formStart() === undefined);

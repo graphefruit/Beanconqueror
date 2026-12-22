@@ -132,6 +132,19 @@ async function endByDevice(page: Page): Promise<void> {
   });
 }
 
+/**
+ * The keyboard of a phone opens: the page gets that much less height, and
+ * Capacitor tells it. The browser has none, so both are done here.
+ */
+async function openKeyboard(page: Page, height = 335): Promise<void> {
+  const tell = (event: string) =>
+    page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+  const screen = page.viewportSize()!;
+  await tell('keyboardWillShow');
+  await page.setViewportSize({ ...screen, height: screen.height - height });
+  await tell('keyboardDidShow');
+}
+
 // Untitled, so that the tests keep their names.
 test.describe(() => {
   test.beforeEach(async ({ page }) => start(page));
@@ -380,6 +393,36 @@ test.describe(() => {
 
     await brewAction(page, 'Edit');
     await expect(timeField(page)).toHaveValue(shown);
+  });
+
+  test('"Done" stays above the open keyboard while the brew runs, and the field above it', async ({
+    page,
+  }) => {
+    await openAddBrew(page);
+    await startTimer(page);
+    const notes = brewField(page, 'Notes');
+    // Into the lower part of the screen, where the keyboard will open.
+    await notes.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+    await notes.click();
+
+    await openKeyboard(page);
+
+    const done = page.getByRole('button', { name: DONE });
+    await expect(done).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const [field, button] = [
+          await notes.boundingBox(),
+          await done.boundingBox(),
+        ];
+        return field!.y + field!.height <= button!.y;
+      })
+      .toBe(true);
+    await expect(notes).toBeFocused();
+    await done.click();
+    await expect(
+      page.getByRole('button', { name: 'Resume timer' }),
+    ).toBeVisible();
   });
 
   test('the live view starts the brew, shows its values and goes back to the form after "Done"', async ({

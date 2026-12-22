@@ -96,6 +96,7 @@ import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { injectFooterShown } from '../brew-footer';
 
 // Define this interface if not already globally available or imported
 interface IEventPayload {
@@ -189,8 +190,12 @@ export class BrewAddComponent implements OnDestroy {
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
 
-  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
+  /** False while the keyboard is open. */
   public readonly showFooter = signal(true);
+  protected readonly footerShown = injectFooterShown(
+    () => !this.showFooter(),
+    () => this.brewForm()?.barButtons().phase,
+  );
   private formStart: BrewFormState | undefined;
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
