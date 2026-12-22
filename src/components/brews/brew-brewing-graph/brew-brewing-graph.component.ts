@@ -61,6 +61,11 @@ import {
   type TimedWeight,
 } from '../../../brew-session/rules/flow-rules';
 import {
+  amountOnSecondCell,
+  weighedAmount,
+  type WeighedAmount,
+} from '../../../brew-session/rules/measured-weight';
+import {
   inTenths,
   type ScaleReading,
 } from '../../../brew-session/rules/scale-reading';
@@ -1344,15 +1349,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
       if (scale && !this.scaleTareSubscription) {
         this.scaleTareSubscription = scale.tareEvent.subscribe(() => {
-          // Timer pressed
-          if (
-            this.data.getPreparation().style_type !==
-            PREPARATION_STYLE_TYPE.ESPRESSO
-          ) {
-            this.data.brew_quantity = 0;
-          } else {
-            this.data.brew_beverage_quantity = 0;
-          }
+          this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
           this.brewComponent.publishBrewRatio();
           this.changeDetectorRef.markForCheck();
         });
@@ -3865,42 +3862,28 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setScaleWeight(_weight: number) {
-    if (
-      this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
-    ) {
-      if (_weight > 0) {
-        this.brewComponent.measured.add('brew_quantity');
-        this.data.brew_quantity = this.uiHelper.toFixedIfNecessary(_weight, 1);
-      }
-    } else {
-      if (_weight > 0) {
-        this.brewComponent.measured.add('brew_beverage_quantity');
-        // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
-        this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
-          _weight,
-          1,
-        );
-      }
-    }
+    this.takeAmount(
+      weighedAmount(this.data.getPreparation().style_type),
+      _weight,
+    );
     this.brewComponent.checkChanges();
   }
 
   private __setScaleSecondWeight(_weight: number) {
-    if (
-      this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
-    ) {
-      if (_weight > 0) {
-        this.brewComponent.measured.add('brew_beverage_quantity');
-        // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
-        this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
-          _weight,
-          1,
-        );
-        this.brewComponent.publishBrewRatio();
-      }
-    } else {
-      // Pah. Shit here.
+    const amount = amountOnSecondCell(this.data.getPreparation().style_type);
+    if (amount && this.takeAmount(amount, _weight)) {
+      this.brewComponent.publishBrewRatio();
     }
+  }
+
+  /** Whether the brew takes the weight as that amount: an empty scale leaves it as it was. */
+  private takeAmount(_amount: WeighedAmount, _weight: number): boolean {
+    if (!(_weight > 0)) {
+      return false;
+    }
+    this.brewComponent.measured.add(_amount);
+    this.data[_amount] = this.uiHelper.toFixedIfNecessary(_weight, 1);
+    return true;
   }
 
   public async preparationChanged() {
