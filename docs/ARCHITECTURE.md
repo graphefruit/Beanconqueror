@@ -1201,6 +1201,23 @@ profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
 last of them leaves.
 
+### One supplier per value
+
+A scale, a pressure sensor or a thermometer can stand beside a machine that
+measures the same. Which of them a brew takes a value from is one rule,
+`sourcesOf()` (`src/brew-session/rules/measure-sources.ts`): the machine where
+`MACHINE_CAPABILITIES` says that it sends the value while its shot runs, else the
+device beside it; a pressure sensor counts for espresso only. The rule also says
+whose readings count the time that the values are stored with, what can end the
+shot, and which connected device is not used for this brew and why.
+
+From the start of a brew to its reset `recordingSources()` holds the suppliers. A
+device that fails leaves a gap, which no other one fills; one that was missing at
+the start may join later, but never a machine.
+
+The brew form does not ask this rule yet. There every connected device still
+writes into the curve of its value, also beside a machine that writes into it.
+
 ### Barista mode
 
 `/baristamode` (`src/app/baristamode/`) is a separate interface with barista,

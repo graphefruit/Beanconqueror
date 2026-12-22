@@ -1,0 +1,304 @@
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
+import { MACHINE_CAPABILITIES } from '../machine-capabilities';
+import {
+  recordingSources,
+  sourcesOf,
+  type ConnectedForBrew,
+  type MeasureSources,
+} from '../measure-sources';
+
+/**
+ * The tables are read as they stand: two spaces or more end a cell, a line of
+ * one cell is a heading, "-" is nobody. "cells" is a scale with two of them,
+ * "sensor" the pressure sensor.
+ */
+function rowsOf(table: string): Record<string, string>[] {
+  const [names, ...lines] = table
+    .split('\n')
+    .map((line) => line.trim().split(/ {2,}/))
+    .filter((cells) => cells.length > 1);
+  return lines.map((cells) =>
+    Object.fromEntries(names.map((name, i) => [name, cells[i]])),
+  );
+}
+
+/** "espresso" and "SANREMO_YOU scale sensor" of a table. */
+function brewWith(kind: string, connected: string): ConnectedForBrew {
+  const words = connected.split(' ');
+  return {
+    machine: Object.values(PreparationDeviceType).find((type) =>
+      words.includes(type),
+    ),
+    scale: words.includes('scale') || words.includes('cells'),
+    twoWeights: words.includes('cells'),
+    pressureSensor: words.includes('sensor'),
+    thermometer: words.includes('thermometer'),
+    espresso: kind !== 'filter',
+    barista: kind === 'barista',
+  };
+}
+
+/** The answer in the words of the tables. */
+function asRow(sources: MeasureSources): Record<string, string> {
+  const inWords = (names: readonly string[]) =>
+    names.join(' ').replaceAll('pressureSensor', 'sensor') || '-';
+  const ends = Object.entries(sources.endBy).filter(([, can]) => can);
+  return {
+    weight: sources.weight ?? '-',
+    second: sources.secondWeight ?? '-',
+    pressure: inWords([sources.pressure ?? '-']),
+    temperature: sources.temperature ?? '-',
+    water: sources.water ?? '-',
+    clock: sources.clock ?? '-',
+    'ends by': inWords(ends.map(([by]) => by)),
+    unused: inWords(sources.unused.map(({ device }) => device)),
+  };
+}
+
+const MACHINES = ['nothing', ...Object.values(PreparationDeviceType)];
+const KINDS = ['espresso', 'filter', 'barista'];
+
+/** Everything that can be connected for a kind of brew. */
+function everythingFor(kind: string): readonly ConnectedForBrew[] {
+  const beside = ['', 'scale', 'cells'].flatMap((scale) =>
+    ['', 'sensor'].flatMap((sensor) =>
+      ['', 'thermometer'].map((last) => `${scale} ${sensor} ${last}`),
+    ),
+  );
+  return MACHINES.flatMap((machine) =>
+    beside.map((devices) => brewWith(kind, `${machine} ${devices}`)),
+  );
+}
+
+const VALUES = [
+  'weight',
+  'secondWeight',
+  'pressure',
+  'temperature',
+  'water',
+] as const;
+
+describe('the sources of a brew', () => {
+  for (const { brew, connected, ...sources } of rowsOf(`
+    brew      connected                             weight   second  pressure  temperature  water    clock        ends by           unused
+    no machine is connected, also where the method has one
+    espresso  nothing                               -        -       -         -            -        -            -                 -
+    espresso  scale sensor thermometer              scale    -       sensor    thermometer  -        weight       weight            -
+    espresso  scale                                 scale    -       -         -            -        weight       weight            -
+    espresso  cells                                 scale    -       -         -            -        weight       weight            -
+    espresso  sensor                                -        -       sensor    -            -        pressure     pressure          -
+    espresso  sensor thermometer                    -        -       sensor    thermometer  -        pressure     pressure          -
+    espresso  thermometer                           -        -       -         thermometer  -        temperature  -                 -
+    filter    scale sensor                          scale    -       -         -            -        weight       -                 sensor
+    filter    cells thermometer                     scale    scale   -         thermometer  -        weight       -                 -
+    filter    sensor                                -        -       -         -            -        -            -                 sensor
+    filter    thermometer                           -        -       -         thermometer  -        temperature  -                 -
+
+    a machine that sends pressure, temperature and water
+    espresso  SANREMO_YOU cells sensor thermometer  scale    -       machine   machine      machine  weight       weight            sensor thermometer
+    espresso  SANREMO_YOU sensor                    -        -       machine   machine      machine  pressure     pressure          sensor
+    espresso  SANREMO_YOU                           -        -       machine   machine      machine  pressure     pressure          -
+    filter    SANREMO_YOU cells sensor thermometer  scale    scale   machine   machine      machine  weight       -                 sensor thermometer
+    filter    SANREMO_YOU                           -        -       machine   machine      machine  pressure     -                 -
+    barista   SANREMO_YOU scale sensor thermometer  scale    -       machine   machine      machine  weight       weight machine    sensor thermometer
+    barista   SANREMO_YOU                           -        -       machine   machine      machine  pressure     pressure machine  -
+
+    a machine that weighs
+    espresso  METICULOUS cells sensor thermometer   machine  -       machine   thermometer  -        weight       machine           scale sensor
+    espresso  METICULOUS                            machine  -       machine   -            -        weight       machine           -
+    filter    METICULOUS cells sensor thermometer   machine  -       machine   thermometer  -        weight       machine           scale sensor
+    filter    METICULOUS                            machine  -       machine   -            -        weight       machine           -
+
+    a machine that sends pressure and temperature
+    espresso  XENIA cells sensor thermometer        scale    -       machine   machine      -        weight       weight            sensor thermometer
+    espresso  XENIA scale sensor                    scale    -       machine   machine      -        weight       weight            sensor
+    espresso  XENIA                                 -        -       machine   machine      -        pressure     pressure          -
+    filter    XENIA cells sensor thermometer        scale    scale   machine   machine      -        weight       -                 sensor thermometer
+    filter    XENIA                                 -        -       machine   machine      -        pressure     -                 -
+    barista   XENIA scale                           scale    -       machine   machine      -        weight       weight            -
+
+    a machine that sends the pressure, and its temperature only at the start
+    espresso  MOVE2 cells sensor thermometer        scale    -       machine   thermometer  -        weight       weight            sensor
+    espresso  MOVE2 scale sensor                    scale    -       machine   machine      -        weight       weight            sensor
+    espresso  MOVE2                                 -        -       machine   machine      -        pressure     pressure          -
+    filter    MOVE2 cells sensor thermometer        scale    scale   machine   thermometer  -        weight       -                 sensor
+    filter    MOVE2                                 -        -       machine   machine      -        pressure     -                 -
+
+    machines whose shots are imported
+    espresso  GAGGIMATE cells sensor thermometer    scale    -       sensor    thermometer  -        weight       weight            -
+    espresso  GAGGIMATE                             -        -       -         -            -        -            -                 -
+    filter    GAGGIMATE cells sensor thermometer    scale    scale   -         thermometer  -        weight       -                 sensor
+    filter    GAGGIMATE                             -        -       -         -            -        -            -                 -
+    espresso  GAGGIUINO cells sensor thermometer    scale    -       sensor    thermometer  -        weight       weight            -
+    espresso  GAGGIUINO                             -        -       -         -            -        -            -                 -
+    filter    GAGGIUINO cells sensor thermometer    scale    scale   -         thermometer  -        weight       -                 sensor
+    filter    GAGGIUINO                             -        -       -         -            -        -            -                 -
+  `)) {
+    it(`${brew} with ${connected}`, () => {
+      expect(asRow(sourcesOf(brewWith(brew, connected)))).toEqual(sources);
+    });
+  }
+
+  it('are those without a machine while the method has none', () => {
+    for (const brew of KINDS.flatMap(everythingFor)) {
+      const without = sourcesOf({ ...brew, machine: undefined });
+      for (const machine of [PreparationDeviceType.NONE, null]) {
+        expect(sourcesOf({ ...brew, machine })).toEqual(without);
+      }
+    }
+  });
+
+  it('take all that a machine sends from the machine, whatever is beside it', () => {
+    for (const brew of KINDS.flatMap(everythingFor)) {
+      const { live = [] } = MACHINE_CAPABILITIES[brew.machine] ?? {};
+      const sources = sourcesOf(brew);
+      expect(sources.machine).toBe(live.length > 0 ? brew.machine : null);
+      for (const reading of live) {
+        expect(sources[reading === 'flow' ? 'weight' : reading]).toBe(
+          'machine',
+        );
+      }
+    }
+  });
+
+  it('name every connected device once: for a value, or as unused', () => {
+    for (const brew of KINDS.flatMap(everythingFor)) {
+      const sources = sourcesOf(brew);
+      const used = new Set<string>(VALUES.map((value) => sources[value]));
+      const unused = sources.unused.map(({ device }) => device);
+      for (const device of [
+        'scale',
+        'pressureSensor',
+        'thermometer',
+      ] as const) {
+        const named = [used.has(device), unused.includes(device)];
+        expect(named.filter(Boolean).length).toBe(brew[device] ? 1 : 0);
+      }
+      expect(unused).not.toContain('machine');
+    }
+  });
+
+  it('say why nothing is taken from a device', () => {
+    const unused = (kind: string, connected: string) =>
+      sourcesOf(brewWith(kind, connected)).unused;
+    expect(unused('espresso', 'METICULOUS scale sensor')).toEqual([
+      { device: 'scale', why: 'machineMeasures' },
+      { device: 'pressureSensor', why: 'machineMeasures' },
+    ]);
+    expect(unused('espresso', 'XENIA thermometer')).toEqual([
+      { device: 'thermometer', why: 'machineMeasures' },
+    ]);
+    expect(unused('filter', 'GAGGIMATE sensor')).toEqual([
+      { device: 'pressureSensor', why: 'espressoOnly' },
+    ]);
+    expect(unused('filter', 'MOVE2 sensor')).toEqual([
+      { device: 'pressureSensor', why: 'machineMeasures' },
+    ]);
+  });
+});
+
+describe('the sources of a brew that is recorded', () => {
+  for (const { brew, began, now, ...sources } of rowsOf(`
+    brew      began                     now                             weight   second  pressure  temperature  water    clock        ends by           unused
+    a device fails
+    espresso  scale sensor              sensor                          scale    -       sensor    -            -        pressure     pressure          -
+    espresso  scale                     nothing                         scale    -       -         -            -        -            -                 -
+    espresso  scale sensor              scale                           scale    -       sensor    -            -        weight       weight            -
+    espresso  sensor                    nothing                         -        -       sensor    -            -        -            -                 -
+    espresso  sensor thermometer        thermometer                     -        -       sensor    thermometer  -        temperature  -                 -
+    espresso  scale thermometer         scale                           scale    -       -         thermometer  -        weight       weight            -
+    filter    cells                     nothing                         scale    scale   -         -            -        -            -                 -
+    espresso  SANREMO_YOU scale sensor  SANREMO_YOU sensor              scale    -       machine   machine      machine  pressure     pressure          sensor
+    espresso  SANREMO_YOU scale sensor  scale sensor thermometer        scale    -       machine   machine      machine  weight       weight            sensor thermometer
+    espresso  SANREMO_YOU               sensor                          -        -       machine   machine      machine  -            -                 sensor
+    barista   SANREMO_YOU scale         SANREMO_YOU                     scale    -       machine   machine      machine  pressure     pressure machine  -
+    barista   SANREMO_YOU scale         scale                           scale    -       machine   machine      machine  weight       weight            -
+    espresso  METICULOUS scale sensor   scale sensor                    machine  -       machine   -            -        -            -                 scale sensor
+    espresso  METICULOUS thermometer    thermometer                     machine  -       machine   thermometer  -        temperature  -                 -
+    espresso  MOVE2 scale               MOVE2                           scale    -       machine   machine      -        pressure     pressure          -
+    espresso  MOVE2 thermometer         MOVE2                           -        -       machine   thermometer  -        pressure     pressure          -
+
+    a device joins
+    espresso  nothing                   scale sensor thermometer        scale    -       sensor    thermometer  -        weight       weight            -
+    espresso  scale                     scale sensor                    scale    -       sensor    -            -        weight       weight            -
+    espresso  sensor                    scale sensor                    scale    -       sensor    -            -        weight       weight            -
+    filter    scale                     scale sensor                    scale    -       -         -            -        weight       -                 sensor
+    filter    nothing                   cells thermometer               scale    scale   -         thermometer  -        weight       -                 -
+    filter    scale                     cells                           scale    scale   -         -            -        weight       -                 -
+    espresso  SANREMO_YOU               SANREMO_YOU scale sensor        scale    -       machine   machine      machine  weight       weight            sensor
+    espresso  METICULOUS                METICULOUS scale sensor         machine  -       machine   -            -        weight       machine           scale sensor
+    espresso  METICULOUS                METICULOUS thermometer          machine  -       machine   thermometer  -        weight       machine           -
+    filter    METICULOUS                METICULOUS cells                machine  -       machine   -            -        weight       machine           scale
+    espresso  MOVE2                     MOVE2 thermometer               -        -       machine   machine      -        pressure     pressure          thermometer
+    espresso  GAGGIMATE                 GAGGIMATE scale sensor          scale    -       sensor    -            -        weight       weight            -
+
+    a machine joins, or takes the place of the one before
+    espresso  nothing                   METICULOUS                      -        -       -         -            -        -            -                 machine
+    espresso  scale sensor              SANREMO_YOU scale sensor        scale    -       sensor    -            -        weight       weight            machine
+    espresso  scale                     MOVE2 scale sensor thermometer  scale    -       sensor    thermometer  -        weight       weight            machine
+    barista   scale                     SANREMO_YOU scale               scale    -       -         -            -        weight       weight            machine
+    espresso  scale                     GAGGIMATE scale                 scale    -       -         -            -        weight       weight            -
+    espresso  SANREMO_YOU scale         METICULOUS scale                scale    -       machine   machine      machine  weight       weight            machine
+    espresso  SANREMO_YOU               METICULOUS                      -        -       machine   machine      machine  -            -                 machine
+  `)) {
+    it(`${brew} that began with ${began}, now with ${now}`, () => {
+      const held = sourcesOf(brewWith(brew, began));
+      expect(asRow(recordingSources(held, brewWith(brew, now)))).toEqual(
+        sources,
+      );
+    });
+  }
+
+  it('leave a gap for a device as well that joined after the start', () => {
+    const scale = brewWith('espresso', 'scale');
+    const joined = recordingSources(
+      sourcesOf(scale),
+      brewWith('espresso', 'scale sensor'),
+    );
+    expect(recordingSources(joined, scale).pressure).toBe('pressureSensor');
+    expect(
+      recordingSources(joined, brewWith('espresso', 'SANREMO_YOU')).pressure,
+    ).toBe('pressureSensor');
+  });
+
+  it('are again those of the start once everything is back', () => {
+    for (const brew of KINDS.flatMap(everythingFor)) {
+      const start = sourcesOf(brew);
+      const nothing = brewWith(
+        brew.espresso ? 'espresso' : 'filter',
+        'nothing',
+      );
+      const without = recordingSources(start, nothing);
+      expect(without.clock).toBeNull();
+      expect(recordingSources(without, brew)).toEqual(start);
+      expect(recordingSources(start, brew)).toEqual(start);
+    }
+  });
+
+  it('keep whoever delivers a value, and take none from a machine that joins', () => {
+    for (const kind of KINDS) {
+      for (const began of everythingFor(kind)) {
+        const held = sourcesOf(began);
+        for (const now of everythingFor(kind)) {
+          const sources = recordingSources(held, now);
+          const changed = VALUES.filter(
+            (value) => sources[value] !== held[value],
+          );
+          expect(changed.filter((value) => held[value] !== null)).toEqual([]);
+          expect(changed.map((value) => sources[value])).not.toContain(
+            'machine',
+          );
+          expect(sources.machine).toBe(held.machine);
+        }
+      }
+    }
+  });
+
+  it('say of a machine that it connected after the start', () => {
+    const { unused } = recordingSources(
+      sourcesOf(brewWith('espresso', 'nothing')),
+      brewWith('espresso', 'XENIA'),
+    );
+    expect(unused).toEqual([{ device: 'machine', why: 'afterStart' }]);
+  });
+});
