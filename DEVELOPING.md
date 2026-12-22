@@ -423,10 +423,14 @@ statistics, start-up or backups.
   is measured with every tier but has no budget yet; its `PERF` lines (`brew save`, `brew edit`)
   set it once there are runs on an idle machine. `work` of `brew save` leaves out the form's fixed
   50 ms before it stores.
+- Changing the preparation or the grinder in the open brew form, which starts with the values of
+  the last brew, is measured with every tier as well (from the tap that takes the choice until its
+  chooser is gone and the form is quiet; `preparation change`, `grinder change`). No budget yet.
 - `e2e/perf/transitions.perf.ts` measures transitions between screens with 30,000 brews: from the
   tap until the next screen is shown and quiet, and the frames in between (longest frame, frames
-  over 50 ms; `recordFrames` in `perf.ts`; the first frame runs from the tap itself). Today one case, switching between the tabs after each
-  was built once. No budgets yet; they follow from the first runs on an idle machine.
+  over 50 ms; `measureTap` in `perf.ts`; the first frame runs from the tap itself). Today: switching
+  between the tabs after each was built once, the grinder form and the grinder detail. No budgets
+  yet; they follow from the first runs on an idle machine.
 - The production build fails when the initial bundle (main script and styles) grows more than
   20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
   `angular.json`). Set both again from a new measurement when the bundle shrinks.
@@ -434,6 +438,16 @@ statistics, start-up or backups.
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
   30 s windows record frame times, long tasks and how long the graph showed old values
   (`LIVE_GRAPH_BUDGETS`). Run it alone with `pnpm e2e:perf e2e/perf/live-graph.perf.ts`.
+- The same spec measures the start that opens the live view by itself, also with milliseconds, and
+  the way back into the form after "Done" (`live view …`, `-g "live view"` runs them alone): from the
+  tap until the view draws the first reading, the longest frame, the long tasks and the longest time
+  the view then shows old readings. No budgets yet, but a run fails when a reading of the simulation
+  is missing in the saved brew.
+- The longest frame and the frames over 50 ms are those from the tap until it has settled. The start
+  into the live view, the way back and a changed field also count the frames of the quiet second
+  after it: there the drawing begins only once the content is shown, and holds up frames with work
+  too short for a long task. `e2e/perf/measure-tap.perf.ts` checks the measuring itself on a page
+  whose frames are known.
 - The brew charts count as drawn when every chart canvas of the segment has been painted on and
   nothing has painted on them for one second: the empty canvases are in the document long before
   their charts. The run records the painting calls on canvases for this (`brewChartsFirstDraw`,
@@ -560,7 +574,10 @@ run deletes the app's data.
 `e2e/perf/live-graph.perf.ts` on the phone: the live graph in the brew form and maximized while
 the browser's simulation feeds it (the test hides Capacitor from Ionic's platform detection for
 this, so no scale is needed), two 30 s windows each, `DEVICE_RUNS` runs (default 3) after a
-warm-up run. It measures only; the `DEVICE` lines are the baseline for changes to the graph.
+warm-up run. It also takes the start that opens the live view by itself, without and with
+milliseconds, and the way back into the form after a brew of 30 s; `-g "live view"` runs these
+alone. Their brews are saved to count the readings, and a lost reading fails the run. No budget is
+checked: the `DEVICE` lines are the baseline for changes to the graph.
 
 Two more specs check what only a phone shows; they pass or fail instead of measuring:
 
@@ -603,9 +620,10 @@ How it works:
   the local port `DEVICE_CDP_PORT` (default 9333). Playwright's experimental `_android` API is
   not used: it installs driver apps of its own on the phone.
 - Per data set (`DEVICE_TIERS`, default 0, 7,000 and 15,000 synthetic brews, each with 1,000
-  beans) the app's data is deleted, the data set is written into the running app's IndexedDB as
-  in `e2e/support/seed.ts`, and the app is stopped. The generated backup ZIP is copied into the
-  app's external files directory for the import.
+  beans) the app's data is deleted and the app started once. Then a plain file of the app takes its
+  place in the WebView, so the app cannot store anything over the data, the data set is written into
+  its IndexedDB as in `e2e/support/seed.ts`, and the app is stopped. The generated backup ZIP is
+  copied into the app's external files directory for the import.
 - Each run (`DEVICE_RUNS`, default 5) starts the app cold twice (`am force-stop`, caches kept):
   start, memory, brew list and saving a new brew; then start, bean list, export and import. The
   import puts the data set back for the next run.
