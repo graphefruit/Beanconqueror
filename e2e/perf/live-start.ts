@@ -65,6 +65,18 @@ export function withLiveViewOnStart(
     brew_milliseconds: milliseconds,
     temperature_id: THERMOMETER.id,
     temperature_type: 'ETI',
+    // The app notes a connection in its settings when the last one is some minutes ago, and its
+    // automatic backup would then run into the measurement. A date far ahead keeps it from that.
+    known_bluetooth_devices: [
+      {
+        kind: 'TEMPERATURE',
+        type: 'ETI',
+        ...THERMOMETER,
+        label: '',
+        last_connected: Date.UTC(2100, 0, 1) / 1000,
+        platform: 'android',
+      },
+    ],
     // Its message could still be leaving the screen when the brew starts.
     bluetooth_devices_show_connection_messages: false,
   };

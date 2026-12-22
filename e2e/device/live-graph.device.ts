@@ -54,11 +54,17 @@ import {
 
 const RUNS = Number(process.env.DEVICE_RUNS ?? 3);
 const BREWS = 3;
-const DATA = generateDataSet({
+const GENERATED = generateDataSet({
   brews: BREWS,
   beans: 2,
   archivedBeanShare: 0,
 });
+const DATA = {
+  ...GENERATED,
+  // The app cannot write its automatic backup while Capacitor is hidden from it (`simulateValues`).
+  // Its message about that would lie over the graph and its buttons.
+  SETTINGS: [{ ...GENERATED.SETTINGS[0], show_backup_issues: false }],
+};
 
 test.describe.configure({ mode: 'serial' });
 
