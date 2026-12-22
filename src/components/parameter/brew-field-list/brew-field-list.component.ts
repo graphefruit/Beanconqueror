@@ -179,7 +179,13 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     section: BrewParameterSection,
     value: boolean,
   ): Promise<void> {
-    await this.editor.change(this.data(), { [section]: { [key]: value } });
+    const writing = this.editor.change(this.data(), {
+      [section]: { [key]: value },
+    });
+    // Shown at once, as the switch has turned by itself: only a value that
+    // changes back turns it back when the change was not stored.
+    this.changes.update((changes) => changes + 1);
+    await writing;
     this.done();
   }
 

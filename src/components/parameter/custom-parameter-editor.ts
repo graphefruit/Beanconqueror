@@ -18,6 +18,7 @@ import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -207,19 +208,50 @@ export class CustomParameterEditor {
     return stored;
   }
 
-  /** The views of the card of `data` as stored. */
-  private readCardViewBack(data: Preparation): void {
-    // Read late: only a failed write needs the store, with all it depends on.
-    const stored = this.injector
+  /**
+   * The method as stored. Read late: only a failed write needs the store,
+   * with all it depends on.
+   */
+  private storedMethod(
+    data: Preparation,
+  ): DeepReadonly<IPreparation> | undefined {
+    return this.injector
       .get(PreparationStore)
       .entries()
       .find((entry) => entry.config.uuid === data.config.uuid);
+  }
+
+  /** The views of the card of `data` as stored. */
+  private readCardViewBack(data: Preparation): void {
+    const stored = this.storedMethod(data);
     if (stored) {
       data.visible_list_view_parameters = Object.assign(
         new ListViewBrewParameter(),
         jsonCopy(stored.visible_list_view_parameters),
       );
       data.card_view = jsonCopy(stored.card_view) as Preparation['card_view'];
+    }
+  }
+
+  /**
+   * What `patch` set in `data` as stored, and nothing else: another change
+   * can have been stored meanwhile.
+   */
+  private readBack(data: Preparation, patch: CustomParametersPatch): void {
+    const stored = this.storedMethod(data);
+    if (!stored) {
+      return;
+    }
+    for (const [name, changed] of Object.entries(patch)) {
+      const set = name as BrewParameterSection | 'brew_order';
+      const shown = data[set] as unknown as Record<string, unknown>;
+      const before = jsonCopy(stored[set]) as unknown as Record<
+        string,
+        unknown
+      >;
+      for (const key of Object.keys(changed)) {
+        shown[key] = before[key];
+      }
     }
   }
 
@@ -290,7 +322,8 @@ export class CustomParameterEditor {
 
   /**
    * Stores `patch`, what changed. A method that follows the template takes
-   * the shown fields as its own first, so then all of them are written.
+   * the shown fields as its own first, so then all of them are written. When
+   * storing fails, the copy shows what is stored again.
    */
   private async store(
     preparation: Preparation,
@@ -301,18 +334,19 @@ export class CustomParameterEditor {
     if (this.dialog?.adding()) {
       return true;
     }
-    const written =
-      following && preparation.use_custom_parameters
-        ? ownFieldsOf(preparation)
-        : patch;
+    const adopted = following && preparation.use_custom_parameters;
     const stored = await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCustomParameters(
         preparation.config.uuid,
-        written,
+        adopted ? ownFieldsOf(preparation) : patch,
       ),
     );
     if (!stored) {
-      takeBack?.();
+      if (adopted) {
+        takeBack?.();
+      } else {
+        this.readBack(preparation, patch);
+      }
     }
     return stored;
   }
