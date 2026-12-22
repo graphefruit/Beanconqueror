@@ -20,8 +20,8 @@ import { UIToast } from '../../uiToast';
 import { UIWaterStorage } from '../../uiWaterStorage';
 import { VisualizerService } from '../visualizer-service.service';
 
-const NO_FLOW_ERROR =
-  'Cannot upload visualizer shot because the data does not contain any brewflow';
+const NOT_BUILT = 'Visualizer shot could not be put together';
+const UPLOAD_FAILED = ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'];
 const IMPORT_FAILED = [
   'VISUALIZER_SHOT_IMPORT_FAILED',
   'ERROR_OCCURED',
@@ -222,6 +222,15 @@ describe('VisualizerService', () => {
     const added = (await brews.add(brew, { uuid: 'brew-1' })) as Brew;
     database.set.calls.reset();
     return added;
+  }
+
+  /** The log says that the graph was not read, and why. */
+  function expectGraphNotRead(): void {
+    expect(log.error.calls.allArgs()).toEqual([
+      [NOT_BUILT, new Error('Graph of the shot not read')],
+    ]);
+    const [, logged] = log.error.calls.argsFor(0) as [string, Error];
+    expect(logged.cause).toEqual(new Error('File does not exist'));
   }
 
   describe('uploading a brew', () => {
@@ -453,18 +462,31 @@ describe('VisualizerService', () => {
       });
     }
 
-    it('uploads nothing and fails when the file of the graph is gone, without a toast', async () => {
+    // As after an import of data without its graph files.
+    it('uploads nothing, tells so and logs the cause when the file of the graph is gone', async () => {
       const brew = await storedBrew({
         flow_profile: 'brews/gone_flow_profile.json',
       });
 
       await expectAsync(service.uploadToVisualizer(brew)).toBeRejectedWithError(
-        NO_FLOW_ERROR,
+        NOT_BUILT,
       );
 
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(database.set).not.toHaveBeenCalled();
-      expect(log.error.calls.allArgs()).toEqual([[NO_FLOW_ERROR]]);
+      expectGraphNotRead();
+      expect(showInfoToastBottom.calls.allArgs()).toEqual([UPLOAD_FAILED]);
+    });
+
+    it('fails without a toast for a graph that is gone when none is wanted', async () => {
+      const brew = await storedBrew({
+        flow_profile: 'brews/gone_flow_profile.json',
+      });
+
+      await expectAsync(
+        service.uploadToVisualizer(brew, false),
+      ).toBeRejectedWithError(NOT_BUILT);
+
       expect(showInfoToastBottom).not.toHaveBeenCalled();
     });
 
@@ -487,17 +509,21 @@ describe('VisualizerService', () => {
       expect(storedBrews()[1].customInformation.visualizer_id).toBe('shot-1');
     });
 
-    it('uploads nothing and fails when the brew cannot be put together', async () => {
+    it('uploads nothing, tells so and logs the cause when the brew cannot be put together', async () => {
       const brew = await storedBrew();
       spyOn(Brew.prototype, 'getMill').and.throwError('storage not ready');
 
       await expectAsync(service.uploadToVisualizer(brew)).toBeRejectedWithError(
-        NO_FLOW_ERROR,
+        NOT_BUILT,
       );
 
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(database.set).not.toHaveBeenCalled();
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      // Not a missing graph, which is there.
+      expect(log.error.calls.allArgs()).toEqual([
+        [NOT_BUILT, new Error('storage not ready')],
+      ]);
+      expect(showInfoToastBottom.calls.allArgs()).toEqual([UPLOAD_FAILED]);
     });
 
     for (const [name, body] of [
@@ -715,17 +741,18 @@ describe('VisualizerService', () => {
       expect(database.set).not.toHaveBeenCalled();
     });
 
-    it('uploads nothing and fails when the file of the graph is gone', async () => {
+    it('uploads nothing, tells so and logs the cause when the file of the graph is gone', async () => {
       const brew = await storedBaristaBrew({
         flow_profile: 'baristamode/gone.json',
       });
 
       await expectAsync(
         service.uploadBaristamodeBrewToVisualizer(brew),
-      ).toBeRejectedWithError(NO_FLOW_ERROR);
+      ).toBeRejectedWithError(NOT_BUILT);
 
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(showInfoToastBottom).not.toHaveBeenCalled();
+      expectGraphNotRead();
+      expect(showInfoToastBottom.calls.allArgs()).toEqual([UPLOAD_FAILED]);
     });
 
     it('fails, stores nothing and tells so when the server answers without an id', async () => {
