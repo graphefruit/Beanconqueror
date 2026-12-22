@@ -168,20 +168,6 @@ describe('burr rules', () => {
       const one = mill([BASE, { ...SSP, archived: true }]);
 
       expect(takenBurr(one, { mill_burr: 'ssp' })).toBeUndefined();
-      expect(
-        takenBurr(one, { mill_burr: 'ssp' }, CREATED + 900),
-      ).toBeUndefined();
-    });
-
-    it('gives a new brew none when others were added or installed since', () => {
-      expect(takenBurr(df64, {}, CREATED + 400)).toBeUndefined();
-      expect(takenBurr(df64, {}, CREATED + 600)).toBe('df64');
-
-      const installed = mill([{ ...BASE, installed_at: CREATED + 1000 }, SSP]);
-      const ssp = { mill_burr: 'ssp' };
-      expect(takenBurr(installed, ssp, CREATED + 900)).toBeUndefined();
-      expect(takenBurr(installed, ssp, CREATED + 1100)).toBe('ssp');
-      expect(takenBurr(installed, ssp)).toBe('ssp');
     });
   });
 

@@ -294,20 +294,6 @@ describe('A new brew that starts from an earlier one', () => {
         });
       }
 
-      it('leaves out archived burrs', async () => {
-        switches().mill = true;
-        stored.mills[1].burrs = [
-          burr('niche', 1000),
-          { ...burr('ssp', 1500), archived: true },
-        ];
-        last.mill_burr = 'ssp';
-
-        const brew = await open(way);
-
-        expect(brew.mill).toBe('niche');
-        expect(brew.mill_burr).toBeUndefined();
-      });
-
       it('takes over water that is used up', async () => {
         switches().water = true;
         stored.waters[0].finished = true;
@@ -331,22 +317,72 @@ describe('A new brew that starts from an earlier one', () => {
     });
   }
 
-  describe('when other burrs were installed after it', () => {
+  describe('when other burrs are in its grinder now', () => {
+    /** The original burrs, which the last brew was made with, and others. */
+    let burrs: [own: IMillBurr, others: IMillBurr];
+
+    /** A brew that was ground with the other burrs. */
+    function onOthers(at: number, fields: Partial<Brew>): Brew {
+      const brew = withUuid(new Brew(), `at ${at}`, {
+        mill: 'niche',
+        mill_burr: 'ssp',
+        ...fields,
+      });
+      brew.config.unix_timestamp = at;
+      return brew;
+    }
+
+    const REASONS = [
+      {
+        because: 'they were installed since',
+        happens: () => (burrs[1].installed_at = 3000),
+      },
+      {
+        because: 'they were used since with another preparation',
+        happens: () => {
+          const since = onOthers(3000, { method_of_preparation: 'aeropress' });
+          stored = { ...stored, brews: [last, since] };
+        },
+      },
+      {
+        because: 'its own are archived',
+        happens: () => (burrs[0].archived = true),
+      },
+    ];
+
     beforeEach(() => {
       switchAll(settings.default_last_coffee_parameters, true);
       switchAll(settings.repeat_coffee_parameters, true);
-      stored.mills[1].burrs = [
-        burr('niche', 1000),
-        { ...burr('ssp', 1500), installed_at: 3000 },
-      ];
+      burrs = [burr('niche', 1000), burr('ssp', 1500)];
+      stored.mills[1].burrs = burrs;
     });
 
-    it('leaves the burrs of a new brew to those in the grinder', async () => {
-      expect((await open()).mill_burr).toBeUndefined();
+    for (const { because, happens } of REASONS) {
+      it(`gives them to a new brew when ${because}`, async () => {
+        happens();
+
+        const brew = await open({ preparation: 'espresso' });
+
+        expect(brew.mill).toBe('niche');
+        expect(brew.mill_burr).toBe('ssp');
+      });
+    }
+
+    it('repeats a brew with its own burrs', async () => {
+      burrs[1].installed_at = 3000;
+
+      const brew = await open({ repeat: 'last' });
+
+      expect(brew.mill_burr).toBe('niche');
     });
 
-    it('repeats it with its own burrs', async () => {
-      expect((await open({ repeat: 'last' })).mill_burr).toBe('niche');
+    it('leaves archived burrs out of a repeated brew', async () => {
+      burrs[0].archived = true;
+
+      const brew = await open({ repeat: 'last' });
+
+      expect(brew.mill).toBe('niche');
+      expect(brew.mill_burr).toBeUndefined();
     });
   });
 

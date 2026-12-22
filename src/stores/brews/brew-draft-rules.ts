@@ -4,7 +4,6 @@ import { storedFields } from '../../classes/storedFields';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { jsonCopy } from '../core/read-only';
-import { BurrMill, takenBurr } from '../mills/burr-rules';
 import { formBeansOfParts } from './brew-bean-form-rules';
 import { beansFromPreviousBrew, hasBeanParts } from './brew-bean-rules';
 import {
@@ -17,6 +16,7 @@ import {
   EMPTY_VALUES,
   Origin,
 } from './brew-draft';
+import { MillSources, takenMill } from './brew-draft-mill-rules';
 import { brewRef, PrefillIndex } from './brew-prefill-index';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 import { BrewRule, FoundBrew, newestWith } from './prefill-rules';
@@ -204,7 +204,7 @@ export function writeValues(
 }
 
 /** What a brew has before it starts from an earlier one, and what it may take. */
-export interface DraftStart {
+export interface DraftStart extends MillSources {
   readonly entry: 'new' | 'repeat';
   /** The rule that found the brew a new one starts from; a repeated one is chosen. */
   readonly rule?: BrewRule;
@@ -220,7 +220,6 @@ export interface DraftStart {
   /** These find what is stored and not archived. */
   readonly openBean: (uuid: string) => boolean;
   readonly openPreparation: (uuid: string) => DraftPreparation | undefined;
-  readonly openMill: (uuid: string) => BurrMill | undefined;
   /** The vessel used last with a preparation; only a new brew asks for it. */
   readonly vesselOf?: (preparation: string) => string;
 }
@@ -246,7 +245,6 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
     values: takes('bean_type')
       ? withOpenBeans(earlier, takes, start.openBean)
       : earlier,
-    at: source.at,
     method: (brought ? earlier : start.values).method_of_preparation,
     tools: preparation.tools,
   };
@@ -311,7 +309,6 @@ function withOpenBeans(
 /** What the fields are taken from, with the preparation the brew gets. */
 interface Earlier {
   readonly values: DraftValues;
-  readonly at: number;
   readonly method: string;
   readonly tools: DraftPreparation['tools'];
 }
@@ -319,7 +316,7 @@ interface Earlier {
 /** What `field` takes over; undefined when the brew keeps what it has. */
 function takenValues(
   field: DraftField,
-  { values, at, method, tools }: Earlier,
+  { values, method, tools }: Earlier,
   start: DraftStart,
 ): Partial<DraftValues> | undefined {
   switch (field) {
@@ -328,11 +325,7 @@ function takenValues(
         ? undefined
         : { bean: values.bean, bean_parts: values.bean_parts };
     case 'mill':
-      return takenMill(
-        values,
-        start.openMill,
-        start.entry === 'new' ? at : undefined,
-      );
+      return takenMill(values, start.entry, start);
     case 'vessel':
       return {
         vessel:
@@ -351,19 +344,6 @@ function takenValues(
     default:
       return copiedValues(field, values, start.milliseconds);
   }
-}
-
-/**
- * The grinder of an earlier brew, unless it is archived, with its burrs; see
- * `takenBurr` for `at`.
- */
-export function takenMill(
-  { mill, mill_burr }: Readonly<DraftValues>,
-  openMill: DraftStart['openMill'],
-  at?: number,
-): Pick<DraftValues, 'mill' | 'mill_burr'> | undefined {
-  const open = openMill(mill);
-  return open && { mill, mill_burr: takenBurr(open, { mill_burr }, at) };
 }
 
 /** A field as `values` hold it; without `milliseconds` in full seconds. */

@@ -694,9 +694,11 @@ new code ◀─signal── CollectionStore      entries
   (`brew-draft-change-rules.ts`), leaves the fields the user has changed or
   that are hidden, lets only the grind size follow when a brew is repeated,
   and announces the result once; an edited brew keeps its values. A brew that
-  starts from an earlier one takes the burrs over with the grinder
-  (`takenBurr`): no archived ones, and a new brew none when others were
-  installed since. Without burrs it gets the installed ones when it is saved.
+  takes its grinder over from an earlier one (`takenMill` in
+  `brew-draft-mill-rules.ts`) gets it with burrs: a new brew with those that
+  are in it now, the ones used, added or installed last (`burrInMill`), a
+  repeated one with those of the brew it repeats, unless they are archived.
+  Without burrs it gets the installed ones when it is saved.
   No UI file but the app start imports `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the

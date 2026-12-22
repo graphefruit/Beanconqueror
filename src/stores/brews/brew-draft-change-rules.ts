@@ -12,7 +12,7 @@ import {
   Origins,
   Suggestion,
 } from './brew-draft';
-import { burrOf, MillSources } from './brew-draft-mill-rules';
+import { burrOf, MillSources, takenMill } from './brew-draft-mill-rules';
 import {
   copiedValues,
   DraftStart,
@@ -21,7 +21,6 @@ import {
   isEmpty,
   isOfParts,
   sourceOf,
-  takenMill,
   valuesOfBrew,
 } from './brew-draft-rules';
 import { beanAsGroup, GrindField } from './brew-prefill-index';
@@ -224,28 +223,23 @@ function recipeOffers(
       ? { field }
       : offer(field, copiedValues(field, earlier, milliseconds)),
   );
-  const mill = otherMill(draft, earlier, newest?.at, sources);
+  const mill = otherMill(draft, earlier, sources);
   return mill ? [offer('mill', mill), ...recipe] : recipe;
 }
 
 /**
- * The grinder of the earlier brew when it is another one or has other burrs. An
- * own grinder stays without a suggestion.
+ * The grinder of the earlier brew when it is another one. An own grinder stays
+ * without a suggestion.
  */
 function otherMill(
   draft: BrewDraft,
   earlier: DraftValues,
-  at: number | undefined,
   sources: PreparationSources,
 ): Partial<DraftValues> | undefined {
-  if (!sources.fills('mill') || isEntered(draft, 'mill')) {
-    return undefined;
-  }
-  const { mill } = draft.values;
-  const burr = burrOf(draft.values, sources);
-  const taken = takenMill(earlier, sources.openMill, at);
-  return taken && (taken.mill !== mill || (taken.mill_burr ?? burr) !== burr)
-    ? taken
+  return sources.fills('mill') &&
+    !isEntered(draft, 'mill') &&
+    earlier.mill !== draft.values.mill
+    ? takenMill(earlier, 'new', sources)
     : undefined;
 }
 

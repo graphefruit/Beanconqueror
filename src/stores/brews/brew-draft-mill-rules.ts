@@ -1,4 +1,4 @@
-import { BurrMill } from '../mills/burr-rules';
+import { BurrMill, takenBurr } from '../mills/burr-rules';
 import { DraftValues } from './brew-draft';
 import { PrefillIndex } from './brew-prefill-index';
 import { burrInMill } from './prefill-rules';
@@ -13,9 +13,11 @@ export interface MillSources {
   readonly openMill: (uuid: string) => BurrMill | undefined;
 }
 
+type MillValues = Readonly<Pick<DraftValues, 'mill' | 'mill_burr'>>;
+
 /** The burrs a brew is ground with: those it names, else those in its grinder. */
 export function burrOf(
-  { mill, mill_burr }: Readonly<Pick<DraftValues, 'mill' | 'mill_burr'>>,
+  { mill, mill_burr }: MillValues,
   { index, openMill }: MillSources,
 ): string | undefined {
   if (mill_burr) {
@@ -23,4 +25,26 @@ export function burrOf(
   }
   const open = openMill(mill);
   return open && burrInMill(open, index);
+}
+
+/**
+ * The grinder of an earlier brew, unless it is archived. A new brew gets it
+ * with the burrs that are in it now, a repeated one with those of the brew it
+ * repeats.
+ */
+export function takenMill(
+  { mill, mill_burr }: MillValues,
+  entry: 'new' | 'repeat',
+  { index, openMill }: MillSources,
+): MillValues | undefined {
+  const open = openMill(mill);
+  return (
+    open && {
+      mill,
+      mill_burr:
+        entry === 'new'
+          ? burrInMill(open, index)
+          : takenBurr(open, { mill_burr }),
+    }
+  );
 }

@@ -117,25 +117,15 @@ export function installedBurr<M extends BurrMill>(
 }
 
 /**
- * The burrs a brew takes over from an earlier one with `mill`; none when they
- * are archived. A new brew names the time of the earlier one in `at`: it takes
- * none either when others were added or installed since. Without burrs a brew
- * gets the installed ones when it is saved.
+ * The burrs a repeated brew takes over from the one it repeats; none when they
+ * are archived. Without burrs a brew gets the installed ones when it is saved.
  */
 export function takenBurr(
   mill: BurrMill,
   brew: BrewBurrFields,
-  at?: number,
 ): string | undefined {
   const burr = burrOfBrew(mill, brew);
-  if (!burr || burr.archived === true) {
-    return undefined;
-  }
-  const { uuid } = burr.config;
-  const replaced =
-    at !== undefined &&
-    installedBurr(mill, new Map([[uuid, { lastAt: at }]])) !== burr;
-  return replaced ? undefined : uuid;
+  return burr?.archived === true ? undefined : burr?.config.uuid;
 }
 
 /**

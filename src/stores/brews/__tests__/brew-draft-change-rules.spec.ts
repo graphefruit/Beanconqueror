@@ -470,6 +470,7 @@ describe('the other fields after another preparation', () => {
     const startFrom = (brew: object) =>
       draftFrom(brew, {
         entry: 'new',
+        index: () => INDEX,
         values: EMPTY_VALUES,
         preparation,
         settings,
@@ -584,46 +585,49 @@ describe('grinder, vessel and accessories after another preparation', () => {
     expect(next.values.mill_speed).toBe(900);
   });
 
-  it('bring the burrs of that brew, but none when the grinder has them anyway', () => {
-    const onSspBurrs = { mill: 'df64', mill_burr: 'ssp' };
-    const from = (mill: Partial<DraftValues>, brewed = 'df64') =>
-      changePreparation(
-        espresso(TAKEN, mill),
-        'v60',
-        sources({
-          index: () =>
-            prefillIndex([
-              stored('v60-df64', 50, {
-                ...V60,
-                mill: 'df64',
-                mill_burr: brewed,
-                grind_size: '60',
-              }),
-              stored('df64-ssp', 60, { ...ESPRESSO, ...onSspBurrs }),
-            ]),
-        }),
-      );
-
-    const onSsp = from({ mill: 'df64', mill_burr: 'ssp' });
-    expect(changeOf(onSsp, 'mill')).toEqual({
-      field: 'mill',
-      became: 'changed',
-      before: { mill: 'df64', mill_burr: 'ssp' },
-      after: { mill: 'df64', mill_burr: 'df64' },
+  describe('from a brew on burrs that are not in the grinder any more', () => {
+    const from = sources({
+      index: () =>
+        prefillIndex([
+          stored('v60-df64', 50, { ...V60, mill: 'df64', grind_size: '60' }),
+          stored('df64-ssp', 60, {
+            ...ESPRESSO,
+            mill: 'df64',
+            mill_burr: 'ssp',
+          }),
+        ]),
     });
-    expect(onSsp.values.grind_size).toBe('60');
 
-    const onBase = from({ mill: 'df64', mill_burr: 'df64' });
-    expect(changeOf(onBase, 'mill')).toBeUndefined();
-    expect(onBase.values.mill_speed).toBe(900);
+    it('bring that grinder with the burrs that are in it, and no grind size of others', () => {
+      const next = changePreparation(espresso(TAKEN), 'v60', from);
 
-    // Unnamed burrs are those in the grinder: here the SSP burrs.
-    const unnamed = { mill: 'df64' };
-    expect(changeOf(from(unnamed), 'mill')?.after).toEqual({
-      mill: 'df64',
-      mill_burr: 'df64',
+      expect(changeOf(next, 'mill')).toEqual({
+        field: 'mill',
+        became: 'changed',
+        before: { mill: 'niche' },
+        after: { mill: 'df64', mill_burr: 'ssp' },
+      });
+      expect(next.values.grind_size).toBe('');
     });
-    expect(changeOf(from(unnamed, 'ssp'), 'mill')).toBeUndefined();
+
+    it('leave grinder and burrs alone when the brew has that grinder already', () => {
+      for (const [mill_burr, grindSize] of [
+        ['ssp', ''],
+        ['df64', '60'],
+        [undefined, ''],
+      ]) {
+        const next = changePreparation(
+          espresso(TAKEN, { mill: 'df64', mill_burr }),
+          'v60',
+          from,
+        );
+
+        expect(changeOf(next, 'mill')).toBeUndefined();
+        expect(next.values.mill_burr).toBe(mill_burr);
+        expect(next.values.mill_speed).toBe(900);
+        expect(next.values.grind_size).toBe(grindSize);
+      }
+    });
   });
 
   it('take no vessel into a form without one', () => {

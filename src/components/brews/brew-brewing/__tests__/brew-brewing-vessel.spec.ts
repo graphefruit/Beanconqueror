@@ -4,6 +4,7 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewBrewingGraphComponent } from '../../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -96,6 +97,7 @@ describe('BrewBrewingComponent vessel', () => {
       vesselStore: { entries: () => vessels },
       uiBeanStorage: { getByUUID: () => undefined },
       millStore: { entries: () => [] },
+      prefill: { index: () => prefillIndex([]) },
       preparations: () => [],
     });
     spyOn(component, 'checkChanges').and.stub();

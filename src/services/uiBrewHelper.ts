@@ -35,6 +35,7 @@ import {
   writeValues,
 } from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
+import { prefillIndex } from '../stores/brews/brew-prefill-index';
 import {
   brewFieldVisible,
   managedBrewParameters,
@@ -267,6 +268,8 @@ export class UIBrewHelper {
       // Nobody can choose them here.
       always: new Set(['bean_type', 'mill']),
       milliseconds: true,
+      // Nobody would see a value of another brew before it is saved.
+      index: () => prefillIndex([]),
       openBean: () => true,
       openPreparation: () =>
         brewPreparation.finished ? undefined : preparation,

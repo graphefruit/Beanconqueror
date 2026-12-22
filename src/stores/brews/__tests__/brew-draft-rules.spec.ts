@@ -375,6 +375,7 @@ describe('draftFrom', () => {
     return {
       entry: 'new',
       rule: 'last-brew',
+      index: () => prefillIndex([LAST]),
       values: FIRST,
       preparation: preparation(false),
       settings: switches(),
@@ -410,25 +411,25 @@ describe('draftFrom', () => {
     );
   });
 
-  it('takes the burrs over with the grinder, by the time of the brew when it is new', () => {
-    const { burrs, ...niche } = grinder('niche');
-    const installedSince = {
-      ...niche,
-      burrs: [burrs[0], { ...burrs[1], installed_at: 1_700_000_001 }],
-    };
+  it('gives a new brew the burrs that are in its grinder and a repeated one its own', () => {
+    const onSsp = { ...LAST, mill_burr: 'ssp' };
+    const since = { ...onSsp, config: { uuid: 'x', unix_timestamp: 1.8e9 } };
     const burrOf = (
-      brew: object,
       entry: DraftStart['entry'],
-      openMill: DraftStart['openMill'] = grinder,
-    ) => draftFrom(brew, start({ entry, openMill })).values.mill_burr;
+      brew: object,
+      ...later: object[]
+    ) =>
+      draftFrom(
+        brew,
+        start({ entry, index: () => prefillIndex([brew, ...later]) }),
+      ).values.mill_burr;
 
     for (const entry of ['new', 'repeat'] as const) {
-      expect(burrOf({ ...LAST, mill_burr: 'ssp' }, entry)).toBe('ssp');
-      expect(burrOf(LAST, entry)).toBe('niche');
-      expect(burrOf(LAST, entry, () => niche)).toBeUndefined();
+      expect(burrOf(entry, onSsp)).toBe('ssp');
+      expect(burrOf(entry, LAST)).toBe('niche');
     }
-    expect(burrOf(LAST, 'new', () => installedSince)).toBeUndefined();
-    expect(burrOf(LAST, 'repeat', () => installedSince)).toBe('niche');
+    expect(burrOf('new', LAST, since)).toBe('ssp');
+    expect(burrOf('repeat', LAST, since)).toBe('niche');
   });
 
   it('gives no origin to a field that is empty or keeps what it had', () => {

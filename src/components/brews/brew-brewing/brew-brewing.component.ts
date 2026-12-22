@@ -2206,6 +2206,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       values: this.data,
       preparation: this.getPreparation(),
       settings: this.settings,
+      index: this.prefill.index,
       milliseconds: this.settings.brew_milliseconds,
       openBean: (_uuid) => {
         const bean = this.uiBeanStorage.getByUUID(_uuid) as Bean | undefined;
