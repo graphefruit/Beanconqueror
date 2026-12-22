@@ -62,8 +62,11 @@ describe('fake clock', () => {
     const note = (name: string) => () => ran.push(name);
     setTimeout(() => {
       ran.push('first');
-      clearTimeout(second);
-      clearInterval(third);
+      // Twice, as where a function that detaches and a destroy hook both do it.
+      for (let time = 0; time < 2; time++) {
+        clearTimeout(second);
+        clearInterval(third);
+      }
     }, 10);
     const second = setTimeout(note('second'), 10);
     const third = setInterval(note('third'), 10);

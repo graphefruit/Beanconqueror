@@ -82,10 +82,14 @@ export function installFakeClock(): void {
  * nothing when its turn comes.
  */
 function forget(id: number | undefined, clear: (id?: number) => void): void {
-  const dueNow = due.get(id) === Date.now();
+  const at = due.get(id);
+  if (at === undefined) {
+    // It has run or was cleared before; jasmine would drop the others again.
+    return;
+  }
   due.delete(id);
   startedAt.delete(id);
-  if (!dueNow) {
+  if (at !== Date.now()) {
     clear(id);
   }
 }
@@ -97,7 +101,6 @@ function forget(id: number | undefined, clear: (id?: number) => void): void {
 export function discardPendingTimers(): void {
   for (const id of due.keys()) {
     window.clearTimeout(id);
-    window.clearInterval(id);
   }
   due.clear();
   startedAt.clear();
