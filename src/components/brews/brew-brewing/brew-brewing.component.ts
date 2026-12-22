@@ -133,7 +133,6 @@ import { TextToSpeechService } from '../../../services/textToSpeech/text-to-spee
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
@@ -169,6 +168,7 @@ import {
   scaleTakesWithoutPart,
 } from '../../../stores/brews/brew-bean-scale-rules';
 import { machineForMethod } from '../../../stores/brews/brew-form-rules';
+import { BrewRecordings } from '../../../stores/brews/brew-recordings';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
@@ -337,7 +337,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly uiBrewHelper = inject(UIBrewHelper);
+  private readonly recordings = inject(BrewRecordings);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly hapticService = inject(HapticService);
@@ -1094,7 +1094,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public ngOnDestroy() {
     this.endAutomaticSave();
-    this.uiBrewHelper.noteRecording(this, false);
+    this.recordings.note(this, false);
     this.deattachToRefractometerChange();
     try {
       this.brewBrewingGraphEl?.destroy();
@@ -1555,7 +1555,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.timerSeconds.set(this.timer?.getSeconds() ?? 0);
     // A machine starts the timer without telling, so its ticks say it runs.
     const running = this.timer?.isTimerRunning() === true;
-    this.uiBrewHelper.noteRecording(this, running);
+    this.recordings.note(this, running);
     if (running) {
       this.measured.add('brew_time');
     }

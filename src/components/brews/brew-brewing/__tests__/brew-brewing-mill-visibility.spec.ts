@@ -173,10 +173,7 @@ describe('BrewBrewingComponent mill visibility', () => {
         { provide: PreparationStore, useValue: { entries: signal([]) } },
         {
           provide: UIBrewHelper,
-          useValue: jasmine.createSpyObj('UIBrewHelper', [
-            'fieldVisible',
-            'noteRecording',
-          ]),
+          useValue: jasmine.createSpyObj('UIBrewHelper', ['fieldVisible']),
         },
         {
           provide: UIBrewStorage,

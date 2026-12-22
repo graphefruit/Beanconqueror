@@ -11,6 +11,7 @@ import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
+import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -97,6 +98,7 @@ function settle(): Promise<void> {
 
 describe('UIBrewHelper opening the brew form', () => {
   let helper: UIBrewHelper;
+  let recordings: BrewRecordings;
   let modalController: FakeModalController;
   let showInfoToast: jasmine.Spy;
 
@@ -159,6 +161,7 @@ describe('UIBrewHelper opening the brew form', () => {
       ],
     });
     helper = TestBed.inject(UIBrewHelper);
+    recordings = TestBed.inject(BrewRecordings);
   });
 
   it('opens the brew form with the preset of each entry point', async () => {
@@ -245,7 +248,7 @@ describe('UIBrewHelper opening the brew form', () => {
         helper.addBrewFromVisualizerWithGraph(brewFlow),
     };
 
-    beforeEach(() => helper.noteRecording(recording, true));
+    beforeEach(() => recordings.note(recording, true));
 
     for (const [name, open] of Object.entries(ways)) {
       it(`opens no second brew form and says why: ${name}`, async () => {
@@ -258,10 +261,10 @@ describe('UIBrewHelper opening the brew form', () => {
     }
 
     it('names the recording also when the brew form itself records', async () => {
-      helper.noteRecording(recording, false);
+      recordings.note(recording, false);
       void helper.addBrew();
       await settle();
-      helper.noteRecording(recording, true);
+      recordings.note(recording, true);
 
       await expectAsync(helper.addBrew()).toBeResolvedTo(false);
 
@@ -269,11 +272,9 @@ describe('UIBrewHelper opening the brew form', () => {
     });
 
     it('opens the brew form again once the recording has ended', async () => {
-      // Another form that is only open does not end it.
-      helper.noteRecording({}, false);
       expect(helper.canOpenBrewFormIfNotShowMessage()).toBeFalse();
 
-      helper.noteRecording(recording, false);
+      recordings.note(recording, false);
       void helper.addBrew();
       await settle();
 

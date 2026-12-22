@@ -36,6 +36,7 @@ import {
   repeatBeansState,
 } from '../stores/brews/brew-bean-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
+import { BrewRecordings } from '../stores/brews/brew-recordings';
 import {
   brewFieldVisible,
   clearsHiddenValue,
@@ -85,6 +86,7 @@ export class UIBrewHelper {
   private readonly uiHelper = inject(UIHelper);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiToast = inject(UIToast);
+  private readonly recordings = inject(BrewRecordings);
 
   private static instance: UIBrewHelper;
 
@@ -93,8 +95,6 @@ export class UIBrewHelper {
   // Set before a brew form or the preparation chooser in front of it is
   // created and reset once it is dismissed
   private brewFormOpen = false;
-  /** The forms whose brew is recorded: a new or an edited one, the barista mode. */
-  private readonly recordings = new Set<object>();
 
   public static getInstance(): UIBrewHelper {
     if (UIBrewHelper.instance) {
@@ -488,7 +488,7 @@ export class UIBrewHelper {
   }
 
   public canOpenBrewFormIfNotShowMessage(): boolean {
-    if (this.recordings.size > 0) {
+    if (this.recordings.any()) {
       void this.uiToast.showInfoToast('TOAST_BREW_RECORDING');
       return false;
     }
@@ -497,15 +497,6 @@ export class UIBrewHelper {
       return false;
     }
     return true;
-  }
-
-  /** A form tells while its brew is recorded, so no second one opens over it. */
-  public noteRecording(_form: object, _recorded: boolean): void {
-    if (_recorded) {
-      this.recordings.add(_form);
-    } else {
-      this.recordings.delete(_form);
-    }
   }
 
   /** Resolves to false when the form was not opened. */

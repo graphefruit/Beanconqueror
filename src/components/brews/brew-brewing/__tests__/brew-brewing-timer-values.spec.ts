@@ -8,6 +8,7 @@ import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { BrewRecordings } from '../../../../stores/brews/brew-recordings';
 import { BrewBrewingComponent, STOP_TO_SAVE } from '../brew-brewing.component';
 
 /** A stand-in for a timer field of the form, as the timer component reports. */
@@ -45,6 +46,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   };
   let showMessage: jasmine.Spy;
   let isCapacitor: boolean;
+  let recordings: BrewRecordings;
 
   beforeEach(() => {
     settings = new Settings();
@@ -53,6 +55,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     data = new Brew();
     isCapacitor = true;
     showMessage = jasmine.createSpy('showMessage');
+    recordings = new BrewRecordings();
     graph = {
       timerStartPressed: jasmine.createSpy('timerStartPressed'),
       timerStarted: jasmine.createSpy('timerStarted'),
@@ -78,7 +81,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
       measured: new Set(),
-      uiBrewHelper: { noteRecording: () => undefined },
+      recordings,
       timerSeconds: signal(0),
       settings,
       touchedGrind: new Set(),
@@ -410,31 +413,27 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   });
 
   describe('telling that the brew is recorded', () => {
-    let noteRecording: jasmine.Spy;
-    const recorded = () => noteRecording.calls.mostRecent()?.args as unknown[];
-
-    beforeEach(() => {
-      noteRecording = jasmine.createSpy('noteRecording');
-      Object.assign(component, { uiBrewHelper: { noteRecording } });
-    });
+    const tick = (running: boolean) => {
+      Object.assign(component.timer, { isTimerRunning: () => running });
+      component.brewTimeTicked(undefined);
+    };
 
     // The machine starts the timer without the form; its ticks tell.
     it('follows the timer, whoever started or stopped it', () => {
-      Object.assign(component.timer, { isTimerRunning: () => true });
-      component.brewTimeTicked(undefined);
-      expect(recorded()).toEqual([component, true]);
+      tick(true);
+      expect(recordings.any()).toBeTrue();
 
-      Object.assign(component.timer, { isTimerRunning: () => false });
-      component.brewTimeTicked(undefined);
-      expect(recorded()).toEqual([component, false]);
+      tick(false);
+      expect(recordings.any()).toBeFalse();
     });
 
     it('ends with the form', () => {
       Object.assign(graph, { destroy: () => undefined });
+      tick(true);
 
       component.ngOnDestroy();
 
-      expect(recorded()).toEqual([component, false]);
+      expect(recordings.any()).toBeFalse();
     });
   });
 
