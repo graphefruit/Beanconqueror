@@ -186,3 +186,45 @@ test('a screen reader hears each value with its name and the dots in German', as
       - text: "${text('de', 'UNWRAPPED.NUMBERS.BEANS')}: 4 ${text('de', 'UNWRAPPED.NUMBERS.BREWS')}: 7 ${text('de', 'UNWRAPPED.NUMBERS.WEIGHT')}: 1,000 g ${text('de', 'UNWRAPPED.NUMBERS.COST')}: 66.50 €"
   `);
 });
+
+test.describe('on the smallest phone at 200 % text size', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
+
+  test('the recap row keeps every word of its German title whole', async ({
+    page,
+  }) => {
+    const data = createUnwrappedDataSet();
+    data.SETTINGS[0].language = 'de';
+    await startWithUnwrapped(page, data);
+    const title = text('de', 'UNWRAPPED.BUTTON.TITLE');
+    const button = page.getByRole('button', { name: startsWith(title) });
+    await expect(button).toBeVisible();
+
+    // A word that does not fit is broken without a hyphen: its letters then lie on two lines.
+    const split = await button.evaluate((element) => {
+      const node = document
+        .createTreeWalker(element, NodeFilter.SHOW_TEXT, (candidate) =>
+          candidate.textContent?.trim()
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_SKIP,
+        )
+        .nextNode();
+      const content = node?.textContent ?? '';
+      const words: string[] = [];
+      for (const match of content.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node as Node, match.index);
+        range.setEnd(node as Node, match.index + match[0].length);
+        const tops = new Set(
+          [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+        );
+        if (tops.size > 1) {
+          words.push(match[0]);
+        }
+      }
+      return { content, words };
+    });
+    expect(split.content.trim()).toBe(title);
+    expect(split.words, 'words broken across lines').toEqual([]);
+  });
+});

@@ -210,6 +210,22 @@ $bq-page: ':where(.bq-page):is(html *)';
     --min-height: var(--bq-touch-target);
   }
 
+  // A list bar that holds nothing but the title of its list (Home) takes no
+  // room while the large title shows, so that title starts the page. Once it
+  // has scrolled away the bar lies over the list instead of pushing it down,
+  // which would make the list jump. The page keeps the status bar clear.
+  ion-header:has(> app-header.bq-list-bar):not(
+      :has(ion-buttons > :not(app-bar-title))
+    ) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+
+    &:not(:has(app-bar-title > button:not([hidden]))) ion-toolbar.bq-head {
+      --min-height: 0;
+    }
+  }
+
   // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44;
   // a symbol alone grows with the text, at most to 36. The head of the
   // Sanremo pages has the same symbols.

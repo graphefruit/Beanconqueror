@@ -20,6 +20,7 @@ import {
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
 import { BREW_ACTION } from '../../../enums/brews/brewAction';
@@ -50,6 +51,7 @@ import {
   HomeCardId,
   homeStock,
   repeatRows,
+  repeatWhen,
   sinceLast,
   sinceText,
 } from '../../../stores/home/home-rules';
@@ -377,7 +379,17 @@ export class HomeBlocksComponent {
     preparation: DeepReadonly<IPreparation>,
     row: { archived: readonly string[]; frozen: readonly string[] },
   ): RepeatRowView {
-    const when = this.brewMenu.whenParts(brew).join(' ');
+    // The short day as the lists of equipment write it.
+    const when = repeatWhen(
+      brew.config.unix_timestamp,
+      {
+        date: this.t('PREPARATION_LIST_DATE'),
+        withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
+      },
+      this.t,
+      this.language(),
+      moment(this.clock.today()),
+    );
     const bean = this.brewMenu.nameOf(brew);
     const note = [
       ...row.archived.map((name) =>
@@ -386,7 +398,7 @@ export class HomeBlocksComponent {
       ...row.frozen.map((name) => this.t('HOME_REPEAT_FROZEN', { bean: name })),
     ].join(', ');
     const picture = preparationPicture(preparation.type);
-    const parts = [preparation.name, when, bean];
+    const parts = [preparation.name, when.said, bean];
     if (note) {
       parts.push(note);
     }
@@ -397,7 +409,7 @@ export class HomeBlocksComponent {
     return {
       key: brew.config.uuid,
       name: preparation.name,
-      when,
+      when: when.shown,
       bean,
       note,
       said: this.t('HOME_REPEAT_SAY', { row: parts.join(', ') }),

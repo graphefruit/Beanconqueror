@@ -8,6 +8,13 @@ import { beanUuidsOfBrew } from '../brews/brew-bean-rules';
 import { brewTime, StoredBrew } from '../brews/brew-overview-rules';
 import { languageTag } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
+import { timeText } from '../core/value-text';
+import { lastUsedText } from '../mills/mill-card-rules';
+import {
+  DateFormats,
+  formatOfYear,
+  spokenFormats,
+} from '../preparations/preparation-card-rules';
 
 /** Rules of the Home tab, as pure functions of store data. */
 
@@ -190,6 +197,27 @@ export function sinceText(
       style,
     }).format(-since.amount, since.unit);
   return { shown: format('short'), said: format('long') };
+}
+
+/**
+ * When the brew of a row of "Repeat" was made: "Today 08:14", "Yesterday
+ * 08:14" or the short day ("13 Dec 09:30"), the year only outside the year
+ * of `now`; said with the month written out.
+ */
+export function repeatWhen(
+  at: number,
+  formats: DateFormats,
+  t: (key: string) => string,
+  language: string,
+  now: moment.Moment,
+): { readonly shown: string; readonly said: string } {
+  const time = timeText(at, language);
+  const day = (shown: DateFormats) =>
+    lastUsedText(at, formatOfYear(at, shown, now), t, now) ?? '';
+  return {
+    shown: `${day(formats)} ${time}`,
+    said: `${day(spokenFormats(formats))} ${time}`,
+  };
 }
 
 /** What a new brew still needs, in the order the app sets it up. */

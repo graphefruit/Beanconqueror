@@ -1,15 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
 } from '@angular/core';
 
 import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { repeatOutline } from 'ionicons/icons';
+import { syncOutline } from 'ionicons/icons';
 
+import { appTextScale } from '../../../classes/angular/text-scale';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
+import { brewLineWraps } from '../../brew/brew-card/brew-card-head';
 
 /** A row of "Repeat" as it is shown and said. */
 export interface RepeatRowView {
@@ -39,7 +42,8 @@ export interface RepeatRowView {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonList, IonItem, IonLabel, IonIcon, ThumbComponent],
   styles: `
-    ion-item {
+    /* Above the rows of a card (_bq-blocks.scss), which are 48. */
+    .bq-rows ion-item {
       --min-height: 64px;
     }
 
@@ -55,20 +59,35 @@ export interface RepeatRowView {
       color: var(--bq-text-primary);
     }
 
+    /* One line: the beans end in "…"; at large text it wraps instead. */
     .line {
       display: flex;
-      flex-wrap: wrap;
       gap: 0 0.25em;
       margin: 0;
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
-      white-space: normal;
+      white-space: nowrap;
     }
 
     .when {
-      white-space: nowrap;
+      flex: none;
       font-variant-numeric: tabular-nums;
+    }
+
+    .bean {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wraps .line {
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+
+    .wraps .when {
+      white-space: nowrap;
     }
 
     .note {
@@ -86,7 +105,7 @@ export interface RepeatRowView {
     }
   `,
   template: `
-    <ion-list class="bq-rows" inset>
+    <ion-list class="bq-rows" inset [class.wraps]="wraps()">
       @for (row of rows(); track row.key; let last = $last) {
         <ion-item
           button
@@ -101,7 +120,7 @@ export interface RepeatRowView {
             <p class="name">{{ row.name }}</p>
             <p class="line">
               <span class="when">{{ row.when }}</span><span>·</span
-              ><span>{{ row.bean }}</span>
+              ><span class="bean">{{ row.bean }}</span>
             </p>
             @if (row.note) {
               <p class="note">{{ row.note }}</p>
@@ -110,7 +129,7 @@ export interface RepeatRowView {
           <ion-icon
             slot="end"
             class="sign"
-            name="repeat-outline"
+            name="sync-outline"
             aria-hidden="true"
           />
         </ion-item>
@@ -123,7 +142,11 @@ export class HomeRepeatRowsComponent {
   /** The uuid of the brew of the row tapped. */
   public readonly chosen = output<string>();
 
+  private readonly textScale = appTextScale();
+  /** From 130 % text the line wraps, as the line of a brew card. */
+  protected readonly wraps = computed(() => brewLineWraps(this.textScale()));
+
   public constructor() {
-    addIcons({ repeatOutline });
+    addIcons({ syncOutline });
   }
 }

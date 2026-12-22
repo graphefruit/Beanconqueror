@@ -40,6 +40,14 @@ p {
   color: var(--bq-text-primary);
 }
 
+// What the button leads through: 8 below it, quieter than the sentence.
+.hint {
+  margin-block-start: calc(-1 * var(--bq-space-1));
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-placeholder);
+}
+
 // 40 visible, a touch target of 44 around it.
 .outline {
   position: relative;

@@ -1,6 +1,14 @@
 // The tablet column comes from the page (app.scss); room for the "+" at the end.
+// The bar takes no room above the title (_bq-blocks.scss): the column keeps
+// the status bar clear itself.
 .column {
-  padding-block-end: var(--bq-clear-of-add);
+  padding-block: calc(var(--ion-safe-area-top) + var(--bq-space-3))
+    var(--bq-clear-of-add);
+}
+
+// Without a search the first block follows the title closely.
+app-list-head {
+  padding-block-end: 0;
 }
 
 .customize-list {

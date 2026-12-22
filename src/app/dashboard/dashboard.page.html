@@ -14,8 +14,9 @@
       <app-empty-state
         icon="beanconqueror-cup"
         [title]="'HOME_NO_BREW' | translate"
-        [text]="empty.hint"
+        text=""
         [action]="empty.action"
+        [hint]="empty.hint"
         (acted)="add()"
       />
     } @else {
