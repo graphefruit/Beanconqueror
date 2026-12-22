@@ -170,6 +170,19 @@ describe('Brew session', () => {
       expect(driver.result().toMachine).toEqual([[24000, STOP_P1]]);
     });
 
+    it('records every weight in them, as the cup may only go on then', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      machine.pressProgram(1);
+      await driver.play(weighed(6, (second) => (second < 2 ? 0 : 60)));
+      expect(
+        driver
+          .result()
+          .flow.weight.slice(-40)
+          .map(({ actual_weight }) => actual_weight),
+      ).toEqual(Array<number>(40).fill(60));
+    });
+
     it('takes no jump of more than five grams after them', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });

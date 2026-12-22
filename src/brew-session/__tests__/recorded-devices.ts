@@ -2,6 +2,7 @@ import {
   SCALE_TIMER_COMMAND,
   Weight,
 } from '../../classes/devices/bluetoothDevice';
+import { ScaleType } from '../../classes/devices/types';
 import {
   FakePressure,
   FakeScale,
@@ -63,16 +64,19 @@ class Plate {
  */
 export class RecordedScale extends FakeScale {
   private readonly plate: Plate;
+  private readonly type: ScaleType;
 
   /** With `before`, the same scale on a new connection: it knows nothing of the readings before. */
   public constructor(
     id = 'scale',
     {
       twoCells = false,
+      type = ScaleType.DECENT,
       tareTakes = 0,
       before,
     }: {
       twoCells?: boolean;
+      type?: ScaleType;
       /** Milliseconds in which it still reports what a tare takes off. */
       tareTakes?: number;
       before?: RecordedScale;
@@ -80,6 +84,7 @@ export class RecordedScale extends FakeScale {
   ) {
     super(id);
     this.plate = before?.plate ?? new Plate(tareTakes);
+    this.type = before?.type ?? type;
     this.supportsTwoWeights = before?.supportsTwoWeights ?? twoCells;
     this.weight = nothing();
     this.secondWeight = nothing();
@@ -130,6 +135,10 @@ export class RecordedScale extends FakeScale {
   public override setTimer(command: SCALE_TIMER_COMMAND): Promise<void> {
     this.plate.commands.push(command);
     return Promise.resolve();
+  }
+
+  public override getScaleType(): ScaleType {
+    return this.type;
   }
 
   public override getWeight(): number {

@@ -160,6 +160,24 @@ describe('Brew session', () => {
       expect(driver.buttons().side).toEqual(['tare']);
     });
 
+    it('takes no amount from a second in which the weight cannot be right', async () => {
+      // 3 g a second, until 150 g are put on the scale.
+      const loaded = weighed(8, (second) =>
+        second < 5.5 ? 3 * second : 150 + 3 * second,
+      );
+      await driver.play(loaded, { to: 6050 });
+      expect(driver.result().brew.brew_quantity).toBe(15);
+
+      await driver.play(loaded, { from: 6050 });
+      expect(driver.result().brew.brew_quantity).toBe(171);
+    });
+
+    it('keeps the amount once everything is taken off the scale', async () => {
+      await driver.play(weighed(8, (second) => (second < 5 ? 3 * second : 0)));
+      expect(driver.result().flow.weight.at(-1).actual_weight).toBe(0);
+      expect(driver.result().brew.brew_quantity).toBe(12);
+    });
+
     itKnownWrong(
       'has no endless flow when the weight changes between the first two readings',
       'stores Infinity, as the time between them counts as 0, and no flow for the whole first second',
@@ -1163,6 +1181,22 @@ describe('Brew session', () => {
         flowPerSecond: [277, 65054.066],
       });
     });
+  });
+
+  it('leaves out what a Lunar reports wrongly now and then', async () => {
+    const lunar = new RecordedScale('scale', { type: ScaleType.LUNAR });
+    await start(POUR_OVER, { scale: lunar });
+    // 3 g a second, once a moment too little and once far too much.
+    const wrong = new Map([
+      [3.4, 9.8],
+      [8.5, 6553.5],
+    ]);
+    await driver.play(weighed(9, (second) => wrong.get(second) ?? 3 * second));
+
+    const { weight, waterFlow } = driver.result().flow;
+    const inThirdSecond = waterFlow.find(({ brew_time }) => brew_time === '3');
+    expect(inThirdSecond.value).toBeCloseTo(3, 0);
+    expect(weight[85].actual_weight).toBe(weight[84].actual_weight);
   });
 
   describe('a brew that saves itself', () => {
