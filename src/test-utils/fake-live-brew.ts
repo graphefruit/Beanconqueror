@@ -12,7 +12,6 @@ import type { LiveCurve } from '../components/brews/brew-brewing-graph/live-seri
 import type {
   BrewBarAction,
   BrewBarButtons,
-  BrewBarStartLabel,
 } from '../interfaces/brew/brew-bar';
 import type { LiveDevices, LiveReading } from '../stores/brews/live-view-rules';
 
@@ -30,7 +29,6 @@ export class FakeLiveBrew implements LiveBrew {
     }),
     clock: signal('0:00'),
     ignored: signal(false),
-    startLabel: signal<BrewBarStartLabel | undefined>(undefined),
     press: jasmine.createSpy<(action: BrewBarAction) => void>('press'),
   };
   public readonly timer = {

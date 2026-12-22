@@ -1,8 +1,8 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   SANREMO_LAG,
   SANREMO_PROGRAMS,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { numberText } from '../core/number-text';

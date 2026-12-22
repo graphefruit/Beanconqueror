@@ -35,10 +35,7 @@ import { BrewBrewingComponent } from '../components/brews/brew-brewing/brew-brew
 import { TimerComponent } from '../components/timer/timer.component';
 import { BrewBarComponent } from '../components/ui/brew-bar/brew-bar.component';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
-import type {
-  BrewBarAction,
-  BrewBarStartLabel,
-} from '../interfaces/brew/brew-bar';
+import type { BrewBarAction, BrewBarLabel } from '../interfaces/brew/brew-bar';
 import { BrewFunction } from '../pipes/brew/brewFunction';
 import { MillFunction } from '../pipes/mill/millFunction';
 import { ToFixedPipe } from '../pipes/toFixed';
@@ -105,9 +102,7 @@ const WITHOUT_A_PART = [
 })
 class NoMachineComponent {
   public readonly machine = signal({ connected: false, type: undefined });
-  public readonly sanremoStart = signal<BrewBarStartLabel | undefined>(
-    undefined,
-  );
+  public readonly sanremoStart = signal<BrewBarLabel | undefined>(undefined);
   public readonly importOffered = signal(false);
 
   public preparationDeviceConnected(): boolean {

@@ -259,12 +259,6 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('hands the bar to the brew and goes back to the form after "Done"', () => {
-    const startLabel = {
-      key: 'START',
-      spokenKey: 'START_SPOKEN',
-      params: { place: 12 },
-    };
-    brew.bar.startLabel.set(startLabel);
     brew.bar.clock.set('0:24');
     fixture.detectChanges();
     expect(element().querySelector('app-brew-bar')).toEqual(
@@ -272,7 +266,6 @@ describe('BrewFlowComponent from signals', () => {
         buttons: brew.bar.buttons(),
         clock: '0:24',
         ignored: false,
-        startLabel,
       }),
     );
     const component = fixture.componentInstance as unknown as {

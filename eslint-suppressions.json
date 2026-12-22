@@ -2102,7 +2102,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 14
+      "count": 13
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 5

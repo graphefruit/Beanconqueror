@@ -10,7 +10,7 @@ import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { advance } from '../../test-utils/fake-clock';
+import { advance, drainMicrotasks } from '../../test-utils/fake-clock';
 import { typeInto } from '../../test-utils/type-into';
 import type {
   BrewResult,
@@ -68,13 +68,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       setup.mode === 'form' ? BrewAddComponent : BaristaPage,
     );
     let loaded = false;
-    let watched = false;
+    // Round by round: a form with nothing to wait for loads within one advance().
+    for (
+      let round = 0;
+      !this.page.brewBrewing && round < FRAMES_TO_BUILD;
+      round++
+    ) {
+      jasmine.clock().tick(0);
+      await drainMicrotasks();
+    }
+    this.page.brewBrewing?.loaded.subscribe(() => (loaded = true));
     for (let frame = 0; frame < FRAMES_TO_BUILD; frame++) {
       await advance();
-      if (!watched && this.page.brewBrewing) {
-        watched = true;
-        this.page.brewBrewing.loaded.subscribe(() => (loaded = true));
-      }
     }
     await this.wait(OPENING_MS);
     if (!loaded) {

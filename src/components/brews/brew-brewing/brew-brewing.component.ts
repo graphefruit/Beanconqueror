@@ -86,6 +86,7 @@ import {
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
 import { nextResidualLag } from '../../../brew-session/rules/lag-lesson';
+import { startLockedBy } from '../../../brew-session/rules/start-rules';
 import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
@@ -95,7 +96,6 @@ import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import { BluetoothScale, sleep } from '../../../classes/devices';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
@@ -270,6 +270,12 @@ const TIMER_BAR_ACTIONS: Partial<
   bloom: (_timer) => _timer.bloomTime(),
   drip: (_timer) => _timer.dripTime(),
 };
+
+/** Why the time shown has to be reset before the start, by who records the brew. */
+const START_LOCKED = {
+  device: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+  machine: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
+} as const;
 
 /** Fields built per frame when the form opens, see buildNextFields. */
 const FIELDS_PER_FRAME = 2;
@@ -650,6 +656,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const scale = graph?.uiSmartScaleConnected === true;
     const autoStart =
       this.settings?.bluetooth_scale_listening_threshold_active === true;
+    const startLabel = this.preparationDeviceSection()?.sanremoStart();
     return brewBarButtons({
       started: status.started,
       running: status.running,
@@ -658,7 +665,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       scale,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
       autoStart,
-      machine: !!this.preparationDeviceSection()?.sanremoStart(),
+      machine: !!startLabel,
+      startLabel,
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
       bloom: timer?.showBloomTimer === true,
@@ -1112,9 +1120,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         buttons: this.barButtons,
         clock: this.barClock,
         ignored: this.barIgnored,
-        startLabel: computed(() =>
-          this.preparationDeviceSection()?.sanremoStart(),
-        ),
         press: (action) => this.barPressed(action),
       },
       timer: this.liveTimer,
@@ -1682,34 +1687,33 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** The time shown has to be reset before this brew can start. */
+  private startLocked(): 'device' | 'machine' | undefined {
+    const graph = this.brewBrewingGraphEl;
+    const section = this.brewBrewingPreparationDeviceEl;
+    return startLockedBy({
+      seconds: this.data.brew_time,
+      device:
+        graph.smartScaleConnected() ||
+        graph.pressureDeviceConnected() ||
+        graph.temperatureDeviceConnected() ||
+        !this.platform.is('capacitor'),
+      machine: section?.preparationDeviceConnected()
+        ? section.getPreparationDeviceType()
+        : undefined,
+    });
+  }
+
   private async startPressed(_event) {
-    if (this.data.brew_time > 0) {
-      if (
-        this.brewBrewingGraphEl.smartScaleConnected() ||
-        this.brewBrewingGraphEl.pressureDeviceConnected() ||
-        this.brewBrewingGraphEl.temperatureDeviceConnected() ||
-        !this.platform.is('capacitor')
-      ) {
-        this.uiAlert.showMessage(
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
-          undefined,
-          true,
-        );
-        return;
-      } else if (
-        this.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-        this.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-          PreparationDeviceType.METICULOUS
-      ) {
-        this.uiAlert.showMessage(
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
-          undefined,
-          true,
-        );
-        return;
-      }
+    const lockedBy = this.startLocked();
+    if (lockedBy) {
+      this.uiAlert.showMessage(
+        START_LOCKED[lockedBy],
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
+        undefined,
+        true,
+      );
+      return;
     }
     await this.brewBrewingGraphEl.timerStartPressed(_event);
 
@@ -1720,29 +1724,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       _event !== SCALE_BUTTON
     ) {
       if (this.settings.brew_timer_start_delay_active) {
-        await new Promise((resolve) => {
-          let delayCounter = this.settings.brew_timer_start_delay_time;
-          this.uiAlert.showLoadingSpinner(
-            this.translate.instant('STARTING_IN', {
-              time: delayCounter,
-            }),
-          );
-          const delayIntv = setInterval(() => {
-            delayCounter = delayCounter - 1;
-            if (delayCounter <= 0) {
-              this.uiAlert.hideLoadingSpinner();
-              clearInterval(delayIntv);
-              resolve(undefined);
-            } else {
-              this.uiAlert.setLoadingSpinnerMessage(
-                this.translate.instant('STARTING_IN', {
-                  time: delayCounter,
-                }),
-                false,
-              );
-            }
-          }, 1000);
-        });
+        await this.startDelay();
       }
     }
 
@@ -1751,6 +1733,33 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
     await this.timerStarted(_event);
     this.timer.startTimer();
+  }
+
+  /** Counts the seconds down that the settings put before the start. */
+  private startDelay(): Promise<void> {
+    return new Promise((resolve) => {
+      let delayCounter = this.settings.brew_timer_start_delay_time;
+      this.uiAlert.showLoadingSpinner(
+        this.translate.instant('STARTING_IN', {
+          time: delayCounter,
+        }),
+      );
+      const delayIntv = setInterval(() => {
+        delayCounter = delayCounter - 1;
+        if (delayCounter <= 0) {
+          this.uiAlert.hideLoadingSpinner();
+          clearInterval(delayIntv);
+          resolve();
+        } else {
+          this.uiAlert.setLoadingSpinnerMessage(
+            this.translate.instant('STARTING_IN', {
+              time: delayCounter,
+            }),
+            false,
+          );
+        }
+      }, 1000);
+    });
   }
 
   public coffeeFirstDripTimeChanged(_event): void {

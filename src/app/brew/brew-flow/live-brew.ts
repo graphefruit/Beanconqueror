@@ -11,7 +11,6 @@ import type { Box } from '../../../components/brews/graph/brew-chart-port';
 import type {
   BrewBarAction,
   BrewBarButtons,
-  BrewBarStartLabel,
 } from '../../../interfaces/brew/brew-bar';
 import type {
   LiveDevices,
@@ -25,8 +24,6 @@ export interface LiveBar {
   readonly clock: Signal<string>;
   /** The weight of the scale is ignored. */
   readonly ignored: Signal<boolean>;
-  /** Names the start of a connected machine. */
-  readonly startLabel: Signal<BrewBarStartLabel | undefined>;
   press(action: BrewBarAction): void;
 }
 

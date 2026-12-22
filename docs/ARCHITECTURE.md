@@ -1187,6 +1187,15 @@ form uses them through
 `src/components/brews/brew-brewing-preparation-device/`; shots can also be
 imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-import-shot-*`).
 
+What the app can do with each of them stands in one table, `MACHINE_CAPABILITIES`
+(`src/brew-session/rules/machine-capabilities.ts`): the values it sends while a
+shot runs, whether it reports its shot, when "Start" in the app starts it,
+whether the app can stop it, and whether its shots are only imported. A new
+machine gets its line there, and new code asks the table instead of comparing
+the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
+app, a machine that reports the shot started at it, or else a tap or a device
+next to the machine (`shotStart()`, `startTriggers()`).
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
