@@ -1,4 +1,4 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';

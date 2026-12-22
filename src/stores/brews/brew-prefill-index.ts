@@ -1,5 +1,5 @@
 import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
-import type { PreparationDeviceType } from '../../classes/preparationDevice';
+import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject, textField } from '../core/stored-entry-fields';
 import { brewSeconds } from '../mills/grind-stats';
 import type { StoredBrew } from './brew-overview-rules';
