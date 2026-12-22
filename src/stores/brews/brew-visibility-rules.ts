@@ -11,14 +11,6 @@ import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBre
 
 type BrewParameter = keyof IManageBrewParameter;
 
-interface ManagesBrewParameters {
-  readonly manage_parameters: IManageBrewParameter;
-}
-
-interface BrewPreparation extends ManagesBrewParameters {
-  readonly use_custom_parameters: boolean;
-}
-
 /** What the timer buttons read: also the switches of a stored method. */
 interface ManagesTimerParameters {
   readonly manage_parameters: Readonly<
@@ -37,10 +29,13 @@ interface TimerPreparation extends ManagesTimerParameters {
  * The switched-on parameters: those of the preparation when it uses custom
  * parameters, the global ones otherwise.
  */
-export function managedBrewParameters(
-  _preparation: BrewPreparation,
-  _settings: ManagesBrewParameters,
-): IManageBrewParameter {
+export function managedBrewParameters<M>(
+  _preparation: {
+    readonly use_custom_parameters: boolean;
+    readonly manage_parameters: M;
+  },
+  _settings: { readonly manage_parameters: M },
+): M {
   return _preparation.use_custom_parameters === true
     ? _preparation.manage_parameters
     : _settings.manage_parameters;

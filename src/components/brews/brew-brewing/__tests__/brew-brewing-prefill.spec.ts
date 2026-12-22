@@ -57,7 +57,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       uiBeanStorage: { getByUUID: (uuid: string) => beans[uuid] },
       millStore: { entries: () => Object.values(mills) },
       prefill: { index: () => prefillIndex(brews) },
-      uiPreparationStorage: { getByUUID: () => undefined },
+      preparations: () => [],
       changeDetectorRef: { markForCheck },
     });
   });

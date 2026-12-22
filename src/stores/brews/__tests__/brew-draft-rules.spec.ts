@@ -1,0 +1,370 @@
+import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
+import {
+  DRAFT_FIELDS,
+  DraftField,
+  DraftValues,
+  EMPTY_VALUES,
+} from '../brew-draft';
+import {
+  draftFrom,
+  DraftPreparation,
+  DraftStart,
+  isEmpty,
+  PrefillSwitches,
+  startsFromEarlierBrew,
+  takenFields,
+  valuesOfBrew,
+  writeValues,
+} from '../brew-draft-rules';
+
+type Lists = Record<DraftField, boolean>;
+
+/** A list of switches in which only `on` are switched on. */
+function list(...on: DraftField[]): Lists {
+  return Object.fromEntries(
+    DRAFT_FIELDS.map((field) => [field, on.includes(field)]),
+  ) as Lists;
+}
+const EVERYTHING = list(...DRAFT_FIELDS);
+
+function switches(
+  fields: {
+    prefills?: boolean;
+    repeats?: boolean;
+    inForm?: Lists;
+    prefill?: Lists;
+    repeat?: Lists;
+  } = {},
+): PrefillSwitches {
+  return {
+    manage_parameters: {
+      ...(fields.inForm ?? EVERYTHING),
+      set_last_coffee_brew: fields.prefills ?? false,
+    },
+    default_last_coffee_parameters: fields.prefill ?? EVERYTHING,
+    repeat_coffee_parameters: {
+      ...(fields.repeat ?? EVERYTHING),
+      repeat_coffee_active: fields.repeats ?? false,
+    },
+  };
+}
+
+function preparation(
+  own: boolean,
+  fields: Parameters<typeof switches>[0] = {},
+): DraftPreparation {
+  return { ...switches(fields), use_custom_parameters: own, tools: [] };
+}
+
+describe('startsFromEarlierBrew', () => {
+  for (const [settings, method, expected] of [
+    [false, false, false],
+    [true, false, true],
+    [false, true, true],
+    [true, true, true],
+  ]) {
+    it(`is ${expected} with ${settings} in the settings and ${method} at the preparation`, () => {
+      // Whether the preparation has fields of its own makes no difference.
+      for (const own of [true, false]) {
+        expect(
+          startsFromEarlierBrew(
+            preparation(own, { prefills: method }),
+            switches({ prefills: settings }),
+          ),
+        ).toBe(expected);
+      }
+    });
+  }
+});
+
+describe('takenFields', () => {
+  const OF_PREPARATION = list('note');
+  const OF_SETTINGS = list('grind_size');
+
+  /** Which list decides about a new brew: that of the preparation or of the settings. */
+  function listFor(entry: 'new' | 'repeat', own: boolean, on: boolean) {
+    const takes = takenFields(
+      entry,
+      preparation(own, {
+        prefills: on,
+        repeats: on,
+        prefill: OF_PREPARATION,
+        repeat: OF_PREPARATION,
+      }),
+      switches({ prefill: OF_SETTINGS, repeat: OF_SETTINGS }),
+    );
+    expect(takes('note')).not.toBe(takes('grind_size'));
+    return takes('note') ? 'preparation' : 'settings';
+  }
+
+  for (const entry of ['new', 'repeat'] as const) {
+    it(`asks the preparation only when it has fields of its own and is switched on itself (${entry})`, () => {
+      expect(listFor(entry, true, true)).toBe('preparation');
+      expect(listFor(entry, true, false)).toBe('settings');
+      expect(listFor(entry, false, true)).toBe('settings');
+      expect(listFor(entry, false, false)).toBe('settings');
+    });
+  }
+
+  it('keeps the lists of prefilling and repeating apart', () => {
+    const settings = switches({
+      prefill: list('water'),
+      repeat: list('vessel'),
+    });
+
+    const fresh = takenFields('new', preparation(false), settings);
+    const repeated = takenFields('repeat', preparation(false), settings);
+
+    expect([fresh('water'), fresh('vessel')]).toEqual([true, false]);
+    expect([repeated('water'), repeated('vessel')]).toEqual([false, true]);
+  });
+
+  it('takes nothing that is not in the form of the preparation', () => {
+    const takes = takenFields(
+      'new',
+      preparation(true, { inForm: list('note') }),
+      switches(),
+    );
+
+    expect([takes('note'), takes('grind_size')]).toEqual([true, false]);
+  });
+});
+
+describe('valuesOfBrew', () => {
+  it('fills in what a brew of an older version lacks', () => {
+    expect(
+      valuesOfBrew({
+        grind_size: 14,
+        note: null,
+        grind_weight: 18,
+        config: { uuid: 'old' },
+      }),
+    ).toEqual({ ...EMPTY_VALUES, grind_size: '14', grind_weight: 18 });
+  });
+});
+
+describe('writeValues', () => {
+  it('leaves no parts at a brew of one bean', () => {
+    const brew: Partial<DraftValues> = {
+      bean: 'a',
+      bean_parts: [
+        { bean: 'a', grind_weight: 9 },
+        { bean: 'b', grind_weight: 9 },
+      ],
+    };
+
+    writeValues(brew, { bean: 'b', bean_parts: undefined });
+
+    expect(brew.bean).toBe('b');
+    expect('bean_parts' in brew).toBeFalse();
+  });
+});
+
+describe('isEmpty', () => {
+  it('goes by the amount, not by its unit', () => {
+    const unit = { brew_quantity_type: 'ML' as BREW_QUANTITY_TYPES_ENUM };
+
+    expect(isEmpty('brew_quantity', { brew_quantity: 0, ...unit })).toBeTrue();
+    expect(
+      isEmpty('brew_quantity', { brew_quantity: 250, ...unit }),
+    ).toBeFalse();
+  });
+
+  it('counts milliseconds alone as a time', () => {
+    expect(
+      isEmpty('brew_time', { brew_time: 0, brew_time_milliseconds: 400 }),
+    ).toBeFalse();
+    expect(isEmpty('brew_time', {})).toBeTrue();
+  });
+
+  it('knows an empty text, list and bean', () => {
+    expect(isEmpty('note', { note: '' })).toBeTrue();
+    expect(
+      isEmpty('method_of_preparation_tool', {
+        method_of_preparation_tools: [],
+      }),
+    ).toBeTrue();
+    expect(
+      isEmpty('bean_type', { bean: 'kenya', bean_parts: undefined }),
+    ).toBeFalse();
+  });
+});
+
+describe('draftFrom', () => {
+  const FIRST = {
+    ...EMPTY_VALUES,
+    bean: 'brazil',
+    method_of_preparation: 'aeropress',
+    mill: 'comandante',
+  };
+  const LAST = {
+    config: { uuid: 'last', unix_timestamp: 1_700_000_000_000 },
+    bean: 'kenya',
+    method_of_preparation: 'espresso',
+    mill: 'niche',
+    grind_size: '14',
+    grind_weight: 18,
+    vessel: 'mug',
+    brew_time: 28,
+    brew_time_milliseconds: 500,
+  };
+
+  function start(fields: Partial<DraftStart> = {}): DraftStart {
+    return {
+      entry: 'new',
+      values: FIRST,
+      preparation: preparation(false),
+      settings: switches(),
+      milliseconds: true,
+      openBean: () => true,
+      openPreparation: () => preparation(false),
+      openMill: () => ({}),
+      vesselOf: (method) => `vessel of ${method}`,
+      ...fields,
+    };
+  }
+
+  it('tells which brew a value comes from, and when it was made', () => {
+    const { values, origins } = draftFrom(LAST, start());
+
+    expect(values.grind_size).toBe('14');
+    expect(origins.grind_size).toEqual({
+      kind: 'prefilled',
+      rule: 'last-brew',
+      brew: 'last',
+      at: 1_700_000_000,
+    });
+    expect(draftFrom(LAST, start({ entry: 'repeat' })).origins.mill).toEqual(
+      jasmine.objectContaining({ rule: 'repeated', brew: 'last' }),
+    );
+  });
+
+  it('gives no origin to a field that is empty or keeps what it had', () => {
+    const { values, origins } = draftFrom(
+      LAST,
+      start({
+        openBean: () => false,
+        openMill: () => undefined,
+        openPreparation: () => undefined,
+      }),
+    );
+
+    expect(values.bean).toBe('brazil');
+    expect(values.mill).toBe('comandante');
+    expect(values.method_of_preparation).toBe('aeropress');
+    for (const field of [
+      'bean_type',
+      'mill',
+      'method_of_preparation',
+      'note',
+      'brew_quantity',
+    ] as const) {
+      expect(origins[field]).withContext(field).toBeUndefined();
+    }
+  });
+
+  it('takes the vessel of the preparation the brew gets, not that of the last brew', () => {
+    const { values, origins } = draftFrom(LAST, start());
+
+    expect(values.vessel).toBe('vessel of espresso');
+    expect(origins.vessel).toEqual({
+      kind: 'prefilled',
+      rule: 'vessel-of-preparation',
+    });
+    expect(
+      draftFrom(LAST, start({ openPreparation: () => undefined })).values
+        .vessel,
+    ).toBe('vessel of aeropress');
+  });
+
+  it('lets the settings alone say whether the preparation comes along', () => {
+    const settings = switches({
+      prefill: { ...EVERYTHING, method_of_preparation: false },
+    });
+    const own = preparation(true, { prefills: true });
+
+    expect(
+      draftFrom(LAST, start({ settings, openPreparation: () => own })).values
+        .method_of_preparation,
+    ).toBe('aeropress');
+    expect(
+      draftFrom(LAST, start({ settings, entry: 'repeat' })).values
+        .method_of_preparation,
+    ).toBe('espresso');
+  });
+
+  it('follows the own list of the preparation it brings along', () => {
+    const own = preparation(true, { prefills: true, prefill: list('note') });
+
+    const { values } = draftFrom(
+      { ...LAST, note: 'fruity' },
+      start({ openPreparation: () => own }),
+    );
+
+    expect([values.note, values.grind_size]).toEqual(['fruity', '']);
+  });
+
+  it('takes a field along whatever is switched on when it always comes', () => {
+    const { values } = draftFrom(
+      LAST,
+      start({
+        entry: 'repeat',
+        settings: switches({ repeat: list('grind_size') }),
+        always: new Set<DraftField>(['mill', 'bean_type']),
+      }),
+    );
+
+    expect(values).toEqual({
+      ...FIRST,
+      method_of_preparation: 'espresso',
+      bean: 'kenya',
+      mill: 'niche',
+      grind_size: '14',
+      bean_parts: undefined,
+    });
+  });
+
+  it('leaves the milliseconds where the app shows none', () => {
+    const { values } = draftFrom(LAST, start({ milliseconds: false }));
+
+    expect([values.brew_time, values.brew_time_milliseconds]).toEqual([28, 0]);
+  });
+
+  describe('from a brew of several beans', () => {
+    const MIXED = {
+      ...LAST,
+      bean_parts: [
+        { bean: 'kenya', grind_weight: 12 },
+        { bean: 'brazil', grind_weight: 6 },
+      ],
+    };
+
+    it('takes every bean with its weight while all are open', () => {
+      const { values } = draftFrom(MIXED, start());
+
+      expect(values.bean_parts).toEqual(MIXED.bean_parts);
+      expect(values.grind_weight).toBe(18);
+    });
+
+    it('takes the first open bean with the whole dose when one is not', () => {
+      const { values } = draftFrom(
+        MIXED,
+        start({ openBean: (uuid) => uuid === 'brazil' }),
+      );
+
+      expect(values.bean).toBe('brazil');
+      expect(values.bean_parts).toBeUndefined();
+      expect(values.grind_weight).toBe(18);
+    });
+  });
+
+  it('changes neither the brew nor the start', () => {
+    const brew = structuredClone(LAST);
+    const values = structuredClone(FIRST);
+
+    draftFrom(brew, start({ values }));
+
+    expect(brew).toEqual(LAST);
+    expect(values).toEqual(FIRST);
+  });
+});

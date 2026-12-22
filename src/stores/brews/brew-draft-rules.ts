@@ -1,0 +1,273 @@
+import { isEqual, pick } from 'lodash';
+
+import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
+import { storedFields } from '../../classes/storedFields';
+import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
+import { formBeansOfParts } from './brew-bean-form-rules';
+import { beansFromPreviousBrew } from './brew-bean-rules';
+import {
+  BrewDraft,
+  DRAFT_FIELDS,
+  DRAFT_KEYS,
+  DraftField,
+  DraftValues,
+  EMPTY_VALUES,
+  Origin,
+} from './brew-draft';
+import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
+
+/**
+ * How a brew starts from an earlier one, as pure functions: one rule for the
+ * last brew, for "Repeat" and for a repeat without the form. What it asks of
+ * the stored entries comes in as a lookup.
+ */
+
+/** The switches of the settings, or a preparation's own. */
+export interface PrefillSwitches {
+  readonly manage_parameters: Readonly<Partial<IManageBrewParameter>>;
+  readonly default_last_coffee_parameters: Readonly<IBrewParameter>;
+  readonly repeat_coffee_parameters: Readonly<IBrewParameter> & {
+    readonly repeat_coffee_active?: boolean;
+  };
+}
+
+export interface DraftPreparation extends PrefillSwitches {
+  readonly use_custom_parameters: boolean;
+  readonly tools: readonly {
+    readonly config: { readonly uuid: string };
+    readonly archived: boolean;
+  }[];
+}
+
+/**
+ * Whether a new brew starts from an earlier one. The switch of the preparation
+ * counts even while its other switches follow the settings.
+ */
+export function startsFromEarlierBrew(
+  preparation: PrefillSwitches,
+  settings: PrefillSwitches,
+): boolean {
+  return (
+    settings.manage_parameters.set_last_coffee_brew === true ||
+    preparation.manage_parameters.set_last_coffee_brew === true
+  );
+}
+
+/**
+ * Which fields a brew takes over from an earlier one: by the preparation's own
+ * list when it has one that is switched on, else by the list of the settings;
+ * never a field that is not in the form.
+ */
+export function takenFields(
+  entry: 'new' | 'repeat',
+  preparation: DraftPreparation,
+  settings: PrefillSwitches,
+): (field: DraftField) => boolean {
+  const ownList =
+    preparation.use_custom_parameters === true &&
+    (entry === 'repeat'
+      ? preparation.repeat_coffee_parameters?.repeat_coffee_active === true
+      : preparation.manage_parameters.set_last_coffee_brew === true);
+  const lists = ownList ? preparation : settings;
+  return takenFromBrew(
+    entry === 'repeat'
+      ? lists.repeat_coffee_parameters
+      : lists.default_last_coffee_parameters,
+    managedBrewParameters(preparation, settings),
+  );
+}
+
+const ALL_KEYS = Object.values(DRAFT_KEYS).flat();
+
+/** Units: without an amount they are no value of their own. */
+const UNITS: ReadonlySet<keyof DraftValues> = new Set([
+  'brew_quantity_type',
+  'brew_beverage_quantity_type',
+]);
+
+/** Whether `values` hold nothing for the field. */
+export function isEmpty(
+  field: DraftField,
+  values: Readonly<Partial<DraftValues>>,
+): boolean {
+  return DRAFT_KEYS[field]
+    .filter((key) => !UNITS.has(key))
+    .every((key) =>
+      isEqual(values[key] ?? EMPTY_VALUES[key], EMPTY_VALUES[key]),
+    );
+}
+
+/** What a stored brew has in the fields of a form; what it lacks is empty. */
+export function valuesOfBrew(brew: object): DraftValues {
+  const stored = pick(storedFields(EMPTY_VALUES, brew), ALL_KEYS);
+  return { ...EMPTY_VALUES, ...(stored as Partial<DraftValues>) };
+}
+
+/** Writes `values` into a brew; a brew of one bean stores no parts. */
+export function writeValues(
+  brew: Partial<DraftValues>,
+  values: Readonly<Partial<DraftValues>>,
+): void {
+  Object.assign(brew, values);
+  if (brew.bean_parts === undefined) {
+    delete brew.bean_parts;
+  }
+}
+
+/** What a brew has before it starts from an earlier one, and what it may take. */
+export interface DraftStart {
+  readonly entry: 'new' | 'repeat';
+  /** Its bean, preparation and grinder stay unless others come along. */
+  readonly values: Readonly<DraftValues>;
+  /** The preparation of `values`. */
+  readonly preparation: DraftPreparation;
+  readonly settings: PrefillSwitches;
+  /** Fields that come along whatever is switched on. */
+  readonly always?: ReadonlySet<DraftField>;
+  /** Whether times come with their milliseconds. */
+  readonly milliseconds: boolean;
+  /** These find what is stored and not archived. */
+  readonly openBean: (uuid: string) => boolean;
+  readonly openPreparation: (uuid: string) => DraftPreparation | undefined;
+  readonly openMill: (uuid: string) => object | undefined;
+  /** The vessel used last with a preparation; only a new brew asks for it. */
+  readonly vesselOf?: (preparation: string) => string;
+}
+
+/**
+ * A new or repeated brew with what it takes over from `brew`. An archived
+ * bean, preparation or grinder is left out; water that is used up is not.
+ */
+export function draftFrom(brew: object, start: DraftStart): BrewDraft {
+  const earlier = valuesOfBrew(brew);
+  const brought = broughtPreparation(earlier, start);
+  const preparation = brought ?? start.preparation;
+  const switchedOn = takenFields(start.entry, preparation, start.settings);
+  const takes = (field: DraftField) =>
+    field === 'method_of_preparation'
+      ? brought !== undefined
+      : start.always?.has(field) === true || switchedOn(field);
+  const from: Earlier = {
+    values: takes('bean_type')
+      ? withOpenBeans(earlier, takes, start.openBean)
+      : earlier,
+    method: (brought ? earlier : start.values).method_of_preparation,
+    tools: preparation.tools,
+  };
+
+  const values = pick(start.values, ALL_KEYS) as DraftValues;
+  const origins: Partial<Record<DraftField, Origin>> = {};
+  for (const field of DRAFT_FIELDS.filter(takes)) {
+    const taken = takenValues(field, from, start);
+    Object.assign(values, taken);
+    if (taken && !isEmpty(field, taken)) {
+      origins[field] = originOf(field, brew, start.entry);
+    }
+  }
+  return { values, origins };
+}
+
+/**
+ * The preparation of the earlier brew, when it comes along. It is looked at
+ * first, because its own list may decide about the other fields; so whether it
+ * comes along is up to the settings.
+ */
+function broughtPreparation(
+  earlier: DraftValues,
+  start: DraftStart,
+): DraftPreparation | undefined {
+  return start.entry === 'repeat' ||
+    start.settings.default_last_coffee_parameters.method_of_preparation
+    ? start.openPreparation(earlier.method_of_preparation)
+    : undefined;
+}
+
+/**
+ * The beans of an earlier brew a new one can have: every bean with its weights
+ * while all are open, else the first open one with the whole dose.
+ */
+function withOpenBeans(
+  earlier: DraftValues,
+  takes: (field: DraftField) => boolean,
+  openBean: (uuid: string) => boolean,
+): DraftValues {
+  const { bean, parts } = beansFromPreviousBrew(
+    earlier,
+    {
+      bean_type: true,
+      grind_weight: takes('grind_weight'),
+      bean_weight_in: takes('bean_weight_in'),
+    },
+    openBean,
+  );
+  return {
+    ...earlier,
+    bean_parts: undefined,
+    ...(parts ? formBeansOfParts(parts) : { bean }),
+  };
+}
+
+/** What the fields are taken from, with the preparation the brew gets. */
+interface Earlier {
+  readonly values: DraftValues;
+  readonly method: string;
+  readonly tools: DraftPreparation['tools'];
+}
+
+/** What `field` takes over; undefined when the brew keeps what it has. */
+function takenValues(
+  field: DraftField,
+  { values, method, tools }: Earlier,
+  start: DraftStart,
+): Partial<DraftValues> | undefined {
+  switch (field) {
+    case 'bean_type':
+      return values.bean === ''
+        ? undefined
+        : { bean: values.bean, bean_parts: values.bean_parts };
+    case 'mill':
+      return start.openMill(values.mill) ? { mill: values.mill } : undefined;
+    case 'vessel':
+      return {
+        vessel:
+          start.entry === 'repeat'
+            ? values.vessel
+            : (start.vesselOf?.(method) ?? ''),
+      };
+    case 'method_of_preparation_tool':
+      return {
+        method_of_preparation_tools: values.method_of_preparation_tools.filter(
+          (uuid) =>
+            // Tools stored before the archive existed carry no flag.
+            tools.some((tool) => tool.config.uuid === uuid && !tool.archived),
+        ),
+      };
+    default:
+      return pick(
+        values,
+        DRAFT_KEYS[field].filter(
+          (key) => start.milliseconds || !key.endsWith('_milliseconds'),
+        ),
+      );
+  }
+}
+
+function originOf(
+  field: DraftField,
+  brew: object,
+  entry: DraftStart['entry'],
+): Origin {
+  if (field === 'vessel' && entry === 'new') {
+    return { kind: 'prefilled', rule: 'vessel-of-preparation' };
+  }
+  const { config } = brew as {
+    config?: { uuid?: string; unix_timestamp?: unknown };
+  };
+  return {
+    kind: 'prefilled',
+    rule: entry === 'repeat' ? 'repeated' : 'last-brew',
+    brew: config?.uuid ?? '',
+    at: estimateCreatedAt(config?.unix_timestamp) / 1000,
+  };
+}
