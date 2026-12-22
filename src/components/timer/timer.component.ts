@@ -191,17 +191,6 @@ export class TimerComponent implements OnInit, OnDestroy {
       return;
     }
 
-    try {
-      //Just do this on iOS 16.X...
-      if (_event && this.isIos16) {
-        if (_event.target.outerHTML.indexOf('<ion-input') >= 0) {
-          /** If <ion-input is the start, the click was somehow done by the button, else just the "input" is clicked...
-           * Thats why we return here, and ignore the click.
-           */
-          //return;
-        }
-      }
-    } catch (ex) {}
     _event.stopPropagation();
     _event.stopImmediatePropagation();
     this._overLaytimeShown = true;
