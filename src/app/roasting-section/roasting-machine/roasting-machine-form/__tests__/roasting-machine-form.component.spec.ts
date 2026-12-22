@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { AlertController, ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -11,10 +11,13 @@ import { RoastingMachine } from '../../../../../classes/roasting-machine/roastin
 import { PhotoAddComponent } from '../../../../../components/photo-add/photo-add.component';
 import { IRoastingMachine } from '../../../../../interfaces/roasting-machine/iRoastingMachine';
 import { Announcer } from '../../../../../services/a11y/announcer.service';
+import { PHOTO_REFERENCES } from '../../../../../services/attachmentManifest/photo-references';
 import { UIAlert } from '../../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../../services/uiAnalytics';
+import { UIFileHelper } from '../../../../../services/uiFileHelper';
 import { UIImage } from '../../../../../services/uiImage';
 import { UIRoastingMachineStorage } from '../../../../../services/uiRoastingMachineStorage';
+import { UISettingsStorage } from '../../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../../services/uiToast';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
 import { RoastingMachineStore } from '../../../../../stores/roasting-machines/roasting-machine.store';
@@ -45,6 +48,7 @@ describe('RoastingMachineFormComponent', () => {
   let announce: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let closed: jasmine.Spy;
+  let deleteInternalFile: jasmine.Spy;
 
   const stored = () => db.entries<IRoastingMachine>('ROASTING_MACHINES');
   const entry = (uuid: string): DeepReadonly<IRoastingMachine> =>
@@ -87,6 +91,9 @@ describe('RoastingMachineFormComponent', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     announce = jasmine.createSpy('announce');
     trackEvent = jasmine.createSpy('trackEvent');
+    deleteInternalFile = jasmine
+      .createSpy('deleteInternalFile')
+      .and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
@@ -99,13 +106,17 @@ describe('RoastingMachineFormComponent', () => {
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: {} },
+        // The real UIImage: it knows the photos of a form by the form's entry.
+        { provide: UIFileHelper, useValue: { deleteInternalFile } },
         {
-          provide: UIImage,
+          provide: PHOTO_REFERENCES,
           useValue: {
-            deleteRemovedPhotos: () => Promise.resolve(),
-            deleteAddedPhotos: () => Promise.resolve(),
+            isReferenced: (path: string) =>
+              stored().some((machine) => machine.attachments.includes(path)),
           },
         },
+        { provide: AlertController, useValue: {} },
+        { provide: UISettingsStorage, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: Announcer, useValue: { announce } },
       ],
@@ -205,6 +216,22 @@ describe('RoastingMachineFormComponent', () => {
       'Roasting machine edited',
       false,
     );
+  });
+
+  it('deletes the file of a photo taken off it once it is saved, not before', async () => {
+    await show({ machine: entry('nano') });
+    // As the photo field does on "Delete photo".
+    const { data } = element().querySelector<
+      HTMLElement & { data: RoastingMachine }
+    >('photo-add');
+    data.attachments = [];
+    TestBed.inject(UIImage).removePhotoOnSave(data, 'a.jpg');
+    expect(deleteInternalFile).not.toHaveBeenCalled();
+
+    await save();
+
+    expect(stored()[0].attachments).toEqual([]);
+    expect(deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
   });
 
   it('keeps the stored machine and the form when the save fails', async () => {
