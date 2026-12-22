@@ -533,9 +533,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
-  // The title of a form centred in its head, beside the × at the start.
+  // The title of a form centred in its head, beside the × at the start: the
+  // end keeps the room × takes (44 and the 4 of its buttons) and the 8 before
+  // the title.
   ion-toolbar.bq-head .bq-form-title.centred {
-    padding-inline-end: var(--bq-space-12);
+    padding-inline-end: calc(var(--bq-space-12) + var(--bq-space-2));
     text-align: center;
     hyphens: manual;
   }
