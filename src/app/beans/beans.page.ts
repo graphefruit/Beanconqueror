@@ -81,7 +81,6 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
@@ -239,7 +238,6 @@ export class BeansPage {
   private readonly aiImportFlow = inject(AiImportFlow);
   private readonly router = inject(Router);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiImage = inject(UIImage);
   private readonly toast = inject(UIToast);
   private readonly menu = inject(BeanMenu);
   private readonly t = appText();
@@ -1006,7 +1004,7 @@ export class BeansPage {
 
   /**
    * The bean read from the photos, or an empty one to fill in by hand, in
-   * the form with the photos to attach; left without saving, their files go.
+   * the form, which takes over the photos to attach.
    */
   private async aiImported(outcome: AiImportOutcome): Promise<void> {
     if (outcome.kind === 'settings') {
@@ -1022,20 +1020,13 @@ export class BeansPage {
     if (photos.length > 0) {
       template.attachments = photos;
     }
-    const role = await this.uiBeanHelper.openBeanForm({
+    await this.uiBeanHelper.openBeanForm({
       template,
       reuseAttachments: photos.length > 0,
       ...(outcome.kind === 'bean'
         ? { recognised: true, photoCount: outcome.photoCount }
         : {}),
     });
-    if (role === 'saved') {
-      return;
-    }
-    // Through the photo service, which keeps a file a stored entry refers to.
-    for (const path of photos) {
-      await this.uiImage.deletePhoto(template, path);
-    }
   }
 }
 
