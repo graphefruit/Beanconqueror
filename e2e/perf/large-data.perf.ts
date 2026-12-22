@@ -233,7 +233,8 @@ const CHANGED_TO = {
 
 /**
  * Changes a field of the open brew form and measures from the tap that takes `option` until its
- * chooser has left the page and the form has settled.
+ * chooser has left the page and the form has settled. The frames count until the page is quiet,
+ * because the form may go on with the fields that follow the change.
  */
 async function changeInForm(
   page: Page,
@@ -243,9 +244,12 @@ async function changeInForm(
   const select = brewSelect(page, field);
   await expect(select).not.toHaveAccessibleName(`${field}, ${option}`);
   const take = await openBrewSelect(page, field, option);
-  const changed = await measureTap(page, () => take.click(), {
-    selector: uncovered(BREW_FORM.fields),
-  });
+  const changed = await measureTap(
+    page,
+    () => take.click(),
+    { selector: uncovered(BREW_FORM.fields) },
+    'quiet',
+  );
   await expect(select).toHaveAccessibleName(`${field}, ${option}`);
   return changed;
 }

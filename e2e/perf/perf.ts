@@ -377,20 +377,30 @@ export interface FrameStats {
   slowFrames: number;
 }
 
-/** A tap until its result has settled, and how smooth the screen stayed meanwhile. */
+/** A tap until its result has settled, and how smooth the screen stayed (see `measureTap`). */
 export type TapTiming = Timing &
   Pick<FrameStats, 'longestFrame' | 'slowFrames'>;
 
-/** Taps and waits until `expected` is shown and the main thread is quiet (`waitUntilSettled`). */
+/**
+ * Taps and waits until `expected` is shown and the main thread is quiet (`waitUntilSettled`). The
+ * frames count until then: how long the tap stayed unanswered. With `'quiet'` they also count
+ * through the second without a long task that follows, for content that starts to move only once it
+ * is shown: a graph that draws holds up frames with work too short for a long task, which no other
+ * value shows.
+ */
 export async function measureTap(
   page: Page,
   tap: () => Promise<void>,
   expected: Expected,
+  framesUntil: 'settled' | 'quiet' = 'settled',
 ): Promise<TapTiming> {
   await recordFrames(page);
   await tap();
   const shown = await waitUntilSettled(page, expected, 'input');
-  const { longestFrame, slowFrames } = await recordedFrames(page, shown);
+  const { longestFrame, slowFrames } = await recordedFrames(
+    page,
+    shown.settled + (framesUntil === 'quiet' ? QUIET_WINDOW_MS : 0),
+  );
   return { ...shown, longestFrame, slowFrames };
 }
 
@@ -405,19 +415,22 @@ async function recordFrames(page: Page): Promise<void> {
 }
 
 /**
- * Stops the recording of `recordFrames` and returns the frames from the last input until `until`
- * of `waitUntilSettled(…, 'input')`: how smooth the screen stayed while the app did that work.
- * The first frame runs from the input itself, so work that starts with the tap counts too.
+ * Stops the recording of `recordFrames` and returns the frames of the `duration` milliseconds
+ * after the last input: how smooth the screen stayed while the app did that work. The first frame
+ * runs from the input itself, so work that starts with the tap counts too.
  */
-async function recordedFrames(page: Page, until: Timing): Promise<FrameStats> {
-  return page.evaluate((settled) => {
+async function recordedFrames(
+  page: Page,
+  duration: number,
+): Promise<FrameStats> {
+  return page.evaluate((duration) => {
     const perf = (window as unknown as PerfWindow).__perf;
     const start = perf.lastInput;
     const times = [
       start,
-      // `settled` is rounded, and the frame it ends with belongs to it.
+      // `duration` is rounded, and the frame it ends with belongs to it.
       ...(perf.frames ?? []).filter(
-        (time) => time > start && time < start + settled + 1,
+        (time) => time > start && time < start + duration + 1,
       ),
     ];
     perf.frames = undefined;
@@ -429,7 +442,7 @@ async function recordedFrames(page: Page, until: Timing): Promise<FrameStats> {
       longestFrame: Math.round(Math.max(0, ...frames)),
       slowFrames: frames.filter((f) => f > 50).length,
     };
-  }, until.settled);
+  }, duration);
 }
 
 let machineLoad: { testId: string; busy: number } | undefined;

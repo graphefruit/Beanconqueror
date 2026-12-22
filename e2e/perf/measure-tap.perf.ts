@@ -44,3 +44,16 @@ test('a frame counts as long as it was held up', async ({ page }) => {
   const opened = await measureTap(page, () => tap(page), { selector: 'p' });
   expect(opened.longestFrame).toBeGreaterThanOrEqual(BUSY_MS);
 });
+
+test('a frame held up after the content is shown counts until the page is quiet', async ({
+  page,
+}) => {
+  await openPage(page, 0, 200);
+  const opened = await measureTap(
+    page,
+    () => tap(page),
+    { selector: 'p' },
+    'quiet',
+  );
+  expect(opened.longestFrame).toBeGreaterThanOrEqual(BUSY_MS);
+});

@@ -107,7 +107,10 @@ async function waitForThermometer(page: Page): Promise<void> {
     .toBe(true);
 }
 
-/** Taps "Start" in the open form and measures until the live view it opens has settled. */
+/**
+ * Taps "Start" in the open form and measures until the live view it opens has settled. The frames
+ * count until the page is quiet, because the view begins to draw only once it is shown.
+ */
 export async function measureLiveStart(page: Page): Promise<LiveStart> {
   await waitForThermometer(page);
   // The form is at rest before the tap, so only the start is measured.
@@ -117,16 +120,21 @@ export async function measureLiveStart(page: Page): Promise<LiveStart> {
     page,
     () => page.getByRole('button', { name: 'Start timer' }).click(),
     { selector: LIVE_GRAPH.canvases.maximized },
+    'quiet',
   );
   return { ...opening, ...(await drawnReadings(page)) };
 }
 
-/** Taps "Done" in the live view and measures until the form is back and has settled. */
+/**
+ * Taps "Done" in the live view and measures until the form is back and has settled. The frames
+ * count until the page is quiet, because the form shows and draws the whole brew again.
+ */
 export function measureBackToForm(page: Page): Promise<TapTiming> {
   return measureTap(
     page,
     () => page.getByRole('button', { name: /^Done\b/ }).click(),
     { selector: uncovered(BREW_FORM.save) },
+    'quiet',
   );
 }
 
