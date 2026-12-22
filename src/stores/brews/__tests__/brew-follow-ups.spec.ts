@@ -127,6 +127,7 @@ describe('BrewFollowUps', () => {
       automatic: afterANewBrew,
       quickRepeat: [
         'tracking the caffeine',
+        'setting the opening dates',
         'telling the roaster',
         'asking about empty packages',
       ],

@@ -67,7 +67,11 @@ const FOLLOW_UPS: Readonly<Record<SaveWay, FollowUps>> = {
   byHand: { ...AFTER_THE_FORM_OF_A_NEW_BREW, asksAboutPackages: true },
   automatic: { ...AFTER_THE_FORM_OF_A_NEW_BREW, asksAboutPackages: false },
   quickRepeat: {
-    steps: ['tracking the caffeine', 'telling the roaster'],
+    steps: [
+      'tracking the caffeine',
+      'setting the opening dates',
+      'telling the roaster',
+    ],
     toast: 'TOAST_BREW_REPEATED_SUCCESSFULLY',
     asksAboutPackages: true,
   },

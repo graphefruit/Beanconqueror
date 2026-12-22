@@ -31,15 +31,11 @@ describe('A brew repeated without its form', () => {
     expect(world.followUps().visualizer).toEqual([]);
   });
 
-  itKnownWrong(
-    'opens the packages of its beans',
-    'their opening date stays empty',
-    async () => {
-      await world.quickRepeat();
+  it('opens the packages of its beans', async () => {
+    await world.quickRepeat();
 
-      expect(world.followUps().opened).toEqual(['Kenya', 'Brazil']);
-    },
-  );
+    expect(world.followUps().opened).toEqual(['Kenya', 'Brazil']);
+  });
 
   itKnownWrong(
     'is told to the machine',
