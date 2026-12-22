@@ -17,7 +17,6 @@ import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBlu
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import {
   FakeRefractometer,
@@ -77,7 +76,6 @@ function known(fields: Partial<IKnownBluetoothDevice>): IKnownBluetoothDevice {
 describe('devices group', () => {
   let harness: SectionHarness<unknown>;
   let preparations: ReturnType<typeof signal<Partial<IPreparation>[]>>;
-  let connectDevice: jasmine.Spy;
   let confirm: jasmine.Spy;
   let undo: jasmine.Spy;
   let infoToast: jasmine.Spy;
@@ -99,7 +97,6 @@ describe('devices group', () => {
     } = {},
   ): Promise<HTMLElement> {
     preparations = signal([]);
-    connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
     confirm = jasmine.createSpy('confirm').and.resolveTo('YES');
     undo = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     infoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
@@ -110,7 +107,6 @@ describe('devices group', () => {
       { provide: UIHelper, useValue: { openExternalWebpage } },
       provideRouter([]),
       { provide: PreparationStore, useValue: { entries: preparations } },
-      { provide: UIPreparationHelper, useValue: { connectDevice } },
       {
         provide: UIToast,
         useValue: {
@@ -214,11 +210,7 @@ describe('devices group', () => {
       expect(harness.element.querySelector('.state-dot')).toBeNull();
       // No count below the known devices.
       expect(nameOf(item('Known devices')).trim()).toBe('Known devices');
-      expect(headings()).toEqual([
-        'Bluetooth devices',
-        'Machines',
-        'For all devices',
-      ]);
+      expect(headings()).toEqual(['Bluetooth devices', 'For all devices']);
     });
 
     it('names the connected one of two scales and says that there are two', async () => {
@@ -274,7 +266,7 @@ describe('devices group', () => {
       ]);
     });
 
-    it('lists the machines of the methods and opens their connection on the method', async () => {
+    it('lists no machines: a machine is connected on its method', async () => {
       await show(DevicesOverviewComponent);
       preparations.set([
         method('Espresso', PreparationDeviceType.MOVE2),
@@ -282,43 +274,16 @@ describe('devices group', () => {
       ]);
       await harness.settle();
 
-      expect(nameOf(item('Move 2'))).toContain('Bluetooth · on “Espresso”');
-      expect(nameOf(item('Sanremo YOU'))).toContain('Wi-Fi · on “Sanremo”');
-      // The picture of the method, not a cup for every machine.
-      expect(
-        item('Move 2').querySelector('app-thumb ion-icon').getAttribute('name'),
-      ).toBe('beanconqueror-preparation-custom');
-
-      item('Move 2').click();
-      await harness.settle();
-
-      expect(connectDevice).toHaveBeenCalledOnceWith(preparations()[0]);
-    });
-
-    it('says when no machine is connected, with the note on connecting in the same card', async () => {
-      await show(DevicesOverviewComponent);
-
-      const empty = item('No machine connected');
-      expect(empty.parentElement).toBe(
-        item('connected on its preparation').parentElement,
+      expect(items().map(nameOf).join(' ')).not.toMatch(
+        /Move 2|Sanremo|machine/i,
       );
+      expect(harness.element.querySelector('app-thumb')).toBeNull();
     });
 
-    it('marks the rows that open a page with their kind and a chevron', async () => {
+    it('starts each row with its name, rows that open a page end in a chevron', async () => {
       await show(DevicesOverviewComponent);
 
-      const icon = (text: string) =>
-        item(text)
-          .querySelector('.bq-iconcircle ion-icon')
-          .getAttribute('name');
-      expect(
-        ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'].map(icon),
-      ).toEqual([
-        'beanconqueror-scale-outline',
-        'beanconqueror-pressure',
-        'thermometer-outline',
-        'beanconqueror-refractometer-outline',
-      ]);
+      expect(harness.element.querySelector('[slot="start"]')).toBeNull();
       for (const text of ['Scale', 'Known devices', 'Live graph']) {
         expect(item(text).getAttribute('detail'))
           .withContext(text)

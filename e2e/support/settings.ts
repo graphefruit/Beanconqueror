@@ -456,16 +456,14 @@ export function cardWith(scope: Locator, text: string | RegExp): Locator {
   return cards.filter({ hasText: text });
 }
 
-/** Where the names of the device and machine rows of the devices group start in their cards. */
+/** Where the names of the rows of the devices group start in their cards. */
 export async function deviceRowNameStarts(
   page: Page,
 ): Promise<Record<string, number>> {
   return settingsPage(page).evaluate((group) =>
     Object.fromEntries(
       [...group.querySelectorAll('ion-list.bq-rows ion-item')]
-        .filter((item) =>
-          item.querySelector(':scope > .bq-iconcircle, :scope > app-thumb'),
-        )
+        .filter((item) => item.querySelector(':scope > ion-label'))
         .map((item) => {
           const label = item.querySelector('ion-label')!;
           const card = item.closest('ion-list.bq-rows')!;

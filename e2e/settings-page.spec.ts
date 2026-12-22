@@ -33,7 +33,7 @@ import { toast } from './support/toast';
 
 /** The section headings of the groups, below the page title (web build). */
 const SECTIONS: Record<SettingsGroup, string[]> = {
-  Devices: ['Bluetooth devices', 'Machines', 'For all devices'],
+  Devices: ['Bluetooth devices', 'For all devices'],
   Brewing: ['Timer', 'Card & fields', 'Rating'],
   Beans: ['Stock', 'Rating', 'Fields'],
   'Data & backup': ['Status', 'Restore', 'Excel', 'On this device'],

@@ -41,12 +41,6 @@
   color: var(--bq-text-secondary);
 }
 
-// The picture of a machine takes the column of the device symbols, so the
-// names of devices and machines start at one edge; lists keep their 40.
-app-thumb[slot='start'] {
-  --bq-thumb-size: var(--bq-row-symbol);
-}
-
 ion-item ion-label {
   white-space: normal;
 }

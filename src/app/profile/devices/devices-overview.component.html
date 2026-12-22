@@ -2,7 +2,6 @@
 <ion-list class="bq-rows" inset>
   @for (row of bluetoothRows(); track row.kind) {
   <ion-item detail="true" [attr.data-pane-page]="row.page" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
-    <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon [name]="row.icon" aria-hidden="true" /></span>
     <ion-label class="ion-text-wrap">
       {{ row.title | translate }}
       <!-- No dot for the state; the device in the form of its sheet, "BOOKOO_SC · 3F2A · connected". -->
@@ -20,28 +19,6 @@
     </ion-label>
   </ion-item>
   }
-</ion-list>
-
-<app-section-title>{{ "DEVICES.SECTION.MACHINES" | translate }}</app-section-title>
-<ion-list class="bq-rows" inset>
-  @for (machine of machineRows(); track machine.preparationUuid) {
-  <ion-item button detail="true" aria-haspopup="dialog" (click)="openMachine(machine.preparationUuid)">
-    <app-thumb slot="start" [icon]="machine.picture.icon" [image]="machine.picture.image" />
-    <ion-label class="ion-text-wrap">
-      {{ machine.typeKey | translate }}
-      <p class="bq-state">{{ machine.connectionKey | translate: { preparation: machine.preparationName } }}</p>
-    </ion-label>
-  </ion-item>
-  } @empty {
-  <ion-item>
-    <ion-label class="ion-text-wrap">{{ "DEVICES.NO_MACHINE" | translate }}</ion-label>
-  </ion-item>
-  }
-  <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
-      <p class="bq-state">{{ "DEVICES.MACHINES_NOTE" | translate }}</p>
-    </ion-label>
-  </ion-item>
 </ion-list>
 
 <app-section-title>{{ "DEVICES.SECTION.ALL_DEVICES" | translate }}</app-section-title>

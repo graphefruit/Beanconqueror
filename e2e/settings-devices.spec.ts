@@ -116,7 +116,6 @@ test('the devices group lists the devices by kind and opens a page per device', 
   const group = settingsPage(page);
   await expect(group.getByRole('heading', { level: 2 })).toHaveText([
     'Bluetooth devices',
-    'Machines',
     'For all devices',
   ]);
   await expect(
@@ -125,7 +124,6 @@ test('the devices group lists the devices by kind and opens a page per device', 
   await expect(
     group.getByRole('button', { name: /^Thermometer/ }),
   ).toHaveAccessibleName(/Not set up/);
-  await expect(group.getByText('No machine connected')).toBeVisible();
   await expect(
     group.getByRole('switch', { name: /^Bluetooth log file active/ }),
   ).not.toBeChecked();
@@ -309,7 +307,7 @@ test('a device page starts its large title at the edge of its cards, starts its 
   }
 });
 
-test('the devices group starts the names of devices and machines at one edge, the method tiles of Fields stay 40', async ({
+test('the devices group starts every row with its name at one edge and lists no machine, the method tiles of Fields stay 40', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -317,17 +315,22 @@ test('the devices group starts the names of devices and machines at one edge, th
     addSanremo(data);
   });
   await openSettings(page, 'Devices');
-  await expect(
-    settingsPage(page).getByRole('button', { name: /^Sanremo YOU/ }),
-  ).toBeVisible();
+  const group = settingsPage(page);
+  await expect(group.getByRole('button', { name: /^Scale/ })).toBeVisible();
+  // A machine is connected on its method, not here.
+  await expect(group.getByText(/Sanremo/)).toHaveCount(0);
+  expect(
+    await group.evaluate(
+      (root) => root.querySelectorAll('ion-list.bq-rows [slot="start"]').length,
+    ),
+  ).toBe(0);
   const starts = await deviceRowNameStarts(page);
-  expect(Object.keys(starts)).toContain('Sanremo YOU');
-  expect(Object.keys(starts)).toContain('Scale');
+  expect(Object.keys(starts)).toEqual(
+    expect.arrayContaining(['Scale', 'Refractometer', 'Known devices']),
+  );
   for (const [row, start] of Object.entries(starts)) {
     expect(start, row).toBeCloseTo(starts['Scale'], 0);
   }
-  // The column of the device symbols is the devices group's own: list tiles keep 40.
-  expect(await rowPictureSizes(page)).toContain(34);
 
   await openFromProfile(page, 'Fields');
   await expect(page).toHaveURL(/\/home\/profile\/fields$/);
