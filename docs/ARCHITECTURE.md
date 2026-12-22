@@ -344,7 +344,8 @@ writes:
   chosen or imported, else the start of its timer, and without a timer the time
   of saving (`savedBrewUnix()`); its caffeine and the packages it opens get the
   same. A graph that could not be written never keeps the brew from being
-  stored; the user is told once it is (`BREW_GRAPH_NOT_SAVED`). What follows
+  stored, and an edited one keeps its former graph; the user is told once it is
+  stored (`BREW_GRAPH_NOT_SAVED`). What follows
   the stored brew (photos, machine, upload, opening date, statistics) is listed
   for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
   repeat of the card included: a step that fails is logged, the others run and

@@ -183,19 +183,21 @@ describe('BrewEditComponent flow profile file', () => {
     expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
   });
 
-  it('removes the file when the new graph could not be written, and says so', async () => {
+  it('keeps the former graph when one recorded after a reset could not be written, says so and uploads no other', async () => {
     resetGraph();
     graph.flow_profile_raw = recordedFlow();
     disk.refuses = (action) => action === 'write';
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
 
     await component.updateBrew();
 
-    expect(storedFlowProfile).toBe('');
-    expect(calls).toEqual([
-      'write ' + NEW_PATH,
-      'store',
-      'delete ' + STORED_PATH,
-    ]);
+    expect(storedFlowProfile).toBe(STORED_PATH);
+    expect(calls).toEqual(['write ' + NEW_PATH, 'store']);
+    expect([...disk.files]).toEqual([[STORED_PATH, 'stored graph']]);
+    expect(
+      service(VisualizerService).uploadToVisualizer,
+    ).not.toHaveBeenCalled();
     expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
       'BREW_GRAPH_NOT_SAVED',
       'CARE',

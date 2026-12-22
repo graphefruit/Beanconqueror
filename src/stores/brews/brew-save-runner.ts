@@ -133,7 +133,8 @@ export class BrewSaveRunner {
 
   /**
    * Stores an edited brew and its graph. Resolves undefined when it was not
-   * stored, which the user knows then; brew and graph are as before.
+   * stored, which the user knows then; brew and graph are as before. Where
+   * the new graph cannot be kept, the brew is stored with its former one.
    */
   public async edit({
     brew,
@@ -148,15 +149,17 @@ export class BrewSaveRunner {
         : await this.flowFiles.replace(brew.getGraphPath(), flow, (path) =>
             this.storeEdited(brew, path),
           );
-    // A graph that could not be written keeps no brew from being stored.
-    const stored =
-      graph === 'none' || graph === 'notWritten'
-        ? await this.storeEdited(brew)
-        : graph !== 'notStored';
+    let stored = graph !== 'notStored';
+    if (graph === 'none') {
+      stored = await this.storeEdited(brew);
+    } else if (graph === 'notWritten') {
+      // Resetting the form took the former graph out of the brew.
+      stored = await this.storeEdited(brew, formerGraph);
+    }
     if (!stored) {
       return undefined;
     }
-    if (formerGraph !== brew.flow_profile) {
+    if (graph === 'none' && formerGraph !== brew.flow_profile) {
       await this.flowFiles.delete(formerGraph);
     }
     return { brew, flowProfileLost: graph !== 'none' && graph !== 'replaced' };
