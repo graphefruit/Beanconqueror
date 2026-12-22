@@ -711,6 +711,19 @@ describe('UIBrewHelper brew data', () => {
       expect(source.preparationDeviceBrew.params.nested.value).toBe(1);
     });
 
+    it('leaves the shot of the machine with the brew it was imported into', () => {
+      const source = link(recordedBrew());
+      source.preparationDeviceBrew = {
+        type: PreparationDeviceType.GAGGIMATE,
+        params: { shotId: 7, shotTimestamp: 1_790_000_000, profile: 'Lever' },
+      };
+
+      const repeat = helper.copyBrewToRepeat(source);
+
+      expect(repeat.preparationDeviceBrew.params).toEqual({ profile: 'Lever' });
+      expect(source.preparationDeviceBrew.params.shotId).toBe(7);
+    });
+
     it('does not copy machine data of a brew without a machine', () => {
       const source = link(recordedBrew());
       source.preparationDeviceBrew = {

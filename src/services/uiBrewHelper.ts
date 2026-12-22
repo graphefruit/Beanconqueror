@@ -333,6 +333,10 @@ export class UIBrewHelper {
       repeatBrew.preparationDeviceBrew = this.uiHelper.cloneData(
         _brewToCopy.preparationDeviceBrew,
       );
+      // The shot stays with the brew it was imported into: the machine would
+      // get the notes of the repeated brew for it.
+      delete repeatBrew.preparationDeviceBrew.params?.shotId;
+      delete repeatBrew.preparationDeviceBrew.params?.shotTimestamp;
     }
 
     return repeatBrew;

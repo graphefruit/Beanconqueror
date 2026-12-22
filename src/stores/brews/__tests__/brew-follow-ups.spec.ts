@@ -126,6 +126,7 @@ describe('BrewFollowUps', () => {
       byHand: [...afterANewBrew, 'asking about empty packages'],
       automatic: afterANewBrew,
       quickRepeat: [
+        'telling the machine',
         'tracking the caffeine',
         'setting the opening dates',
         'telling the roaster',

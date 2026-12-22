@@ -1,4 +1,3 @@
-import { itKnownWrong } from '../../../test-utils';
 import { BrewSaveHarness } from '../../../test-utils/brew-save-harness';
 
 describe('A brew repeated without its form', () => {
@@ -37,15 +36,11 @@ describe('A brew repeated without its form', () => {
     expect(world.followUps().opened).toEqual(['Kenya', 'Brazil']);
   });
 
-  itKnownWrong(
-    'is told to the machine',
-    'the machine hears nothing',
-    async () => {
-      await world.quickRepeat();
+  it('is told to the machine', async () => {
+    await world.quickRepeat();
 
-      expect(world.followUps().machine).toEqual([world.brews()[1].config.uuid]);
-    },
-  );
+    expect(world.followUps().machine).toEqual([world.brews()[1].config.uuid]);
+  });
 
   it('is told to the roaster under its own id', async () => {
     await world.quickRepeat();

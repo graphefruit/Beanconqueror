@@ -967,8 +967,8 @@ change that rebuilds one of them, in addition to the rules above.
   run in one place, listed per way of saving in `FOLLOW_UPS` (`brew-follow-ups.ts`), the same for
   adding, repeating and quick repeat. A step that fails neither stops the others nor keeps the form
   open. A failure before the save keeps the form open and saves nothing (`BrewSaveRunner`).
-- Why: These steps lived in both brew forms and in the card, and drifted apart: quick repeat skips
-  the open date and the machine sync.
+- Why: These steps lived in both brew forms and in the card, and drifted apart: quick repeat had
+  lost the open date and the machine sync.
 - Enforced by: a spec per way of saving, through the real forms (`brew-add-save-*.spec.ts`,
   `brew-edit-save.spec.ts`, `brew-quick-repeat-save.spec.ts`).
 

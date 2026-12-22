@@ -163,7 +163,10 @@ describe('BrewInformationComponent', () => {
           useValue: jasmine.createSpyObj('ModalController', ['create']),
         },
         { provide: UIHelper, useValue: uiHelper },
-        { provide: UIPreparationHelper, useValue: {} },
+        {
+          provide: UIPreparationHelper,
+          useValue: { doMachineSpecificSyncs: () => Promise.resolve() },
+        },
         { provide: BeanCommands, useValue: {} },
         {
           provide: BrewTrackingService,
