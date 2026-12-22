@@ -828,8 +828,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   lines.
 - Enforced by: ESLint (`max-lines-per-function`, `complexity`; the 127 longer and 76 more complex
   functions of the trial run on 03.12.2026 are frozen) and `pnpm lint:clones` (jscpd, 60 tokens),
-  both in `pnpm lint`. `max-lines` and `max-depth` are left out: the first never fires on a growing
-  legacy file, the second is covered by `complexity`.
+  both in `pnpm lint`. `max-lines` keeps new files at 600 lines (blank and comment lines do not
+  count); the larger files of before are named in `LARGE_FILES`. `max-depth` is left out, `complexity`
+  covers it.
 
 ### Data and robustness
 

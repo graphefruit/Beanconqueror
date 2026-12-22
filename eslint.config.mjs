@@ -200,6 +200,47 @@ const OLD_UI_FILES = [
   'src/popover/whats-new/whats-new-start.ts',
 ];
 
+/** Files with more than 600 lines when the limit came. One that gets below it is taken out here; no file is added. */
+const LARGE_FILES = [
+  'src/app/app.component.ts',
+  'src/app/beans/bean-form/bean-form.component.ts',
+  'src/app/beans/bean-scan/bean-scan.component.ts',
+  'src/app/beans/beans-detail/beans-detail.component.ts',
+  'src/app/beans/beans.page.ts',
+  'src/app/brew/brew-add/brew-add.component.ts',
+  'src/app/brew/brew-detail/brew-detail.component.ts',
+  'src/app/brew/brew.page.ts',
+  'src/app/equipment/equipment-list-page.ts',
+  'src/app/preparation/machine/sections/sanremo-section.component.ts',
+  'src/app/preparation/preparation-edit/preparation-form.component.ts',
+  'src/app/profile/data/data-backup.component.ts',
+  'src/app/roasting-section/roast/roast-form.component.ts',
+  'src/app/statistic/statistic-view.ts',
+  'src/classes/devices/acaia/acaia.ts',
+  'src/classes/preparationDevice/sanremo/sanremoYOUDevice.ts',
+  'src/classes/settings/settings.ts',
+  'src/classes/storageClass.ts',
+  'src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts',
+  'src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts',
+  'src/components/brews/brew-brewing/brew-brewing.component.ts',
+  'src/components/brews/graph/uplot-renderer.ts',
+  'src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts',
+  'src/services/brewImport/brew-import.service.ts',
+  'src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts',
+  'src/services/intentHandler/brew-handoff.decoder.ts',
+  'src/services/intentHandler/intent-handler.service.ts',
+  'src/services/uiBrewHelper.ts',
+  'src/services/uiExcel.ts',
+  'src/services/uiExportImportHelper.ts',
+  'src/services/uiFileHelper.ts',
+  'src/services/uiUpdate.ts',
+  'src/stores/preparations/preparation-form-rules.ts',
+  'src/stores/settings/backup-commands.ts',
+  'src/stores/settings/settings-registry.ts',
+  // Grows in a branch that was open when the list was made.
+  'src/app/beans/bean-card/bean-card.component.ts',
+];
+
 export default defineConfig(
   {
     // A disable comment that no longer disables anything fails, so it cannot outlive its reason.
@@ -316,6 +357,22 @@ export default defineConfig(
     files: ['src/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: { 'no-restricted-syntax': ['error', ...RAW_LANGUAGE] },
+  },
+  {
+    // A large file is hard to review and invites copies, so a new one is split.
+    files: ['src/**/*.ts'],
+    ignores: [
+      '**/*.spec.ts',
+      '**/__tests__/**',
+      'src/generated/**',
+      ...LARGE_FILES,
+    ],
+    rules: {
+      'max-lines': [
+        'error',
+        { max: 600, skipBlankLines: true, skipComments: true },
+      ],
+    },
   },
   {
     // The rules of the redesigned screens hold for every UI file, so that a new screen is covered
