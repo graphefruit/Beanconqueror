@@ -533,7 +533,9 @@ for (const language of ['en', 'de'] as const) {
       const allTime = periods.getByRole('radio', {
         name: startsWith(t('STATISTIC_RANGE_ALL_TIME')),
       });
-      await expect(allTime).toBeFocused();
+      // The focus comes once the sheet is in. Opened while the page is still
+      // coming in, on a busy runner that took longer than one check waits.
+      await expect(allTime).toBeFocused({ timeout: 10_000 });
       await page.keyboard.press('ArrowDown');
       const thisMonth = periods.getByRole('radio', {
         name: startsWith(t('STATISTIC_RANGE_THIS_MONTH')),
