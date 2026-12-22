@@ -1,10 +1,16 @@
 /**
  * Stands in for the global `ble` of the Bluetooth plugin: writes succeed and
- * the notifications a device starts can be sent from the test.
+ * the notifications a device starts can be sent from the test. Connecting
+ * answers as the plugin does on Android.
  */
 export class FakeBle {
   private readonly listeners = new Map<string, (data: ArrayBuffer) => void>();
   public readonly written: Uint8Array[] = [];
+  /** Out of reach, a device leaves a connection asked for without an answer. */
+  public inReach = true;
+  /** How often a connection was asked for. */
+  public connects = 0;
+  private broken: ((reason: object) => void) | undefined;
 
   public install(): void {
     (window as unknown as { ble: unknown }).ble = this.api();
@@ -28,6 +34,14 @@ export class FakeBle {
     );
   }
 
+  /** The device is switched off or carried away, which breaks its connection. */
+  public goOutOfReach(): void {
+    this.inReach = false;
+    const broken = this.broken;
+    this.broken = undefined;
+    broken?.({ errorMessage: 'Peripheral Disconnected' });
+  }
+
   private api() {
     const success = (
       _id: string,
@@ -40,6 +54,22 @@ export class FakeBle {
       ok();
     };
     return {
+      connect: (
+        id: string,
+        connected: (peripheral: object) => void,
+        broken: (reason: object) => void,
+      ) => {
+        this.connects++;
+        if (this.inReach) {
+          this.broken = broken;
+          connected({ id });
+        }
+      },
+      // Whoever leaves the device hears no more of the connection.
+      disconnect: (_id: string, done: () => void) => {
+        this.broken = undefined;
+        done();
+      },
       write: success,
       writeWithoutResponse: success,
       startNotification: (
