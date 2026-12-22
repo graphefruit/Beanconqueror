@@ -765,7 +765,7 @@ describe('BeanFormComponent', () => {
     ],
     [
       'otherCoffee',
-      'The website shows a different coffee. All details come from the bag.',
+      'The website shows a different coffee. Apart from the link, all details come from the bag.',
     ],
   ] as const) {
     it(`says what the import made of the product page: ${result}`, async () => {

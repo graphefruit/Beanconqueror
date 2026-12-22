@@ -1,12 +1,20 @@
 import { inject, Service } from '@angular/core';
 
+import { CapacitorHttp, HttpResponse } from '@capacitor/core';
+
 import { errorSummary } from '../../classes/log/logSummary';
-import { productPageText } from '../../stores/beans/product-page-rules';
+import {
+  productPageText,
+  productPageUrl,
+} from '../../stores/beans/product-page-rules';
 import { UILog } from '../uiLog';
 
 const TIMEOUT_MS = 10_000;
-/** Shop pages are well below; what lies beyond is not read. */
-const MAX_BYTES = 3_000_000;
+const MAX_REDIRECTS = 5;
+/** 3 MB as base64. Shop pages are well below; what lies beyond is not read. */
+const MAX_BASE64 = 4_000_000;
+/** A page names its character set at its start. */
+const META_BYTES = 4096;
 
 /** Reads the product page of a coffee for the AI import. */
 @Service()
@@ -21,26 +29,26 @@ export class ProductPageService {
     url: string,
     signal?: AbortSignal,
   ): Promise<string | undefined> {
-    const controller = new AbortController();
-    const cancel = () => controller.abort();
-    const timeout = setTimeout(cancel, TIMEOUT_MS);
-    signal?.addEventListener('abort', cancel);
+    let stop: () => void = () => undefined;
+    // The native request cannot be cancelled; its late answer is dropped.
+    const stopped = new Promise<never>((_, reject) => {
+      stop = () => reject(new DOMException('', 'AbortError'));
+    });
+    const timeout = setTimeout(stop, TIMEOUT_MS);
+    signal?.addEventListener('abort', stop);
     if (signal?.aborted) {
-      cancel();
+      stop();
     }
     try {
-      const response = await fetch(url, {
-        credentials: 'omit',
-        signal: controller.signal,
-      });
-      const type = response.headers.get('Content-Type') ?? '';
-      if (!response.ok || !/html/i.test(type)) {
+      const response = await Promise.race([stopped, load(url)]);
+      const type = header(response, 'content-type');
+      if (response.status !== 200 || !/html/i.test(type)) {
         this.uiLog.log(
           `[Product page] not readable: status ${response.status}`,
         );
         return undefined;
       }
-      const text = productPageText(await limitedText(response, type));
+      const text = productPageText(decoded(String(response.data), type));
       if (text === undefined) {
         this.uiLog.log('[Product page] not readable: hardly any text');
       }
@@ -52,34 +60,59 @@ export class ProductPageService {
       return undefined;
     } finally {
       clearTimeout(timeout);
-      signal?.removeEventListener('abort', cancel);
+      signal?.removeEventListener('abort', stop);
     }
   }
 }
 
-/** The start of the body up to the limit, in the character set of the page. */
-async function limitedText(response: Response, type: string): Promise<string> {
-  const reader = response.body?.getReader();
-  if (!reader) {
-    return '';
+/**
+ * Not fetch(): on Android a request that fails there is sent again to the
+ * host of the app with the address in it. Android also leaves a redirect
+ * from http to https to the caller.
+ */
+async function load(
+  url: string,
+  redirects = MAX_REDIRECTS,
+): Promise<HttpResponse> {
+  const response = await CapacitorHttp.get({
+    url,
+    responseType: 'arraybuffer',
+    connectTimeout: TIMEOUT_MS,
+    readTimeout: TIMEOUT_MS,
+    // Shops refuse the name of the native client.
+    headers: { 'User-Agent': navigator.userAgent },
+  });
+  const location = header(response, 'location');
+  if (response.status < 300 || response.status > 399 || !location) {
+    return response;
   }
-  const decoder = decoderOf(type);
-  let html = '';
-  let bytes = 0;
-  while (bytes < MAX_BYTES) {
-    const { done, value } = await reader.read();
-    if (done) {
-      return html + decoder.decode();
-    }
-    bytes += value.byteLength;
-    html += decoder.decode(value, { stream: true });
-  }
-  await reader.cancel();
-  return html;
+  const next = productPageUrl(new URL(location, url).href);
+  return next && redirects > 0 ? load(next, redirects - 1) : response;
 }
 
-function decoderOf(type: string): TextDecoder {
-  const charset = /charset="?([^\s;"]+)/i.exec(type)?.[1] ?? 'utf-8';
+function header(response: HttpResponse, name: string): string {
+  const entry = Object.entries(response.headers).find(
+    ([key]) => key.toLowerCase() === name,
+  );
+  return entry?.[1] ?? '';
+}
+
+/** The page in the character set of its header, else of its meta tag. */
+function decoded(base64: string, type: string): string {
+  const data = atob(base64.replace(/\s/g, '').slice(0, MAX_BASE64));
+  const charset =
+    charsetIn(type) ??
+    charsetIn(/<meta[^>]+charset[^>]+/i.exec(data.slice(0, META_BYTES))?.[0]);
+  return decoderOf(charset).decode(
+    Uint8Array.from(data, (char) => char.charCodeAt(0)),
+  );
+}
+
+function charsetIn(text: string | undefined): string | undefined {
+  return /charset\s*=\s*["']?([^\s;"'>/]+)/i.exec(text ?? '')?.[1];
+}
+
+function decoderOf(charset: string | undefined): TextDecoder {
   try {
     return new TextDecoder(charset);
   } catch {

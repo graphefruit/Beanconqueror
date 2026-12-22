@@ -290,6 +290,11 @@ export class AiImportPage {
     this.pageRefused.set(false);
   }
 
+  /** Closes the keyboard; the analysis costs money and starts by its button only. */
+  protected leavePage(event: Event): void {
+    (event.target as HTMLElement).blur();
+  }
+
   /** "Start analysis": the page waits with its steps until the bean is read. */
   protected async analyse(): Promise<void> {
     const photos = this.shots();

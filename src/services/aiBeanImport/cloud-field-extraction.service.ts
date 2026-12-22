@@ -11,6 +11,7 @@ import BEAN_TRACKING from '../../data/tracking/beanTracking';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import type { ProductPageResult } from '../../stores/beans/bean-ai-import-rules';
 import { UIAnalytics } from '../uiAnalytics';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -68,29 +69,39 @@ export class CloudFieldExtractionService {
 
   /**
    * Extract the fields from the label and the product page in one request.
-   * A page about another coffee does not count.
+   * A page about another coffee does not count, nor does one the model left
+   * out of its answer.
    */
   public async extractFromLabelAndPage(
     ocrText: string,
     pageText: string,
     signal?: AbortSignal,
-  ): Promise<{ bean: Bean; otherCoffee: boolean }> {
-    const answer = (await this.ask(
+  ): Promise<{ bean: Bean; page: ProductPageResult }> {
+    const parsed = await this.ask(
       (appendix) => buildCloudLabelAndPagePrompt(ocrText, pageText, appendix),
       undefined,
       undefined,
       signal,
-    )) as Record<string, unknown>;
-    // A model that ignores the two sources answers with the fields alone.
+    );
+    const answer = (Array.isArray(parsed) ? parsed[0] : parsed) as Record<
+      string,
+      unknown
+    >;
     const label = this.mapSource(answer.label ?? answer);
+    if (!answer.label) {
+      // Fields without their source: the date may be one of the page.
+      delete label.topLevel.roastingDate;
+    }
     const otherCoffee =
       answer.same_coffee === false || answer.same_coffee === 'false';
-    const { topLevel, origin } = otherCoffee
-      ? label
-      : mergeBeanSources(label, this.mapSource(answer.website ?? {}));
+    const website = otherCoffee ? undefined : answer.website;
+    const read = website !== null && typeof website === 'object';
+    const { topLevel, origin } = read
+      ? mergeBeanSources(label, this.mapSource(website))
+      : label;
     return {
       bean: constructBeanFromExtractedData(topLevel, origin),
-      otherCoffee,
+      page: otherCoffee ? 'otherCoffee' : read ? 'read' : 'unreadable',
     };
   }
 
@@ -231,6 +242,7 @@ export class CloudFieldExtractionService {
     if (rec.decaffeinated === true || rec.decaffeinated === false) {
       result.decaffeinated = rec.decaffeinated;
     } else if (
+      rec.decaffeinated !== undefined &&
       rec.decaffeinated !== null &&
       !isNullLikeValue(String(rec.decaffeinated))
     ) {
@@ -275,9 +287,9 @@ export class CloudFieldExtractionService {
 
     // Origins — each entry maps to an IBeanInformation
     if (Array.isArray(rec.origins)) {
-      result.bean_information = rec.origins.map((origin) =>
-        this.mapOrigin(origin),
-      );
+      result.bean_information = rec.origins
+        .filter((origin) => origin !== null && typeof origin === 'object')
+        .map((origin) => this.mapOrigin(origin));
     }
 
     return result;

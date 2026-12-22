@@ -72,6 +72,45 @@ describe('product page rules', () => {
       expect(text).toBe(`Kiambu\n${story}`);
     });
 
+    it('keeps the description where a shop has the reviews in the same block', () => {
+      const text = productPageText(`<body><main><h1>Kiambu</h1>
+        <div class="cms-element-product-description-reviews"><p>${story}</p>
+        <div class="product-detail-review">Great!</div>
+        <div id="review-pane">Five stars</div></div>
+        <p>${story} More of it.</p></main></body>`);
+
+      expect(text).toContain(`Kiambu\n${story}\n`);
+      expect(text).not.toContain('Five stars');
+    });
+
+    it('keeps the head of the product and drops the head of the shop', () => {
+      const text = productPageText(`<body><header>Shop menu</header><main>
+        <div class="has-sticky-add-to-cart"><header><h1>Kiambu</h1><p>Plum</p>
+        </header><p>${story}</p></div></main></body>`);
+
+      expect(text).toBe(`Kiambu\nPlum\n${story}`);
+    });
+
+    it('keeps what the coffees of a blend have in common', () => {
+      const text = productPageText(`<body><p>${story}</p><ul><li>Brazil</li>
+        <li>Natural</li><li>Ethiopia</li><li>Natural</li></ul></body>`);
+
+      expect(text).toBe(`${story}\nBrazil\nNatural\nEthiopia\nNatural`);
+    });
+
+    it('does not send the description twice', () => {
+      const data = JSON.stringify({
+        '@type': 'Product',
+        description: `${story} Washed.`,
+      });
+
+      expect(
+        productPageText(
+          `<head><script type="application/ld+json">${data}</script></head><body><p>${story}</p><p>Washed.</p></body>`,
+        ),
+      ).toBe(`${story}\nWashed.`);
+    });
+
     it('reads the product data for search engines, also in a graph', () => {
       const data = JSON.stringify({
         '@graph': [

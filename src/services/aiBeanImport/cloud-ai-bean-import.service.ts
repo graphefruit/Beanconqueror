@@ -133,13 +133,11 @@ export class CloudAIBeanImportService {
         ),
       };
     }
-    const { bean, otherCoffee } =
-      await this.cloudFieldExtraction.extractFromLabelAndPage(
-        label,
-        page,
-        signal,
-      );
-    return { bean, page: otherCoffee ? 'otherCoffee' : 'read' };
+    return this.cloudFieldExtraction.extractFromLabelAndPage(
+      label,
+      page,
+      signal,
+    );
   }
 
   /** The text of the photos with its layout, as the prompt takes it. */

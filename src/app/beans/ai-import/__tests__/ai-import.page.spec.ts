@@ -567,10 +567,12 @@ describe('AiImportPage', () => {
         expect(cloudExtract).not.toHaveBeenCalled();
         expect(text('#ai-import-page-hint')).toBe(en.AI_IMPORT_PAGE_INVALID);
         expect(announce).toHaveBeenCalledWith(en.AI_IMPORT_PAGE_INVALID);
+        expect(field()?.classList).toContain('ion-invalid');
 
         type('');
         await settle();
         expect(text('#ai-import-page-hint')).toBe(en.AI_IMPORT_PAGE_HINT);
+        expect(field()?.classList).not.toContain('ion-invalid');
         start();
         await settle();
         expect(cloudExtract).toHaveBeenCalledTimes(1);
@@ -594,6 +596,16 @@ describe('AiImportPage', () => {
           'done',
           AiImportPage.COMPONENT_ID,
         );
+      });
+
+      it('closes the keyboard on Enter without starting', async () => {
+        await open(['a.jpg']);
+        const blur = spyOn(field(), 'blur');
+
+        field()?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+
+        expect(blur).toHaveBeenCalledTimes(1);
+        expect(cloudExtract).not.toHaveBeenCalled();
       });
 
       it('is not offered for the model on the device', async () => {

@@ -721,13 +721,13 @@ describe('CloudFieldExtractionService', () => {
     it('puts both together in one request', async () => {
       mockFetchWithBeanJson({ label, website, same_coffee: true });
 
-      const { bean, otherCoffee } = await service.extractFromLabelAndPage(
+      const { bean, page } = await service.extractFromLabelAndPage(
         'label text',
         'page text',
       );
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(otherCoffee).toBeFalse();
+      expect(page).toBe('read');
       expect(bean.name).toBe('Kiambu');
       expect(bean.roastingDate).toBe('2026-12-01');
       expect(bean.aromatics).toBe('Plum');
@@ -737,34 +737,55 @@ describe('CloudFieldExtractionService', () => {
     it('counts the label alone when the page is about another coffee', async () => {
       mockFetchWithBeanJson({ label, website, same_coffee: false });
 
-      const { bean, otherCoffee } = await service.extractFromLabelAndPage(
+      const { bean, page } = await service.extractFromLabelAndPage(
         'label text',
         'page text',
       );
 
-      expect(otherCoffee).toBeTrue();
+      expect(page).toBe('otherCoffee');
       expect(bean.aromatics).toBe('');
       expect(bean.bean_information[0].country).toBe('');
     });
 
-    it('takes an answer without the two sources as the label', async () => {
-      mockFetchWithBeanJson(label);
+    it('takes an answer without the two sources as the label, but not its date', async () => {
+      mockFetchWithBeanJson([label]);
+
+      const { bean, page } = await service.extractFromLabelAndPage('a', 'b');
+
+      expect(bean.name).toBe('Kiambu');
+      expect(bean.roastingDate).toBe('');
+      expect(page).toBe('unreadable');
+    });
+
+    it('does not claim a page the model left out', async () => {
+      mockFetchWithBeanJson({ label, website: null, same_coffee: true });
+
+      const { bean, page } = await service.extractFromLabelAndPage('a', 'b');
+
+      expect(bean.roastingDate).toBe('2026-12-01');
+      expect(page).toBe('unreadable');
+    });
+
+    it('keeps the label when the page has an empty origin', async () => {
+      mockFetchWithBeanJson({ label, website: { origins: [null] } });
 
       const { bean } = await service.extractFromLabelAndPage('a', 'b');
 
       expect(bean.name).toBe('Kiambu');
     });
 
-    it('takes decaf from the page where the label does not say', async () => {
-      mockFetchWithBeanJson({
-        label: { ...label, decaffeinated: 'NOT_FOUND' },
-        website: { decaffeinated: true },
-        same_coffee: true,
+    for (const said of [{}, { decaffeinated: 'NOT_FOUND' }]) {
+      it(`takes decaf from the page where the label says ${JSON.stringify(said)}`, async () => {
+        mockFetchWithBeanJson({
+          label: { ...label, ...said },
+          website: { decaffeinated: true },
+          same_coffee: true,
+        });
+
+        const { bean } = await service.extractFromLabelAndPage('a', 'b');
+
+        expect(bean.decaffeinated).toBeTrue();
       });
-
-      const { bean } = await service.extractFromLabelAndPage('a', 'b');
-
-      expect(bean.decaffeinated).toBeTrue();
-    });
+    }
   });
 });

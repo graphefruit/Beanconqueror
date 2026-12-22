@@ -6,15 +6,34 @@ import { ProductPageService } from '../product-page.service';
 const URL = 'https://roaster.example/kiambu?token=secret';
 const STORY =
   'Grown by smallholders around the Karatu factory and dried slowly on raised beds for three weeks. Süß.';
+const PAGE = `<body><p>${STORY}</p></body>`;
+
+/** The page in ISO-8859-1. */
+function latin(text: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(text, (char) => char.charCodeAt(0));
+}
+
+function response(
+  body: BodyInit,
+  type = 'text/html; charset=utf-8',
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
+  return new Response(body, {
+    status,
+    headers: { 'Content-Type': type, ...headers },
+  });
+}
 
 describe('ProductPageService', () => {
   let service: ProductPageService;
-  let fetchSpy: jasmine.Spy<typeof fetch>;
+  let get: jasmine.Spy<typeof fetch>;
   let log: jasmine.Spy;
 
   beforeEach(() => {
     log = jasmine.createSpy('log');
-    fetchSpy = spyOn(globalThis, 'fetch');
+    // CapacitorHttp is a plugin proxy that a spy cannot replace; on the web it goes through fetch.
+    get = spyOn(globalThis, 'fetch');
     TestBed.configureTestingModule({
       providers: [{ provide: UILog, useValue: { log } }],
     });
@@ -23,79 +42,82 @@ describe('ProductPageService', () => {
 
   afterEach(() => {
     // The address may hold tokens of the user.
-    expect(JSON.stringify(log.calls.allArgs())).not.toContain('roaster');
-    expect(JSON.stringify(log.calls.allArgs())).not.toContain('secret');
+    expect(JSON.stringify(log.calls.allArgs())).not.toMatch(/roaster|secret/);
   });
 
-  function answer(
-    body: BodyInit,
-    type = 'text/html; charset=utf-8',
-    status = 200,
-  ): void {
-    fetchSpy.and.resolveTo(
-      new Response(body, { status, headers: { 'Content-Type': type } }),
-    );
-  }
-
-  it('reads the text of the page without credentials', async () => {
-    answer(`<body><p>${STORY}</p></body>`);
+  it('reads the text of the page', async () => {
+    get.and.resolveTo(response(PAGE));
 
     expect(await service.read(URL)).toBe(STORY);
-    expect(fetchSpy).toHaveBeenCalledOnceWith(
-      URL,
-      jasmine.objectContaining({ credentials: 'omit' }),
-    );
+    expect(get.calls.mostRecent().args[0]).toBe(URL);
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('reads a page in its own character set', async () => {
-    const latin = Uint8Array.from(`<body><p>${STORY}</p></body>`, (char) =>
-      char.charCodeAt(0),
-    );
-    answer(latin, 'text/html; charset=iso-8859-1');
+  it('reads a page in the character set of its header', async () => {
+    get.and.resolveTo(response(latin(PAGE), 'text/html; charset=iso-8859-1'));
 
     expect(await service.read(URL)).toBe(STORY);
+  });
+
+  it('reads a page in the character set of its meta tag', async () => {
+    for (const meta of [
+      '<meta charset="iso-8859-1">',
+      '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">',
+    ]) {
+      get.and.resolveTo(response(latin(meta + PAGE), 'text/html'));
+
+      expect(await service.read(URL)).toBe(STORY);
+    }
   });
 
   it('reads a page with an unknown character set as UTF-8', async () => {
-    answer(`<body><p>${STORY}</p></body>`, 'text/html; charset=nonsense');
+    get.and.resolveTo(response(PAGE, 'text/html; charset=nonsense'));
 
     expect(await service.read(URL)).toBe(STORY);
   });
 
-  it('stops reading a page without end', async () => {
-    let chunks = 0;
-    const chunk = new TextEncoder().encode('<p>more</p>'.repeat(50_000));
-    answer(
-      new ReadableStream<Uint8Array>({
-        start: (stream) =>
-          stream.enqueue(new TextEncoder().encode(`<p>${STORY}</p>`)),
-        pull: (stream) => {
-          chunks++;
-          stream.enqueue(chunk);
-        },
-      }),
+  it('follows a redirect the native client leaves to it', async () => {
+    get.and.returnValues(
+      Promise.resolve(
+        response('', 'text/html', 301, {
+          Location: 'https://roaster.example/new',
+        }),
+      ),
+      Promise.resolve(response(PAGE)),
     );
 
-    expect(await service.read(URL)).toContain(STORY);
-    expect(chunks).toBeLessThan(10);
+    expect(await service.read('http://roaster.example/old')).toBe(STORY);
+    expect(get.calls.mostRecent().args[0]).toBe('https://roaster.example/new');
+  });
+
+  it('gives up on redirects without end or away from the web', async () => {
+    const to = (location: string) => () =>
+      Promise.resolve(response('', 'text/html', 302, { Location: location }));
+    get.and.callFake(to('/again'));
+    expect(await service.read(URL)).toBeUndefined();
+    expect(get).toHaveBeenCalledTimes(6);
+
+    get.calls.reset();
+    get.and.callFake(to('intent://open'));
+    expect(await service.read(URL)).toBeUndefined();
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it('gives nothing for a refusal, another kind of file or an empty page', async () => {
-    answer(`<body><p>${STORY}</p></body>`, 'text/html', 403);
+    get.and.resolveTo(response('Forbidden', 'text/html', 403));
     expect(await service.read(URL)).toBeUndefined();
 
-    answer('%PDF', 'application/pdf');
+    get.and.resolveTo(response('%PDF', 'application/pdf'));
     expect(await service.read(URL)).toBeUndefined();
 
-    answer('<body></body>');
+    get.and.resolveTo(response('<body></body>'));
     expect(await service.read(URL)).toBeUndefined();
 
     expect(log).toHaveBeenCalledTimes(3);
   });
 
   it('gives nothing without a network and says so in the log', async () => {
-    fetchSpy.and.rejectWith(new TypeError(`Failed to fetch ${URL}`));
+    get.and.rejectWith(new TypeError(`Failed to fetch ${URL}`));
 
     expect(await service.read(URL)).toBeUndefined();
     expect(log).toHaveBeenCalledOnceWith(
@@ -106,17 +128,7 @@ describe('ProductPageService', () => {
   describe('that does not answer', () => {
     beforeEach(() => {
       jasmine.clock().install();
-      fetchSpy.and.callFake(
-        (_url, options) =>
-          new Promise<Response>((_, fail) => {
-            const signal = options?.signal;
-            const stop = () => fail(new DOMException('', 'AbortError'));
-            if (signal?.aborted) {
-              stop();
-            }
-            signal?.addEventListener('abort', stop);
-          }),
-      );
+      get.and.returnValue(new Promise<Response>(() => undefined));
     });
 
     afterEach(() => jasmine.clock().uninstall());

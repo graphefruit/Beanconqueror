@@ -76,6 +76,11 @@
             <ion-input
               id="ai-import-page"
               class="bq-field"
+              dir="ltr"
+              [class.ion-invalid]="pageRefused()"
+              [class.ion-touched]="pageRefused()"
+              [class.ng-invalid]="pageRefused()"
+              [class.ng-touched]="pageRefused()"
               aria-labelledby="ai-import-page-label"
               aria-describedby="ai-import-page-hint"
               type="url"
@@ -84,6 +89,8 @@
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
+              enterkeyhint="done"
+              (keyup.enter)="leavePage($event)"
               [value]="pageTyped()"
               (ionInput)="typePage($event.detail.value)"
             />

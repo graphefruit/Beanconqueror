@@ -34,7 +34,7 @@ describe('CloudAIBeanImportService', () => {
       .and.resolveTo(new Bean());
     extractFromLabelAndPage = jasmine
       .createSpy('extractFromLabelAndPage')
-      .and.resolveTo({ bean: new Bean(), otherCoffee: false });
+      .and.resolveTo({ bean: new Bean(), page: 'read' });
     readPage = jasmine.createSpy('read').and.resolveTo('page');
     ocrFromPhotoPaths = jasmine
       .createSpy('ocrFromPhotoPaths')
@@ -154,7 +154,7 @@ describe('CloudAIBeanImportService', () => {
     it('says when the page is about another coffee', async () => {
       extractFromLabelAndPage.and.resolveTo({
         bean: new Bean(),
-        otherCoffee: true,
+        page: 'otherCoffee',
       });
 
       expect((await run()).page).toBe('otherCoffee');

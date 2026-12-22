@@ -2963,7 +2963,7 @@
     "AI_IMPORT_PAGE_INVALID": "This is not a web address. Check it or clear the field.",
     "AI_IMPORT_PAGE_READ": "Completed with details from the website.",
     "AI_IMPORT_PAGE_UNREADABLE": "The website could not be read. All details come from the bag.",
-    "AI_IMPORT_PAGE_OTHER_COFFEE": "The website shows a different coffee. All details come from the bag.",
+    "AI_IMPORT_PAGE_OTHER_COFFEE": "The website shows a different coffee. Apart from the link, all details come from the bag.",
     "AI_IMPORT_WAIT_LANGUAGE": "Detecting language",
     "AI_IMPORT_WAIT_ANALYSE": "Analysing",
     "AI_IMPORT_WAIT_DONE": "Done",
