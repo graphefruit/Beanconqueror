@@ -5,6 +5,7 @@ import {
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
 import { spyOnHttpRequests } from '../../../../test-utils/http-requests';
+import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { Preparation } from '../../../preparation/preparation';
 import { XeniaDevice } from '../xeniaDevice';
 
@@ -216,6 +217,22 @@ describe('XeniaDevice on the wire', () => {
         'XeniaDevice: Error in fetchAndSetDeviceTemperature():',
       ]);
     });
+
+    itKnownWrong(
+      'stay as they were when it answers with an error',
+      'they are gone, which the graph takes for 0',
+      async () => {
+        answer({ BG_SENS_TEMP_A: 92.7, PU_SENS_PRESS: 8.6 });
+        await device.fetchPressureAndTemperature();
+        await advance();
+        answer({}, 500);
+        await device.fetchPressureAndTemperature();
+        await advance();
+        expect([device.getPressure(), device.getTemperature()]).toEqual([
+          8.6, 92.7,
+        ]);
+      },
+    );
   });
 
   it('keeps the names of its scripts by their number', () => {
@@ -243,6 +260,20 @@ describe('XeniaDevice on the wire', () => {
     }
     expect(logError).toHaveBeenCalledTimes(4);
   });
+
+  for (const { order, give } of [
+    { order: 'a script', give: () => device.startScript(3) },
+    { order: 'a stop', give: () => device.stopScript() },
+  ] as { order: string; give: () => Promise<unknown> }[]) {
+    itKnownWrong(
+      `rejects ${order} that the machine answers with an error`,
+      'it resolves as one that worked',
+      async () => {
+        answer({}, 500);
+        await expectAsync(give()).toBeRejected();
+      },
+    );
+  }
 
   it('keeps the logs of the machine only when that was chosen', () => {
     expect(device.getSaveLogfilesFromMachine()).toBeFalse();

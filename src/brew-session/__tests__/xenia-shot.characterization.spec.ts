@@ -18,6 +18,44 @@ const TEXT = 'PREPARATION_DEVICE.TYPE_XENIA';
 /** Lines of the note about what the app told the machine. */
 const STOPPED_BY_HAND = `Stop script (Pause button) - ${TEXT}.SCRIPT_LIST_GENERAL_STOP (0)`;
 const STOPPED_AT_WEIGHT = `Stop script (Weight reached) - ${TEXT}.SCRIPT_LIST_GENERAL_STOP (0)`;
+const EXECUTE = '/api/v2/scripts/execute';
+const STOP = '/api/v2/scripts/stop';
+/** What is logged when a call of the driver reaches nobody. */
+const away = (call: string) =>
+  `XeniaDevice: Error in ${call}(): TypeError: Failed to fetch`;
+
+/** What the app tells the machine during a shot, each with what comes of it. */
+const ORDERS = [
+  {
+    order: 'the script for the first drip',
+    chosen: { firstDrip: 4 },
+    path: EXECUTE,
+    call: 'startScript',
+    failed: `${TEXT}.SCRIPT_START_FAILED`,
+    note: 'First drip script - Long pull (4)',
+    sent: runScript(4),
+  },
+  {
+    order: 'the script for the weight',
+    chosen: { atWeight: 5, grams: 34 },
+    path: EXECUTE,
+    call: 'startScript',
+    failed: `${TEXT}.SCRIPT_START_FAILED`,
+    note: 'Weight reached script - Ramp down (5)',
+    sent: runScript(5),
+  },
+  {
+    order: 'the stop with "Done"',
+    chosen: {},
+    /** When "Done" is tapped. */
+    done: 20_000,
+    path: STOP,
+    call: 'stopScript',
+    failed: `${TEXT}.SCRIPT_STOP_FAILED`,
+    note: STOPPED_BY_HAND,
+    sent: STOP_SCRIPT,
+  },
+];
 
 /**
  * Whole brews with a Xenia, from the taps in the form to the requests of the
@@ -317,15 +355,8 @@ describe('Brew session', () => {
     });
 
     describe('that does not answer', () => {
-      const EXECUTE = '/api/v2/scripts/execute';
-      const STOP = '/api/v2/scripts/stop';
-
       it('is told a second time to start, and the brew says so each time', async () => {
-        expectUnseen(
-          Array<string>(2).fill(
-            'XeniaDevice: Error in startScript(): TypeError: Failed to fetch',
-          ),
-        );
+        expectUnseen([away('startScript'), away('startScript')]);
         const machine = new XeniaStub();
         machine.silent.add(EXECUTE);
         await startEspresso({ machine });
@@ -345,6 +376,26 @@ describe('Brew session', () => {
         expect(phase()).toBe('running');
       });
 
+      it('is not started a second time when it is away for the look after two seconds', async () => {
+        expectUnseen(
+          jasmine.arrayWithExactContents([
+            // The look, and the reading of the same moment.
+            away('getOverview'),
+            away('getOverview'),
+            away('fetchPressureAndTemperature'),
+          ]),
+        );
+        const machine = new XeniaStub();
+        await startEspresso({ machine });
+        await driver.wait(1900);
+        machine.silent.add(OVERVIEW);
+        await driver.wait(200);
+        machine.silent.delete(OVERVIEW);
+        await driver.wait(3000);
+        expect(commands()).toEqual([runScript(3)]);
+        expect(driver.result().messages).toEqual([]);
+      });
+
       it('gives no values meanwhile, and the brew goes on', async () => {
         const machine = new XeniaStub();
         await startEspresso({ machine, scale: undefined });
@@ -359,74 +410,14 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([]);
         expectUnseen(
           Array.from({ length: 4 }, () => [
-            'XeniaDevice: Error in getOverview(): TypeError: Failed to fetch',
-            'XeniaDevice: Error in fetchPressureAndTemperature(): TypeError: Failed to fetch',
+            away('getOverview'),
+            away('fetchPressureAndTemperature'),
           ]).flat(),
         );
       });
 
-      for (const { moment, chosen, line } of [
-        {
-          moment: 'at the first drip',
-          chosen: { firstDrip: 4 },
-          line: /^\d+: First drip script - Long pull \(4\)$/,
-        },
-        {
-          moment: 'at the weight',
-          chosen: { atWeight: 5, grams: 34 },
-          line: /^\d+: Weight reached script - Ramp down \(5\)$/,
-        },
-      ]) {
-        it(`runs no script ${moment}, and the brew says so but notes it as run`, async () => {
-          expectUnseen([
-            'XeniaDevice: Error in startScript(): TypeError: Failed to fetch',
-          ]);
-          const machine = new XeniaStub(chosen);
-          await startEspresso({ machine });
-          await driver.wait(3000);
-          machine.silent.add(EXECUTE);
-          await driver.play(stopAtWeight);
-          expect(driver.result().messages).toEqual([
-            `${TEXT}.SCRIPT_START_FAILED`,
-          ]);
-          expect(note()[1]).toMatch(line);
-        });
-      }
-
-      it('is not stopped, and the brew says so', async () => {
-        expectUnseen([
-          'XeniaDevice: Error in stopScript(): TypeError: Failed to fetch',
-        ]);
-        const machine = new XeniaStub();
-        await startEspresso({ machine });
-        await driver.wait(5000);
-        machine.silent.add(STOP);
-        await driver.press('finish');
-        expect(driver.result().messages).toEqual([
-          `${TEXT}.SCRIPT_STOP_FAILED`,
-        ]);
-        expect(note().at(-1)).toBe(`5: ${STOPPED_BY_HAND}`);
-      });
-
-      itKnownWrong(
-        'answers a stop with an error, and the brew says so',
-        'an error answer counts as a stop that worked',
-        async () => {
-          const machine = new XeniaStub();
-          await startEspresso({ machine });
-          await driver.wait(5000);
-          machine.failing.add(STOP);
-          await driver.press('finish');
-          expect(driver.result().messages).toEqual([
-            `${TEXT}.SCRIPT_STOP_FAILED`,
-          ]);
-        },
-      );
-
       it('keeps its scripts to itself, and the form opens all the same', async () => {
-        expectUnseen([
-          'XeniaDevice: Error in getScripts(): TypeError: Failed to fetch',
-        ]);
+        expectUnseen([away('getScripts')]);
         const machine = new XeniaStub({ start: 2 });
         machine.silent.add(SCRIPTS);
         await startEspresso({ machine });
@@ -440,10 +431,7 @@ describe('Brew session', () => {
       });
 
       it('is no machine of the brew when it is away on opening', async () => {
-        expectUnseen([
-          'XeniaDevice: Error in getOverview(): TypeError: Failed to fetch',
-          'XeniaDevice: Error in deviceConnected(): TypeError: Failed to fetch',
-        ]);
+        expectUnseen([away('getOverview'), away('deviceConnected')]);
         const machine = new XeniaStub();
         machine.silent.add(OVERVIEW);
         await startEspresso({ machine });
@@ -452,6 +440,110 @@ describe('Brew session', () => {
           `${TEXT}.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED`,
         ]);
         expect(commands()).toEqual([]);
+      });
+    });
+
+    for (const { order, chosen, done, path, ...comes } of ORDERS) {
+      /** A shot whose machine does not answer the order, or with an error. */
+      const failAt = async (way: 'silent' | 'failing') => {
+        const machine = new XeniaStub(chosen);
+        await startEspresso({ machine });
+        await driver.wait(3000);
+        machine[way].add(path);
+        // Not until nothing flows any more, which has a stop of its own.
+        await driver.play(stopAtWeight, { to: done ?? 36_000 });
+        if (done) {
+          await driver.press('finish');
+        }
+      };
+
+      it(`does not get ${order} when it is away, and the brew says so but notes it`, async () => {
+        expectUnseen([away(comes.call)]);
+        await failAt('silent');
+        expect(commands()).toEqual([runScript(3), comes.sent]);
+        expect(driver.result().messages).toEqual([comes.failed]);
+        expect(note()[1]).toContain(comes.note);
+      });
+
+      describe(`that answers ${order} with an error`, () => {
+        beforeEach(() => failAt('failing'));
+
+        it('gets it no second time, and the brew notes it', () => {
+          expect(commands()).toEqual([runScript(3), comes.sent]);
+          expect(note()[1]).toContain(comes.note);
+        });
+
+        itKnownWrong(
+          'makes the brew say so',
+          'any answer counts as a yes',
+          () => expect(driver.result().messages).toEqual([comes.failed]),
+        );
+      });
+    }
+
+    describe('that answers its start with an error', () => {
+      beforeEach(async () => {
+        const machine = new XeniaStub();
+        machine.failing.add(EXECUTE);
+        await startEspresso({ machine });
+        await driver.wait(5000);
+      });
+
+      it('is told a second time to start, and the brew notes each try', () => {
+        expect(commands()).toEqual([runScript(3), runScript(3)]);
+        expect(note()).toEqual([
+          '0: Start script - Bloom (3)',
+          '2: Start script - again - Bloom (3)',
+        ]);
+      });
+
+      itKnownWrong(
+        'makes the brew say so each time',
+        'any answer counts as a yes, so only the second try is told',
+        () =>
+          expect(driver.result().messages).toEqual([
+            `${TEXT}.SCRIPT_START_FAILED`,
+            `${TEXT}.SCRIPT_START_RETRY`,
+            `${TEXT}.SCRIPT_START_FAILED`,
+          ]),
+      );
+    });
+
+    describe('that answers with an error when it is read', () => {
+      itKnownWrong(
+        'gives no values meanwhile',
+        'each such answer counts as 0 bar and 0 degrees',
+        async () => {
+          const machine = new XeniaStub();
+          await startEspresso({ machine, scale: undefined });
+          await driver.wait(3000);
+          const before = pressures().length;
+          machine.failing.add(OVERVIEW);
+          await driver.wait(2000);
+          expect(pressures().length).toBe(before);
+        },
+      );
+
+      itKnownWrong(
+        'is not started a second time after two seconds',
+        'an answer without its state counts as a script that does not run',
+        async () => {
+          const machine = new XeniaStub();
+          await startEspresso({ machine });
+          await driver.wait(1900);
+          machine.failing.add(OVERVIEW);
+          await driver.wait(2000);
+          expect(commands()).toEqual([runScript(3)]);
+        },
+      );
+
+      it('keeps its scripts to itself, and the form opens all the same', async () => {
+        const machine = new XeniaStub({ start: 2 });
+        machine.failing.add(SCRIPTS);
+        await openEspresso({ machine });
+        expect(driver.result().messages).toEqual([
+          `${TEXT}.SCRIPTS_COULD_NOT_BE_LOADED`,
+        ]);
       });
     });
 
