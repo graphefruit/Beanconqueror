@@ -30,6 +30,18 @@ describe('stoppedByWeight', () => {
     expect(stoppedByWeight({ brewbyweight: [frame(), frame()] })).toBeFalse();
   });
 
+  it('says no for a shot without a target, which every weight is enough for', () => {
+    for (const target_weight of [0, undefined]) {
+      expect(
+        stoppedByWeight({
+          brewbyweight: [frame({ calc_exceeds_weight: true, target_weight })],
+        }),
+      )
+        .withContext(`${target_weight} g`)
+        .toBeFalse();
+    }
+  });
+
   it('says no for a shot without a scale or a machine to stop', () => {
     expect(stoppedByWeight({ brewbyweight: [] })).toBeFalse();
     expect(stoppedByWeight({})).toBeFalse();
@@ -45,6 +57,17 @@ describe('lagLesson', () => {
     ).toBeUndefined();
     expect(lagLesson({ brewbyweight: [] })).toBeUndefined();
     expect(lagLesson({})).toBeUndefined();
+  });
+
+  it('is none for a shot without a target', () => {
+    expect(
+      lagLesson({
+        brewbyweight: [
+          frame({ calc_exceeds_weight: true, target_weight: 0 }),
+          frame({ actual_scale_weight: 40, target_weight: 0 }),
+        ],
+      }),
+    ).toBeUndefined();
   });
 
   it('is none when the flow at the stop is below 0.1 g/s or missing', () => {

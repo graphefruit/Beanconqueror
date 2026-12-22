@@ -33,12 +33,17 @@ const LAG_SMOOTHING = 0.5;
 /** Below this flow (g/s) at the stop the miss says nothing about the lag. */
 const MIN_LAG_FLOW = 0.1;
 
-/** The first weight that was enough, which the stop was sent with. */
+/**
+ * The first weight that was enough, which the stop was sent with. Without a
+ * target every weight is enough, and no stop is sent.
+ */
 function weightStop({ brewbyweight }: Recording): Frame | undefined {
-  return brewbyweight?.find((frame) => frame.calc_exceeds_weight === true);
+  return brewbyweight?.find(
+    (frame) => frame.calc_exceeds_weight === true && frame.target_weight > 0,
+  );
 }
 
-/** Whether the weight stopped the shot, not a hand or the end of its program. */
+/** Whether its target stopped the shot, not a hand or the end of its program. */
 export function stoppedByWeight(recording: Recording): boolean {
   return weightStop(recording) !== undefined;
 }
