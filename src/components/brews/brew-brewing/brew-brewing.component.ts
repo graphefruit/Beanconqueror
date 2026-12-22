@@ -171,6 +171,11 @@ import {
   scaleTakesWithoutPart,
 } from '../../../stores/brews/brew-bean-scale-rules';
 import { machineForMethod } from '../../../stores/brews/brew-form-rules';
+import {
+  beanAsGroup,
+  GrindField,
+  prefillIndex,
+} from '../../../stores/brews/brew-prefill-index';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
@@ -183,12 +188,9 @@ import {
 } from '../../../stores/brews/brew-visibility-rules';
 import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
 import {
-  beanAsGroup,
-  GrindField,
   MillChangeFill,
   millChangeFill,
   newestBrew,
-  prefillIndex,
 } from '../../../stores/brews/prefill-rules';
 import {
   FormShotImport,

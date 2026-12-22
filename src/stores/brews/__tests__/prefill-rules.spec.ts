@@ -1,11 +1,9 @@
+import { beanAsGroup, GrindField, prefillIndex } from '../brew-prefill-index';
 import {
-  beanAsGroup,
   grindChain,
   GrindChoice,
-  GrindField,
   millChangeFill,
   newestBrew,
-  prefillIndex,
 } from '../prefill-rules';
 
 let counter = 0;
