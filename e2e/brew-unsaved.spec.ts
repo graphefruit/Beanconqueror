@@ -200,4 +200,31 @@ test.describe('a Move 2 that is switched off after the shot', () => {
     await expect(toast(page, 'Reconnection was successful')).toBeVisible();
     await expect(group(page)).toHaveCount(0);
   });
+
+  test('is asked on after a tap in vain, and a brew started meanwhile tells that no shot began', async ({
+    page,
+  }) => {
+    await fakeMove2(page);
+    await start(page, addMove2);
+    await openAddBrew(page);
+    await chooseMethod(page, 'Move 2');
+    await expect(settings(page)).toBeVisible();
+    await switchMove2(page, false);
+    const again = group(page).getByRole('button', { name: 'Connect again' });
+    await again.click();
+    await expect(
+      group(page).getByRole('button', { name: 'searching …' }),
+    ).toBeVisible();
+    // The driver tries twice before it tells that there is no answer.
+    await page.clock.runFor(30_000);
+    await expect(again).toBeVisible();
+
+    await startTimer(page);
+    await expect(toast(page, 'The shot could not be started.')).toBeVisible();
+
+    await switchMove2(page, true);
+    await page.clock.runFor(15_000);
+    await expect(settings(page)).toBeVisible();
+    await expect(done(page)).toBeVisible();
+  });
 });
