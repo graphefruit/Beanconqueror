@@ -3,14 +3,12 @@ import {
   Component,
   computed,
   ElementRef,
-  EventEmitter,
   inject,
   Injector,
   input,
   Input,
   OnDestroy,
   OnInit,
-  Output,
   signal,
   Type,
   viewChild,
@@ -52,7 +50,6 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
-import { SanremoMachines } from '../../../app/sanremo/sanremo-machines.service';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -141,6 +138,7 @@ import {
   stopWeight,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
+import { SanremoMachines } from '../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
 import {
   machineSlots,
@@ -313,7 +311,6 @@ export class BrewBrewingPreparationDeviceComponent
     return this.brew();
   }
   @Input() public isEdit = false;
-  @Output() public dataChange = new EventEmitter<Brew>();
   @Input() public brewComponent: BrewBrewingComponent;
 
   @Input() public baristamode = false;

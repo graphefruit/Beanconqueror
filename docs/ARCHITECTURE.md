@@ -149,8 +149,9 @@ layer").
 | `src/interfaces/`              | `I*` interfaces of the stored data model                                                      |
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
+| `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
-| `src/stores/`                  | Per feature: signal store, pure `*-rules.ts` and `*-commands.ts` (the write path)             |
+| `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
 | `src/data/`                    | Static data (cupping flavors, default graph colors, tracking names)                           |
 | `src/theme/`                   | Global theme: `variables.scss` (Ionic palette), `bq-tokens.scss` (design tokens)              |
@@ -186,6 +187,7 @@ layer").
 | Page                  | A routed screen in `src/app/<feature>/`; reads stores and opens other screens                  |
 | Screen                | What the user sees as one view: a page, a modal or a sheet                                     |
 | Building block        | Shared presentation in `src/components/ui/`: data in through `input()`, out through `output()` |
+| Brew session          | What will run a brew without a screen (`src/brew-session/`); its state: [Layers](#layers)      |
 | Store                 | Signal store of one collection in `src/stores/<feature>/`, reading on top of `StorageClass`    |
 | Rules                 | Pure functions in a `*-rules.ts` next to the store, with a spec and without Angular            |
 | Commands              | `*-commands.ts` next to the store: the only way new code changes stored data                   |
@@ -1179,6 +1181,11 @@ form uses them through
 `src/components/brews/brew-brewing-preparation-device/`; shots can also be
 imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-import-shot-*`).
 
+A Sanremo YOU takes only one socket client. The brew, the machine page and the
+profile screens therefore share one connection per address, held by
+`SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
+last of them leaves.
+
 ### Barista mode
 
 `/baristamode` (`src/app/baristamode/`) is a separate interface with barista,
@@ -1348,42 +1355,57 @@ Counts were taken with `grep` over `src/**/*.ts` (without `*.spec.ts`) and
 
 ### Coupling in the brew area
 
-The brew form and its parts reference each other directly:
+The brew form and its parts reference each other directly, up and down the
+[layers](#layers):
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew-brewing, 1918 lines]
-    Graph[BrewBrewingGraphComponent<br/>brew-brewing-graph, 5035 lines]
-    Dev[BrewBrewingPreparationDeviceComponent<br/>1462 lines]
-    Flow[BrewFlowComponent<br/>maximised graph modal]
-    Max[BrewMaximizeControlsComponent]
+    Form[BrewBrewingComponent<br/>brew form, 2500 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, recording, scale and machine control, 4800 lines]
+    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1700 lines]
+    Timer[BrewTimerComponent<br/>timer of the brew]
+    Flow[BrewFlowComponent<br/>live view, a modal]
+    Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
     Form -- "@ViewChild" --> Graph
     Form -- "@ViewChild" --> Dev
+    Form -- "@ViewChild" --> Timer
+    Form -- "opens" --> Flow
+    Form -- "opens" --> Max
     Graph -- "@Input brewComponent" --> Form
     Dev -- "@Input brewComponent" --> Form
     Flow -- "@Input brewComponent" --> Form
     Max -- "@Input brewComponent" --> Form
     Graph -. "brewComponent.brewBrewingPreparationDeviceEl" .-> Dev
+    Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html` and as a modal
-  prop from `brew-brewing.component.ts` and `src/app/brew/brew-detail/brew-detail.component.ts`.
-- The graph component uses `this.brewComponent` 185 times, the preparation
-  device component 50 times. Timer, scale events, machine shots and the form
-  data therefore change together.
-- The brew form behaviour is pinned by browser tests
+  prop from `brew-brewing.component.ts`.
+- `brewComponent` stands in 154 lines of the graph component: half of them go on
+  to the machine, a third to the timer. The machine part has it in 10 lines and
+  reads the form in 28 more through a variable (2026-12-22,
+  `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
+  `brewComponent`.
+- All of them change the same `Brew`, a plain object: no part is told when
+  another one changed it. Timer, scale events, machine shots and the form data
+  therefore change together.
+- The brew details show a recorded graph without the form
+  (`BrewGraphViewComponent`, `src/components/brews/graph/`).
+- The behaviour is pinned by browser tests
   (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,
-  `e2e/brew-quick-action.spec.ts`, `e2e/reading-order.spec.ts`) before it is
-  restructured.
-- First rule moved out: which fields the brew form and the brew details show,
-  and in which order, is computed by `brewFieldLayout()` in
-  `src/brew-session/rules/brewFieldLayout.ts` from the settings and the chosen
-  preparation. Both templates render their fields in that order with `@for`
-  (`brew-brewing.component.html`, `src/app/brew/brew-detail/brew-detail.component.html`),
-  so the reading order of screen readers and the Tab key matches the screen;
-  the CSS `order` property is no longer used for it.
+  `e2e/brew-form-methods.spec.ts`, `e2e/brew-form-graph.spec.ts`,
+  `e2e/brew-quick-action.spec.ts`, `e2e/reading-order.spec.ts`,
+  `e2e/baristamode.spec.ts`) before it is restructured.
+- What runs a brew moves out of these components into the
+  [brew session](#layers), rules first. Which fields the brew form and the brew
+  details show is computed by `brewFieldLayout()`
+  (`src/brew-session/rules/brewFieldLayout.ts`) from the settings and the chosen
+  preparation. The form renders them in that order, the details in the groups of
+  `brewDetailGroups()`, both with `@for`, so the reading order of screen readers
+  and the Tab key matches the screen; the CSS `order` property is no longer used
+  for it.
 
 ### Zoneless change detection
 
@@ -1547,19 +1569,48 @@ Imports point down only (rule R4 in [DEVELOPING.md](../DEVELOPING.md#relaunch-ru
 ```
 page, screen, building block    src/app/<feature>/, src/components/ui/
         │
-commands, runners, helpers      src/stores/<feature>/*-commands.ts
+brew session                    src/brew-session/ (its rules/ stand at the bottom)
         │
-store                           src/stores/<feature>/*.store.ts
+commands, runners, helpers      src/stores/<feature>/*-commands.ts, CoffeeBluetoothDevicesService
+        │
+store, shared connection        src/stores/<feature>/*.store.ts, DeviceState, SanremoMachines
         │
 storage                         StorageClass, UI*Storage, UIStorage, src/services/ports/
         │
-rules, data classes, interfaces src/stores/**/*-rules.ts, src/classes/, src/interfaces/
+device driver                   src/classes/devices/, src/classes/preparationDevice/
+        │
+rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules/, src/classes/, src/interfaces/
 ```
 
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
-- Rules, data classes and interfaces import no service, no store and no UI;
-  what they need comes in as a parameter.
+- The brew session will run a brew without a screen: clock, recording, scale,
+  sensors and machine. So far its folder holds rules and the clock that the
+  timers of the brew form run on; the rest still sits in the
+  [components of the brew form](#coupling-in-the-brew-area) and moves over step
+  by step. The brew form, the barista mode and the live view will then read the
+  session; it will hand measured values to whoever opened it and never write into
+  a `Brew`.
+- What that folder imports is limited already, so that a brew can be tested
+  without a DOM: no screen, no component and no native plugin, and of the
+  packages only `rxjs`, `moment` and the signals of Angular. The service that
+  opens a session for a screen will be the one exception. ESLint checks this
+  (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with the
+  packages and folders of the app.
+- A device driver talks to one scale, sensor or machine. The layers above use it,
+  a rule only its types and enums. A connection that several parts of the app
+  share is held once, and new code takes it from there: the scale and the sensors
+  from `DeviceState` (`src/stores/devices/device-state.ts`), where
+  `CoffeeBluetoothDevicesService` puts them once they are connected, a Sanremo YOU
+  from `SanremoMachines` ([section 3](#3-devices)).
+- Rules, data classes, device drivers and interfaces import no service, no store
+  and no UI; what they need comes in as a parameter. For
+  `src/brew-session/rules/` ESLint checks this as well: of the stores they import
+  other rules and the helpers in `src/stores/core/`, of the brew session itself
+  only types, of the classes only types and the enums in
+  `src/classes/devices/types.ts`, and of the packages only `moment`. It also
+  refuses them a clock, a storage, a timer and a `let` outside a function: a rule
+  is given the time and remembers nothing.
 - Storage knows no store, no helper and no UI; errors go up as a result or a
   signal.
 - Commands, runners and helpers import no screen class; the page or the overlay
@@ -1569,10 +1620,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/classes/, src/inte
 - Data changes reach the UI through store signals, not through
   `EventQueueService` or `attachOnEvent` (rule R3).
 
-Legacy code breaks these rules in known places: data classes fetch services
-with `getInstance()`, the `ui*Helper.ts` services import the screens that
-inject them, and `UIAlert` reaches storage back through its popovers. The
-legacy areas are described in [section 5](#5-known-legacy-areas).
+Legacy code breaks these rules in known places: data classes and device drivers
+fetch services with `getInstance()`, the brew form and its parts take the
+devices from the Bluetooth service, the `ui*Helper.ts` services import the
+screens that inject them, and `UIAlert` reaches storage back through its
+popovers. The legacy areas are described in
+[section 5](#5-known-legacy-areas).
 
 ### Names and places
 

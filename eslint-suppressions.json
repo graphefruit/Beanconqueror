@@ -1013,9 +1013,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 7
     },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
@@ -1964,16 +1961,16 @@
       "count": 13
     },
     "@angular-eslint/prefer-signals": {
-      "count": 5
+      "count": 3
     },
     "@typescript-eslint/adjacent-overload-signatures": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 7
+      "count": 5
     },
     "no-empty": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-auto-start.spec.ts": {
@@ -2000,9 +1997,6 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
     "@angular-eslint/prefer-signals": {
       "count": 21
     },
@@ -2013,7 +2007,7 @@
       "count": 18
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 42
+      "count": 41
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
@@ -2047,9 +2041,6 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
     "@angular-eslint/prefer-signals": {
       "count": 4
     },
@@ -2076,9 +2067,6 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
     "@angular-eslint/prefer-signals": {
       "count": 3
     }
@@ -2101,7 +2089,7 @@
       "count": 1
     },
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 2
+      "count": 1
     },
     "@angular-eslint/prefer-signals": {
       "count": 16
@@ -2173,13 +2161,13 @@
       "count": 1
     },
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 5
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "no-empty": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/virtual-list/virtual-list.component.ts": {

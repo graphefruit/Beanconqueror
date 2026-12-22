@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import type { BrewBarPhase } from '../../../../components/ui/brew-bar/brew-bar.component';
+import type { BrewBarPhase } from '../../../../interfaces/brew/brew-bar';
 import { BrewAddComponent } from '../brew-add.component';
 import { brewAddStubs } from './brew-add-stubs';
 

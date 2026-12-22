@@ -81,6 +81,7 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
+import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -89,10 +90,8 @@ import { BluetoothScale, sleep } from '../../../classes/devices';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { EntityPickerDirective } from '../../../directive/entity-picker.directive';
@@ -108,6 +107,7 @@ import { BREW_QUANTITY_UNITS } from '../../../enums/brews/brewQuantityTypes';
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../../interfaces/bean/iBean';
+import type { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparationDeviceBrew';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -227,9 +227,7 @@ import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
-import { NEW_TIMER_STATUS } from '../../timer/timer-status';
 import { TimerComponent } from '../../timer/timer.component';
-import type { BrewBarAction } from '../../ui/brew-bar/brew-bar.component';
 import {
   BeanPartScaleHint,
   BeanPartScaleRequest,
@@ -400,7 +398,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   @Input() public loadSpecificLastPreparation: Preparation;
   @Input() public isEdit: boolean = false;
-  @Output() public dataChange = new EventEmitter<Brew>();
 
   @Input('baristamode') public baristamode: boolean = false;
   @Output() public lastShotInformation = new EventEmitter();
@@ -435,11 +432,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public maximizeFlowGraphIsShown: boolean = false;
   /** The live view is open; the form shows no second live picture then. */
   public readonly liveOpen = signal(false);
-
-  public preparationDevice: XeniaDevice | MeticulousDevice = undefined;
-
-  public PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
-  public readonly PreparationDeviceType = PreparationDeviceType;
 
   public readonly storedPressureProfiles = (): string[] =>
     storedBrewTexts(this.uiBrewStorage.getAllEntries(), 'pressure_profile');
@@ -2096,17 +2088,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       _path,
     );
     return _path;
-  }
-
-  public getActualScaleWeight() {
-    try {
-      return this.uiHelper.toFixedIfNecessary(
-        this.bleManager.getScale().getWeight(),
-        1,
-      );
-    } catch (ex) {
-      return 0;
-    }
   }
 
   public async downloadFlowProfile() {

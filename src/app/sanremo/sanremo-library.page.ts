@@ -21,7 +21,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { appLanguage } from '../../services/i18n/app-language';
 import { libraryLine } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
-import { SanremoMachines } from './sanremo-machines.service';
+import { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
 import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { SrPageHeadComponent } from './sr-page-head.component';
 import { srLine } from './sr-text';

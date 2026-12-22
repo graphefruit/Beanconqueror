@@ -20,16 +20,13 @@ import {
   YoumodState,
 } from '../../classes/preparationDevice/sanremo/youmod-telemetry';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { DeepReadonly } from '../../stores/core/read-only';
+import { DeepReadonly } from '../core/read-only';
 import {
   PreparationStore,
   toLegacyPreparation,
-} from '../../stores/preparations/preparation.store';
-import { SanremoProfile } from '../../stores/sanremo/profile-codec';
-import {
-  SanremoTelemetry,
-  sanremoTelemetry,
-} from '../../stores/sanremo/sanremo-machine-rules';
+} from '../preparations/preparation.store';
+import { SanremoProfile } from './profile-codec';
+import { SanremoTelemetry, sanremoTelemetry } from './sanremo-machine-rules';
 
 /** A Sanremo YOU as the profile screens need it. */
 export interface SanremoMachine {

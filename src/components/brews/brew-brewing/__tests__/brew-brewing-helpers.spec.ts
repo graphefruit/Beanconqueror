@@ -3,28 +3,16 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent small helpers', () => {
   let component: BrewBrewingComponent;
-  let uiHelper: Record<
-    'openExternalWebpage' | 'toFixedIfNecessary',
-    jasmine.Spy
-  >;
-  let scale: { getWeight(): number } | null;
+  let openExternalWebpage: jasmine.Spy;
   let exportBrewFlowProfile: jasmine.Spy;
 
   beforeEach(() => {
-    uiHelper = jasmine.createSpyObj('UIHelper', [
-      'openExternalWebpage',
-      'toFixedIfNecessary',
-    ]);
-    uiHelper.toFixedIfNecessary.and.callFake(
-      (value: number, digits: number) => +value.toFixed(digits),
-    );
-    scale = null;
+    openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     exportBrewFlowProfile = jasmine
       .createSpy('exportBrewFlowProfile')
       .and.resolveTo();
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
-      uiHelper,
-      bleManager: { getScale: () => scale },
+      uiHelper: { openExternalWebpage },
       uiExcel: { exportBrewFlowProfile },
     }) as BrewBrewingComponent;
   });
@@ -33,17 +21,7 @@ describe('BrewBrewingComponent small helpers', () => {
     component.openURL('');
     component.openURL('https://example.org');
 
-    expect(uiHelper.openExternalWebpage).toHaveBeenCalledOnceWith(
-      'https://example.org',
-    );
-  });
-
-  it('reads the weight of the scale with one decimal, and 0 without a scale', () => {
-    expect(component.getActualScaleWeight()).toBe(0);
-
-    scale = { getWeight: () => 36.46 };
-
-    expect(component.getActualScaleWeight()).toBe(36.5);
+    expect(openExternalWebpage).toHaveBeenCalledOnceWith('https://example.org');
   });
 
   it('exports the recorded graph', async () => {

@@ -76,6 +76,61 @@ const REDESIGN_SYNTAX = [
   },
 ];
 
+/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4). */
+const SESSION_IMPORTS = [
+  ...REDESIGN_IMPORTS,
+  {
+    group: [
+      '**/app/**',
+      '**/components/**',
+      '**/directive/**',
+      '**/pipes/**',
+      '**/popover/**',
+    ],
+    message:
+      'Screens and components read the brew session; it knows none (R4).',
+  },
+  {
+    group: ['**/native/**'],
+    message: 'The brew session runs without native plugins.',
+  },
+  {
+    // Every package but these: a list of the plugins would let the next one pass.
+    regex: '^(?!\\.|src/|@angular/|(rxjs|moment)(/|$))',
+    message:
+      'The brew session runs without Ionic, plugins and a DOM; its packages are rxjs and moment.',
+  },
+  {
+    regex: '^@angular/',
+    allowImportNames: ['computed', 'signal', 'untracked'],
+    allowTypeImports: true,
+    message:
+      'Of Angular the brew session uses signals only; import a type with "import type".',
+  },
+];
+
+/** Code the brew session does without (DEVELOPING.md, R3, R4). */
+const SESSION_SYNTAX = [
+  {
+    selector: 'NewExpression[callee.name="EventEmitter"]',
+    message: 'The brew session reports through an Observable (R3).',
+  },
+  {
+    selector: 'ImportExpression',
+    message:
+      'Import at the top of the file, where the layers are checked (R4).',
+  },
+  {
+    selector: [
+      'CallExpression[callee.property.name="getInstance"]',
+      'MemberExpression[object.name=/^[A-Z]/][property.name="instance"]',
+      'PropertyDefinition[static=true][key.name="instance"]',
+    ].join(),
+    message:
+      'What the brew session needs comes in as a parameter, not from a static instance (R4).',
+  },
+];
+
 export default defineConfig(
   {
     // A disable comment that no longer disables anything fails, so it cannot outlive its reason.
@@ -210,6 +265,8 @@ export default defineConfig(
       'src/app/sanremo/**/*.ts',
       'src/app/statistic/**/*.ts',
       'src/app/roasting-section/roast/**/*.ts',
+      // Shared by the brew and these screens; the block planned for src/stores/** replaces the entry.
+      'src/stores/sanremo/sanremo-machines.service.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {
@@ -248,6 +305,97 @@ export default defineConfig(
           message:
             'A building block injects nothing; it gets its data through input().',
         },
+      ],
+    },
+  },
+  {
+    // For what runs a brew without a screen: every view can read the same brew, a test needs no DOM.
+    files: ['src/brew-session/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_IMPORTS }],
+      'no-restricted-syntax': ['error', ...SESSION_SYNTAX],
+    },
+  },
+  {
+    // Rules calculate with plain data (R4, R19).
+    files: ['src/brew-session/rules/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...SESSION_IMPORTS,
+            {
+              regex: '^(@angular/|rxjs(/|$))',
+              message:
+                'A rule gets and gives plain values, no signal and no stream (R4).',
+            },
+            {
+              // With what keeps a state or injects in the store core; its other files calculate.
+              group: [
+                '**/services/**',
+                '**/stores/core/app-clock',
+                '**/stores/core/card-level-actions',
+                '**/stores/core/card-level-choice',
+                '**/stores/core/collection-store',
+                '**/stores/core/store-hub',
+              ],
+              message: 'What a rule needs comes in as a parameter (R4).',
+            },
+            {
+              regex: '/stores/(?!core/|.*-rules$)',
+              message:
+                'Of the stores a rule imports other rules and the helpers in core/ (R19).',
+            },
+            {
+              regex: '/classes/(?!devices/types$)',
+              allowTypeImports: true,
+              message:
+                'A rule builds no class; import its type with "import type" (R19).',
+            },
+            {
+              regex: '^\\.\\./(?!\\.)',
+              allowTypeImports: true,
+              message:
+                'Rules stand below the brew session; import its types with "import type" (R4).',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...SESSION_SYNTAX,
+        {
+          selector: [
+            'MemberExpression[object.name="Date"][property.name="now"]',
+            'NewExpression[callee.name="Date"][arguments.length=0]',
+            'CallExpression[callee.name="moment"][arguments.length=0]',
+            'CallExpression[callee.object.name="moment"][arguments.length=0]',
+          ].join(),
+          message: 'A rule is given the time; it reads no clock (R4).',
+        },
+        {
+          selector:
+            ':matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind!="const"]',
+          message: 'A rule remembers nothing between two calls (R4).',
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'document',
+          'localStorage',
+          'performance',
+          'sessionStorage',
+          'setInterval',
+          'setTimeout',
+          'window',
+        ].map((name) => ({
+          name,
+          message: 'A rule only calculates: no storage, no timer, no DOM (R4).',
+        })),
       ],
     },
   },
