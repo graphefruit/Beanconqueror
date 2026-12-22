@@ -59,20 +59,6 @@ function cuppingScoreFigure(
   return { number: score, unit: text.replace(score, '').trim() };
 }
 
-/**
- * The score of a cupping as a detail shows it, "80,5 of 110", with the
- * features set while not all are ("· 3 of 10 features"); undefined when
- * nothing of the sheet is filled in.
- */
-export function cuppingScoreText(
-  cupping: Partial<ICupping> | undefined,
-  translate: TranslateService,
-  language: string,
-): string | undefined {
-  const figure = cuppingScoreFigure(cupping, translate, language);
-  return figure && `${figure.number} ${figure.unit}`;
-}
-
 /** The aromas as a value of a detail or card, those of the wheel with their colour. */
 export function flavorCells(
   key: string,

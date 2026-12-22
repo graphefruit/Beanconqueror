@@ -8,7 +8,6 @@ import { PreparationCustomParametersComponent } from '../../app/preparation/prep
 import { PreparationDetailPage } from '../../app/preparation/preparation-detail-page/preparation-detail.page';
 import { PreparationEditToolComponent } from '../../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../../app/preparation/preparation-edit/preparation-form.component';
-import { PreparationSortToolsComponent } from '../../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
 import { Brew } from '../../classes/brew/brew';
 import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationTool } from '../../classes/preparation/preparationTool';
@@ -115,18 +114,6 @@ describe('UIPreparationHelper', () => {
         componentProps: { preparation, preparationTool: tool },
       }),
     );
-  });
-
-  it('opens the sorting of the tools of a method', async () => {
-    const preparation = method();
-
-    await helper.sortPreparationTools(preparation);
-
-    expect(create).toHaveBeenCalledOnceWith({
-      component: PreparationSortToolsComponent,
-      id: PreparationSortToolsComponent.COMPONENT_ID,
-      componentProps: { preparation },
-    });
   });
 
   it('loads the fields dialog of a method and hands it the method being added', async () => {

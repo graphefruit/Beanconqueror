@@ -6,7 +6,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { buildBeanUsage } from '../../beans/bean-usage.store';
-import { brewsDeletedWith, deleteBeanQuestion } from '../../delete-rules';
+import { brewsDeletedWith } from '../../delete-rules';
 import { hasBeanParts } from '../brew-bean-rules';
 import { brewReferences, segmentOf, toListRows } from '../brew-list-rules';
 import { buildBrewsByRef, buildEquipmentUsage } from '../brew-usage.store';
@@ -213,29 +213,6 @@ describe('readers of brews with more than one bean', () => {
       ]);
     });
 
-    it('asks with both numbers when brews keep their other beans', () => {
-      expect(
-        deleteBeanQuestion(
-          'DELETE_BEAN_QUESTION',
-          { deleted: 1, kept: 1 },
-          'en',
-        ),
-      ).toEqual([
-        { key: 'DELETE_BEAN_QUESTION_ONE', params: { count: 1 } },
-        { key: 'DELETE_BEAN_KEEPS_BREWS_ONE', params: { count: 1 } },
-      ]);
-      expect(
-        deleteBeanQuestion(
-          'DELETE_BEAN_QUESTION',
-          { deleted: 0, kept: 2 },
-          'en',
-        ),
-      ).toEqual([
-        { key: 'DELETE_BEAN_QUESTION_NONE', params: { count: 0 } },
-        { key: 'DELETE_BEAN_KEEPS_BREWS_OTHER', params: { count: 2 } },
-      ]);
-    });
-
     for (const [language, texts] of [
       ['en', en],
       ['de', de],
@@ -248,15 +225,5 @@ describe('readers of brews with more than one bean', () => {
         }
       });
     }
-
-    it('asks as before when no brew keeps other beans', () => {
-      expect(
-        deleteBeanQuestion(
-          'DELETE_BEAN_QUESTION',
-          { deleted: 3, kept: 0 },
-          'en',
-        ),
-      ).toEqual([{ key: 'DELETE_BEAN_QUESTION_OTHER', params: { count: 3 } }]);
-    });
   });
 });

@@ -2357,7 +2357,7 @@ describe('UIExcel', () => {
     });
 
     it('reports and logs an export without any brew, as Excel needs a sheet', async () => {
-      await throughThePauses(excel.exportBrewByWeights([]));
+      await throughThePauses(excel.exportBrewByWeightsSmall([]));
 
       expect(exportFileToDefaultDirectory).not.toHaveBeenCalled();
       expect(showMessage).toHaveBeenCalledOnceWith(...exportFailedMessage);

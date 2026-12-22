@@ -10,7 +10,6 @@ import {
   amountText,
   amountValue,
   coffeeBrewTimeShown,
-  costText,
   costValue,
   countFigure,
   dayText,
@@ -309,17 +308,17 @@ describe('value texts', () => {
     });
   });
 
-  describe('costText', () => {
+  describe('costValue', () => {
     it('writes two decimals and the currency of the settings', () => {
-      expect(costText(18.9, 'de', 'EUR')).toBe(`18,90${_}€`);
-      expect(costText(3.335, 'de', 'EUR')).toBe(`3,34${_}€`);
-      expect(costText(1250, 'de', 'EUR')).toBe(`1.250,00${_}€`);
-      expect(costText(1200, 'en', 'USD')).toBe(`1,200.00${_}$`);
-      expect(costText(11.75, 'zh_TW', 'TWD')).toBe(`11.75${_}NT$`);
+      expect(costValue(18.9, 'de', 'EUR').shown).toBe(`18,90${_}€`);
+      expect(costValue(3.335, 'de', 'EUR').shown).toBe(`3,34${_}€`);
+      expect(costValue(1250, 'de', 'EUR').shown).toBe(`1.250,00${_}€`);
+      expect(costValue(1200, 'en', 'USD').shown).toBe(`1,200.00${_}$`);
+      expect(costValue(11.75, 'zh_TW', 'TWD').shown).toBe(`11.75${_}NT$`);
     });
 
     it('names a currency without a symbol by its code', () => {
-      expect(costText(5, 'de', 'XYZ')).toBe(`5,00${_}XYZ`);
+      expect(costValue(5, 'de', 'XYZ').shown).toBe(`5,00${_}XYZ`);
     });
   });
 

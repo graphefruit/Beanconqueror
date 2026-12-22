@@ -7,12 +7,6 @@
 /** The fields of a brew whose values the search suggests as a filter. */
 export type SearchFacet = 'bean' | 'method_of_preparation' | 'mill';
 
-export const SEARCH_FACETS: readonly SearchFacet[] = [
-  'bean',
-  'method_of_preparation',
-  'mill',
-];
-
 /** The names of the beans, methods and grinders by uuid. */
 export type SearchNames = Readonly<
   Record<SearchFacet, ReadonlyMap<string, string>>
