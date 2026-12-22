@@ -79,7 +79,9 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       throw new Error('The brew was not ready in time');
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
-    this.page.data.grind_weight = setup.dose ?? 0;
+    if (setup.dose !== undefined) {
+      await this.type('BREW_DATA_GRIND_WEIGHT', setup.dose);
+    }
     this.playedFrom = Date.now();
   }
 
@@ -245,6 +247,21 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   private get element(): HTMLElement {
     return this.fixture.nativeElement as HTMLElement;
+  }
+
+  /** Types a number into a field of the form and leaves it. */
+  private async type(label: string, value: number): Promise<void> {
+    const field = [...this.element.querySelectorAll('ion-input')].find(
+      (input) => input.label === label,
+    );
+    if (!field) {
+      throw new Error(`The form has no field "${label}"`);
+    }
+    const input = await field.getInputElement();
+    input.value = String(value);
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    await advance();
   }
 
   private reportWeight(): void {

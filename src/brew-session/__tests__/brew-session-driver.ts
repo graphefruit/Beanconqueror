@@ -25,7 +25,7 @@ export interface BrewSetup {
   readonly settings?: Partial<ISettings>;
   /** The app runs in a browser, where it makes readings up in place of the devices. */
   readonly inBrowser?: boolean;
-  /** Grams of coffee, typed in before the start. */
+  /** Grams of coffee, typed into the form before the start. */
   readonly dose?: number;
 }
 
