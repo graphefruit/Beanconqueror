@@ -16,6 +16,7 @@ import type {
 import type {
   LiveDevices,
   LiveReading,
+  LiveSource,
 } from '../../../stores/brews/live-view-rules';
 
 /** The bar of a brew: its buttons, and what a tap on one does. */
@@ -73,8 +74,10 @@ export interface LiveBrew {
   readonly title: Signal<string>;
   readonly bar: LiveBar;
   readonly timer: LiveTimer;
-  /** What is connected, and so where the values come from. */
+  /** What is connected, and so which values come. */
   readonly devices: Signal<LiveDevices>;
+  /** Who delivers each of them, by name. */
+  readonly sources: Signal<readonly LiveSource[]>;
   /** Connected devices that send nothing, each as the key of its text. */
   readonly faults: Signal<readonly string[]>;
   /** Every value as it comes; a signal would drop all but the last of a moment. */

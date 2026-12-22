@@ -70,6 +70,7 @@ import type {
   LiveTimer,
 } from '../../../app/brew/brew-flow/live-brew';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
+import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
 import {
@@ -188,6 +189,7 @@ import {
 import {
   LiveDevices,
   liveRecordingRow,
+  liveSources,
 } from '../../../stores/brews/live-view-rules';
 import {
   beanAsGroup,
@@ -203,6 +205,7 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { rangePin } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeviceState } from '../../../stores/devices/device-state';
 import {
   activeBurrs,
   burrUses,
@@ -337,6 +340,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly deviceState = inject(DeviceState);
   readonly uiHelper = inject(UIHelper);
   private readonly modalCtrl = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -713,6 +717,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       machine: graph?.uiPreparationDeviceType ?? null,
       espresso: this.espresso(),
     };
+  });
+  /** Who delivers each value, by name. */
+  private readonly valueSources = computed(() => {
+    const devices = this.liveDevices();
+    return liveSources(devices, {
+      scale: this.deviceState.scale()?.device_name,
+      pressure: this.deviceState.pressureDevice()?.device_name,
+      temperature: this.deviceState.temperatureDevice()?.device_name,
+      machine: devices.machine
+        ? (this.translate.instant(MACHINE_TYPE_KEYS[devices.machine]) as string)
+        : undefined,
+    });
   });
 
   /**
@@ -1107,6 +1123,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       },
       timer: this.liveTimer,
       devices: this.liveDevices,
+      sources: this.valueSources,
       faults: graph.deviceSilenceHints,
       readings$: graph.readings$,
       stopped$: this.stopped.asObservable(),

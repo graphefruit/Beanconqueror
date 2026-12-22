@@ -44,6 +44,19 @@ describe('BrewBrewingComponent full-screen views', () => {
       expect(inLiveView('.time .num').textContent).toBe('1:05');
     });
 
+    it('names who delivers each value before the start', async () => {
+      await form.open();
+      await form.connect();
+      await form.openLiveView();
+      expect(inLiveView('.sources').textContent).toBe(
+        'BREW_PRESSURE_FLOW: Fake pressure',
+      );
+
+      await form.press('start');
+
+      expect(inLiveView('.sources')).toBeNull();
+    });
+
     it('works the brew with its bar and goes back to the form after "Done"', async () => {
       await form.open();
       await form.connect();

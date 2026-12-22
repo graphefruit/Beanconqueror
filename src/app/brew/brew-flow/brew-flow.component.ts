@@ -44,7 +44,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -54,13 +53,11 @@ import {
   liveMeasureRow,
   LiveReading,
   liveReadingText,
-  liveSources,
   LiveValue,
   MeasuredValue,
 } from '../../../stores/brews/live-view-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { openMachineSheet } from '../../preparation/machine/machine-sheet';
-import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import type { LiveBrew } from './live-brew';
 import {
@@ -107,7 +104,6 @@ const LIVE_UNIT: Readonly<Record<LiveValue, string>> = {
 export class BrewFlowComponent implements OnInit, OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly platform = inject(Platform);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -177,23 +173,10 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     liveMeasureRow(this.brew().devices(), this.dripTaken()),
   );
 
-  /** Who delivers each value, by name. */
-  private readonly sources = computed(() => {
-    const devices = this.brew().devices();
-    return liveSources(devices, {
-      scale: this.bleManager.getScale?.()?.device_name,
-      pressure: this.bleManager.getPressureDevice?.()?.device_name,
-      temperature: this.bleManager.getTemperatureDevice?.()?.device_name,
-      machine: devices.machine
-        ? this.translate.instant(MACHINE_TYPE_KEYS[devices.machine])
-        : undefined,
-    });
-  });
-
   /** What a screen reader says after each value: its device, always. */
   protected readonly spokenSource = computed(() => {
     const spoken: Partial<Record<LiveValue, string>> = {};
-    for (const source of this.sources()) {
+    for (const source of this.brew().sources()) {
       spoken[source.value] = source.names.join(', ');
     }
     spoken.flow = spoken.weight;
@@ -202,11 +185,12 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
 
   /** "Weight: Bookoo Themis · Pressure: Sanremo YOU", before the start only. */
   protected readonly sourceLine = computed(() => {
-    const { phase } = this.brew().bar.buttons();
+    const { bar, sources } = this.brew();
+    const { phase } = bar.buttons();
     if (phase !== 'before' && phase !== 'waiting') {
       return '';
     }
-    return this.sources()
+    return sources()
       .map(
         (source) =>
           `${this.translate.instant(LIVE_LABEL[source.value])}: ${source.names.join(', ')}`,

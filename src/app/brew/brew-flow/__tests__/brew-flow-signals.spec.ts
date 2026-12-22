@@ -9,7 +9,6 @@ import { Subscription } from 'rxjs';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
@@ -61,14 +60,6 @@ describe('BrewFlowComponent from signals', () => {
         { provide: UISettingsStorage, useValue: settingsStorage },
         { provide: UILog, useValue: { error } },
         { provide: UIToast, useValue: {} },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            getScale: () => ({ device_name: 'Bookoo Themis' }),
-            getPressureDevice: () => ({ device_name: 'Bookoo Pressure' }),
-            getTemperatureDevice: () => undefined,
-          },
-        },
         {
           provide: Platform,
           useValue: {
@@ -216,10 +207,14 @@ describe('BrewFlowComponent from signals', () => {
 
   it('names the devices before the start and says them with every value', () => {
     brew.connect({ scale: true, pressure: true });
+    brew.sources.set([
+      { value: 'weight', names: ['Bookoo Themis'] },
+      { value: 'pressure', names: ['Bookoo Pressure', 'Sanremo YOU'] },
+    ]);
     fixture.detectChanges();
 
     expect(text('.sources')).toBe(
-      'BREW_FLOW_WEIGHT: Bookoo Themis · BREW_PRESSURE_FLOW: Bookoo Pressure',
+      'BREW_FLOW_WEIGHT: Bookoo Themis · BREW_PRESSURE_FLOW: Bookoo Pressure, Sanremo YOU',
     );
     expect(text('.first .cell')).toContain('LIVE.FROM');
 

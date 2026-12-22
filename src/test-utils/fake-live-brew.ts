@@ -14,7 +14,11 @@ import type {
   BrewBarButtons,
   BrewBarStartLabel,
 } from '../interfaces/brew/brew-bar';
-import type { LiveDevices, LiveReading } from '../stores/brews/live-view-rules';
+import type {
+  LiveDevices,
+  LiveReading,
+  LiveSource,
+} from '../stores/brews/live-view-rules';
 
 /** An espresso without a device before its start. A test sets what it looks at. */
 export class FakeLiveBrew implements LiveBrew {
@@ -45,6 +49,7 @@ export class FakeLiveBrew implements LiveBrew {
     machine: null,
     espresso: true,
   });
+  public readonly sources = signal<readonly LiveSource[]>([]);
   public readonly faults = signal<readonly string[]>([]);
   public readonly readings$ = new Subject<LiveReading>();
   public readonly stopped$ = new Subject<void>();
