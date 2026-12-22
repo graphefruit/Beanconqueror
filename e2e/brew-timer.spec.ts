@@ -461,7 +461,7 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(about(seconds(pausedTime)));
   });
 
-  test('the live view goes back to the form also when a device ends the brew', async ({
+  test('the live view goes back to the form also when a device ends the brew, and comes back when it goes on', async ({
     page,
   }) => {
     await openAddBrew(page);
@@ -481,6 +481,13 @@ test.describe(() => {
     await expect(
       page.getByText(`Recording stopped, ${stoppedAt}`),
     ).toBeAttached();
+
+    await page.getByRole('button', { name: 'Resume timer' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Back to the brew' }),
+    ).toBeVisible();
+    await tick(page, 5);
+    await expectAboutText(time, seconds(stoppedAt) + 5);
   });
 });
 

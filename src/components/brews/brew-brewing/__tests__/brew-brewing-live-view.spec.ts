@@ -2,6 +2,8 @@ import type { LiveBrew } from '../../../../app/brew/brew-flow/live-brew';
 import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
 import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import type { ISettings } from '../../../../interfaces/settings/iSettings';
 import {
   buttonsIn,
   LiveViewHarness,
@@ -230,6 +232,79 @@ describe('BrewBrewingComponent full-screen views', () => {
       await driver.wait(3000);
 
       expect(inLiveView('.time .num').textContent).toBe('0:00');
+    });
+  });
+
+  describe('the live view of a brew that goes on after a stop', () => {
+    let scale: RecordedScale;
+
+    beforeEach(() => (scale = new RecordedScale()));
+
+    const openOnScale = (settings: Partial<ISettings> = {}) =>
+      form.open({
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+        pressure: undefined,
+        scale,
+        settings,
+      });
+
+    /** The one button of the scale, which starts, pauses and resumes. */
+    async function pressScale(): Promise<void> {
+      scale.pressButton(null);
+      await driver.wait(1000);
+    }
+
+    it('comes back when the scale paused the brew and resumes it', async () => {
+      await openOnScale();
+      await pressScale();
+      expect(form.liveView).not.toBeNull();
+
+      await pressScale();
+      expect(phase()).toBe('done');
+      expect(form.liveView).toBeNull();
+
+      await pressScale();
+      expect(phase()).toBe('running');
+      expect(form.liveView).not.toBeNull();
+      expect(said()).toEqual(['LIVE.STARTED', 'LIVE.STOPPED', 'LIVE.STARTED']);
+    });
+
+    it('comes back when the brew goes on with the bar of the form', async () => {
+      await openOnScale();
+      await pressScale();
+      await pressScale();
+
+      await driver.press('resume');
+
+      expect(form.liveView).not.toBeNull();
+    });
+
+    it('stays away when it was "Done" that led to the form', async () => {
+      await openOnScale();
+      await driver.press('start');
+      inLiveView('[data-action=finish]').click();
+      await form.settle();
+
+      await driver.press('resume');
+
+      expect(phase()).toBe('running');
+      expect(form.liveView).toBeNull();
+    });
+
+    it('stays away from the next brew', async () => {
+      await openOnScale({ bluetooth_scale_maximize_on_start_timer: false });
+      await form.openLiveView();
+      await pressScale();
+      await pressScale();
+      expect(form.liveView).toBeNull();
+
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.press('finish');
+      await driver.press('resume');
+
+      expect(phase()).toBe('running');
+      expect(form.liveView).toBeNull();
     });
   });
 

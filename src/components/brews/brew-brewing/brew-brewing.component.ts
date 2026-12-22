@@ -450,6 +450,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public maximizeFlowGraphIsShown: boolean = false;
   /** The live view is open; the form shows no second live picture then. */
   public readonly liveOpen = signal(false);
+  /** It closed because the brew stopped, so it comes back when the brew goes on. */
+  private liveViewReturns = false;
 
   public readonly storedPressureProfiles = (): string[] =>
     storedBrewTexts(this.uiBrewStorage.getAllEntries(), 'pressure_profile');
@@ -1100,11 +1102,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
 
     await modal.present();
-    await modal.onWillDismiss();
+    const { role } = await modal.onWillDismiss();
     // Also when the automatic save closes the view by its id: the form shows through its leave animation.
     this.brewBrewingGraphEl?.closeMaximized();
     this.maximizeFlowGraphIsShown = false;
     this.liveOpen.set(false);
+    this.liveViewReturns = role === BrewFlowComponent.STOPPED;
   }
 
   /** The brew for the live view, which gets nothing else of the form. */
@@ -1778,6 +1781,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async timerResumedPressed(_event) {
     await this.timerResumed(_event);
     this.timer.resumeTimer();
+    if (this.liveViewReturns) {
+      void this.maximizeFlowGraph();
+    }
   }
 
   public async timerResumed(_event) {
@@ -1983,6 +1989,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async timerReset(_event) {
     await this.brewBrewingGraphEl.timerReset(_event);
     this.scaleRecording.set(false);
+    this.liveViewReturns = false;
   }
 
   public temperatureTimeChanged(_event): void {

@@ -113,6 +113,8 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   private readonly language = appLanguage();
 
   public static readonly COMPONENT_ID: string = 'brew-flow';
+  /** The role it closes with when the brew stopped without its "Done". */
+  public static readonly STOPPED: string = 'stopped';
 
   @ViewChild('brewFlowContent', { read: ElementRef })
   public brewFlowContent: ElementRef;
@@ -325,7 +327,7 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
       time: clock(),
     });
     // After the focus has moved, which would cut the words off.
-    await this.dismiss();
+    await this.dismiss(BrewFlowComponent.STOPPED);
     announcer.announce(words);
   }
 
@@ -483,7 +485,7 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     this.brew().graph.close();
   }
 
-  public dismiss(): Promise<boolean> {
+  public dismiss(role?: string): Promise<boolean> {
     // "Done" stops the brew as well, and the view closes only once.
     this.stops.unsubscribe();
     this.releaseGraph();
@@ -493,7 +495,7 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
       {
         dismissed: true,
       },
-      undefined,
+      role,
       BrewFlowComponent.COMPONENT_ID,
     );
   }

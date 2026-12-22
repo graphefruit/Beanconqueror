@@ -10,8 +10,8 @@ describe('BrewBrewingComponent maximized graph', () => {
     const modal = {
       present: jasmine.createSpy('present').and.resolveTo(),
       onWillDismiss: () =>
-        new Promise<void>((resolve) => {
-          close = resolve;
+        new Promise((resolve) => {
+          close = () => resolve({});
         }),
     };
     const modalController = jasmine.createSpyObj('ModalController', {
@@ -48,8 +48,8 @@ describe('BrewBrewingComponent maximized graph', () => {
     const modal = {
       present: jasmine.createSpy('present').and.resolveTo(),
       onWillDismiss: () =>
-        new Promise<void>((resolve) => {
-          willDismiss = resolve;
+        new Promise((resolve) => {
+          willDismiss = () => resolve({});
         }),
     };
     const closeMaximized = jasmine.createSpy('closeMaximized');

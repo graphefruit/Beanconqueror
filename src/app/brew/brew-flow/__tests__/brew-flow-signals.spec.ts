@@ -303,9 +303,10 @@ describe('BrewFlowComponent from signals', () => {
       await fixture.componentInstance.ionViewDidEnter();
       await turn();
 
+      // With the role that brings it back when the brew goes on.
       expect(dismiss).toHaveBeenCalledOnceWith(
         { dismissed: true },
-        undefined,
+        BrewFlowComponent.STOPPED,
         BrewFlowComponent.COMPONENT_ID,
       );
     });
