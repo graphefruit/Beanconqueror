@@ -3,6 +3,7 @@ import Api from '@meticulous-home/espresso-api';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { answerAt, jsonResponse, unreachable } from './fake-network';
 
 /** A command with the time it reached the machine. */
 export interface Command {
@@ -20,7 +21,9 @@ export interface MachineStub {
   readonly type: PREPARATION_TYPES;
   readonly connection: {
     readonly type: PreparationDeviceType;
-    readonly url: string;
+    /** Where it is: in the network, or a Bluetooth device. */
+    readonly url?: string;
+    readonly bluetoothId?: string;
     readonly customParams: Readonly<Record<string, unknown>>;
   };
   /** The machine settings a new brew takes from the brew before. */
@@ -28,11 +31,19 @@ export interface MachineStub {
   readonly received: readonly Command[];
   /** Takes the place of the network; its spies end with the test. */
   install(): void;
+  /** Takes back at the end of the test what is no spy. */
+  uninstall?(): void;
 }
 
-/** What the app sends a Sanremo YOU to start its first program and to stop it. */
-export const START_P1 = 'GET /api/action/p1/start';
-export const STOP_P1 = '{"key":220,"id":1,"value":0}';
+/** What the app sends a Sanremo YOU to start a program and to stop it. */
+export const startOf = (button: 'p1' | 'p2' | 'p3' | 'man') =>
+  `GET /api/action/${button}/start`;
+export const stopOf = (program: number) =>
+  `{"key":220,"id":${program},"value":0}`;
+export const START_P1 = startOf('p1');
+export const STOP_P1 = stopOf(1);
+/** The same over HTTP, for a program the app started while it has no socket. */
+export const STOP_P1_OVER_HTTP = 'GET /api/action/p1/stop';
 /** What the app says about its shot. */
 export const SHOT_STARTED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED';
 export const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
@@ -43,6 +54,8 @@ const SANREMO_FRAME_MS = 300;
 /** A start and a stop show in the reports this long after the command. */
 const SANREMO_START_MS = 500;
 const SANREMO_STOP_MS = 900;
+
+type Socket = Partial<WebSocket> & { readyState: number };
 
 interface SanremoShot {
   readonly program: number;
@@ -61,17 +74,29 @@ export class SanremoStub implements MachineStub {
   public readonly received: Command[] = [];
   /** Brews on after a stop, as a machine that did not take it. */
   public ignoresStops = false;
+  /** Nobody answers its address over HTTP. */
+  public unreachable = false;
+  /** Milliseconds until it answers over HTTP. */
+  public answersAfter = 0;
+  /** How often a socket was opened. */
+  public connections = 0;
 
+  private takesSockets = true;
+  /** Millilitres of hot water of its tea button. */
+  private hotWater = 40;
   private shot: SanremoShot | undefined;
   private volume = 0;
-  private socket: Partial<WebSocket> | undefined;
+  private socket: Socket | undefined;
 
   public constructor({
     mode = SanremoYOUMode.PROFILE_P1_CONTROLLING,
+    place,
     stopAtWeight = 0,
     stored = {},
   }: {
     mode?: SanremoYOUMode;
+    /** Of the profile to brew, with SLOT_CONTROLLING. */
+    place?: number;
     stopAtWeight?: number;
     /** What the machine page and the barista mode keep: weights and lags. */
     stored?: Record<string, unknown>;
@@ -81,16 +106,11 @@ export class SanremoStub implements MachineStub {
       url: SANREMO_URL,
       customParams: stored,
     };
-    this.brewParams = { selectedMode: mode, stopAtWeight };
+    this.brewParams = { selectedMode: mode, stopAtWeight, slot: place };
   }
 
   public install(): void {
-    const network = window.fetch.bind(window);
-    spyOn(window, 'fetch').and.callFake((url, init) =>
-      typeof url === 'string' && url.startsWith(SANREMO_URL)
-        ? this.answer(url)
-        : network(url, init),
-    );
+    answerAt(SANREMO_URL, (path) => this.answer(path));
     const open = () => this.openSocket();
     // Called with `new`, which an arrow function does not take.
     spyOn(window, 'WebSocket').and.callFake(function () {
@@ -98,18 +118,46 @@ export class SanremoStub implements MachineStub {
     });
   }
 
-  /** Someone presses the button of the program at the machine. */
-  public pressProgram(program: 1 | 2 | 3 | 4): void {
+  /** Someone presses the button of the program at the machine; 5 rinses, 6 is the paddle. */
+  public pressProgram(program: 1 | 2 | 3 | 4 | 5 | 6): void {
     this.start(program, 0);
   }
 
   /** The machine ends the shot by itself, as at its volume. */
   public endShot(): void {
-    this.end(0);
+    if (this.shot) {
+      this.shot.until = Date.now();
+    }
   }
 
-  private answer(url: string): Promise<Response> {
-    const path = url.slice(SANREMO_URL.length);
+  /** The socket breaks, and no other opens until it takes them again. */
+  public dropSocket(): void {
+    this.takesSockets = false;
+    if (this.socket) {
+      this.breakSocket(this.socket);
+    }
+  }
+
+  public takeSockets(): void {
+    this.takesSockets = true;
+  }
+
+  public get connected(): boolean {
+    return this.socket?.readyState === 1;
+  }
+
+  private async answer(path: string): Promise<Response> {
+    if (this.answersAfter > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.answersAfter));
+    }
+    if (this.unreachable) {
+      return unreachable();
+    }
+    const [, teaDose] = /^\/api\/doses\/keyTea\/(\d+)$/.exec(path) ?? [];
+    if (teaDose) {
+      this.note(`GET ${path}`);
+      this.takeTeaDose(Number(teaDose));
+    }
     const [, button, action] = /^\/api\/action\/(\w+)\/(\w+)$/.exec(path) ?? [];
     if (action) {
       this.note(`GET ${path}`);
@@ -120,18 +168,24 @@ export class SanremoStub implements MachineStub {
         this.end(SANREMO_STOP_MS);
       }
     }
-    // Not a real Response, whose body is read over several tasks.
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      url,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: () => Promise.resolve({ status: 1, result: true }),
-    } as Response);
+    return jsonResponse({ status: 1, result: true, doses: this.doses() });
+  }
+
+  protected teaDose(): number {
+    return this.hotWater;
+  }
+
+  protected takeTeaDose(value: number): void {
+    this.hotWater = value;
+  }
+
+  private doses(): object {
+    return { key1: 40, key2: 60, key3: 80, keyTea: this.teaDose() };
   }
 
   private openSocket(): WebSocket {
-    const socket: Partial<WebSocket> & { readyState: number } = {
+    this.connections++;
+    const socket: Socket = {
       readyState: 0,
       send: (data) => this.take(data as string),
       close: () => {
@@ -143,13 +197,23 @@ export class SanremoStub implements MachineStub {
     };
     this.socket = socket;
     setTimeout(() => {
-      if (this.socket === socket) {
+      if (this.socket !== socket) {
+        return;
+      }
+      if (this.takesSockets) {
         socket.readyState = 1;
         socket.onopen?.call(socket as WebSocket, new Event('open'));
         this.report(socket);
+      } else {
+        this.breakSocket(socket);
       }
     }, 20);
     return socket as WebSocket;
+  }
+
+  private breakSocket(socket: Socket): void {
+    socket.readyState = 3;
+    socket.onclose?.call(socket as WebSocket, new CloseEvent('close'));
   }
 
   /** What the app sends over the socket; an empty object only keeps it open. */
@@ -159,12 +223,14 @@ export class SanremoStub implements MachineStub {
       return;
     }
     this.note(data);
+    this.pressButton(id);
+  }
+
+  protected pressButton(program: number): void {
     if (this.running()) {
-      if (!this.ignoresStops) {
-        this.end(SANREMO_STOP_MS);
-      }
+      this.end(SANREMO_STOP_MS);
     } else {
-      this.start(id, SANREMO_START_MS);
+      this.start(program, SANREMO_START_MS);
     }
   }
 
@@ -172,18 +238,19 @@ export class SanremoStub implements MachineStub {
     this.received.push({ at: Date.now(), command });
   }
 
-  private start(program: number, after: number): void {
+  protected start(program: number, after: number): void {
     this.shot = { program, from: Date.now() + after, until: Infinity };
     this.volume = 0;
   }
 
-  private end(after: number): void {
-    if (this.shot) {
+  /** Takes a stop, which shows `after` milliseconds later. */
+  protected end(after: number): void {
+    if (this.shot && !this.ignoresStops) {
       this.shot.until = Math.min(this.shot.until, Date.now() + after);
     }
   }
 
-  private running(): SanremoShot | undefined {
+  protected running(): SanremoShot | undefined {
     const now = Date.now();
     return this.shot && this.shot.from <= now && now < this.shot.until
       ? this.shot
@@ -213,7 +280,7 @@ export class SanremoStub implements MachineStub {
           realtimeFlow: flow,
           pumpPress: shot ? Math.min(90, Math.round(seconds * 30)) : 0,
           tempBoilerCoffe: 93,
-          doses: { key1: 40, key2: 60, key3: 80 },
+          doses: this.doses(),
         }),
       }),
     );
@@ -249,23 +316,42 @@ export class MeticulousStub implements MachineStub {
   public readonly brewParams: MachineStub['brewParams'];
   public readonly received: Command[] = [];
 
+  /** Requests it answers with an error. */
+  public readonly failing = new Set<'load' | 'start'>();
+  /** Milliseconds until a profile is loaded. */
+  public loadsFor = 0;
+  /** How often the app opened a connection. */
+  public connections = 0;
+
   private readonly profiles: readonly { id: string; name: string }[];
+  private readonly connectsAfter: number;
+  private readonly unreachable: boolean;
   /** The profile the machine would brew with now. */
   private loaded: { id: string; name: string };
   /** Those of the connection that is open. */
   private listeners: MeticulousListeners | undefined;
+  private socket: { disconnected: boolean } | undefined;
+  private nextStatus: ReturnType<typeof setTimeout> | undefined;
   private from: number | undefined;
   private grams = 0;
 
   public constructor({
     profiles,
     chosen = '',
+    connectsAfter = 20,
+    unreachable = false,
   }: {
     /** Names by id; the first one is loaded when the app connects. */
     profiles: Record<string, string>;
     /** The profile the brew starts; without one the app waits for the machine. */
     chosen?: string;
+    /** Milliseconds until a connection is there. */
+    connectsAfter?: number;
+    /** Nobody is at its address. */
+    unreachable?: boolean;
   }) {
+    this.connectsAfter = connectsAfter;
+    this.unreachable = unreachable;
     this.profiles = Object.entries(profiles).map(([id, name]) => ({
       id,
       name,
@@ -275,43 +361,88 @@ export class MeticulousStub implements MachineStub {
   }
 
   public install(): void {
-    type Socket = ReturnType<Api['getSocket']>;
-    let socket: object | undefined;
-    spyOn(Api.prototype, 'getSocket').and.callFake(() => socket as Socket);
+    spyOn(Api.prototype, 'getSocket').and.callFake(
+      () => this.socket as unknown as ReturnType<Api['getSocket']>,
+    );
     spyOn(Api.prototype, 'connectToSocket').and.callFake(() => {
+      this.connections++;
       const listeners: MeticulousListeners = new Map();
       this.listeners = listeners;
-      socket = {
+      const socket = {
         disconnected: false,
         on: (event: string, listener: (data?: unknown) => void) =>
           listeners.set(event, listener),
       };
+      this.socket = socket;
       setTimeout(() => {
-        if (this.listeners === listeners) {
+        if (this.listeners !== listeners) {
+          return;
+        }
+        if (this.unreachable) {
+          this.stayAway();
+        } else {
           listeners.get('connect')?.();
           this.report(listeners);
         }
-      }, 20);
+      }, this.connectsAfter);
     });
     spyOn(Api.prototype, 'disconnectSocket').and.callFake(() => {
-      socket = undefined;
+      clearTimeout(this.nextStatus);
+      this.socket = undefined;
       this.listeners = undefined;
     });
     spyOn(Api.prototype, 'listProfiles').and.resolveTo({
       data: this.profiles,
     } as unknown as Awaited<ReturnType<Api['listProfiles']>>);
-    spyOn(Api.prototype, 'loadProfileByID').and.callFake((id) => {
+    spyOn(Api.prototype, 'loadProfileByID').and.callFake(async (id) => {
       this.received.push({ at: Date.now(), command: `load ${id}` });
+      if (this.loadsFor > 0) {
+        await new Promise((resolve) => setTimeout(resolve, this.loadsFor));
+      }
+      if (this.failing.has('load')) {
+        throw new Error('Request failed with status code 404');
+      }
       this.choose(id);
-      return Promise.resolve({
-        data: this.loaded,
-      } as Awaited<ReturnType<Api['loadProfileByID']>>);
+      return { data: this.loaded } as Awaited<
+        ReturnType<Api['loadProfileByID']>
+      >;
     });
     spyOn(Api.prototype, 'executeAction').and.callFake((action) => {
       this.received.push({ at: Date.now(), command: action });
+      if (this.failing.has('start')) {
+        return Promise.reject(new Error('Request failed with status code 409'));
+      }
       this.brew();
       return Promise.resolve({} as Awaited<ReturnType<Api['executeAction']>>);
     });
+  }
+
+  /** The app has not closed its connection. */
+  public get connected(): boolean {
+    return this.listeners !== undefined;
+  }
+
+  /** The connection breaks. Its client looks for the machine again by itself. */
+  public loseConnection(): void {
+    clearTimeout(this.nextStatus);
+    if (this.socket) {
+      this.socket.disconnected = true;
+    }
+    this.listeners?.get('disconnect')?.('transport close');
+  }
+
+  /** The client has found it again. */
+  public connectAgain(): void {
+    if (this.socket && this.listeners) {
+      this.socket.disconnected = false;
+      this.listeners.get('connect')?.();
+      this.report(this.listeners);
+    }
+  }
+
+  /** The client looked for it once more and did not find it. */
+  public stayAway(): void {
+    this.listeners?.get('connect_error')?.(new Error('xhr poll error'));
   }
 
   /** Someone chooses a profile at the machine. */
@@ -352,6 +483,9 @@ export class MeticulousStub implements MachineStub {
         t: 92,
       },
     });
-    setTimeout(() => this.report(listeners), METICULOUS_STATUS_MS);
+    this.nextStatus = setTimeout(
+      () => this.report(listeners),
+      METICULOUS_STATUS_MS,
+    );
   }
 }
