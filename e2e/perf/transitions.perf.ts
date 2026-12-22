@@ -7,8 +7,7 @@ import { VIRTUAL_LIST } from '../support/virtual-list';
 import type { PerfTier } from './budgets';
 import {
   measureMachineLoad,
-  recordedFrames,
-  recordFrames,
+  measureTap,
   report,
   waitUntilSettled,
 } from './perf';
@@ -16,7 +15,7 @@ import { startWithData, tabBar } from './start';
 
 /**
  * Transitions between screens: from the tap until the next screen is shown and the main thread is
- * quiet, with the frames in between (`recordFrames`). Each new screen with a transition adds a
+ * quiet, with the frames in between (`measureTap`). Each new screen with a transition adds a
  * case here. The budgets follow from the first runs on an idle machine; until then the values are
  * only reported. Runs in the nightly run, not on every push.
  */
@@ -47,22 +46,18 @@ test('switching between the tabs', async ({ page }, testInfo) => {
 
   const values: Record<string, number> = {};
   for (const tab of tabs) {
-    await recordFrames(page);
-    await tabBar(page)
-      .getByRole('tab', { name: tab.name, exact: true })
-      .click();
-    const shown = await waitUntilSettled(
+    const shown = await measureTap(
       page,
+      () =>
+        tabBar(page).getByRole('tab', { name: tab.name, exact: true }).click(),
       { selector: tab.selector },
-      'input',
     );
-    const frames = await recordedFrames(page, shown);
     await expect(
       tabBar(page).getByRole('tab', { name: tab.name, exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
     values[`to${tab.name}`] = shown.settled;
-    values[`to${tab.name}LongestFrame`] = frames.longestFrame;
-    values[`to${tab.name}SlowFrames`] = frames.slowFrames;
+    values[`to${tab.name}LongestFrame`] = shown.longestFrame;
+    values[`to${tab.name}SlowFrames`] = shown.slowFrames;
   }
   await measureMachineLoad(testInfo, 'after');
   report(testInfo, TIER, 'tab switch', values);
@@ -94,17 +89,12 @@ test('opening the grinder form', async ({ page }, testInfo) => {
         .click(),
   };
   for (const [way, open] of Object.entries(ways)) {
-    await recordFrames(page);
-    await open();
-    const shown = await waitUntilSettled(
-      page,
-      { selector: 'app-mill-form ion-footer ion-button' },
-      'input',
-    );
-    const frames = await recordedFrames(page, shown);
+    const shown = await measureTap(page, open, {
+      selector: 'app-mill-form ion-footer ion-button',
+    });
     values[way] = shown.settled;
-    values[`${way}LongestFrame`] = frames.longestFrame;
-    values[`${way}SlowFrames`] = frames.slowFrames;
+    values[`${way}LongestFrame`] = shown.longestFrame;
+    values[`${way}SlowFrames`] = shown.slowFrames;
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await dialogsClosed(page);
   }
@@ -119,20 +109,18 @@ test('opening the grinder detail', async ({ page }, testInfo) => {
   await openFromProfile(page, 'Grinders');
   await openMillCard(page, name);
 
-  await recordFrames(page);
-  await millCard(page, name)
-    .getByRole('button', { name: 'Details', exact: true })
-    .click();
-  const shown = await waitUntilSettled(
+  const shown = await measureTap(
     page,
+    () =>
+      millCard(page, name)
+        .getByRole('button', { name: 'Details', exact: true })
+        .click(),
     { selector: 'app-mill-detail-page ion-item[data-field="timer"]' },
-    'input',
   );
-  const frames = await recordedFrames(page, shown);
   await measureMachineLoad(testInfo, 'after');
   report(testInfo, TIER, 'grinder detail', {
     open: shown.settled,
-    openLongestFrame: frames.longestFrame,
-    openSlowFrames: frames.slowFrames,
+    openLongestFrame: shown.longestFrame,
+    openSlowFrames: shown.slowFrames,
   });
 });

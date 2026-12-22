@@ -73,7 +73,7 @@ const START_KEYS: Record<
 };
 
 /**
- * "Stop at weight" of a machine for its page (V5 T7): its programs per mode
+ * "Stop at weight" of a machine for its page: its programs per mode
  * read from the stored settings and shots, a program set in a sheet, and
  * what a new brew starts from. How a lag is learned is not touched.
  */

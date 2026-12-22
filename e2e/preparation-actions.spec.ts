@@ -27,7 +27,7 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * The sheet "More actions" of a preparation card (V5 T2): the same for "…" and a long press, in
+ * The sheet "More actions" of a preparation card: the same for "…" and a long press, in
  * groups of details and editing, brewing and archiving; archiving and deleting with Undo,
  * duplicating, the brews. Its tools are in preparation-tools.spec.ts.
  */

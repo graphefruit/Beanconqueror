@@ -11,7 +11,7 @@ import {
 } from './support/waters';
 
 /**
- * The page of a water (V4 K3): hardness, alkalinity and dissolved solids,
+ * The page of a water: hardness, alkalinity and dissolved solids,
  * the minerals as values, the brews with the water and the photo; Edit and
  * "…" in its head.
  */
@@ -31,14 +31,14 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
       page.getByText(value, { exact: true }).filter({ visible: true }),
     ).toBeVisible();
   }
-  // KH 5 °dH are 89 ppm (V4 K3).
+  // KH 5 °dH are 89 ppm.
   await expect(
     page.getByText('KH above the SCA recommendation (40–75 ppm)'),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 2, name: /^Minerals/ }),
   ).toBeVisible();
-  // Values, not buttons: they change through Edit (V4 C3).
+  // Values, not buttons: they change through Edit.
   await expect(page.getByRole('button', { name: /^Calcium/ })).toHaveCount(0);
   await expect(
     page.getByText('Calcium, 40 milligrams per litre', { exact: true }),

@@ -213,6 +213,7 @@ export class AcaiaOpenScale {
   private lastTimerEvent = { type: EventType.WEIGHT, at: -Infinity };
   private statusUnit: AcaiaUnit = 'g';
   private battery: number | null = null;
+  private readonly loggedShapes = new Set<string>();
   private timerRunning = false;
   private timerPaused = false;
 
@@ -230,7 +231,12 @@ export class AcaiaOpenScale {
     this.deviceId = deviceId;
     this.channel = channel;
     this.traits = traits;
-    this.logger.log('Channel', channel, traits);
+    this.logger.log(
+      'Channel',
+      channel,
+      traits,
+      characteristics.map((c) => [c.characteristic, c.properties]),
+    );
   }
 
   public async connect(callback: ScaleCallback): Promise<void> {
@@ -443,12 +449,14 @@ export class AcaiaOpenScale {
       return;
     }
     try {
-      for (const result of this.assembler.push(new Uint8Array(value))) {
+      const bytes = new Uint8Array(value);
+      this.logOnce(bytes);
+      for (const result of this.assembler.push(bytes)) {
         if ('frame' in result) {
           this.lastFrameAt = Date.now();
           this.onFrame(result.frame);
         } else {
-          this.logger.debug('Rejected a frame', result.error);
+          this.logger.debug('Rejected a frame', result.error, [...bytes]);
         }
       }
     } catch (error) {
@@ -469,6 +477,22 @@ export class AcaiaOpenScale {
       this.statusUnit = status.unit ?? this.statusUnit;
     } else if (this.traits.model === 'pyxis_2') {
       this.onTimerMessage(payload[1]);
+    }
+  }
+
+  /**
+   * The bytes of the first message of each type, length and first item, also of types the
+   * assembler skips: they tell from a user's log why a scale shows no battery.
+   */
+  private logOnce(value: Uint8Array): void {
+    const shape = `${value[2]}/${value.length}/${value[4]}`;
+    if (
+      value[0] === 0xef &&
+      value[1] === 0xdd &&
+      !this.loggedShapes.has(shape)
+    ) {
+      this.loggedShapes.add(shape);
+      this.logger.info('First message', [...value]);
     }
   }
 

@@ -16,7 +16,7 @@ import type { SyntheticBrew, SyntheticVessel } from './support/synthetic-data';
 import { storedVessel, storedVessels } from './support/vessels';
 
 /**
- * The vessel in the brew form (V5 T13): one field that opens the vessel
+ * The vessel in the brew form: one field that opens the vessel
  * chooser, the vessels of the method first, a new vessel made and chosen
  * there, an edit there that every brew with the vessel shows, and repeat
  * taking the vessel of the brew.

@@ -1,6 +1,6 @@
 /**
- * The terms searched last in a list, shown while its search field is empty
- * (V5 T3). They stay on this device only: no backup, export, sync or log.
+ * The terms searched last in a list, shown while its search field is empty.
+ * They stay on this device only: no backup, export, sync or log.
  */
 
 /** How many terms a list keeps. */

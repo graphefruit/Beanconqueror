@@ -13,7 +13,7 @@ import {
 } from '../../reorder-buttons/reorder-buttons.component';
 
 /**
- * The place of an entry in the sheet of a sortable list (V5 T9, T11):
+ * The place of an entry in the sheet of a sortable list:
  * "Position 2 of 4" above "Up" and "Down", the way to sort without dragging.
  * The position stands before the buttons and says why one at the start or the
  * end is off. It does not describe the group: at the start or end the focus
@@ -46,7 +46,7 @@ import {
     </div>
   `,
   styles: `
-    /* Measures of the concept (V5 T9, .bq-fe5-move): the position in the
+    /* Measures of the design: the position in the
        caption size above the two buttons, each half the width, stacked with
        large text. */
     .move {

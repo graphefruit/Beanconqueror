@@ -62,7 +62,7 @@ interface Screen {
   uncut?: string;
 }
 
-// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
+// A name without spaces, longer than a line at 320 px and 200 % text.
 const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
 const DEVICE_NAMES =
   '.bq-status .bq-oneline, .scale-status .bq-oneline, .known-name';

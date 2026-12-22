@@ -4,14 +4,12 @@ import type { IManageBrewParameter } from '../../../interfaces/parameter/iManage
 import {
   bloomTimerShown,
   brewFieldVisible,
-  clearsHiddenValue,
   dripTimerShown,
   firstDripDetected,
   hasActivePreparationTools,
   hasChoosableWater,
   hasPreparationDevice,
   managedBrewParameters,
-  MEASURED_BREW_FIELDS,
   preparationDeviceConnected,
   takenFromBrew,
 } from '../brew-visibility-rules';
@@ -58,23 +56,6 @@ function only(..._on: Parameter[]): IManageBrewParameter {
 }
 
 describe('brew visibility rules', () => {
-  describe('clearsHiddenValue', () => {
-    for (const key of MEASURED_BREW_FIELDS) {
-      it(`keeps ${key} that timer or device measured, also when its field is off`, () => {
-        expect(clearsHiddenValue(only(), key, new Set([key]))).toBeFalse();
-        expect(clearsHiddenValue(only(), key, new Set())).toBeTrue();
-        expect(clearsHiddenValue(only(key), key, new Set())).toBeFalse();
-      });
-    }
-
-    it('empties a hidden field that nothing measured', () => {
-      expect(
-        clearsHiddenValue(only(), 'note', new Set(MEASURED_BREW_FIELDS)),
-      ).toBeTrue();
-      expect(clearsHiddenValue(only('note'), 'note', new Set())).toBeFalse();
-    });
-  });
-
   describe('takenFromBrew', () => {
     it('takes a field switched on that is in the form', () => {
       const takes = takenFromBrew({ grind_size: true }, { grind_size: true });

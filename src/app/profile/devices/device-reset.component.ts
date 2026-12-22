@@ -22,7 +22,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
 import { DEVICE_KIND_TITLE } from './devices';
 
 /**
- * "Reset to defaults" for the values of one device (K5-08): asks first, writes
+ * "Reset to defaults" for the values of one device: asks first, writes
  * once and offers to undo. The device in use, its known devices and the logs
  * stay (`DEVICE_RESET_FIELDS`).
  */

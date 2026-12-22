@@ -11,14 +11,14 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  <!-- A new grinder first, as in every choice sheet; once saved it is chosen (V4 K10 frame 16). -->
+  <!-- A new grinder first, as in every choice sheet; once saved it is chosen. -->
   <ion-list class="bq-rows" inset>
     <ion-item button detail="false" lines="none" class="new" (click)="addNew()">
       <ion-icon slot="start" name="add" aria-hidden="true" />
       <span class="bq-action">{{ 'MILL_FORM_NEW' | translate }}</span>
     </ion-item>
   </ion-list>
-  <!-- No tabs: the archive is a section, or an archived grinder stands at its place when it is chosen (V4 K10 frame 16). -->
+  <!-- No tabs: the archive is a section, or an archived grinder stands at its place when it is chosen. -->
   @if (sections().searchable) {
     <ion-searchbar
       class="search bq-field"

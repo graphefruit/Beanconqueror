@@ -32,6 +32,11 @@ export class FakePressure extends PressureDevice {
     super(peripheral(id));
   }
 
+  /** As a sensor that reports its charge. */
+  public reportBattery(percent: unknown): void {
+    this.setBattery(percent);
+  }
+
   public connect(): void {
     // Nothing to do without a radio.
   }

@@ -57,7 +57,7 @@ const UNARCHIVE: ActionEntry<MILL_ACTION> = {
 };
 /**
  * The buttons of an opened grinder card before its "…": edit and the main
- * action, details, or restoring for an archived grinder (V4 2d) – but not
+ * action, details, or restoring for an archived grinder – but not
  * for one that was `merged`, which comes back by splitting only. Deleting
  * never has a fixed place.
  */
@@ -83,7 +83,7 @@ const MILL_SHEET: SheetOrder<MILL_ACTION> = {
 
 /**
  * The sheet "More actions" of a grinder card or of the grinder detail, in
- * groups (V5 T2): details and editing on top, then the brews, splitting and
+ * groups: details and editing on top, then the brews, splitting and
  * merging, then archiving or restoring and deleting last (`sheetGroups`).
  */
 export function millMenu(

@@ -1,8 +1,10 @@
 import Api from '@meticulous-home/espresso-api';
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { BrewByWeightWebhookConfig } from '../../interfaces/settings/iSettings';
 import { answerAt, jsonResponse, unreachable } from './fake-network';
 
 /** A command with the time it reached the machine. */
@@ -487,5 +489,33 @@ export class MeticulousStub implements MachineStub {
       () => this.report(listeners),
       METICULOUS_STATUS_MS,
     );
+  }
+}
+
+/**
+ * A plug that a webhook switches off once the weight is enough, for a machine
+ * the app cannot stop itself.
+ */
+export class PlugStub {
+  /** How often the app called it. */
+  public calls = 0;
+  /** The webhook as it is stored; it looks ahead by the lag it learned. */
+  public readonly webhook: BrewByWeightWebhookConfig;
+
+  public constructor(targetWeight: number) {
+    this.webhook = {
+      ...new Settings().brew_by_weight_webhook,
+      active: true,
+      predictiveMode: true,
+      url: 'http://plug.test/off',
+      defaultTargetWeight: targetWeight,
+    };
+  }
+
+  public install(): void {
+    answerAt(this.webhook.url, () => {
+      this.calls++;
+      return Promise.resolve(jsonResponse({}));
+    });
   }
 }

@@ -103,7 +103,7 @@ import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
 
 /**
- * A value of the form (V4 K3): its name with the short name of hardness,
+ * A value of the form: its name with the short name of hardness,
  * alkalinity and dissolved solids below it, the field and its unit as shown;
  * the field is named with the unit in words. The alkalinity tells where it
  * stands against the SCA recommendation.
@@ -138,7 +138,7 @@ function apartRange(text: string): {
 }
 
 /**
- * A group of values (V4 K3): hardness and alkalinity, whose unit one row
+ * A group of values: hardness and alkalinity, whose unit one row
  * chooses, listed with the dissolved solids, which are always ppm; or the
  * minerals, which stay in their unit, mg/l, named in the heading.
  */
@@ -170,7 +170,7 @@ const GROUPS = [
   {
     key: 'minerals',
     title: 'WATER_MINERALS',
-    // In mg/l: no unit to choose (V4 K3).
+    // In mg/l: no unit to choose.
     unitTitle: '',
     rows: WATER_MINERALS,
     fields: WATER_MINERALS as readonly UnitField[],
@@ -198,7 +198,7 @@ interface PresetRow {
 }
 
 /**
- * New water, copy of a water and edit water in one form (V4 K3), in a modal
+ * New water, copy of a water and edit water in one form, in a modal
  * on a phone and beside the list on a wide tablet: in a modal it closes the
  * modal, elsewhere it says `closed`. A new water starts with the choice of a
  * profile, whose values it fills in; a custom one with the units of the
@@ -357,7 +357,7 @@ export class WaterFormComponent implements OnInit {
     this.mode() === 'edit' ? 'WATER_FORM_EDIT' : 'WATER_FORM_NEW',
   );
 
-  /** The search of the profiles (V4 K3). */
+  /** The search of the profiles. */
   protected readonly query = signal('');
   protected readonly presetCount = WATER_PRESETS.length;
   private readonly presetRows = computed((): PresetRow[] =>
@@ -391,7 +391,7 @@ export class WaterFormComponent implements OnInit {
   );
   /**
    * Third Wave Water, then the others, each with the profiles whose name
-   * has a word starting with the search, and their number (V4 K3).
+   * has a word starting with the search, and their number.
    */
   protected readonly presetGroups = computed(() => {
     const query = this.query();
@@ -487,7 +487,7 @@ export class WaterFormComponent implements OnInit {
     };
   });
 
-  /** Hardness and dissolved solids, then the minerals in mg/l (V4 K3). */
+  /** Hardness and dissolved solids, then the minerals in mg/l. */
   protected readonly sections = computed((): UnitGroup[] =>
     GROUPS.map((group) => {
       const unit = sharedUnit(this.draft(), group.fields);

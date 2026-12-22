@@ -1,4 +1,4 @@
-// Measures of the concept (V5 T9, .pv-*): fields of at least 56 with the name
+// Measures of the design: fields of at least 56 with the name
 // above the value, a line between them, cards 12 apart on the page gutter.
 :host {
   display: block;
@@ -61,7 +61,7 @@
   color: var(--bq-text-secondary);
 }
 
-// Ground coffee, water and brew temperature side by side (V5 T6 point 4),
+// Ground coffee, water and brew temperature side by side,
 // one column with large text; the values one step smaller.
 .card.grid {
   container-type: inline-size;

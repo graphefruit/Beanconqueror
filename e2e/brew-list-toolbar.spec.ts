@@ -26,7 +26,7 @@ import {
 import { readStoredValue } from './support/stored-values';
 
 /*
- * The head of the brew list (V5 T3) with the brews of `createBrewListDataSet`: the search, the
+ * The head of the brew list with the brews of `createBrewListDataSet`: the search, the
  * one sheet "Sort and filter" and the chips of the filters set. The page is tall enough that all
  * brews are rendered at once.
  */

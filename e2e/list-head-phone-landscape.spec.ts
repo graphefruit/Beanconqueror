@@ -62,7 +62,7 @@ test('a brew reached by a screen reader is not hidden under the tabs and search'
   );
   await page.goto('/');
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
-  // The title and the search scroll with the list (V5 T3); only the bar stays.
+  // The title and the search scroll with the list; only the bar stays.
   const cards = brewCards(page);
   await expect(cards.first()).toBeVisible();
 

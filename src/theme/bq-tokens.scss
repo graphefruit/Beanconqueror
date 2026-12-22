@@ -67,7 +67,7 @@ $bq-on-action-primary: #ffffff;
   --bq-text-link: var(--bq-text-accent);
   --bq-nav-inactive: #75604f;
 
-  // A warning that is no error, e.g. a machine that does not answer (V4).
+  // A warning that is no error, e.g. a machine that does not answer.
   --bq-warn: #8a4b00;
 
   // Lines of a profile preview (Sanremo YOU): pressure dashed, flow solid,
@@ -75,7 +75,7 @@ $bq-on-action-primary: #ffffff;
   --bq-graph-pressure: #2f6f8f;
   --bq-graph-flow: #9a6539;
 
-  // Bars and columns of the statistics: one bean brown (V5 T11), at least
+  // Bars and columns of the statistics: one bean brown, at least
   // 3:1 on the card (6.31:1) and on its track of the warm fill (5.26:1).
   --bq-chart-bar: var(--bq-palette-caramel-aa);
   --bq-chart-track: var(--bq-surface-icon);
@@ -95,7 +95,7 @@ $bq-on-action-primary: #ffffff;
   --bq-border-strong: #8a7464;
   --bq-border-card: rgba(33, 25, 20, 0.1);
   // Cards and cards of rows stand off the page by a shadow in light mode and
-  // by an edge in dark mode (V4). The edge is drawn inside (inset shadow), so
+  // by an edge in dark mode. The edge is drawn inside (inset shadow), so
   // a card keeps its width in both modes; "0 0 transparent" instead of none
   // keeps a list of shadows valid.
   --bq-shadow-card: 0 1px 2px rgba(33, 25, 20, 0.08);
@@ -106,10 +106,10 @@ $bq-on-action-primary: #ffffff;
   // The one line between the head and the values of a brew or bean card.
   --bq-card-line: rgba(33, 25, 20, 0.16);
   // An opened card, and a lifted one; in dark mode only by its lighter
-  // surface, without an edge (V5 T1).
+  // surface, without an edge.
   --bq-surface-card-open: var(--bq-surface-card);
   --bq-shadow-card-open: 0 10px 24px rgba(33, 25, 20, 0.16);
-  // The "+" of a list over its cards (V5 T4): a soft shadow.
+  // The "+" of a list over its cards: a soft shadow.
   --bq-shadow-fab:
     0 1px 2px rgba(33, 25, 20, 0.14), 0 3px 8px rgba(33, 25, 20, 0.1);
   // Sheets and menus of the concept: between page and card, lighter than the
@@ -185,7 +185,7 @@ $bq-on-action-primary: #ffffff;
   --bq-space-8: 32px;
   --bq-space-12: 48px;
 
-  // Spacing roles of the concept (V4 12.7) on the grid above. Structure
+  // Spacing roles of the concept on the grid above. Structure
   // spacing keeps its size at large text sizes; --bq-text-gap grows with the
   // text.
   // Page edge of titles, the search, section titles and the edge of cards:
@@ -261,13 +261,13 @@ $bq-on-action-primary: #ffffff;
   --bq-radius-control: 6px;
   --bq-radius-field: 14px;
   // The tile of a picture on a card, the search field and the button beside
-  // it (V4 12.7).
+  // it.
   --bq-radius-tile: 12px;
   --bq-radius-overlay: 14px;
   // Sheets are rounded at the top only; they sit on the bottom edge.
   --bq-radius-sheet: var(--bq-radius-card);
 
-  // Pictures of the preparation methods (V4 2.12), so a picture follows the
+  // Pictures of the preparation methods, so a picture follows the
   // mode outside a list tile. Without them, e.g. as an image in a shared brew,
   // the light colours stand in. The edge keeps the shapes 3:1 off their tile.
   @include mode.illustration-light;
@@ -361,12 +361,12 @@ $bq-font-stack-base:
   --bq-type-head-title: min(var(--bq-type-lead), 18px);
   // Its line below ("Own fields"), capped as the title, so it stays smaller.
   --bq-type-head-subtitle: min(var(--bq-type-caption), 14px);
-  // Back of a list, "‹ Profile" (V5 3.2): 17 that grows, below the title.
+  // Back of a list, "‹ Profile": 17 that grows, below the title.
   --bq-type-backlink: min(1.0625rem, 22px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
   // Titles of a list (28) and of a detail (24) grow with the text size up to
-  // 1.25 times, never below the body text (V4 12.5): at 200 % the page keeps
+  // 1.25 times, never below the body text: at 200 % the page keeps
   // room for its content.
   --bq-type-page-title: max(
     var(--bq-type-body),
@@ -383,7 +383,7 @@ $bq-font-stack-base:
     min(var(--bq-type-headline), 36px)
   );
   // A value a step above the text (20), e.g. a calculated result, grows the
-  // same way: at 200 % it is as large as the text (V5 T14).
+  // same way: at 200 % it is as large as the text.
   --bq-type-value-large: max(
     var(--bq-type-body),
     min(var(--bq-type-subhead), 25px)
@@ -471,7 +471,7 @@ brew-timer,
   --bq-border-strong: #8c7a6a;
   --bq-border-card: rgba(234, 217, 196, 0.14);
   --bq-shadow-card: 0 0 transparent;
-  // Dark cards are a lighter surface without an outline (V5 T1 point 6).
+  // Dark cards are a lighter surface without an outline.
   --bq-card-edge: transparent;
   --bq-list-card-edge: var(--bq-border-card);
   --bq-card-line: rgba(234, 217, 196, 0.18);

@@ -28,8 +28,8 @@ const PHOTO = entry(A.PHOTO_CHANGE, 'WATER_PHOTO_CHANGE', 'camera-outline');
 
 /**
  * The buttons of an opened water card before its "…": edit and the main
- * action, details for a current water (V5 T1), restoring for an archived one
- * (V4 K3). Deleting never has a fixed place.
+ * action, details for a current water, restoring for an archived one.
+ * Deleting never has a fixed place.
  */
 export function waterCardBar(
   water: Pick<DeepReadonly<IWater>, 'finished'>,
@@ -51,11 +51,11 @@ const WATER_SHEET: SheetOrder<WATER_ACTION> = {
 };
 
 /**
- * The sheet "More actions" of a water card or of the water detail, in groups
- * (V4 K3, V5 T2): details and editing on top, then its brews and duplicating,
+ * The sheet "More actions" of a water card or of the water detail, in groups:
+ * details and editing on top, then its brews and duplicating,
  * then archiving or restoring and deleting last. A water counts as archived
  * whenever `finished` is truthy, as its lists do. The detail of a water with
- * a photo offers to change it (V5-12); without one, the detail itself has
+ * a photo offers to change it; without one, the detail itself has
  * the row to add one.
  */
 export function waterMenu(

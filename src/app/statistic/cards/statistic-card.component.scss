@@ -1,4 +1,4 @@
-// Measures of the concept (V5 T11, .t11-*): a card on the gutter, title
+// Measures of the design: a card on the gutter, title
 // 17/600, the sentence 14/400 below it, bars of 6 under their line, columns
 // of one colour, "As a table" a row of 48 at the end of the card.
 :host {
@@ -20,7 +20,7 @@
   color: var(--bq-text-primary);
 }
 
-// Hyphenated only where a word alone is wider than its line (V5 6.13): the
+// Hyphenated only where a word alone is wider than its line: the
 // title by its word boxes, sentences and names not at all.
 .title {
   margin: 0;

@@ -27,7 +27,7 @@ describe('BrewBrewingComponent brew time speech', () => {
         data: {},
         measured: new Set(),
         timerSeconds: signal(0),
-        brewTimerTickedSubject: new Subject<boolean>(),
+        timeTicked: new Subject<void>(),
         translate: { instant: (key: string) => key } as TranslateService,
         timer: {
           isTimerRunning: () => timer.running,

@@ -169,7 +169,7 @@ export interface BrewMenuEntry extends BrewActionEntry {
   readonly danger?: true;
 }
 
-/** The bar of an opened brew card before its "…" (V5 T1). */
+/** The bar of an opened brew card before its "…". */
 export function brewBar(): BrewActionEntry[] {
   return [
     {

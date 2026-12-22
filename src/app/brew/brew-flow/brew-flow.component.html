@@ -1,5 +1,5 @@
 <ion-header class="ion-no-border">
-  <app-header class="bq-live-head" singleLine [title]="title()">
+  <app-header class="bq-live-head" singleLine [title]="brew().title()">
     <app-header-button header-slot="start" icon="chevron-back-outline" buttonClass="" [ariaLabel]="'LIVE.BACK' | translate" (clicked)="dismiss()" />
     <app-header-button header-slot="end" icon="options-outline" buttonClass="" [ariaLabel]="'LIVE.VIEW' | translate" (clicked)="openView()" />
   </app-header>
@@ -9,16 +9,17 @@
     <!-- The measure row: the readings are written into their elements, many times a second. -->
     <div #informationContainer class="measure" [hidden]="graphOnly()">
       @let row = measureRow();
+      @let weightIgnored = brew().bar.ignored();
       <div class="first">
         @if (row.main; as main) {
           @let zeroMain = main === 'pressure' && pressureZeroable();
-          <p class="cell big" [class.ignored]="main === 'weight' && weightIgnored()"
+          <p class="cell big" [class.ignored]="main === 'weight' && weightIgnored"
              [attr.role]="zeroMain ? 'button' : null" [attr.tabindex]="zeroMain ? 0 : null"
              (click)="zeroMain && zeroPressure()" (keydown.enter)="zeroMain && zeroPressure()"
              (keydown.space)="zeroMain && zeroPressure($event)">
             <span class="visually-hidden">{{ LIVE_LABEL[main] | translate }}&ngsp;</span>
             <span class="num" [attr.data-value]="main">–</span>&ngsp;<span class="unit">{{ LIVE_UNIT[main] }}</span>
-            @if (main === 'weight' && weightIgnored()) {
+            @if (main === 'weight' && weightIgnored) {
               <span class="note">{{ 'LIVE.IGNORED' | translate }}</span>
             }
             @if (spokenSource()[main]; as source) {
@@ -58,10 +59,11 @@
         </ul>
       }
       <!-- Before the start who delivers what; in the shot only a fault stands here. -->
-      @if (faults().length) {
+      @let faults = brew().faults();
+      @if (faults.length) {
         <!-- The graph announces the fault once; this is no second live region. -->
         <p class="sources fault">
-          @for (fault of faults(); track fault) {
+          @for (fault of faults; track fault) {
             <span>{{ fault | translate }}</span>
           }
         </p>
@@ -73,9 +75,10 @@
       <ion-row>
         <ion-col [size]="cameraVisible()?7:12">
           <div class="graph-host">
-            <div #brewFlowContainer role="img" [attr.aria-label]="brewComponent?.brewBrewingGraphEl?.graphLabel()"></div>
-            @if (brewComponent?.brewBrewingGraphEl?.firstDripButton(); as name) {
-              <app-graph-mark-button [name]="name" [locate]="locateFirstDrip" (pressed)="brewComponent.brewBrewingGraphEl.correctFirstDrip($event)" />
+            <div #brewFlowContainer role="img" [attr.aria-label]="brew().graph.label()"></div>
+            @let drip = brew().firstDrip;
+            @if (drip.button(); as name) {
+              <app-graph-mark-button [name]="name" [locate]="drip.locate" (pressed)="drip.correct($event)" />
             }
           </div>
         </ion-col>
@@ -87,6 +90,7 @@
   </div>
 </ion-content>
 <ion-footer class="ion-no-border">
-  <app-brew-bar [buttons]="brewComponent.barButtons()" [clock]="brewComponent.barClock()" [ignored]="weightIgnored()"
-                [startLabel]="brewComponent.preparationDeviceSection()?.sanremoStart()" (pressed)="barPressed($event)" />
+  @let bar = brew().bar;
+  <app-brew-bar [buttons]="bar.buttons()" [clock]="bar.clock()" [ignored]="bar.ignored()"
+                (pressed)="barPressed($event)" />
 </ion-footer>

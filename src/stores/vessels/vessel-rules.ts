@@ -172,7 +172,7 @@ export interface VesselWords {
 }
 
 /**
- * The line below the name of a vessel card (V5 T13): "238 g · 312 brews ·
+ * The line below the name of a vessel card: "238 g · 312 brews ·
  * today", each part only when known; no empty weight is no part, nor one
  * the vessel is shown by already (`vesselLabel`).
  */
@@ -201,7 +201,7 @@ export interface VesselLabel {
 }
 
 /**
- * A vessel as its field, chooser, list and brews show it (V5-26 a): the
+ * A vessel as its field, chooser, list and brews show it: the
  * name and the empty weight with "g" (`grams`, in the language of the app).
  * A vessel without a name, or named by its weight in the data update,
  * shows its weight only, once; one without a weight its name only.
@@ -230,7 +230,7 @@ export function vesselText(
 }
 
 /**
- * The empty weight typed into the vessel form (V5 T13), in grams with a
+ * The empty weight typed into the vessel form, in grams with a
  * decimal comma or point and at most one decimal, spaces left out; an empty
  * field is no weight (0). Anything else is undefined, so the form says so
  * instead of storing a guess: "1.020" may mean thousands, "238,46" is finer
