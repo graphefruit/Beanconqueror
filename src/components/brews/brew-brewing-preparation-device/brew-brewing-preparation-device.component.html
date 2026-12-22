@@ -341,7 +341,7 @@
   <!-- The machine did not answer: nothing to choose, but the stop the brew starts with stays in sight. -->
   <section class="sanremo-group" aria-labelledby="sanremo-group-title">
     <ion-list class="bq-rows" inset>
-      <p class="sanremo-name" id="sanremo-group-title"
+      <p class="sanremo-name" id="sanremo-group-title" role="listitem"
          [attr.aria-label]="texts.titleSpoken | translate: texts.titleParams">{{ texts.title | translate: texts.titleParams }}</p>
       <ion-item class="sanremo-navrow" [lines]="canConnectAgain() || stop ? 'full' : 'none'">
         <ion-label>
