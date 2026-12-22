@@ -5,6 +5,7 @@ import {
   baristaTabs,
   connectMachine,
   createShotDataSet,
+  machineShot,
   openBaristaMode,
   openShotMenu,
   shotCard,
@@ -112,6 +113,50 @@ test.describe('the machine screen', () => {
       page.getByRole('button', { name: 'Device connection: Connected' }),
     ).toBeVisible();
     await expect(page.getByText('Reconnect needed')).toHaveCount(0);
+  });
+
+  test.describe('a shot', () => {
+    // A browser has no folder for the graph, which the app logs and says.
+    test.use({
+      allowedConsoleErrors: [/flow profile of the shot not written/],
+    });
+
+    test('pulled at the machine is recorded and listed', async ({ page }) => {
+      const machine = await connectMachine(page);
+      const data = createShotDataSet([]);
+      Object.assign(data.SETTINGS[0], {
+        bluetooth_scale_espresso_stop_on_no_weight_change: true,
+      });
+      await startWithShots(page, data);
+      await openBaristaMode(page);
+      await expect(
+        page.getByRole('button', { name: 'Device connection: Connected' }),
+      ).toBeVisible();
+
+      // Not a whole number of seconds, where the last one may count or not.
+      await machine.play(machineShot(1, 8.5));
+
+      const message = page.getByRole('alertdialog');
+      await expect(message).toContainText(
+        'The shot was saved, but its graph could not be saved.',
+      );
+      await message.getByRole('button', { name: 'OK' }).click();
+      await dialogsClosed(page);
+      const shots = await storedShots(page);
+      // The browser makes the weight up, so only what the machine tells is known.
+      expect(
+        shots.map((shot) => [shot.pressure_profile, shot.water_volume_intake]),
+      ).toEqual([['P1', 17]]);
+      // The clock of the page runs on between the statuses.
+      expect(shots[0].brew_time).toBeGreaterThanOrEqual(8);
+      expect(shots[0].brew_time).toBeLessThanOrEqual(10);
+
+      await baristaTabs(page).getByRole('tab', { name: 'Brews' }).click();
+      await expect(shotCards(page)).toHaveCount(1);
+      await expect(beanCardValue(shotCards(page), 'Brew profile')).toHaveText(
+        'P1',
+      );
+    });
   });
 
   test.describe('without the machine', () => {

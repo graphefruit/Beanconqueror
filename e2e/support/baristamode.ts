@@ -166,9 +166,37 @@ export const SANREMO_RUNTIME_OFF = {
   inetTime: { YY: 26, MM: 3, DD: 12, h: 9, m: 0 },
 };
 
+/** What the machine reports at one moment of a shot; its socket sends most values times ten. */
+export interface MachineStatus {
+  /** Milliseconds since the start of the shot. */
+  at: number;
+  /** 1–3 for P1–P3, 4 for a shot by hand, 0 when none runs. */
+  program: number;
+  bar: number;
+  /** Millilitres since the start of the shot, and per second. */
+  volume: number;
+  flow: number;
+}
+
+/** The statuses of a shot of `seconds`, three a second, and the one that shows its end. */
+export function machineShot(program: number, seconds: number): MachineStatus[] {
+  const statuses = Array.from({ length: seconds * 3 }, (_, index) => {
+    const second = index / 3;
+    return {
+      at: Math.round(second * 1000),
+      program,
+      bar: Math.min(9, 3 * second),
+      volume: 2 * second,
+      flow: 2,
+    };
+  });
+  const end = { program: 0, bar: 0, volume: 2 * seconds, flow: 0 };
+  return [...statuses, { at: seconds * 1000, ...end }];
+}
+
 /**
  * A Sanremo YOU on the network: its connection check answers as the real machine does, and its
- * socket (port 81) accepts the app and stays silent, as a machine that is not pulling a shot.
+ * socket (port 81) accepts the app and stays silent until it plays a shot.
  */
 export async function connectMachine(page: Page): Promise<MachineSocket> {
   await page.route(`${SANREMO_URL}/**`, (route) =>
@@ -193,15 +221,38 @@ export async function connectMachine(page: Page): Promise<MachineSocket> {
     accept: () => {
       accepting = true;
     },
+    play: async (statuses) => {
+      let played = 0;
+      for (const { at, program, bar, volume, flow } of statuses) {
+        await page.clock.runFor(at - played);
+        played = at;
+        open?.send(
+          JSON.stringify({
+            ...SANREMO_RUNTIME_OFF,
+            status: 1,
+            description: 'ON',
+            groupStatus: program,
+            statusPhase: program === 0 ? 0 : 1,
+            pumpPress: Math.round(bar * 10),
+            counterVol: Math.round(volume * 10),
+            realtimeFlow: flow * 10,
+          }),
+        );
+      }
+      // The app looks at the last status a tenth of a second later.
+      await page.clock.runFor(1000);
+    },
   };
 }
 
-/** The machine's socket, to lose the connection in a test and let the app connect again. */
+/** The machine's socket, to pull a shot, or to lose the connection and let the app connect again. */
 export interface MachineSocket {
   /** Closes the open socket and every new one at once, as a machine that went away. */
   drop(): Promise<void>;
   /** Accepts new sockets again. */
   accept(): void;
+  /** Sends the statuses at their time; the clock of the page runs with them. */
+  play(statuses: readonly MachineStatus[]): Promise<void>;
 }
 
 /** Starts the app as an installation that holds `data`, with the clock at `SHOT_TEST_NOW`. */
