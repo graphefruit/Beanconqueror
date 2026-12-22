@@ -645,11 +645,14 @@ describe('Brew session', () => {
       },
     );
 
+    itKnownWrong('has a flow per second', 'its graph has none at all', () =>
+      expect(driver.result().flow.waterFlow.length).toBeGreaterThan(0),
+    );
+
     itKnownWrong(
-      'has a flow per second, and none while the coffee stops in between',
-      'has no flow per second, and shows the average since the start in the pause',
+      'has no flow while the coffee stops in between',
+      'shows the average since the start',
       () => {
-        expect(driver.result().flow.waterFlow.length).toBeGreaterThan(0);
         // The last second of the pause, which goes from 18 to 22 seconds.
         expect(new Set(flows().slice(210, 220))).toEqual(new Set([0]));
       },
@@ -912,11 +915,19 @@ describe('Brew session', () => {
     });
 
     itKnownWrong(
-      'still stops the machine with more than the dose in the cup',
-      'smoothed from 0 g again, the coffee flows below zero: the shot counts as ended, and the machine runs on',
+      'has no flow below zero when the scale comes back',
+      'the coffee is smoothed from 0 g again and seems to flow back',
       async () => {
         await interrupted(28, 29);
         expect(least(flows())).toBe(0);
+      },
+    );
+
+    itKnownWrong(
+      'still stops the machine with more than the dose in the cup',
+      'with that flow below zero the shot counts as ended, and the machine runs on',
+      async () => {
+        await interrupted(28, 29);
         expect(stops()).toEqual([[33060, STOP_P1]]);
       },
     );
