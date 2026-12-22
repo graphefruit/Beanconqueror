@@ -471,43 +471,79 @@ export class BrewAddComponent implements OnDestroy {
 
   public async finish(_automaticSave: boolean = false) {
     this.deattachBrewAutoSave();
-    await this.uiAlert.showLoadingMessage(undefined, undefined, true);
-    await sleep(50);
+    let added: Brew | undefined;
     try {
-      const addedBrewObj = await this.storeBrew();
-      if (!addedBrewObj) {
-        // The form stays open with what was entered.
-        return;
-      }
-
-      void this.uiPreparationHelper.doMachineSpecificSyncs(addedBrewObj);
-
-      this.manageUploadToVisualizer(addedBrewObj);
-
-      this.manageCaffeineConsumption();
-
-      await this.manageOpenDateForBean(addedBrewObj);
-
-      if (!this.hide_toast_message) {
-        this.uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
-      }
-      this.uiLog.log('Brew add - Step 8');
-      this.brewTracking.trackBrew(addedBrewObj);
-      this.uiLog.log('Brew add - Step 9');
+      await this.uiAlert.showLoadingMessage(undefined, undefined, true);
+      await sleep(50);
+      added = await this.storeBrew();
+    } catch (error) {
+      this.uiLog.error('Brew add - The brew could not be saved', error);
+      // Before the message, which would wait behind the spinner.
       await this.uiAlert.hideLoadingSpinner();
-      await sleep(100);
-
-      if (_automaticSave === false) {
-        await this.askAboutEmptyPackages();
-      }
-      this.trackAddedBrew(addedBrewObj);
-      await this.keepXeniaLog(addedBrewObj);
-    } catch (ex) {}
+      await this.uiAlert.showMessageWithDetails('BREW_NOT_SAVED', error);
+    }
+    if (!added) {
+      // The form stays open with what was entered.
+      return;
+    }
+    await this.followUp(added, _automaticSave);
 
     await this.uiAlert.hideLoadingSpinner();
     await sleep(100);
 
     this.dismiss();
+  }
+
+  /** What follows the stored brew, each step whether or not another failed. */
+  private async followUp(added: Brew, _automaticSave: boolean): Promise<void> {
+    await this.afterSaving(
+      'telling the machine',
+      () => void this.uiPreparationHelper.doMachineSpecificSyncs(added),
+    );
+    await this.afterSaving('uploading to Visualizer', () =>
+      this.manageUploadToVisualizer(added),
+    );
+    await this.afterSaving('tracking the caffeine', () =>
+      this.manageCaffeineConsumption(),
+    );
+    await this.afterSaving('setting the opening date', () =>
+      this.manageOpenDateForBean(),
+    );
+    if (!this.hide_toast_message) {
+      this.uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+    }
+    await this.afterSaving('tracking the brew', () =>
+      this.brewTracking.trackBrew(added),
+    );
+    await this.uiAlert.hideLoadingSpinner();
+    await sleep(100);
+
+    if (_automaticSave === false) {
+      await this.afterSaving('asking about empty packages', () =>
+        this.askAboutEmptyPackages(),
+      );
+    }
+    await this.afterSaving('the statistics of the fields', () =>
+      this.uiBrewHelper.logUsedBrewParameters(this.data),
+    );
+    await this.afterSaving('the statistics of the brew', () =>
+      this.trackAddedBrew(added),
+    );
+    await this.afterSaving('keeping the log of the machine', () =>
+      this.keepXeniaLog(added),
+    );
+  }
+
+  /**
+   * A step after the brew was stored. One that fails is only logged: the brew
+   * is saved, and the form closes.
+   */
+  private async afterSaving(_step: string, _run: () => unknown): Promise<void> {
+    try {
+      await _run();
+    } catch (error) {
+      this.uiLog.error(`Brew add - Saved, but ${_step} failed`, error);
+    }
   }
 
   /**
@@ -523,7 +559,6 @@ export class BrewAddComponent implements OnDestroy {
       this.data,
       this.brewBrewing?.measured,
     );
-    this.uiBrewHelper.logUsedBrewParameters(this.data);
 
     // The brew is complete before it is stored, so the brew collection is
     // written once. Its flow profile files are named after it, so the uuid
@@ -699,22 +734,20 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  private async manageOpenDateForBean(addedBrewObj: Brew) {
+  private async manageOpenDateForBean() {
     //#825
-    try {
-      this.uiLog.log('Brew add - Step OpenDateForBean');
-      for (const bean of this.data.getBeans()) {
-        if (bean && !bean.openDate) {
-          if (this.settings.bean_manage_parameters.openDate === true) {
-            await this.beanCommands.setOpenDate(
-              bean.config.uuid,
-              this.brewBrewing.customCreationDate ||
-                moment(new Date()).toISOString(),
-            );
-          }
+    this.uiLog.log('Brew add - Step OpenDateForBean');
+    for (const bean of this.data.getBeans()) {
+      if (bean && !bean.openDate) {
+        if (this.settings.bean_manage_parameters.openDate === true) {
+          await this.beanCommands.setOpenDate(
+            bean.config.uuid,
+            this.brewBrewing.customCreationDate ||
+              moment(new Date()).toISOString(),
+          );
         }
       }
-    } catch (ex) {}
+    }
   }
 
   private manageUploadToVisualizer(addedBrewObj: Brew): void {

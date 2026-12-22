@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
@@ -82,6 +83,7 @@ describe('BrewAddComponent finish', () => {
         'showLoadingMessage',
         'hideLoadingSpinner',
         'showMessage',
+        'showMessageWithDetails',
       ]),
       uiLog: createMockUILog(),
       uiToast,
@@ -349,6 +351,133 @@ describe('BrewAddComponent finish', () => {
       'TOAST_BREW_ADDED_SUCCESSFULLY',
     );
     expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  /** The services of the form that a test reads or lets fail. */
+  function service(_name: string): Record<string, jasmine.Spy> {
+    return (
+      component as unknown as Record<string, Record<string, jasmine.Spy>>
+    )[_name];
+  }
+
+  describe('an error before the brew is stored', () => {
+    const error = new Error('the grinder has no timer');
+
+    beforeEach(() => {
+      component = createComponent(true);
+      Object.assign(component, { hide_toast_message: false });
+      service('uiBrewHelper').cleanInvisibleBrewData.and.throwError(error);
+    });
+
+    for (const automatic of [false, true]) {
+      it(`is reported, keeps the form open and stores nothing (${automatic ? 'saved automatically' : 'saved by hand'})`, async () => {
+        await component.finish(automatic);
+
+        const { showMessageWithDetails, hideLoadingSpinner } =
+          service('uiAlert');
+        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+          'BREW_NOT_SAVED',
+          error,
+        );
+        // Else the message would wait behind the spinner.
+        expect(hideLoadingSpinner).toHaveBeenCalledBefore(
+          showMessageWithDetails,
+        );
+        expect(brewStorage.getAllEntries()).toEqual([]);
+        expect(mockUIStorage.set.calls.count()).toBe(0);
+        expect(dismiss).not.toHaveBeenCalled();
+        expect(uiToast.showInfoToast).not.toHaveBeenCalled();
+        expect(component.data.note).toBe('Sweet');
+      });
+    }
+
+    it('does not keep the brew from being stored on the next try', async () => {
+      await component.finish();
+      service('uiBrewHelper').cleanInvisibleBrewData.and.stub();
+      await component.finish();
+
+      expect(brewStorage.getAllEntries().length).toBe(1);
+      expect(brewStorage.getAllEntries()[0].note).toBe('Sweet');
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a step that fails after the brew was stored', () => {
+    const steps: { name: string; fails: () => jasmine.Spy }[] = [
+      {
+        name: 'the note to the machine',
+        fails: () => service('uiPreparationHelper').doMachineSpecificSyncs,
+      },
+      {
+        name: 'the upload to Visualizer',
+        fails: () => service('visualizerService').uploadToVisualizer,
+      },
+      {
+        name: 'the caffeine for Apple Health',
+        fails: () => service('uiHealthKit').trackCaffeineConsumption,
+      },
+      {
+        name: 'the opening date of the bean',
+        fails: () => service('beanCommands').setOpenDate,
+      },
+      {
+        name: 'the brew of a scanned bean',
+        fails: () => service('brewTracking').trackBrew,
+      },
+      {
+        name: 'the question about the empty package',
+        fails: () => service('uiBrewHelper').checkIfBeanPackageIsConsumed,
+      },
+      {
+        name: 'the statistics of the fields used',
+        fails: () => service('uiBrewHelper').logUsedBrewParameters,
+      },
+      {
+        name: 'the statistics of the brew',
+        fails: () => service('uiAnalytics').trackBulkEvents,
+      },
+    ];
+
+    for (const { name, fails } of steps) {
+      it(`leaves the brew saved and the form closed: ${name}`, async () => {
+        spyOn(Brew.prototype, 'getBeans').and.returnValue([
+          { config: { uuid: 'unopened' }, openDate: '' } as Bean,
+        ]);
+        component = createComponent(true);
+        Object.assign(component, {
+          hide_toast_message: false,
+          visualizerService: spies('VisualizerService', ['uploadToVisualizer']),
+          uiHealthKit: spies('UIHealthKit', ['trackCaffeineConsumption']),
+          beanCommands: spies('BeanCommands', ['setOpenDate']),
+        });
+        Object.assign(component.settings, {
+          visualizer_active: true,
+          visualizer_upload_automatic: true,
+          track_caffeine_consumption: true,
+        });
+        component.settings.bean_manage_parameters.openDate = true;
+        const failing = fails();
+        failing.and.throwError('no connection');
+
+        await component.finish();
+
+        expect(failing).toHaveBeenCalled();
+        expect(brewStorage.getAllEntries().length).toBe(1);
+        expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith(
+          'TOAST_BREW_ADDED_SUCCESSFULLY',
+        );
+        expect(service('uiAlert').showMessage).not.toHaveBeenCalled();
+        expect(
+          service('uiAlert').showMessageWithDetails,
+        ).not.toHaveBeenCalled();
+        expect(dismiss).toHaveBeenCalledTimes(1);
+        // The steps after it still run, and the log tells what failed.
+        for (const step of steps) {
+          expect(step.fails()).withContext(step.name).toHaveBeenCalled();
+        }
+        expect(service('uiLog').error).toHaveBeenCalledTimes(1);
+      });
+    }
   });
 
   describe('brew time picked by hand', () => {
