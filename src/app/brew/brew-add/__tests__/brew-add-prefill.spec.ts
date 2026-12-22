@@ -452,6 +452,47 @@ describe('A new brew that starts from an earlier one', () => {
       });
     });
 
+    describe('when only single preparations prefill', () => {
+      let aeropress: Preparation;
+
+      beforeEach(() => {
+        settings.manage_parameters.set_last_coffee_brew = false;
+        switchAll(settings.default_last_coffee_parameters, true);
+        aeropress = stored.preparations[0];
+        const older = withUuid(new Brew(), 'older', {
+          method_of_preparation: 'aeropress',
+          grind_size: '20',
+        });
+        older.config.unix_timestamp = 1000;
+        stored = { ...stored, brews: [older, last] };
+      });
+
+      it('takes the last brew when its preparation does, whichever stands first', async () => {
+        espresso.manage_parameters.set_last_coffee_brew = true;
+
+        const brew = await open();
+
+        expect(brew.method_of_preparation).toBe('espresso');
+        expect(brew.grind_size).toBe('14');
+      });
+
+      it('takes the last brew of the first preparation when only this one does', async () => {
+        aeropress.manage_parameters.set_last_coffee_brew = true;
+
+        const brew = await open();
+
+        expect(brew.method_of_preparation).toBe('aeropress');
+        expect(brew.grind_size).toBe('20');
+      });
+
+      it('leaves an archived preparation out of it', async () => {
+        espresso.manage_parameters.set_last_coffee_brew = true;
+        espresso.finished = true;
+
+        expect(valuesOf(await open())).toEqual(NOTHING_TAKEN);
+      });
+    });
+
     const WAYS_IN: readonly { from: string; way: WayIn; chosen: object }[] = [
       { from: '"New brew"', way: {}, chosen: {} },
       {

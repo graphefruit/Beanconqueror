@@ -7,6 +7,7 @@ import {
   EMPTY_VALUES,
 } from '../brew-draft';
 import {
+  brewToStartFrom,
   draftFrom,
   DraftPreparation,
   DraftStart,
@@ -20,6 +21,7 @@ import {
   valuesOfBrew,
   writeValues,
 } from '../brew-draft-rules';
+import { prefillIndex } from '../brew-prefill-index';
 import { MEASURED_BREW_FIELDS } from '../brew-visibility-rules';
 
 type Lists = Record<DraftField, boolean>;
@@ -80,6 +82,77 @@ describe('startsFromEarlierBrew', () => {
       }
     });
   }
+});
+
+describe('brewToStartFrom', () => {
+  const brewWith = (method_of_preparation: string, unix_timestamp: number) => ({
+    config: { uuid: method_of_preparation, unix_timestamp },
+    method_of_preparation,
+  });
+  const INDEX = prefillIndex([brewWith('v60', 1), brewWith('espresso', 2)]);
+
+  /** The preparation of the brew when "V60" stands first and `on` prefill. */
+  function startedFrom(
+    on: readonly string[],
+    settings = switches(),
+    archived?: string,
+  ): string | undefined {
+    const preparations = ['v60', 'espresso'].map((uuid) => ({
+      ...preparation(true, { prefills: on.includes(uuid) }),
+      config: { uuid },
+      finished: uuid === archived,
+    }));
+    const brew = brewToStartFrom(() => INDEX, 'v60', settings, preparations);
+    return brew && valuesOfBrew(brew.brew).method_of_preparation;
+  }
+
+  it('is the last one while the settings prefill, whatever its preparation says', () => {
+    const settings = switches({ prefills: true });
+
+    expect(startedFrom([], settings)).toBe('espresso');
+    expect(startedFrom(['v60'], settings, 'espresso')).toBe('espresso');
+  });
+
+  it('is the last one when its preparation prefills, whichever stands first', () => {
+    expect(startedFrom(['espresso'])).toBe('espresso');
+    expect(startedFrom(['espresso', 'v60'])).toBe('espresso');
+  });
+
+  it('is the last one with the first preparation when only this one prefills', () => {
+    expect(startedFrom(['v60'])).toBe('v60');
+    expect(startedFrom(['v60', 'espresso'], switches(), 'espresso')).toBe(
+      'v60',
+    );
+  });
+
+  it('is not one whose preparation would not come along', () => {
+    const settings = switches({
+      prefill: { ...EVERYTHING, method_of_preparation: false },
+    });
+
+    expect(startedFrom(['espresso', 'v60'], settings)).toBe('v60');
+    expect(startedFrom(['espresso'], settings)).toBeUndefined();
+  });
+
+  it('is none without a brew', () => {
+    const none = () => prefillIndex([]);
+
+    expect(
+      brewToStartFrom(none, 'v60', switches({ prefills: true }), []),
+    ).toBeUndefined();
+  });
+
+  it('is none while nothing prefills, without a look at the brews', () => {
+    const index = jasmine.createSpy('index').and.returnValue(INDEX);
+    const v60 = {
+      ...preparation(true),
+      config: { uuid: 'v60' },
+      finished: false,
+    };
+
+    expect(brewToStartFrom(index, 'v60', switches(), [v60])).toBeUndefined();
+    expect(index).not.toHaveBeenCalled();
+  });
 });
 
 describe('takenFields', () => {

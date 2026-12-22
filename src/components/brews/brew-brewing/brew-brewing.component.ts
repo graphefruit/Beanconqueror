@@ -169,6 +169,7 @@ import {
 import { FieldChange, Origin, Origins } from '../../../stores/brews/brew-draft';
 import { changeMill } from '../../../stores/brews/brew-draft-change-rules';
 import {
+  brewToStartFrom,
   draftFrom,
   startsFromEarlierBrew,
   valuesOfBrew,
@@ -176,7 +177,10 @@ import {
 } from '../../../stores/brews/brew-draft-rules';
 import { machineForMethod } from '../../../stores/brews/brew-form-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
-import { GrindField } from '../../../stores/brews/brew-prefill-index';
+import {
+  DatedBrew,
+  GrindField,
+} from '../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
@@ -2167,7 +2171,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   private async __loadLastBrew() {
-    await this.startFromLastBrew(this.getPreparation());
+    await this.startFrom(
+      brewToStartFrom(
+        this.prefill.index,
+        this.data.method_of_preparation,
+        this.settings,
+        this.preparations(),
+      ),
+    );
   }
 
   /**
@@ -2175,21 +2186,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * presetting with the last brew is on, with the values of its last brew.
    */
   private async __loadLastBrewOf(preparation: Preparation) {
-    this.data.method_of_preparation = preparation.config.uuid;
+    const { uuid } = preparation.config;
+    this.data.method_of_preparation = uuid;
     this.setChoosenPreparation();
-    await this.startFromLastBrew(preparation, preparation.config.uuid);
+    await this.startFrom(
+      startsFromEarlierBrew(preparation, this.settings)
+        ? this.prefill.index().byPreparation.get(uuid)
+        : undefined,
+    );
   }
 
-  /** From the last brew of all, or of `_method`, where presetting is on. */
-  private async startFromLastBrew(_preparation: Preparation, _method?: string) {
-    if (startsFromEarlierBrew(_preparation, this.settings)) {
-      const index = this.prefill.index();
-      const last =
-        _method === undefined ? index.newest : index.byPreparation.get(_method);
-      if (last) {
-        await this.__loadBrew(toLegacyBrew(last.brew), false);
-        return;
-      }
+  private async startFrom(_last: DatedBrew | undefined) {
+    if (_last) {
+      await this.__loadBrew(toLegacyBrew(_last.brew), false);
+      return;
     }
     this.applyBeanPreset();
     // The machine connects without a brew to start from as well.

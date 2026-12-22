@@ -18,6 +18,7 @@ import {
   EMPTY_VALUES,
   Origin,
 } from './brew-draft';
+import { DatedBrew, PrefillIndex } from './brew-prefill-index';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 
 /**
@@ -55,6 +56,44 @@ export function startsFromEarlierBrew(
     settings.manage_parameters.set_last_coffee_brew === true ||
     preparation.manage_parameters.set_last_coffee_brew === true
   );
+}
+
+/**
+ * The brew "New brew" starts from: the last one while the settings prefill.
+ * Where only single preparations do, it is the last one when its preparation
+ * prefills and comes along, else the last one with the preparation chosen, when
+ * that one does. The brews are only looked at when one of them can count.
+ */
+export function brewToStartFrom(
+  index: () => PrefillIndex,
+  chosen: string,
+  settings: PrefillSwitches,
+  preparations: readonly (PrefillSwitches & {
+    readonly config: { readonly uuid: string };
+    readonly finished: boolean;
+  })[],
+): DatedBrew | undefined {
+  if (settings.manage_parameters.set_last_coffee_brew === true) {
+    return index().newest;
+  }
+  const prefilling = preparations
+    .filter(
+      (preparation) =>
+        !preparation.finished && startsFromEarlierBrew(preparation, settings),
+    )
+    .map(({ config }) => config.uuid);
+  if (prefilling.length === 0) {
+    return undefined;
+  }
+  const { newest, byPreparation } = index();
+  const takesNewest =
+    newest &&
+    settings.default_last_coffee_parameters.method_of_preparation &&
+    prefilling.includes(valuesOfBrew(newest.brew).method_of_preparation);
+  if (takesNewest) {
+    return newest;
+  }
+  return prefilling.includes(chosen) ? byPreparation.get(chosen) : undefined;
 }
 
 /**
