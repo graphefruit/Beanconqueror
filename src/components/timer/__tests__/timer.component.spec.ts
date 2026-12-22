@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
+import { Device, type DeviceInfo } from '@capacitor/device';
+import { DeviceWeb } from '@capacitor/device/dist/esm/web';
 import { provideTranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
@@ -15,6 +17,8 @@ import {
   uninstallFakeClock,
   withMockClock,
 } from '../../../test-utils/fake-clock';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
+import { recordTicks } from '../../../test-utils/timer-ticks';
 import { TimerComponent } from '../timer.component';
 
 /**
@@ -210,6 +214,85 @@ describe('TimerComponent', () => {
     expect(component.getMilliseconds()).toBe(550);
     expect(shownTime()).toBe('00:32.550');
   });
+
+  it('tells the form every 10 ms while it runs', async () => {
+    installFakeClock();
+    createTimer({ seconds: 30, milliseconds: 980 });
+    const ticks = recordTicks(component);
+
+    component.startTimer();
+    await advance(30);
+    component.pauseTimer();
+    await advance(5000);
+    component.resumeTimer();
+    await advance(20);
+    component.pauseTimer();
+    await advance(10);
+
+    expect(ticks).toEqual([
+      [0, 30, 980],
+      [10, 30, 980],
+      [20, 31, 980],
+      [30, 31, 980],
+      [30, 31, 980],
+      [5030, 31, 980],
+      [5040, 31, 980],
+      [5050, 31, 980],
+      [5050, 31, 980],
+    ]);
+  });
+
+  it('tells the form only at the start and at a pause where milliseconds are shown', async () => {
+    installFakeClock();
+    settings.brew_milliseconds = true;
+    createTimer({ seconds: 30, milliseconds: 980 });
+    const ticks = recordTicks(component);
+
+    component.startTimer();
+    await advance(30);
+    expect(shownTime()).toBe('00:31.010');
+    component.pauseTimer();
+    await advance(10);
+
+    expect(ticks).toEqual([
+      [0, 30, 980],
+      [30, 31, 10],
+    ]);
+  });
+
+  itKnownWrong(
+    'shows no time once the form has set it back to zero',
+    'it keeps the milliseconds it had',
+    () => {
+      createTimer({ seconds: 8, milliseconds: 250 });
+
+      // As the graph does with the bloom and first drip time at a reset.
+      component.setTime(0, 0);
+
+      expect(shownTime()).toBe('00:00.000');
+    },
+  );
+
+  it('keeps a tap from the elements around it on iOS 16', async () => {
+    spyOn(DeviceWeb.prototype, 'getInfo').and.resolveTo({
+      osVersion: '16.7',
+    } as DeviceInfo);
+    const platform = TestBed.inject(Platform) as jasmine.SpyObj<Platform>;
+    platform.is.and.returnValue(true);
+    createTimer();
+    await Device.getInfo();
+    const field = fixture.nativeElement as HTMLElement;
+    const around = jasmine.createSpy('around');
+    field.addEventListener('click', around);
+    const tap = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    field.querySelector('ion-button').dispatchEvent(tap);
+    component.pauseTimer();
+
+    expect(emitted).toContain('timerStarted');
+    expect(tap.defaultPrevented).toBeTrue();
+    expect(around).not.toHaveBeenCalled();
+  });
 });
 
 /**
@@ -311,6 +394,26 @@ describe('TimerComponent without zone.js', () => {
       expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
       await advance(50);
       expect(fieldText()).toBe('1:15');
+    }),
+  );
+
+  it(
+    'goes on from a time set in its dialog after a pause',
+    withMockClock(async () => {
+      component.startTimer();
+      await advance(3400);
+      component.pauseTimer();
+      await advance(5000);
+      picked = moment().startOf('day').add(75, 'seconds').toISOString();
+
+      await component.showTimeOverlay(new MouseEvent('click'));
+      await advance(5000);
+      component.resumeTimer();
+      await advance(2000);
+      component.pauseTimer();
+      await advance(10);
+
+      expect(component.getSeconds()).toBe(77);
     }),
   );
 });
