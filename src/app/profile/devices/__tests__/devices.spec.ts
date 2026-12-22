@@ -1633,6 +1633,9 @@ describe('devices group', () => {
       const back = harness.element.querySelector('ion-back-button');
       expect(back.classList).toContain('bq-backlink');
       expect(backName()).toBe('Back to Devices');
+      expect(
+        harness.element.querySelector('app-pressure-device'),
+      ).not.toBeNull();
     });
 
     it('leaves Back unnamed where a setting to focus opened the page, as Back returns to where that was', async () => {
@@ -1648,9 +1651,6 @@ describe('devices group', () => {
           'ion-back-button',
         ).text,
       ).toBe('');
-      expect(
-        harness.element.querySelector('app-pressure-device'),
-      ).not.toBeNull();
     });
 
     it('holds the sliders while the page scrolls', async () => {
