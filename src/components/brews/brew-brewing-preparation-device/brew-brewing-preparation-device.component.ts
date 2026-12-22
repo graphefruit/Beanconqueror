@@ -432,8 +432,21 @@ export class BrewBrewingPreparationDeviceComponent
   private eventQueue = inject(EventQueueService);
   /** Whether this brew takes its stop from the machine page (a new brew). */
   private startsStop = false;
-  /** The weight it took, to tell whether the user changed it since. */
-  private startedWeight: number | undefined;
+  /**
+   * The weight the app set, to tell whether the user changed it since. It stays
+   * with the machine settings it is in, which the form sets aside for a method
+   * without their machine and takes up again.
+   */
+  private readonly startedWeights = new WeakMap<
+    PreparationDeviceBrew,
+    number | undefined
+  >();
+  private get startedWeight(): number | undefined {
+    return this.startedWeights.get(this.data.preparationDeviceBrew);
+  }
+  private set startedWeight(weight: number | undefined) {
+    this.startedWeights.set(this.data.preparationDeviceBrew, weight);
+  }
 
   constructor() {
     addIcons({ downloadOutline, informationCircleOutline });
@@ -674,7 +687,12 @@ export class BrewBrewingPreparationDeviceComponent
      */
     await this.disconnectCurrentDevice();
     this.startsStop = !this.isEdit && !this.baristamode && !repeat;
-    this.startedWeight = undefined;
+    // New settings have none yet; they take theirs while the machine connects.
+    const weightBefore = this.formWeight();
+    if (weightBefore !== 0) {
+      // A weight the form had already stays, 0 g only when the user typed it.
+      this.startedWeight = undefined;
+    }
     this.preparation = this.data.getPreparation();
     // While its machine is checked, the new method shows it as not connected
     // rather than the state of the previous method's machine.
@@ -692,9 +710,15 @@ export class BrewBrewingPreparationDeviceComponent
         this.reportNotConnected();
       }
     }
-    if (this.formWeight() === 0) {
-      // Off, but not by the user: as in a brew that starts with "record only".
-      this.startedWeight ??= 0;
+    const { type, params } = this.data.preparationDeviceBrew;
+    if (
+      weightBefore === undefined &&
+      this.formWeight() === 0 &&
+      !brewStopProgram(type, params.selectedMode)
+    ) {
+      // New settings in a mode without a stop of its own, as "record only": off,
+      // but not by the user.
+      this.startedWeight = 0;
     }
     this.setUIParams();
   }
