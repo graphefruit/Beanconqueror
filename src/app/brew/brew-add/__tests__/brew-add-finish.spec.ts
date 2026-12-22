@@ -73,7 +73,6 @@ describe('BrewAddComponent finish', () => {
     });
     form.brewBrewing = brewing;
     form.brew_flow_preset = {} as BrewFlow;
-    Object.assign(form, { hide_toast_message: true });
     dismiss = spyOn(form, 'dismiss').and.resolveTo();
     return form;
   };
@@ -434,7 +433,6 @@ describe('BrewAddComponent finish', () => {
 
   it('stays open with what was entered when the brew could not be stored, and stores it on the next try', async () => {
     component = createComponent(true);
-    Object.assign(component, { hide_toast_message: false });
     mockUIStorage.set.and.resolveTo(false);
 
     await component.finish();
@@ -510,7 +508,6 @@ describe('BrewAddComponent finish', () => {
 
     beforeEach(() => {
       component = createComponent(true);
-      Object.assign(component, { hide_toast_message: false });
       service(UIBrewHelper).cleanInvisibleBrewData.and.throwError(error);
     });
 
@@ -597,7 +594,6 @@ describe('BrewAddComponent finish', () => {
           { config: { uuid: 'unopened' }, openDate: '' } as Bean,
         ]);
         component = createComponent(true);
-        Object.assign(component, { hide_toast_message: false });
         Object.assign(component.settings, {
           visualizer_active: true,
           visualizer_upload_automatic: true,

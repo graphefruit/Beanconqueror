@@ -185,7 +185,6 @@ export class BrewAddComponent implements OnDestroy {
     this.brewBrewing?.barPressed(_action);
   }
 
-  @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
   /** From the save on, until it failed: the brew is neither saved twice nor given up. */
   private saving = false;
@@ -517,9 +516,7 @@ export class BrewAddComponent implements OnDestroy {
     );
     await step('tracking the caffeine', () => this.manageCaffeineConsumption());
     await step('setting the opening date', () => this.manageOpenDateForBean());
-    if (!this.hide_toast_message) {
-      this.uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
-    }
+    this.uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
     await step('tracking the brew', () => this.brewTracking.trackBrew(brew));
     await this.uiAlert.hideLoadingSpinner();
     await sleep(100);
