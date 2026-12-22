@@ -1,0 +1,318 @@
+import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { itKnownWrong } from '../../test-utils/known-wrong';
+import { NEW_TIMER_STATUS } from '../rules/timer-status';
+import { ClockPace, SessionClock } from '../session-clock';
+
+describe('SessionClock', () => {
+  const EVERY_SECOND: ClockPace = { tickMs: 1000, withMilliseconds: false };
+  const EVERY_10_MS: ClockPace = { tickMs: 10, withMilliseconds: true };
+
+  let clock: SessionClock;
+  /** Every tick: when it came, in ms since the clock was made, and its time. */
+  let ticks: [at: number, seconds: number, milliseconds: number][];
+
+  useFakeClock();
+
+  beforeEach(() => make(() => EVERY_SECOND));
+
+  afterEach(async () => {
+    clock.dispose();
+    await advance(1000);
+  });
+
+  function make(pace: () => ClockPace): void {
+    clock?.dispose();
+    clock = new SessionClock(pace);
+    ticks = [];
+    const begin = Date.now();
+    clock.ticks$.subscribe(({ seconds, milliseconds }) =>
+      ticks.push([Date.now() - begin, seconds, milliseconds]),
+    );
+  }
+
+  it('counts nothing before its start', async () => {
+    await advance(3000);
+
+    expect(clock.status()).toEqual(NEW_TIMER_STATUS);
+    expect(clock.seconds()).toBe(0);
+    expect(clock.elapsed()).toBe(0);
+    expect(ticks).toEqual([]);
+  });
+
+  it('ticks once a second from its start on', async () => {
+    await advance(300);
+    clock.start();
+    expect(clock.status()).toEqual({
+      running: true,
+      started: true,
+      hasTime: false,
+      hours: false,
+    });
+
+    await advance(2400);
+
+    expect(ticks).toEqual([
+      [1300, 1, 0],
+      [2300, 2, 0],
+    ]);
+    expect(clock.seconds()).toBe(2);
+    expect(clock.status().hasTime).toBeTrue();
+  });
+
+  it('takes the milliseconds with each tick when it counts them', async () => {
+    make(() => EVERY_10_MS);
+    clock.start({ seconds: 4, milliseconds: 985 });
+
+    await advance(25);
+
+    expect(ticks).toEqual([
+      [10, 4, 995],
+      [20, 5, 5],
+    ]);
+    expect(clock.now()).toEqual({ seconds: 5, milliseconds: 5 });
+  });
+
+  it('gives the exact milliseconds between two ticks, and the time it shows once it stands', async () => {
+    clock.start();
+    await advance(2400);
+    expect(clock.elapsed()).toBe(2400);
+    expect(clock.now()).toEqual({ seconds: 2, milliseconds: 0 });
+
+    clock.pause();
+    await advance(5000);
+
+    expect(clock.elapsed()).toBe(2000);
+  });
+
+  it('has the time of a tick in its signals before it says so', async () => {
+    const seen: [number, boolean][] = [];
+    clock.ticks$.subscribe(() =>
+      seen.push([clock.seconds(), clock.status().hasTime]),
+    );
+    clock.start();
+
+    await advance(2000);
+
+    expect(seen).toEqual([
+      [1, true],
+      [2, true],
+    ]);
+  });
+
+  it('keeps the same status while only the time runs on, so nothing renders anew', async () => {
+    clock.start();
+    await advance(1000);
+    const status = clock.status();
+
+    await advance(5000);
+
+    expect(clock.seconds()).toBe(6);
+    expect(clock.status()).toBe(status);
+  });
+
+  it('says from one hour on that the time has hours', async () => {
+    clock.start({ seconds: 3599, milliseconds: 0 });
+    expect(clock.status().hours).toBeFalse();
+
+    await advance(1000);
+
+    expect(clock.status().hours).toBeTrue();
+  });
+
+  it('leaves a pause out, and goes on from the exact time it was paused at', async () => {
+    clock.start();
+    await advance(2400);
+    clock.pause();
+    expect(clock.status()).toEqual({
+      running: false,
+      started: true,
+      hasTime: true,
+      hours: false,
+    });
+    await advance(5000);
+    expect(clock.seconds()).toBe(2);
+
+    clock.resume();
+    await advance(1000);
+
+    expect(clock.elapsed()).toBe(3400);
+    expect(ticks).toEqual([
+      [1000, 1, 0],
+      [2000, 2, 0],
+      [8400, 3, 0],
+    ]);
+  });
+
+  it('is new again after a reset', async () => {
+    clock.start({ seconds: 30, milliseconds: 500 });
+    await advance(1000);
+
+    clock.reset();
+    await advance(3000);
+    expect(clock.status()).toEqual(NEW_TIMER_STATUS);
+    expect(clock.now()).toEqual({ seconds: 0, milliseconds: 0 });
+    expect(ticks.length).toBe(1);
+
+    clock.start();
+    await advance(1000);
+    expect(clock.elapsed()).toBe(1000);
+  });
+
+  it('counts on from a time it shows, also one without milliseconds as of an old brew', async () => {
+    clock.show({ seconds: 95, milliseconds: 950 });
+    expect(clock.status()).toEqual({ ...NEW_TIMER_STATUS, hasTime: true });
+    clock.start();
+    await advance(1000);
+    expect(clock.elapsed()).toBe(96_950);
+    // They stay where only the seconds count.
+    expect(clock.now()).toEqual({ seconds: 96, milliseconds: 950 });
+
+    clock.reset();
+    clock.show({ seconds: 95, milliseconds: undefined });
+    clock.start();
+    await advance(1000);
+    expect(clock.elapsed()).toBe(96_000);
+
+    clock.reset();
+    clock.show({ seconds: null, milliseconds: null });
+    clock.start();
+    await advance(1000);
+    expect(clock.elapsed()).toBe(1000);
+  });
+
+  it('goes on from a time that is set while it runs and while it is paused', async () => {
+    clock.start();
+    await advance(2000);
+
+    clock.set({ seconds: 20, milliseconds: 0 });
+    expect(clock.seconds()).toBe(20);
+    await advance(3000);
+    expect(clock.seconds()).toBe(23);
+
+    clock.pause();
+    await advance(5000);
+    clock.set({ seconds: 75, milliseconds: 250 });
+    await advance(5000);
+    expect(clock.now()).toEqual({ seconds: 75, milliseconds: 250 });
+    clock.resume();
+    await advance(2000);
+    expect(clock.elapsed()).toBe(77_250);
+  });
+
+  it('keeps its own count under a time it only shows', async () => {
+    clock.start();
+    await advance(2000);
+
+    clock.show({ seconds: 28, milliseconds: 500 });
+    expect(clock.seconds()).toBe(28);
+    await advance(1000);
+    expect(clock.seconds()).toBe(3);
+
+    clock.pause();
+    await advance(5000);
+    clock.show({ seconds: 28, milliseconds: 500 });
+    clock.resume();
+    await advance(1000);
+    expect(clock.seconds()).toBe(4);
+  });
+
+  it('asks at every start and resume how finely it counts', async () => {
+    let pace = EVERY_SECOND;
+    make(() => pace);
+    clock.start();
+    await advance(1000);
+    clock.pause();
+    await advance(1000);
+
+    pace = EVERY_10_MS;
+    clock.resume();
+    await advance(20);
+
+    expect(ticks).toEqual([
+      [1000, 1, 0],
+      [2010, 1, 10],
+      [2020, 1, 20],
+    ]);
+  });
+
+  it('counts and ticks no more once it is disposed of, however often', async () => {
+    const complete = jasmine.createSpy('complete');
+    clock.ticks$.subscribe({ complete });
+    clock.start();
+    await advance(1000);
+
+    clock.dispose();
+    clock.dispose();
+    await advance(5000);
+
+    expect(clock.status().running).toBeFalse();
+    expect(ticks).toEqual([[1000, 1, 0]]);
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  itKnownWrong(
+    'ticks once a second after a quick pause and resume',
+    'the tick from before the pause goes on beside the new one',
+    async () => {
+      clock.start();
+      await advance(2400);
+      clock.pause();
+      await advance(200);
+      clock.resume();
+      await advance(2000);
+
+      expect(ticks.slice(2)).toEqual([
+        [3600, 3, 0],
+        [4600, 4, 0],
+      ]);
+    },
+  );
+
+  itKnownWrong(
+    'ticks once a second when it starts over while it runs',
+    'the tick from before goes on beside the new one',
+    async () => {
+      clock.start();
+      await advance(2400);
+      clock.reset();
+      clock.start();
+      await advance(2000);
+
+      expect(ticks.slice(2)).toEqual([
+        [3400, 1, 0],
+        [4400, 2, 0],
+      ]);
+    },
+  );
+
+  itKnownWrong(
+    'leaves the whole pause out when it is paused twice',
+    'the time between the two pauses counts',
+    async () => {
+      clock.start();
+      await advance(2000);
+      clock.pause();
+      await advance(3000);
+      clock.pause();
+      await advance(1000);
+      clock.resume();
+
+      expect(clock.elapsed()).toBe(2000);
+    },
+  );
+
+  itKnownWrong(
+    'leaves a pause out once when it is resumed twice',
+    'the pause is taken off twice, so the time runs below zero',
+    async () => {
+      clock.start();
+      await advance(2000);
+      clock.pause();
+      await advance(3000);
+      clock.resume();
+      clock.resume();
+
+      expect(clock.elapsed()).toBe(2000);
+    },
+  );
+});

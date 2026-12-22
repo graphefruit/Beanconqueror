@@ -1,0 +1,135 @@
+import { computed, signal } from '@angular/core';
+
+import { Subject } from 'rxjs';
+
+import {
+  sameTimerStatus,
+  timerStatus,
+  type ClockTime,
+} from './rules/timer-status';
+
+/** How finely a clock counts. */
+export interface ClockPace {
+  /** Milliseconds from one tick to the next. */
+  readonly tickMs: number;
+  /** A tick takes the milliseconds too; otherwise they stay as they were set. */
+  readonly withMilliseconds: boolean;
+}
+
+/**
+ * Counts the time of a brew, or of one of its steps, without a view. What a
+ * view renders from are signals, which change once a second at most; what
+ * has to follow every tick listens to `ticks$`.
+ */
+export class SessionClock {
+  private readonly running = signal(false);
+  private readonly started = signal(false);
+  private readonly shownSeconds = signal(0);
+  /** No signal: it can change a hundred times a second. */
+  private shownMilliseconds = 0;
+  /** When the clock would have started, had it never been paused. */
+  private startedAt = 0;
+  private pausedAt = 0;
+  private readonly ticked = new Subject<ClockTime>();
+
+  public readonly status = computed(
+    () =>
+      timerStatus({
+        ...this.now(),
+        runTimer: this.running(),
+        hasStarted: this.started(),
+      }),
+    { equal: sameTimerStatus },
+  );
+  public readonly seconds = this.shownSeconds.asReadonly();
+  /** Each tick with its time, once the signals have it. */
+  public readonly ticks$ = this.ticked.asObservable();
+
+  /** @param pace is asked at every start, as the settings can change between two brews. */
+  constructor(private readonly pace: () => ClockPace) {}
+
+  /** The time of the last tick, or the one shown since. */
+  public now(): ClockTime {
+    return {
+      seconds: this.shownSeconds(),
+      milliseconds: this.shownMilliseconds,
+    };
+  }
+
+  /** The exact milliseconds of a running clock, for a view that writes them with each frame. */
+  public elapsed(): number {
+    return this.running()
+      ? Date.now() - this.startedAt
+      : inMilliseconds(this.now());
+  }
+
+  /** Counts on from the time it shows, or from the given one. */
+  public start(from: ClockTime = this.now()): void {
+    this.set(from);
+    this.run();
+  }
+
+  /** Stops at the time of the last tick; it resumes from the exact one. */
+  public pause(): void {
+    this.running.set(false);
+    this.pausedAt = Date.now();
+  }
+
+  public resume(): void {
+    this.startedAt += Date.now() - this.pausedAt;
+    this.run();
+  }
+
+  public reset(): void {
+    this.running.set(false);
+    this.started.set(false);
+    this.show({ seconds: 0, milliseconds: 0 });
+  }
+
+  /** Sets the time to go on from: at once while it runs, after a pause once it resumes. */
+  public set(time: ClockTime): void {
+    this.show(time);
+    this.pausedAt = Date.now();
+    this.startedAt = this.pausedAt - inMilliseconds(time);
+  }
+
+  /** Shows a stored or imported time, which only a new start counts on from. */
+  public show(time: ClockTime): void {
+    this.shownMilliseconds = time.milliseconds;
+    this.shownSeconds.set(time.seconds);
+  }
+
+  /** Ends the clock and its ticks; whoever made it calls this when it goes. */
+  public dispose(): void {
+    this.running.set(false);
+    this.ticked.complete();
+  }
+
+  private run(): void {
+    this.started.set(true);
+    this.running.set(true);
+    this.scheduleTick(this.pace());
+  }
+
+  private scheduleTick(pace: ClockPace): void {
+    setTimeout(() => {
+      if (!this.running()) {
+        return;
+      }
+      const elapsed = this.elapsed();
+      this.show({
+        seconds: Math.floor(elapsed / 1000),
+        milliseconds: pace.withMilliseconds
+          ? elapsed % 1000
+          : this.shownMilliseconds,
+      });
+      this.scheduleTick(pace);
+      this.ticked.next(this.now());
+    }, pace.tickMs);
+  }
+}
+
+/** An old brew can lack a part of its times. */
+function inMilliseconds({ seconds, milliseconds }: ClockTime): number {
+  return (seconds || 0) * 1000 + (milliseconds || 0);
+}

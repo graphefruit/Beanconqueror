@@ -1,5 +1,11 @@
 import { ITimer } from '../../interfaces/timer/iTimer';
 
+/** A time as a brew stores it, the milliseconds beside the seconds. */
+export interface ClockTime {
+  readonly seconds: number;
+  readonly milliseconds: number;
+}
+
 /** What the buttons and the time format of a timer depend on. */
 export interface TimerStatus {
   readonly running: boolean;
