@@ -1,16 +1,11 @@
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
-import {
-  BrewSessionDriver,
-  brewSessionDriver,
-  BrewSetup,
-  ENDS_WHEN_DRY,
-} from './brew-session-driver';
+import { BrewSessionDriver } from './brew-session-driver';
 import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import gap from './recordings/gap.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { useBrewSession } from './use-brew-session';
 
 const {
   WAKE_UP,
@@ -31,56 +26,19 @@ const STARTED = [WAKE_UP, PREINFUSION, NO_REMOTE_PREINFUSION, START];
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  /** What goes wrong without a word to the user: nothing, unless the spec is about it. */
-  let unseen: string[] | jasmine.AsymmetricMatcher<unknown>;
-
-  beforeEach(() => {
-    driver = brewSessionDriver();
-    unseen = [];
-  });
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen')
-      .toEqual(unseen as string[]);
-  });
+  const {
+    expectUnseen,
+    openEspresso,
+    startEspresso,
+    phase,
+    commands,
+    pressures,
+    temperatures,
+  } = useBrewSession((own) => (driver = own));
 
   describe('a brew with a Move 2', () => {
-    /** Opens the form on a scale; `setup` says what is different. */
-    const open = (
-      machine: Move2Stub,
-      setup: Omit<Partial<BrewSetup>, 'mode' | 'style' | 'machine'> = {},
-    ) =>
-      driver.open({
-        mode: 'form',
-        style: PREPARATION_STYLE_TYPE.ESPRESSO,
-        machine,
-        scale: new RecordedScale(),
-        settings: ENDS_WHEN_DRY,
-        dose: 18,
-        ...setup,
-      });
-    const start = async (...setup: Parameters<typeof open>) => {
-      await open(...setup);
-      await driver.press('start');
-    };
-
-    const phase = () => driver.buttons().phase;
-    const commands = () =>
-      driver.result().toMachine.map(([, command]) => command);
-    const pressures = () =>
-      driver
-        .result()
-        .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
-    const temperatures = () =>
-      driver
-        .result()
-        .flow.temperatureFlow.map(
-          ({ actual_temperature }) => actual_temperature,
-        );
-
     it('takes over the shot time while the form is open, and nothing else before the start', async () => {
-      await open(new Move2Stub());
+      await openEspresso({ machine: new Move2Stub() });
       await driver.wait(2000);
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME]);
 
@@ -90,13 +48,15 @@ describe('Brew session', () => {
     });
 
     it('is woken up and started with a tap, without a pause of its own', async () => {
-      await start(new Move2Stub());
+      await startEspresso({ machine: new Move2Stub() });
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED]);
       expect(driver.result().messages).toEqual([]);
     });
 
     it('gets the pause of the preinfusion before the start, in tenths of a second', async () => {
-      await start(new Move2Stub({ preinfusion: { start: 3.5, time: 30 } }));
+      await startEspresso({
+        machine: new Move2Stub({ preinfusion: { start: 3.5, time: 30 } }),
+      });
       expect(commands().slice(1)).toEqual([
         WAKE_UP,
         PREINFUSION,
@@ -109,7 +69,7 @@ describe('Brew session', () => {
 
     it('says that a start did not get through', async () => {
       const machine = new Move2Stub();
-      await open(machine);
+      await openEspresso({ machine });
       machine.refuseCommands();
       await driver.press('start');
 
@@ -120,7 +80,7 @@ describe('Brew session', () => {
     });
 
     it('is recorded with its pressure and with the temperature the boiler had at the start', async () => {
-      await start(new Move2Stub(), { scale: undefined });
+      await startEspresso({ machine: new Move2Stub(), scale: undefined });
       await driver.wait(5000);
 
       // It reports five times a second and is read ten times.
@@ -135,7 +95,7 @@ describe('Brew session', () => {
     });
 
     it('is stopped once ahead of the target, and recorded until the coffee is dry', async () => {
-      await start(new Move2Stub({ stopAtWeight: 36 }));
+      await startEspresso({ machine: new Move2Stub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight);
 
       const { brew, flow, toMachine, messages } = driver.result();
@@ -163,7 +123,10 @@ describe('Brew session', () => {
     });
 
     it('ends the recording with its stop when the setting is off', async () => {
-      await start(new Move2Stub({ stopAtWeight: 36 }), { settings: {} });
+      await startEspresso({
+        machine: new Move2Stub({ stopAtWeight: 36 }),
+        settings: {},
+      });
       await driver.play(stopAtWeight);
 
       expect(driver.result().toMachine.at(-1)).toEqual([33060, STOP]);
@@ -173,14 +136,14 @@ describe('Brew session', () => {
     });
 
     it('is stopped at no weight without a target', async () => {
-      await start(new Move2Stub());
+      await startEspresso({ machine: new Move2Stub() });
       await driver.play(stopAtWeight);
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED]);
       expect(phase()).withContext('ended by the scale').toBe('done');
     });
 
     it('is stopped once with "Done", and read no more', async () => {
-      await start(new Move2Stub({ stopAtWeight: 36 }));
+      await startEspresso({ machine: new Move2Stub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.press('finish');
       const { length } = pressures();
@@ -192,7 +155,7 @@ describe('Brew session', () => {
     });
 
     it('is stopped no second time with "Done" while the coffee still drips', async () => {
-      await start(new Move2Stub({ stopAtWeight: 36 }));
+      await startEspresso({ machine: new Move2Stub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 34_500 });
       await driver.press('finish');
       const { length } = pressures();
@@ -206,7 +169,7 @@ describe('Brew session', () => {
       'is stopped when the coffee stops flowing before the target',
       'only the recording ends, and the machine runs on',
       async () => {
-        await start(new Move2Stub({ stopAtWeight: 60 }));
+        await startEspresso({ machine: new Move2Stub({ stopAtWeight: 60 }) });
         await driver.play(gap);
         await driver.wait(2000);
         expect(commands().slice(1)).toEqual([...STARTED, STOP]);
@@ -214,7 +177,7 @@ describe('Brew session', () => {
     );
 
     it('is sent nothing by "Resume"', async () => {
-      await start(new Move2Stub());
+      await startEspresso({ machine: new Move2Stub() });
       await driver.wait(5000);
       await driver.press('finish');
       await driver.press('resume');
@@ -226,7 +189,7 @@ describe('Brew session', () => {
       'is read on after "Resume"',
       'its pressure and temperature are missing from then on',
       async () => {
-        await start(new Move2Stub());
+        await startEspresso({ machine: new Move2Stub() });
         await driver.wait(5000);
         await driver.press('finish');
         const { length } = pressures();
@@ -239,7 +202,7 @@ describe('Brew session', () => {
     it('brews twice in one connection, each time from its own temperature', async () => {
       const machine = new Move2Stub({ stopAtWeight: 36 });
       const scale = new RecordedScale();
-      await start(machine, { scale });
+      await startEspresso({ machine, scale });
       await driver.play(stopAtWeight);
       const first = inNumbers(driver.result().flow);
       scale.put({ brew: 0 });
@@ -274,7 +237,7 @@ describe('Brew session', () => {
         from: number,
         to: number,
       ) => {
-        await start(machine);
+        await startEspresso({ machine });
         await driver.play(stopAtWeight, { to: from * 1000 });
         machine.goAway();
         await driver.play(stopAtWeight, { from: from * 1000, to: to * 1000 });
@@ -299,7 +262,7 @@ describe('Brew session', () => {
 
       it('is asked for again every few seconds until it answers', async () => {
         const machine = new Move2Stub();
-        await start(machine);
+        await startEspresso({ machine });
         await driver.wait(5000);
         machine.goAway();
         await driver.wait(20_000);
@@ -338,7 +301,7 @@ describe('Brew session', () => {
         'it goes on with the last one before the loss',
         async () => {
           const machine = new Move2Stub();
-          await start(machine);
+          await startEspresso({ machine });
           await driver.wait(2000);
           machine.goAway();
           const { length } = pressures();
@@ -348,9 +311,9 @@ describe('Brew session', () => {
       );
 
       it('says that a stop at the weight did not get through', async () => {
-        unseen = ['MOVE2 - stop command could not be written'];
+        expectUnseen(['MOVE2 - stop command could not be written']);
         const machine = new Move2Stub({ stopAtWeight: 36 });
-        await start(machine);
+        await startEspresso({ machine });
         await driver.play(stopAtWeight, { to: 30_000 });
         machine.goAway();
         await driver.play(stopAtWeight, { from: 30_000 });
@@ -365,9 +328,9 @@ describe('Brew session', () => {
         'is stopped with "Done" after a stop at the weight that did not get through',
         'the stop counts as sent, so the tap sends none and says nothing',
         async () => {
-          unseen = ['MOVE2 - stop command could not be written'];
+          expectUnseen(['MOVE2 - stop command could not be written']);
           const machine = new Move2Stub({ stopAtWeight: 36 });
-          await start(machine);
+          await startEspresso({ machine });
           await driver.play(stopAtWeight, { to: 33_000 });
           machine.refuseCommands();
           await driver.play(stopAtWeight, { from: 33_000, to: 33_500 });
@@ -386,14 +349,16 @@ describe('Brew session', () => {
 
       beforeEach(async () => {
         machine = new Move2Stub({ foundAfter: 5000 });
-        await open(machine, { unanswered: true, dose: undefined });
+        await openEspresso({ machine, unanswered: true, dose: undefined });
         await driver.leave();
         left = driver.result();
         await driver.wait(15_000);
       });
 
       it('is connected to no more', () => {
-        unseen = wrongToday('lets the brew use no other device afterwards');
+        expectUnseen(
+          wrongToday('lets the brew use no other device afterwards'),
+        );
         expect(machine.connects).toBe(0);
         expect(commands()).toEqual([]);
       });
@@ -402,7 +367,7 @@ describe('Brew session', () => {
         'lets the brew use no other device afterwards',
         'the scale is set back once the search is over, and listened to for ever',
         () => {
-          unseen = jasmine.arrayContaining(['flowChange', 'Bluetooth']);
+          expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
           expect(driver.result().toScale).toEqual(left.toScale);
         },
       );
@@ -411,7 +376,7 @@ describe('Brew session', () => {
         'is not told to be missing afterwards',
         'a message about the connection comes up wherever the user is by then',
         () => {
-          unseen = jasmine.arrayContaining(['flowChange', 'Bluetooth']);
+          expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
           expect(driver.result().messages).toEqual(left.messages);
         },
       );
@@ -419,7 +384,7 @@ describe('Brew session', () => {
 
     it('is let go, not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new Move2Stub({ stopAtWeight: 36 });
-      await start(machine);
+      await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.leave();
       const left = driver.result();

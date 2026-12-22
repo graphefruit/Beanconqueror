@@ -1,13 +1,8 @@
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
-import {
-  BrewSessionDriver,
-  brewSessionDriver,
-  BrewSetup,
-  ENDS_WHEN_DRY,
-} from './brew-session-driver';
+import { BrewSessionDriver } from './brew-session-driver';
 import { MeticulousStub } from './machine-stubs';
+import { useBrewSession } from './use-brew-session';
 
 const TEXT = 'PREPARATION_DEVICE.TYPE_METICULOUS';
 const STARTED = `${TEXT}.SHOT_STARTED`;
@@ -20,16 +15,9 @@ const ENDED = `${TEXT}.SHOT_ENDED`;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-
-  beforeEach(() => {
-    driver = brewSessionDriver();
-  });
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen')
-      .toEqual([]);
-  });
+  const { openEspresso, phase, commands } = useBrewSession(
+    (own) => (driver = own),
+  );
 
   describe('a brew with a Meticulous', () => {
     const profiles = { morning: 'Morning', evening: 'Evening' };
@@ -38,17 +26,11 @@ describe('Brew session', () => {
     /** Opens the form with the machine; `options` and `setup` say what is different. */
     const open = (
       options: Partial<ConstructorParameters<typeof MeticulousStub>[0]> = {},
-      setup: Omit<Partial<BrewSetup>, 'mode' | 'style' | 'machine'> = {},
+      setup: Parameters<typeof openEspresso>[0] = {},
     ) => {
       machine = new MeticulousStub({ profiles, chosen: 'evening', ...options });
-      return driver.open({
-        mode: 'form',
-        style: PREPARATION_STYLE_TYPE.ESPRESSO,
-        machine,
-        settings: ENDS_WHEN_DRY,
-        dose: 18,
-        ...setup,
-      });
+      // It has a scale of its own.
+      return openEspresso({ machine, scale: undefined, ...setup });
     };
     const start = async (...setup: Parameters<typeof open>) => {
       await open(...setup);
@@ -61,9 +43,6 @@ describe('Brew session', () => {
       await driver.wait(4000);
     };
 
-    const phase = () => driver.buttons().phase;
-    const commands = () =>
-      driver.result().toMachine.map(([, command]) => command);
     const weights = () =>
       driver.result().flow.weight.map(({ actual_weight }) => actual_weight);
 
