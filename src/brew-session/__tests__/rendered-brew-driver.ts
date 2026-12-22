@@ -1,0 +1,222 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { BaristaPage } from '../../app/baristamode/barista/barista.page';
+import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
+import { BrewFlow } from '../../classes/brew/brewFlow';
+import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
+import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
+import { IBrew } from '../../interfaces/brew/iBrew';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { advance } from '../../test-utils/fake-clock';
+import type {
+  BrewResult,
+  BrewSessionDriver,
+  BrewSetup,
+  Recording,
+  SavedBrew,
+} from './brew-session-driver';
+import { BrewSurroundings, METHOD, storedData } from './brew-surroundings';
+import { MachineStub } from './machine-stubs';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
+
+/** Scales and sensors report about ten times a second. */
+const REPORT_EVERY_MS = 100;
+/** More frames than the app needs to build the form. */
+const FRAMES_TO_BUILD = 60;
+/** Taring, connecting and the first look at a machine take less. */
+const OPENING_MS = 2000;
+
+/** Runs the brew form and the page of the barista mode as they are rendered. */
+export class RenderedBrewDriver implements BrewSessionDriver {
+  private around: BrewSurroundings | undefined;
+  private fixture: ComponentFixture<BrewAddComponent | BaristaPage> | undefined;
+  private machine: MachineStub | undefined;
+  private scale: RecordedScale | undefined;
+  private pressure: RecordedPressure | undefined;
+  private scaleConnected = false;
+  private playedFrom = 0;
+
+  public async open(setup: BrewSetup): Promise<void> {
+    this.around = new BrewSurroundings(setup.inBrowser);
+    await this.around.setUp(storedData(setup));
+    this.machine = setup.machine;
+    this.machine?.install();
+    this.pressure = setup.pressure;
+    if (this.pressure) {
+      this.around.setPressure(this.pressure);
+    }
+    if (setup.scale) {
+      await this.connectScale(setup.scale);
+    }
+    this.fixture = TestBed.createComponent<BrewAddComponent | BaristaPage>(
+      setup.mode === 'form' ? BrewAddComponent : BaristaPage,
+    );
+    let loaded = false;
+    let watched = false;
+    for (let frame = 0; frame < FRAMES_TO_BUILD; frame++) {
+      await advance();
+      if (!watched && this.page.brewBrewing) {
+        watched = true;
+        this.page.brewBrewing.loaded.subscribe(() => (loaded = true));
+      }
+    }
+    await this.wait(OPENING_MS);
+    if (!loaded) {
+      throw new Error('The brew was not ready in time');
+    }
+    this.page.data.grind_weight = setup.dose ?? 0;
+    this.playedFrom = Date.now();
+  }
+
+  public buttons(): BrewBarButtons {
+    const bar = this.bar();
+    const action = (button: Element) => button.getAttribute('data-action');
+    return {
+      phase: bar.getAttribute('data-phase') as BrewBarButtons['phase'],
+      side: [...bar.querySelectorAll('.side')].map(
+        action,
+      ) as unknown as BrewBarButtons['side'],
+      main: action(bar.querySelector('.main')) as BrewBarButtons['main'],
+    };
+  }
+
+  public async press(action: BrewBarAction): Promise<void> {
+    const button = this.bar().querySelector<HTMLButtonElement>(
+      `[data-action="${action}"]`,
+    );
+    if (!button) {
+      throw new Error(
+        `The bar offers no "${action}": ${JSON.stringify(this.buttons())}`,
+      );
+    }
+    button.click();
+    await advance();
+    // Taring, the start delay, resetting and saving show a message to wait.
+    for (let step = 0; step < 100 && this.around.busy; step++) {
+      await this.wait(REPORT_EVERY_MS);
+    }
+    if (action === 'save') {
+      await this.wait(1000);
+    }
+  }
+
+  public async play(
+    { readings = [], pressure = [] }: Recording,
+    { from = 0, to = Infinity }: { from?: number; to?: number } = {},
+  ): Promise<void> {
+    const begin = Date.now() - from;
+    this.playedFrom = begin;
+    const reports = [
+      ...readings.map(([ms, brew]) => ({
+        ms,
+        report: () => {
+          this.scale?.put({ brew });
+          this.reportWeight();
+        },
+      })),
+      ...pressure.map(([ms, bar]) => ({
+        ms,
+        report: () => {
+          this.pressure?.put(bar);
+          this.pressure?.report();
+        },
+      })),
+    ]
+      .filter(({ ms }) => ms >= from && ms < to)
+      .sort((a, b) => a.ms - b.ms);
+    for (const { ms, report } of reports) {
+      await advance(Math.max(0, begin + ms - Date.now()));
+      report();
+    }
+    await advance(to === Infinity ? 0 : begin + to - Date.now());
+  }
+
+  public async wait(ms: number): Promise<void> {
+    const until = Date.now() + ms;
+    while (Date.now() < until) {
+      await advance(Math.min(REPORT_EVERY_MS, until - Date.now()));
+      this.reportWeight();
+      this.pressure?.report();
+    }
+    await advance();
+  }
+
+  public async connectScale(scale: RecordedScale): Promise<void> {
+    this.scale = scale;
+    this.scaleConnected = true;
+    this.around.setScale(scale);
+    await advance();
+  }
+
+  public async disconnectScale(): Promise<void> {
+    this.scaleConnected = false;
+    this.around.setScale(null);
+    await advance();
+  }
+
+  public async answerSaveCountdown(role: 'cancel' | 'save'): Promise<void> {
+    this.around.answerSaveCountdown(role);
+    await this.wait(1000);
+  }
+
+  public result(): BrewResult {
+    const { around, page } = this;
+    return {
+      brew: page.data,
+      flow: page.brewBrewing.brewBrewingGraphEl.flow_profile_raw,
+      brews: around.db
+        .entries<IBrew>('BREWS')
+        .filter((brew) => brew.config.uuid !== 'before')
+        .map((brew) => this.withFlow(brew)),
+      shots: around.db
+        .entries<IBaristamodeBrew>('BARISTAMODE_BREWS')
+        .map((shot) => this.withFlow(shot)),
+      machine: around.db.entry<IPreparation>('PREPARATION', METHOD)
+        .connectedPreparationDevice.customParams as Record<string, unknown>,
+      toScale: this.scale?.commands ?? [],
+      toSensor: this.pressure?.commands ?? [],
+      toMachine: (this.machine?.received ?? []).map(
+        ({ at, command }) => [at - this.playedFrom, command] as const,
+      ),
+      messages: around.messages,
+      waits: around.waits,
+      said: around.said,
+      dialogs: around.opened,
+      closed: around.closed.includes(BrewAddComponent.COMPONENT_ID),
+    };
+  }
+
+  public close(): readonly string[] {
+    this.fixture?.destroy();
+    this.around?.tearDown();
+    return this.around?.errors ?? [];
+  }
+
+  private get page(): BrewAddComponent | BaristaPage {
+    return this.fixture.componentInstance;
+  }
+
+  private reportWeight(): void {
+    if (this.scaleConnected) {
+      this.scale.report();
+    }
+  }
+
+  private bar(): Element {
+    const bar = (this.fixture.nativeElement as HTMLElement).querySelector(
+      'app-brew-bar [role=region]',
+    );
+    if (!bar) {
+      throw new Error('There is no bar with the buttons of the brew');
+    }
+    return bar;
+  }
+
+  private withFlow<T extends { flow_profile: string }>(brew: T): SavedBrew<T> {
+    const file = this.around.files.get(brew.flow_profile);
+    return {
+      brew,
+      flow: file === undefined ? undefined : (JSON.parse(file) as BrewFlow),
+    };
+  }
+}

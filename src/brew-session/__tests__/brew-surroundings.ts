@@ -15,11 +15,16 @@ import { addIcons } from 'ionicons';
 import { provideTranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject, Subscription } from 'rxjs';
 
-import { BrewInstanceHelper } from '../../classes/brew/brew';
+import { Bean } from '../../classes/bean/bean';
+import { Brew, BrewInstanceHelper } from '../../classes/brew/brew';
 import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
 import { PressureDevice } from '../../classes/devices/pressureBluetoothDevice';
+import { Mill } from '../../classes/mill/mill';
+import { Preparation } from '../../classes/preparation/preparation';
+import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
+import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { beanconquerorIcons } from '../../generated/icon-registry';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
@@ -46,6 +51,7 @@ import { UIToast } from '../../services/uiToast';
 import { UIVesselStorage } from '../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
+import { jsonCopy } from '../../stores/core/read-only';
 import { DeviceState } from '../../stores/devices/device-state';
 import {
   discardPendingTimers,
@@ -53,15 +59,58 @@ import {
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../test-utils/memory-database';
+import type { BrewSetup } from './brew-session-driver';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
+/** The uuid of the stored method. */
+export const METHOD = 'method';
 
 const BLANK_ICON =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>';
 
 const nothing = () => undefined;
 const done = () => Promise.resolve();
+
+/** A stored entry: plain data with a uuid. */
+function stored<T extends { config: { uuid: string } }>(
+  entry: T,
+  uuid: string,
+): T {
+  entry.config.uuid = uuid;
+  return jsonCopy(entry);
+}
+
+/** The database of someone with one bean, one grinder and one method. */
+export function storedData(setup: BrewSetup): Record<string, unknown[]> {
+  const { machine } = setup;
+  const settings = Object.assign(
+    new Settings(),
+    { scale_id: 'scale' },
+    setup.settings,
+  );
+  const method: Preparation = Object.assign(new Preparation(), {
+    name: 'Method',
+    style_type: setup.style,
+    type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
+  });
+  Object.assign(method.connectedPreparationDevice, machine?.connection);
+  // A new brew takes the settings of the machine from the brew before.
+  const before = Object.assign(new Brew(), {
+    method_of_preparation: METHOD,
+    preparationDeviceBrew: {
+      type: machine?.connection.type,
+      params: machine?.brewParams,
+    },
+  });
+  return {
+    SETTINGS: [stored(settings, 'settings')],
+    BEANS: [stored(Object.assign(new Bean(), { name: 'Bean' }), 'bean')],
+    MILL: [stored(Object.assign(new Mill(), { name: 'Grinder' }), 'mill')],
+    PREPARATION: [stored(method, METHOD)],
+    BREWS: machine && setup.mode === 'form' ? [stored(before, 'before')] : [],
+  };
+}
 
 /** What a brew calls, but nothing a test looks at. */
 const WITHOUT_A_PART: readonly Provider[] = [
