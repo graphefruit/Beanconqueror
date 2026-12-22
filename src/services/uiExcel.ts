@@ -78,10 +78,11 @@ export class UIExcel {
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly beanNames = inject(BrewBeanNames);
 
-  private settings: Settings;
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
+  /** Read anew each time: importing a backup replaces the instance. */
+  private get settings(): Settings {
+    return this.uiSettingsStorage.getSettings();
   }
+
   private write(): WorkBook {
     /* generate worksheet */
     // const ws: WorkSheet = XLSX.utils.aoa_to_sheet(this.data);

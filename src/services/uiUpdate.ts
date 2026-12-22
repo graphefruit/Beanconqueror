@@ -22,6 +22,7 @@ import { BrewReferencesService } from './brewReferences/brew-references.service'
 import { ChangeTrackingMigrationService } from './changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from './changeTracking/duplicate-entries-migration.service';
 import {
+  crackInSeconds,
   DATA_UPDATES,
   DataUpdateSignal,
   dataUpdateSignal,
@@ -446,8 +447,8 @@ export class UIUpdate {
                 this.uiLog.log(
                   `${_version} - Check ${allEntries.length} entries`,
                 );
-                // The files are moved before their entry is written: run again,
-                // it could no longer find the files of an entry not stored.
+                // An entry not stored keeps a name under which the app finds the
+                // photo as well, so there is nothing to repeat.
                 let notStored_v4 = 0;
                 let entryIndex: number = -1;
                 for (const entry of allEntries) {
@@ -474,15 +475,10 @@ export class UIUpdate {
                         to: oldPath,
                         toDirectory: Directory.Documents,
                       });
-                      const { uri: newPath } = await Filesystem.getUri({
-                        path: oldPath,
-                        directory: Directory.Documents,
-                      });
-
-                      this.uiLog.log(
-                        `${_version} Update path from ${oldPath} to ${newPath}`,
-                      );
-                      entry.attachments[i] = newPath;
+                      // The file plugin takes both directories for the same
+                      // folder on iOS, so nothing moved. The app looks for the
+                      // stored name in it, and would not find an address there.
+                      entry.attachments[i] = oldPath;
                       entryNeedsUpdate = true;
                     }
 
@@ -720,36 +716,26 @@ export class UIUpdate {
           case 'UPDATE_15': {
             const beans_v15: Array<Bean> = this.uiBeanStorage.getAllEntries();
             // Run again, it would convert the beans already stored a second
-            // time, so it does not run again.
-            let notStored_v15 = 0;
+            // time if crackInSeconds() did not leave them alone.
             for (const bean of beans_v15) {
               let updated = false;
-              if (
-                bean.bean_roast_information &&
-                bean.bean_roast_information.first_crack_minute
-              ) {
-                bean.bean_roast_information.first_crack_minute = Math.round(
-                  bean.bean_roast_information.first_crack_minute * 60,
-                );
-                updated = true;
+              for (const crack of [
+                'first_crack_minute',
+                'second_crack_minute',
+              ] as const) {
+                const time = bean.bean_roast_information?.[crack];
+                const seconds = crackInSeconds(time);
+                if (seconds !== time) {
+                  bean.bean_roast_information[crack] = seconds;
+                  updated = true;
+                }
               }
-              if (
-                bean.bean_roast_information &&
-                bean.bean_roast_information.second_crack_minute
-              ) {
-                bean.bean_roast_information.second_crack_minute = Math.round(
-                  bean.bean_roast_information.second_crack_minute * 60,
+              if (updated) {
+                this.__stored(
+                  await this.uiBeanStorage.update(bean, { touch: false }),
                 );
-                updated = true;
-              }
-              if (
-                updated &&
-                !(await this.uiBeanStorage.update(bean, { touch: false }))
-              ) {
-                notStored_v15++;
               }
             }
-            this.__logNotStored(_version, notStored_v15);
             break;
           }
           case 'UPDATE_16':
@@ -918,9 +904,9 @@ export class UIUpdate {
   }
 
   /**
-   * For the updates that would change entries a second time when they ran
-   * again on data they changed in part: writes that were not stored are only
-   * logged, and the update is recorded as done all the same.
+   * For the updates that would repair nothing by running again: writes that
+   * were not stored are only logged, and the update is recorded as done all
+   * the same.
    */
   private __logNotStored(_version: string, _notStored: number): void {
     if (_notStored > 0) {
