@@ -62,15 +62,17 @@ ion-list.toggle-rows ion-item {
 
 // In an item Ionic stretches a switch over the whole row (flex 1, width
 // 100%), which would squeeze the name to a letter per line.
+// The switch a target of 44 around its track of 32.
 ion-toggle {
   flex: none;
   width: auto;
   height: auto;
+  min-height: var(--bq-touch-target);
   padding-inline: var(--bq-space-2) var(--bq-space-1);
 }
 
-// The handle: dots of 24 in a target of 44, growing with the text, in full
-// contrast (Ionic draws its own lines at 40 %).
+// The handle: two lines of 24 in a target of 44, growing with the text, in
+// full contrast (Ionic draws its own lines at 40 %).
 ion-reorder {
   width: 44px;
   margin: 0;

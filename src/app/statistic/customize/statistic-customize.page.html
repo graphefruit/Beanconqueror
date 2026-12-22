@@ -1,14 +1,20 @@
+@let title = 'STATISTIC_CUSTOMIZE' | translate: { page: pageName() };
 <ion-header>
-  <app-header singleLine [title]="'STATISTIC_CUSTOMIZE' | translate: { page: pageName() }">
-    <ion-back-button
-      header-slot="start"
-      icon="beanconqueror-chevron-back"
-      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: pageName() }"
-      [defaultHref]="backHref"
-    />
+  <app-header class="bq-list-bar" singleLine title="">
+    <ng-container ngProjectAs="[header-slot=start]">
+      <ion-back-button
+        class="bq-backlink"
+        icon="chevron-back-outline"
+        [text]="pageName()"
+        [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: pageName() }"
+        [defaultHref]="backHref"
+      />
+      <app-bar-title [title]="title" titleId="statistic-customize-title" />
+    </ng-container>
   </app-header>
 </ion-header>
 <ion-content>
+  <app-list-head [title]="title" titleId="statistic-customize-title" searchName="" [searchable]="false" />
   <app-fields-preview-split listLabel="STATISTIC_CARDS" [split]="split()" [(view)]="view">
   <ng-template #list>
     <app-toggle-list
