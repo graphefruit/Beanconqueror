@@ -3,8 +3,11 @@ import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 /** At most this many photos of a pack go into one AI import. */
 export const AI_IMPORT_MAX_PHOTOS = 4;
 
-/** A step of the AI import while it waits: text read, language, analysis. */
-export type AiImportStage = 'read' | 'language' | 'analyse';
+/** A step of the AI import while it waits: text, product page, language, analysis. */
+export type AiImportStage = 'read' | 'page' | 'language' | 'analyse';
+
+/** What came of the product page given with the photos. */
+export type ProductPageResult = 'read' | 'unreadable' | 'otherCoffee';
 
 /** Why the AI import stopped, from the answer of the provider or the device. */
 export type AiImportProblem =
@@ -283,21 +286,26 @@ const STATE_KEYS: Readonly<Record<AiImportStepRow['state'], string>> = {
 
 const STAGE_KEYS: Readonly<Record<AiImportStage, string>> = {
   read: 'AI_IMPORT_WAIT_READ',
+  page: 'AI_IMPORT_WAIT_PAGE',
   language: 'AI_IMPORT_WAIT_LANGUAGE',
   analyse: 'AI_IMPORT_WAIT_ANALYSE',
 };
 
 /**
  * The steps of the import while it waits: the language is detected only on
- * the device; the cloud reads the text on the device and analyses it.
+ * the device; the cloud reads the text on the device, then the product page
+ * where one is given, and analyses both.
  */
 export function aiImportSteps(
   onDevice: boolean,
   current: AiImportStage,
+  withPage = false,
 ): readonly AiImportStepRow[] {
   const stages: readonly AiImportStage[] = onDevice
     ? ['read', 'language', 'analyse']
-    : ['read', 'analyse'];
+    : withPage
+      ? ['read', 'page', 'analyse']
+      : ['read', 'analyse'];
   const at = stages.indexOf(current);
   return stages.map((stage, index) => {
     const state = index < at ? 'done' : index === at ? 'running' : 'waiting';

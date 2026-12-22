@@ -690,4 +690,81 @@ describe('CloudFieldExtractionService', () => {
       }
     });
   });
+
+  describe('label and product page', () => {
+    const label = { name: 'Kiambu', roasting_date: '2026-12-01' };
+    const website = {
+      name: 'Kiambu AA',
+      roasting_date: '2026-12-20',
+      aromatics: 'Plum',
+      origins: [{ country: 'Kenya' }],
+    };
+
+    beforeEach(() => {
+      const settings = new Settings();
+      settings.ai_provider = AI_PROVIDER_ENUM.OPENAI;
+      settings.cloud_ai_api_key = 'test-key';
+      settings.cloud_ai_model = 'gpt-4o';
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: UILog, useValue: { log: () => undefined } },
+          { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+          {
+            provide: UISettingsStorage,
+            useValue: { getSettings: () => settings },
+          },
+        ],
+      });
+      service = TestBed.inject(CloudFieldExtractionService);
+    });
+
+    it('puts both together in one request', async () => {
+      mockFetchWithBeanJson({ label, website, same_coffee: true });
+
+      const { bean, otherCoffee } = await service.extractFromLabelAndPage(
+        'label text',
+        'page text',
+      );
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(otherCoffee).toBeFalse();
+      expect(bean.name).toBe('Kiambu');
+      expect(bean.roastingDate).toBe('2026-12-01');
+      expect(bean.aromatics).toBe('Plum');
+      expect(bean.bean_information[0].country).toBe('Kenya');
+    });
+
+    it('counts the label alone when the page is about another coffee', async () => {
+      mockFetchWithBeanJson({ label, website, same_coffee: false });
+
+      const { bean, otherCoffee } = await service.extractFromLabelAndPage(
+        'label text',
+        'page text',
+      );
+
+      expect(otherCoffee).toBeTrue();
+      expect(bean.aromatics).toBe('');
+      expect(bean.bean_information[0].country).toBe('');
+    });
+
+    it('takes an answer without the two sources as the label', async () => {
+      mockFetchWithBeanJson(label);
+
+      const { bean } = await service.extractFromLabelAndPage('a', 'b');
+
+      expect(bean.name).toBe('Kiambu');
+    });
+
+    it('takes decaf from the page where the label does not say', async () => {
+      mockFetchWithBeanJson({
+        label: { ...label, decaffeinated: 'NOT_FOUND' },
+        website: { decaffeinated: true },
+        same_coffee: true,
+      });
+
+      const { bean } = await service.extractFromLabelAndPage('a', 'b');
+
+      expect(bean.decaffeinated).toBeTrue();
+    });
+  });
 });

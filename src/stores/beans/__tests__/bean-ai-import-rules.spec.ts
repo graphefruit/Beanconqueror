@@ -274,6 +274,19 @@ describe('bean AI import rules', () => {
       ]);
     });
 
+    it('reads the product page between the photos and the analysis', () => {
+      expect(
+        aiImportSteps(false, 'page', true).map(({ key, state }) => [
+          key,
+          state,
+        ]),
+      ).toEqual([
+        ['AI_IMPORT_WAIT_READ', 'done'],
+        ['AI_IMPORT_WAIT_PAGE', 'running'],
+        ['AI_IMPORT_WAIT_ANALYSE', 'waiting'],
+      ]);
+    });
+
     it('reads and analyses in the cloud', () => {
       expect(aiImportSteps(false, 'read')).toEqual([
         {

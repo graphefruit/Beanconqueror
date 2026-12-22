@@ -1,0 +1,114 @@
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
+import { BEAN_MIX_ENUM } from '../../../enums/beans/mix';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
+import { emptyOrigin } from '../../../stores/beans/bean-origin-rules';
+import { TopLevelFieldsResult } from '../bean-extraction-types';
+import { BeanSource, mergeBeanSources } from '../bean-source-merge';
+
+function source(
+  topLevel: Partial<TopLevelFieldsResult> = {},
+  origins: Partial<IBeanInformation>[] = [],
+  beanMix = BEAN_MIX_ENUM.UNKNOWN,
+): BeanSource {
+  return {
+    topLevel: { name: '', roaster: '', weight: 0, ...topLevel },
+    origin: {
+      beanMix,
+      bean_information: origins.map((one) => ({ ...emptyOrigin(), ...one })),
+    },
+  };
+}
+
+const FULL_LABEL: TopLevelFieldsResult = {
+  name: 'Kiambu',
+  roaster: 'Nord',
+  weight: 250,
+  bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.FILTER,
+  decaffeinated: false,
+  aromatics: 'Plum',
+  cupping_points: 86,
+  roastingDate: '2026-12-01',
+};
+const FULL_PAGE: TopLevelFieldsResult = {
+  name: 'Kiambu AA Lot 3',
+  roaster: 'Nord Coffee GmbH',
+  weight: 1000,
+  bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.ESPRESSO,
+  decaffeinated: true,
+  aromatics: 'Plum, Lime',
+  cupping_points: 87.5,
+  roastingDate: '2026-12-20',
+};
+
+describe('mergeBeanSources', () => {
+  it('takes the bag from the label, aromas and points from the page', () => {
+    expect(
+      mergeBeanSources(source(FULL_LABEL), source(FULL_PAGE)).topLevel,
+    ).toEqual({ ...FULL_LABEL, aromatics: 'Plum, Lime', cupping_points: 87.5 });
+  });
+
+  it('fills what the label leaves open, but never the roast date', () => {
+    const label = source({
+      bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.UNKNOWN,
+    });
+
+    expect(mergeBeanSources(label, source(FULL_PAGE)).topLevel).toEqual({
+      ...FULL_PAGE,
+      roastingDate: undefined,
+    });
+  });
+
+  it('keeps what only the label says', () => {
+    const label = source(
+      FULL_LABEL,
+      [{ country: 'Kenya' }],
+      BEAN_MIX_ENUM.SINGLE_ORIGIN,
+    );
+
+    expect(mergeBeanSources(label, source())).toEqual(label);
+  });
+
+  it('takes a single origin from the page, completed from the label', () => {
+    const { origin } = mergeBeanSources(
+      source({}, [{ country: 'Kenia', farm: 'Karatu' }], BEAN_MIX_ENUM.BLEND),
+      source(
+        {},
+        [{ country: 'Kenya', elevation: '1800 MASL' }],
+        BEAN_MIX_ENUM.SINGLE_ORIGIN,
+      ),
+    );
+
+    expect(origin).toEqual({
+      beanMix: BEAN_MIX_ENUM.SINGLE_ORIGIN,
+      bean_information: [
+        {
+          ...emptyOrigin(),
+          country: 'Kenya',
+          farm: 'Karatu',
+          elevation: '1800 MASL',
+        },
+      ],
+    });
+  });
+
+  it('never mixes the origins of a blend', () => {
+    const label = source({}, [{ country: 'Brazil' }, { country: 'India' }]);
+    const page = source({}, [
+      { country: 'India', percentage: 40 },
+      { country: 'Brazil', percentage: 60 },
+    ]);
+
+    expect(mergeBeanSources(label, page).origin.bean_information).toEqual(
+      page.origin.bean_information,
+    );
+  });
+
+  it('keeps the blend of the label where the page names fewer origins', () => {
+    const label = source({}, [{ country: 'Brazil' }, { country: 'India' }]);
+    const page = source({}, [{ country: 'Brazil' }, {}]);
+
+    expect(mergeBeanSources(label, page).origin.bean_information).toEqual(
+      label.origin.bean_information,
+    );
+  });
+});

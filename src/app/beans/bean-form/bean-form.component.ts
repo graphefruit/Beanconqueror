@@ -67,6 +67,7 @@ import { ScaleSwitch } from '../../../services/scale-switch.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIImage } from '../../../services/uiImage';
+import type { ProductPageResult } from '../../../stores/beans/bean-ai-import-rules';
 import {
   beanFormLayout,
   cellNumberText,
@@ -186,6 +187,12 @@ const LABELS: Readonly<Record<string, string>> = {
   unfrozenDate: 'BEAN_DATA_UNFROZEN_DATE',
 };
 
+const PRODUCT_PAGE_TEXTS: Readonly<Record<ProductPageResult, string>> = {
+  read: 'AI_IMPORT_PAGE_READ',
+  unreadable: 'AI_IMPORT_PAGE_UNREADABLE',
+  otherCoffee: 'AI_IMPORT_PAGE_OTHER_COFFEE',
+};
+
 const ROASTING_TYPES: readonly ChoiceOption<string>[] = [
   { value: 'FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
   { value: 'ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
@@ -290,6 +297,8 @@ export class BeanFormComponent {
   public readonly recognised = input(false);
   /** How many photos of the pack the import read; 0 where it is not known. */
   public readonly photoCount = input(0);
+  /** What the import made of the product page, where one was given. */
+  public readonly productPage = input<ProductPageResult | undefined>(undefined);
   /** "Scan · AI import" at the top of a new bean; `aiImport` where the import is offered. */
   public readonly quickStart = input(false);
   public readonly aiImport = input(false);
@@ -470,6 +479,11 @@ export class BeanFormComponent {
       { count },
     );
     return `${from} ${fields}`;
+  });
+
+  protected readonly productPageText = computed(() => {
+    const result = this.productPage();
+    return result ? this.text(PRODUCT_PAGE_TEXTS[result]) : '';
   });
 
   private readonly roasterSuggest = computed<Suggest>(() => {

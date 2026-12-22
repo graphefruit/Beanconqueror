@@ -88,6 +88,38 @@ describe('BeansPage after the AI import', () => {
     });
   });
 
+  it('hands on what came of the product page', async () => {
+    const bean = new Bean();
+    outcome = {
+      kind: 'bean',
+      bean,
+      photos: [],
+      photoCount: 1,
+      page: 'unreadable',
+    };
+
+    await page.aiImport();
+
+    expect(openBeanForm).toHaveBeenCalledOnceWith({
+      template: bean,
+      reuseAttachments: false,
+      recognised: true,
+      photoCount: 1,
+      productPage: 'unreadable',
+    });
+  });
+
+  it('keeps the product page typed for the import when filling in by hand', async () => {
+    outcome = { kind: 'manual', photos: [], url: 'https://roaster.example/' };
+
+    await page.aiImport();
+
+    expect(openBeanForm).toHaveBeenCalledOnceWith({
+      template: { attachments: [], url: 'https://roaster.example/' },
+      reuseAttachments: false,
+    });
+  });
+
   it('fills in by hand without photos when they are not kept', async () => {
     outcome = { kind: 'manual', photos: [] };
 

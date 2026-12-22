@@ -757,6 +757,33 @@ describe('BeanFormComponent', () => {
     );
   });
 
+  for (const [result, said] of [
+    ['read', 'Completed with details from the website.'],
+    [
+      'unreadable',
+      'The website could not be read. All details come from the bag.',
+    ],
+    [
+      'otherCoffee',
+      'The website shows a different coffee. All details come from the bag.',
+    ],
+  ] as const) {
+    it(`says what the import made of the product page: ${result}`, async () => {
+      const { element } = await harness.open({
+        template: { name: 'Kiambu' },
+        recognised: true,
+        photoCount: 1,
+        productPage: result,
+      });
+
+      expect(
+        Array.from(element.querySelectorAll('p.recognised'), (line) =>
+          line.textContent?.trim(),
+        ),
+      ).toContain(said);
+    });
+  }
+
   describe('the photos of a template', () => {
     const template = () =>
       ({ name: 'Repeated', weight: 250, attachments: ['a.jpg'] }) as IBean;

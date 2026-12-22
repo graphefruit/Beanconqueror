@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 import { Bean } from '../../classes/bean/bean';
 import { errorSummary } from '../../classes/log/logSummary';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
+import type { ProductPageResult } from '../../stores/beans/bean-ai-import-rules';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import {
@@ -14,6 +15,13 @@ import { CameraOcrService, MultiPassOcrResult } from './camera-ocr.service';
 import { CloudFieldExtractionService } from './cloud-field-extraction.service';
 import { OcrMetadataService } from './ocr-metadata.service';
 import { AIReadinessResult } from './on-device-ai-bean-import.service';
+import { ProductPageService } from './product-page.service';
+
+/** The bean of an import; with a product page, what came of it. */
+export interface CloudBeanImport {
+  readonly bean: Bean;
+  readonly page?: ProductPageResult;
+}
 
 @Service()
 export class CloudAIBeanImportService {
@@ -22,6 +30,7 @@ export class CloudAIBeanImportService {
   private readonly ocrMetadata = inject(OcrMetadataService);
   private readonly cloudFieldExtraction = inject(CloudFieldExtractionService);
   private readonly cameraOcr = inject(CameraOcrService);
+  private readonly productPage = inject(ProductPageService);
 
   /**
    * Check if cloud AI is configured and ready to use.
@@ -47,16 +56,23 @@ export class CloudAIBeanImportService {
    *
    * @param photoPaths Array of file paths to process
    * @param progress Told each step as it starts
-   * @param signal Cancels the request to the provider
+   * @param signal Cancels the requests
+   * @param pageUrl The product page of the coffee, read beside the photos
    * @throws AIBeanImportError with step `ocr` when no photo holds text
    */
   public async extractBeanDataFromImages(
     photoPaths: string[],
     progress?: AiImportProgress,
     signal?: AbortSignal,
-  ): Promise<Bean> {
+    pageUrl?: string,
+  ): Promise<CloudBeanImport> {
     let currentStep: AIImportStep = 'init';
     try {
+      // The page loads while the photos are read.
+      const pageText = pageUrl
+        ? this.productPage.read(pageUrl, signal)
+        : undefined;
+
       // Step 1: Run OCR on all photos
       currentStep = 'ocr';
       progress?.('read');
@@ -65,10 +81,17 @@ export class CloudAIBeanImportService {
         throw new Error('No text found on the photos');
       }
 
+      let page: string | undefined;
+      if (pageText !== undefined) {
+        progress?.('page');
+        page = await pageText;
+      }
+
       // Step 2: Enrich with layout metadata and extract via cloud LLM
       currentStep = 'cloud_api';
       progress?.('analyse');
-      return await this.processOcrAndExtractBean(ocrResults, signal);
+      const read = await this.analyse(this.labelText(ocrResults), page, signal);
+      return pageUrl ? { page: 'unreadable', ...read } : read;
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error
@@ -93,25 +116,36 @@ export class CloudAIBeanImportService {
     }
   }
 
-  /**
-   * OCR post-processing and cloud field extraction: enriches the OCR
-   * results with layout metadata, then sends them to the cloud LLM.
-   */
-  private async processOcrAndExtractBean(
-    ocrResults: MultiPassOcrResult[],
-    signal?: AbortSignal,
-  ): Promise<Bean> {
-    const enrichedText =
-      ocrResults.length === 1
-        ? this.ocrMetadata.enrichWithLayoutMultiPass(ocrResults[0]).enrichedText
-        : this.ocrMetadata.enrichMultiplePhotosMultiPass(ocrResults);
+  /** Asks the provider about the label, with the text of the page where it was read. */
+  private async analyse(
+    label: string,
+    page: string | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<CloudBeanImport> {
+    if (page === undefined) {
+      // No language detection or vocabulary needed in the cloud.
+      return {
+        bean: await this.cloudFieldExtraction.extractAllFields(
+          label,
+          undefined,
+          undefined,
+          signal,
+        ),
+      };
+    }
+    const { bean, otherCoffee } =
+      await this.cloudFieldExtraction.extractFromLabelAndPage(
+        label,
+        page,
+        signal,
+      );
+    return { bean, page: otherCoffee ? 'otherCoffee' : 'read' };
+  }
 
-    // No language detection or vocabulary needed in the cloud.
-    return this.cloudFieldExtraction.extractAllFields(
-      enrichedText,
-      undefined,
-      undefined,
-      signal,
-    );
+  /** The text of the photos with its layout, as the prompt takes it. */
+  private labelText(ocrResults: MultiPassOcrResult[]): string {
+    return ocrResults.length === 1
+      ? this.ocrMetadata.enrichWithLayoutMultiPass(ocrResults[0]).enrichedText
+      : this.ocrMetadata.enrichMultiplePhotosMultiPass(ocrResults);
   }
 }
