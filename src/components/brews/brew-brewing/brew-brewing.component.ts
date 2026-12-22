@@ -1693,7 +1693,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The time shown has to be reset before this brew can start. */
   private startLocked(): 'device' | 'machine' | undefined {
     const graph = this.brewBrewingGraphEl;
-    const section = this.brewBrewingPreparationDeviceEl;
     return startLockedBy({
       seconds: this.data.brew_time,
       device:
@@ -1701,9 +1700,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         graph.pressureDeviceConnected() ||
         graph.temperatureDeviceConnected() ||
         !this.platform.is('capacitor'),
-      machine: section?.preparationDeviceConnected()
-        ? section.getPreparationDeviceType()
-        : undefined,
+      machine: this.brewBrewingPreparationDeviceEl?.brewMachine()?.type,
     });
   }
 

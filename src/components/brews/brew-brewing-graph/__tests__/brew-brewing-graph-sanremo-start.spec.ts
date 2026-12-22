@@ -1,4 +1,5 @@
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
@@ -14,12 +15,21 @@ describe('BrewBrewingGraphComponent Sanremo start', () => {
     startSlot = jasmine.createSpy('startSlot');
     device = { startShot, startSlot } as unknown as SanremoYOUDevice;
     showInfoToast = jasmine.createSpy('showInfoToast');
+    const params = { selectedMode, slot };
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype) as object,
       {
         uiToast: { showInfoToast },
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
-        data: { preparationDeviceBrew: { params: { selectedMode, slot } } },
+        data: { preparationDeviceBrew: { params } },
+        brewComponent: {
+          brewBrewingPreparationDeviceEl: {
+            brewMachine: () => ({
+              type: PreparationDeviceType.SANREMO_YOU,
+              choice: params,
+            }),
+          },
+        },
       },
     ) as unknown as typeof component;
   }

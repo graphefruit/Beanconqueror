@@ -324,12 +324,17 @@ export class BrewBrewingPreparationDeviceComponent
   public get preparationDevice(): ConnectedMachine | undefined {
     return this.device();
   }
-  /** The same machine as the rules of the start take it. */
-  public readonly brewMachine = computed<BrewMachine | undefined>(() =>
-    this.device()
-      ? { type: this.shownMachine().type, choice: this.targets() ?? {} }
-      : undefined,
-  );
+  /**
+   * The connected machine as the rules of the start take it: the bar offers
+   * the start and the graph runs it from the same one.
+   */
+  public readonly brewMachine = computed<BrewMachine | undefined>(() => {
+    // Always read, as it tells when the plain settings of the brew change.
+    const choice = this.targets() ?? {};
+    return this.device() && this.preparationDeviceConnected()
+      ? { type: this.shownMachine().type, choice }
+      : undefined;
+  });
 
   protected readonly xenia = computed(() => this.deviceOf(XeniaDevice));
   protected readonly meticulous = computed(() =>

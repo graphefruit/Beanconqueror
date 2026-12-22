@@ -384,8 +384,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     it('gives the general hint with a Meticulous connected', async () => {
       Object.assign(component, {
         brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
-          getPreparationDeviceType: () => PreparationDeviceType.METICULOUS,
+          brewMachine: () => ({
+            type: PreparationDeviceType.METICULOUS,
+            choice: {},
+          }),
         },
       });
 

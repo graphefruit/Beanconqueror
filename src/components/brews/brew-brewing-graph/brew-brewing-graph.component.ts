@@ -2511,7 +2511,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
         PreparationDeviceType.XENIA
     ) {
-      if (this.startsShotOf(PreparationDeviceType.XENIA)) {
+      if (this.whoStartsShot() === 'app') {
         this.uiLog.log(`Xenia Script - Script start -  Trigger script`);
         const prepDeviceCall: XeniaDevice = this.brewComponent
           .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
@@ -2581,7 +2581,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const prepDeviceCall: MeticulousDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
 
-      if (this.startsShotOf(PreparationDeviceType.METICULOUS)) {
+      if (this.whoStartsShot() === 'app') {
         this.uiLog.log(
           `A Meticulous profile was choosen, execute it - ${this.data.preparationDeviceBrew.params.chosenProfileId}`,
         );
@@ -3319,25 +3319,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return !!this.brewComponent?.brewBrewingPreparationDeviceEl?.machineEndsShot();
   }
 
-  /** The bar takes its main button from the same rule. */
-  private shotStartOf(type: PreparationDeviceType): ShotStart {
-    const choice = this.data.preparationDeviceBrew?.params ?? {};
-    return shotStart({ type, choice });
-  }
-
-  /** The brew starts this machine. */
-  private startsShotOf(type: PreparationDeviceType): boolean {
-    return this.shotStartOf(type) === 'app';
+  /** The bar takes its main button from the same machine and rule. */
+  private whoStartsShot(): ShotStart {
+    return shotStart(
+      this.brewComponent?.brewBrewingPreparationDeviceEl?.brewMachine(),
+    );
   }
 
   /** A tap leaves the start to the machine; a device that starts the timer does not. */
   private isLeftToMachine(_event: unknown): boolean {
-    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
     return (
       _event === undefined &&
       !this.baristamode &&
-      section?.preparationDeviceConnected() === true &&
-      this.shotStartOf(section.getPreparationDeviceType()) === 'machine'
+      this.whoStartsShot() === 'machine'
     );
   }
 
@@ -3351,7 +3345,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Starts the chosen program or place; listening modes leave the start to the machine. */
   private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
-    if (!this.startsShotOf(PreparationDeviceType.SANREMO_YOU)) {
+    if (this.whoStartsShot() !== 'app') {
       return;
     }
     const { selectedMode, slot } = this.data.preparationDeviceBrew.params;
