@@ -33,6 +33,7 @@ import {
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
 import { numberText } from '../../stores/core/number-text';
+import { roundedNumber } from '../../stores/core/rounded-number';
 import {
   coffeeBrewTimeShown,
   durationShown,
@@ -460,24 +461,13 @@ export class Brew implements IBrew {
     ) {
       // #262
       // ey=(tds*total water)/dose
-      return this.toFixedIfNecessary(
-        (brewQuantity * tds) / grindWeight,
-        2,
-      ).toString();
+      return roundedNumber((brewQuantity * tds) / grindWeight, 2).toString();
     }
 
-    return this.toFixedIfNecessary(
+    return roundedNumber(
       (brewBeverageQuantity * tds) / grindWeight,
       2,
     ).toString();
-  }
-
-  private toFixedIfNecessary(value, dp) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return 0;
-    }
-    return +parsedFloat.toFixed(dp);
   }
 
   /** "1 : 16,7" in `language`, the app language where it is shown; a dash without dose or quantity. */
