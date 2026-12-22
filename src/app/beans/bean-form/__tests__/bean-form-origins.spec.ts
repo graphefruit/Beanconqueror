@@ -1,3 +1,4 @@
+import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { ingestBean } from '../../../../stores/beans/bean.store';
@@ -207,5 +208,69 @@ describe('BeanFormComponent with a field of an origin typed anew', () => {
     await press(heads()[0]);
     expect(field('country').value).toBe('Kenya');
     expect(places()).toContain('purchasing_price');
+  });
+});
+
+/**
+ * The mix and the origins have a switch each. A new installation of 8.x had
+ * the mix on and the origins off, and an update keeps that.
+ */
+describe('BeanFormComponent with the mix and the origins switched one by one', () => {
+  let harness: BeanPageHarness;
+  let page: BeanFormComponent;
+  let element: HTMLElement;
+  let render: () => Promise<void>;
+
+  afterEach(() => element.remove());
+
+  async function open(mix: boolean, origins: boolean): Promise<void> {
+    const entry = {
+      name: 'Kiambu',
+      config: { uuid: 'kiambu', unix_timestamp: 1 },
+      bean_information: [{ country: 'Kenya' }],
+    };
+    harness = new BeanPageHarness();
+    await harness.setUp({ BEANS: [entry] });
+    const settings = new Settings();
+    settings.bean_manage_parameters.beanMix = mix;
+    settings.bean_manage_parameters.bean_information = origins;
+    harness.form.settings.set(settings);
+    ({ page, element, render } = await harness.open({
+      bean: ingestBean(JSON.stringify(entry)),
+    }));
+    await BeanPageHarness.unfold(element, render);
+  }
+
+  /** Where the form shows `part`: in its group or in "More fields". */
+  const places = (part: string) =>
+    [...element.querySelectorAll(`app-bean-origins ${part}`)].map((shown) =>
+      shown.closest('#bean-form-more') ? 'more' : 'group',
+    );
+
+  for (const mix of [true, false]) {
+    for (const origins of [true, false]) {
+      it(`shows each of them once with the mix ${mix ? 'on' : 'off'} and the origins ${origins ? 'on' : 'off'}`, async () => {
+        await open(mix, origins);
+
+        expect(places('[id$="-mix"]')).toEqual([mix ? 'group' : 'more']);
+        expect(places('.origin')).toEqual([origins ? 'group' : 'more']);
+      });
+    }
+  }
+
+  it('stores a blend chosen with the origins off, and keeps the origins', async () => {
+    await open(true, false);
+    const blend = [
+      ...element.querySelectorAll<HTMLElement>(
+        'app-bean-origins [role="radio"]',
+      ),
+    ].at(-1);
+    blend.click();
+    await render();
+    await page.save();
+
+    const stored = harness.db.entry<IBean>('BEANS', 'kiambu');
+    expect(stored.beanMix).toBe('BLEND' as IBean['beanMix']);
+    expect(stored.bean_information[0].country).toBe('Kenya');
   });
 });

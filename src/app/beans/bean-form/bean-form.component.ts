@@ -430,12 +430,17 @@ export class BeanFormComponent {
       })),
     };
   });
-  protected readonly originPart = computed(() =>
-    this.layout().sections.origin.includes('beanMix') ? 'all' : 'origins',
+  protected readonly showOrigins = computed(
+    () => this.layout().sections.origin.length > 0,
   );
-  protected readonly showOrigins = computed(() =>
-    this.layout().sections.origin.includes('bean_information'),
-  );
+  /** The mix and the origins have a switch each. */
+  protected readonly originPart = computed(() => {
+    const { origin } = this.layout().sections;
+    if (!origin.includes('bean_information')) {
+      return 'mix';
+    }
+    return origin.includes('beanMix') ? 'all' : 'origins';
+  });
   protected readonly moreLabelled = computed(
     () => this.layout().more.length > 1,
   );
