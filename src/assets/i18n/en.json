@@ -1531,6 +1531,7 @@
     "BEAN_ARCHIVE_SHEET_KEEP_OTHER": "Your {{count}} brews stay.",
     "BEAN_ARCHIVE_SHEET_WHERE": "You’ll find the bean under “Archive” in the filter.",
     "BEAN_ARCHIVE_SHEET_LEFT": "{{grams}} g left – the bag looks finished.",
+    "BEAN_ARCHIVE_SHEET_FROZEN": "All of it is frozen.",
     "BEAN_ARCHIVE_SHEET_SUGGESTED_ONE": "Suggested from 1 rated brew",
     "BEAN_ARCHIVE_SHEET_SUGGESTED_TWO": "Suggested from {{count}} rated brews",
     "BEAN_ARCHIVE_SHEET_SUGGESTED_FEW": "Suggested from {{count}} rated brews",

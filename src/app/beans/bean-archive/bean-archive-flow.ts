@@ -37,6 +37,14 @@ import { BeanArchiveSheetComponent } from './bean-archive-sheet.component';
 
 type BeanEntry = DeepReadonly<IBean>;
 
+/** Why the bean goes to the archive, when not chosen in its menu. */
+export interface ArchiveCause {
+  /** The grams a brew left in its bag: the sheet always comes up and names them. */
+  readonly left?: number;
+  /** All of the bag went into frozen portions: the sheet says so. */
+  readonly frozen?: boolean;
+}
+
 /**
  * Archiving a bean and taking it back, each with Undo in the message after
  * it. Archiving asks the rating and note the bean form shows in a sheet;
@@ -57,11 +65,11 @@ export class BeanArchiveFlow {
   private readonly storage = inject(UIStorage);
   private readonly beans = inject(BeanStore);
 
-  /**
-   * Resolves whether the bean went to the archive. With `left`, the grams
-   * a brew left in its bag, the sheet always comes up and names them.
-   */
-  public async archive(bean: BeanEntry, left?: number): Promise<boolean> {
+  /** Resolves whether the bean went to the archive. */
+  public async archive(
+    bean: BeanEntry,
+    cause: ArchiveCause = {},
+  ): Promise<boolean> {
     this.analytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.ARCHIVE,
@@ -77,8 +85,8 @@ export class BeanArchiveFlow {
       );
     const asks = archiveAsks(this.settings().bean_manage_parameters);
     let after: ArchivedValues | undefined = before;
-    if (asks.rating || asks.note || left !== undefined) {
-      after = await this.ask(bean, before, asks, save, left);
+    if (asks.rating || asks.note || cause.left !== undefined) {
+      after = await this.ask(bean, before, asks, save, cause);
     } else if (!(await save(before))) {
       after = undefined;
     }
@@ -110,7 +118,7 @@ export class BeanArchiveFlow {
     if (!asksEmpty(asked, uuid, weight)) {
       return false;
     }
-    const archived = await this.archive(bean, left);
+    const archived = await this.archive(bean, { left });
     const inStock = (one: string) =>
       this.beans.byUuid().get(one)?.finished === false;
     try {
@@ -146,7 +154,7 @@ export class BeanArchiveFlow {
     before: ArchivedValues,
     asks: ReturnType<typeof archiveAsks>,
     save: (values: ArchivedValues) => Promise<boolean>,
-    left: number | undefined,
+    cause: ArchiveCause,
   ): Promise<ArchivedValues | undefined> {
     const settings = this.settings();
     const ratings = brewRatingsOfBean(
@@ -176,7 +184,8 @@ export class BeanArchiveFlow {
           Number(settings.bean_rating_steps) || 1,
         ),
         note: before.note,
-        left,
+        left: cause.left,
+        frozen: cause.frozen === true,
         language: this.translate.getCurrentLang() ?? 'en',
         save,
       },
