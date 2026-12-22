@@ -46,7 +46,7 @@ export function flowOfReading(
     return { elapsed: 0, flow: 0 };
   }
   const last = readings[readings.length - 1];
-  const elapsed = readings.length > 2 ? last.unixTime - before.unixTime : 0;
+  const elapsed = last.unixTime - before.unixTime;
   const flow = (last.smoothedWeight - before.smoothedWeight) * (1000 / elapsed);
   return { elapsed, flow: Number.isNaN(flow) ? 0 : flow };
 }

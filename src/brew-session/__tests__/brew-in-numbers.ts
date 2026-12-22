@@ -23,16 +23,6 @@ function timeOf({ brew_time }: { brew_time: string }): number {
   return second + place / 100;
 }
 
-/**
- * The flow with each reading. An endless one counts as 0: that is wrong today,
- * see 'has no endless flow when the weight changes between the first two
- * readings', and with it the numbers of those brews will change.
- */
-const flowOf = (samples: BrewFlow['realtimeFlow']) =>
-  samples.map(({ flow_value }) =>
-    Number.isFinite(flow_value) ? flow_value : 0,
-  );
-
 /** Every series of a graph that has samples, each as counted() says. */
 export function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
   const clock = (time: string) => Date.parse(`2026-01-15T${time}`);
@@ -46,10 +36,10 @@ export function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
     weightBefore: flow.weight.map((sample) => sample.old_weight),
     smoothed: flow.weight.map((sample) => sample.actual_smoothed_weight),
     raw: flow.weight.map((sample) => sample.not_mutated_weight),
-    flow: flowOf(flow.realtimeFlow),
+    flow: flow.realtimeFlow.map(({ flow_value }) => flow_value),
     flowPerSecond: flow.waterFlow.map(({ value }) => value),
     secondWeight: flow.weightSecond.map((sample) => sample.actual_weight),
-    secondFlow: flowOf(flow.realtimeFlowSecond),
+    secondFlow: flow.realtimeFlowSecond.map(({ flow_value }) => flow_value),
     pressureTime: flow.pressureFlow.map(timeOf),
     pressure: flow.pressureFlow.map((sample) => sample.actual_pressure),
     temperatureTime: flow.temperatureFlow.map(timeOf),

@@ -103,11 +103,22 @@ describe('flowOfReading', () => {
     expect(flowOfReading(weighed(1, 2, 3), 9)).toEqual({ elapsed: 0, flow: 0 });
   });
 
+  it('goes by the time between them with the first two readings, too', () => {
+    expect(flowOfReading(weighed(0, 0.5), 0)).toEqual({
+      elapsed: 100,
+      flow: 5,
+    });
+  });
+
   itKnownWrong(
-    'is never endless, also when the weight changes between the first two readings',
-    'the time between them counts as 0',
+    'is not endless when a scale that was held up sends its readings all at once',
+    'no time lies between them, and the change is divided by it',
     () => {
-      const { flow } = flowOfReading(weighed(0, 0.5), 0);
+      const atOnce = weighed(1, 2, 3, 4).map((reading) => ({
+        ...reading,
+        unixTime: 2000,
+      }));
+      const { flow } = flowOfReading([...weighed(0), ...atOnce], 4);
       expect(Number.isFinite(flow)).toBeTrue();
     },
   );
@@ -121,7 +132,7 @@ describe('flowOfReading', () => {
         { readings: weights.map((grams, i) => [i * 100, grams]) },
         POUR_OVER,
       );
-      expect(Math.max(...flows.slice(2))).toBeLessThan(70);
+      expect(Math.max(...flows)).toBeLessThan(70);
     },
   );
 });

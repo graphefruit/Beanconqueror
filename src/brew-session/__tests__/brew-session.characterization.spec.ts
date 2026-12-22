@@ -94,8 +94,8 @@ describe('Brew session', () => {
         weightBefore: [1492, 641294325.5],
         smoothed: [1492, 640782822],
         raw: [1492, 641674654.5],
-        flow: [1492, 3839731.685],
-        flowPerSecond: [1488, 3623834.578],
+        flow: [1492, 3839734.274],
+        flowPerSecond: [1488, 3624195.125],
       });
       expect(brew.brew_time).toBe(149);
       expect(brew.brew_quantity).toBe(701.1);
@@ -120,18 +120,7 @@ describe('Brew session', () => {
       );
       // Four pours, each from the first second to the one after it. Less than
       // half a gram in a second is a drop, and no pour.
-      expect(changes).toEqual([
-        wrongToday(
-          'has no endless flow when the weight changes between the first two readings',
-        ),
-        13,
-        32,
-        43,
-        52,
-        86,
-        99,
-        109,
-      ]);
+      expect(changes).toEqual([0, 13, 32, 43, 52, 86, 99, 109]);
     });
 
     it('runs the timer of the scale along and opens the live view', async () => {
@@ -178,14 +167,10 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_quantity).toBe(12);
     });
 
-    itKnownWrong(
-      'has no endless flow when the weight changes between the first two readings',
-      'stores Infinity, as the time between them counts as 0, and no flow for the whole first second',
-      async () => {
-        await driver.play(filter, { to: 1000 });
-        expect(flows().every(Number.isFinite)).toBeTrue();
-      },
-    );
+    it('has no endless flow when the weight changes between the first two readings', async () => {
+      await driver.play(filter, { to: 1000 });
+      expect(flows().every(Number.isFinite)).toBeTrue();
+    });
   });
 
   describe('an espresso on a scale', () => {
@@ -837,8 +822,8 @@ describe('Brew session', () => {
         weightBefore: [749, 83285742.2],
         smoothed: [749, 82962213.7],
         raw: [749, 86714934.1],
-        flow: [749, 2068657.075],
-        flowPerSecond: [740, 1198157.928],
+        flow: [749, 2068659.664],
+        flowPerSecond: [740, 1198518.475],
       });
     });
 
@@ -1130,6 +1115,18 @@ describe('Brew session', () => {
     expect(toScale).toEqual(['START', 'STOP']);
   });
 
+  itKnownWrong(
+    'has a flow when the scale connects only after the start',
+    'with every change of the weight it is endless, as a brew that starts without a device notes no start for the time of its readings',
+    async () => {
+      await start(POUR_OVER, { scale: undefined });
+      await driver.wait(2000);
+      await driver.connectScale(new RecordedScale());
+      await driver.play(filter, { to: 3000 });
+      expect(flows().every(Number.isFinite)).toBeTrue();
+    },
+  );
+
   describe('something put on the scale', () => {
     const play = async (style: PREPARATION_STYLE_TYPE) => {
       await start(style);
@@ -1332,8 +1329,8 @@ describe('Brew session', () => {
       weightBefore: [600, 42252936.3],
       smoothed: [600, 42114673.9],
       raw: [600, 42359971.3],
-      flow: [600, 1046061.484],
-      flowPerSecond: [590, 909945.388],
+      flow: [600, 1046064.073],
+      flowPerSecond: [590, 910305.936],
     });
   });
 
@@ -1388,10 +1385,10 @@ describe('Brew session', () => {
       weightBefore: [200, 2666600],
       smoothed: [200, 2640484.5],
       raw: [200, 2686700],
-      flow: [200, 200811.057],
-      flowPerSecond: [199, 198488.375],
+      flow: [200, 200821.057],
+      flowPerSecond: [199, 198764.286],
       secondWeight: [200, 2149360],
-      secondFlow: [200, 160639.536],
+      secondFlow: [200, 160647.536],
     });
   });
 
