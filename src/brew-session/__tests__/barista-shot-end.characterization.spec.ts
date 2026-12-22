@@ -1,0 +1,326 @@
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { itKnownWrong } from '../../test-utils/known-wrong';
+import { useBaristaMode } from './barista-mode';
+import { inNumbers, weighed } from './brew-in-numbers';
+import { ENDS_WHEN_DRY } from './brew-session-driver';
+import { SHOT_ENDED, SHOT_STARTED, STOP_P1, stopOf } from './machine-stubs';
+import { SET_BACK } from './recorded-devices';
+import cupRemoved from './recordings/cup-removed.json';
+import fastShot from './recordings/fast-shot.json';
+import stopAtWeight from './recordings/stop-at-weight.json';
+
+/** "Stop when the weight no longer changes" is off, as in a new installation. */
+const SETTING_OFF: Partial<ISettings> = {
+  bluetooth_scale_espresso_stop_on_no_weight_change: false,
+};
+
+/**
+ * What ends a shot of the barista mode, what is stored of it and when the next
+ * one can come. Whole shots with all they record are in
+ * barista-shot.characterization.spec.ts.
+ */
+describe('A barista shot', () => {
+  const open = useBaristaMode();
+
+  it('ends once the coffee is dry when the machine ends it short of its weight', async () => {
+    const stored = { stopAtWeightP1: 60 };
+    const { driver, pull } = await open({ stored });
+    await pull(1, stopAtWeight, 33_000);
+
+    const { shots, toMachine, machine, messages } = driver.result();
+    expect(shots.map(({ brew }) => brew)).toEqual([
+      jasmine.objectContaining({
+        pressure_profile: 'P1',
+        brew_time: 37,
+        brew_beverage_quantity: 35.9,
+        desired_beverage_quantity: 60,
+        stopped_by_weight: false,
+      }),
+    ]);
+    expect(toMachine).toEqual([]);
+    expect(machine).toEqual(stored);
+    expect(messages).toEqual([SHOT_STARTED]);
+  });
+
+  it('does not end while the machine runs, also when the coffee pauses', async () => {
+    const { driver, pull } = await open({ stored: {} });
+    const grams = (second: number) =>
+      second < 15 ? Math.max(0, second - 5) : Math.max(10, second - 12);
+    const recording = weighed(40, (second) => Math.min(20, grams(second)));
+    await pull(4, recording, 32_000);
+    expect(
+      driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
+    ).toEqual([20]);
+  });
+
+  it('ends with the machine where there is no scale', async () => {
+    const { driver, machine } = await open({ scale: null });
+    machine.pressProgram(1);
+    await driver.wait(20_000);
+    expect(driver.result().shots).toEqual([]);
+    machine.endShot();
+    await driver.wait(500);
+
+    const { shots, toMachine, messages } = driver.result();
+    expect(shots.map(({ brew }) => brew)).toEqual([
+      jasmine.objectContaining({
+        pressure_profile: 'P1',
+        brew_time: 20,
+        brew_beverage_quantity: 0,
+        stopped_by_weight: false,
+      }),
+    ]);
+    expect(toMachine).toEqual([]);
+    expect(messages).toEqual([
+      SHOT_STARTED,
+      jasmine.stringMatching(/\.SHOT_ENDED$/),
+    ]);
+  });
+
+  describe('whose cup is taken away at last', () => {
+    /** How many shots are stored when the coffee has long been dry, and once the cup is gone. */
+    const storedShots = async (settings: Partial<ISettings>) => {
+      const { driver, machine } = await open({ stored: {}, settings });
+      machine.pressProgram(4);
+      await driver.play(cupRemoved, { to: 33_000 });
+      machine.endShot();
+      await driver.play(cupRemoved, { from: 33_000, to: 40_000 });
+      await driver.wait(6000);
+      const dry = driver.result().shots.length;
+      await driver.play(cupRemoved, { from: 46_000 });
+      await driver.wait(3000);
+      return { dry, cupGone: driver.result().shots.length };
+    };
+
+    it('has ended before with the setting on', async () => {
+      expect(await storedShots(ENDS_WHEN_DRY)).toEqual({ dry: 1, cupGone: 1 });
+    });
+
+    it('ends with that at the latest with the setting off', async () => {
+      expect((await storedShots(SETTING_OFF)).cupGone).toBe(1);
+    });
+
+    itKnownWrong(
+      'has ended before also with the setting off',
+      'its time runs on until the cup is gone',
+      async () => {
+        expect((await storedShots(SETTING_OFF)).dry).toBe(1);
+      },
+    );
+  });
+
+  it('is left to the machine by a program without a weight', async () => {
+    const { driver, pull } = await open({ stored: { stopAtWeightP2: 36 } });
+    await pull(1, stopAtWeight, 36_000);
+    expect(driver.result().toMachine).toEqual([]);
+    expect(driver.result().messages).toEqual([SHOT_STARTED]);
+  });
+
+  for (const [program, name] of [
+    [2, 'P2'],
+    [3, 'P3'],
+    [4, 'M'],
+  ] as const) {
+    it(`is stored with the name and the weight of ${name}, and teaches the lag of ${name} alone`, async () => {
+      const stored = {
+        stopAtWeightP1: 20,
+        stopAtWeightP2: 21,
+        stopAtWeightP3: 22,
+        stopAtWeightM: 23,
+        [`stopAtWeight${name}`]: 36,
+      };
+      const { driver, pull } = await open({ stored });
+      await pull(program, fastShot);
+
+      const { shots, machine } = driver.result();
+      expect(shots.map(({ brew }) => brew)).toEqual([
+        jasmine.objectContaining({
+          pressure_profile: name,
+          desired_beverage_quantity: 36,
+          stopped_by_weight: true,
+        }),
+      ]);
+      expect(machine).toEqual({ ...stored, [`residualLagTime${name}`]: 0.85 });
+    });
+  }
+
+  it('counts twice what is in the one of two cups that is on the scale', async () => {
+    const { driver, pull } = await open({
+      stored: { stopAtWeightP2: 60 },
+      settings: {
+        ...ENDS_WHEN_DRY,
+        bluetooth_scale_espresso_just_one_cup: true,
+      },
+    });
+    await driver.barista.weighOneOfTwoCups();
+    await pull(2, stopAtWeight);
+    const { shots, toMachine } = driver.result();
+    expect(shots[0].brew.brew_beverage_quantity).toBe(71.8);
+    expect(toMachine).toEqual([[29788, stopOf(2)]]);
+  });
+
+  itKnownWrong(
+    'is stored with the temperature the machine brewed with',
+    'the shot says 0 °C',
+    async () => {
+      const { driver, pull } = await open();
+      await pull(1, fastShot);
+      expect(driver.result().shots[0].brew.brew_temperature).toBe(93);
+    },
+  );
+
+  it('opens no live view, and is stored without a countdown', async () => {
+    const { driver, pull } = await open({
+      settings: {
+        ...ENDS_WHEN_DRY,
+        bluetooth_scale_maximize_on_start_timer: true,
+        brew_save_automatic_active: true,
+      },
+    });
+    await pull(1, fastShot);
+    const { dialogs, messages, shots } = driver.result();
+    expect(dialogs).toEqual([]);
+    expect(messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
+    expect(shots.length).toBe(1);
+  });
+
+  describe('that the machine ended ahead of the app', () => {
+    /** The coffee that still drips takes the weight over the target. */
+    const endedByTheMachine = async () => {
+      const { driver, pull } = await open();
+      await pull(1, stopAtWeight, 32_500);
+      return driver.result();
+    };
+
+    it('is sent no stop, which would start another one', async () => {
+      expect((await endedByTheMachine()).toMachine).toEqual([]);
+    });
+
+    itKnownWrong(
+      'teaches no lag',
+      'what drips after it counts as if the app had stopped the shot',
+      async () => {
+        const { machine } = await endedByTheMachine();
+        expect(machine).toEqual({ stopAtWeightP1: 36 });
+      },
+    );
+
+    itKnownWrong(
+      'is not stored as one that the weight stopped',
+      'its last drops reach the weight, which is enough',
+      async () => {
+        const [{ brew }] = (await endedByTheMachine()).shots;
+        expect(brew.stopped_by_weight).toBeFalse();
+      },
+    );
+  });
+
+  describe('on a phone that has trouble storing it', () => {
+    it('is said to be lost when there is no room for it', async () => {
+      const { driver, pull } = await open({
+        unseen: [
+          jasmine.stringContaining('write failed'),
+          jasmine.stringContaining('BARISTAMODE_BREWS - 1 entries'),
+        ],
+      });
+      driver.failStoring('shots');
+      await pull(1, fastShot);
+      await driver.waitForMessage('STORAGE_SAVE_FAILED');
+      expect(driver.result().shots).toEqual([]);
+    });
+
+    it('is stored without its graph when there is no room for that, and the app says so', async () => {
+      const { driver, pull } = await open({
+        unseen: [jasmine.stringContaining('flow profile of the shot')],
+      });
+      driver.failStoring('graphs');
+      await pull(1, fastShot);
+      const { shots, messages } = driver.result();
+      expect(shots.map(({ brew }) => brew)).toEqual([
+        jasmine.objectContaining({
+          brew_beverage_quantity: 35.7,
+          flow_profile: '',
+        }),
+      ]);
+      expect(messages).toContain('BARISTAMODE_SHOT_GRAPH_NOT_SAVED');
+    });
+
+    itKnownWrong(
+      'is stored whole when that takes its time',
+      'everything is set back for the next shot after a second, so its time is 0 and its graph is empty',
+      async () => {
+        const { driver, pull } = await open();
+        driver.storeSlowly(1500);
+        await pull(1, fastShot);
+        await driver.wait(5000);
+        expect(
+          driver
+            .result()
+            .shots.map(({ brew, flow }) => [
+              brew.brew_time,
+              flow?.weight.length,
+            ]),
+        ).toEqual([[10, 108]]);
+      },
+    );
+  });
+
+  describe('that follows another one', () => {
+    it('finds the scale set back and the graph empty a second later', async () => {
+      const { driver, machine, scale } = await open();
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      expect(driver.result().toScale).toEqual([...SET_BACK, 'START', 'STOP']);
+      await driver.wait(1200);
+
+      const { toScale, flow, brew } = driver.result();
+      expect(toScale).toEqual([...SET_BACK, 'START', 'STOP', ...SET_BACK]);
+      expect(inNumbers(flow)).toEqual({});
+      expect(brew.brew_time).toBe(0);
+
+      scale.put({ brew: 0 });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      expect(
+        driver
+          .result()
+          .shots.map((shot) => [
+            shot.brew.brew_time,
+            shot.brew.brew_beverage_quantity,
+            shot.flow.weight.length,
+          ]),
+      ).toEqual([
+        [10, 35.7, 108],
+        [10, 35.7, 108],
+      ]);
+      expect(driver.result().toMachine.length).toBe(2);
+    });
+
+    itKnownWrong(
+      'is stopped at its weight also when it starts within that second',
+      'the scale is let go right after its start, so nothing is weighed',
+      async () => {
+        const { driver, machine, scale } = await open();
+        machine.pressProgram(1);
+        await driver.play(fastShot);
+        await driver.wait(300);
+        scale.put({ brew: 0 });
+        machine.pressProgram(1);
+        await driver.play(fastShot);
+        expect(driver.result().toMachine.map(([, command]) => command)).toEqual(
+          [STOP_P1, STOP_P1],
+        );
+      },
+    );
+
+    itKnownWrong(
+      'is not the same one once more, which the machine takes a moment to stop',
+      'with the setting off, what it still reports a second later counts as another shot',
+      async () => {
+        const { driver, pull } = await open({ settings: SETTING_OFF });
+        await pull(1, fastShot);
+        expect(driver.result().shots.length).toBe(1);
+      },
+    );
+  });
+});
