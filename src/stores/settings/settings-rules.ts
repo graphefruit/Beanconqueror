@@ -152,7 +152,7 @@ export function modelPlaceholder(provider: AI_PROVIDER_ENUM): string {
     case AI_PROVIDER_ENUM.GOOGLE:
       return 'gemini-2.0-flash';
     case AI_PROVIDER_ENUM.ANTHROPIC:
-      return 'claude-sonnet-4-20250514';
+      return 'claude-haiku-5-5';
     case AI_PROVIDER_ENUM.MISTRAL:
       return 'mistral-small-latest';
     case AI_PROVIDER_ENUM.OPENROUTER:
