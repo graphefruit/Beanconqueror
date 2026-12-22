@@ -29,15 +29,10 @@ interface Shown {
   temperature: boolean;
 }
 
-interface Machine {
-  connected: boolean;
-  type: PreparationDeviceType;
-}
-
 describe('BrewFlowComponent from signals', () => {
   let fixture: ComponentFixture<BrewFlowComponent>;
   let shown: ReturnType<typeof signal<Shown>>;
-  let machine: ReturnType<typeof signal<Machine>>;
+  let machine: ReturnType<typeof signal<PreparationDeviceType | undefined>>;
   let buttons: ReturnType<typeof signal<BrewBarButtons>>;
   let ignored: ReturnType<typeof signal<boolean>>;
   let silence: ReturnType<typeof signal<string[]>>;
@@ -53,7 +48,7 @@ describe('BrewFlowComponent from signals', () => {
 
   beforeEach(() => {
     shown = signal({ scale: false, pressure: false, temperature: false });
-    machine = signal({ connected: false, type: PreparationDeviceType.NONE });
+    machine = signal(undefined);
     buttons = signal<BrewBarButtons>({
       phase: 'before',
       side: [],
@@ -146,11 +141,8 @@ describe('BrewFlowComponent from signals', () => {
       get uiTemperatureConnected() {
         return shown().temperature;
       },
-      get uiPreparationDeviceConnected() {
-        return machine().connected;
-      },
       get uiPreparationDeviceType() {
-        return machine().type;
+        return machine();
       },
       uiSmartScaleSupportsTaring: false,
       uiSmartScaleConnectedSupportsTwoWeights: false,
@@ -169,14 +161,6 @@ describe('BrewFlowComponent from signals', () => {
     const brewComponent = {
       brewBrewingGraphEl: graph,
       graph: () => graph,
-      brewBrewingPreparationDeviceEl: {
-        get uiPreparationDeviceConnected() {
-          return machine().connected;
-        },
-        get uiPreparationDeviceType() {
-          return machine().type;
-        },
-      },
       choosenPreparation: { style_type: PREPARATION_STYLE_TYPE.ESPRESSO },
       barButtons: buttons,
       barClock: () => '0:00',
@@ -277,7 +261,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('weighs with the Meticulous and shows its pressure', () => {
-    machine.set({ connected: true, type: PreparationDeviceType.METICULOUS });
+    machine.set(PreparationDeviceType.METICULOUS);
     fixture.detectChanges();
 
     expect(values()).toEqual(['weight', 'flow', 'pressure']);

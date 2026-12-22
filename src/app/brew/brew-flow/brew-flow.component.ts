@@ -183,21 +183,16 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   private readonly dripTaken = signal(false);
 
   /**
-   * What delivers values. The graph and the machine publish which devices
-   * are connected, so the row follows a device that connects or goes while
-   * the view is open.
+   * What delivers values. The graph publishes which devices are connected,
+   * so the row follows a device that connects or goes while the view is open.
    */
   private readonly devices = computed<LiveDevices>(() => {
     const graph = this.brewComponent?.graph();
-    const machine = this.brewComponent?.brewBrewingPreparationDeviceEl;
     return {
       scale: graph?.uiSmartScaleConnected === true,
       pressure: graph?.uiPressureConnected === true,
       temperature: graph?.uiTemperatureConnected === true,
-      machine:
-        machine?.uiPreparationDeviceConnected === true
-          ? (machine.uiPreparationDeviceType ?? null)
-          : null,
+      machine: graph?.uiPreparationDeviceType ?? null,
       espresso:
         this.brew?.getPreparation().style_type ===
         PREPARATION_STYLE_TYPE.ESPRESSO,

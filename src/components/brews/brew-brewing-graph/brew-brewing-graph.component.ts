@@ -9,6 +9,7 @@ import {
   EventEmitter,
   HostListener,
   inject,
+  input,
   Input,
   OnDestroy,
   OnInit,
@@ -293,6 +294,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public isEdit = false;
 
   @Input() public baristamode = false;
+  /** The brew of the form runs. */
+  public readonly brewRunning = input(false);
   public baristaModeTargetWeight: number = undefined;
   /**
    * This flag will toggle graph and the timer to be displayed.
@@ -629,10 +632,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly scaleTwoWeights = computed(
     () => this.deviceState.scale()?.supportsTwoWeights === true,
   );
-  /** Type of the connected machine; undefined while none is connected. */
+  /**
+   * Type of the machine that delivers; undefined while none is connected. The
+   * one the running brew holds keeps its tiles and curves while it is out of
+   * reach: its values go on once it is back.
+   */
   private readonly connectedMachine = computed(() => {
-    const machine = this.brewComponent?.preparationDeviceSection?.()?.machine();
-    return machine?.connected ? machine.type : undefined;
+    const section = this.brewComponent?.preparationDeviceSection?.();
+    const machine = section?.machine();
+    const held = this.brewRunning() && section?.preparationDevice !== undefined;
+    return machine?.connected || held ? machine?.type : undefined;
   });
   /** The brew's preparation is a plain field; setUIParams publishes its style. */
   private readonly preparationStyle = signal<

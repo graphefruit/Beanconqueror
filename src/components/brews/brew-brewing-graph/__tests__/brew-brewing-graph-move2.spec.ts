@@ -201,4 +201,21 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
     // The water of the shot cools the boiler, so the first temperature counts.
     expect(temperatures()).toEqual([93, 93, 93]);
   });
+
+  it('keeps the tiles of the machine in place while it is out of reach in the running brew', () => {
+    const running = signal(false);
+    Object.assign(graph, { brewRunning: running });
+    const shown = () => [
+      graph.uiPreparationDeviceConnected,
+      graph.uiPreparationDeviceType,
+    ];
+    expect(shown()).toEqual([true, PreparationDeviceType.MOVE2]);
+
+    running.set(true);
+    switchMachine(false);
+    expect(shown()).toEqual([true, PreparationDeviceType.MOVE2]);
+
+    running.set(false);
+    expect(shown()).toEqual([false, undefined]);
+  });
 });
