@@ -9,33 +9,11 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { AlertController, ModalController, Platform } from '@ionic/angular';
-
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
-import { EMPTY } from 'rxjs';
 
-import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
-import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIHealthKit } from '../../../../services/uiHealthKit';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UIImage } from '../../../../services/uiImage';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { UIToast } from '../../../../services/uiToast';
-import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
-import { MillStore } from '../../../../stores/mills/mill.store';
 import { BrewAddComponent } from '../brew-add.component';
+import { brewAddStubs } from './brew-add-stubs';
 
 /** The brew form as far as its parent sees it here. */
 @Component({
@@ -67,17 +45,6 @@ describe('BrewAddComponent saving automatically', () => {
   let forms: ComponentFixture<BrewAddComponent>[];
 
   beforeEach(async () => {
-    const stub = (token: unknown, value: unknown = {}) => ({
-      provide: token,
-      useValue: value,
-    });
-    const empty = {
-      getAllEntries: (): unknown[] => [],
-      getRawEntries: (): unknown[] => [],
-      attachOnEvent: () => EMPTY,
-      storageReady: () => Promise.resolve(),
-      isRead: () => true,
-    };
     TestBed.overrideComponent(BrewAddComponent, {
       set: {
         imports: [BrewingStubComponent, TranslatePipe],
@@ -86,32 +53,9 @@ describe('BrewAddComponent saving automatically', () => {
     });
     TestBed.configureTestingModule({
       providers: [
+        ...brewAddStubs(),
         provideTranslateService(),
         provideZonelessChangeDetection(),
-        stub(UIBeanStorage, empty),
-        stub(UIPreparationStorage, empty),
-        stub(MillStore, { entries: (): unknown[] => [] }),
-        stub(UISettingsStorage, { getSettings: () => new Settings() }),
-        stub(BrewUsageStore, { byPreparation: () => new Map() }),
-        stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
-        stub(UIBrewStorage, empty),
-        ...[
-          ModalController,
-          AlertController,
-          Platform,
-          UIToast,
-          UILog,
-          UIBrewHelper,
-          UIPreparationHelper,
-          UIHealthKit,
-          UIAlert,
-          UIImage,
-          BrewTrackingService,
-          UIAnalytics,
-          CoffeeBluetoothDevicesService,
-          VisualizerService,
-          TextToSpeechService,
-        ].map((token) => stub(token)),
       ],
     });
     forms = [0, 1].map(() => TestBed.createComponent(BrewAddComponent));

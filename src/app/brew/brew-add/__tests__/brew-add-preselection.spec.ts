@@ -1,39 +1,16 @@
-import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-
-import { AlertController, ModalController, Platform } from '@ionic/angular';
-
-import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_SORT_AFTER } from '../../../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparationSortOrder';
-import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../../../services/hapticService/haptic.service';
-import { EventQueueService } from '../../../../services/queueService/queue-service.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIHealthKit } from '../../../../services/uiHealthKit';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { UIToast } from '../../../../services/uiToast';
-import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
-import { BeanCommands } from '../../../../stores/beans/bean-commands';
-import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { BrewAddComponent } from '../brew-add.component';
+import { brewAddStubs, stub } from './brew-add-stubs';
 
 interface Entry {
   name: string;
@@ -74,12 +51,9 @@ describe('BrewAddComponent preselection of a new brew', () => {
     const storage = <E>(entries: () => E[]) => ({
       getAllEntries: () => entries(),
     });
-    const stub = (token: unknown, value: unknown = {}) => ({
-      provide: token,
-      useValue: value,
-    });
     TestBed.configureTestingModule({
       providers: [
+        ...brewAddStubs(),
         stub(
           UIBeanStorage,
           storage(() => beans),
@@ -91,31 +65,6 @@ describe('BrewAddComponent preselection of a new brew', () => {
         stub(MillStore, { entries: () => mills }),
         stub(UISettingsStorage, { getSettings: () => settings }),
         stub(BrewUsageStore, { byPreparation: () => usage }),
-        stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
-        stub(EventQueueService, { on: () => new Subject() }),
-        stub(ElementRef, new ElementRef(document.createElement('div'))),
-        ...[
-          ModalController,
-          AlertController,
-          Platform,
-          UIBrewStorage,
-          UIToast,
-          UILog,
-          UIBrewHelper,
-          UIPreparationHelper,
-          UIHealthKit,
-          UIAlert,
-          BrewTrackingService,
-          UIAnalytics,
-          CoffeeBluetoothDevicesService,
-          VisualizerService,
-          HapticService,
-          UIBeanHelper,
-          BeanUsageStore,
-          BeanCommands,
-          TextToSpeechService,
-          TranslateService,
-        ].map((token) => stub(token)),
       ],
     });
   });

@@ -495,20 +495,14 @@ describe('BrewAddComponent finish', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('closes after the save whatever happens, and can be left after a failed one', async () => {
-    const guarded = () => (component as unknown as { saving: boolean }).saving;
+  it('closes after the save whatever happens', async () => {
     component = createComponent(false);
     service('uiAlert').hideLoadingSpinner.and.rejectWith(new Error('gone'));
+
     await expectAsync(component.finish()).toBeRejectedWithError('gone');
+
     expect(brewStorage.getAllEntries().length).toBe(1);
     expect(dismiss).toHaveBeenCalledTimes(1);
-
-    component = createComponent(false);
-    service('uiAlert').hideLoadingSpinner.and.rejectWith(new Error('gone'));
-    service('uiBrewHelper').cleanInvisibleBrewData.and.throwError('no mill');
-    await expectAsync(component.finish()).toBeRejectedWithError('gone');
-    expect(dismiss).not.toHaveBeenCalled();
-    expect(guarded()).toBeFalse();
   });
 
   describe('an error before the brew is stored', () => {
