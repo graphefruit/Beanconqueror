@@ -54,8 +54,28 @@ const REDESIGN_IMPORTS = [
   },
 ];
 
+/**
+ * An app language such as 'zh_TW' is no language tag: Intl, toLocale* and localeCompare throw on it,
+ * and a list that throws while it renders stays empty.
+ */
+const RAW_LANGUAGE = [
+  ['NewExpression[callee.object.name="Intl"]', 0],
+  ['CallExpression[callee.property.name=/^toLocale/]', 0],
+  ['CallExpression[callee.property.name="localeCompare"]', 1],
+].map(([call, at]) => ({
+  // The type stands beside the name `undefined`, because a missing name compares equal to it.
+  selector:
+    `${call}[arguments.${at}]` +
+    `:not([arguments.${at}.type=/^(Literal|ArrayExpression)$/])` +
+    `:not([arguments.${at}.type="Identifier"][arguments.${at}.name="undefined"])` +
+    `:not([arguments.${at}.callee.name="languageTag"])`,
+  message:
+    'Pass languageTag(language) (src/stores/core/number-text.ts); an app language such as "zh_TW" throws here.',
+}));
+
 /** Code the redesigned screens and building blocks do without. */
 const REDESIGN_SYNTAX = [
+  ...RAW_LANGUAGE,
   {
     selector: 'NewExpression[callee.name="EventEmitter"]',
     message: 'Report to the parent through output() (R3).',
@@ -111,6 +131,7 @@ const SESSION_IMPORTS = [
 
 /** Code the brew session does without (DEVELOPING.md, R3, R4). */
 const SESSION_SYNTAX = [
+  ...RAW_LANGUAGE,
   {
     selector: 'NewExpression[callee.name="EventEmitter"]',
     message: 'The brew session reports through an Observable (R3).',
@@ -240,6 +261,13 @@ export default defineConfig(
         },
       ],
     },
+  },
+  {
+    // Everywhere, not only in the UI: a rule or a service builds the texts of a list, too. The blocks
+    // below replace this list, so theirs start with the same entries.
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: { 'no-restricted-syntax': ['error', ...RAW_LANGUAGE] },
   },
   {
     // Redesigned screens read stores and write through store commands (R2, R3, R4 in

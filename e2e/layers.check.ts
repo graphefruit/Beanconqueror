@@ -47,6 +47,46 @@ async function allowedIn(
 
 const importOf = (source: string) => `import { it } from '${source}';`;
 
+describe('the app language', () => {
+  // One file per block of the configuration: a later block replaces the list of an earlier one.
+  const FILES = [
+    'src/services/probe.ts',
+    'src/stores/mills/probe-rules.ts',
+    'src/app/app.component.ts',
+    'src/app/mill/probe.ts',
+    'src/components/ui/probe.ts',
+    SESSION,
+    RULE,
+  ];
+
+  test('reaches Intl, toLocale* and localeCompare as a language tag only', async () => {
+    const allowed = [
+      'new Intl.NumberFormat(languageTag(language), { signDisplay: "always" });',
+      "new Intl.DisplayNames([languageTag(language), 'en'], { type: 'region' });",
+      'new Intl.NumberFormat(undefined, {});',
+      'new Intl.Segmenter();',
+      "day.toLocaleLowerCase(); day.toLocaleLowerCase('en-US');",
+      'day.toLocaleDateString(languageTag(language), {});',
+      'a.localeCompare(b); a.localeCompare(b, undefined, { numeric: true });',
+      'a.localeCompare(b, languageTag(language));',
+    ];
+    for (const file of FILES) {
+      assert.deepEqual(
+        await allowedIn(file, [
+          ...allowed,
+          'new Intl.NumberFormat(language);',
+          'new Intl.DateTimeFormat(this.language(), { weekday: "long" });',
+          'day.toLocaleDateString(this.translate.getCurrentLang());',
+          'day.toLocaleLowerCase(this.language());',
+          'a.localeCompare(b, language);',
+        ]),
+        allowed,
+        file,
+      );
+    }
+  });
+});
+
 describe('the brew session', () => {
   test('uses rxjs and moment of the packages of the app', async () => {
     const { dependencies, devDependencies } = JSON.parse(

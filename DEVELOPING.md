@@ -1125,7 +1125,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
-`Intl` or `toLocale*String`: it is not a valid language tag and throws.
+`Intl`, `toLocale*` or `localeCompare`: it is not a valid language tag and throws. ESLint asks for
+`languageTag()` there.
 
 ## Building and Running Beanconqueror
 
