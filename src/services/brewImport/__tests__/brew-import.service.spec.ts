@@ -7,6 +7,7 @@ import { Brew, BrewInstanceHelper } from '../../../classes/brew/brew';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
+import type { StorageAddOptions } from '../../../classes/storageClass';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
 import { hasLegacyVessel } from '../../../stores/vessels/vessel-migration-rules';
@@ -19,10 +20,7 @@ import { UILog } from '../../uiLog';
 import { UIMillStorage } from '../../uiMillStorage';
 import { UIPreparationStorage } from '../../uiPreparationStorage';
 import { UISettingsStorage } from '../../uiSettingsStorage';
-import {
-  BrewImportRollbackError,
-  BrewImportService,
-} from '../brew-import.service';
+import { BrewImportService } from '../brew-import.service';
 
 function envelope(overrides: Partial<IHandoffEnvelope> = {}): IHandoffEnvelope {
   return {
@@ -134,55 +132,28 @@ async function encodeEnvelopeForDecoder(value: unknown): Promise<string> {
 
 class MemoryBrewStorage {
   private entries: Brew[] = [];
-  public failUpdate = false;
-  public failRemove = false;
-
   public failAdd = false;
 
   public addAndConfirm = jasmine
     .createSpy('addAndConfirm')
-    .and.callFake((brew: Brew): Promise<{ entry: Brew; saved: boolean }> => {
-      const stored = cloneBrew(brew);
-      stored.config.uuid = 'saved-brew';
-      stored.config.unix_timestamp = 1;
-      if (!this.failAdd) {
-        this.entries.push(stored);
-      }
-      return Promise.resolve({
-        entry: cloneBrew(stored),
-        saved: !this.failAdd,
-      });
-    });
+    .and.callFake(
+      (
+        brew: Brew,
+        { uuid, unix_timestamp }: StorageAddOptions,
+      ): Promise<{ entry: Brew; saved: boolean }> => {
+        const stored = cloneBrew(brew);
+        Object.assign(stored.config, { uuid, unix_timestamp });
+        if (!this.failAdd) {
+          this.entries.push(stored);
+        }
+        return Promise.resolve({
+          entry: cloneBrew(stored),
+          saved: !this.failAdd,
+        });
+      },
+    );
 
-  public update = jasmine
-    .createSpy('update')
-    .and.callFake((brew: Brew): Promise<boolean> => {
-      if (this.failUpdate) {
-        return Promise.resolve(false);
-      }
-      const index = this.entries.findIndex(
-        (entry) => entry.config.uuid === brew.config.uuid,
-      );
-      if (index >= 0) {
-        this.entries[index] = cloneBrew(brew);
-      }
-      return Promise.resolve(index >= 0);
-    });
-
-  public removeByObject = jasmine
-    .createSpy('removeByObject')
-    .and.callFake((brew: Brew): Promise<boolean> => {
-      if (this.failRemove) {
-        return Promise.resolve(false);
-      }
-      const index = this.entries.findIndex(
-        (entry) => entry.config.uuid === brew.config.uuid,
-      );
-      if (index >= 0) {
-        this.entries.splice(index, 1);
-      }
-      return Promise.resolve(index >= 0);
-    });
+  public readonly update = jasmine.createSpy('update');
 
   public getEntryByUUID(uuid: string): Brew {
     const stored = this.entries.find((entry) => entry.config.uuid === uuid);
@@ -191,6 +162,10 @@ class MemoryBrewStorage {
 
   public seed(brew: Brew): void {
     this.entries.push(cloneBrew(brew));
+  }
+
+  public count(): number {
+    return this.entries.length;
   }
 }
 
@@ -1727,14 +1702,34 @@ describe('BrewImportService', () => {
   it('persists imported provenance, timestamp, and flow path through save and load', async () => {
     const result = await service.import(envelope());
 
-    const loaded = brewStorage.getEntryByUUID(result.brew.config.uuid);
+    const { uuid } = result.brew.config;
+    const loaded = brewStorage.getEntryByUUID(uuid);
 
     expect(loaded.config.unix_timestamp).toBe(1789907696);
-    expect(loaded.flow_profile).toBe('brews/saved-brew_flow_profile.json');
+    expect(loaded.flow_profile).toBe(`brews/${uuid}_flow_profile.json`);
     expect(loaded.customInformation.imported).toEqual(envelope().imported);
+    expect(result.brew.flow_profile).toBe(loaded.flow_profile);
     expect(fileHelper.replaceInternalFileFromText.calls.allArgs()).toEqual([
-      [jasmine.any(String), 'brews/saved-brew_flow_profile.json'],
+      [JSON.stringify(result.brewFlow), loaded.flow_profile],
     ]);
+  });
+
+  it('stores the brew once, after its graph, as every save writes all brews', async () => {
+    await service.import(envelope());
+
+    expect(brewStorage.addAndConfirm).toHaveBeenCalledTimes(1);
+    expect(brewStorage.update).not.toHaveBeenCalled();
+    expect(fileHelper.replaceInternalFileFromText).toHaveBeenCalledBefore(
+      brewStorage.addAndConfirm,
+    );
+  });
+
+  it('gives each brew of several a uuid and a graph of its own', async () => {
+    const first = await service.import(envelope());
+    const second = await service.import(envelope());
+
+    expect(first.brew.config.uuid).not.toBe(second.brew.config.uuid);
+    expect(first.brew.flow_profile).not.toBe(second.brew.flow_profile);
   });
 
   it('does not write or assign a flow profile when neither flow nor metrics contain content', async () => {
@@ -1763,116 +1758,41 @@ describe('BrewImportService', () => {
     expect(loaded.customInformation.imported).toEqual(envelope().imported);
   });
 
-  it('rejects with a clean rollback outcome and touches nothing else when the brew could not be added', async () => {
+  it('rejects and leaves neither brew nor graph behind when the brew could not be stored', async () => {
     brewStorage.failAdd = true;
 
-    let rejection: unknown;
-    try {
-      await service.import(envelope());
-      fail('Expected import to reject');
-    } catch (ex) {
-      rejection = ex;
-    }
+    await expectAsync(service.import(envelope())).toBeRejectedWithError(
+      /^Imported brew not stored: [0-9a-f-]{36}$/,
+    );
 
-    expect(rejection).toEqual(jasmine.any(BrewImportRollbackError));
-    const error = rejection as BrewImportRollbackError;
-    expect(error.brewUuid).toBe('saved-brew');
-    expect(error.beanUuid).toBe('bean-1');
-    expect(error.rolledBack).toBeTrue();
-    expect(fileHelper.replaceInternalFileFromText.calls.count()).toBe(0);
-    expect(brewStorage.update).not.toHaveBeenCalled();
-    expect(brewStorage.removeByObject).not.toHaveBeenCalled();
+    const [, path] = fileHelper.replaceInternalFileFromText.calls.argsFor(0);
+    expect(fileHelper.deleteInternalFile.calls.allArgs()).toEqual([[path]]);
+    expect(brewStorage.count()).toBe(0);
   });
 
-  it('rejects with a clean rollback outcome when the post-add update fails and removing the imported brew succeeds', async () => {
-    brewStorage.failUpdate = true;
-
-    let rejection: unknown;
-    try {
-      await service.import(envelope());
-      fail('Expected import to reject');
-    } catch (ex) {
-      rejection = ex;
-    }
-
-    expect(rejection).toEqual(jasmine.any(BrewImportRollbackError));
-    const error = rejection as BrewImportRollbackError;
-    expect(error.message).toBe('Imported brew update failed: saved-brew');
-    expect(error.brewUuid).toBe('saved-brew');
-    expect(error.beanUuid).toBe('bean-1');
-    expect(error.rolledBack).toBeTrue();
-    expect(brewStorage.getEntryByUUID('saved-brew')).toBeNull();
-    expect(fileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
-      'brews/saved-brew_flow_profile.json',
-    );
-    expect(brewStorage.removeByObject.calls.count()).toBe(1);
-    expect(uiLog.error).toHaveBeenCalledWith(
-      'Import brew update failed; rolled back imported brew: saved-brew',
-    );
-  });
-
-  it('rejects with an unsafe rollback outcome when the post-add update fails and removing the imported brew also fails', async () => {
-    brewStorage.failUpdate = true;
-    brewStorage.failRemove = true;
-
-    let rejection: unknown;
-    try {
-      await service.import(envelope());
-      fail('Expected import to reject');
-    } catch (ex) {
-      rejection = ex;
-    }
-
-    expect(rejection).toEqual(jasmine.any(BrewImportRollbackError));
-    const error = rejection as BrewImportRollbackError;
-    expect(error.message).toBe('Imported brew update failed: saved-brew');
-    expect(error.brewUuid).toBe('saved-brew');
-    expect(error.beanUuid).toBe('bean-1');
-    expect(error.rolledBack).toBeFalse();
-    expect(brewStorage.getEntryByUUID('saved-brew')).not.toBeNull();
-    expect(fileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
-      'brews/saved-brew_flow_profile.json',
-    );
-    expect(brewStorage.removeByObject.calls.count()).toBe(1);
-    expect(uiLog.error).toHaveBeenCalledWith(
-      'Import brew update failed; rollback could not remove imported brew: saved-brew',
-    );
-  });
-
-  it('keeps the original import failure when rollback flow-file deletion fails', async () => {
-    brewStorage.failUpdate = true;
-    fileHelper.deleteInternalFile.and.rejectWith(new Error('delete failed'));
+  it('keeps the failure of the import when the graph cannot be deleted either', async () => {
+    brewStorage.failAdd = true;
+    const failure = new Error('delete failed');
+    fileHelper.deleteInternalFile.and.rejectWith(failure);
 
     await expectAsync(service.import(envelope())).toBeRejectedWithError(
-      'Imported brew update failed: saved-brew',
+      /^Imported brew not stored/,
     );
-    expect(brewStorage.getEntryByUUID('saved-brew')).toBeNull();
-    expect(fileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
-      'brews/saved-brew_flow_profile.json',
-    );
-    expect(uiLog.error).toHaveBeenCalledWith(
-      'Import brew rollback flow-file delete failed: brews/saved-brew_flow_profile.json',
-      jasmine.any(Error),
-    );
+
+    const [, path] = fileHelper.replaceInternalFileFromText.calls.argsFor(0);
+    expect(uiLog.error.calls.allArgs()).toEqual([
+      [`Import brew - left over graph not deleted: ${path}`, failure],
+    ]);
   });
 
-  it('reports the fallback bean uuid in rollback errors when the envelope has no bean', async () => {
-    brewStorage.failUpdate = true;
+  it('deletes no graph of a brew that had none when it could not be stored', async () => {
+    brewStorage.failAdd = true;
 
-    let rejection: unknown;
-    try {
-      await service.import(envelope({ bean: undefined }));
-      fail('Expected import to reject');
-    } catch (ex) {
-      rejection = ex;
-    }
+    await expectAsync(
+      service.import(envelope({ flow: undefined, metrics: undefined })),
+    ).toBeRejected();
 
-    expect(rejection).toEqual(jasmine.any(BrewImportRollbackError));
-    const error = rejection as BrewImportRollbackError;
-    expect(error.message).toBe('Imported brew update failed: saved-brew');
-    expect(error.brewUuid).toBe('saved-brew');
-    expect(error.beanUuid).toBe('bean-1');
-    expect(error.rolledBack).toBeTrue();
+    expect(fileHelper.deleteInternalFile.calls.count()).toBe(0);
   });
 
   it('rejects without persisting when no bean or preparation fallback exists', async () => {

@@ -24,10 +24,7 @@ import {
 } from '../../stores/beans/bean-scan-rules';
 import { pluralKey } from '../../stores/core/plural-key';
 import { isSanremoProfileLink } from '../../stores/sanremo/own-profile-rules';
-import {
-  BrewImportRollbackError,
-  BrewImportService,
-} from '../brewImport/brew-import.service';
+import { BrewImportService } from '../brewImport/brew-import.service';
 import {
   internalLinkFromNfcTagLink,
   type IBeanCodeLink,
@@ -65,25 +62,6 @@ export function isWebsitePageWithoutData(url: string): boolean {
 interface ICreatedHandoffBean {
   uuid: string;
   beanName: string;
-}
-
-interface ICreatedHandoffPreparation {
-  uuid: string;
-  preparationType: string;
-}
-
-interface ICreatedHandoffMill {
-  uuid: string;
-  millName: string;
-}
-
-interface IBrewImportRollbackErrorLike {
-  brewUuid: string;
-  rolledBack: boolean;
-  beanUuid: string;
-  preparationUuid?: string;
-  millUuid?: string;
-  isBrewImportRollbackError: true;
 }
 
 @Service()
@@ -361,29 +339,8 @@ export class IntentHandlerService {
       );
     } catch (ex) {
       this.uiLog.error('Import brew from handoff link failed: ' + ex.message);
-      if (
-        this.shouldKeepCreatedHandoffPreparationAfterFailedImport(
-          ex,
-          createdPreparationUuid,
-        )
-      ) {
-        createdPreparationUuid = undefined;
-      }
-      if (
-        createdBeanUuid !== undefined &&
-        this.shouldKeepCreatedBeanAfterImportFailure(ex, createdBeanUuid)
-      ) {
-        this.uiLog.error(
-          `Import brew from handoff link kept bean ${createdBeanUuid} because imported brew ${ex.brewUuid} could not be rolled back.`,
-        );
-      } else {
-        await this.removeCreatedHandoffBean(createdBeanUuid);
-      }
-      if (
-        this.shouldKeepCreatedHandoffMillAfterFailedImport(ex, createdMillUuid)
-      ) {
-        createdMillUuid = undefined;
-      }
+      // No brew was stored, so nothing uses what was created for it.
+      await this.removeCreatedHandoffBean(createdBeanUuid);
       await this.removeCreatedHandoffMill(createdMillUuid);
       await this.removeCreatedHandoffPreparation(createdPreparationUuid);
       await this.uiAlert.hideLoadingSpinner();
@@ -394,35 +351,6 @@ export class IntentHandlerService {
         true,
       );
     }
-  }
-
-  private shouldKeepCreatedBeanAfterImportFailure(
-    ex: unknown,
-    createdBeanUuid: string,
-  ): ex is {
-    isBrewImportRollbackError: true;
-    brewUuid: string;
-    rolledBack: false;
-    beanUuid?: string;
-  } {
-    if (
-      !!ex &&
-      typeof ex === 'object' &&
-      'isBrewImportRollbackError' in ex &&
-      ex.isBrewImportRollbackError === true &&
-      'rolledBack' in ex &&
-      ex.rolledBack === false &&
-      'brewUuid' in ex &&
-      typeof ex.brewUuid === 'string'
-    ) {
-      return (
-        !('beanUuid' in ex) ||
-        ex.beanUuid === undefined ||
-        ex.beanUuid === createdBeanUuid
-      );
-    }
-
-    return false;
   }
 
   /**
@@ -490,87 +418,6 @@ export class IntentHandlerService {
       );
       return false;
     }
-  }
-
-  private shouldKeepCreatedHandoffPreparationAfterFailedImport(
-    error: unknown,
-    uuid: string | undefined,
-  ): boolean {
-    if (
-      uuid === undefined ||
-      !this.isNonDurableBrewImportRollbackError(error)
-    ) {
-      return false;
-    }
-
-    // Keep what the stuck brew actually points at, which is not always what
-    // this import created: an untyped envelope can resolve onto a preparation
-    // by name. If it points somewhere else, this one is unreferenced and
-    // should go, the same rule the bean and the mill follow.
-    if (
-      error.preparationUuid !== undefined &&
-      error.preparationUuid !== '' &&
-      error.preparationUuid !== uuid
-    ) {
-      return false;
-    }
-
-    this.uiLog.error(
-      'Import brew from handoff link kept handoff-created preparation after non-durable brew rollback: ' +
-        uuid +
-        ' (brew: ' +
-        error.brewUuid +
-        ')',
-    );
-    return true;
-  }
-
-  private shouldKeepCreatedHandoffMillAfterFailedImport(
-    error: unknown,
-    uuid: string | undefined,
-  ): boolean {
-    if (
-      uuid === undefined ||
-      !this.isNonDurableBrewImportRollbackError(error)
-    ) {
-      return false;
-    }
-
-    if (
-      error.millUuid !== undefined &&
-      error.millUuid !== '' &&
-      error.millUuid !== uuid
-    ) {
-      return false;
-    }
-
-    this.uiLog.error(
-      'Import brew from handoff link kept handoff-created mill after non-durable brew rollback: ' +
-        uuid +
-        ' (brew: ' +
-        error.brewUuid +
-        ')',
-    );
-    return true;
-  }
-
-  private isNonDurableBrewImportRollbackError(
-    error: unknown,
-  ): error is BrewImportRollbackError | IBrewImportRollbackErrorLike {
-    if (error instanceof BrewImportRollbackError) {
-      return error.rolledBack === false;
-    }
-    if (typeof error !== 'object' || error === null) {
-      return false;
-    }
-
-    const candidate = error as Partial<IBrewImportRollbackErrorLike>;
-    return (
-      candidate.isBrewImportRollbackError === true &&
-      candidate.rolledBack === false &&
-      typeof candidate.brewUuid === 'string' &&
-      typeof candidate.beanUuid === 'string'
-    );
   }
 
   private async removeCreatedHandoffPreparation(
@@ -642,10 +489,8 @@ export class IntentHandlerService {
     const retainedBeanUuids = new Set<string>();
     const createdPreparationUuids: string[] = [];
     const retainedPreparationUuids = new Set<string>();
-    const createdPreparationUuidsByType = new Map<string, string>();
     const createdMillUuids: string[] = [];
     const retainedMillUuids = new Set<string>();
-    const createdMillUuidsByName = new Map<string, string>();
     try {
       this.uiAnalytics.trackEvent(
         IntentHandlerTracking.TITLE,
@@ -658,13 +503,8 @@ export class IntentHandlerService {
       await this.ensureDistinctPreparationsFromHandoff(
         envelopes,
         createdPreparationUuids,
-        createdPreparationUuidsByType,
       );
-      await this.ensureDistinctMillsFromHandoff(
-        envelopes,
-        createdMillUuids,
-        createdMillUuidsByName,
-      );
+      await this.ensureDistinctMillsFromHandoff(envelopes, createdMillUuids);
 
       // Same rule as the single import: a batch only needs the fallback links
       // BrewImportService cannot create itself, and a grinder hint may stay
@@ -719,23 +559,6 @@ export class IntentHandlerService {
         } catch (ex) {
           this.uiLog.error(
             'Import brew from batch handoff link failed: ' + ex.message,
-          );
-          this.keepBatchBeanAfterNonDurableRollback(
-            ex,
-            createdBeanUuidSet,
-            retainedBeanUuids,
-          );
-          this.keepBatchPreparationAfterNonDurableRollback(
-            ex,
-            envelope,
-            createdPreparationUuidsByType,
-            retainedPreparationUuids,
-          );
-          this.keepBatchMillAfterNonDurableRollback(
-            ex,
-            envelope,
-            createdMillUuidsByName,
-            retainedMillUuids,
           );
         }
       }
@@ -797,29 +620,6 @@ export class IntentHandlerService {
     }
   }
 
-  private keepBatchBeanAfterNonDurableRollback(
-    error: unknown,
-    createdBeanUuidSet: Set<string>,
-    retainedBeanUuids: Set<string>,
-  ): void {
-    if (!this.isNonDurableBrewImportRollbackError(error)) {
-      return;
-    }
-
-    if (!createdBeanUuidSet.has(error.beanUuid)) {
-      return;
-    }
-
-    retainedBeanUuids.add(error.beanUuid);
-    this.uiLog.error(
-      'Import brew from batch handoff link kept handoff-created bean after non-durable brew rollback: ' +
-        error.beanUuid +
-        ' (brew: ' +
-        error.brewUuid +
-        ')',
-    );
-  }
-
   private async removeUnretainedCreatedHandoffBeans(
     createdBeanUuids: string[],
     retainedBeanUuids: Set<string>,
@@ -844,99 +644,6 @@ export class IntentHandlerService {
         'Import brews from handoff link cleanup incomplete; some handoff-created coffees may remain on disk.',
       );
     }
-  }
-
-  /**
-   * The preparation the failed brew actually points at. A batch entry can
-   * resolve to a preparation created for another entry through the name
-   * fallback, so the envelope's own type is not enough to find it.
-   */
-  private resolvedPreparationUuidForRollback(
-    error: BrewImportRollbackError | IBrewImportRollbackErrorLike,
-    envelope: IHandoffEnvelope,
-    createdPreparationUuidsByType: Map<string, string>,
-  ): string | undefined {
-    if (error.preparationUuid !== undefined && error.preparationUuid !== '') {
-      return error.preparationUuid;
-    }
-
-    const preparationType = this.handoffPreparationType(envelope);
-    return preparationType === undefined
-      ? undefined
-      : createdPreparationUuidsByType.get(preparationType);
-  }
-
-  private keepBatchPreparationAfterNonDurableRollback(
-    error: unknown,
-    envelope: IHandoffEnvelope,
-    createdPreparationUuidsByType: Map<string, string>,
-    retainedPreparationUuids: Set<string>,
-  ): void {
-    if (!this.isNonDurableBrewImportRollbackError(error)) {
-      return;
-    }
-
-    const uuid = this.resolvedPreparationUuidForRollback(
-      error,
-      envelope,
-      createdPreparationUuidsByType,
-    );
-    if (uuid === undefined) {
-      return;
-    }
-
-    retainedPreparationUuids.add(uuid);
-    this.uiLog.error(
-      'Import brew from batch handoff link kept handoff-created preparation after non-durable brew rollback: ' +
-        uuid +
-        ' (brew: ' +
-        error.brewUuid +
-        ')',
-    );
-  }
-
-  private resolvedMillUuidForRollback(
-    error: BrewImportRollbackError | IBrewImportRollbackErrorLike,
-    envelope: IHandoffEnvelope,
-    createdMillUuidsByName: Map<string, string>,
-  ): string | undefined {
-    if (error.millUuid !== undefined && error.millUuid !== '') {
-      return error.millUuid;
-    }
-
-    const millName = this.handoffMillName(envelope);
-    return millName === undefined
-      ? undefined
-      : createdMillUuidsByName.get(millName);
-  }
-
-  private keepBatchMillAfterNonDurableRollback(
-    error: unknown,
-    envelope: IHandoffEnvelope,
-    createdMillUuidsByName: Map<string, string>,
-    retainedMillUuids: Set<string>,
-  ): void {
-    if (!this.isNonDurableBrewImportRollbackError(error)) {
-      return;
-    }
-
-    const uuid = this.resolvedMillUuidForRollback(
-      error,
-      envelope,
-      createdMillUuidsByName,
-    );
-    if (uuid === undefined) {
-      return;
-    }
-
-    retainedMillUuids.add(uuid);
-    this.uiLog.error(
-      'Import brew from batch handoff link kept handoff-created mill after non-durable brew rollback: ' +
-        uuid +
-        ' (brew: ' +
-        error.brewUuid +
-        ')',
-    );
   }
 
   private async removeUnretainedCreatedHandoffPreparations(
@@ -1076,7 +783,7 @@ export class IntentHandlerService {
       for (const bean of created) {
         const removed = await this.removeCreatedHandoffBean(bean.uuid);
         if (removed) {
-          this.removeCreatedBeanUuid(createdBeanUuids, bean.uuid);
+          this.removeUuid(createdBeanUuids, bean.uuid);
         }
       }
       throw ex;
@@ -1084,13 +791,10 @@ export class IntentHandlerService {
     return created;
   }
 
-  private removeCreatedBeanUuid(
-    createdBeanUuids: string[],
-    uuid: string,
-  ): void {
-    const index = createdBeanUuids.indexOf(uuid);
+  private removeUuid(uuids: string[], uuid: string): void {
+    const index = uuids.indexOf(uuid);
     if (index >= 0) {
-      createdBeanUuids.splice(index, 1);
+      uuids.splice(index, 1);
     }
   }
 
@@ -1100,9 +804,8 @@ export class IntentHandlerService {
    */
   private async ensureDistinctPreparationsFromHandoff(
     envelopes: IHandoffEnvelope[],
-    createdPreparationUuids: string[] = [],
-    createdPreparationUuidsByType: Map<string, string> = new Map(),
-  ): Promise<ICreatedHandoffPreparation[]> {
+    createdPreparationUuids: string[],
+  ): Promise<void> {
     const envelopesByPreparationType = new Map<string, IHandoffEnvelope[]>();
     for (const envelope of envelopes) {
       const preparationType = this.handoffPreparationType(envelope);
@@ -1126,62 +829,28 @@ export class IntentHandlerService {
       }
     }
 
-    if (creatableEnvelopes.length === 0) {
-      return [];
-    }
-
-    const created: ICreatedHandoffPreparation[] = [];
     try {
       for (const envelope of creatableEnvelopes) {
         const uuid =
           await this.brewImportService.ensurePreparationFromHandoff(envelope);
-        const preparationType = this.handoffPreparationType(envelope);
-        if (uuid !== undefined && preparationType !== undefined) {
+        if (uuid !== undefined) {
           createdPreparationUuids.push(uuid);
-          createdPreparationUuidsByType.set(preparationType, uuid);
-          created.push({ uuid, preparationType });
         }
       }
     } catch (ex) {
-      for (const preparation of created) {
-        const removed = await this.removeCreatedHandoffPreparation(
-          preparation.uuid,
-        );
-        if (removed) {
-          this.removeCreatedPreparationUuid(
-            createdPreparationUuids,
-            createdPreparationUuidsByType,
-            preparation,
-          );
+      for (const uuid of [...createdPreparationUuids]) {
+        if (await this.removeCreatedHandoffPreparation(uuid)) {
+          this.removeUuid(createdPreparationUuids, uuid);
         }
       }
       throw ex;
-    }
-    return created;
-  }
-
-  private removeCreatedPreparationUuid(
-    createdPreparationUuids: string[],
-    createdPreparationUuidsByType: Map<string, string>,
-    preparation: ICreatedHandoffPreparation,
-  ): void {
-    const index = createdPreparationUuids.indexOf(preparation.uuid);
-    if (index >= 0) {
-      createdPreparationUuids.splice(index, 1);
-    }
-    if (
-      createdPreparationUuidsByType.get(preparation.preparationType) ===
-      preparation.uuid
-    ) {
-      createdPreparationUuidsByType.delete(preparation.preparationType);
     }
   }
 
   private async ensureDistinctMillsFromHandoff(
     envelopes: IHandoffEnvelope[],
-    createdMillUuids: string[] = [],
-    createdMillUuidsByName: Map<string, string> = new Map(),
-  ): Promise<ICreatedHandoffMill[]> {
+    createdMillUuids: string[],
+  ): Promise<void> {
     const envelopesByMillName = new Map<string, IHandoffEnvelope[]>();
     for (const envelope of envelopes) {
       const millName = this.handoffMillName(envelope);
@@ -1205,20 +874,17 @@ export class IntentHandlerService {
     }
 
     if (creatableEnvelopes.length === 0) {
-      return [];
+      return;
     }
 
     if (creatableEnvelopes.length === 1) {
       const created = await this.brewImportService.ensureMillFromHandoff(
         creatableEnvelopes[0],
       );
-      const millName = this.handoffMillName(creatableEnvelopes[0]);
-      if (created === undefined || millName === undefined) {
-        return [];
+      if (created !== undefined) {
+        createdMillUuids.push(created);
       }
-      createdMillUuids.push(created);
-      createdMillUuidsByName.set(millName, created);
-      return [{ uuid: created, millName }];
+      return;
     }
 
     const count = creatableEnvelopes.length;
@@ -1235,48 +901,24 @@ export class IntentHandlerService {
       false,
     );
     if (choice !== 'YES') {
-      return [];
+      return;
     }
 
-    const created: ICreatedHandoffMill[] = [];
     try {
       for (const envelope of creatableEnvelopes) {
         const uuid =
           await this.brewImportService.createMillFromHandoff(envelope);
-        const millName = this.handoffMillName(envelope);
-        if (uuid !== undefined && millName !== undefined) {
+        if (uuid !== undefined) {
           createdMillUuids.push(uuid);
-          createdMillUuidsByName.set(millName, uuid);
-          created.push({ uuid, millName });
         }
       }
     } catch (ex) {
-      for (const mill of created) {
-        const removed = await this.removeCreatedHandoffMill(mill.uuid);
-        if (removed) {
-          this.removeCreatedMillUuid(
-            createdMillUuids,
-            createdMillUuidsByName,
-            mill,
-          );
+      for (const uuid of [...createdMillUuids]) {
+        if (await this.removeCreatedHandoffMill(uuid)) {
+          this.removeUuid(createdMillUuids, uuid);
         }
       }
       throw ex;
-    }
-    return created;
-  }
-
-  private removeCreatedMillUuid(
-    createdMillUuids: string[],
-    createdMillUuidsByName: Map<string, string>,
-    mill: ICreatedHandoffMill,
-  ): void {
-    const index = createdMillUuids.indexOf(mill.uuid);
-    if (index >= 0) {
-      createdMillUuids.splice(index, 1);
-    }
-    if (createdMillUuidsByName.get(mill.millName) === mill.uuid) {
-      createdMillUuidsByName.delete(mill.millName);
     }
   }
 

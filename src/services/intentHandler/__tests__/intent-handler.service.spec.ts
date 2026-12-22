@@ -13,7 +13,6 @@ import QR_TRACKING from '../../../data/tracking/qrTracking';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
 import {
-  BrewImportRollbackError,
   BrewImportService,
   type IBrewImportResult,
 } from '../../brewImport/brew-import.service';
@@ -808,90 +807,6 @@ describe('IntentHandlerService', () => {
   it('removes a handoff-created bean when import fails', async () => {
     brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
     brewImportService.import.and.rejectWith(new Error('Import failed'));
-
-    await service.handleDeepLink(url);
-
-    expect(beanStorage.removeByUUID.calls.allArgs()).toEqual([
-      ['bean-created'],
-    ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
-    ]);
-  });
-
-  it('keeps a handoff-created bean when import rollback was not durable', async () => {
-    brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
-    brewImportService.import.and.rejectWith(
-      new BrewImportRollbackError('brew-on-disk', false, 'bean-created'),
-    );
-
-    await service.handleDeepLink(url);
-
-    expect(beanStorage.removeByUUID.calls.count()).toBe(0);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from handoff link kept bean bean-created because imported brew brew-on-disk could not be rolled back.',
-    ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
-    ]);
-  });
-
-  it('removes a handoff-created preparation the stuck brew does not point at', async () => {
-    // An untyped envelope can resolve onto an existing preparation by name, so
-    // the one this import created may be referenced by nothing. Keep what the
-    // brew actually points at, not what the import happened to make.
-    brewImportService.ensurePreparationFromHandoff.and.resolveTo(
-      'preparation-created',
-    );
-    brewImportService.import.and.rejectWith(
-      new BrewImportRollbackError(
-        'brew-on-disk',
-        false,
-        'bean-imported',
-        'preparation-existing',
-      ),
-    );
-
-    await service.handleDeepLink(url);
-
-    expect(preparationStorage.removeByUUID.calls.allArgs()).toEqual([
-      ['preparation-created'],
-    ]);
-  });
-
-  it('keeps a handoff-created preparation when import rollback was not durable', async () => {
-    brewImportService.ensurePreparationFromHandoff.and.resolveTo(
-      'preparation-created',
-    );
-    brewImportService.import.and.rejectWith(
-      new BrewImportRollbackError('brew-on-disk', false, 'bean-imported'),
-    );
-
-    await service.handleDeepLink(url);
-
-    expect(preparationStorage.removeByUUID.calls.count()).toBe(0);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from handoff link kept handoff-created preparation after non-durable brew rollback: preparation-created (brew: brew-on-disk)',
-    ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
-    ]);
-  });
-
-  it('removes a handoff-created bean when import rollback was durable', async () => {
-    brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
-    brewImportService.import.and.rejectWith(
-      new BrewImportRollbackError('brew-rolled-back', true, 'bean-created'),
-    );
 
     await service.handleDeepLink(url);
 
@@ -1837,70 +1752,6 @@ describe('IntentHandlerService', () => {
     ]);
   });
 
-  it('leaves a handoff-created bean when import rollback could not remove its brew', async () => {
-    brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
-    brewImportService.import.and.rejectWith(
-      new BrewImportRollbackError('brew-created', false, 'bean-created'),
-    );
-
-    await service.handleDeepLink(url);
-
-    expect(beanStorage.removeByUUID.calls.count()).toBe(0);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from handoff link kept bean bean-created because imported brew brew-created could not be rolled back.',
-    ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
-    ]);
-  });
-
-  it('removes a handoff-created bean when a failed rollback kept a brew linked to a different bean', async () => {
-    brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
-    brewImportService.import.and.rejectWith(
-      new BrewImportRollbackError('brew-created', false, 'bean-existing'),
-    );
-
-    await service.handleDeepLink(url);
-
-    expect(beanStorage.removeByUUID.calls.allArgs()).toEqual([
-      ['bean-created'],
-    ]);
-  });
-
-  it('leaves a handoff-created bean when a failed rollback did not report the brew bean link', async () => {
-    brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
-    const rollbackError = new BrewImportRollbackError(
-      'brew-created',
-      false,
-      'bean-created',
-    ) as BrewImportRollbackError & { beanUuid?: string };
-    delete rollbackError.beanUuid;
-    brewImportService.import.and.rejectWith(rollbackError);
-
-    await service.handleDeepLink(url);
-
-    expect(beanStorage.removeByUUID.calls.count()).toBe(0);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from handoff link kept bean bean-created because imported brew brew-created could not be rolled back.',
-    ]);
-  });
-
-  it('removes a handoff-created bean when import rolled its brew back durably', async () => {
-    brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
-    brewImportService.import.and.rejectWith(
-      new BrewImportRollbackError('brew-created', true, 'bean-created'),
-    );
-
-    await service.handleDeepLink(url);
-
-    expect(beanStorage.removeByUUID.calls.allArgs()).toEqual([
-      ['bean-created'],
-    ]);
-  });
-
   it('logs a failed rollback delete without replacing the import failure', async () => {
     brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
     brewImportService.import.and.rejectWith(new Error('Import failed'));
@@ -1998,166 +1849,6 @@ describe('IntentHandlerService', () => {
     ]);
   });
 
-  it('keeps the linked batch-created bean after a non-durable rollback when the envelope has no bean', async () => {
-    const createdBean = validEnvelope({
-      bean: { name: 'Created coffee' },
-      brew: { ...validEnvelope().brew, note: 'Creates coffee' },
-    });
-    const defaultBeanBrew = validEnvelope({
-      bean: undefined,
-      brew: { ...validEnvelope().brew, note: 'Uses default coffee' },
-    });
-    brewImportService.ensureBeanFromHandoff.and.resolveTo(
-      'bean-created-default',
-    );
-    brewImportService.import.and.callFake((candidate: IHandoffEnvelope) => {
-      if (candidate.brew.note === 'Uses default coffee') {
-        return Promise.reject(
-          new BrewImportRollbackError(
-            'brew-on-disk',
-            false,
-            'bean-created-default',
-          ),
-        );
-      }
-      return Promise.reject(new Error('Import failed'));
-    });
-    const batchUrl = batchHandoffUrl(
-      await gzipBase64Url({ v: 1, brews: [createdBean, defaultBeanBrew] }),
-    );
-
-    await service.handleDeepLink(batchUrl);
-
-    expect(beanStorage.removeByUUID.calls.count()).toBe(0);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from batch handoff link kept handoff-created bean after non-durable brew rollback: bean-created-default (brew: brew-on-disk)',
-    ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
-    ]);
-  });
-
-  it('keeps the beanUuid-linked batch-created bean after a non-durable rollback when the incoming name matches another created bean', async () => {
-    const first = validEnvelope({
-      bean: { name: 'First coffee' },
-      brew: { ...validEnvelope().brew, note: 'One' },
-    });
-    const linked = validEnvelope({
-      bean: { name: 'Linked coffee' },
-      brew: { ...validEnvelope().brew, note: 'Two' },
-    });
-    const ambiguous = validEnvelope({
-      bean: { name: 'First coffee' },
-      brew: { ...validEnvelope().brew, note: 'Three' },
-    });
-    brewImportService.createBeanFromHandoff.and.callFake(
-      (candidate: IHandoffEnvelope) => {
-        if (candidate.bean?.name === 'First coffee') {
-          return Promise.resolve('bean-created-first');
-        }
-        if (candidate.bean?.name === 'Linked coffee') {
-          return Promise.resolve('bean-created-linked');
-        }
-        return Promise.resolve(undefined);
-      },
-    );
-    brewImportService.import.and.callFake((candidate: IHandoffEnvelope) => {
-      if (candidate.brew.note === 'Three') {
-        return Promise.reject(
-          new BrewImportRollbackError(
-            'brew-on-disk',
-            false,
-            'bean-created-linked',
-          ),
-        );
-      }
-      return Promise.reject(new Error('Import failed'));
-    });
-    const batchUrl = batchHandoffUrl(
-      await gzipBase64Url({ v: 1, brews: [first, linked, ambiguous] }),
-    );
-
-    await service.handleDeepLink(batchUrl);
-
-    expect(beanStorage.removeByUUID.calls.allArgs()).toEqual([
-      ['bean-created-first'],
-    ]);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from batch handoff link kept handoff-created bean after non-durable brew rollback: bean-created-linked (brew: brew-on-disk)',
-    ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
-    ]);
-  });
-
-  it('keeps a batch-created bean after a non-durable import rollback and removes other unretained beans', async () => {
-    const first = validEnvelope({
-      bean: { name: 'First coffee' },
-      brew: { ...validEnvelope().brew, note: 'One' },
-    });
-    const second = validEnvelope({
-      bean: { name: 'Second coffee' },
-      brew: { ...validEnvelope().brew, note: 'Two' },
-    });
-    const third = validEnvelope({
-      bean: { name: 'Third coffee' },
-      brew: { ...validEnvelope().brew, note: 'Three' },
-    });
-    brewImportService.createBeanFromHandoff.and.callFake(
-      (candidate: IHandoffEnvelope) => {
-        if (candidate.bean?.name === 'First coffee') {
-          return Promise.resolve('bean-created-first');
-        }
-        if (candidate.bean?.name === 'Second coffee') {
-          return Promise.resolve('bean-created-second');
-        }
-        if (candidate.bean?.name === 'Third coffee') {
-          return Promise.resolve('bean-created-third');
-        }
-        return Promise.resolve(undefined);
-      },
-    );
-    brewImportService.import.and.callFake((candidate: IHandoffEnvelope) => {
-      if (candidate.brew.note === 'One') {
-        return Promise.resolve(importResult('bean-created-first'));
-      }
-      if (candidate.brew.note === 'Two') {
-        return Promise.reject(
-          new BrewImportRollbackError(
-            'brew-on-disk',
-            false,
-            'bean-created-second',
-          ),
-        );
-      }
-      return Promise.reject(new Error('Import failed'));
-    });
-    const batchUrl = batchHandoffUrl(
-      await gzipBase64Url({ v: 1, brews: [first, second, third] }),
-    );
-
-    await service.handleDeepLink(batchUrl);
-
-    expect(beanStorage.removeByUUID.calls.allArgs()).toEqual([
-      ['bean-created-third'],
-    ]);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from batch handoff link kept handoff-created bean after non-durable brew rollback: bean-created-second (brew: brew-on-disk)',
-    ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'Imported 1 of 3 brews',
-      undefined,
-      undefined,
-      false,
-    ]);
-  });
-
   it('logs incomplete batch cleanup when deleting an unretained created bean is not durable', async () => {
     const first = validEnvelope({ bean: { name: 'First coffee' } });
     const second = validEnvelope({
@@ -2205,67 +1896,16 @@ describe('IntentHandlerService', () => {
     ]);
   });
 
-  it('keeps a name-fallback preparation created for another batch entry', async () => {
+  it('keeps the method and grinder created for an imported brew and removes those of a failed one', async () => {
     brewImportService.canCreateBeanFromHandoff.and.returnValue(false);
     brewImportService.canCreatePreparationFromHandoff.and.returnValue(true);
-    const typed = validEnvelope({
-      brew: {
-        ...validEnvelope().brew,
-        preparationMethod: 'xBloom Studio',
-        preparationType: PREPARATION_TYPES.XBLOOM,
-        note: 'Typed',
-      },
-    });
-    const untyped = validEnvelope({
-      brew: {
-        ...validEnvelope().brew,
-        preparationMethod: 'xBloom Studio',
-        note: 'Untyped',
-      },
-    });
-    delete untyped.brew.preparationType;
-    brewImportService.ensurePreparationFromHandoff.and.callFake(
-      (candidate: IHandoffEnvelope) => {
-        if (candidate.brew.preparationType === PREPARATION_TYPES.XBLOOM) {
-          return Promise.resolve('preparation-created-xbloom');
-        }
-        return Promise.resolve(undefined);
-      },
-    );
-    brewImportService.import.and.callFake((candidate: IHandoffEnvelope) => {
-      if (candidate.brew.note === 'Untyped') {
-        return Promise.reject(
-          new BrewImportRollbackError(
-            'brew-on-disk',
-            false,
-            'bean-imported',
-            'preparation-created-xbloom',
-          ),
-        );
-      }
-      return Promise.reject(new Error('Import failed'));
-    });
-    const batchUrl = batchHandoffUrl(
-      await gzipBase64Url({ v: 1, brews: [typed, untyped] }),
-    );
-
-    await service.handleDeepLink(batchUrl);
-
-    expect(preparationStorage.removeByUUID).not.toHaveBeenCalled();
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from batch handoff link kept handoff-created preparation after non-durable brew rollback: preparation-created-xbloom (brew: brew-on-disk)',
-    ]);
-  });
-
-  it('keeps a batch-created preparation after a non-durable import rollback and removes other unretained preparations', async () => {
-    brewImportService.canCreateBeanFromHandoff.and.returnValue(false);
-    brewImportService.canCreatePreparationFromHandoff.and.returnValue(true);
+    brewImportService.canCreateMillFromHandoff.and.returnValue(true);
     const xBloom = validEnvelope({
       brew: {
         ...validEnvelope().brew,
         preparationMethod: 'xBloom Studio',
         preparationType: PREPARATION_TYPES.XBLOOM,
-        note: 'xBloom',
+        grinderName: 'First grinder',
       },
     });
     const v60 = validEnvelope({
@@ -2273,28 +1913,29 @@ describe('IntentHandlerService', () => {
         ...validEnvelope().brew,
         preparationMethod: 'V60',
         preparationType: PREPARATION_TYPES.V60,
-        note: 'V60',
+        grinderName: 'Second grinder',
       },
     });
     brewImportService.ensurePreparationFromHandoff.and.callFake(
-      (candidate: IHandoffEnvelope) => {
-        if (candidate.brew.preparationType === PREPARATION_TYPES.XBLOOM) {
-          return Promise.resolve('preparation-created-xbloom');
-        }
-        if (candidate.brew.preparationType === PREPARATION_TYPES.V60) {
-          return Promise.resolve('preparation-created-v60');
-        }
-        return Promise.resolve(undefined);
-      },
+      (candidate: IHandoffEnvelope) =>
+        Promise.resolve(`created-${candidate.brew.preparationType}`),
     );
-    brewImportService.import.and.callFake((candidate: IHandoffEnvelope) => {
-      if (candidate.brew.note === 'xBloom') {
-        return Promise.reject(
-          new BrewImportRollbackError('brew-on-disk', false, 'bean-imported'),
-        );
-      }
-      return Promise.reject(new Error('Import failed'));
-    });
+    brewImportService.createMillFromHandoff.and.callFake(
+      (candidate: IHandoffEnvelope) =>
+        Promise.resolve(`created-${candidate.brew.grinderName}`),
+    );
+    brewImportService.import.and.callFake((candidate: IHandoffEnvelope) =>
+      candidate.brew.grinderName === 'Second grinder'
+        ? Promise.reject(new Error('Import failed'))
+        : Promise.resolve({
+            ...importResult('bean-imported'),
+            brew: {
+              bean: 'bean-imported',
+              method_of_preparation: 'created-XBLOOM',
+              mill: 'created-First grinder',
+            } as IBrewImportResult['brew'],
+          }),
+    );
     const batchUrl = batchHandoffUrl(
       await gzipBase64Url({ v: 1, brews: [xBloom, v60] }),
     );
@@ -2302,16 +1943,13 @@ describe('IntentHandlerService', () => {
     await service.handleDeepLink(batchUrl);
 
     expect(preparationStorage.removeByUUID.calls.allArgs()).toEqual([
-      ['preparation-created-v60'],
+      ['created-V60'],
     ]);
-    expect(uiLog.error.calls.allArgs()).toContain([
-      'Import brew from batch handoff link kept handoff-created preparation after non-durable brew rollback: preparation-created-xbloom (brew: brew-on-disk)',
+    expect(millStorage.removeByUUID.calls.allArgs()).toEqual([
+      ['created-Second grinder'],
     ]);
-    expect(uiAlert.showMessage.calls.allArgs()).toContain([
-      'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
+    expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+      ['Imported 1 of 2 brews', undefined, undefined, false],
     ]);
   });
 
