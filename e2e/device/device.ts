@@ -181,30 +181,26 @@ export async function closeApp(app: RunningApp): Promise<void> {
 }
 
 /**
- * Writes the data set into the running app's database (Ionic Storage: IndexedDB `__baristaDB`,
- * store `_ionickv`, one entry per collection, see e2e/support/seed.ts). Stop the app right
- * afterwards, so it does not write over the data; the next start reads it like an existing
- * installation.
+ * Puts a plain file of the app in its place in the WebView, as the blank page of
+ * e2e/support/seed.ts. The app then no longer runs, so nothing it still has to store can replace
+ * what is written into its database now.
+ */
+export async function leaveApp(page: Page): Promise<void> {
+  await page.goto(new URL('assets/i18n/en.json', page.url()).href);
+}
+
+/**
+ * Leaves the app and writes the data set into its database (Ionic Storage: IndexedDB
+ * `__baristaDB`, store `_ionickv`, one entry per collection, see e2e/support/seed.ts). The next
+ * start reads it like an existing installation.
  */
 export async function seedRunningApp(page: Page, data: object): Promise<void> {
-  // Not before the app has started on its empty data and shows the welcome dialog: before, the
-  // app creates its database (both would create it at the same time, and the seed may find no
-  // object store) and writes its defaults, which would replace the seeded entries.
+  // A first start is over once it shows its first dialog.
   await page
     .locator('ion-modal')
     .first()
     .waitFor({ state: 'visible', timeout: 120_000 });
-  await page.evaluate(async () => {
-    const start = performance.now();
-    while (
-      !(await indexedDB.databases()).some((db) => db.name === '__baristaDB')
-    ) {
-      if (performance.now() - start > 120_000) {
-        throw new Error('the app did not create its database');
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  });
+  await leaveApp(page);
   const write = async ({ key, json, clear }: Record<string, string>) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('__baristaDB');

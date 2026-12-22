@@ -21,6 +21,7 @@ import {
   coldStart,
   installApp,
   instrument,
+  leaveApp,
   report,
   seedRunningApp,
   thermal,
@@ -129,6 +130,7 @@ async function measureStart(series: Series, suffix: string): Promise<void> {
     ...(await thermal()),
   });
   // Without the brew just saved: every run starts with the same data.
+  await leaveApp(page);
   await writeStoredValue(page, 'BREWS', DATA.BREWS);
   await closeApp(app);
   expectNoReadingLost(readings);
