@@ -92,4 +92,9 @@ describe('With a barista shot the phone', () => {
     const { uploads } = await pullTwo({ visualizer_active: true });
     expect(uploads).toEqual([]);
   });
+
+  it('sends it nowhere while Visualizer is switched off', async () => {
+    const { uploads } = await pullTwo({ visualizer_upload_automatic: true });
+    expect(uploads).toEqual([]);
+  });
 });
