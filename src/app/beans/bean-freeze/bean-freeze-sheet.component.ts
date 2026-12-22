@@ -28,6 +28,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import {
+  appTextScale,
+  LARGE_TEXT_SCALE,
+} from '../../../classes/angular/text-scale';
+import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
 } from '../../../components/ui/choice-rows/choice-rows.component';
@@ -122,7 +126,7 @@ const END_KEYS: Record<FreezeEnd, string> = {
 @Component({
   selector: 'app-bean-freeze-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.large-text]': 'largeText()' },
   imports: [
     TranslatePipe,
     SheetHeadComponent,
@@ -155,6 +159,11 @@ export class BeanFreezeSheetComponent {
   protected readonly language = appLanguage();
   private readonly text = appText();
   protected readonly say = announceStep();
+  private readonly textScale = appTextScale();
+  /** Large text: each stepper below its name. */
+  protected readonly largeText = computed(
+    () => this.textScale() >= LARGE_TEXT_SCALE,
+  );
 
   public readonly bean = input.required<DeepReadonly<IBean>>();
 
@@ -248,15 +257,19 @@ export class BeanFreezeSheetComponent {
 
   /** Below the sizes or the choice: what becomes of the bag, and its age. */
   protected readonly after = computed(() => {
-    if (this.block() === 'empty') {
-      return '';
-    }
-    const ages = this.text('BEAN_FREEZE_AGES');
+    // A bag brewed empty no longer ages; it stays a bean with its brews.
+    const block = this.block();
+    const ages = block === 'empty' ? '' : this.text('BEAN_FREEZE_AGES');
     if (!this.portions()) {
       const brews = this.brews();
-      return brews > 0 && this.rest() > 0
-        ? `${this.text(pluralKey('BEAN_FREEZE_WHOLE_KEEPS', brews, this.language()), { count: brews })} ${ages}`
-        : ages;
+      const keeps =
+        brews > 0 && block !== 'noWeight'
+          ? this.text(
+              pluralKey('BEAN_FREEZE_WHOLE_KEEPS', brews, this.language()),
+              { count: brews },
+            )
+          : '';
+      return [keeps, ages].filter((part) => part !== '').join(' ');
     }
     const left = this.totals().left;
     if (left < 0) {

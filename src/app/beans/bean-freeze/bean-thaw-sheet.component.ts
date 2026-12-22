@@ -21,6 +21,10 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
+  appTextScale,
+  LARGE_TEXT_SCALE,
+} from '../../../classes/angular/text-scale';
+import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
 } from '../../../components/ui/choice-rows/choice-rows.component';
@@ -85,7 +89,7 @@ const START_GRAMS = 20;
 @Component({
   selector: 'app-bean-thaw-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.large-text]': 'largeText()' },
   imports: [
     TranslatePipe,
     SheetHeadComponent,
@@ -117,6 +121,11 @@ export class BeanThawSheetComponent {
   protected readonly language = appLanguage();
   private readonly text = appText();
   private readonly say = announceStep();
+  private readonly textScale = appTextScale();
+  /** Large text: each stepper below its name. */
+  protected readonly largeText = computed(
+    () => this.textScale() >= LARGE_TEXT_SCALE,
+  );
 
   public readonly bean = input.required<DeepReadonly<IBean>>();
 

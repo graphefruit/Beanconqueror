@@ -6,14 +6,11 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { appTextScale } from '../classes/angular/text-scale';
+import { appTextScale, LARGE_TEXT_SCALE } from '../classes/angular/text-scale';
 import { Announcer } from './a11y/announcer.service';
 import { ScreenReaderState } from './a11y/screen-reader-state.service';
 
 export const INFO_TOAST_DURATION_MS = 2000;
-
-/** From this text size on a toast keeps clear of the focus. */
-const LARGE_TEXT_SCALE = 1.3;
 
 type Box = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
 

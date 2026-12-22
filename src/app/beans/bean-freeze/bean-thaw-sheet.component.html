@@ -6,13 +6,14 @@
   <span class="visually-hidden" id="bean-thaw-how">{{ 'BEAN_THAW_HOW' | translate }}</span>
   <app-choice-rows
     class="modes"
+    [flush]="true"
     labelledBy="bean-thaw-how"
     [options]="modes()"
     [value]="mode()"
     (chosen)="setMode($event)"
   />
   @if (part()) {
-    <div class="fields">
+    <div class="size">
       <div class="bq-stepper-row">
         <span class="bq-stepper-label" aria-hidden="true">{{ 'BEAN_THAW_GRAMS' | translate }}</span>
         <app-stepper
@@ -31,7 +32,7 @@
     </div>
   }
   @if (rows().length > 0) {
-    <dl class="fields figures">
+    <dl class="figures">
       @for (row of rows(); track row.label) {
         <div class="figure">
           <dt>
@@ -63,12 +64,12 @@
 </ion-content>
 <ion-footer class="ion-no-border">
   <div class="foot bq-sheet-foot">
-    <div class="bq-btnline">
+    <div class="answers">
       <!-- Ionic reads aria-disabled once, so the saving state has its own button. -->
       @if (saving()) {
-        <ion-button class="bq-primary off" color="accent" aria-disabled="true" (click)="thaw()">{{ saveText() }}</ion-button>
+        <ion-button class="bq-primary off" color="accent" expand="block" aria-disabled="true" (click)="thaw()">{{ saveText() }}</ion-button>
       } @else {
-        <ion-button class="bq-primary" color="accent" (click)="thaw()">{{ saveText() }}</ion-button>
+        <ion-button class="bq-primary" color="accent" expand="block" (click)="thaw()">{{ saveText() }}</ion-button>
       }
       <ion-button class="bq-text" fill="clear" [disabled]="saving()" (click)="close($event.target)">{{
         'CANCEL' | translate
