@@ -13,8 +13,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
-import type { BrewBarPhase } from '../../../../components/ui/brew-bar/brew-bar.component';
 import { AppEventType } from '../../../../enums/appEvent/appEvent';
+import type { BrewBarPhase } from '../../../../interfaces/brew/brew-bar';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../../services/hapticService/haptic.service';

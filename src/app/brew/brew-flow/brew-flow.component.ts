@@ -51,11 +51,9 @@ import type { Box } from '../../../components/brews/graph/brew-chart-port';
 import { GraphMarkButtonComponent } from '../../../components/brews/graph/graph-mark-button/graph-mark-button.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
-import {
-  BrewBarAction,
-  BrewBarComponent,
-} from '../../../components/ui/brew-bar/brew-bar.component';
+import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';

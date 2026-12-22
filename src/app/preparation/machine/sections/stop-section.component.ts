@@ -19,7 +19,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { programVolume } from '../../../../stores/preparations/stop-weight-rules';
-import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
+import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { MachineStops, ShownStop } from '../machine-stops';
 
 /**

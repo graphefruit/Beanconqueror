@@ -9,7 +9,6 @@ import { ModalController, NavController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { SanremoMachines } from '../app/sanremo/sanremo-machines.service';
 import en from '../assets/i18n/en.json';
 import { Announcer } from '../services/a11y/announcer.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
@@ -22,6 +21,7 @@ import { sanremoLibrary } from '../stores/sanremo/profile-library';
 import { SANREMO_LIBRARY_ROWS } from '../stores/sanremo/profile-library-data';
 import { SanremoRecipe } from '../stores/sanremo/profile-share';
 import { SanremoLibraryStore } from '../stores/sanremo/sanremo-library.store';
+import { SanremoMachines } from '../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileCommands } from '../stores/sanremo/sanremo-profile-commands';
 import { SanremoProfileStorage } from '../stores/sanremo/sanremo-profile-storage';
 import { SanremoProfileStore } from '../stores/sanremo/sanremo-profile.store';
