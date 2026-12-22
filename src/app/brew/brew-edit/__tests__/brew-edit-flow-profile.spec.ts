@@ -224,6 +224,9 @@ describe('BrewEditComponent flow profile file', () => {
       );
       uiFileHelper.renameInternalFile.and.callFake(
         (_from: string, _to: string) => {
+          if (!files.has(_from)) {
+            return Promise.reject(new Error('no such file'));
+          }
           files.set(_to, files.get(_from));
           files.delete(_from);
           return Promise.resolve();
@@ -274,6 +277,15 @@ describe('BrewEditComponent flow profile file', () => {
       expect(storedFlowProfile).toBe(STORED_PATH);
       expect([...files]).toEqual([[STORED_PATH, newGraph()]]);
       expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    });
+
+    it('saves once when save is tapped again meanwhile, and misses no graph', async () => {
+      await Promise.all([component.updateBrew(), component.updateBrew()]);
+
+      expect(brewCommands.update).toHaveBeenCalledTimes(1);
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+      expect([...files]).toEqual([[STORED_PATH, newGraph()]]);
+      expect(modalController.dismiss).toHaveBeenCalledTimes(1);
     });
 
     it('stores the first graph of a brew under its name', async () => {

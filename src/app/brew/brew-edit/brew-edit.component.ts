@@ -133,11 +133,14 @@ export class BrewEditComponent implements OnInit {
   /** Until the form has filled itself in, it is marked busy. */
   public readonly filling = computed(() => this.formStart() === undefined);
   private enteredWhileLoading = false;
+  /** From the save on, until it failed: the brew is neither saved twice nor given up. */
+  private saving = false;
   private readonly discardGuard = injectDiscardGuard({
     question: 'PAGE_BREW_DISCARD_CONFIRM',
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
     discarded: () => this.uiImage.deleteAddedPhotos(this.data),
+    saving: () => this.saving,
   });
   @Input('brew') public brew: IBrew;
   constructor() {
@@ -213,7 +216,21 @@ export class BrewEditComponent implements OnInit {
     }
   }
 
-  public async updateBrew() {
+  public async updateBrew(): Promise<void> {
+    if (this.saving) {
+      return;
+    }
+    this.saving = true;
+    let saved = false;
+    try {
+      saved = await this.saveBrew();
+    } finally {
+      this.saving = saved;
+    }
+  }
+
+  /** Resolves whether the brew was stored; the form closes then. */
+  private async saveBrew(): Promise<boolean> {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
       this.brewBrewing?.timer?.pauseTimer('click');
 
@@ -240,7 +257,7 @@ export class BrewEditComponent implements OnInit {
       // The form stays open with what was entered.
       this.data.flow_profile = flowProfile;
       await this.dropNewGraph(newGraph);
-      return;
+      return false;
     }
     const graphSaved = await this.takeNewGraph(newGraph);
     await this.deleteUnreferencedFlowProfile();
@@ -283,6 +300,7 @@ export class BrewEditComponent implements OnInit {
       );
     }
     this.dismiss();
+    return true;
   }
 
   /**

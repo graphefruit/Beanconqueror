@@ -203,6 +203,41 @@ describe('BrewEditComponent around saving', () => {
     expect(modalController.dismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('is not left while it saves, but again once that failed', async () => {
+    const storage = TestBed.inject(UIBrewStorage) as unknown as {
+      update: jasmine.Spy;
+    };
+    let stored: (_saved: boolean) => void = () => undefined;
+    storage.update.and.returnValue(
+      new Promise<boolean>((resolve) => (stored = resolve)),
+    );
+    component.brewLoaded();
+
+    const saving = component.updateBrew();
+    await component.confirmDismiss();
+    expect(uiImage.deleteAddedPhotos).not.toHaveBeenCalled();
+    expect(modalController.dismiss).not.toHaveBeenCalled();
+
+    stored(false);
+    await saving;
+    await component.confirmDismiss();
+    expect(uiImage.deleteAddedPhotos).toHaveBeenCalledTimes(1);
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('can be saved again after an error', async () => {
+    const storage = TestBed.inject(UIBrewStorage) as unknown as {
+      update: jasmine.Spy;
+    };
+    storage.update.and.rejectWith(new Error('storage closed'));
+    await expectAsync(component.updateBrew()).toBeRejected();
+
+    storage.update.and.resolveTo(true);
+    await component.updateBrew();
+
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('pauses a running timer before saving and stores the changed date', async () => {
     timerRunning = true;
     brewBrewing.customCreationDate = new Date(1700003600 * 1000).toISOString();
