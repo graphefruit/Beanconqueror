@@ -54,6 +54,7 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
+import { firstDripReached } from '../../../brew-session/rules/first-drip';
 import {
   flowOfReading,
   flowOfSecond,
@@ -174,7 +175,7 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 import type { Box, ChartAnnotation } from '../graph/brew-chart-port';
-import { brewMarksIn, firstDripReached } from '../graph/brew-marks';
+import { brewMarksIn } from '../graph/brew-marks';
 import { FlowProfileReader } from '../graph/flow-profile-reader.service';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
 import { GraphMarkButtonComponent } from '../graph/graph-mark-button/graph-mark-button.component';
