@@ -282,7 +282,7 @@ describe('filterWeight', () => {
 });
 
 describe('scaleHasSettled', () => {
-  it('is over the first six whole seconds of the barista mode', () => {
+  it('is not so up to and including second 6 of the barista mode', () => {
     expect(scaleHasSettled(true, 0)).toBeFalse();
     expect(scaleHasSettled(true, 6)).toBeFalse();
     expect(scaleHasSettled(true, 7)).toBeTrue();

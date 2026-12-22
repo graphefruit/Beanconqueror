@@ -15,7 +15,7 @@ export const MAX_RISE_BARISTA = 5;
 /** A Lunar reports more now and then, which is never right. */
 const LUNAR_MAX = 5000;
 
-const SETTLE_SECONDS = 6;
+const LAST_UNSETTLED_SECOND = 6;
 
 /** A weight the brew has taken over. */
 export interface AcceptedWeight {
@@ -42,13 +42,14 @@ const NO_EFFECT: ScaleEffect = { resetSmoothing: false };
 /**
  * Whether the weight is that of the coffee yet. In the barista mode the cup may
  * go on the scale when the shot already runs, and the weight then jumps up from
- * far below zero: for six seconds it is not filtered and stops no shot.
+ * far below zero: up to and including second 6 of the clock it is not filtered
+ * and stops no shot.
  */
 export function scaleHasSettled(
   baristaMode: boolean,
   seconds: number,
 ): boolean {
-  return !(baristaMode && seconds <= SETTLE_SECONDS);
+  return !(baristaMode && seconds <= LAST_UNSETTLED_SECOND);
 }
 
 /**
