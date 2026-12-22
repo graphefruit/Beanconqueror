@@ -109,6 +109,28 @@ const SESSION_IMPORTS = [
   },
 ];
 
+/** Code the brew session does without (DEVELOPING.md, R3, R4). */
+const SESSION_SYNTAX = [
+  {
+    selector: 'NewExpression[callee.name="EventEmitter"]',
+    message: 'The brew session reports through an Observable (R3).',
+  },
+  {
+    selector: 'ImportExpression',
+    message:
+      'Import at the top of the file, where the layers are checked (R4).',
+  },
+  {
+    selector: [
+      'CallExpression[callee.property.name="getInstance"]',
+      'MemberExpression[object.name=/^[A-Z]/][property.name="instance"]',
+      'PropertyDefinition[static=true][key.name="instance"]',
+    ].join(),
+    message:
+      'What the brew session needs comes in as a parameter, not from a static instance (R4).',
+  },
+];
+
 export default defineConfig(
   {
     // A disable comment that no longer disables anything fails, so it cannot outlive its reason.
@@ -290,27 +312,7 @@ export default defineConfig(
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: SESSION_IMPORTS }],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'NewExpression[callee.name="EventEmitter"]',
-          message: 'The brew session reports through an Observable (R3).',
-        },
-        {
-          selector: 'ImportExpression',
-          message:
-            'Import at the top of the file, where the layers are checked (R4).',
-        },
-        {
-          selector: [
-            'CallExpression[callee.property.name="getInstance"]',
-            'MemberExpression[object.name=/^[A-Z]/][property.name="instance"]',
-            'PropertyDefinition[static=true][key.name="instance"]',
-          ].join(),
-          message:
-            'What the brew session needs comes in as a parameter, not from a static instance (R4).',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...SESSION_SYNTAX],
     },
   },
   {
@@ -323,6 +325,11 @@ export default defineConfig(
         {
           patterns: [
             ...SESSION_IMPORTS,
+            {
+              regex: '^(@angular/|rxjs(/|$))',
+              message:
+                'A rule gets and gives plain values, no signal and no stream (R4).',
+            },
             {
               // With what keeps a state or injects in the store core; its other files calculate.
               group: [
@@ -354,6 +361,39 @@ export default defineConfig(
             },
           ],
         },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...SESSION_SYNTAX,
+        {
+          selector: [
+            'MemberExpression[object.name="Date"][property.name="now"]',
+            'NewExpression[callee.name="Date"][arguments.length=0]',
+            'CallExpression[callee.name="moment"][arguments.length=0]',
+            'CallExpression[callee.object.name="moment"][arguments.length=0]',
+          ].join(),
+          message: 'A rule is given the time; it reads no clock (R4).',
+        },
+        {
+          selector:
+            ':matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind!="const"]',
+          message: 'A rule remembers nothing between two calls (R4).',
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'document',
+          'localStorage',
+          'performance',
+          'sessionStorage',
+          'setInterval',
+          'setTimeout',
+          'window',
+        ].map((name) => ({
+          name,
+          message: 'A rule only calculates: no storage, no timer, no DOM (R4).',
+        })),
       ],
     },
   },

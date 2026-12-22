@@ -26,6 +26,9 @@ async function allowedIn(
   lines: readonly string[],
 ): Promise<string[]> {
   const config = await eslint.calculateConfigForFile(join(ROOT, file));
+  const lists = Object.entries(config?.rules ?? {}).filter(([name]) =>
+    name.startsWith('no-restricted-'),
+  );
   const linter = new Linter();
   return lines.filter((line) => {
     const problems = linter.verify(
@@ -33,10 +36,7 @@ async function allowedIn(
       {
         files: ['**/*.ts'],
         languageOptions: { parser: tseslint.parser },
-        rules: {
-          'no-restricted-imports': config?.rules?.['no-restricted-imports'],
-          'no-restricted-syntax': config?.rules?.['no-restricted-syntax'],
-        },
+        rules: Object.fromEntries(lists),
       },
       'probe.ts',
     );
@@ -128,6 +128,36 @@ describe('the rules of a brew', () => {
         importOf('../../services/uiLog'),
         importOf('../../stores/brews/brew-commands'),
         importOf('../../stores/brews/brew-usage.store'),
+      ]),
+      allowed,
+    );
+  });
+
+  test('read no clock, storage or DOM, start no timer and keep no state', async () => {
+    const allowed = [
+      "import moment from 'moment';",
+      "moment(brewedAt).startOf('day');",
+      'new Date(brewedAt).getTime();',
+      'const LONGEST_BREW = 3600;',
+      'function sum() { let grams = 0; return grams; }',
+    ];
+    assert.deepEqual(
+      await allowedIn(RULE, [
+        ...allowed,
+        'Date.now();',
+        'new Date();',
+        'moment();',
+        'moment.utc();',
+        'performance.now();',
+        "localStorage.getItem('brew');",
+        'setTimeout(() => undefined, 100);',
+        'setInterval(() => undefined, 100);',
+        "document.querySelector('brew-timer');",
+        'let lastWeight = 0;',
+        'export let lastWeight = 0;',
+        "import { signal } from '@angular/core';",
+        "import type { Signal } from '@angular/core';",
+        "import { Subject } from 'rxjs';",
       ]),
       allowed,
     );

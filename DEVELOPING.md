@@ -753,7 +753,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   error is reported through `UIAlert.getInstance()?.` and is lost silently while `UIAlert` does not
   exist yet (`src/classes/storageClass.ts`, `src/services/uiStorage.ts`).
 - Enforced by: ESLint for `src/brew-session/**` (`eslint.config.mjs`, tested in
-  `e2e/layers.check.ts`): its imports, no `import()`, no `getInstance()`, no static `instance`.
+  `e2e/layers.check.ts`): its imports, no `import()`, no `getInstance()`, no static `instance`; its
+  rules besides read no clock and no storage, start no timer and have no `let` outside a function.
   Planned for the other layers, without a new package: `no-restricted-imports` with `patterns` per
   `files` block, `no-restricted-syntax` for `getInstance` and `static instance`, and
   `@typescript-eslint/consistent-type-imports`, so edges made of types alone disappear; the existing
