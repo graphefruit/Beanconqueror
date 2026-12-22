@@ -716,9 +716,7 @@ export class UIUpdate {
           case 'UPDATE_15': {
             const beans_v15: Array<Bean> = this.uiBeanStorage.getAllEntries();
             // Run again, it would convert the beans already stored a second
-            // time, so a write that failed does not repeat it. An app closed
-            // in the middle does; crackInSeconds() leaves those beans alone.
-            let notStored_v15 = 0;
+            // time if crackInSeconds() did not leave them alone.
             for (const bean of beans_v15) {
               let updated = false;
               for (const crack of [
@@ -732,14 +730,12 @@ export class UIUpdate {
                   updated = true;
                 }
               }
-              if (
-                updated &&
-                !(await this.uiBeanStorage.update(bean, { touch: false }))
-              ) {
-                notStored_v15++;
+              if (updated) {
+                this.__stored(
+                  await this.uiBeanStorage.update(bean, { touch: false }),
+                );
               }
             }
-            this.__logNotStored(_version, notStored_v15);
             break;
           }
           case 'UPDATE_16':
@@ -908,9 +904,9 @@ export class UIUpdate {
   }
 
   /**
-   * For the updates that would change entries a second time when they ran
-   * again on data they changed in part: writes that were not stored are only
-   * logged, and the update is recorded as done all the same.
+   * For the updates that would repair nothing by running again: writes that
+   * were not stored are only logged, and the update is recorded as done all
+   * the same.
    */
   private __logNotStored(_version: string, _notStored: number): void {
     if (_notStored > 0) {

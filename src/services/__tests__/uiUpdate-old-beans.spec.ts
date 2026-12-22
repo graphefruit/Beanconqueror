@@ -172,4 +172,20 @@ describe('UIUpdate on the beans of old versions', () => {
     // With the list of the done updates lost, it runs on all of them.
     expect(await update('UPDATE_15', stored)).toEqual(stored);
   });
+
+  it('UPDATE_15 stays open when a bean was not stored and converts it at the next start', async () => {
+    database.values.set('BEANS', [
+      oldBean('roasted', { bean_roast_information: roast(8.5, 10) }),
+    ]);
+    await beans.initializeStorage();
+    database.failingWrites.add('BEANS');
+
+    expect(await runUpdate(uiUpdate, 'UPDATE_15')).toBeFalse();
+
+    database.failingWrites.clear();
+    const [bean] = await update('UPDATE_15', database.entries('BEANS'));
+
+    expect(bean.bean_roast_information.first_crack_minute).toBe(510);
+    expect(bean.bean_roast_information.second_crack_minute).toBe(600);
+  });
 });
