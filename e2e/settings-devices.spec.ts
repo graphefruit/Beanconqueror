@@ -680,11 +680,11 @@ function withKnownThermometers(settings: StoredSettings): void {
 }
 
 /**
- * Waits until the dialog has opened: at the end of its animation Ionic moves
- * the focus to the dialog, so a key sent before would be lost.
+ * Waits until the dialog has opened: at the end of its animation the focus
+ * moves to its title, so a key sent before would be lost.
  */
 async function opened(dialog: Locator): Promise<void> {
-  await expect(dialog).toBeFocused();
+  await expect(dialog.getByRole('heading', { level: 1 })).toBeFocused();
 }
 
 async function knownIds(page: Page): Promise<unknown[]> {
