@@ -725,6 +725,8 @@ export class BrewBrewingPreparationDeviceComponent
      * If we change the preparation device, we may have the previous device still connected, so disconnect it.
      */
     await this.disconnectCurrentDevice();
+    // Given up while it connected, that machine answers nobody any more.
+    this.connectingAgain.set(false);
     this.startsStop = !this.isEdit && !this.baristamode && !repeat;
     this.startedWeight = undefined;
     this.preparation = this.data.getPreparation();
@@ -1169,11 +1171,11 @@ export class BrewBrewingPreparationDeviceComponent
     await this.disconnectCurrentDevice();
     this.device.set(machine);
     const connected = await this.connectMove2(machine);
-    this.connectingAgain.set(false);
     if (this.device() !== machine) {
       // Another method was chosen meanwhile, or the form was left.
       return;
     }
+    this.connectingAgain.set(false);
     if (!connected) {
       this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
       return;

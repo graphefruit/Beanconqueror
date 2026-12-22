@@ -54,6 +54,8 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
   let fixture: ComponentFixture<BrewBrewingPreparationDeviceComponent>;
   let component: BrewBrewingPreparationDeviceComponent;
   let ble: FakeBle;
+  /** The search before a first try; without one it ends at once. */
+  let search: Promise<boolean> | undefined;
   let phase: ReturnType<typeof signal<BrewBarPhase>>;
   let params: Move2Params;
   let preparation: Preparation;
@@ -84,9 +86,10 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     announce = jasmine.createSpy('announce');
     ble = new FakeBle();
     ble.install();
+    search = undefined;
     spyOn(Capacitor, 'getPlatform').and.returnValue('android');
     spyOn(CoffeeBluetoothDevicesService, 'getInstance').and.returnValue({
-      findDeviceWithDirectId: () => Promise.resolve(ble.inReach),
+      findDeviceWithDirectId: () => search ?? Promise.resolve(ble.inReach),
     } as unknown as CoffeeBluetoothDevicesService);
     const stub = (token: unknown, value: unknown = {}) => ({
       provide: token,
@@ -338,6 +341,51 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     phase.set('done');
     await pass();
     expect(again()).not.toBeNull();
+  });
+
+  it('can connect again after another method was chosen while it connected', async () => {
+    const espresso = preparation;
+    await connect();
+    await lose();
+    again()?.click();
+    await pass();
+
+    // The driver answers nobody any more once the form gave it up.
+    preparation = method('filter', PreparationDeviceType.NONE);
+    await connect();
+    expect(awayGroup()).toBeNull();
+
+    preparation = espresso;
+    await connect();
+    expect(again()?.textContent).toContain('PREPARATION_MACHINE_RECONNECT');
+
+    ble.inReach = true;
+    again()?.click();
+    await pass(NEXT_TRY_MS);
+
+    expect(settings()).not.toBeNull();
+    expect(component.uiPreparationDeviceConnected).toBeTrue();
+  });
+
+  it('goes by the machine asked last, whatever one given up still reports', async () => {
+    ble.inReach = false;
+    await connect();
+    let endSearch!: (found: boolean) => void;
+    search = new Promise((resolve) => (endSearch = resolve));
+    again()?.click();
+    await pass();
+    search = undefined;
+
+    // The method is chosen again, and its machine asked again.
+    await connect();
+    again()?.click();
+    await pass();
+    endSearch(false);
+    await pass();
+
+    expect(again()?.textContent).toContain(
+      'PREPARATION_MACHINE_STATE_CHECKING',
+    );
   });
 
   it('asks the machine no more once the form was left', async () => {
