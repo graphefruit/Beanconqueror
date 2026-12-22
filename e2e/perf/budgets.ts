@@ -287,6 +287,10 @@ export const LIVE_GRAPH_BUDGETS: Record<'form' | 'maximized', LiveGraphBudget> =
     },
   };
 
+// NOT SET YET, the values are only printed: the start that opens the live view by itself, also with
+// milliseconds, and the way back into the form (`live view …`, e2e/perf/live-graph.perf.ts). Three
+// runs on an idle machine give their budgets, by the rule of `BUDGETS`.
+
 export type ShotTier = 10_000 | 30_000;
 
 /**
