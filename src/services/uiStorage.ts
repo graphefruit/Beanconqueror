@@ -100,10 +100,11 @@ export class UIStorage {
   }
 
   /**
-   * Helps a connection that was lost. A database that could not be opened at
-   * the start stays refused until the page is loaded again, also when it
-   * opens here: the library then fails on the attempt it kept from before,
-   * and no read or write reaches the new connection.
+   * Makes a new instance of the library, which takes over the connection of
+   * the one before. A database that could not be opened at the start stays
+   * refused until the page is loaded again, also when it opens here: the
+   * library then fails on the attempt it kept from before, and no read or
+   * write reaches the new connection.
    */
   private async reinitializeStorage() {
     try {
