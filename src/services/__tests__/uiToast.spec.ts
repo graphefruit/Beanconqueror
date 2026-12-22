@@ -712,29 +712,31 @@ describe('UIToast', () => {
       };
       const below = page(true);
       const shown = page(false);
+      const tabs = document.createElement('ion-tab-bar');
+      tabs.style.display = 'block';
+      tabs.style.height = '56px';
+      shown.element.append(tabs);
       try {
         void uiToast.showUndoToast('RESET_DONE');
         await drainMicrotasks();
         expect(toasts[0].positionAnchor).toBe(shown.add);
 
+        // Away it comes back as soon as the list scrolls up: the message
+        // stays above its place, not over it.
         shown.add.classList.add('away');
         void uiToast.showUndoToast('RESET_DONE');
         await drainMicrotasks();
-        expect(toasts[1].positionAnchor).toBeUndefined();
+        expect(toasts[1].positionAnchor).toBe(shown.add);
 
-        // Not over the tab bar either, while the "+" is away.
-        const tabs = document.createElement('ion-tab-bar');
-        tabs.style.display = 'block';
-        tabs.style.height = '56px';
-        shown.element.append(tabs);
+        shown.add.remove();
         void uiToast.showUndoToast('RESET_DONE');
         await drainMicrotasks();
         expect(toasts[2].positionAnchor).toBe(tabs);
 
-        shown.add.classList.remove('away');
+        tabs.remove();
         void uiToast.showUndoToast('RESET_DONE');
         await drainMicrotasks();
-        expect(toasts[3].positionAnchor).toBe(shown.add);
+        expect(toasts[3].positionAnchor).toBeUndefined();
       } finally {
         below.element.remove();
         shown.element.remove();

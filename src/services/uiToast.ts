@@ -125,12 +125,13 @@ function shownOnPage(element: HTMLElement): boolean {
 }
 
 /**
- * Where a message at the foot of the screen stands above: the "+" of the list
- * shown, if it is there and not away, else the tab bar.
+ * Where a message at the foot of the screen stands above: the place of the
+ * "+" of the list shown, also while it is away, as it comes back as soon as
+ * the list scrolls up; else the tab bar.
  */
 function footAnchor(doc: Document): HTMLElement | undefined {
   return (
-    [...doc.querySelectorAll<HTMLElement>('app-add-button:not(.away)')].find(
+    [...doc.querySelectorAll<HTMLElement>('app-add-button')].find(
       shownOnPage,
     ) ?? [...doc.querySelectorAll<HTMLElement>('ion-tab-bar')].find(shownOnPage)
   );
