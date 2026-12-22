@@ -25,6 +25,7 @@ import { PreparationDeviceType } from '../classes/preparationDevice';
 import { ServerBrew } from '../classes/server/brew/brew';
 import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
+import { BrewBarComponent } from '../components/ui/brew-bar/brew-bar.component';
 import { TransformDateDirective } from '../directive/transform-date';
 import { BREW_ACTION } from '../enums/brews/brewAction';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
@@ -254,6 +255,16 @@ export class BrewSaveHarness {
     await (form instanceof BrewAddComponent
       ? form.finish()
       : form.updateBrew());
+    await whatNobodyWaitsFor();
+  }
+
+  /** The user taps "Save" in the bar below a new brew, twice in a row. */
+  public async saveInBarTwice(): Promise<void> {
+    const bar = this.fixture.debugElement.query(By.directive(BrewBarComponent))
+      .componentInstance as BrewBarComponent;
+    bar.pressed.emit('save');
+    bar.pressed.emit('save');
+    await until(() => this.formClosed());
     await whatNobodyWaitsFor();
   }
 

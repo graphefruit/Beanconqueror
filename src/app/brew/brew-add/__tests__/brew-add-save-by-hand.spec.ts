@@ -59,6 +59,16 @@ describe('A new brew saved by hand', () => {
     ]);
   });
 
+  it('is stored once when "Save" in the bar is tapped twice', async () => {
+    await world.start();
+    await world.openNew();
+
+    await world.saveInBarTwice();
+
+    expect(world.db.writes('BREWS')).toBe(1);
+    expect(world.followUps().toasts).toEqual(['TOAST_BREW_ADDED_SUCCESSFULLY']);
+  });
+
   it('is told to nobody while it could not be stored, and to all once it is', async () => {
     await world.start();
     await world.openNew();
