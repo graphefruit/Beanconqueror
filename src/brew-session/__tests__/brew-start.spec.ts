@@ -1,15 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 
+import { ModalController } from '@ionic/angular';
+
+import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../classes/settings/settings';
+import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { HapticService } from '../../services/hapticService/haptic.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
+import { ShotImport } from '../../stores/brews/shot-import-rules';
 import {
   BrewSessionDriver,
   brewSessionDriver,
@@ -84,6 +89,10 @@ describe('Starting a brew', () => {
   /** What a screen reader calls the main button: its key, as no texts are loaded. */
   const mainName = () =>
     document.querySelector('app-brew-bar .main').getAttribute('aria-label');
+  const field = (label: string) =>
+    [...document.querySelectorAll('ion-input')].find(
+      (input) => input.label === label,
+    );
 
   const machines: readonly [
     name: string,
@@ -483,6 +492,9 @@ describe('Starting a brew', () => {
   }
 
   describe('the time of the last brew', () => {
+    const TIMER_NOT_RESET =
+      'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION';
+
     /** Presetting with the last brew is on, with all its measured values. */
     const takeOver = (setup: Parameters<typeof open>[0] = {}) =>
       open({
@@ -537,6 +549,56 @@ describe('Starting a brew', () => {
       expect(brew.brew_time).toBe(3);
       expect(brew.brew_beverage_quantity).toBe(38);
       expect(brew.coffee_first_drip_time).toBe(6);
+    });
+
+    it('makes way as well once an imported shot was taken back', async () => {
+      const shot: ShotImport = {
+        source: 'GAGGIMATE',
+        id: 7,
+        timestamp: 0,
+        profile: '',
+        flow: new BrewFlow(),
+        ms: 31_000,
+        beverageQuantity: 36,
+      };
+      const scale = new RecordedScale();
+      await takeOver({ machine: importedMachineStub('GAGGIMATE'), scale });
+      await driver.press('import');
+      await TestBed.inject(ModalController).dismiss({ shot }, CHOSEN_ROLE);
+      await driver.wait(200);
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.wait(200);
+      expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);
+      expect(driver.result().brew.brew_time).toBe(31);
+      document.querySelector<HTMLElement>('.import-undo').click();
+      await driver.wait(200);
+      expect(driver.result().brew.brew_time).toBe(27);
+
+      await driver.press('timer');
+      await driver.wait(3000);
+
+      expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);
+      expect(phase()).toBe('running');
+      expect(driver.result().brew.brew_time).toBe(3);
+    });
+
+    it('gives way to one that is entered, which has to be reset first', async () => {
+      await takeOver({ scale: new RecordedScale() });
+      field('BREW_DATA_TIME').click();
+      await driver.wait(100);
+      const displayingTime = new Date(2026, 0, 15, 0, 0, 25).toISOString();
+      await TestBed.inject(ModalController).dismiss(
+        { displayingTime },
+        undefined,
+        'datetime-popover',
+      );
+      await driver.wait(100);
+
+      await driver.press('start');
+
+      expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);
+      expect(phase()).toBe('before');
+      expect(driver.result().brew.brew_time).toBe(25);
     });
   });
 });

@@ -8,6 +8,7 @@ import {
   Input,
   OnDestroy,
   OnInit,
+  output,
   Output,
   signal,
   ViewChild,
@@ -69,6 +70,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   @Output() public timerStartPressed = new EventEmitter();
   @Output() public timerResumedPressed = new EventEmitter();
+  /** Someone entered the time in its dialog; the timer ticks for it as well. */
+  public readonly timeEntered = output<void>();
 
   public displayingTime: string = moment().startOf('day').toISOString();
 
@@ -406,6 +409,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         this.displayingTime = modalData.data.displayingTime;
         this.clock.set(clockTimeOf(this.displayingTime));
         this.updateBrewTimerText();
+        this.timeEntered.emit();
         this.changeEvent();
       }
     } finally {

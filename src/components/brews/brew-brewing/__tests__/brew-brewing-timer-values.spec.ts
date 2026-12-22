@@ -417,7 +417,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
           .and.callFake(() => (data.brew_time = 0));
         component.measured.clear();
         Object.assign(component, {
-          timeIsOwn: false,
           timer: { ...timerField(25, 0), resetWithoutEmit },
         });
         graph.smartScaleConnected.and.returnValue(true);

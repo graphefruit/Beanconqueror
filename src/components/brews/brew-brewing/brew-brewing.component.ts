@@ -1602,11 +1602,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
-  /** The timer or its dialog set the time of this brew; else it may be that of the last one. */
-  private timeIsOwn = false;
+  /** The time of this brew was entered in the dialog of its timer. */
+  protected brewTimeEntered = false;
 
   public brewTimeTicked(_event): void {
-    this.timeIsOwn = true;
     this.timerSeconds.set(this.timer?.getSeconds() ?? 0);
     // A machine starts the timer without telling, so its ticks say it runs.
     if (this.timer?.isTimerRunning()) {
@@ -1699,7 +1698,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       seconds: this.data.brew_time,
       stored: this.isEdit,
       measured: this.measured.has('brew_time'),
-      entered: this.timeIsOwn,
+      entered: this.brewTimeEntered,
       device:
         graph.smartScaleConnected() ||
         graph.pressureDeviceConnected() ||

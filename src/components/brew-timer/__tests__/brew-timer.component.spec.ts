@@ -404,6 +404,26 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('tells the form of a time entered in its dialog, and of no other', async () => {
+    await open(false);
+    const timer = fixture.componentInstance;
+    const entered = jasmine.createSpy('timeEntered');
+    timer.timeEntered.subscribe(entered);
+
+    press('start');
+    await settle(3);
+    press('finish');
+    press('reset');
+    // As the form does with an imported shot.
+    timer.setTime(28);
+    timer.changeEvent();
+    expect(entered).not.toHaveBeenCalled();
+
+    await pick(75);
+    expect(entered).toHaveBeenCalledTimes(1);
+    await stop();
+  });
+
   it('shows another time the form sets after a pause', async () => {
     await open(false);
     press('start');
