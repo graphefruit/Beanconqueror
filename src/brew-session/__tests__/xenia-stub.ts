@@ -1,0 +1,134 @@
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { answerAt, jsonResponse, unreachable } from './fake-network';
+import { Command, MachineStub } from './machine-stubs';
+
+/** What the app asks a Xenia for. */
+export const OVERVIEW = '/api/v2/overview';
+export const SET_VALUES = '/api/v2/overview_single';
+export const SCRIPTS = '/api/v2/scripts/list';
+const EXECUTE = '/api/v2/scripts/execute';
+const STOP = '/api/v2/scripts/stop';
+/** What it tells it to do. */
+export const runScript = (id: number) => `POST ${EXECUTE} {"ID":${id}}`;
+export const STOP_SCRIPT = `GET ${STOP}`;
+
+const XENIA_URL = 'http://xenia.test';
+/** MA_STATUS of a machine that is on, and of one that runs a script. */
+const ON = 1;
+const RUNS_SCRIPT = 3;
+
+/** A Xenia, which runs its shots as scripts and never reports by itself. */
+export class XeniaStub implements MachineStub {
+  public readonly type = PREPARATION_TYPES.XENIA;
+  public readonly connection: MachineStub['connection'];
+  public readonly brewParams: MachineStub['brewParams'];
+  public readonly received: Command[] = [];
+  /** Each time the app read something of it. */
+  public readonly asked: Command[] = [];
+  /** It takes a script, but does not run it. */
+  public ignoresScripts = false;
+  /** Paths it answers with an error, and those it does not answer at all. */
+  public readonly failing = new Set<string>();
+  public readonly silent = new Set<string>();
+  /** Milliseconds until an answer is there. */
+  public answersAfter = 0;
+
+  private readonly scripts: Readonly<Record<number, string>>;
+  private readonly celsius: number;
+  private from: number | undefined;
+
+  /** `start`, `firstDrip` and `atWeight` are the scripts chosen in the brew; 0 for none. */
+  public constructor({
+    start = 3,
+    firstDrip = 0,
+    atWeight = 0,
+    grams = 0,
+    brewByWeight = false,
+    celsius = 93.4,
+    scripts = { 3: 'Bloom', 4: 'Long pull', 5: 'Ramp down' },
+    stored = {},
+  }: {
+    start?: number;
+    firstDrip?: number;
+    atWeight?: number;
+    grams?: number;
+    /** The lag of the machine counts in. */
+    brewByWeight?: boolean;
+    /** The temperature it is set to. */
+    celsius?: number;
+    /** Those of its owner by id, beside the two it came with. */
+    scripts?: Record<number, string>;
+    stored?: Record<string, unknown>;
+  } = {}) {
+    this.scripts = scripts;
+    this.celsius = celsius;
+    this.connection = {
+      type: PreparationDeviceType.XENIA,
+      url: XENIA_URL,
+      customParams: stored,
+    };
+    this.brewParams = {
+      scriptStartId: start,
+      scriptAtFirstDripId: firstDrip,
+      scriptAtWeightReachedId: atWeight,
+      scriptAtWeightReachedNumber: grams,
+      brew_by_weight_active: brewByWeight,
+    };
+  }
+
+  public install(): void {
+    answerAt(XENIA_URL, (path, request) => this.answer(path, request));
+  }
+
+  private async answer(path: string, request: RequestInit): Promise<Response> {
+    if (this.answersAfter > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.answersAfter));
+    }
+    const at = Date.now();
+    if (path === EXECUTE || path === STOP) {
+      const body = request.body ? ` ${request.body as string}` : '';
+      this.received.push({ at, command: `${request.method} ${path}${body}` });
+    } else {
+      this.asked.push({ at, command: path });
+    }
+    if (this.silent.has(path)) {
+      return unreachable();
+    }
+    if (this.failing.has(path)) {
+      return jsonResponse({}, 500);
+    }
+    if (path === EXECUTE && !this.ignoresScripts) {
+      this.from ??= at;
+    } else if (path === STOP) {
+      this.from = undefined;
+    }
+    return jsonResponse(this.values(path));
+  }
+
+  private values(path: string): object {
+    switch (path) {
+      case OVERVIEW:
+        return {
+          MA_STATUS: this.from === undefined ? ON : RUNS_SCRIPT,
+          BG_SENS_TEMP_A: 92.7,
+          PU_SENS_PRESS: this.bar(),
+        };
+      case SET_VALUES:
+        return { BG_SET_TEMP: this.celsius };
+      case SCRIPTS:
+        return {
+          index_list: Object.keys(this.scripts).map(Number),
+          title_list: Object.values(this.scripts),
+        };
+      default:
+        return {};
+    }
+  }
+
+  private bar(): number {
+    return this.from === undefined
+      ? 0
+      : Math.min(9, (Date.now() - this.from) / 1000);
+  }
+}
