@@ -630,6 +630,25 @@ new code ◀─signal── CollectionStore      entries
   and statistic facts keep `beans` only for a brew of several, built once;
   filter, search and ratings read it, so a filter pass creates nothing per
   row. Legacy code with brew instances asks `Brew.getBeans()`.
+- A brew while it is prepared is a draft (`src/stores/brews/brew-draft.ts`):
+  plain values, and per field where the value comes from – an earlier brew
+  with the rule that found it, the user, or a device. One table names what a
+  brew stores of each field, so an amount goes with its unit and a time with
+  its milliseconds.
+  `brew-draft-rules.ts` says what a brew takes over from an earlier one (a new
+  brew, "Brew" at a method or a bean, "Repeat" and the repeat without the form
+  in `UIBrewHelper`) and what saving empties because its form does not show
+  it. `brew-draft-change-rules.ts` says what follows another bean, method or
+  grinder: every field with its value before and after, a suggestion for a
+  value of the user, and undo. The brew form uses it for the grinder; bean and
+  method wait for a form that shows what changed.
+  These rules look earlier brews up in the index of `BrewPrefillStore`
+  (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
+  method and per kind of machine, and the newest grind settings per grinder,
+  burrs and method, with and without the bean. It is built in one pass after
+  each change of the brews; a form that opens and every other choice only look
+  values up in it. The stop a new brew starts with is `newBrewStop`
+  (`src/stores/preparations/stop-weight-rules.ts`).
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -673,12 +692,11 @@ new code ◀─signal── CollectionStore      entries
   The brew form picks the grinder with `withBurrs`: from two active burrs
   on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
   and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a
-  new brew sets grind size, speed and timer from `millChangeFill`
-  (`prefill-rules.ts`, read from the brews of that grinder), leaves the
-  fields the user has changed or that are hidden, lets only the grind size
-  follow when a brew is repeated, and announces the result once; an edited
-  brew keeps its values. No UI file but the app start imports
-  `UIMillStorage` (ESLint).
+  new brew sets grind size, speed and timer by `changeMill`
+  (`brew-draft-change-rules.ts`), leaves the fields the user has changed or
+  that are hidden, lets only the grind size follow when a brew is repeated,
+  and announces the result once; an edited brew keeps its values. No UI file
+  but the app start imports `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by
@@ -1680,8 +1698,13 @@ list only shrinks:
 - `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
   list where the branch left it.
 
-`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review
-the diff, it may only remove lines. Only code under `src/` is checked: the test
+`tools/coverage-floor.json` holds how many statements of each old file may lack
+a test, so new code in an old file is measured as well. The numbers only fall.
+They started with room for the branches that were open then; once those are
+merged, a run with `WRITE_OLD_CODE=1` lowers them to what is there.
+
+`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites both files from the run; review
+the diff, it may only remove lines and lower numbers. Only code under `src/` is checked: the test
 build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
 outside this rule.
 

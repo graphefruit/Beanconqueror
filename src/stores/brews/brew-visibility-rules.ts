@@ -1,4 +1,4 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
@@ -10,14 +10,6 @@ import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBre
  */
 
 type BrewParameter = keyof IManageBrewParameter;
-
-interface ManagesBrewParameters {
-  readonly manage_parameters: IManageBrewParameter;
-}
-
-interface BrewPreparation extends ManagesBrewParameters {
-  readonly use_custom_parameters: boolean;
-}
 
 /** What the timer buttons read: also the switches of a stored method. */
 interface ManagesTimerParameters {
@@ -37,10 +29,13 @@ interface TimerPreparation extends ManagesTimerParameters {
  * The switched-on parameters: those of the preparation when it uses custom
  * parameters, the global ones otherwise.
  */
-export function managedBrewParameters(
-  _preparation: BrewPreparation,
-  _settings: ManagesBrewParameters,
-): IManageBrewParameter {
+export function managedBrewParameters<M>(
+  _preparation: {
+    readonly use_custom_parameters: boolean;
+    readonly manage_parameters: M;
+  },
+  _settings: { readonly manage_parameters: M },
+): M {
   return _preparation.use_custom_parameters === true
     ? _preparation.manage_parameters
     : _settings.manage_parameters;
@@ -79,19 +74,6 @@ export const MEASURED_BREW_FIELDS = [
 ] as const satisfies readonly BrewParameter[];
 
 export type MeasuredBrewField = (typeof MEASURED_BREW_FIELDS)[number];
-
-/**
- * Whether saving a new brew empties the value of `key`: its field is
- * switched off, and it is not `kept` (measured in this brew). With "Start"
- * the timer runs whatever fields are shown.
- */
-export function clearsHiddenValue(
-  _parameters: IManageBrewParameter,
-  _key: BrewParameter,
-  _kept: ReadonlySet<string>,
-): boolean {
-  return !_parameters[_key] && !_kept.has(_key);
-}
 
 /** Whether the brew timer offers a button that takes the blooming time. */
 export function bloomTimerShown(

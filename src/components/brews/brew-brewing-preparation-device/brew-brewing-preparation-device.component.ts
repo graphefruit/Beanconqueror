@@ -52,7 +52,6 @@ import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
-import { estimateCreatedAt } from '../../../classes/changeTracking/changeTracking';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { BluetoothPreparationDevice } from '../../../classes/preparationDevice/bluetoothPreparationDevice';
@@ -102,6 +101,7 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { hasBeanParts } from '../../../stores/brews/brew-bean-rules';
+import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   hasPreparationDevice,
@@ -127,12 +127,8 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 import {
-  brewStopProgram,
   ChosenStop,
-  fixedStop,
-  keepsFormStop,
-  startStop,
-  stopStart,
+  newBrewStop,
   stopWeight,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
@@ -877,39 +873,28 @@ export class BrewBrewingPreparationDeviceComponent
    * stop (listening, a place).
    */
   private startStop(): void {
-    const deviceBrew = this.data.preparationDeviceBrew;
-    const program = brewStopProgram(
-      deviceBrew?.type,
-      deviceBrew?.params?.selectedMode,
-    );
-    if (!this.startsStop || !program || !deviceBrew.params) {
+    if (!this.startsStop) {
       return;
     }
     const preparation = this.data.getPreparation();
-    const uuid = preparation?.config?.uuid;
-    if (!uuid) {
-      return;
-    }
-    const params = (preparation.connectedPreparationDevice?.customParams ??
-      {}) as Record<string, unknown>;
-    const start = startStop(
-      this.injector
-        .get(BrewUsageStore)
-        .storedBrewsOf('method_of_preparation', uuid),
+    const stop = newBrewStop(
       {
-        start: stopStart(params),
         bean: this.data.bean ?? '',
-        preparation: uuid,
-        type: deviceBrew.type,
-        program,
+        preparation: preparation?.config?.uuid,
+        machine: this.data.preparationDeviceBrew,
+        customParams:
+          preparation?.connectedPreparationDevice?.customParams ?? {},
       },
-      fixedStop(params, deviceBrew.type, program),
+      (uuid) =>
+        this.injector
+          .get(BrewUsageStore)
+          .storedBrewsOf('method_of_preparation', uuid),
     );
-    if (start.from === 'fixed' && keepsFormStop(params, program)) {
+    if (stop === 'form') {
       this.startedWeight = this.formWeight();
-      return;
+    } else if (stop) {
+      this.setStop(stop);
     }
-    this.setStop(start);
   }
 
   /** Writes `stop` into the brew's machine settings. */
@@ -968,33 +953,22 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   /**
-   * The machine settings of the newest brew that used this kind of machine.
-   * Found by the time of the brew, because other pages sort the storage's
-   * array in place; of two brews with the same time the later one in the
-   * array wins. Old data holds times in milliseconds, as text or not at all,
-   * so the times are brought to one scale first. A copy: the form changes
-   * them, and the brews of the storage are the live data.
+   * The machine settings of the newest brew that used this kind of machine. A
+   * copy: the form changes them, and the stored brews are the live data.
    */
   private lastDeviceBrew(
     type: PreparationDeviceType,
   ): PreparationDeviceBrew | undefined {
-    let newest: Brew | undefined;
-    let newestTime = 0;
-    for (const brew of this.uiBrewStorage.getAllEntries()) {
-      if (brew.preparationDeviceBrew?.type !== type) {
-        continue;
-      }
-      const time = estimateCreatedAt(brew.config.unix_timestamp);
-      if (!newest || time >= newestTime) {
-        newest = brew;
-        newestTime = time;
-      }
-    }
-    return newest
-      ? (this.uiHelper.cloneData(
-          newest.preparationDeviceBrew,
-        ) as PreparationDeviceBrew)
-      : undefined;
+    const newest = this.injector
+      .get(BrewPrefillStore)
+      .index()
+      .byMachine.get(type);
+    return (
+      newest &&
+      (this.uiHelper.cloneData(
+        newest.brew.preparationDeviceBrew,
+      ) as PreparationDeviceBrew)
+    );
   }
 
   private async instanceMove2PreparationDevice(
