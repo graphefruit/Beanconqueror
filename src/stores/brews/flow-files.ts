@@ -8,7 +8,7 @@ import { UILog } from '../../services/uiLog';
 
 /**
  * What became of an entry that was to be stored with another graph. After
- * `notReplaced` it is stored, but still has its former graph; after
+ * `notReplaced` it has its former graph, and what `takeBack` gave it; after
  * `notWritten` and `notStored` entry and graph are as they were.
  */
 export type GraphReplacement =
@@ -44,14 +44,16 @@ export class FlowFiles {
   /**
    * Stores an entry with `flow` as its graph at `path`; `store` gets the path
    * the entry is to name. A graph that is there already stays until the entry
-   * is stored: the new one is written beside it and then takes its place. A
-   * first graph gets its name at once, so nothing can go wrong with it once
-   * the entry is stored.
+   * is stored: the new one is written beside it and then takes its place.
+   * Where it cannot, `takeBack` gives the entry its values from before; left
+   * out, the entry keeps the new ones. A first graph gets its name at once, so
+   * nothing can go wrong with it once the entry is stored.
    */
   public async replace(
     path: string,
     flow: BrewFlow,
     store: (path: string) => Promise<boolean>,
+    takeBack?: () => Promise<boolean>,
   ): Promise<GraphReplacement> {
     if (!this.hasFiles()) {
       return (await store('')) ? 'replaced' : 'notStored';
@@ -75,9 +77,13 @@ export class FlowFiles {
     if (!stored) {
       return 'notStored';
     }
-    return !former || (await this.takePlace(written, path))
-      ? 'replaced'
-      : 'notReplaced';
+    if (!former || (await this.takePlace(written, path))) {
+      return 'replaced';
+    }
+    if (takeBack && !(await takeBack())) {
+      this.uiLog.error('Graph - its entry could not be taken back');
+    }
+    return 'notReplaced';
   }
 
   /** Never rejects: a file that is left over does no harm. */

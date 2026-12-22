@@ -93,7 +93,6 @@ import { BrewListStore } from '../../../stores/brews/brew-list.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import {
   applyFlowCut,
-  flowCutFields,
   FlowCutSave,
 } from '../../../stores/brews/flow-cut-rules';
 import { FlowFiles } from '../../../stores/brews/flow-files';
@@ -1068,22 +1067,14 @@ export class BrewDetailComponent {
     }
   }
 
-  /**
-   * Stores the brew with its cut graph. The two never disagree: when one of
-   * them cannot be kept, both stay as they were.
-   */
   private async saveFlowCut(cut: FlowCutSave): Promise<void> {
     const brew = this.data();
-    const { uuid } = brew.config;
-    const graph = await this.flowFiles.replace(
+    const saved = await this.brewCommands.cutFlow(
+      brew.config.uuid,
       brew.flow_profile,
-      cut.flowProfile,
-      () => this.brewCommands.cutFlow(uuid, cut),
+      cut,
     );
-    if (graph === 'notReplaced') {
-      await this.brewCommands.takeBackFlowCut(uuid, flowCutFields(brew));
-    }
-    if (graph !== 'replaced') {
+    if (!saved) {
       await this.showFlowCutFailed();
       return;
     }

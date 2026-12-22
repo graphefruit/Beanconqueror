@@ -55,7 +55,8 @@ export async function graphSavedOrReported(
  * `graphs/<uuid>_flow_profile.json` (`Graph.getGraphPath()`): brews that use
  * the graph as reference and the import read it there, not from
  * `flow_profile`. When a save fails, the stored graph and its profile are as
- * they were. Asking, toasts and tracking stay with the caller.
+ * they were; the log says where the graph could not be taken back. Asking,
+ * toasts and tracking stay with the caller.
  */
 @Service()
 export class GraphCommands {
@@ -130,12 +131,11 @@ export class GraphCommands {
       toLegacyGraph(graph).getGraphPath(),
       flow,
       store,
+      () =>
+        this.graphs.update(uuid, (stored) => {
+          Object.assign(stored, before);
+        }),
     );
-    if (profile === 'notReplaced') {
-      await this.graphs.update(uuid, (stored) => {
-        Object.assign(stored, before);
-      });
-    }
     return GRAPH_SAVES[profile];
   }
 

@@ -14,7 +14,13 @@ import { StoreHub, writesInTurn } from '../core/store-hub';
 import { formerBestBrews } from './brew-command-rules';
 import { StoredBrew } from './brew-overview-rules';
 import { toLegacyBrew } from './brew-overview.store';
-import { applyFlowCut, FlowCutBrewFields, FlowCutSave } from './flow-cut-rules';
+import {
+  applyFlowCut,
+  FlowCutBrewFields,
+  flowCutFields,
+  FlowCutSave,
+} from './flow-cut-rules';
+import { FlowFiles } from './flow-files';
 
 /**
  * The writes of the brew forms, the brew list, its cards and the brew detail.
@@ -26,6 +32,7 @@ import { applyFlowCut, FlowCutBrewFields, FlowCutSave } from './flow-cut-rules';
 @Service()
 export class BrewCommands {
   private readonly brews = inject(UIBrewStorage);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiLog = inject(UILog);
   /**
    * A change right after a new brew finds it stored; none reads the brews
@@ -120,21 +127,31 @@ export class BrewCommands {
     });
   }
 
-  /** The times and weight of a cut flow profile; the file is the caller's. */
-  public cutFlow(uuid: string, cut: FlowCutSave): Promise<boolean> {
-    return this.change(uuid, (brew) => {
-      applyFlowCut(brew, cut);
-    });
-  }
-
-  /** The values from before a cut whose flow profile could not be kept. */
-  public takeBackFlowCut(
+  /**
+   * The cut graph in the file at `path`, and the times and weight that go with
+   * it. When one of them cannot be saved, both are as they were; the log says
+   * where the brew could not be taken back.
+   */
+  public async cutFlow(
     uuid: string,
-    before: FlowCutBrewFields,
+    path: string,
+    cut: FlowCutSave,
   ): Promise<boolean> {
-    return this.change(uuid, (brew) => {
-      Object.assign(brew, before);
-    });
+    let before: FlowCutBrewFields;
+    const graph = await this.flowFiles.replace(
+      path,
+      cut.flowProfile,
+      () =>
+        this.change(uuid, (brew) => {
+          before = flowCutFields(brew);
+          applyFlowCut(brew, cut);
+        }),
+      () =>
+        this.change(uuid, (brew) => {
+          Object.assign(brew, before);
+        }),
+    );
+    return graph === 'replaced';
   }
 
   /**

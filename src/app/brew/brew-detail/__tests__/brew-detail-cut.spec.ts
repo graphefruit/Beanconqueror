@@ -3,17 +3,17 @@ import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
-
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { IBrew } from '../../../../interfaces/brew/iBrew';
 import { ShareService } from '../../../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../../services/uiGraphHelper';
@@ -23,14 +23,13 @@ import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
-import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { BrewListStore } from '../../../../stores/brews/brew-list.store';
 import { FlowCutSave } from '../../../../stores/brews/flow-cut-rules';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { FakeDisk } from '../../../../test-utils/fake-disk';
-import { createMockTranslateService } from '../../../../test-utils/mock-services';
+import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { VesselWording } from '../../../vessel/vessel-wording';
 import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
@@ -42,20 +41,19 @@ const WHOLE = JSON.stringify(new BrewFlow());
 /** Cutting the flow profile from the brew details. */
 describe('BrewDetailComponent cut flow profile', () => {
   let component: BrewDetailComponent;
+  let db: MemoryDatabase;
   let disk: FakeDisk;
-  let cutFlow: jasmine.Spy;
-  let takeBackFlowCut: jasmine.Spy;
+  let brews: UIBrewStorage;
   let showMessage: jasmine.Spy;
   let createModal: jasmine.Spy;
   let platforms: string[];
   let cut: FlowCutSave;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     platforms = ['capacitor', 'android'];
     disk = new FakeDisk();
     disk.files.set(PATH, WHOLE);
-    cutFlow = jasmine.createSpy('cutFlow').and.resolveTo(true);
-    takeBackFlowCut = jasmine.createSpy('takeBackFlowCut').and.resolveTo(true);
+    db = new MemoryDatabase();
     showMessage = jasmine.createSpy('showMessage');
     showMessage.and.resolveTo();
 
@@ -89,19 +87,18 @@ describe('BrewDetailComponent cut flow profile', () => {
     const settings = createMockUISettingsStorage();
     TestBed.configureTestingModule({
       providers: [
+        ...db.providers(),
         BrewDetailComponent,
         { provide: ModalController, useValue: { create: createModal } },
         { provide: UISettingsStorage, useValue: settings },
         { provide: SettingsStore, useValue: { settings: signal({}) } },
         { provide: PreparationStore, useValue: { entries: signal([]) } },
         { provide: UIFileHelper, useValue: disk },
-        { provide: BrewCommands, useValue: { cutFlow, takeBackFlowCut } },
         { provide: UIAlert, useValue: { showMessage } },
         {
           provide: Platform,
           useValue: { is: (_name: string) => platforms.includes(_name) },
         },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
         { provide: UIHelper, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
         { provide: UIAnalytics, useValue: {} },
@@ -109,7 +106,6 @@ describe('BrewDetailComponent cut flow profile', () => {
         { provide: UIBeanHelper, useValue: {} },
         { provide: UIPreparationHelper, useValue: {} },
         { provide: UIMillHelper, useValue: {} },
-        { provide: TranslateService, useValue: createMockTranslateService() },
         { provide: AlertController, useValue: {} },
         { provide: ShareService, useValue: {} },
         { provide: VisualizerService, useValue: {} },
@@ -121,15 +117,19 @@ describe('BrewDetailComponent cut flow profile', () => {
         { provide: BrewListStore, useValue: { rows: signal([]) } },
       ],
     });
-    component = TestBed.inject(BrewDetailComponent);
-
     const brew = new Brew();
     brew.config.uuid = 'abc';
     brew.flow_profile = PATH;
     brew.brew_time = 30;
     brew.brew_beverage_quantity = 40;
+    db.values.set('BREWS', [JSON.parse(JSON.stringify(brew)) as IBrew]);
+    brews = TestBed.inject(UIBrewStorage);
+    await brews.initializeStorage();
+    component = TestBed.inject(BrewDetailComponent);
     component.data.set(brew);
   });
+
+  const stored = () => db.entries<IBrew>('BREWS')[0];
 
   /** The graph the details show. */
   function shownFlow(): BrewFlow | null | undefined {
@@ -140,8 +140,14 @@ describe('BrewDetailComponent cut flow profile', () => {
     await component.cutFlowProfile();
 
     expect([...disk.files]).toEqual([[PATH, JSON.stringify(cut.flowProfile)]]);
-    expect(cutFlow).toHaveBeenCalledOnceWith('abc', cut);
-    expect(takeBackFlowCut).not.toHaveBeenCalled();
+    expect(db.writes('BREWS')).toBe(1);
+    expect(stored()).toEqual(
+      jasmine.objectContaining({
+        brew_time: 20,
+        brew_beverage_quantity: 36,
+        coffee_first_drip_time: 2,
+      }),
+    );
     expect(component.data().brew_time).toBe(20);
     expect(component.data().brew_beverage_quantity).toBe(36);
     expect(component.data().coffee_first_drip_time).toBe(2);
@@ -155,7 +161,7 @@ describe('BrewDetailComponent cut flow profile', () => {
 
     await component.cutFlowProfile();
 
-    expect(cutFlow).not.toHaveBeenCalled();
+    expect(db.writes('BREWS')).toBe(0);
     expect([...disk.files]).toEqual([[PATH, WHOLE]]);
     expect(component.data()).toBe(before);
     expect(component.data().brew_time).toBe(30);
@@ -170,7 +176,7 @@ describe('BrewDetailComponent cut flow profile', () => {
   });
 
   it('keeps the whole graph when the brew cannot be saved', async () => {
-    cutFlow.and.resolveTo(false);
+    db.failingWrites.add('BREWS');
     const before = component.data();
 
     await component.cutFlowProfile();
@@ -182,7 +188,7 @@ describe('BrewDetailComponent cut flow profile', () => {
   });
 
   it('keeps the whole graph when the brew cannot be saved and no file can be moved', async () => {
-    cutFlow.and.resolveTo(false);
+    db.failingWrites.add('BREWS');
     disk.refuses = (action) => action === 'move';
 
     await component.cutFlowProfile();
@@ -199,8 +205,8 @@ describe('BrewDetailComponent cut flow profile', () => {
     await component.cutFlowProfile();
 
     expect([...disk.files]).toEqual([[PATH, WHOLE]]);
-    expect(takeBackFlowCut).toHaveBeenCalledOnceWith(
-      'abc',
+    expect(db.writes('BREWS')).toBe(2);
+    expect(stored()).toEqual(
       jasmine.objectContaining({ brew_time: 30, brew_beverage_quantity: 40 }),
     );
     expect(component.data()).toBe(before);
@@ -213,13 +219,43 @@ describe('BrewDetailComponent cut flow profile', () => {
     );
   });
 
+  it('takes back what the brew had when it was cut, not what the details show', async () => {
+    // Changed since the details were opened.
+    const changed = brews.getEntryByUUID('abc');
+    changed.brew_beverage_quantity = 41;
+    await brews.update(changed);
+    disk.refuses = (action) => action === 'move';
+
+    await component.cutFlowProfile();
+
+    expect(stored().brew_beverage_quantity).toBe(41);
+  });
+
+  it('logs that the times of a cut could not be taken back', async () => {
+    disk.refuses = (action) => {
+      if (action !== 'move') {
+        return false;
+      }
+      db.failingWrites.add('BREWS');
+      return true;
+    };
+
+    await component.cutFlowProfile();
+
+    const log = TestBed.inject(UILog) as unknown as { error: jasmine.Spy };
+    expect(log.error).toHaveBeenCalledWith(
+      'Graph - its entry could not be taken back',
+    );
+    expect(showMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('saves only the brew in the browser, which shows a sample profile', async () => {
     platforms = ['desktop'];
 
     await component.cutFlowProfile();
 
     expect([...disk.files]).toEqual([[PATH, WHOLE]]);
-    expect(cutFlow).toHaveBeenCalledTimes(1);
+    expect(stored().brew_time).toBe(20);
     expect(component.data().brew_time).toBe(20);
   });
 
@@ -234,6 +270,6 @@ describe('BrewDetailComponent cut flow profile', () => {
     await component.cutFlowProfile();
 
     expect([...disk.files]).toEqual([[PATH, WHOLE]]);
-    expect(cutFlow).not.toHaveBeenCalled();
+    expect(db.writes('BREWS')).toBe(0);
   });
 });

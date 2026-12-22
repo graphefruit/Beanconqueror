@@ -618,9 +618,10 @@ new code ◀─signal── CollectionStore      entries
   The brew card, the rating dialog, the cut in the brew details and the
   Visualizer upload write through `BrewCommands`
   (`src/stores/brews/brew-commands.ts`: repeat, favourite, best brew,
-  rating, Visualizer id, cut flow profile). Each command changes a copy of
-  the brew as it is stored when it runs, never the brew on the screen, and
-  resolves whether it was saved; the callers show their toast only then.
+  rating, Visualizer id, cut flow profile with its file). Each command changes
+  a copy of the brew as it is stored when it runs, never the brew on the
+  screen, and resolves whether it was saved; the callers show their toast only
+  then.
   The list and the Home tab follow the change through the storage event, not
   through `brewAction`; so do the brews of a bean, method, grinder, water or
   vessel (`associated-brews`), which show the same cards as the list
@@ -840,7 +841,9 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   graph steps aside first (`<uuid>_flow_profile.former.json`): it comes back
   where the new one does not arrive, and is deleted last. An edited brew is
   stored all the same then, and the user is told (`BREW_GRAPH_NOT_SAVED`); a
-  cut, and an edit in the graph library, is taken back.
+  cut, and an edit in the graph library, is taken back: its command
+  (`BrewCommands.cutFlow()`, `GraphCommands.edit()`) keeps the values that it
+  replaces in the stored entry. Where that fails too, the log says so.
 
 `AttachmentManifestService`
 (`src/services/attachmentManifest/attachment-manifest.service.ts`) keeps a

@@ -284,6 +284,25 @@ describe('GraphCommands', () => {
       expect([...disk.files]).toEqual([[PROFILE, 'old']]);
     });
 
+    it('logs that name and note could not be taken back', async () => {
+      disk.refuses = (action) => {
+        if (action !== 'move') {
+          return false;
+        }
+        db.failingWrites.add('GRAPH');
+        return true;
+      };
+
+      expect(await commands.edit(form('a', { name: 'Kept' }), flow())).toBe(
+        'profileNotSaved',
+      );
+
+      expect(logError).toHaveBeenCalledWith(
+        'Graph - its entry could not be taken back',
+      );
+      expect([...disk.files]).toEqual([[PROFILE, 'old']]);
+    });
+
     it('gives a graph without a file its profile at the path brews read', async () => {
       expect(await commands.edit(form('b', {}), flow())).toBe('saved');
 
