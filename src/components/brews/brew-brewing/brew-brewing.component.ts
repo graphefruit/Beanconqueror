@@ -81,7 +81,11 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
-import { lagLesson, LagLesson } from '../../../brew-session/rules/lag-lesson';
+import {
+  lagLesson,
+  LagLesson,
+  stoppedByWeight,
+} from '../../../brew-session/rules/lag-lesson';
 import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
@@ -352,7 +356,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The multiple of the speech interval the brew timer reached last. */
   private spokenTimeStep: number | undefined;
   private startPressedRunning = false;
-  /** The recording that gave its lesson on the lag, see takeLagLesson(). */
+  /** The recording that gave its lesson on the lag, see markLagTaught(). */
   private lagTaughtBy: BrewFlow | undefined;
 
   @ViewChild('timer', { static: false }) public timer: BrewTimerComponent;
@@ -965,7 +969,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         await this.brewBrewingGraphEl?.instance();
         if (this.isEdit && this.brewBrewingGraphEl) {
           // The shot of a stored graph gave its lesson when it was brewed.
-          this.takeLagLesson();
+          this.markLagTaught();
         }
 
         /** If we edit a connected preparation device, we didn't set the data we used before
@@ -1843,12 +1847,22 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   private takeLagLesson(_cup?: number): LagLesson | undefined {
     const recording = this.brewBrewingGraphEl.flow_profile_raw;
-    const lesson =
-      recording === this.lagTaughtBy ? undefined : lagLesson(recording, _cup);
-    if (lesson) {
+    if (recording === this.lagTaughtBy) {
+      return undefined;
+    }
+    this.markLagTaught();
+    return lagLesson(recording, _cup);
+  }
+
+  /**
+   * From now on the recorded shot teaches nothing about the lag. One that its
+   * weight has not stopped still can: it may go on.
+   */
+  private markLagTaught(): void {
+    const recording = this.brewBrewingGraphEl.flow_profile_raw;
+    if (stoppedByWeight(recording)) {
       this.lagTaughtBy = recording;
     }
-    return lesson;
   }
 
   /**
