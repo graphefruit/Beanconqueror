@@ -411,6 +411,20 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('lets nothing run on once its form is closed', async () => {
+    await open(false);
+    press('start');
+    await settle(1.5);
+
+    // Closed right after a reset, while the field is still to be written.
+    fixture.componentInstance.reset();
+    fixture.destroy();
+    // The machine goes on reporting for a while.
+    fixture.componentInstance.startTimer(false, false);
+
+    expect(uninstallFakeClock).not.toThrow();
+  });
+
   it('keeps a tap from the elements around it on iOS 16', async () => {
     spyOn(DeviceWeb.prototype, 'getInfo').and.resolveTo({
       osVersion: '16.7',

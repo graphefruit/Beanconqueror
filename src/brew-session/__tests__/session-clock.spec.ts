@@ -238,7 +238,7 @@ describe('SessionClock', () => {
     ]);
   });
 
-  it('counts and ticks no more once it is disposed of, however often', async () => {
+  it('counts and ticks no more once it is disposed of, also when it is started again', async () => {
     const complete = jasmine.createSpy('complete');
     clock.ticks$.subscribe({ complete });
     clock.start();
@@ -246,6 +246,8 @@ describe('SessionClock', () => {
 
     clock.dispose();
     clock.dispose();
+    clock.start();
+    clock.resume();
     await advance(5000);
 
     expect(clock.status().running).toBeFalse();

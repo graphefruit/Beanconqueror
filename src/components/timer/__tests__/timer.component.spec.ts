@@ -270,6 +270,17 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(77);
   });
 
+  it('lets nothing run on once its form is closed', async () => {
+    installFakeClock();
+    createTimer();
+    component.startTimer();
+    await advance(100);
+
+    fixture.destroy();
+
+    expect(uninstallFakeClock).not.toThrow();
+  });
+
   itKnownWrong(
     'shows no time once the form has set it back to zero',
     'it keeps the milliseconds it had',

@@ -31,6 +31,7 @@ export class SessionClock {
   private startedAt = 0;
   private pausedAt = 0;
   private nextTick: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
   private readonly ticked = new Subject<ClockTime>();
 
   public readonly status = computed(
@@ -100,13 +101,20 @@ export class SessionClock {
     this.shownSeconds.set(time.seconds);
   }
 
-  /** Ends the clock and its ticks; whoever made it calls this when it goes. */
+  /**
+   * Ends the clock for good, by whoever made it: a machine can go on
+   * reporting after the form is gone, and would start it again.
+   */
   public dispose(): void {
+    this.disposed = true;
     this.stop();
     this.ticked.complete();
   }
 
   private run(): void {
+    if (this.disposed) {
+      return;
+    }
     this.started.set(true);
     this.running.set(true);
     this.scheduleTick(this.pace());

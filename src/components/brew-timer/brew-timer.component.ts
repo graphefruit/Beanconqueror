@@ -198,8 +198,10 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.clock.dispose();
+    clearTimeout(this.fieldWrite);
   }
 
+  private fieldWrite: ReturnType<typeof setTimeout> | undefined;
   public initTimer(_resetButtons: boolean = true): void {
     this.clock.reset();
 
@@ -213,7 +215,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
 
     this.takeClockTime();
-    window.setTimeout(() => {
+    clearTimeout(this.fieldWrite);
+    this.fieldWrite = setTimeout(() => {
       this.updateBrewTimerText();
     }, 500);
   }
