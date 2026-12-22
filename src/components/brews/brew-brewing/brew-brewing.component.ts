@@ -85,6 +85,7 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
+import { nextResidualLag } from '../../../brew-session/rules/lag-lesson';
 import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
@@ -209,7 +210,6 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
-import { nextResidualLag } from '../../../stores/preparations/machine-rules';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
