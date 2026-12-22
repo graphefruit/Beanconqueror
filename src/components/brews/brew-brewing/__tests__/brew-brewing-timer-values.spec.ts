@@ -513,7 +513,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
           preparationDevice: {
             lastRunnedProgramm: 2,
             getActualShotData: () => undefined,
-            getResidualLagTimeByProgram: () => oldLag,
           },
           setResidualLagTimeByProgram: setLag,
         },
@@ -526,18 +525,21 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
           average_flow_rate: shot.flowAtStop,
           target_weight: shot.target,
           actual_scale_weight: shot.target - 2,
+          residual_lag_time: oldLag,
         },
         {
           calc_exceeds_weight: shot.stopped ?? true,
           average_flow_rate: shot.flowAtStop,
           target_weight: shot.target,
           actual_scale_weight: shot.target - 1,
+          residual_lag_time: oldLag,
         },
         {
           calc_exceeds_weight: false,
           average_flow_rate: 0,
           target_weight: shot.target,
           actual_scale_weight: shot.finalWeight,
+          residual_lag_time: oldLag,
         },
       ] as never;
       graph.flow_profile_raw = flow;
@@ -552,7 +554,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(
         await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 37 }),
       ).toBe(0.75);
-      expect(setLag.calls.mostRecent().args[0]).toBe(2);
+      // Of the second program, which ran with half a second.
+      expect(setLag).toHaveBeenCalledOnceWith(2, 0.75, 0.5);
     });
 
     it('shortens the lag time by half the time the shot stayed under', async () => {
@@ -863,7 +866,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
           preparationDevice: {
             lastRunnedProgramm: 1,
             getActualShotData: () => undefined,
-            getResidualLagTimeByProgram: () => 0.9,
           },
           setResidualLagTimeByProgram: () => Promise.resolve(),
         },

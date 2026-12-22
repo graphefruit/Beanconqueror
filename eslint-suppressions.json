@@ -2137,7 +2137,7 @@
       "count": 1
     },
     "prefer-const": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/brews/graph/flow-series-buffer.ts": {

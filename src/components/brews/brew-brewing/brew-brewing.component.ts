@@ -81,10 +81,7 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
-import {
-  nextResidualLag,
-  stoppedByWeight,
-} from '../../../brew-session/rules/lag-lesson';
+import { lagLesson, LagLesson } from '../../../brew-session/rules/lag-lesson';
 import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
@@ -215,10 +212,7 @@ import {
   readSetups,
 } from '../../../stores/settings/scale-role-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
-import {
-  webhookLag,
-  webhookLearns,
-} from '../../../stores/settings/settings-rules';
+import { webhookLearns } from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
@@ -971,7 +965,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         await this.brewBrewingGraphEl?.instance();
         if (this.isEdit && this.brewBrewingGraphEl) {
           // The shot of a stored graph gave its lesson when it was brewed.
-          this.takeLagLesson(this.brewBrewingGraphEl.flow_profile_raw);
+          this.takeLagLesson();
         }
 
         /** If we edit a connected preparation device, we didn't set the data we used before
@@ -1748,27 +1742,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       const shotData: SanremoShotData =
         prepSanremoDeviceCall.getActualShotData();
       try {
-        const recording = this.brewBrewingGraphEl.flow_profile_raw;
-        if (this.takeLagLesson(recording)) {
-          let oldResidualLagTime =
-            prepSanremoDeviceCall.getResidualLagTimeByProgram(
-              lastRunnedProgramm,
-            );
-
-          // 1. Calculate the new value
-          const newLagTime = nextResidualLag(recording, oldResidualLagTime);
-
-          // 2. Update and Save if changed
-          if (newLagTime !== oldResidualLagTime) {
-            this.uiLog.log(
-              `[BBW] Auto-adjusting Lag Time from ${oldResidualLagTime} to ${newLagTime}`,
-            );
-            await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
-              lastRunnedProgramm,
-              newLagTime,
-              oldResidualLagTime,
-            );
-          }
+        const lesson = this.takeLagLesson();
+        if (lesson && lesson.lag !== lesson.used) {
+          this.uiLog.log(
+            `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
+          );
+          await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
+            lastRunnedProgramm,
+            lesson.lag,
+            lesson.used,
+          );
         }
       } catch (error) {
         this.uiLog.error('Sanremo lag time could not be learned', error);
@@ -1855,16 +1838,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Whether this recording has something to teach about the lag, which it
-   * does once: when the weight stopped the shot. It goes on as the same
-   * recording after "Resume", and the scale can stop a timer that stands.
+   * What the recorded shot teaches about the lag, which it does once: it goes
+   * on as the same recording after "Resume", and the scale can stop a timer
+   * that stands. `_cup`: what it weighed, when that is not in its last frame.
    */
-  private takeLagLesson(_recording: BrewFlow): boolean {
-    if (_recording === this.lagTaughtBy || !stoppedByWeight(_recording)) {
-      return false;
+  private takeLagLesson(_cup?: number): LagLesson | undefined {
+    const recording = this.brewBrewingGraphEl.flow_profile_raw;
+    const lesson =
+      recording === this.lagTaughtBy ? undefined : lagLesson(recording, _cup);
+    if (lesson) {
+      this.lagTaughtBy = recording;
     }
-    this.lagTaughtBy = _recording;
-    return true;
+    return lesson;
   }
 
   /**
@@ -1890,18 +1875,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     const cup = flow.weight?.[flow.weight.length - 1]?.actual_weight;
-    if (typeof cup !== 'number' || !this.takeLagLesson(flow)) {
+    if (typeof cup !== 'number') {
       return;
     }
     try {
-      const currentLag = webhookLag(webhookCfg);
-      const newLag = nextResidualLag(flow, currentLag, cup);
-      if (newLag !== currentLag) {
+      const lesson = this.takeLagLesson(cup);
+      if (lesson && lesson.lag !== lesson.used) {
         this.uiLog.log(
-          `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
+          `[Webhook BBW] Auto-adjusting lag from ${lesson.used}s to ${lesson.lag}s`,
         );
         await this.settingsCommands.change({
-          brew_by_weight_webhook: { learnedLagTime: newLag },
+          brew_by_weight_webhook: { learnedLagTime: lesson.lag },
         });
       }
     } catch (error) {
