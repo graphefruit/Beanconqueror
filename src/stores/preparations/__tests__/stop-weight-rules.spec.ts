@@ -5,6 +5,7 @@ import {
   chosenStop,
   fixedStop,
   keepsFormStop,
+  newBrewStop,
   programVolume,
   StartChoice,
   startStop,
@@ -305,6 +306,69 @@ describe('keepsFormStop', () => {
     expect(keepsFormStop({ stopWeightStart: 'bean' }, 'P1')).toBeFalse();
     expect(keepsFormStop({ stopWeightStart: 'fixed' }, 'P1')).toBeFalse();
     expect(keepsFormStop({ stopWeightStart: 'last' }, 'P1')).toBeTrue();
+  });
+});
+
+describe('newBrewStop', () => {
+  const P1 = SanremoYOUMode.PROFILE_P1_CONTROLLING;
+  const brews = [
+    sanremoBrew('a', 1, 'kenya', P1, 38),
+    sanremoBrew('b', 2, 'brazil', P1, 42),
+  ];
+
+  function stopFor(
+    customParams: Record<string, unknown>,
+    brew: { bean?: string; mode?: SanremoYOUMode; preparation?: string } = {},
+  ) {
+    return newBrewStop(
+      {
+        bean: brew.bean ?? 'kenya',
+        preparation: brew.preparation ?? 'p1',
+        machine: { type: SANREMO, params: { selectedMode: brew.mode ?? P1 } },
+        customParams,
+      },
+      (preparation) => (preparation === 'p1' ? brews : []),
+    );
+  }
+
+  it('starts by the machine page: per bean, like last time or fixed', () => {
+    expect(stopFor({ stopWeightStart: 'bean' })).toEqual({
+      weight: 38,
+      from: 'bean',
+      brew: 'a',
+    });
+    expect(stopFor({ stopWeightStart: 'last' })).toEqual({
+      weight: 42,
+      from: 'last',
+      brew: 'b',
+    });
+    expect(
+      stopFor({ stopWeightStart: 'fixed', brewStopAtWeightP1: 36 }),
+    ).toEqual({ weight: 36, from: 'fixed', brew: '' });
+  });
+
+  it('keeps the stop the form took from the last brew when nothing says otherwise', () => {
+    const P3 = SanremoYOUMode.PROFILE_P3_CONTROLLING;
+
+    expect(stopFor({}, { mode: P3 })).toBe('form');
+    expect(stopFor({ brewStopAtWeightP3: 0 }, { mode: P3 })).toEqual({
+      weight: 0,
+      from: 'fixed',
+      brew: '',
+    });
+  });
+
+  it('has none for a machine or a mode the app does not stop, nor without a preparation', () => {
+    expect(stopFor({}, { mode: SanremoYOUMode.LISTENING })).toBeUndefined();
+    expect(stopFor({}, { preparation: '' })).toBeUndefined();
+    const other = (machine: object | undefined) =>
+      newBrewStop(
+        { bean: 'kenya', preparation: 'p1', machine, customParams: {} },
+        () => brews,
+      );
+    expect(other(undefined)).toBeUndefined();
+    expect(other({ type: PreparationDeviceType.METICULOUS })).toBeUndefined();
+    expect(other({ type: PreparationDeviceType.MOVE2 })).toBeUndefined();
   });
 });
 

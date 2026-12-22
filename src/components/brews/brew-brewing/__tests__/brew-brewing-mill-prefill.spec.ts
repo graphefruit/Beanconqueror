@@ -2,6 +2,7 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 function burr(uuid: string, name: string, at: number): IMillBurr {
@@ -84,6 +85,7 @@ describe('BrewBrewingComponent when the grinder changes', () => {
       mill: { set: () => undefined },
       touchedGrind: new Set(),
       millStore: { entries: () => mills },
+      prefill: { index: () => prefillIndex(brews) },
       brewUsage: {
         storedBrewsOf: (_key: string, uuid: string) =>
           brews.filter((brew) => brew.mill === uuid),

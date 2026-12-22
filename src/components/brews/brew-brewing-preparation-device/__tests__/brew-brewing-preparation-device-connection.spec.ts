@@ -26,6 +26,8 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
@@ -93,6 +95,10 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
           useValue: { getConnectedDevice: () => device },
         },
         { provide: UIBrewStorage, useValue: { getAllEntries: () => [] } },
+        {
+          provide: BrewPrefillStore,
+          useValue: { index: () => prefillIndex([]) },
+        },
         { provide: UIHelper, useValue: {} },
         { provide: UIBeanStorage, useValue: {} },
         { provide: UIToast, useValue: {} },
