@@ -31,6 +31,22 @@ describe('FlowFiles', () => {
     files = TestBed.inject(FlowFiles);
   });
 
+  describe('reading a graph', () => {
+    it('gives what was written', async () => {
+      await files.write(PATH, flow);
+
+      expect(JSON.stringify(await files.read(PATH))).toBe(graph);
+    });
+
+    it('fails where there is none, or a broken one, so the caller can tell', async () => {
+      await expectAsync(files.read(PATH)).toBeRejected();
+
+      disk.files.set(PATH, 'broken');
+
+      await expectAsync(files.read(PATH)).toBeRejected();
+    });
+  });
+
   describe('writing a graph', () => {
     it('gives the path its entry is to name', async () => {
       expect(await files.write(PATH, flow)).toBe(PATH);

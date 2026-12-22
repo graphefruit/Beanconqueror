@@ -78,7 +78,6 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIExcel } from '../../../services/uiExcel';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../services/uiGraphHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
@@ -231,7 +230,6 @@ export class BrewDetailComponent {
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiMillHelper = inject(UIMillHelper);
   private readonly translate = inject(TranslateService);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
@@ -990,9 +988,7 @@ export class BrewDetailComponent {
 
   public async downloadJSONProfile() {
     if (this.data().flow_profile !== '') {
-      const jsonParsed = await this.uiFileHelper.readInternalJSONFile(
-        this.data().flow_profile,
-      );
+      const jsonParsed = await this.flowFiles.read(this.data().flow_profile);
       const filename: string =
         'Beanconqueror_Flowprofile_JSON_' +
         moment().format('HH_mm_ss_DD_MM_YYYY').toString() +
@@ -1042,9 +1038,7 @@ export class BrewDetailComponent {
       if (!this.platform.is('capacitor')) {
         flowProfile = await this.readDummyFlowProfile();
       } else {
-        flowProfile = await this.uiFileHelper.readInternalJSONFile(
-          this.data().flow_profile,
-        );
+        flowProfile = await this.flowFiles.read(this.data().flow_profile);
       }
     } catch (ex) {
       this.uiLog.error('Cant read flow profile for cutting ' + ex.message);

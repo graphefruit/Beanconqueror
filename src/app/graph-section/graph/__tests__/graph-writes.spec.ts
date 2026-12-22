@@ -199,7 +199,8 @@ describe('Saving graphs', () => {
       const fixture = TestBed.createComponent(GraphEditComponent);
       fixture.componentRef.setInput('graph', entry('a'));
       fixture.detectChanges();
-      await fixture.whenStable();
+      // The form is there before its profile has been read.
+      await new Promise((resolve) => setTimeout(resolve));
       const edit = fixture.componentInstance;
       expect(edit.graphName()).toBe('Turbo');
       expect(edit.flowData()).toBe(FLOW);

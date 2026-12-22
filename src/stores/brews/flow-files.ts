@@ -24,6 +24,11 @@ export class FlowFiles {
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
 
+  /** Rejects when there is no file at `path`, or a broken one. */
+  public async read(path: string): Promise<BrewFlow> {
+    return (await this.files.readInternalJSONFile(path)) as BrewFlow;
+  }
+
   /**
    * Writes a graph whole and resolves the path its entry is to name. Rejects
    * when it cannot be written.
