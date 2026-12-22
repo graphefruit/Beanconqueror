@@ -22,11 +22,18 @@
       </ion-list>
     }
     <app-whats-new-list [versions]="versions()" />
+    @if (footFlows()) {
+      <div #foot class="foot flow">
+        <ion-button class="bq-primary" color="accent" (click)="close()">{{ 'UNDERSTOOD' | translate }}</ion-button>
+      </div>
+    }
   </div>
 </ion-content>
-<!-- Always in view, also at 320 pt, so closing needs no scrolling. -->
-<ion-footer class="ion-no-border">
-  <div class="foot">
-    <ion-button class="bq-primary" color="accent" (click)="close()">{{ 'UNDERSTOOD' | translate }}</ion-button>
-  </div>
-</ion-footer>
+<!-- In view without scrolling, also at 320 pt; at large text after the list. -->
+@if (!footFlows()) {
+  <ion-footer class="ion-no-border">
+    <div #foot class="foot">
+      <ion-button class="bq-primary" color="accent" (click)="close()">{{ 'UNDERSTOOD' | translate }}</ion-button>
+    </div>
+  </ion-footer>
+}

@@ -1,7 +1,8 @@
 // The pages of the start (consent, welcome, set up, the data found at
 // start-up, the list of backups, what's new): one column in the reading
 // measure (bq-measure), the words on top, the buttons at its end; the whole
-// page scrolls. On a tablet the column stands in the middle of the screen with
+// page scrolls. A fixed foot moves to the end of the content at large text
+// (footFlowsOf). On a tablet the column stands in the middle of the screen with
 // the buttons right below the words. They follow the theme of the app.
 
 .column {
@@ -81,6 +82,13 @@
   ion-button {
     display: block;
     white-space: normal;
+  }
+
+  // At large text the foot ends the content and scrolls with it.
+  &.flow {
+    padding: var(--bq-space-3) 0 0;
+    border-block-start: 0;
+    background: none;
   }
 }
 

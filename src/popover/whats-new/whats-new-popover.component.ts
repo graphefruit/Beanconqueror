@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   input,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -30,6 +31,7 @@ import { checkmarkOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { footFlowsOf } from '../../components/ui/page-foot/page-foot';
 import { dismissOnHardwareBack } from '../../services/discardGuard/dismiss-on-hardware-back';
 import { shortVersion } from '../../stores/settings/whats-new-rules';
 import { WhatsNewListComponent } from './whats-new-list.component';
@@ -78,6 +80,10 @@ export class WhatsNewPopoverComponent {
   public readonly after = input<string>();
   /** The data was backed up before the data updates of this start. */
   public readonly backedUp = input(false);
+
+  private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
+  /** "Understood" in a fixed foot, at large text after the list. */
+  protected readonly footFlows = footFlowsOf(() => this.foot()?.nativeElement);
 
   /** "Version 9.0" for one version, "After version 8.7" for several. */
   protected readonly sub = computed(() => {
