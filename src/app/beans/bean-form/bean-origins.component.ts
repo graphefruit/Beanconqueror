@@ -66,6 +66,13 @@ export const MIX_OPTIONS: readonly ChoiceOption<string>[] = [
   { value: 'BLEND', label: 'BEAN_MIX_BLEND' },
 ];
 
+/**
+ * The fields typed into in the grid of an origin: they stay there, also
+ * emptied for a new value. Kept by the origin itself, as its index changes,
+ * another bean may be edited next and the form has these parts twice.
+ */
+const typedInGrid = new WeakMap<IBeanInformation, ReadonlySet<OriginKey>>();
+
 /** A cell of an origin, all it shows worked out. */
 export interface OriginCell {
   readonly key: OriginKey;
@@ -250,7 +257,13 @@ export class BeanOriginsComponent {
   }
 
   private layoutOf(origin: IBeanInformation | undefined): OriginLayout {
-    return originLayout(this.set(), origin ?? {}, this.blend(), this.green());
+    return originLayout(
+      this.set(),
+      origin ?? {},
+      this.blend(),
+      this.green(),
+      typedInGrid.get(origin),
+    );
   }
 
   private cell(
@@ -287,10 +300,20 @@ export class BeanOriginsComponent {
       this.typed.update((typed) => new Map(typed).set(`${index}.${key}`, text));
     }
     const origins = [...this.shown()];
+    const before = origins[index];
     origins[index] = {
-      ...(origins[index] ?? ({} as IBeanInformation)),
+      ...(before ?? ({} as IBeanInformation)),
       [key]: number ? positiveDecimal(text, this.language()) : text,
     };
+    const typedInto = new Set(typedInGrid.get(before));
+    // A field of "More details" or "More fields" has its place there.
+    if (
+      this.withOrigins() &&
+      !this.detailsOpened().get(index)?.more.includes(key)
+    ) {
+      typedInto.add(key);
+    }
+    typedInGrid.set(origins[index], typedInto);
     this.originsChange.emit(origins);
   }
 

@@ -1,5 +1,7 @@
+import { IBean } from '../../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { ingestBean } from '../../../../stores/beans/bean.store';
+import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store';
 import { BeanPageHarness } from '../../../../test-utils/bean-page-harness';
 import { BeanFormComponent } from '../bean-form.component';
 
@@ -92,5 +94,118 @@ describe('BeanFormComponent with the price of an origin in "More fields"', () =>
       expect(price(0).value).toBe(text);
     }
     expect(stored()).toEqual([4.5]);
+  });
+});
+
+/**
+ * A field of an origin that shows for the value it holds: a detail, or one
+ * switched off in the bean fields as the price is. Emptied to type another
+ * value it stays where it is.
+ */
+describe('BeanFormComponent with a field of an origin typed anew', () => {
+  let harness: BeanPageHarness;
+  let page: BeanFormComponent;
+  let element: HTMLElement;
+  let render: () => Promise<void>;
+
+  beforeEach(() => {
+    harness = new BeanPageHarness();
+  });
+
+  afterEach(() => element.remove());
+
+  /** The page of a stored bean or green bean with these `origins`. */
+  async function open(
+    collection: 'BEANS' | 'GREEN_BEANS',
+    origins: Partial<IBeanInformation>[],
+  ): Promise<void> {
+    const entry = {
+      name: 'Kiambu',
+      ...(origins.length > 1 ? { beanMix: 'BLEND' } : {}),
+      config: { uuid: 'kiambu', unix_timestamp: 1 },
+      bean_information: origins,
+    };
+    const stored = JSON.stringify(entry);
+    await harness.setUp({ [collection]: [entry] });
+    ({ page, element, render } = await harness.open(
+      collection === 'BEANS'
+        ? { bean: ingestBean(stored) }
+        : { kind: 'green', greenBean: ingestGreenBean(stored) },
+    ));
+  }
+
+  const field = (key: string, part = '.origin') =>
+    element.querySelector<HTMLInputElement>(`${part} [id$="-${key}"] input`);
+  /** The fields of the origin that is open, by their places. */
+  const places = () =>
+    [...element.querySelectorAll('.origin app-cell')].map((cell) =>
+      cell.id.split('-').at(-1),
+    );
+
+  async function type(input: HTMLInputElement, text: string): Promise<void> {
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+  }
+
+  const press = async (button: HTMLElement) => {
+    button.click();
+    await render();
+  };
+
+  const ANEW: [keyof IBeanInformation, string[], string | number][] = [
+    ['elevation', ['', '1', '1900'], '1900'],
+    ['purchasing_price', ['', '0', '0.8'], 0.8],
+  ];
+  for (const collection of ['BEANS', 'GREEN_BEANS'] as const) {
+    for (const [key, texts, stored] of ANEW) {
+      it(`keeps ${key} of ${collection} in its place, and the cursor in it, until the new value is typed`, async () => {
+        await open(collection, [
+          { country: 'Kenya', elevation: '1700', purchasing_price: 4.5 },
+        ]);
+        const before = places();
+        const input = field(key);
+        input.focus();
+
+        for (const text of texts) {
+          await type(input, text);
+          expect(places()).withContext(`"${text}"`).toEqual(before);
+          expect(document.activeElement).withContext(`"${text}"`).toBe(input);
+        }
+        await page.save();
+        const [origin] = harness.db.entry<IBean>(
+          collection,
+          'kiambu',
+        ).bean_information;
+        expect(origin[key]).toBe(stored);
+      });
+    }
+  }
+
+  it('keeps an emptied price while "More fields" is typed into and once another origin is removed', async () => {
+    await open('BEANS', [
+      { country: 'Brazil' },
+      { country: 'Kenya', purchasing_price: 4.5 },
+    ]);
+    const heads = () =>
+      element.querySelectorAll<HTMLButtonElement>('.origin-head');
+    await press(heads()[1]);
+    await type(field('purchasing_price'), '');
+
+    // A field of "More fields" shows in the origin as long as it holds a value.
+    await press(element.querySelector('[aria-controls="bean-form-more"]'));
+    const certification = field('1-certification', '#bean-form-more');
+    await type(certification, 'Fairtrade');
+    expect(places()).toContain('purchasing_price');
+    await type(certification, '');
+    expect(places()).toContain('purchasing_price');
+    expect(places()).not.toContain('certification');
+
+    await press(heads()[1]);
+    await press(heads()[0]);
+    await press(element.querySelector('.origin .remove'));
+    await press(heads()[0]);
+    expect(field('country').value).toBe('Kenya');
+    expect(places()).toContain('purchasing_price');
   });
 });

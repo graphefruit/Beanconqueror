@@ -449,6 +449,35 @@ describe('bean form layout rules', () => {
       expect(originLayout(set, {}, false).grid).not.toContain('region');
     });
 
+    it('keeps a field typed into in its place without a value', () => {
+      const typedInto = new Set<keyof IBeanInformation>([
+        'farm',
+        'fob_price',
+        'percentage',
+      ]);
+
+      expect(
+        originLayout(
+          { ...factory(), percentage: false },
+          {},
+          true,
+          false,
+          typedInto,
+        ),
+      ).toEqual({
+        grid: [
+          'country',
+          'region',
+          'variety',
+          'processing',
+          'farm',
+          'fob_price',
+        ],
+        more: ['elevation', 'harvest_time', 'farmer'],
+        share: true,
+      });
+    });
+
     it('shows the share in a blend only', () => {
       expect(originLayout(factory(), {}, true).share).toBeTrue();
       expect(

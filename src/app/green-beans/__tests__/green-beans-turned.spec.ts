@@ -48,6 +48,7 @@ describe('GreenBeansPage with the form beside the list', () => {
           name: 'Kenia',
           weight: 1000,
           config: { uuid: 'kenia', unix_timestamp: 1 },
+          bean_information: [{ country: 'Kenya', purchasing_price: 4.5 }],
         },
         {
           name: 'Brasil',
@@ -84,9 +85,14 @@ describe('GreenBeansPage with the form beside the list', () => {
     ...element().querySelector('app-split-view').classList,
   ];
 
-  async function type(key: string, text: string): Promise<void> {
-    field(key).value = text;
-    field(key).dispatchEvent(new Event('input', { bubbles: true }));
+  const type = (key: string, text: string) => typeInto(field(key), text);
+
+  async function typeInto(
+    input: HTMLInputElement,
+    text: string,
+  ): Promise<void> {
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
   }
 
@@ -140,5 +146,17 @@ describe('GreenBeansPage with the form beside the list', () => {
     await edit('kenia');
     expect(numbers()).toEqual(['1000', '']);
     expect(harness.form.showConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the price of an origin emptied to type another one, but not for the green bean edited next', async () => {
+    const price = () =>
+      element().querySelector<HTMLInputElement>(
+        '.origin [id$="-purchasing_price"] input',
+      );
+    await typeInto(price(), '');
+    expect(price()).not.toBeNull();
+
+    await edit('brasil');
+    expect(price()).toBeNull();
   });
 });

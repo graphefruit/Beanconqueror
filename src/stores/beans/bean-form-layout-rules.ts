@@ -416,15 +416,18 @@ const ORIGIN_EXTRA = [
  * The fields of `origin`: country, region, variety and processing in the
  * grid; elevation, harvest, farm and farmer behind "More details" while
  * empty; a field switched off only with a value. The share only in a
- * blend.
+ * blend. The fields `typedInto` stay, or one emptied for a new value would
+ * vanish under the cursor.
  */
 export function originLayout(
   set: Readonly<IBeanParameter>,
   origin: DeepReadonly<Partial<IBeanInformation>>,
   blend: boolean,
   green = false,
+  typedInto?: ReadonlySet<keyof IBeanInformation>,
 ): OriginLayout {
-  const has = (key: keyof IBeanInformation) => filled(origin[key]);
+  const has = (key: keyof IBeanInformation) =>
+    typedInto?.has(key) || filled(origin[key]);
   const shown = (key: keyof IBeanInformation & keyof IBeanParameter) =>
     set[key] === true || has(key);
   // The harvest is what a green bean is bought by.
