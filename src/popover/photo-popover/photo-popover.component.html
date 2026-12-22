@@ -1,18 +1,29 @@
-<ion-header class="ion-no-border">
-  <ion-toolbar>
+<ion-header class="ion-no-border bq-head-symbols">
+  <ion-toolbar class="bq-head">
     <ion-buttons slot="start">
-      <app-header-button
-        icon="close-outline"
-        buttonClass="big-icon-only"
-        [ariaLabel]="'CLOSE' | translate"
-        (clicked)="dismiss()"
-      />
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="dismiss()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
     </ion-buttons>
-    <ion-title>
-      <h1 class="title" tabindex="-1">{{ heading() }}</h1>
-    </ion-title>
+    <!-- Not ion-title: a long name wraps instead of being cut. -->
+    @if (!large()) {
+      <div class="bq-form-title centred">
+        <ng-container *ngTemplateOutlet="name" />
+      </div>
+    }
   </ion-toolbar>
+  <!-- At large text the name below ×, where it has the whole width. -->
+  @if (large()) {
+    <ion-toolbar class="bq-head title-row">
+      <div class="bq-form-title">
+        <ng-container *ngTemplateOutlet="name" />
+      </div>
+    </ion-toolbar>
+  }
 </ion-header>
+<ng-template #name>
+  <h1 class="title" tabindex="-1">{{ heading() }}</h1>
+</ng-template>
 <ion-content [scrollY]="false">
   @if (single()) {
     @if (slide(); as slide) {
@@ -43,7 +54,7 @@
       } @else if (!slide()?.gone) {
         <ion-button class="bq-secondary" fill="outline" (click)="dismiss('cover')">{{ 'MAKE_COVER_PHOTO' | translate }}</ion-button>
       }
-      <ion-button class="delete" fill="clear" color="danger" (click)="dismiss('delete')">{{ 'A11Y.DELETE_PHOTO' | translate }}</ion-button>
+      <ion-button class="bq-text delete" fill="clear" color="danger" (click)="dismiss('delete')">{{ 'A11Y.DELETE_PHOTO' | translate }}</ion-button>
     </div>
   </ion-footer>
 } @else if (photos().length > 1) {
@@ -62,11 +73,18 @@
 
 <!-- A photo with its name; a placeholder that says how to delete it when its file is missing. -->
 <ng-template #frame let-slide>
-  <div class="frame" role="img" [attr.aria-label]="slide.alt">
+  <!-- A placeholder too tall for the screen scrolls; then it takes the focus, so the keys scroll it too. -->
+  <div
+    class="frame"
+    role="img"
+    [class.gone]="slide.gone"
+    [attr.tabindex]="slide.gone && large() ? 0 : null"
+    [attr.aria-label]="slide.alt"
+  >
     <async-image class="whole" aria-hidden="true" [filePath]="slide.path" />
     @if (slide.gone) {
       <div class="missing" aria-hidden="true">
-        @if (!largeText()) {
+        @if (!large()) {
           <ion-icon name="image-outline" />
         }
         <p class="missing-title">{{ 'PHOTO_NOT_FOUND' | translate }}</p>

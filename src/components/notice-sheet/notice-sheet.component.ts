@@ -17,6 +17,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { largeTextOf } from '../ui/cell-grid/large-text';
 import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
 
@@ -38,11 +39,17 @@ import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
   styles: `
     ion-content {
       --padding-top: 0;
+      --padding-bottom: var(--bq-space-6);
     }
 
     p {
-      margin: 0;
+      margin: 0 0 var(--bq-space-3);
       line-height: var(--bq-leading-body);
+    }
+
+    p:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: var(--bq-focus-ring-offset);
     }
 
     ion-button {
@@ -53,7 +60,15 @@ import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content class="ion-padding">
-      <p class="bq-measure">{{ text() }}</p>
+      <!-- At large text the words may scroll: then the keys reach them too. -->
+      <p
+        class="bq-measure"
+        [attr.tabindex]="large() ? 0 : null"
+        [attr.role]="large() ? 'region' : null"
+        [attr.aria-label]="large() ? title() : null"
+      >
+        {{ text() }}
+      </p>
     </ion-content>
     <ion-footer class="ion-no-border">
       <div class="bq-sheet-foot">
@@ -74,6 +89,7 @@ export class NoticeSheetComponent {
   /** Translated by the opener, who names the dialog with it. */
   public readonly title = input.required<string>();
   public readonly text = input.required<string>();
+  protected readonly large = largeTextOf(() => this.host.nativeElement);
 
   public constructor() {
     focusAfterRender(inject(Injector), () =>

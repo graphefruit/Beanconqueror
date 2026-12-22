@@ -41,6 +41,25 @@ describe('NoticeSheetComponent', () => {
     );
     expect(page().querySelector('ion-button')?.textContent?.trim()).toBe('Ok');
     expect(document.activeElement).toBe(title);
+    // At normal text the sentence fits and is no stop of the keys.
+    expect(page().querySelector('p')?.hasAttribute('tabindex')).toBe(false);
+    page().remove();
+  });
+
+  it('lets the keys reach the sentence at large text, where it may scroll', async () => {
+    page().style.fontSize = '32px';
+    document.body.append(page());
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    await new Promise((done) => requestAnimationFrame(done));
+    await fixture.whenStable();
+
+    const sentence = page().querySelector('p');
+    expect(sentence?.getAttribute('tabindex')).toBe('0');
+    expect(sentence?.getAttribute('role')).toBe('region');
+    expect(sentence?.getAttribute('aria-label')).toBe(
+      'No access to camera and photos',
+    );
     page().remove();
   });
 

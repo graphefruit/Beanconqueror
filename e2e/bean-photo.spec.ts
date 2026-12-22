@@ -3,6 +3,7 @@ import type { FilePickerPlugin } from '@capawesome/capacitor-file-picker';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { axe, settle } from './support/axe';
 import { BEANS } from './support/bean-data';
 import {
   beanAction,
@@ -409,4 +410,75 @@ test('the photos in the bean details open the gallery at the photo tapped', asyn
   await page.keyboard.press('Escape');
   await expect(gallery).toHaveCount(0);
   await expect(second).toBeFocused();
+});
+
+test.describe('with the largest text on the smallest phone', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
+
+  test('a missing photo grows and scrolls instead of cutting its words, the name below ×', async ({
+    page,
+    baseURL,
+  }) => {
+    await startWithBeanPhotos(page, [
+      `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
+      'photo_missing.jpg',
+    ]);
+    await beanAction(page, BEANS.blend, 'Photo Gallery');
+    const gallery = photoGallery(page, BEANS.blend);
+    await gallery.getByRole('button', { name: 'Next photo' }).click();
+    const photo = gallery.getByRole('img', {
+      name: `${BEANS.blend}, photo 2 of 2, not found`,
+      exact: true,
+    });
+    await expect(photo).toBeVisible();
+
+    // Each line can be scrolled to and then shows whole.
+    for (const words of [
+      'Photo not found',
+      'The file is missing on this device. Delete it via “Edit”.',
+    ]) {
+      const shown = gallery.getByText(words, { exact: true });
+      await shown.scrollIntoViewIfNeeded();
+      await expect(shown).toBeInViewport({ ratio: 1 });
+    }
+    // The keys scroll it too.
+    await photo.focus();
+    await expect(photo).toBeFocused();
+
+    const close = gallery.getByRole('button', { name: 'Close', exact: true });
+    const name = gallery.getByRole('heading', { name: BEANS.blend });
+    const closeBox = (await close.boundingBox())!;
+    expect((await name.boundingBox())!.y).toBeGreaterThanOrEqual(
+      closeBox.y + closeBox.height,
+    );
+  });
+
+  test('the sheet "No access" lets the keys reach its words', async ({
+    page,
+    native,
+  }) => {
+    await native.mockCapacitor<CameraPlugin>('Camera', {
+      getPhoto: () => {
+        throw new NativeError('User denied access to camera');
+      },
+    });
+    await startWithSkippedFirstRun(page);
+    await page.getByRole('tab', { name: 'Beans' }).click();
+    await page.getByRole('button', { name: 'Add bean' }).click();
+    await openMoreFields(page);
+    await page.getByRole('button', { name: 'Add Photo' }).click();
+    await page.getByRole('menuitem', { name: 'Take photo' }).click();
+    const denied = dialogTitled(page, 'No access to camera and photos');
+    await expect(denied.getByRole('button', { name: 'Ok' })).toBeVisible();
+    await settle(page);
+
+    const results = await axe(page)
+      .include('app-notice-sheet')
+      .withRules(['scrollable-region-focusable'])
+      .analyze();
+    expect(results.violations.map(({ id }) => id)).toEqual([]);
+    await expect(
+      denied.getByRole('region', { name: 'No access to camera and photos' }),
+    ).toBeVisible();
+  });
 });

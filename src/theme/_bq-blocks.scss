@@ -564,9 +564,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
-  // The title of a form centred in its head, beside the × at the start.
+  // The title of a form centred in its head, beside the × at the start: the
+  // end keeps the room × takes (44 and the 4 of its buttons) and the 8 before
+  // the title.
   ion-toolbar.bq-head .bq-form-title.centred {
-    padding-inline-end: var(--bq-space-12);
+    padding-inline-end: calc(var(--bq-space-12) + var(--bq-space-2));
     text-align: center;
     hyphens: manual;
   }
@@ -642,7 +644,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   // The fixed foot of a sheet: its actions apart from the content by a
   // hairline, on the colour of the sheet (filter sheet, AI import problems).
   .bq-sheet-foot {
-    padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+    padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
     border-block-start: 1px solid var(--bq-border-card);
     background: var(--bq-surface-sheet);
   }

@@ -1,16 +1,41 @@
-// Dark in both modes: the modal carries .bq-always-dark (UIImage).
-ion-toolbar {
-  --background: var(--bq-surface-page);
+// Dark in both modes: the modal carries .bq-always-dark (UIImage). On a
+// tablet the photo takes the width of the screen, 24 from its edges, and the
+// actions below it stay centred.
+:host {
+  --bq-content-max-width: calc(100% - 2 * var(--bq-space-6));
 }
 
-// Centred under the close button; at large text it wraps instead of being
-// cut, so the whole name stays readable.
+// On a tablet × and the name stand over the column of the forms.
+ion-toolbar {
+  --background: var(--bq-surface-page);
+  --padding-start: max(var(--bq-space-1), calc(50% - 372px));
+  --padding-end: max(var(--bq-space-1), calc(50% - 372px));
+}
+
+// × grows with the text up to 36 in its target of 44, as in the list bars.
+ion-toolbar.bq-head ion-buttons ion-button.button-has-icon-only ion-icon {
+  width: min(1.5rem, 36px);
+  height: min(1.5rem, 36px);
+}
+
+// The name in the letters of the form head (block above); at large text it
+// wraps instead of being cut, so the whole name stays readable.
 .title {
   margin: 0;
-  font-size: var(--bq-type-ui-label);
-  font-weight: 600;
-  white-space: normal;
+  font: inherit;
   overflow-wrap: anywhere;
+}
+
+// In its own row the name starts at the edge and grows like the name of a
+// detail.
+ion-toolbar.bq-head.title-row {
+  --min-height: 0;
+}
+
+.title-row .bq-form-title {
+  padding-block: 0 var(--bq-space-1);
+  font-size: var(--bq-type-detail-name);
+  line-height: var(--bq-leading-display);
 }
 
 .stage {
@@ -32,7 +57,6 @@ swiper-slide {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding: var(--bq-space-2);
 
   > * {
     grid-area: 1 / 1;
@@ -40,6 +64,15 @@ swiper-slide {
 
   // Positioned: ion-icon paints like a positioned element (contain: strict)
   // and would otherwise lie over the picture.
+  &.gone {
+    overflow-y: auto;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
   async-image {
     position: relative;
     display: flex;
@@ -50,8 +83,9 @@ swiper-slide {
   }
 }
 
-// Grows with the text; at large text it scrolls, so the way to delete the
-// photo stays readable.
+// 4:3 while the text fits, taller once it does not; then the frame scrolls,
+// so the way to delete the photo stays readable. The auto margins centre it
+// and, unlike centring, keep its top in reach when it overflows.
 .missing {
   box-sizing: border-box;
   display: flex;
@@ -60,9 +94,8 @@ swiper-slide {
   justify-content: center;
   gap: var(--bq-space-2);
   width: min(100%, 480px);
-  min-height: min(100%, 360px);
-  max-height: 100%;
-  overflow-y: auto;
+  aspect-ratio: 4 / 3;
+  margin: auto;
   padding: var(--bq-space-4);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-icon);
@@ -154,13 +187,23 @@ ion-footer > .position {
   text-align: center;
 }
 
-// Side by side while both fit; else one above the other, each as wide as
-// the screen, so large text does not leave them ragged.
+// Side by side and equally wide while both fit; else one above the other,
+// each as wide as the screen, so large text does not leave them ragged. On a
+// tablet they stay a pair in the middle.
 .actions {
-  padding: var(--bq-space-3) var(--bq-space-4);
+  padding: var(--bq-space-3) var(--bq-space-4) var(--bq-space-4);
+  border-block-start: 1px solid var(--bq-border-card);
 
   > * {
-    flex: 1 1 auto;
+    flex: 1 1 8em;
+  }
+}
+
+:host-context(.bq-tablet) .actions {
+  justify-content: center;
+
+  > * {
+    max-width: 232px;
   }
 }
 

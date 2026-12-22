@@ -683,8 +683,7 @@ ion-modal.bq-always-dark {
   @include colour-set('--ion-color-secondary', #825634, mode.$white);
 }
 
-:root.ion-palette-dark.md,
-:root.ion-palette-dark.ios {
+@mixin dark-colours {
   // White on the light dark-mode red is 2.50:1; espresso reaches 6.91:1.
   @include colour-set(
     '--ion-color-danger',
@@ -694,6 +693,17 @@ ion-modal.bq-always-dark {
   // Any white tint takes the white label below 4.5:1, so hover keeps the fill.
   @include colour-set('--ion-color-success', #34806a, mode.$white, 0%);
   @include colour-set('--ion-color-secondary', #925c38, mode.$white);
+}
+
+:root.ion-palette-dark.md,
+:root.ion-palette-dark.ios {
+  @include dark-colours;
+}
+
+// The screen dark in both modes takes the colours of dark mode too: the red
+// of light mode is 2.6:1 on its page.
+ion-modal.bq-always-dark {
+  @include dark-colours;
 }
 
 // Ionic only generates colour classes for its built-in palette.
