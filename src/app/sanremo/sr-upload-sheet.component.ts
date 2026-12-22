@@ -36,7 +36,7 @@ import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UILog } from '../../services/uiLog';
 import { SanremoProfile } from '../../stores/sanremo/profile-codec';
-import { validateSanremoProfile } from '../../stores/sanremo/profile-rules';
+import { loadProblems } from '../../stores/sanremo/profile-rules';
 import {
   occupantText,
   overwriteText,
@@ -128,7 +128,7 @@ export class SrUploadSheetComponent {
     ),
   );
   private readonly problems = computed(() =>
-    validateSanremoProfile(this.profile()),
+    loadProblems(this.profile(), this.machine().youmod().powerRev),
   );
   protected readonly checked = computed(() => this.problems().length === 0);
   protected readonly summary = computed(() =>

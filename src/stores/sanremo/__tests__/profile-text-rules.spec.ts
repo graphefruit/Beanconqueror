@@ -106,8 +106,26 @@ describe('Sanremo profile texts of the screens', () => {
     ).toBe('2 · Leistung 40 %');
   });
 
+  it('describes a pulse stage and a steady pressure', () => {
+    const pulse = stage({
+      mode: 3,
+      target: 40,
+      ramp: 0,
+      shape: 11,
+      exits: [{ kind: 10, raw: 12 }],
+    });
+
+    expect(german(stageTitle(pulse, 2, 'de').shown)).toBe('3 · Puls 4,0 ml/s');
+    expect(parts(stageLine(pulse, 2, false, 'de'))).toBe(
+      '3 s Wasser, 5,5 s Pause · höchstens 0,3 bar · bis 1,2 s gleicher Druck',
+    );
+  });
+
   it('tells flow and pressure profiles apart', () => {
     const profile = sanremoTestProfile();
+    expect(profileMode({ ...profile, stages: [stage({ mode: 3 })] })).toBe(
+      'FLOW',
+    );
     expect(profileMode(profile)).toBe('FLOW');
     expect(profileMode({ ...profile, stages: [profile.stages[0]] })).toBe(
       'PRESSURE',

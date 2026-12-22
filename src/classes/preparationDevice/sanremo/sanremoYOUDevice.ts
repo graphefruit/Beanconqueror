@@ -11,7 +11,7 @@ import {
   encodeSanremoProfile,
   SanremoProfile,
 } from '../../../stores/sanremo/profile-codec';
-import { validateSanremoProfile } from '../../../stores/sanremo/profile-rules';
+import { loadProblems } from '../../../stores/sanremo/profile-rules';
 import { sleep } from '../../devices';
 import { Preparation } from '../../preparation/preparation';
 import { PreparationDevice } from '../preparationDevice';
@@ -1304,7 +1304,7 @@ export class SanremoYOUDevice extends PreparationDevice {
     options?: YoumodUploadOptions,
   ): Promise<void> {
     this.requireYoumod();
-    const problems = validateSanremoProfile(profile);
+    const problems = loadProblems(profile, this.youmod().powerRev);
     if (problems.length > 0) {
       throw new SanremoApiError(
         'INVALID_PROFILE',

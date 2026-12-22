@@ -50,6 +50,7 @@ const UNITS: Readonly<Record<number, readonly [string, string]>> = {
   6: ['ml/s', 'SANREMO_PROFILE_UNIT_FLOW_SAID'],
   8: ['g', 'SANREMO_PROFILE_UNIT_G_SAID'],
   9: ['g', 'SANREMO_PROFILE_UNIT_G_SAID'],
+  10: ['s', 'SANREMO_PROFILE_UNIT_S_SAID'],
 };
 
 /**
