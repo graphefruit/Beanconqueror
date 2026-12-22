@@ -190,6 +190,8 @@ export class BrewAddComponent implements OnDestroy {
 
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
+  /** A graph of the brew could not be written; said once the brew is saved. */
+  private graphLost = false;
 
   /** The keyboard covers the footer, so it goes while the keyboard is shown. */
   public readonly showFooter = signal(true);
@@ -518,6 +520,14 @@ export class BrewAddComponent implements OnDestroy {
     await this.uiAlert.hideLoadingSpinner();
     await sleep(100);
 
+    if (this.graphLost) {
+      await this.uiAlert.showMessage(
+        'BREW_GRAPH_NOT_SAVED',
+        'CARE',
+        undefined,
+        true,
+      );
+    }
     if (_automaticSave === false) {
       await this.afterSaving('asking about empty packages', () =>
         this.askAboutEmptyPackages(),
@@ -794,16 +804,16 @@ export class BrewAddComponent implements OnDestroy {
   /**
    * Writes the flow profile files of the brew to be stored under `_uuid` and
    * sets their paths on it. A failure here never keeps the brew from being
-   * stored, as before, when the files were written after it was.
+   * stored; the user is told once it is.
    */
   private async manageFlowProfile(_uuid: string) {
+    this.graphLost = false;
+    // A try before that failed can have set it for a graph reset since.
+    this.data.flow_profile = '';
     try {
       if (this.hasAnyFlowProfileRequisites()) {
         this.uiLog.log('Brew add - Step 5');
-        const savedPath: string = await this.brewBrewing.saveFlowProfile(_uuid);
-        if (savedPath !== '') {
-          this.data.flow_profile = savedPath;
-        }
+        this.data.flow_profile = await this.brewBrewing.saveFlowProfile(_uuid);
 
         /**
          * if this is true, it means we have a brew flow preset, aswell as having a loaded reference profile, but the choosen reference profile is empty, that means it wasn't stored anywhere **/
@@ -827,6 +837,7 @@ export class BrewAddComponent implements OnDestroy {
       }
     } catch (ex) {
       this.uiLog.error('Brew add - Flow profile could not be saved', ex);
+      this.graphLost = true;
     }
   }
 

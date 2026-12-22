@@ -6,8 +6,10 @@ describe('Saving the flow profile of a brew', () => {
   let fileHelper: jasmine.SpyObj<
     Pick<UIFileHelper, 'replaceInternalFileFromText'>
   >;
+  let capacitor: boolean;
 
   beforeEach(() => {
+    capacitor = true;
     fileHelper = jasmine.createSpyObj('UIFileHelper', [
       'replaceInternalFileFromText',
     ]);
@@ -17,6 +19,7 @@ describe('Saving the flow profile of a brew', () => {
   function brewing(): BrewBrewingComponent {
     return Object.assign(Object.create(BrewBrewingComponent.prototype), {
       uiFileHelper: fileHelper,
+      platform: { is: () => capacitor },
       brewBrewingGraphEl: {
         flow_profile_raw: new BrewFlow(),
         reference_profile_raw: new BrewFlow(),
@@ -42,12 +45,24 @@ describe('Saving the flow profile of a brew', () => {
     ]);
   });
 
-  it('gives no path when the file cannot be written, so the brew keeps its file', async () => {
+  it('fails when the file cannot be written, so the form can tell', async () => {
     fileHelper.replaceInternalFileFromText.and.rejectWith(
       new Error('disk full'),
     );
 
+    await expectAsync(brewing().saveFlowProfile('a')).toBeRejectedWithError(
+      'disk full',
+    );
+    await expectAsync(
+      brewing().saveReferenceFlowProfile('a'),
+    ).toBeRejectedWithError('disk full');
+  });
+
+  it('gives no path in the browser, which has no files', async () => {
+    capacitor = false;
+
     expect(await brewing().saveFlowProfile('a')).toBe('');
     expect(await brewing().saveReferenceFlowProfile('a')).toBe('');
+    expect(fileHelper.replaceInternalFileFromText).not.toHaveBeenCalled();
   });
 });

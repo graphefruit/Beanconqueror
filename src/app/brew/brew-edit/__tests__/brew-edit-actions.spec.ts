@@ -15,6 +15,7 @@ import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UIImage } from '../../../../services/uiImage';
+import { UILog } from '../../../../services/uiLog';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
@@ -88,7 +89,7 @@ describe('BrewEditComponent around saving', () => {
             subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
           },
         }),
-        ...[AlertController, UIBrewHelper].map((token) => stub(token)),
+        ...[AlertController, UIBrewHelper, UILog].map((token) => stub(token)),
       ],
     });
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());

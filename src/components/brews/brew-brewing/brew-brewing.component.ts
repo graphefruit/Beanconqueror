@@ -2008,37 +2008,37 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * This function is triggered outside of add/edit component, because the uuid is not existing on adding at start
-   * @param _uuid
+   * Writes the graph of the brew and resolves its path; fails when the file
+   * cannot be written. The browser has no files and gives no path. Called by
+   * the add and edit form, as only they know the uuid that names the file.
    */
-  public async saveFlowProfile(_uuid: string): Promise<string> {
-    try {
-      const savingPath = 'brews/' + _uuid + '_flow_profile.json';
-      await this.uiFileHelper.replaceInternalFileFromText(
-        JSON.stringify(this.brewBrewingGraphEl.flow_profile_raw),
-        savingPath,
-      );
-      return savingPath;
-    } catch (ex) {
-      return '';
-    }
+  public saveFlowProfile(_uuid: string): Promise<string> {
+    return this.writeGraphFile(
+      'brews/' + _uuid + '_flow_profile.json',
+      this.brewBrewingGraphEl.flow_profile_raw,
+    );
   }
 
-  /**
-   * This function is triggered outside of add/edit component, because the uuid is not existing on adding at start
-   * @param _uuid
-   */
-  public async saveReferenceFlowProfile(_uuid: string): Promise<string> {
-    try {
-      const savingPath = 'importedGraph/' + _uuid + '_flow_profile.json';
-      await this.uiFileHelper.replaceInternalFileFromText(
-        JSON.stringify(this.brewBrewingGraphEl.reference_profile_raw),
-        savingPath,
-      );
-      return savingPath;
-    } catch (ex) {
+  /** The same for the reference graph an imported brew brought along. */
+  public saveReferenceFlowProfile(_uuid: string): Promise<string> {
+    return this.writeGraphFile(
+      'importedGraph/' + _uuid + '_flow_profile.json',
+      this.brewBrewingGraphEl.reference_profile_raw,
+    );
+  }
+
+  private async writeGraphFile(
+    _path: string,
+    _flow: BrewFlow,
+  ): Promise<string> {
+    if (!this.platform.is('capacitor')) {
       return '';
     }
+    await this.uiFileHelper.replaceInternalFileFromText(
+      JSON.stringify(_flow),
+      _path,
+    );
+    return _path;
   }
 
   public getActualScaleWeight() {

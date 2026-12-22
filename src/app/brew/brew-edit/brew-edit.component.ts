@@ -50,6 +50,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
+import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
@@ -102,6 +103,7 @@ export class BrewEditComponent implements OnInit {
   private readonly visualizerService = inject(VisualizerService);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiImage = inject(UIImage);
+  private readonly uiLog = inject(UILog);
 
   public static readonly COMPONENT_ID: string = 'brew-edit';
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
@@ -224,6 +226,7 @@ export class BrewEditComponent implements OnInit {
     // Editing empties nothing: a value stays when its field is off by now.
     writeBeansToSave(this.data);
 
+    let graphLost = false;
     if (
       this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.weight.length >
         0 ||
@@ -232,11 +235,16 @@ export class BrewEditComponent implements OnInit {
       this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.temperatureFlow
         .length > 0
     ) {
-      const savedPath: string = await this.brewBrewing.saveFlowProfile(
-        this.data.config.uuid,
-      );
-      if (savedPath !== '') {
-        this.data.flow_profile = savedPath;
+      try {
+        const savedPath: string = await this.brewBrewing.saveFlowProfile(
+          this.data.config.uuid,
+        );
+        if (savedPath !== '') {
+          this.data.flow_profile = savedPath;
+        }
+      } catch (error) {
+        this.uiLog.error('Brew edit - Flow profile could not be saved', error);
+        graphLost = true;
       }
     }
 
@@ -279,6 +287,14 @@ export class BrewEditComponent implements OnInit {
       BREW_TRACKING.ACTIONS.EDIT_FINISH_PREPARATION_STYLE,
       this.data.getPreparation().style_type,
     );
+    if (graphLost) {
+      await this.uiAlert.showMessage(
+        'BREW_GRAPH_NOT_SAVED',
+        'CARE',
+        undefined,
+        true,
+      );
+    }
     this.dismiss();
   }
   /**

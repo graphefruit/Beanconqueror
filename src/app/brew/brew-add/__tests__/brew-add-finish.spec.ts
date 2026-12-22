@@ -150,6 +150,13 @@ describe('BrewAddComponent finish', () => {
     };
   });
 
+  /** The services of the form that a test reads or lets fail. */
+  function service(_name: string): Record<string, jasmine.Spy> {
+    return (
+      component as unknown as Record<string, Record<string, jasmine.Spy>>
+    )[_name];
+  }
+
   it('stores a new brew with flow profile and custom time with one write and one event', async () => {
     component = createComponent(true);
     const before = JSON.parse(JSON.stringify(component.data));
@@ -291,7 +298,7 @@ describe('BrewAddComponent finish', () => {
     expect(stored.config.unix_timestamp).toBeGreaterThanOrEqual(savedAfter);
   });
 
-  it('keeps the flow profile empty when its file cannot be written', async () => {
+  it('keeps the flow profile empty without a file system, and says nothing', async () => {
     brewing.saveFlowProfile.and.resolveTo('');
     component = createComponent(true);
 
@@ -300,11 +307,17 @@ describe('BrewAddComponent finish', () => {
     expect(mockUIStorage.set.calls.count()).toBe(1);
     const [stored] = brewStorage.getAllEntries();
     expect(stored.flow_profile).toBe('');
+    expect(service('uiAlert').showMessage).not.toHaveBeenCalled();
   });
 
-  it('still stores the brew when its flow profile cannot be handled', async () => {
-    brewing.saveFlowProfile.and.rejectWith(new Error('no file system'));
+  it('still stores the brew when its flow profile cannot be written, and says so', async () => {
+    brewing.saveFlowProfile.and.rejectWith(new Error('disk full'));
     component = createComponent(true);
+    const order: string[] = [];
+    const { showMessage, hideLoadingSpinner } = service('uiAlert');
+    hideLoadingSpinner.and.callFake(() => order.push('spinner gone'));
+    showMessage.and.callFake(() => order.push('message'));
+    dismiss.and.callFake(() => order.push('closed'));
 
     await component.finish();
 
@@ -312,6 +325,50 @@ describe('BrewAddComponent finish', () => {
     const [stored] = brewStorage.getAllEntries();
     expect(stored.flow_profile).toBe('');
     expect(stored.note).toBe('Sweet');
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'BREW_GRAPH_NOT_SAVED',
+      'CARE',
+      undefined,
+      true,
+    );
+    // The message would wait behind the spinner; the form closes after it.
+    expect(order).toEqual([
+      'spinner gone',
+      'message',
+      'spinner gone',
+      'closed',
+    ]);
+  });
+
+  it('refers to no reference graph that could not be written, and says so', async () => {
+    brewing.saveReferenceFlowProfile.and.rejectWith(new Error('disk full'));
+    component = createComponent(true);
+
+    await component.finish();
+
+    const [stored] = brewStorage.getAllEntries();
+    expect(stored.flow_profile).toBe(
+      `brews/${stored.config.uuid}_flow_profile.json`,
+    );
+    expect(stored.reference_flow_profile.type).toBe(REFERENCE_GRAPH_TYPE.NONE);
+    expect(service('uiAlert').showMessage).toHaveBeenCalledOnceWith(
+      'BREW_GRAPH_NOT_SAVED',
+      'CARE',
+      undefined,
+      true,
+    );
+  });
+
+  it('takes no graph over from a try before that failed', async () => {
+    component = createComponent(true);
+    mockUIStorage.set.and.resolveTo(false);
+    await component.finish();
+    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    mockUIStorage.set.and.resolveTo(true);
+
+    await component.finish();
+
+    expect(brewStorage.getAllEntries()[0].flow_profile).toBe('');
   });
 
   it('stays open with what was entered when the brew could not be stored, and stores it on the next try', async () => {
@@ -352,13 +409,6 @@ describe('BrewAddComponent finish', () => {
     );
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
-
-  /** The services of the form that a test reads or lets fail. */
-  function service(_name: string): Record<string, jasmine.Spy> {
-    return (
-      component as unknown as Record<string, Record<string, jasmine.Spy>>
-    )[_name];
-  }
 
   describe('an error before the brew is stored', () => {
     const error = new Error('the grinder has no timer');

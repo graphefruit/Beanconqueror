@@ -2105,6 +2105,7 @@
     "STORAGE_NOT_READ_NOTHING_SAVED": "Your change was not saved because your data could not be loaded. Please close the app completely and start it again.",
     "STORAGE_SAVE_FAILED": "Saving failed. Your last change was not saved. Please close the app completely, start it again and check the free storage.",
     "BREW_NOT_SAVED": "The brew could not be saved. It stays open here with everything you entered. Please try again.",
+    "BREW_GRAPH_NOT_SAVED": "The brew was saved, but its graph was not.",
     "BARISTAMODE_SHOT_GRAPH_NOT_SAVED": "The shot was saved, but its graph could not be saved.",
     "USER_BEAN_SHARE_CODE_UNREADABLE": "This shared bean could not be read. The link may be incomplete or damaged. Please ask for the bean to be shared again.",
     "REFERENCE_GRAPH_NOT_READ": "The reference graph could not be loaded. It may have been deleted.",

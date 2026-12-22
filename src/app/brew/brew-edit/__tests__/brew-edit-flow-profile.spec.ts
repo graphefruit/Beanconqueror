@@ -60,6 +60,7 @@ describe('BrewEditComponent flow profile file', () => {
       brewBrewing,
       uiFileHelper,
       uiImage,
+      uiLog: jasmine.createSpyObj('UILog', ['error']),
       brewCommands,
       uiBrewHelper: jasmine.createSpyObj('UIBrewHelper', [
         'cleanInvisibleBrewData',
@@ -123,15 +124,49 @@ describe('BrewEditComponent flow profile file', () => {
     expect(calls).toEqual(['write', 'store']);
   });
 
-  it('removes the file when the new graph could not be written', async () => {
+  it('removes the file when the new graph could not be written, and says so', async () => {
     resetGraph();
     graph.flow_profile_raw = recordedFlow();
-    brewBrewing.saveFlowProfile.and.resolveTo('');
+    brewBrewing.saveFlowProfile.and.rejectWith(new Error('disk full'));
 
     await component.updateBrew();
 
     expect(storedFlowProfile).toBe('');
     expect(calls).toEqual(['store', 'delete ' + STORED_PATH]);
+    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+      'BREW_GRAPH_NOT_SAVED',
+      'CARE',
+      undefined,
+      true,
+    );
+    expect(uiAlert.showMessage).toHaveBeenCalledBefore(modalController.dismiss);
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the stored graph when the one of the form could not be written, and says so', async () => {
+    brewBrewing.saveFlowProfile.and.rejectWith(new Error('disk full'));
+
+    await component.updateBrew();
+
+    expect(storedFlowProfile).toBe(STORED_PATH);
+    expect(calls).toEqual(['store']);
+    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+      'BREW_GRAPH_NOT_SAVED',
+      'CARE',
+      undefined,
+      true,
+    );
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing and says nothing in the browser, which has no files', async () => {
+    brewBrewing.saveFlowProfile.and.resolveTo('');
+
+    await component.updateBrew();
+
+    expect(storedFlowProfile).toBe(STORED_PATH);
+    expect(calls).toEqual(['store']);
+    expect(uiAlert.showMessage).not.toHaveBeenCalled();
   });
 
   it('keeps file and reference when the graph was not reset', async () => {
