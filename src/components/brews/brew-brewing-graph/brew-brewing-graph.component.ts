@@ -2589,7 +2589,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
         });
 
-      this.startFetchingDataFromMove2();
+      // Out of reach, the driver only knows the pressure from before.
+      if (this.connectedMachine() !== undefined) {
+        this.startFetchingDataFromMove2();
+      }
     }
   }
 
