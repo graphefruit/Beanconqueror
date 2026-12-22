@@ -448,6 +448,11 @@ describe('PreparationCommands', () => {
   });
 
   describe('with the tools', () => {
+    const tool = (name: string) => ({
+      name,
+      archived: false,
+      config: { uuid: name, unix_timestamp: 1 },
+    });
     let brews: UIBrewStorage;
     const storedBrews = () =>
       db.values.get('BREWS') as {
@@ -505,12 +510,6 @@ describe('PreparationCommands', () => {
     });
 
     it('adds several tools with one save', async () => {
-      const tool = (name: string) => ({
-        name,
-        archived: false,
-        config: { uuid: name, unix_timestamp: 1 },
-      });
-
       expect(
         await commands.saveTool('a', tool('Scale'), tool('Timer')),
       ).toBeTrue();
@@ -522,6 +521,21 @@ describe('PreparationCommands', () => {
         'Timer',
       ]);
       expect(preparation.config.rev).toBe(4);
+    });
+
+    it('orders the tools as stored then: one gone stays gone, one not listed comes first', async () => {
+      await commands.saveTool('a', tool('Scale'), tool('Timer'));
+
+      expect(
+        await commands.sortTools('a', ['Timer', 'gone', 'kettle']),
+      ).toBeTrue();
+
+      expect(storedOne('a').tools.map((t) => t.name)).toEqual([
+        'Scale',
+        'Timer',
+        'Kettle',
+      ]);
+      expect(await commands.sortTools('x', ['Timer'])).toBeFalse();
     });
 
     it('replaces a tool the method has and adds a new one, without doubling', async () => {

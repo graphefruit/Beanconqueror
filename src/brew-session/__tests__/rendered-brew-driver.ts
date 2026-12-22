@@ -82,7 +82,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await advance();
     }
     await this.wait(OPENING_MS);
-    if (!loaded) {
+    if (!loaded && !setup.unanswered) {
       throw new Error('The brew was not ready in time');
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
@@ -175,6 +175,21 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public async enterFirstDrip(seconds: number): Promise<void> {
+    this.find(
+      '[label-id=brewFirstDripTime] ion-input',
+      'field for the time of the first drip',
+    ).click();
+    await advance();
+    const displayingTime = new Date(2026, 0, 15, 0, 0, seconds).toISOString();
+    this.around.closeDialog('datetime-popover', { data: { displayingTime } });
+    await advance();
+  }
+
+  public shareMachine(): () => void {
+    return this.around.shareMachine();
+  }
+
   public async connectScale(scale: RecordedScale): Promise<void> {
     this.scale = scale;
     this.scaleConnected = true;
@@ -250,6 +265,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await advance(AFTERWARDS_MS);
       return [...this.around.errors, ...this.running()];
     } finally {
+      this.machine?.uninstall?.();
       this.around.tearDown();
     }
   }

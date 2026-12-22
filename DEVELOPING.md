@@ -989,6 +989,10 @@ change that rebuilds one of them, in addition to the rules above.
   they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver. Its
   contract is `brew-session-driver.ts`; `rendered-brew-driver.ts` is the driver of the rendered form
   and page. A rebuild brings a driver of its own and changes neither the contract nor the tests.
+  A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
+  front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
+  is what the machine would get. A new spec there begins with `useBrewSession()`
+  (`use-brew-session.ts`), which hands each test its driver, opens a brew and leaves it at the end.
 
 **R17. What happens after saving a brew lives in the runner.**
 

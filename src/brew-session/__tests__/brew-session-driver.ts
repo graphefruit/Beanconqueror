@@ -27,6 +27,8 @@ export interface BrewSetup {
   readonly inBrowser?: boolean;
   /** Grams of coffee, typed into the form before the start. */
   readonly dose?: number;
+  /** Goes on before the machine has answered, so the brew is not ready yet. */
+  readonly unanswered?: boolean;
 }
 
 /** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */
@@ -82,6 +84,10 @@ export interface BrewSessionDriver {
   ): Promise<void>;
   /** Lets time pass; connected devices go on reporting what they last had. */
   wait(ms: number): Promise<void>;
+  /** Enters the time of the first drip into its field of the form. */
+  enterFirstDrip(seconds: number): Promise<void>;
+  /** Another screen uses the machine beside the brew, as its page does, until the returned function is called. */
+  shareMachine(): () => void;
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;
