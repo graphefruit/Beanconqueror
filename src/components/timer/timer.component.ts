@@ -25,15 +25,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import {
-  NEW_TIMER_STATUS,
-  sameTimerStatus,
+  clockTimeOf,
   timerDisplayFormat,
-  timerStatus,
+  timerDisplayTime,
 } from '../../brew-session/rules/timer-status';
+import { SessionClock } from '../../brew-session/session-clock';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
 import { TransformDateDirective } from '../../directive/transform-date';
-import { ITimer } from '../../interfaces/timer/iTimer';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
@@ -80,15 +79,11 @@ export class TimerComponent implements OnInit, OnDestroy {
     this.shownTime.set(value);
   }
 
-  private startingDay;
-  private startedTimer;
-  private pausedTimer;
-  private startedOffset;
-
-  public timer: ITimer;
-  protected readonly status = signal(NEW_TIMER_STATUS, {
-    equal: sameTimerStatus,
-  });
+  private readonly clock = new SessionClock(() => ({
+    tickMs: 10,
+    withMilliseconds: this.settings?.brew_milliseconds === true,
+  }));
+  protected readonly status = this.clock.status;
   public settings: Settings;
   protected readonly displayFormat = computed(() =>
     timerDisplayFormat(this.status().hours, this.settings),
@@ -99,6 +94,14 @@ export class TimerComponent implements OnInit, OnDestroy {
     Device.getInfo().then((deviceInfo) => {
       this.isIos16 =
         this.platform.is('ios') && deviceInfo.osVersion.indexOf('16.') >= 0;
+    });
+
+    this.clock.ticks$.subscribe(() => {
+      this.takeClockTime();
+      // With milliseconds shown the form is told when the timer starts, stops or is set, not at each tick.
+      if (!this.settings?.brew_milliseconds) {
+        this.changeEvent();
+      }
     });
   }
 
@@ -121,60 +124,27 @@ export class TimerComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
-    this.timer.runTimer = false;
+    this.clock.dispose();
   }
 
   public initTimer(): void {
-    this.timer = {
-      runTimer: false,
-      hasStarted: false,
-      seconds: 0,
-      milliseconds: 0,
-    };
-
-    this.displayingTime = moment(this.displayingTime)
-      .startOf('day')
-      .add('seconds', this.timer.seconds)
-      .add('milliseconds', this.timer.milliseconds)
-      .toISOString();
-    this.publish();
+    this.clock.reset();
+    this.takeClockTime();
   }
 
   public startTimer(_resumed: boolean = false, _event = null) {
     this.__preventEventClickOnIos(_event);
-    if (_resumed === false) {
-      const startingDate = moment().toDate();
-      this.startingDay = moment(startingDate).startOf('day');
-      if (this.timer.seconds > 0 || this.timer.milliseconds > 0) {
-        // We need to subtract, if the time is already given on start (like repeat or preset)
-        this.startedTimer = moment(startingDate)
-          .subtract(this.timer.seconds, 'seconds')
-          .subtract(this.timer.milliseconds, 'milliseconds');
-      } else {
-        this.startedTimer = moment(startingDate);
-      }
-
-      this.startedOffset = this.startedTimer.diff(this.startingDay);
+    if (_resumed) {
+      this.clock.resume();
     } else {
-      const restartTimer = moment(moment().toDate());
-
-      this.startedOffset += restartTimer.diff(this.pausedTimer);
+      this.clock.start();
     }
-    this.timer.hasStarted = true;
-    this.timer.runTimer = true;
-    if (this.settings?.brew_milliseconds) {
-      this.millisecondTick();
-    } else {
-      this.timerTick();
-    }
-
     this.changeEvent();
   }
 
   public pauseTimer(_event = null) {
     this.__preventEventClickOnIos(_event);
-    this.pausedTimer = moment(moment().toDate());
-    this.timer.runTimer = false;
+    this.clock.pause();
     this.changeEvent();
   }
 
@@ -183,57 +153,11 @@ export class TimerComponent implements OnInit, OnDestroy {
     this.startTimer(true);
   }
 
-  public millisecondTick(): void {
-    setTimeout(() => {
-      if (!this.timer.runTimer) {
-        return;
-      }
-      const milliSecondTimer = moment(moment().toDate()).subtract(
-        this.startedOffset,
-      );
-
-      this.timer.milliseconds = milliSecondTimer.milliseconds();
-      const passedSeconds = milliSecondTimer.diff(this.startingDay, 'seconds');
-      this.timer.seconds = passedSeconds;
-
-      this.displayingTime = moment(this.displayingTime)
-        .startOf('day')
-        .add('seconds', this.timer.seconds)
-        .add('milliseconds', this.timer.milliseconds)
-        .toISOString();
-      this.publish();
-      this.millisecondTick();
-    }, 10);
-  }
-  public timerTick(): void {
-    setTimeout(() => {
-      if (!this.timer.runTimer) {
-        return;
-      }
-
-      const actualDate = moment().toDate();
-
-      const actualTimerTick = moment(actualDate).subtract(this.startedOffset);
-
-      const passedSeconds = actualTimerTick.diff(this.startingDay, 'seconds');
-      this.timer.seconds = passedSeconds;
-
-      this.displayingTime = moment(this.displayingTime)
-        .startOf('day')
-        .add('seconds', this.timer.seconds)
-        .add('milliseconds', this.timer.milliseconds)
-        .toISOString();
-
-      this.timerTick();
-      this.changeEvent();
-    }, 10);
-  }
-
   public getSeconds(): number {
-    return this.timer.seconds;
+    return this.clock.now().seconds;
   }
   public getMilliseconds(): number {
-    return this.timer.milliseconds;
+    return this.clock.now().milliseconds;
   }
 
   public reset(_event = null) {
@@ -242,25 +166,22 @@ export class TimerComponent implements OnInit, OnDestroy {
     this.changeEvent();
   }
 
-  private publish(): void {
-    this.status.set(timerStatus(this.timer));
-  }
-
   public changeEvent() {
-    this.publish();
     this.timerTicked.emit();
   }
   public setTime(seconds: number, milliseconds: number = 0): void {
-    this.timer.seconds = seconds;
-    if (milliseconds !== 0) {
-      this.timer.milliseconds = milliseconds;
-    }
-    this.displayingTime = moment(this.displayingTime)
-      .startOf('day')
-      .add('seconds', this.timer.seconds)
-      .add('milliseconds', this.timer.milliseconds)
-      .toISOString();
-    this.publish();
+    this.clock.show({
+      seconds,
+      milliseconds: milliseconds !== 0 ? milliseconds : this.getMilliseconds(),
+    });
+    this.takeClockTime();
+  }
+
+  private takeClockTime(): void {
+    this.displayingTime = timerDisplayTime(
+      this.displayingTime,
+      this.clock.now(),
+    );
   }
 
   /**Somehow on devices an double/tripple click is triggered, and we can't fix this somehow, so we check if the popover is already shown and else ignore the triple tap**/
@@ -302,31 +223,7 @@ export class TimerComponent implements OnInit, OnDestroy {
         modalData.data.displayingTime !== undefined
       ) {
         this.displayingTime = modalData.data.displayingTime;
-        this.timer.seconds = moment
-          .duration(
-            moment(this.displayingTime).diff(
-              moment(this.displayingTime).startOf('day'),
-            ),
-          )
-          .asSeconds();
-        this.timer.milliseconds = moment(this.displayingTime)
-          .startOf('day')
-          .milliseconds();
-        // We need to calculate new, else when user starts timer again, the wrong times will be used
-        const startingDate = moment().toDate();
-        this.pausedTimer = moment(moment().toDate());
-        this.startingDay = moment(startingDate).startOf('day');
-        if (this.timer.seconds > 0 || this.timer.milliseconds > 0) {
-          // We need to subtract, if the time is already given on start (like repeat or preset)
-          this.startedTimer = moment(startingDate)
-            .subtract(this.timer.seconds, 'seconds')
-            .subtract(this.timer.milliseconds, 'milliseconds');
-        } else {
-          this.startedTimer = moment(startingDate);
-        }
-
-        this.startedOffset = this.startedTimer.diff(this.startingDay);
-
+        this.clock.set(clockTimeOf(this.displayingTime));
         this.changeEvent();
       }
     } finally {

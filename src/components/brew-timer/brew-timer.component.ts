@@ -19,15 +19,14 @@ import { Device } from '@capacitor/device';
 import moment from 'moment';
 
 import {
-  NEW_TIMER_STATUS,
-  sameTimerStatus,
+  clockTimeOf,
   timerDisplayFormat,
-  timerStatus,
+  timerDisplayTime,
 } from '../../brew-session/rules/timer-status';
+import { SessionClock } from '../../brew-session/session-clock';
 import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
-import { ITimer } from '../../interfaces/timer/iTimer';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
@@ -72,11 +71,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public displayingTime: string = moment().startOf('day').toISOString();
 
   private _dripTimerVisible: boolean;
-
-  private startingDay;
-  private startedTimer;
-  private pausedTimer;
-  private startedOffset;
 
   @ViewChild('timerElement', { read: IonInput })
   public timerElement: IonInput;
@@ -139,12 +133,21 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this.unignoreWeightActive();
   }
 
-  public timer: ITimer;
-  private readonly shownStatus = signal(NEW_TIMER_STATUS, {
-    equal: sameTimerStatus,
-  });
+  private readonly clock = new SessionClock(() =>
+    this.settings?.brew_milliseconds
+      ? { tickMs: 10, withMilliseconds: true }
+      : { tickMs: 1000, withMilliseconds: false },
+  );
   /** The maximized controls and the brew flow show their buttons from it. */
-  public readonly status = this.shownStatus.asReadonly();
+  public readonly status = this.clock.status;
+  /** What the graph asks of the timer. */
+  public get timer(): {
+    readonly runTimer: boolean;
+    readonly hasStarted: boolean;
+  } {
+    const { running, started } = this.status();
+    return { runTimer: running, hasStarted: started };
+  }
   public settings: Settings;
   private isIos16 = false;
 
@@ -160,6 +163,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.setUIParams());
     this.setUIParams();
+
+    this.clock.ticks$.subscribe(() => {
+      this.takeClockTime();
+      this.updateBrewTimerText();
+      this.changeEvent();
+    });
   }
 
   private setUIParams() {
@@ -184,36 +193,26 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public isTimerRunning() {
-    return this.timer.runTimer;
+    return this.status().running;
   }
 
   public ngOnDestroy(): void {
-    this.timer.runTimer = false;
+    this.clock.dispose();
   }
 
   public initTimer(_resetButtons: boolean = true): void {
+    this.clock.reset();
+
     /**
      * If Resetbuttons is false, we likely had the "listening" feature for the scale, so this button was presesd, but we don'T want to reset the buttons in the end
      */
-    this.timer = {
-      runTimer: false,
-      hasStarted: false,
-      seconds: 0,
-      milliseconds: 0,
-    };
-
     if (_resetButtons === true) {
       this.showBloomTimer = this.bloomTimerVisible;
       this.showDripTimer = this.dripTimerVisible;
       this.showListeningButton = this.listeningButtonVisible;
     }
 
-    this.displayingTime = moment(this.displayingTime)
-      .startOf('day')
-      .add('seconds', this.timer.seconds)
-      .add('milliseconds', this.timer.milliseconds)
-      .toISOString();
-    this.publish();
+    this.takeClockTime();
     window.setTimeout(() => {
       this.updateBrewTimerText();
     }, 500);
@@ -241,41 +240,14 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
   }
   public startTimer(_resumed: boolean = false, _emit: boolean = true): void {
-    if (_resumed === false) {
-      const startingDate = moment().toDate();
-      this.startingDay = moment(startingDate).startOf('day');
-      if (this.timer.seconds > 0 || this.timer.milliseconds > 0) {
-        // We need to subtract, if the time is already given on start (like repeat or preset)
-        this.startedTimer = moment(startingDate)
-          .subtract(this.timer.seconds, 'seconds')
-          .subtract(this.timer.milliseconds, 'milliseconds');
-      } else {
-        this.startedTimer = moment(startingDate);
-      }
-
-      this.startedOffset = this.startedTimer.diff(this.startingDay);
+    if (_resumed) {
+      this.clock.resume();
     } else {
-      const restartTimer = moment(moment().toDate());
-
-      this.startedOffset += restartTimer.diff(this.pausedTimer);
-    }
-    this.timer.hasStarted = true;
-    this.timer.runTimer = true;
-
-    if (this.settings?.brew_milliseconds) {
-      this.millisecondTick();
-    } else {
-      this.timerTick();
-    }
-
-    if (_resumed === false) {
-      if (this.timerStartPressed.observers.length <= 0) {
-        if (_emit) {
-          this.timerStarted.emit();
-        }
+      this.clock.start();
+      if (_emit && this.timerStartPressed.observers.length <= 0) {
+        this.timerStarted.emit();
       }
     }
-
     this.changeEvent();
   }
 
@@ -286,8 +258,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public pauseTimer(_type = 'click', _event = null): void {
     this.__preventEventClickOnIos(_event);
-    this.timer.runTimer = false;
-    this.pausedTimer = moment(moment().toDate());
+    this.clock.pause();
     this.timerPaused.emit(_type);
     this.changeEvent();
   }
@@ -336,58 +307,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
   }
 
-  public millisecondTick(): void {
-    setTimeout(() => {
-      if (!this.timer.runTimer) {
-        return;
-      }
-      const milliSecondTimer = moment(moment().toDate()).subtract(
-        this.startedOffset,
-      );
-
-      this.timer.milliseconds = milliSecondTimer.milliseconds();
-      const passedSeconds = milliSecondTimer.diff(this.startingDay, 'seconds');
-      this.timer.seconds = passedSeconds;
-
-      this.displayingTime = moment(this.displayingTime)
-        .startOf('day')
-        .add('seconds', this.timer.seconds)
-        .add('milliseconds', this.timer.milliseconds)
-        .toISOString();
-      this.updateBrewTimerText();
-      this.millisecondTick();
-      this.changeEvent();
-    }, 10);
-  }
-  public timerTick(): void {
-    setTimeout(() => {
-      if (!this.timer.runTimer) {
-        return;
-      }
-
-      const actualDate = moment().toDate();
-
-      const actualTimerTick = moment(actualDate).subtract(this.startedOffset);
-
-      const passedSeconds = actualTimerTick.diff(this.startingDay, 'seconds');
-      this.timer.seconds = passedSeconds;
-
-      this.displayingTime = moment(this.displayingTime)
-        .startOf('day')
-        .add('seconds', this.timer.seconds)
-        .add('milliseconds', this.timer.milliseconds)
-        .toISOString();
-      this.updateBrewTimerText();
-      this.timerTick();
-      this.changeEvent();
-    }, 1000);
-  }
-
   public getSeconds(): number {
-    return this.timer.seconds;
+    return this.clock.now().seconds;
   }
   public getMilliseconds(): number {
-    return this.timer.milliseconds;
+    return this.clock.now().milliseconds;
   }
 
   public reset(_resetButtons: boolean = true, _event = null) {
@@ -402,12 +326,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.changeEvent();
   }
 
-  private publish(): void {
-    this.shownStatus.set(timerStatus(this.timer));
-  }
-
   public changeEvent() {
-    this.publish();
     this.timerTicked.emit();
   }
   public setTime(seconds: number, milliseconds: number = 0): void {
@@ -416,16 +335,18 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private holdTime(seconds: number, milliseconds: number): void {
-    this.timer.seconds = seconds;
-    if (milliseconds !== 0) {
-      this.timer.milliseconds = milliseconds;
-    }
-    this.displayingTime = moment(this.displayingTime)
-      .startOf('day')
-      .add('seconds', this.timer.seconds)
-      .add('milliseconds', this.timer.milliseconds)
-      .toISOString();
-    this.publish();
+    this.clock.show({
+      seconds,
+      milliseconds: milliseconds !== 0 ? milliseconds : this.getMilliseconds(),
+    });
+    this.takeClockTime();
+  }
+
+  private takeClockTime(): void {
+    this.displayingTime = timerDisplayTime(
+      this.displayingTime,
+      this.clock.now(),
+    );
   }
 
   private brewTimerElementRef = undefined;
@@ -435,7 +356,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     }
 
     const _date = moment(this.displayingTime);
-    // From the shown time: the time dialog sets it before timer.seconds.
+    // From the shown time: the time dialog sets it before the clock.
     const displayFormat = timerDisplayFormat(
       _date.diff(moment(_date).startOf('day'), 'seconds') >= 3600,
       this.settings,
@@ -489,32 +410,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       ) {
         this.displayingTime = modalData.data.displayingTime;
         this.updateBrewTimerText();
-        this.timer.seconds = moment
-          .duration(
-            moment(this.displayingTime).diff(
-              moment(this.displayingTime).startOf('day'),
-            ),
-          )
-          .asSeconds();
-        this.timer.milliseconds = moment(this.displayingTime)
-          .startOf('day')
-          .milliseconds();
-
-        // We need to calculate new, else when user starts timer again, the wrong times will be used
-        const startingDate = moment().toDate();
-        this.pausedTimer = moment(moment().toDate());
-        this.startingDay = moment(startingDate).startOf('day');
-        if (this.timer.seconds > 0 || this.timer.milliseconds > 0) {
-          // We need to subtract, if the time is already given on start (like repeat or preset)
-          this.startedTimer = moment(startingDate)
-            .subtract(this.timer.seconds, 'seconds')
-            .subtract(this.timer.milliseconds, 'milliseconds');
-        } else {
-          this.startedTimer = moment(startingDate);
-        }
-
-        this.startedOffset = this.startedTimer.diff(this.startingDay);
-
+        this.clock.set(clockTimeOf(this.displayingTime));
         this.changeEvent();
       }
     } finally {

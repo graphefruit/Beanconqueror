@@ -1,9 +1,15 @@
-import { ITimer } from '../../interfaces/timer/iTimer';
+import moment from 'moment';
 
 /** A time as a brew stores it, the milliseconds beside the seconds. */
 export interface ClockTime {
   readonly seconds: number;
   readonly milliseconds: number;
+}
+
+/** What a clock holds: its time, and whether it counts. */
+export interface ClockState extends ClockTime {
+  readonly running: boolean;
+  readonly started: boolean;
 }
 
 /** What the buttons and the time format of a timer depend on. */
@@ -23,13 +29,12 @@ export const NEW_TIMER_STATUS: TimerStatus = {
   hours: false,
 };
 
-export function timerStatus(timer: ITimer): TimerStatus {
-  return {
-    running: timer.runTimer,
-    started: timer.hasStarted,
-    hasTime: timer.seconds > 0,
-    hours: timer.seconds >= 3600,
-  };
+export function timerStatus({
+  running,
+  started,
+  seconds,
+}: ClockState): TimerStatus {
+  return { running, started, hasTime: seconds > 0, hours: seconds >= 3600 };
 }
 
 /**
@@ -66,4 +71,28 @@ export function timerDisplayFormat(
     }
   }
   return (hours ? 'H:mm:ss' : 'm:ss') + fraction;
+}
+
+/**
+ * The time of a timer as a time of the day of `displayingTime`: a field shows
+ * it with a format of moment, and the time dialog takes and gives one.
+ */
+export function timerDisplayTime(
+  displayingTime: string,
+  { seconds, milliseconds }: ClockTime,
+): string {
+  return moment(displayingTime)
+    .startOf('day')
+    .add(seconds, 'seconds')
+    .add(milliseconds, 'milliseconds')
+    .toISOString();
+}
+
+/** The time that a time of the day stands for, its milliseconds as a fraction of the seconds. */
+export function clockTimeOf(displayingTime: string): ClockTime {
+  const time = moment(displayingTime);
+  return {
+    seconds: time.diff(moment(time).startOf('day')) / 1000,
+    milliseconds: 0,
+  };
 }

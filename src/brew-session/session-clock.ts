@@ -36,8 +36,8 @@ export class SessionClock {
     () =>
       timerStatus({
         ...this.now(),
-        runTimer: this.running(),
-        hasStarted: this.started(),
+        running: this.running(),
+        started: this.started(),
       }),
     { equal: sameTimerStatus },
   );
@@ -116,11 +116,12 @@ export class SessionClock {
       if (!this.running()) {
         return;
       }
+      // Below zero for a moment when the device sets its clock back.
       const elapsed = this.elapsed();
       this.show({
-        seconds: Math.floor(elapsed / 1000),
+        seconds: Math.trunc(elapsed / 1000),
         milliseconds: pace.withMilliseconds
-          ? elapsed % 1000
+          ? new Date(elapsed).getUTCMilliseconds()
           : this.shownMilliseconds,
       });
       this.scheduleTick(pace);

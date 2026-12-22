@@ -1,18 +1,20 @@
 import moment from 'moment';
 
-import { ITimer } from '../../../interfaces/timer/iTimer';
 import {
+  ClockState,
+  clockTimeOf,
   NEW_TIMER_STATUS,
   sameTimerStatus,
   timerDisplayFormat,
+  timerDisplayTime,
   timerStatus,
 } from '../timer-status';
 
 describe('timer status', () => {
-  function timer(_fields: Partial<ITimer>): ITimer {
+  function timer(_fields: Partial<ClockState>): ClockState {
     return {
-      runTimer: false,
-      hasStarted: false,
+      running: false,
+      started: false,
       seconds: 0,
       milliseconds: 0,
       ..._fields,
@@ -24,7 +26,7 @@ describe('timer status', () => {
   });
 
   it('follows running and started', () => {
-    expect(timerStatus(timer({ runTimer: true, hasStarted: true }))).toEqual({
+    expect(timerStatus(timer({ running: true, started: true }))).toEqual({
       running: true,
       started: true,
       hasTime: false,
@@ -43,9 +45,9 @@ describe('timer status', () => {
   });
 
   it('stays the same while only the time inside a status runs on', () => {
-    const before = timerStatus(timer({ runTimer: true, seconds: 5 }));
+    const before = timerStatus(timer({ running: true, seconds: 5 }));
     const after = timerStatus(
-      timer({ runTimer: true, seconds: 6, milliseconds: 20 }),
+      timer({ running: true, seconds: 6, milliseconds: 20 }),
     );
 
     expect(sameTimerStatus(before, after)).toBeTrue();
@@ -104,5 +106,35 @@ describe('timerDisplayFormat', () => {
     expect(timerDisplayFormat(false, withMilliseconds(3))).toBe('m:ss.SSS');
     expect(timerDisplayFormat(false, withMilliseconds(2))).toBe('m:ss.SS');
     expect(timerDisplayFormat(true, withMilliseconds(1))).toBe('H:mm:ss.S');
+  });
+});
+
+describe('the time of a timer as a time of the day', () => {
+  const day = moment('2026-12-22T17:05:09').toISOString();
+
+  it('is that long after midnight of the day it had', () => {
+    const shown = moment(
+      timerDisplayTime(day, { seconds: 3725, milliseconds: 40 }),
+    );
+
+    expect(shown.format('YYYY-MM-DD HH:mm:ss.SSS')).toBe(
+      '2026-12-22 01:02:05.040',
+    );
+  });
+
+  it('is midnight for a time an old brew lacks', () => {
+    for (const missing of [undefined, null]) {
+      const shown = timerDisplayTime(day, {
+        seconds: missing,
+        milliseconds: missing,
+      });
+      expect(moment(shown).format('HH:mm:ss.SSS')).toBe('00:00:00.000');
+    }
+  });
+
+  it('gives its time back', () => {
+    const time = { seconds: 3725, milliseconds: 0 };
+
+    expect(clockTimeOf(timerDisplayTime(day, time))).toEqual(time);
   });
 });
