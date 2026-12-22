@@ -3767,6 +3767,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         style: prep.style_type,
         weight: flowObj.weight,
         threshold: this.settings.bluetooth_scale_first_drip_threshold,
+        seconds: this.flowTime,
         firstDripSec: this.data.coffee_first_drip_time,
         fieldShown: () =>
           this.uiBrewHelper.fieldVisible(

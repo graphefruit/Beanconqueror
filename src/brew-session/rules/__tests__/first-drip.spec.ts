@@ -10,6 +10,7 @@ describe('firstDripReached', () => {
     style: ESPRESSO,
     weight: 0.5,
     threshold: 0.5,
+    seconds: 4,
     firstDripSec: 0,
     fieldShown: () => true,
     baristamode: false,
@@ -18,6 +19,11 @@ describe('firstDripReached', () => {
   it('is so once an espresso weighs the threshold and has no first drip yet', () => {
     expect(firstDripReached(due)).toBeTrue();
     expect(firstDripReached({ ...due, weight: 0.4 })).toBeFalse();
+  });
+
+  it('is not so within the first second, in which the scale may still report the cup', () => {
+    expect(firstDripReached({ ...due, weight: 150, seconds: 0 })).toBeFalse();
+    expect(firstDripReached({ ...due, seconds: 1 })).toBeTrue();
   });
 
   it('is never so again once there is a first drip, so a detected one stays', () => {
@@ -33,14 +39,21 @@ describe('firstDripReached', () => {
   it('asks for the field only once the weight is there, as that runs with every reading', () => {
     const fieldShown = jasmine.createSpy('fieldShown').and.returnValue(true);
     firstDripReached({ ...due, weight: 0.4, fieldShown });
+    firstDripReached({ ...due, seconds: 0, fieldShown });
     firstDripReached({ ...due, firstDripSec: 4, fieldShown });
     expect(fieldShown).not.toHaveBeenCalled();
   });
 
   it('finds the first drip of a recorded espresso, and none of a pour-over', () => {
     const drip = (readings: number[][], style: PREPARATION_STYLE_TYPE) =>
-      readings.find(([, weight]) =>
-        firstDripReached({ ...due, style, weight, threshold: 0.1 }),
+      readings.find(([ms, weight]) =>
+        firstDripReached({
+          ...due,
+          style,
+          weight,
+          threshold: 0.1,
+          seconds: Math.floor(ms / 1000),
+        }),
       )?.[0];
     expect(drip(gap.readings, ESPRESSO)).toBe(6360);
     expect(drip(filterBrew.readings, POUR_OVER)).toBeUndefined();
@@ -53,18 +66,10 @@ describe('firstDripTime', () => {
     expect(firstDripTime(time)).toEqual(time);
   });
 
-  it('is the end of the first second within it, so the brew has a first drip', () => {
-    const kept = firstDripTime({ seconds: 0, milliseconds: 400 });
-    expect(kept).toEqual({ seconds: 1, milliseconds: 0 });
-    expect(
-      firstDripReached({
-        style: ESPRESSO,
-        weight: 1,
-        threshold: 0.1,
-        firstDripSec: kept.seconds,
-        fieldShown: () => true,
-        baristamode: false,
-      }),
-    ).toBeFalse();
+  it('is the end of the first second for a tap within it, as 0 stands for none', () => {
+    expect(firstDripTime({ seconds: 0, milliseconds: 400 })).toEqual({
+      seconds: 1,
+      milliseconds: 0,
+    });
   });
 });

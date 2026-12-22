@@ -30,6 +30,7 @@ import lateStop from './recordings/late-stop.json';
 import loadPutOn from './recordings/load-put-on.json';
 import slowScale from './recordings/slow-scale.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { runScript, XeniaStub } from './xenia-stub';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -236,6 +237,9 @@ describe('Brew session', () => {
 
     /** A gram a second from the start. */
     const coffee = weighed(4, (second) => second);
+    /** The same from the seventh second on, and what `before` says until then. */
+    const lateCoffee = (before: (second: number) => number = () => 0) =>
+      weighed(10, (second) => (second < 7 ? before(second) : second - 7));
 
     it('is taken once when it comes within the first second, as one after a second', async () => {
       await startEspresso();
@@ -276,6 +280,48 @@ describe('Brew session', () => {
         await driver.play(coffee);
         expect(firstDrip()).toEqual(once(1));
       });
+    });
+
+    /** Starts by pressure, with a cup on a scale that still reports it for `tareTakes` ms. */
+    const startWithCup = async (tareTakes: number) => {
+      const scale = new RecordedScale('scale', { tareTakes });
+      await driver.open({
+        mode: 'form',
+        style: ESPRESSO,
+        scale,
+        pressure: new RecordedPressure(),
+        settings: { pressure_threshold_active: true },
+      });
+      scale.put({ vessel: 150 });
+      await driver.wait(500);
+      await driver.play({ ...lateCoffee(), ...pressed(10, () => 9) });
+    };
+
+    it('is not the cup that the scale still tares after a start by pressure', async () => {
+      await startWithCup(400);
+      expect(driver.result().flow.weight[1].actual_weight)
+        .withContext('recorded at the start')
+        .toBe(150);
+      expect(firstDrip()).toEqual(once(7));
+    });
+
+    itKnownWrong(
+      'is not the cup of a scale that tares it for more than a second',
+      'the brew keeps the cup as a first drip after one second',
+      async () => {
+        await startWithCup(1200);
+        expect(firstDrip()).toEqual(once(7));
+      },
+    );
+
+    it('is not a touch at the start: a Xenia runs its script for it when the coffee comes', async () => {
+      await startEspresso({ machine: new XeniaStub({ firstDrip: 4 }) });
+      await driver.play(lateCoffee((second) => (second < 0.3 ? 0.6 : 0)));
+      expect(firstDrip()).toEqual(once(7));
+      expect(driver.result().toMachine).toEqual([
+        [0, runScript(3)],
+        [7100, runScript(4)],
+      ]);
     });
   });
 
