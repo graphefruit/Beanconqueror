@@ -1,9 +1,5 @@
 :host {
   width: 100%;
-  .brew-image img {
-    max-width: 50%;
-    max-height: 200px;
-  }
 
   ion-item {
     --background: var(--ion-color-light);
@@ -16,12 +12,5 @@
   ion-button {
     margin-left: 0px;
     margin-right: 0px;
-  }
-
-  /* "Start Platz 12": the word next to the play icon, in the accent like it. */
-  .start-place {
-    --color: var(--ion-color-accent);
-    font-weight: 600;
-    text-transform: none;
   }
 }

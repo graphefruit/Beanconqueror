@@ -30,8 +30,8 @@ describe('TimerComponent', () => {
   let fixture: ComponentFixture<TimerComponent>;
   let component: TimerComponent;
   let settings: Settings;
-  /** The events the timer has emitted, in their order. */
-  let emitted: string[];
+  /** How often the timer told the form its time. */
+  let told: jasmine.Spy;
 
   beforeEach(async () => {
     settings = new Settings();
@@ -66,16 +66,8 @@ describe('TimerComponent', () => {
   }): void {
     fixture = TestBed.createComponent(TimerComponent);
     component = fixture.componentInstance;
-    emitted = [];
-    for (const event of [
-      'timerStarted',
-      'timerPaused',
-      'timerReset',
-      'timerResumed',
-      'timerTicked',
-    ] as const) {
-      component[event].subscribe(() => emitted.push(event));
-    }
+    told = jasmine.createSpy('timerTicked');
+    component.timerTicked.subscribe(told);
     if (_start) {
       fixture.componentRef.setInput('initialSeconds', _start.seconds);
       fixture.componentRef.setInput('initialMilliseconds', _start.milliseconds);
@@ -86,6 +78,13 @@ describe('TimerComponent', () => {
   /** The time of the timer as it is written into its field. */
   function shownTime(): string {
     return moment(component.displayingTime).format('mm:ss.SSS');
+  }
+
+  /** The names of the buttons; without loaded texts the pipe returns the keys. */
+  function buttonNames(): string[] {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button'),
+    ].map((button) => button.getAttribute('aria-label'));
   }
 
   /** The text of the field, once Ionic has rendered its input. */
@@ -106,17 +105,13 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(0);
     expect(component.getMilliseconds()).toBe(0);
     expect(shownTime()).toBe('00:00.000');
-    expect(emitted).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('names its icon buttons', () => {
     createTimer({ seconds: 30, milliseconds: 0 });
 
-    // Without loaded texts the pipe returns the keys.
-    const names = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button'),
-    ].map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
+    expect(buttonNames()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
   });
 
   it('adds its label to the names, to tell the timers of a page apart', () => {
@@ -125,10 +120,7 @@ describe('TimerComponent', () => {
     fixture.componentRef.setInput('initialSeconds', 30);
     fixture.detectChanges();
 
-    const names = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button'),
-    ].map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual([
+    expect(buttonNames()).toEqual([
       'A11Y.RESET_TIMER: Mill timer',
       'A11Y.START_TIMER: Mill timer',
     ]);
@@ -140,7 +132,7 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(30);
     expect(component.getMilliseconds()).toBe(250);
     expect(shownTime()).toBe('00:30.250');
-    expect(component.isTimerRunning()).toBeFalse();
+    expect(buttonNames()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
   });
 
   it('shows its start value in its field', async () => {
@@ -154,7 +146,7 @@ describe('TimerComponent', () => {
     createTimer({ seconds: 30, milliseconds: 250 });
 
     // A tick makes the brew form store the time of the timer.
-    expect(emitted).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('counts a missing start value as zero', () => {
@@ -185,7 +177,7 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(30);
     expect(component.getMilliseconds()).toBe(250);
     expect(shownTime()).toBe('00:30.250');
-    expect(emitted).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('is reset to zero, not to its start value', () => {
@@ -196,7 +188,7 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(0);
     expect(component.getMilliseconds()).toBe(0);
     expect(shownTime()).toBe('00:00.000');
-    expect(emitted).toEqual(['timerReset', 'timerTicked']);
+    expect(told).toHaveBeenCalledTimes(1);
   });
 
   it('runs on from its start value when it is started', async () => {
@@ -289,7 +281,8 @@ describe('TimerComponent', () => {
     field.querySelector('ion-button').dispatchEvent(tap);
     component.pauseTimer();
 
-    expect(emitted).toContain('timerStarted');
+    // Started and paused.
+    expect(told).toHaveBeenCalledTimes(2);
     expect(tap.defaultPrevented).toBeTrue();
     expect(around).not.toHaveBeenCalled();
   });

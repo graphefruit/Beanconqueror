@@ -31,16 +31,18 @@ import { BrewTimerComponent } from '../brew-timer.component';
 function offers(timer: BrewTimerComponent): string[] {
   const status = timer.status();
   const autoStart = timer.listeningButtonVisible === true;
+  const ignoreOffered =
+    timer.settings.bluetooth_scale_ignore_weight_button_active;
   const { side, main } = brewBarButtons({
     started: status.started,
     running: status.running,
     hasTime: status.hasTime,
     listening: autoStart && !timer.showListeningButton,
-    scale: autoStart || timer.ignoreScaleWeightButtonVisible === true,
+    scale: autoStart || ignoreOffered,
     canTare: false,
     autoStart,
     machine: false,
-    ignoreOffered: timer.ignoreScaleWeightButtonVisible === true,
+    ignoreOffered,
     bloom: timer.showBloomTimer,
     drip: timer.showDripTimer,
     rating: false,
@@ -638,13 +640,6 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).toEqual(['start']);
   });
 
-  it('keeps whether the brew form offers to ignore the scale weight', async () => {
-    fixture.componentRef.setInput('ignoreScaleWeightButtonVisible', true);
-    await fixture.whenStable();
-
-    expect(component.ignoreScaleWeightButtonVisible).toBeTrue();
-  });
-
   it('shows the marks the brew form hides from outside of its events', async () => {
     fixture.componentRef.setInput('bloomTimerVisible', true);
     await fromCallback(() => component.startTimer());
@@ -684,7 +679,6 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).toEqual(['ignore', 'finish']);
 
     await fromCallback(() => component.ignoreScaleWeight());
-    expect(component.ignoreWeightButtonActive).toBeFalse();
     expect(component.unignoreWeightButtonActive).toBeTrue();
     expect(buttons()).toEqual(['ignore', 'finish']);
 

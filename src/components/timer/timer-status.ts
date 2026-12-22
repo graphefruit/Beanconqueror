@@ -4,7 +4,6 @@ import { ITimer } from '../../interfaces/timer/iTimer';
 export interface TimerStatus {
   readonly running: boolean;
   readonly started: boolean;
-  readonly finished: boolean;
   /** There is a time to reset. */
   readonly hasTime: boolean;
   /** From one hour on the time shows its hours. */
@@ -14,7 +13,6 @@ export interface TimerStatus {
 export const NEW_TIMER_STATUS: TimerStatus = {
   running: false,
   started: false,
-  finished: false,
   hasTime: false,
   hours: false,
 };
@@ -23,7 +21,6 @@ export function timerStatus(timer: ITimer): TimerStatus {
   return {
     running: timer.runTimer,
     started: timer.hasStarted,
-    finished: timer.hasFinished,
     hasTime: timer.seconds > 0,
     hours: timer.seconds >= 3600,
   };
@@ -37,7 +34,6 @@ export function sameTimerStatus(a: TimerStatus, b: TimerStatus): boolean {
   return (
     a.running === b.running &&
     a.started === b.started &&
-    a.finished === b.finished &&
     a.hasTime === b.hasTime &&
     a.hours === b.hours
   );

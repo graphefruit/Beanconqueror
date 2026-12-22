@@ -7,20 +7,20 @@
   @let nameSuffix = label() ? ': ' + label() : '';
   @let s = status();
   @let showButtons = hideControlButtons() === false;
-  @if (showButtons && s.running && s.started && !s.finished) {
+  @if (showButtons && s.running && s.started) {
     <ion-button  (click)="pauseTimer($event)" [attr.aria-label]="('A11Y.PAUSE_TIMER' | translate) + nameSuffix"
       class="big-icon-only" fill="clear" slot="end" tappable>
       <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-pause" slot="icon-only" />
     </ion-button>
   }
-  @if (showButtons && (!s.started || !s.running && s.started && !s.finished) && s.hasTime) {
+  @if (showButtons && (!s.started || !s.running && s.started) && s.hasTime) {
     <ion-button (click)="reset($event)" [attr.aria-label]="('A11Y.RESET_TIMER' | translate) + nameSuffix"
       class="big-icon-only" fill="clear" slot="end" tappable>
       <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-full-reset" slot="icon-only" />
     </ion-button>
   }
 
-  @if (showButtons && !s.running && s.started && !s.finished) {
+  @if (showButtons && !s.running && s.started) {
     <ion-button (click)="resumeTimer($event)" [attr.aria-label]="('A11Y.RESUME_TIMER' | translate) + nameSuffix"
       class="big-icon-only" fill="clear" slot="end" tappable>
       <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-play" slot="icon-only" />

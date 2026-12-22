@@ -68,10 +68,6 @@ export class TimerComponent implements OnInit, OnDestroy {
    */
   public readonly initialSeconds = input<number>();
   public readonly initialMilliseconds = input<number>();
-  @Output() public timerStarted = new EventEmitter();
-  @Output() public timerPaused = new EventEmitter();
-  @Output() public timerReset = new EventEmitter();
-  @Output() public timerResumed = new EventEmitter();
   @Output() public timerTicked = new EventEmitter();
 
   // The timer counts outside of the template's events, so what it shows is
@@ -124,26 +120,17 @@ export class TimerComponent implements OnInit, OnDestroy {
     this.setTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
   }
 
-  public isTimerRunning() {
-    return this.timer.runTimer;
-  }
-
   public ngOnDestroy(): void {
     this.timer.runTimer = false;
-  }
-
-  public hasFinished(): boolean {
-    return this.timer.hasFinished;
   }
 
   public initTimer(): void {
     this.timer = {
       runTimer: false,
       hasStarted: false,
-      hasFinished: false,
       seconds: 0,
       milliseconds: 0,
-    } as ITimer;
+    };
 
     this.displayingTime = moment(this.displayingTime)
       .startOf('day')
@@ -181,26 +168,19 @@ export class TimerComponent implements OnInit, OnDestroy {
       this.timerTick();
     }
 
-    if (_resumed === false) {
-      this.timerStarted.emit();
-    }
-
     this.changeEvent();
   }
 
   public pauseTimer(_event = null) {
     this.__preventEventClickOnIos(_event);
     this.pausedTimer = moment(moment().toDate());
-    this.timerPaused.emit();
     this.timer.runTimer = false;
-    this.timerPaused.emit();
     this.changeEvent();
   }
 
   public resumeTimer(_event = null) {
     this.__preventEventClickOnIos(_event);
     this.startTimer(true);
-    this.timerResumed.emit();
   }
 
   public millisecondTick(): void {
@@ -258,7 +238,6 @@ export class TimerComponent implements OnInit, OnDestroy {
 
   public reset(_event = null) {
     this.__preventEventClickOnIos(_event);
-    this.timerReset.emit();
     this.initTimer();
     this.changeEvent();
   }
@@ -282,16 +261,6 @@ export class TimerComponent implements OnInit, OnDestroy {
       .add('milliseconds', this.timer.milliseconds)
       .toISOString();
     this.publish();
-  }
-
-  public changeDate(_event) {
-    const durationPassed = moment.duration(
-      moment(_event).diff(moment(_event).startOf('day')),
-    );
-    this.displayingTime = moment(_event).toISOString();
-    this.timer.seconds = durationPassed.asSeconds();
-    // Emit event so parent page can do something
-    this.changeEvent();
   }
 
   /**Somehow on devices an double/tripple click is triggered, and we can't fix this somehow, so we check if the popover is already shown and else ignore the triple tap**/

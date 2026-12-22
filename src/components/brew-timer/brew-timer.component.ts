@@ -69,8 +69,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @Output() public timerStartPressed = new EventEmitter();
   @Output() public timerResumedPressed = new EventEmitter();
 
-  public readonly baristamode = input(false);
-
   public displayingTime: string = moment().startOf('day').toISOString();
 
   private _dripTimerVisible: boolean;
@@ -121,14 +119,13 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public set showListeningButton(value: boolean) {
     this.listeningShown.set(value);
   }
-  protected readonly showIgnoreScaleWeightButtonVisible = signal(true);
 
   @Input() set bloomTimerVisible(value: boolean) {
     this._bloomTimerVisible = value;
     this.showBloomTimer = this._bloomTimerVisible;
   }
   private _listeningButtonVisible: boolean;
-  @Input() set listeningButtonVisible(value: boolean) {
+  set listeningButtonVisible(value: boolean) {
     this._listeningButtonVisible = value;
     this.showListeningButton = this._listeningButtonVisible;
   }
@@ -137,22 +134,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this._listeningButtonVisible;
   }
 
-  private _ignoreScaleWeightButtonVisible: boolean;
-  @Input() set ignoreScaleWeightButtonVisible(value: boolean) {
-    this._ignoreScaleWeightButtonVisible = value;
-    this.showIgnoreScaleWeightButtonVisible.set(
-      this._ignoreScaleWeightButtonVisible,
-    );
-  }
-
-  public get ignoreScaleWeightButtonVisible(): boolean {
-    return this._ignoreScaleWeightButtonVisible;
-  }
-
-  private readonly ignoreWeightActive = signal(true);
-  public get ignoreWeightButtonActive(): boolean {
-    return this.ignoreWeightActive();
-  }
   private readonly unignoreWeightActive = signal(false);
   public get unignoreWeightButtonActive(): boolean {
     return this.unignoreWeightActive();
@@ -182,11 +163,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private setUIParams() {
-    const connected = this.smartScaleConnected();
     this.listeningButtonVisible =
-      connected && this.settings.bluetooth_scale_listening_threshold_active;
-    this.ignoreScaleWeightButtonVisible =
-      connected && this.settings.bluetooth_scale_ignore_weight_button_active;
+      this.smartScaleConnected() &&
+      this.settings.bluetooth_scale_listening_threshold_active;
   }
 
   public smartScaleConnected() {
@@ -212,10 +191,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.timer.runTimer = false;
   }
 
-  public hasFinished(): boolean {
-    return this.timer.hasFinished;
-  }
-
   public initTimer(_resetButtons: boolean = true): void {
     /**
      * If Resetbuttons is false, we likely had the "listening" feature for the scale, so this button was presesd, but we don'T want to reset the buttons in the end
@@ -223,10 +198,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.timer = {
       runTimer: false,
       hasStarted: false,
-      hasFinished: false,
       seconds: 0,
       milliseconds: 0,
-    } as ITimer;
+    };
 
     if (_resetButtons === true) {
       this.showBloomTimer = this.bloomTimerVisible;
@@ -320,13 +294,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public ignoreScaleWeight(_event = null) {
     this.__preventEventClickOnIos(_event);
-    this.ignoreWeightActive.set(false);
     this.unignoreWeightActive.set(true);
     this.ignoreWeight.emit();
   }
   public unignoreScaleWeight(_event = null) {
     this.__preventEventClickOnIos(_event);
-    this.ignoreWeightActive.set(true);
     this.unignoreWeightActive.set(false);
     this.unignoreWeight.emit();
   }
@@ -474,17 +446,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         this.brewTimerElementRef.value = _date.format(displayFormat);
       });
     }
-  }
-
-  public changeDate(_event) {
-    const durationPassed = moment.duration(
-      moment(_event).diff(moment(_event).startOf('day')),
-    );
-    this.displayingTime = moment(_event).toISOString();
-    this.updateBrewTimerText();
-    this.timer.seconds = durationPassed.asSeconds();
-    // Emit event so parent page can do something
-    this.changeEvent();
   }
 
   /**Somehow on devices an double/tripple click is triggered, and we can't fix this somehow, so we check if the popover is already shown and else ignore the triple tap**/

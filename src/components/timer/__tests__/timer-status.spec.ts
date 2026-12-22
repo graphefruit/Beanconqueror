@@ -13,26 +13,20 @@ describe('timer status', () => {
     return {
       runTimer: false,
       hasStarted: false,
-      hasFinished: false,
       seconds: 0,
       milliseconds: 0,
       ..._fields,
-    } as ITimer;
+    };
   }
 
   it('is the status of a new timer before the first count', () => {
     expect(timerStatus(timer({}))).toEqual(NEW_TIMER_STATUS);
   });
 
-  it('follows running, started and finished', () => {
-    expect(
-      timerStatus(
-        timer({ runTimer: true, hasStarted: true, hasFinished: true }),
-      ),
-    ).toEqual({
+  it('follows running and started', () => {
+    expect(timerStatus(timer({ runTimer: true, hasStarted: true }))).toEqual({
       running: true,
       started: true,
-      finished: true,
       hasTime: false,
       hours: false,
     });

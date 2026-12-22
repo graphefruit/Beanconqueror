@@ -6,6 +6,4 @@ export interface ITimer {
   milliseconds: number;
   runTimer: boolean;
   hasStarted: boolean;
-  hasFinished: boolean;
-  displayTime: string;
 }
