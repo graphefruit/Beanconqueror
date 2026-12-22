@@ -34,7 +34,7 @@ describe('ArchiveRowComponent', () => {
     expect(opened).toBe(1);
   });
 
-  it('lies in the raster of the rows: symbol in the picture column, text at the text edge (V5 T10)', () => {
+  it('lies in the raster of the rows: 48 high, symbol in the picture column, text at the text edge', () => {
     const tokens: Record<string, string> = {
       '--bq-space-1': '4px',
       '--bq-space-2': '8px',
@@ -51,7 +51,7 @@ describe('ArchiveRowComponent', () => {
         'button',
       );
       const [symbol, chevron] = [...button.querySelectorAll('ion-icon')];
-      expect(getComputedStyle(button).minHeight).toBe('56px');
+      expect(getComputedStyle(button).minHeight).toBe('48px');
       expect(getComputedStyle(button).paddingInlineStart).toBe('16px');
       // 20 in the middle of the column of 40 of the pictures.
       expect(symbol.getBoundingClientRect().width).toBe(40);
