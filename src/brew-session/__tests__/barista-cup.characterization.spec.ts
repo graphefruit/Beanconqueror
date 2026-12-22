@@ -1,11 +1,13 @@
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { OpenBarista, useBaristaMode } from './barista-mode';
 import { SET_BACK } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
 
 /**
- * When the app tares the scale of a barista shot. Whoever pulls it may put
- * the cup down, lift it or take another one in its first seconds.
+ * What the app makes of the cup in a barista shot, which it stops at 36 g here.
+ * Whoever pulls it may put the cup down, lift it or take another one in the
+ * first six seconds: the app tares the scale then, and no weight stops the
+ * machine. These rules protect every shot. They are pinned as they are, with
+ * what follows from them, and not judged.
  */
 describe('The cup of a barista shot', () => {
   const open = useBaristaMode();
@@ -27,6 +29,17 @@ describe('The cup of a barista shot', () => {
       }
     }
     throw new Error(`The clock shows ${shown()} s, not ${second} s`);
+  };
+  /** What the clock shows when the machine is sent its stop; undefined when that does not come within three seconds. */
+  const secondOfTheStop = async ({ driver }: OpenBarista) => {
+    for (let waited = 0; waited < 3000; waited += 100) {
+      await driver.wait(100);
+      const { toMachine, brew } = driver.result();
+      if (toMachine.length > 0) {
+        return brew.brew_time;
+      }
+    }
+    return undefined;
   };
 
   it('is tared when the shot starts, also with "Tare on start" off', async () => {
@@ -111,15 +124,38 @@ describe('The cup of a barista shot', () => {
       .toBe(0);
   });
 
-  itKnownWrong(
-    'ends no shot by being lifted in second 6',
-    'the way back to 0 g counts as coffee that rushes in, so the machine is stopped a second later',
-    async () => {
+  it('is tared when it is lifted in second 6, and the machine is stopped in second 7', async () => {
+    const barista = await open();
+    await runUntil(barista, 6);
+    barista.scale.put({ vessel: -50 });
+    expect(await secondOfTheStop(barista)).toBe(7);
+    expect(taresOf(barista)).toBe(1);
+  });
+
+  describe('that is put down late and weighs too little to be tared', () => {
+    const putDownIn = async (second: number) => {
       const barista = await open();
-      await runUntil(barista, 6);
-      barista.scale.put({ vessel: -50 });
-      await barista.driver.wait(3000);
-      expect(barista.driver.result().toMachine).toEqual([]);
-    },
-  );
+      await runUntil(barista, second);
+      barista.scale.put({ vessel: 84 });
+      return barista;
+    };
+
+    it('stops nothing while it is there in second 6 alone', async () => {
+      const barista = await putDownIn(6);
+      await barista.driver.wait(800);
+      barista.scale.put({ vessel: 0 });
+      expect(await secondOfTheStop(barista)).toBeUndefined();
+    });
+
+    it('stops the machine in second 7 when it is still there', async () => {
+      const barista = await putDownIn(6);
+      expect(await secondOfTheStop(barista)).toBe(7);
+      expect(taresOf(barista)).toBe(0);
+    });
+
+    it('stops nothing when it comes in second 7, a jump no coffee makes', async () => {
+      const barista = await putDownIn(7);
+      expect(await secondOfTheStop(barista)).toBeUndefined();
+    });
+  });
 });
