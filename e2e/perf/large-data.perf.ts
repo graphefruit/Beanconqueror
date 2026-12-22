@@ -225,13 +225,19 @@ function greenCoffeeStock(data: SyntheticDataSet) {
   };
 }
 
+/** What the fields of the brew form are changed to: choices with more than 1,000 brews each. */
+const CHANGED_TO = {
+  Preparation: 'V60',
+  Grinder: 'Conical hand grinder',
+} as const;
+
 /**
  * Changes a field of the open brew form and measures from the tap that takes `option` until its
  * chooser has left the page and the form has settled.
  */
 async function changeInForm(
   page: Page,
-  field: 'Preparation' | 'Grinder',
+  field: string,
   option: string,
 ): Promise<TapTiming> {
   const select = brewSelect(page, field);
@@ -455,20 +461,32 @@ for (const tier of TIERS) {
       }
     });
 
-    // Both choices have thousands of brews, which the form may look through for values to take
-    // over. No budgets yet (budgets.ts).
-    test('changing preparation and grinder in the open brew form', async ({
-      page,
-    }, testInfo) => {
-      await startWithData(page, tier, testInfo);
-      await tapAddBrew(page);
-      await waitUntilSettled(page, { selector: BREW_FORM.fields }, 'input');
-      const preparation = await changeInForm(page, 'Preparation', 'V60');
-      const grinder = await changeInForm(page, 'Grinder', 'Flat burr grinder');
-      await measureMachineLoad(testInfo, 'after');
-      report(testInfo, tier, 'preparation change', { ...preparation });
-      report(testInfo, tier, 'grinder change', { ...grinder });
-    });
+    // The form starts with the values of the last brew and may look through all brews for those of
+    // the new choice. One form per field: another preparation can bring its grinder along. No
+    // budgets yet (budgets.ts).
+    for (const [field, option] of Object.entries(CHANGED_TO)) {
+      test(`changing the ${field.toLowerCase()} in the open brew form`, async ({
+        page,
+      }, testInfo) => {
+        await startWithData(
+          page,
+          tier,
+          testInfo,
+          dataSetWithSettings(tier, {
+            manage_parameters: { set_last_coffee_brew: true },
+          }),
+        );
+        await tapAddBrew(page);
+        await waitUntilSettled(page, { selector: BREW_FORM.fields }, 'input');
+        // The grinder of the last brew; without its values the form starts with another one.
+        await expect(brewSelect(page, 'Grinder')).toHaveAccessibleName(
+          'Grinder, Flat burr grinder',
+        );
+        const changed = await changeInForm(page, field, option);
+        await measureMachineLoad(testInfo, 'after');
+        report(testInfo, tier, `${field.toLowerCase()} change`, { ...changed });
+      });
+    }
 
     // Saving writes the brew collection, and adding checks whether the bean's package is used
     // up, over all brews. No budget yet: it is set from the first runs on an idle machine.
