@@ -231,6 +231,20 @@ for (const [doing, type] of [
       expect(bar()).toBeNull();
     });
 
+    it('listens to the keyboard only as long as the form is there', () => {
+      const ended = spyOn(window, 'removeEventListener').and.callThrough();
+
+      fixture.destroy();
+
+      expect(ended.calls.allArgs().map(([event]) => event)).toEqual(
+        jasmine.arrayContaining([
+          'keyboardWillShow',
+          'keyboardWillHide',
+          'keyboardDidShow',
+        ]),
+      );
+    });
+
     describe('and the field that is typed into', () => {
       beforeEach(() => {
         jasmine.clock().install();

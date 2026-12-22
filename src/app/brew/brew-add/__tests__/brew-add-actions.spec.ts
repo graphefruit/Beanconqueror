@@ -1,5 +1,3 @@
-import { signal } from '@angular/core';
-
 import { Subscription } from 'rxjs';
 
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
@@ -12,7 +10,7 @@ interface BarOwner {
   barPressed(_action: BrewBarAction): void;
 }
 
-/** What the add form does around saving: bar, keyboard, screen, leaving. */
+/** What the add form does around saving: bar, screen, leaving. */
 describe('BrewAddComponent actions', () => {
   let component: BrewAddComponent;
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
@@ -38,7 +36,6 @@ describe('BrewAddComponent actions', () => {
     scale = null;
     component = Object.assign(Object.create(BrewAddComponent.prototype), {
       settings: { wake_lock: false, track_brew_coordinates: false },
-      showFooter: signal(true),
       modalController,
       uiHelper,
       uiAnalytics: { trackEvent },
@@ -57,14 +54,6 @@ describe('BrewAddComponent actions', () => {
 
     expect(finish).toHaveBeenCalledTimes(1);
     expect(barPressed).toHaveBeenCalledOnceWith('tare');
-  });
-
-  it('hides the footer while the keyboard is shown', () => {
-    component.hideFooter();
-    expect(component.showFooter()).toBeFalse();
-
-    component.showFooterAgain();
-    expect(component.showFooter()).toBeTrue();
   });
 
   it('counts the opened form and keeps the screen awake when the setting asks for it', () => {

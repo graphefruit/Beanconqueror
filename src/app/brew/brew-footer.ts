@@ -1,7 +1,11 @@
 import { computed, linkedSignal, Signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  takeUntilDestroyed,
+  toObservable,
+  toSignal,
+} from '@angular/core/rxjs-interop';
 
-import { EMPTY, fromEvent, merge, switchMap, timer } from 'rxjs';
+import { EMPTY, fromEvent, map, merge, switchMap, timer } from 'rxjs';
 
 import type { BrewBarPhase } from '../../interfaces/brew/brew-bar';
 
@@ -11,6 +15,17 @@ import type { BrewBarPhase } from '../../interfaces/brew/brew-bar';
  */
 const FIELD_MOVED_MS = 450;
 
+/** Whether the keyboard is open; Capacitor tells when it is about to come or go. */
+function injectKeyboardOpen(): Signal<boolean> {
+  return toSignal(
+    merge(
+      fromEvent(window, 'keyboardWillShow').pipe(map(() => true)),
+      fromEvent(window, 'keyboardWillHide').pipe(map(() => false)),
+    ),
+    { initialValue: false },
+  );
+}
+
 /**
  * Whether a brew form shows the bar below its fields. The open keyboard leaves
  * them little room, so the bar goes. A brew that runs keeps it, as "Done" has
@@ -19,9 +34,9 @@ const FIELD_MOVED_MS = 450;
  * from under the finger that ends the brew.
  */
 export function injectFooterShown(
-  keyboardOpen: () => boolean,
   phase: () => BrewBarPhase | undefined,
 ): Signal<boolean> {
+  const keyboardOpen = injectKeyboardOpen();
   const shown = linkedSignal<{ open: boolean; running: boolean }, boolean>({
     source: () => ({ open: keyboardOpen(), running: phase() === 'running' }),
     computation: ({ open, running }, before) =>

@@ -190,10 +190,7 @@ export class BrewAddComponent implements OnDestroy {
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
 
-  /** False while the keyboard is open. */
-  public readonly showFooter = signal(true);
   protected readonly footerShown = injectFooterShown(
-    () => !this.showFooter(),
     () => this.brewForm()?.barButtons().phase,
   );
   private formStart: BrewFormState | undefined;
@@ -256,14 +253,6 @@ export class BrewAddComponent implements OnDestroy {
     this.closeBrewScreenSubscription = eventCloseScreen.subscribe((event) => {
       this.dismiss();
     });
-  }
-  @HostListener('window:keyboardWillShow')
-  public hideFooter() {
-    this.showFooter.set(false);
-  }
-  @HostListener('window:keyboardWillHide')
-  public showFooterAgain() {
-    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {

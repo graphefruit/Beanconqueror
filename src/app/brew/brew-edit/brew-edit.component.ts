@@ -123,10 +123,7 @@ export class BrewEditComponent implements OnInit {
   }
   public data: Brew = new Brew();
   public settings: Settings;
-  /** False while the keyboard is open. */
-  public readonly showFooter = signal(true);
   protected readonly footerShown = injectFooterShown(
-    () => !this.showFooter(),
     () => this.brewForm()?.barButtons().phase,
   );
   private readonly formStart = signal<BrewFormState | undefined>(undefined);
@@ -143,15 +140,6 @@ export class BrewEditComponent implements OnInit {
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
     // Moved from ionViewDidEnter, because of Ionic issues with ion-range
-  }
-
-  @HostListener('window:keyboardWillShow')
-  public hideFooter() {
-    this.showFooter.set(false);
-  }
-  @HostListener('window:keyboardWillHide')
-  public showFooterAgain() {
-    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {
