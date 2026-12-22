@@ -25,6 +25,8 @@ const REPORT_EVERY_MS = 100;
 const FRAMES_TO_BUILD = 60;
 /** Taring, connecting and the first look at a machine take less. */
 const OPENING_MS = 2000;
+/** Taring, the start delay, resetting and saving take less. */
+const LONGEST_WAIT_MS = 10_000;
 
 /** Runs the brew form and the page of the barista mode as they are rendered. */
 export class RenderedBrewDriver implements BrewSessionDriver {
@@ -91,8 +93,13 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
     button.click();
     await advance();
-    // Taring, the start delay, resetting and saving show a message to wait.
-    for (let step = 0; step < 100 && this.around.busy; step++) {
+    // The message to wait covers the app, so there is no next tap before it goes.
+    for (let waited = 0; this.around.busy; waited += REPORT_EVERY_MS) {
+      if (waited >= LONGEST_WAIT_MS) {
+        throw new Error(
+          `The app still shows "${this.around.waits.at(-1)}" after "${action}"`,
+        );
+      }
       await this.wait(REPORT_EVERY_MS);
     }
     if (action === 'save') {
