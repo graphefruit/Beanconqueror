@@ -34,8 +34,7 @@ import {
   installPerfObserver,
   markFileChange,
   measureMachineLoad,
-  recordedFrames,
-  recordFrames,
+  measureTap,
   report,
   scrollListBy,
   spinnerGoneAfterInput,
@@ -399,25 +398,16 @@ for (const tier of TIERS) {
     // choice; the longest frame is how long the tap stays unanswered.
     test('brew form opens', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
-      await recordFrames(page);
-      await tapAddBrew(page);
-      const form = await waitUntilSettled(
-        page,
-        { selector: 'brew-add brew-brewing ion-input' },
-        'input',
-      );
-      const frames = await recordedFrames(page, form);
-      await measureMachineLoad(testInfo, 'after');
-      report(testInfo, tier, 'brew form open', {
-        ...form,
-        longestFrame: frames.longestFrame,
-        slowFrames: frames.slowFrames,
+      const form = await measureTap(page, () => tapAddBrew(page), {
+        selector: 'brew-add brew-brewing ion-input',
       });
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew form open', { ...form });
       if (checkBudgets) {
         checkBudget('brewFormOpen', form.settled, budget, testInfo);
         checkBudget(
           'brewFormOpenLongestFrame',
-          frames.longestFrame,
+          form.longestFrame,
           budget,
           testInfo,
         );
@@ -507,25 +497,18 @@ for (const tier of TIERS) {
         'input',
       );
 
-      await recordFrames(page);
-      await beanFilterButton(page).click();
-      const sheet = await waitUntilSettled(
+      const sheet = await measureTap(
         page,
+        () => beanFilterButton(page).click(),
         { selector: 'app-filter-sheet h1.title', text: 'Sort and filter' },
-        'input',
       );
-      const frames = await recordedFrames(page, sheet);
       await measureMachineLoad(testInfo, 'after');
-      report(testInfo, tier, 'bean filter sheet', {
-        ...sheet,
-        longestFrame: frames.longestFrame,
-        slowFrames: frames.slowFrames,
-      });
+      report(testInfo, tier, 'bean filter sheet', { ...sheet });
       if (checkBudgets) {
         checkBudget('beanFilterOpen', sheet.settled, budget, testInfo);
         checkBudget(
           'beanFilterOpenLongestFrame',
-          frames.longestFrame,
+          sheet.longestFrame,
           budget,
           testInfo,
         );

@@ -376,11 +376,28 @@ export interface FrameStats {
   slowFrames: number;
 }
 
+/** A tap until its result has settled, and how smooth the screen stayed meanwhile. */
+export type TapTiming = Timing &
+  Pick<FrameStats, 'longestFrame' | 'slowFrames'>;
+
+/** Taps and waits until `expected` is shown and the main thread is quiet (`waitUntilSettled`). */
+export async function measureTap(
+  page: Page,
+  tap: () => Promise<void>,
+  expected: Expected,
+): Promise<TapTiming> {
+  await recordFrames(page);
+  await tap();
+  const shown = await waitUntilSettled(page, expected, 'input');
+  const { longestFrame, slowFrames } = await recordedFrames(page, shown);
+  return { ...shown, longestFrame, slowFrames };
+}
+
 /**
  * Records the start of every frame from now on, e.g. before a tap that starts a transition, for
  * `recordedFrames`. Only while recording, so the other measurements do not pay for it.
  */
-export async function recordFrames(page: Page): Promise<void> {
+async function recordFrames(page: Page): Promise<void> {
   await page.evaluate(() =>
     (window as unknown as PerfWindow).__perf.recordFrames(),
   );
@@ -391,10 +408,7 @@ export async function recordFrames(page: Page): Promise<void> {
  * of `waitUntilSettled(…, 'input')`: how smooth the screen stayed while the app did that work.
  * The first frame runs from the input itself, so work that starts with the tap counts too.
  */
-export async function recordedFrames(
-  page: Page,
-  until: Timing,
-): Promise<FrameStats> {
+async function recordedFrames(page: Page, until: Timing): Promise<FrameStats> {
   return page.evaluate((settled) => {
     const perf = (window as unknown as PerfWindow).__perf;
     const start = perf.lastInput;
