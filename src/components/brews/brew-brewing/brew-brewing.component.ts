@@ -1873,19 +1873,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.automaticSave.emit();
 
     setTimeout(() => {
-      try {
-        this.modalController.dismiss(
-          null,
-          null,
-          BrewFlowComponent.COMPONENT_ID,
-        );
-        this.modalController.dismiss(
-          null,
-          null,
-          BrewMaximizeControlsComponent.COMPONENT_ID,
-        );
-      } catch (ex) {}
+      void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
+      void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
     }, 250);
+  }
+
+  private async closeIfOpen(_id: string): Promise<void> {
+    try {
+      await this.modalController.dismiss(undefined, undefined, _id);
+    } catch {
+      // Ionic rejects when no such view is open.
+    }
   }
 
   /** The brew goes on, is reset, saved by hand or left: it saves itself no more. */

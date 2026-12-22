@@ -2125,7 +2125,7 @@
       "count": 4
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 14
+      "count": 12
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 5
@@ -2137,7 +2137,7 @@
       "count": 5
     },
     "no-empty": {
-      "count": 4
+      "count": 3
     },
     "no-var": {
       "count": 1

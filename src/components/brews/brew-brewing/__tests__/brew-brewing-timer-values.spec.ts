@@ -528,6 +528,24 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       ).toEqual(['brew-flow', 'brew-maximize-controls']);
     });
 
+    it('leaves no error behind when no live view is open', async () => {
+      Object.assign(component, {
+        modalController: {
+          dismiss: () => Promise.reject(new Error('overlay does not exist')),
+        },
+      });
+
+      await jasmine.spyOnGlobalErrorsAsync(async (reported) => {
+        await stop('click');
+        await countdownRunsOut();
+        jasmine.clock().tick(250);
+        // The browser reports a rejection nobody caught with the next task.
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        expect(reported).not.toHaveBeenCalled();
+      });
+    });
+
     it('does not save when the user cancels in the toast', async () => {
       await stop('click');
       close('cancel');
