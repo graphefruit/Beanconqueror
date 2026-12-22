@@ -252,12 +252,18 @@ describe('Brew session', () => {
         });
       });
 
-      it('is started all the same, but read no more', () => {
-        expect(commands()).toEqual(['load evening', 'start']);
+      it('is read no more, and its connection is closed', () => {
+        expect(commands()[0]).toBe('load evening');
         expect(machine.connections).toBe(1);
         expect(machine.connected).toBeFalse();
         expect(weights()).toEqual([]);
       });
+
+      itKnownWrong(
+        'is not started any more',
+        'once the profile is loaded it begins a shot that nobody records',
+        () => expect(commands()).toEqual(['load evening']),
+      );
 
       itKnownWrong(
         'is asked for nothing once the brew has given it back',
