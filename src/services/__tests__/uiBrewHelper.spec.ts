@@ -228,6 +228,59 @@ describe('UIBrewHelper opening the brew form', () => {
     expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
   });
 
+  describe('while a brew is recorded', () => {
+    /** The brew form, the edit form or the barista mode. */
+    const recording = {};
+    const ways: Record<string, () => unknown> = {
+      'a quick action or the widget': () => helper.addBrew(),
+      'a bean code that starts a brew': () =>
+        helper.startBrewForBeanByInternalShareCode('BEAN01'),
+      'a bean code that repeats the last brew': () =>
+        helper.repeatLastBrewForBeanByInternalShareCode('BEAN01'),
+      'a bean code that asks for the method': () =>
+        helper.startBrewAndChoosePreparationMethodForBeanByInternalShareCode(
+          'BEAN01',
+        ),
+      'a link from Visualizer': () =>
+        helper.addBrewFromVisualizerWithGraph(brewFlow),
+    };
+
+    beforeEach(() => helper.noteRecording(recording, true));
+
+    for (const [name, open] of Object.entries(ways)) {
+      it(`opens no second brew form and says why: ${name}`, async () => {
+        void open();
+        await settle();
+
+        expect(modalController.modals).toEqual([]);
+        expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+      });
+    }
+
+    it('names the recording also when the brew form itself records', async () => {
+      helper.noteRecording(recording, false);
+      void helper.addBrew();
+      await settle();
+      helper.noteRecording(recording, true);
+
+      await expectAsync(helper.addBrew()).toBeResolvedTo(false);
+
+      expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+    });
+
+    it('opens the brew form again once the recording has ended', async () => {
+      // Another form that is only open does not end it.
+      helper.noteRecording({}, false);
+      expect(helper.canOpenBrewFormIfNotShowMessage()).toBeFalse();
+
+      helper.noteRecording(recording, false);
+      void helper.addBrew();
+      await settle();
+
+      expect(modalController.brewForms().length).toBe(1);
+    });
+  });
+
   it('opens one brew form when two entry points are used at the same time', async () => {
     void helper.addBrew();
     void helper.addBrewWithPresetBean(bean);

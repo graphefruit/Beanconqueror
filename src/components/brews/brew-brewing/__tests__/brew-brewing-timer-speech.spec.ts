@@ -26,6 +26,7 @@ describe('BrewBrewingComponent brew time speech', () => {
         } as Settings,
         data: {},
         measured: new Set(),
+        uiBrewHelper: { noteRecording: () => undefined },
         timerSeconds: signal(0),
         brewTimerTickedSubject: new Subject<boolean>(),
         translate: { instant: (key: string) => key } as TranslateService,

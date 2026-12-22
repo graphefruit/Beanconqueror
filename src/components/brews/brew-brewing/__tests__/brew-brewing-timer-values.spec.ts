@@ -78,6 +78,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
       measured: new Set(),
+      uiBrewHelper: { noteRecording: () => undefined },
       timerSeconds: signal(0),
       settings,
       touchedGrind: new Set(),
@@ -405,6 +406,35 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       expect(showMessage).not.toHaveBeenCalled();
       expect(startTimer()).toHaveBeenCalled();
+    });
+  });
+
+  describe('telling that the brew is recorded', () => {
+    let noteRecording: jasmine.Spy;
+    const recorded = () => noteRecording.calls.mostRecent()?.args as unknown[];
+
+    beforeEach(() => {
+      noteRecording = jasmine.createSpy('noteRecording');
+      Object.assign(component, { uiBrewHelper: { noteRecording } });
+    });
+
+    // The machine starts the timer without the form; its ticks tell.
+    it('follows the timer, whoever started or stopped it', () => {
+      Object.assign(component.timer, { isTimerRunning: () => true });
+      component.brewTimeTicked(undefined);
+      expect(recorded()).toEqual([component, true]);
+
+      Object.assign(component.timer, { isTimerRunning: () => false });
+      component.brewTimeTicked(undefined);
+      expect(recorded()).toEqual([component, false]);
+    });
+
+    it('ends with the form', () => {
+      Object.assign(graph, { destroy: () => undefined });
+
+      component.ngOnDestroy();
+
+      expect(recorded()).toEqual([component, false]);
     });
   });
 

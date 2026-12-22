@@ -261,7 +261,10 @@ describe('BrewBrewingComponent field order', () => {
         },
         {
           provide: UIBrewHelper,
-          useValue: jasmine.createSpyObj('UIBrewHelper', ['fieldVisible']),
+          useValue: jasmine.createSpyObj('UIBrewHelper', [
+            'fieldVisible',
+            'noteRecording',
+          ]),
         },
         {
           provide: UIBrewStorage,

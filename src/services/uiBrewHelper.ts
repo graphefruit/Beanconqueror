@@ -93,6 +93,8 @@ export class UIBrewHelper {
   // Set before a brew form or the preparation chooser in front of it is
   // created and reset once it is dismissed
   private brewFormOpen = false;
+  /** The forms whose brew is recorded: a new or an edited one, the barista mode. */
+  private readonly recordings = new Set<object>();
 
   public static getInstance(): UIBrewHelper {
     if (UIBrewHelper.instance) {
@@ -486,11 +488,24 @@ export class UIBrewHelper {
   }
 
   public canOpenBrewFormIfNotShowMessage(): boolean {
+    if (this.recordings.size > 0) {
+      void this.uiToast.showInfoToast('TOAST_BREW_RECORDING');
+      return false;
+    }
     if (this.brewFormOpen) {
       void this.uiToast.showInfoToast('TOAST_BREW_ALREADY_OPEN');
       return false;
     }
     return true;
+  }
+
+  /** A form tells while its brew is recorded, so no second one opens over it. */
+  public noteRecording(_form: object, _recorded: boolean): void {
+    if (_recorded) {
+      this.recordings.add(_form);
+    } else {
+      this.recordings.delete(_form);
+    }
   }
 
   /** Resolves to false when the form was not opened. */
