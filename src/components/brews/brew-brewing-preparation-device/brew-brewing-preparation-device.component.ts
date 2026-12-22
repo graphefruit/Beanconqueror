@@ -1039,7 +1039,28 @@ export class BrewBrewingPreparationDeviceComponent
       true,
     );
 
-    const connected = await new Promise<boolean>((resolve) => {
+    const connected = await this.connectMove2(connectedDevice);
+
+    await this.uiAlert.hideLoadingSpinner();
+
+    if (connected) {
+      this.device.set(connectedDevice);
+    } else {
+      this.uiAlert.showMessage(
+        'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+        'CARE',
+        'OK',
+        true,
+      );
+    }
+  }
+
+  /**
+   * Connects the machine and resolves whether it answered. From then on its
+   * driver reconnects by itself, which the last two callbacks report.
+   */
+  private connectMove2(connectedDevice: Move2Device): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
       let successCallback = () => {
         // Resolve the await and immediately overwrite both callbacks so that
         // any subsequent auto-reconnect cycles are silent no-ops.
@@ -1103,19 +1124,6 @@ export class BrewBrewingPreparationDeviceComponent
         },
       );
     });
-
-    await this.uiAlert.hideLoadingSpinner();
-
-    if (connected) {
-      this.device.set(connectedDevice);
-    } else {
-      this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-        'CARE',
-        'OK',
-        true,
-      );
-    }
   }
 
   private async instanceMeticulousPreparationDevice(

@@ -2078,7 +2078,7 @@
       "count": 2
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-field-order.spec.ts": {
