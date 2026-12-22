@@ -171,11 +171,12 @@ import {
   scaleTakesWithoutPart,
 } from '../../../stores/brews/brew-bean-scale-rules';
 import { machineForMethod } from '../../../stores/brews/brew-form-rules';
+import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import {
   beanAsGroup,
   GrindField,
-  prefillIndex,
 } from '../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
@@ -190,7 +191,6 @@ import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
 import {
   MillChangeFill,
   millChangeFill,
-  newestBrew,
 } from '../../../stores/brews/prefill-rules';
 import {
   FormShotImport,
@@ -325,6 +325,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly millStore = inject(MillStore);
   private readonly brewUsage = inject(BrewUsageStore);
+  private readonly prefill = inject(BrewPrefillStore);
   private readonly announcer = inject(Announcer);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
@@ -2161,9 +2162,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.settings.manage_parameters.set_last_coffee_brew ||
       this.getPreparation().manage_parameters.set_last_coffee_brew
     ) {
-      const lastBrew = newestBrew(this.uiBrewStorage.getAllEntries());
-      if (lastBrew) {
-        await this.__loadBrew(lastBrew, false);
+      const last = this.prefill.index().newest;
+      if (last) {
+        await this.__loadBrew(toLegacyBrew(last.brew), false);
         wasAnythingLoaded = true;
       }
     }
@@ -2182,16 +2183,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private async __loadLastBrewOf(preparation: Preparation) {
     this.data.method_of_preparation = preparation.config.uuid;
     this.setChoosenPreparation();
-    const lastBrew =
+    const last =
       this.settings.manage_parameters.set_last_coffee_brew ||
       preparation.manage_parameters.set_last_coffee_brew
-        ? newestBrew(
-            this.uiBrewStorage.getAllEntries(),
-            (brew) => brew.method_of_preparation === preparation.config.uuid,
-          )
+        ? this.prefill.index().byPreparation.get(preparation.config.uuid)
         : undefined;
-    if (lastBrew) {
-      await this.__loadBrew(lastBrew, false);
+    if (last) {
+      await this.__loadBrew(toLegacyBrew(last.brew), false);
     } else if (this.brewBrewingPreparationDeviceEl) {
       await this.brewBrewingPreparationDeviceEl.instancePreparationDevice();
     }
@@ -2470,7 +2468,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       installedBurr(mill, burrUses(brews, mill))?.config.uuid ||
       '';
     const fill = millChangeFill(
-      prefillIndex(brews),
+      this.prefill.index(),
       {
         group: beanAsGroup({ bean: this.data.bean }),
         mill: mill.config.uuid,

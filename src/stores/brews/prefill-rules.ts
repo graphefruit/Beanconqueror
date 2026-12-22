@@ -1,4 +1,3 @@
-import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import {
   GrindField,
   GrindValues,
@@ -128,28 +127,4 @@ export function millChangeFill(
       },
     }),
   };
-}
-
-/**
- * The newest brew, of those matching `predicate` when given, without
- * reordering `brews`. Old brews stored in milliseconds compare by the same
- * time as those in seconds; of brews made at the same time, the one stored
- * first wins.
- */
-export function newestBrew<
-  B extends { readonly config: { readonly unix_timestamp: number } },
->(brews: readonly B[], predicate?: (brew: B) => boolean): B | undefined {
-  let newest: B | undefined;
-  let newestAt = -1;
-  for (const brew of brews) {
-    if (predicate && !predicate(brew)) {
-      continue;
-    }
-    const at = estimateCreatedAt(brew.config.unix_timestamp);
-    if (at > newestAt) {
-      newest = brew;
-      newestAt = at;
-    }
-  }
-  return newest;
 }

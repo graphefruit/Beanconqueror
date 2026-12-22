@@ -5,6 +5,7 @@ import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTy
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 type Switches = Settings['default_last_coffee_parameters'];
@@ -55,7 +56,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       choosenPreparation: preparation,
       uiBeanStorage: { getByUUID: (uuid: string) => beans[uuid] },
       millStore: { entries: () => Object.values(mills) },
-      uiBrewStorage: { getAllEntries: () => brews },
+      prefill: { index: () => prefillIndex(brews) },
       uiPreparationStorage: { getByUUID: () => undefined },
       changeDetectorRef: { markForCheck },
     });

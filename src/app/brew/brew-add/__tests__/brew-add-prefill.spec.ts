@@ -10,6 +10,7 @@ import { PREPARATION_SORT_AFTER } from '../../../../enums/preparations/preparati
 import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparationSortOrder';
 import { IBrew } from '../../../../interfaces/brew/iBrew';
 import { IBrewParameter } from '../../../../interfaces/parameter/iBrewParameter';
+import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import {
   BrewFormHarness,
   StoredForBrewing,
@@ -292,6 +293,18 @@ describe('A new brew that starts from an earlier one', () => {
         { bean: 'kenya', grind_weight: 10 },
         { bean: 'brazil', grind_weight: 5 },
       ]);
+    });
+
+    it('finds the last brew without building all stored brews', async () => {
+      const allBrews = spyOn(
+        UIBrewStorage.prototype,
+        'getAllEntries',
+      ).and.callThrough();
+
+      const brew = await open({ preparation: 'espresso' });
+
+      expect(brew.grind_size).toBe('14');
+      expect(allBrews).not.toHaveBeenCalled();
     });
 
     it('takes the last brew with a preparation from "Brew" at it', async () => {

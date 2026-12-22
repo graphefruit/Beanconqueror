@@ -1,10 +1,13 @@
+import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
+import type { PreparationDeviceType } from '../../classes/preparationDevice';
 import { field, isStoredObject, textField } from '../core/stored-entry-fields';
 import { brewSeconds } from '../mills/grind-stats';
+import type { StoredBrew } from './brew-overview-rules';
 
 /**
- * Where a new brew finds its grind settings: the newest ones for every
- * combination the grind chain asks for. Built in one pass over the stored
- * brews, then only looked up.
+ * Where a new brew finds its values: the newest brew and the newest grind
+ * settings for every combination the rules of prefilling ask for. Built in one
+ * pass over the stored brews, then only looked up.
  */
 
 export type GrindField = 'grind_size' | 'mill_speed' | 'mill_timer';
@@ -27,6 +30,12 @@ export interface GrindValues {
   mill_timer?: Newest<MillTimer>;
 }
 
+/** A stored brew with its time in unix seconds; 0 without one. */
+export interface DatedBrew {
+  readonly brew: StoredBrew;
+  readonly at: number;
+}
+
 /**
  * The group of beans whose brews count as "this bean" for a brew. Until
  * groups of packages exist, a bean is its own group.
@@ -36,17 +45,35 @@ export type GroupOf = (brew: Record<string, unknown>) => string;
 export const beanAsGroup: GroupOf = (brew) => textOf(field(brew, 'bean', ''));
 
 export interface PrefillIndex {
+  /** The newest brew of all. */
+  readonly newest?: DatedBrew;
+  /** The newest brew of each preparation, by its uuid. */
+  readonly byPreparation: ReadonlyMap<string, DatedBrew>;
+  /** The same per group and preparation, see `groupKey`. */
+  readonly byGroupPreparation: ReadonlyMap<string, DatedBrew>;
+  /** The newest brew made with each kind of machine. */
+  readonly byMachine: ReadonlyMap<PreparationDeviceType, DatedBrew>;
   /** Newest value of each field per grinder, burrs and preparation. */
   readonly byMillPreparation: ReadonlyMap<string, GrindValues>;
   /** The same per group, grinder, burrs and preparation. */
   readonly byGroupMillPreparation: ReadonlyMap<string, GrindValues>;
 }
 
+/** An index while the pass over the brews fills it. */
+interface Filling extends PrefillIndex {
+  newest?: DatedBrew;
+  readonly byPreparation: Map<string, DatedBrew>;
+  readonly byGroupPreparation: Map<string, DatedBrew>;
+  readonly byMachine: Map<PreparationDeviceType, DatedBrew>;
+  readonly byMillPreparation: Map<string, GrindValues>;
+  readonly byGroupMillPreparation: Map<string, GrindValues>;
+}
+
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** The key of a group: `rest` is a `millKey`. */
+/** The key of what belongs to a group: `rest` is a preparation or a `millKey`. */
 export function groupKey(group: string, rest: string): string {
   return `${group}\u0000${rest}`;
 }
@@ -107,50 +134,112 @@ function valuesIn(map: Map<string, GrindValues>, at: string): GrindValues {
   return values;
 }
 
+/** The uuid and time of a stored brew. */
+function configOf(brew: Record<string, unknown>): {
+  readonly uuid: string;
+  readonly unix: unknown;
+} {
+  const config = field(brew, 'config', null) as {
+    uuid?: unknown;
+    unix_timestamp?: unknown;
+  } | null;
+  return { uuid: textOf(config?.uuid), unix: config?.unix_timestamp };
+}
+
+/** A brew without a grind setting has nothing to offer to the grind chain. */
+function addGrind(
+  index: Filling,
+  brew: Record<string, unknown>,
+  preparation: string,
+  group: string,
+): void {
+  const grind = grindOf(brew);
+  const speed = positive(brew, 'mill_speed') || undefined;
+  const timer = timerOf(brew);
+  if (grind === undefined && speed === undefined && timer === undefined) {
+    return;
+  }
+  const at = brewSeconds(brew);
+  const { uuid } = configOf(brew);
+  const millPreparation = millKey(
+    textOf(field(brew, 'mill', '')),
+    textOf(field(brew, 'mill_burr', '')),
+    preparation,
+  );
+  const targets = [valuesIn(index.byMillPreparation, millPreparation)];
+  if (group !== '') {
+    targets.push(
+      valuesIn(index.byGroupMillPreparation, groupKey(group, millPreparation)),
+    );
+  }
+  for (const values of targets) {
+    keepNewer(values, 'grind_size', grind, at, uuid);
+    keepNewer(values, 'mill_speed', speed, at, uuid);
+    keepNewer(values, 'mill_timer', timer, at, uuid);
+  }
+}
+
+function setNewer<K>(map: Map<K, DatedBrew>, key: K, dated: DatedBrew): void {
+  const kept = map.get(key);
+  if (!kept || dated.at > kept.at) {
+    map.set(key, dated);
+  }
+}
+
+function addBrew(
+  index: Filling,
+  brew: Record<string, unknown>,
+  preparation: string,
+  group: string,
+): void {
+  const dated = { brew, at: estimateCreatedAt(configOf(brew).unix) / 1000 };
+  if (!index.newest || dated.at > index.newest.at) {
+    index.newest = dated;
+  }
+  setNewer(index.byPreparation, preparation, dated);
+  if (group !== '') {
+    setNewer(index.byGroupPreparation, groupKey(group, preparation), dated);
+  }
+  const machine = (
+    field(brew, 'preparationDeviceBrew', null) as {
+      type?: PreparationDeviceType;
+    } | null
+  )?.type;
+  const kept = index.byMachine.get(machine);
+  // Of brews with a machine made at the same time the one stored last counts,
+  // unlike above: it holds the settings the machine was used with last.
+  if (machine && (!kept || dated.at >= kept.at)) {
+    index.byMachine.set(machine, dated);
+  }
+}
+
 /**
- * The index of the grind chain, in one pass over the stored brews without
- * sorting. Damaged entries are skipped; brews of archived beans and grinders
- * count, the last package is often the best source. A brew without a bean
- * counts only for its grinder and preparation. Burrs are taken as stored:
- * burrs a grinder does not know only come from a removed entry, which the
- * app never does (see `burr-rules.ts`).
+ * The index of the stored brews, in one pass over them without sorting.
+ * Damaged entries are skipped; brews of archived beans and grinders count, the
+ * last package is often the best source. A brew without a bean counts only for
+ * its grinder and preparation. Burrs are taken as stored: burrs a grinder does
+ * not know only come from a removed entry, which the app never does (see
+ * `burr-rules.ts`).
  */
 export function prefillIndex(
   storedBrews: readonly unknown[],
   groupOf: GroupOf = beanAsGroup,
 ): PrefillIndex {
-  const byMillPreparation = new Map<string, GrindValues>();
-  const byGroupMillPreparation = new Map<string, GrindValues>();
+  const index: Filling = {
+    byPreparation: new Map(),
+    byGroupPreparation: new Map(),
+    byMachine: new Map(),
+    byMillPreparation: new Map(),
+    byGroupMillPreparation: new Map(),
+  };
   for (const brew of storedBrews) {
     if (!isStoredObject(brew)) {
       continue;
     }
-    const grind = grindOf(brew);
-    const speed = positive(brew, 'mill_speed') || undefined;
-    const timer = timerOf(brew);
-    if (grind === undefined && speed === undefined && timer === undefined) {
-      continue;
-    }
-    const at = brewSeconds(brew);
-    const config = field(brew, 'config', null) as { uuid?: unknown } | null;
-    const uuid = textOf(config?.uuid);
-    const millPreparation = millKey(
-      textOf(field(brew, 'mill', '')),
-      textOf(field(brew, 'mill_burr', '')),
-      textOf(field(brew, 'method_of_preparation', '')),
-    );
+    const preparation = textOf(field(brew, 'method_of_preparation', ''));
     const group = groupOf(brew);
-    const targets = [valuesIn(byMillPreparation, millPreparation)];
-    if (group !== '') {
-      targets.push(
-        valuesIn(byGroupMillPreparation, groupKey(group, millPreparation)),
-      );
-    }
-    for (const values of targets) {
-      keepNewer(values, 'grind_size', grind, at, uuid);
-      keepNewer(values, 'mill_speed', speed, at, uuid);
-      keepNewer(values, 'mill_timer', timer, at, uuid);
-    }
+    addBrew(index, brew, preparation, group);
+    addGrind(index, brew, preparation, group);
   }
-  return { byMillPreparation, byGroupMillPreparation };
+  return index;
 }
