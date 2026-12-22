@@ -41,7 +41,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     getScaleType: () => ScaleType;
     resetSmoothedValue: jasmine.Spy;
     setDoubleWeight: jasmine.Spy;
-    setOldWeight: jasmine.Spy;
   };
   let prepDeviceEl: {
     preparationDevice: unknown;
@@ -67,7 +66,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       getScaleType: () => ScaleType.DECENT,
       resetSmoothedValue: jasmine.createSpy('resetSmoothedValue'),
       setDoubleWeight: jasmine.createSpy('setDoubleWeight'),
-      setOldWeight: jasmine.createSpy('setOldWeight'),
     };
     prepDeviceEl = {
       preparationDevice: undefined,
@@ -184,23 +182,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
       expect(setFlowProfile).toHaveBeenCalledTimes(1);
     });
-  });
-
-  it('sets the scale right where the filter refuses a weight or finds it empty', () => {
-    component['flowProfileTempAll'].push({ weight: 18 }, { weight: 20 });
-    component.attachToScaleWeightChange();
-    scale.resetSmoothedValue.calls.reset();
-
-    weigh(259);
-    expect(scale.setOldWeight).toHaveBeenCalledOnceWith(20);
-    expect(scale.resetSmoothedValue).not.toHaveBeenCalled();
-    expect(setFlowProfile).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ actual: 20, notMutatedWeight: 259 }),
-    );
-
-    weigh(0);
-    expect(scale.setOldWeight).toHaveBeenCalledTimes(1);
-    expect(scale.resetSmoothedValue).toHaveBeenCalledTimes(1);
   });
 
   describe('while the scale weight is ignored', () => {

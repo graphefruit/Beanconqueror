@@ -224,6 +224,19 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_time).toBe(6);
       expect(driver.result().flow.weight.length).toBe(61);
     });
+
+    it('smooths what comes after an empty scale from 0 g, not from what lay on it', async () => {
+      await startEspresso({ settings: {} });
+      const emptied = [20, 20, 20, 20, 20, 0, 3];
+      await driver.play({
+        readings: emptied.map((grams, i) => [i * 100, grams]),
+      });
+      const { weight } = driver.result().flow;
+      // A new weight counts with three tenths, the smoothed one before it with seven.
+      expect(
+        weight.slice(-3).map((sample) => sample.actual_smoothed_weight),
+      ).toEqual([16.6, 0, 0.9]);
+    });
   });
 
   describe('the first drip of an espresso', () => {
