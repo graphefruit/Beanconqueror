@@ -1187,6 +1187,15 @@ form uses them through
 `src/components/brews/brew-brewing-preparation-device/`; shots can also be
 imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-import-shot-*`).
 
+What the app can do with each of them stands in one table, `MACHINE_CAPABILITIES`
+(`src/brew-session/rules/machine-capabilities.ts`): the values it sends while a
+shot runs, whether it reports its shot, when "Start" in the app starts it,
+whether the app can stop it, and whether its shots are only imported. A new
+machine gets its line there, and new code asks the table instead of comparing
+the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
+app, a machine that reports the shot started at it, or else a tap or a device
+next to the machine (`shotStart()`, `startTriggers()`).
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
@@ -1375,20 +1384,17 @@ flowchart LR
     Form -- "@ViewChild" --> Graph
     Form -- "@ViewChild" --> Dev
     Form -- "@ViewChild" --> Timer
-    Form -- "opens" --> Flow
-    Form -- "opens" --> Max
+    Form -- "opens with a LiveBrew" --> Flow
+    Form -- "opens with its timer and bar" --> Max
     Graph -- "@Input brewComponent" --> Form
     Dev -- "@Input brewComponent" --> Form
-    Flow -- "@Input brewComponent" --> Form
-    Max -- "@Input brewComponent" --> Form
     Graph -. "brewComponent.brewBrewingPreparationDeviceEl" .-> Dev
     Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
-  `src/components/brews/brew-brewing/brew-brewing.component.html` and as a modal
-  prop from `brew-brewing.component.ts`.
-- `brewComponent` stands in 154 lines of the graph component: half of them go on
+  `src/components/brews/brew-brewing/brew-brewing.component.html`.
+- `brewComponent` stands in 148 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 10 lines and
   reads the form in 28 more through a variable (2026-12-22,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1398,6 +1404,14 @@ flowchart LR
   therefore change together.
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
+- The two full-screen views know neither the form nor its parts. The live view
+  gets a `LiveBrew` (`src/app/brew/brew-flow/live-brew.ts`): the bar with its
+  actions, the timer, the connected devices, each reading, the first drip and a
+  handle for the graph. The maximised controls get the timer and the bar. What
+  runs a brew later hands them the same, and the views stay as they are.
+- The live view draws the graph a second time from the same buffers, and the
+  graph it covers rests, so only one of them paints. A reading goes into the
+  record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).
 - The behaviour is pinned by browser tests
   (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,

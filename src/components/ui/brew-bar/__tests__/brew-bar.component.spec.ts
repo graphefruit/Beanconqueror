@@ -8,7 +8,6 @@ import en from '../../../../assets/i18n/en.json';
 import {
   BrewBarAction,
   BrewBarButtons,
-  BrewBarStartLabel,
 } from '../../../../interfaces/brew/brew-bar';
 import { BrewBarComponent } from '../brew-bar.component';
 
@@ -19,7 +18,6 @@ import { BrewBarComponent } from '../brew-bar.component';
       [buttons]="buttons()"
       [clock]="clock()"
       [ignored]="ignored()"
-      [startLabel]="startLabel()"
       (pressed)="pressed.push($event)"
     />
   </div>`,
@@ -33,7 +31,6 @@ class HostComponent {
   });
   public readonly clock = signal('0:24');
   public readonly ignored = signal(false);
-  public readonly startLabel = signal<BrewBarStartLabel | undefined>(undefined);
   public readonly pressed: BrewBarAction[] = [];
 }
 
@@ -114,10 +111,15 @@ describe('BrewBarComponent', () => {
   });
 
   it('names the start of a machine', async () => {
-    host().startLabel.set({
-      key: 'SANREMO_START',
-      spokenKey: 'SANREMO_START_SAID',
-      params: { place: 'P1' },
+    host().buttons.set({
+      phase: 'before',
+      side: [],
+      main: 'start',
+      mainLabel: {
+        key: 'SANREMO_START',
+        spokenKey: 'SANREMO_START_SAID',
+        params: { place: 'P1' },
+      },
     });
     await settle();
     expect(names()).toEqual(['Platz P1 starten']);

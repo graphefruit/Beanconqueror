@@ -1,5 +1,5 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { Settings } from '../../classes/settings/settings';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import {
   IncompleteExportError,

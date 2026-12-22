@@ -78,18 +78,19 @@ describe('BrewBrewingComponent tools of the form', () => {
     const modalController = jasmine.createSpyObj('ModalController', {
       create: Promise.resolve(modal),
     });
-    const data = {};
-    const component = create({ modalController, data });
+    const liveTimer = {};
+    const barButtons = {};
+    const component = create({ modalController, liveTimer, barButtons });
 
     await component.maximizeControlButtons();
 
     expect(modalController.create).toHaveBeenCalledOnceWith(
       jasmine.objectContaining({
         component: BrewMaximizeControlsComponent,
-        componentProps: jasmine.objectContaining({
-          brewComponent: component,
-          brew: data,
-        }),
+        componentProps: {
+          timer: liveTimer,
+          bar: { buttons: barButtons, press: jasmine.any(Function) },
+        },
       }),
     );
     expect(modal.present).toHaveBeenCalledBefore(modal.onWillDismiss);

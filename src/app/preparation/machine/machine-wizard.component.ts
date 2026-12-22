@@ -65,6 +65,7 @@ import {
   machinePageSections,
   MachineSettingsChoice,
   machineSettingsOf,
+  withParams,
   wizardSteps,
 } from '../../../stores/preparations/machine-rules';
 import {
@@ -400,18 +401,8 @@ export class MachineWizardComponent implements OnInit {
     this.saving.set(true);
     const link = this.link$();
     const firmware = this.sanremo() ? { firmware: this.firmware() } : {};
-    const stored = await this.writes.connection(
-      this.preparation(),
-      (device) => {
-        const connection = connectionFor(device, machine, link);
-        return {
-          ...connection,
-          customParams: {
-            ...(connection.customParams as Record<string, unknown>),
-            ...firmware,
-          },
-        };
-      },
+    const stored = await this.writes.connection(this.preparation(), (device) =>
+      withParams(connectionFor(device, machine, link), firmware),
     );
     if (stored && !this.importOnly()) {
       const patch = chosenMachineSettings(
