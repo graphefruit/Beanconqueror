@@ -39,6 +39,12 @@ export interface IBrewImportResult {
   brewFlow: BrewFlow;
 }
 
+/** An imported brew as it is stored. */
+export interface IImportedBrew extends IBrewImportResult {
+  /** The brew came with a graph, and it could not be kept. */
+  flowProfileLost: boolean;
+}
+
 interface INameMatchResult {
   uuid: string;
   note?: string;
@@ -352,11 +358,11 @@ export class BrewImportService {
    * cannot be written keeps no brew from being stored. Rejects when the brew
    * was not stored; nothing of it is left then.
    */
-  public async import(envelope: IHandoffEnvelope): Promise<IBrewImportResult> {
+  public async import(envelope: IHandoffEnvelope): Promise<IImportedBrew> {
     const { brew, brewFlow } = this.build(envelope);
     const uuid = crypto.randomUUID();
     brew.config.uuid = uuid;
-    await this.keepFlowProfile(brew, brewFlow);
+    const flowProfileLost = !(await this.keepFlowProfile(brew, brewFlow));
 
     const { entry, saved }: { entry: Brew; saved: boolean } =
       await this.brewStorage.addAndConfirm(brew, {
@@ -367,13 +373,13 @@ export class BrewImportService {
       await this.deleteFlowProfile(brew);
       throw new Error(`Imported brew not stored: ${uuid}`);
     }
-    return { brew: entry, brewFlow };
+    return { brew: entry, brewFlow, flowProfileLost };
   }
 
-  /** Writes the graph and names it in the brew. */
-  private async keepFlowProfile(brew: Brew, flow: BrewFlow): Promise<void> {
+  /** Writes the graph and names it in the brew; false when that failed. */
+  private async keepFlowProfile(brew: Brew, flow: BrewFlow): Promise<boolean> {
     if (!this.hasFlowContent(flow)) {
-      return;
+      return true;
     }
     const path = brew.getGraphPath();
     try {
@@ -381,10 +387,15 @@ export class BrewImportService {
         JSON.stringify(flow),
         path,
       );
-      brew.flow_profile = path;
-    } catch {
-      // The brew is stored without its graph.
+    } catch (ex) {
+      this.uiLog.error(
+        `Import brew - graph of ${brew.config.uuid} not written`,
+        ex,
+      );
+      return false;
     }
+    brew.flow_profile = path;
+    return true;
   }
 
   private async deleteFlowProfile(brew: Brew): Promise<void> {

@@ -24,7 +24,10 @@ import {
 } from '../../stores/beans/bean-scan-rules';
 import { pluralKey } from '../../stores/core/plural-key';
 import { isSanremoProfileLink } from '../../stores/sanremo/own-profile-rules';
-import { BrewImportService } from '../brewImport/brew-import.service';
+import {
+  BrewImportService,
+  type IImportedBrew,
+} from '../brewImport/brew-import.service';
 import {
   internalLinkFromNfcTagLink,
   type IBeanCodeLink,
@@ -322,7 +325,8 @@ export class IntentHandlerService {
       }
 
       await this.uiAlert.showLoadingSpinner();
-      const imported = await this.brewImportService.import(envelope);
+      const imported: IImportedBrew =
+        await this.brewImportService.import(envelope);
       if (imported.brew.method_of_preparation === createdPreparationUuid) {
         createdPreparationUuid = undefined;
       }
@@ -331,9 +335,12 @@ export class IntentHandlerService {
       }
       createdBeanUuid = undefined;
       await this.uiAlert.hideLoadingSpinner();
+      const { flowProfileLost } = imported;
       this.uiAlert.showMessage(
-        'BREW_IMPORT_SUCCESSFUL',
-        undefined,
+        flowProfileLost
+          ? 'BARISTAMODE_SHOT_GRAPH_NOT_SAVED'
+          : 'BREW_IMPORT_SUCCESSFUL',
+        flowProfileLost ? 'CARE' : undefined,
         undefined,
         true,
       );

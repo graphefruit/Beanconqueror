@@ -1709,6 +1709,7 @@ describe('BrewImportService', () => {
     expect(loaded.flow_profile).toBe(`brews/${uuid}_flow_profile.json`);
     expect(loaded.customInformation.imported).toEqual(envelope().imported);
     expect(result.brew.flow_profile).toBe(loaded.flow_profile);
+    expect(result.flowProfileLost).toBeFalse();
     expect(fileHelper.replaceInternalFileFromText.calls.allArgs()).toEqual([
       [JSON.stringify(result.brewFlow), loaded.flow_profile],
     ]);
@@ -1740,22 +1741,26 @@ describe('BrewImportService', () => {
     const loaded = brewStorage.getEntryByUUID(result.brew.config.uuid);
 
     expect(result.brew.flow_profile).toBe('');
+    expect(result.flowProfileLost).toBeFalse();
     expect(loaded.flow_profile).toBe('');
     expect(fileHelper.replaceInternalFileFromText.calls.count()).toBe(0);
   });
 
-  it('skips the flow profile and still imports figures when writing flow content fails', async () => {
-    fileHelper.replaceInternalFileFromText.and.rejectWith(
-      new Error('disk full'),
-    );
+  it('still imports the figures when the graph cannot be written, and tells and logs that it is lost', async () => {
+    const full = new Error('disk full');
+    fileHelper.replaceInternalFileFromText.and.rejectWith(full);
 
     const result = await service.import(envelope());
 
     const loaded = brewStorage.getEntryByUUID(result.brew.config.uuid);
+    expect(result.flowProfileLost).toBeTrue();
     expect(result.brew.flow_profile).toBe('');
     expect(loaded.flow_profile).toBe('');
     expect(loaded.config.unix_timestamp).toBe(1789907696);
     expect(loaded.customInformation.imported).toEqual(envelope().imported);
+    expect(uiLog.error.calls.allArgs()).toEqual([
+      [`Import brew - graph of ${result.brew.config.uuid} not written`, full],
+    ]);
   });
 
   it('rejects and leaves neither brew nor graph behind when the brew could not be stored', async () => {

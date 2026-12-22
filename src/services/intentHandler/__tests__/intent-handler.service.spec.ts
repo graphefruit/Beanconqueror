@@ -14,7 +14,7 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
 import {
   BrewImportService,
-  type IBrewImportResult,
+  type IImportedBrew,
 } from '../../brewImport/brew-import.service';
 import { CoffeeBluetoothDevicesService } from '../../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { QuickActionService } from '../../quickAction/quick-action.service';
@@ -124,10 +124,14 @@ function validEnvelope(
   };
 }
 
-function importResult(beanUuid: string): IBrewImportResult {
+function importResult(
+  beanUuid: string,
+  flowProfileLost = false,
+): IImportedBrew {
   return {
-    brew: { bean: beanUuid } as IBrewImportResult['brew'],
-    brewFlow: {} as IBrewImportResult['brewFlow'],
+    brew: { bean: beanUuid } as IImportedBrew['brew'],
+    brewFlow: {} as IImportedBrew['brewFlow'],
+    flowProfileLost,
   };
 }
 
@@ -426,6 +430,16 @@ describe('IntentHandlerService', () => {
       undefined,
       true,
     );
+  });
+
+  it('says that the graph of an imported brew was lost instead of plain success', async () => {
+    brewImportService.import.and.resolveTo(importResult('bean-imported', true));
+
+    await service.handleDeepLink(url);
+
+    expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+      ['BARISTAMODE_SHOT_GRAPH_NOT_SAVED', 'CARE', undefined, true],
+    ]);
   });
 
   it('blocks brew handoff import with the import message when no bean fallback exists', async () => {
@@ -1179,7 +1193,7 @@ describe('IntentHandlerService', () => {
       brew: {
         ...importResult('bean-imported').brew,
         method_of_preparation: 'preparation-created',
-      } as IBrewImportResult['brew'],
+      } as IImportedBrew['brew'],
     });
     const first = validEnvelope({
       brew: {
@@ -1249,7 +1263,7 @@ describe('IntentHandlerService', () => {
         brew: {
           ...importResult('bean-imported').brew,
           mill: createdByName.get(normalizedMillName(candidate)) ?? '',
-        } as IBrewImportResult['brew'],
+        } as IImportedBrew['brew'],
       }),
     );
     const first = validEnvelope({
@@ -1314,7 +1328,7 @@ describe('IntentHandlerService', () => {
             candidate.brew.preparationType === PREPARATION_TYPES.XBLOOM
               ? 'preparation-created-xbloom'
               : 'preparation-existing-v60',
-        } as IBrewImportResult['brew'],
+        } as IImportedBrew['brew'],
       }),
     );
     const xBloom = validEnvelope({
@@ -1462,7 +1476,7 @@ describe('IntentHandlerService', () => {
             candidate.brew.preparationType === PREPARATION_TYPES.XBLOOM
               ? 'preparation-created-xbloom'
               : 'preparation-created-v60',
-        } as IBrewImportResult['brew'],
+        } as IImportedBrew['brew'],
       }),
     );
     const xBloom = validEnvelope({
@@ -1933,7 +1947,7 @@ describe('IntentHandlerService', () => {
               bean: 'bean-imported',
               method_of_preparation: 'created-XBLOOM',
               mill: 'created-First grinder',
-            } as IBrewImportResult['brew'],
+            } as IImportedBrew['brew'],
           }),
     );
     const batchUrl = batchHandoffUrl(
