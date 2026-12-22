@@ -2589,6 +2589,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         await prepDeviceCall.loadProfileByID(
           this.data.preparationDeviceBrew.params.chosenProfileId,
         );
+        if (read.aborted) {
+          return;
+        }
         await prepDeviceCall.startExecute();
         if (read.aborted) {
           return;

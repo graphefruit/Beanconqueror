@@ -277,21 +277,26 @@ describe('Starting a brew', () => {
     });
   }
 
-  it('does not read a Meticulous for a brew that was left while it loaded its profile', async () => {
-    await open({ machine: meticulous('evening') });
-    let loaded: () => void;
-    spyOn(MeticulousDevice.prototype, 'loadProfileByID').and.returnValue(
-      new Promise((resolve) => (loaded = () => resolve(undefined))),
-    );
-    await driver.press('start');
+  for (const [ended, end] of [
+    ['left', () => driver.leave()],
+    ['stopped', () => driver.press('finish')],
+  ] as const) {
+    it(`neither starts nor reads a Meticulous for a brew that was ${ended} while it loaded its profile`, async () => {
+      await open({ machine: meticulous('evening') });
+      let loaded: () => void;
+      spyOn(MeticulousDevice.prototype, 'loadProfileByID').and.returnValue(
+        new Promise((resolve) => (loaded = () => resolve(undefined))),
+      );
+      await driver.press('start');
 
-    await driver.leave();
-    loaded();
-    await driver.wait(1000);
+      await end();
+      loaded();
+      await driver.wait(1000);
 
-    expect(driver.running()).toEqual([]);
-    expect(driver.result().waits).toEqual([]);
-  });
+      expect(told()).toEqual([]);
+      expect(driver.result().waits).toEqual([]);
+    });
+  }
 
   for (const [name, make, brew, seconds, { prototype }] of [
     [
