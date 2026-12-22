@@ -1,6 +1,10 @@
 import type { BrewFlow, IBrewWaterFlow } from '../../classes/brew/brewFlow';
 
-/** A running brew asks with every reading, so its series is not copied for the answer. */
+/**
+ * Walks through the whole series. The graph still asks for that with every
+ * reading of a running brew, so at least nothing is copied; it no longer will
+ * once the recording adds up the flow of its seconds as they end.
+ */
 function averageOfPositive<T>(
   entries: readonly T[],
   valueOf: (entry: T) => unknown,
