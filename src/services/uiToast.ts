@@ -1,6 +1,6 @@
 import { DestroyRef, inject, Service } from '@angular/core';
 
-import { ToastButton, ToastController } from '@ionic/angular';
+import { ToastButton, ToastController, ToastOptions } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
@@ -79,13 +79,60 @@ function turnOffOwnLiveRegion(toast: HTMLElement): void {
     .forEach((region) => region.setAttribute('aria-live', 'off'));
 }
 
-/** The "+" of the list shown, if it is there and not away. */
-function shownAddButton(doc: Document): HTMLElement | undefined {
-  return [
-    ...doc.querySelectorAll<HTMLElement>('app-add-button:not(.away)'),
-  ].find(
-    (button) =>
-      button.getClientRects().length > 0 && !button.closest('.ion-page-hidden'),
+/**
+ * Ionic keeps the buttons of a toast in one row that never wraps and gives
+ * that row no part to style from outside, so a further button or large text
+ * ran them out of the toast. Stacked (`STACKED_CLASS`, _bq-blocks.scss),
+ * they stand below the message, and here they wrap into rows.
+ */
+const WRAPPED_BUTTONS =
+  '.toast-layout-stacked .toast-button-group { flex-shrink: 0; flex-wrap: wrap; width: auto; }';
+
+export const STACKED_CLASS = 'bq-toast-stacked';
+
+/**
+ * Buttons below the message where beside it they would squeeze it or not
+ * fit: more than one besides "✕", or one with large text.
+ */
+export function isStacked(
+  buttons: readonly ToastButton[],
+  large: boolean,
+): boolean {
+  const actions = buttons.filter((button) => button.role !== 'cancel').length;
+  return actions > 1 || (actions > 0 && large);
+}
+
+/** The options of a toast whose buttons may have to go below its message. */
+function stackedIfNeeded(
+  buttons: ToastButton[],
+): Pick<ToastOptions, 'buttons' | 'layout' | 'cssClass'> {
+  return isStacked(buttons, isLargeText(appTextScale()()))
+    ? { buttons, layout: 'stacked', cssClass: STACKED_CLASS }
+    : { buttons };
+}
+
+function wrapButtons(toast: HTMLElement): void {
+  const style = document.createElement('style');
+  style.textContent = WRAPPED_BUTTONS;
+  toast.shadowRoot?.append(style);
+}
+
+/** Shown, and on the page shown, not one hidden below it. */
+function shownOnPage(element: HTMLElement): boolean {
+  return (
+    element.getClientRects().length > 0 && !element.closest('.ion-page-hidden')
+  );
+}
+
+/**
+ * Where a message at the foot of the screen stands above: the "+" of the list
+ * shown, if it is there and not away, else the tab bar.
+ */
+function footAnchor(doc: Document): HTMLElement | undefined {
+  return (
+    [...doc.querySelectorAll<HTMLElement>('app-add-button:not(.away)')].find(
+      shownOnPage,
+    ) ?? [...doc.querySelectorAll<HTMLElement>('ion-tab-bar')].find(shownOnPage)
   );
 }
 
@@ -236,7 +283,7 @@ export class UIToast {
    * when the page under it renders again. With `until`, it closes with that
    * screen, as there is nothing left there to take back; with `above`, it
    * leaves that element free, e.g. the buttons at the foot of a form, else
-   * the "+" of the list shown (V5 T4).
+   * the "+" of the list shown or the tab bar.
    */
   public async showUndoToast(
     _message: string,
@@ -258,19 +305,20 @@ export class UIToast {
     const message = this.translate.instant(_message, params) as string;
     const undo = this.translate.instant('TOAST_UNDO_BUTTON') as string;
     const shown: { toast?: HTMLIonToastElement } = {};
+    const buttons = [
+      ...(also ?? []).map((action) =>
+        this.actionButton(() => shown.toast, action),
+      ),
+      { text: undo, role: 'undo' },
+      this.closeButton(),
+    ];
     const toast = await this.toastController.create({
       message: message,
       duration: this.undoSeconds() * 1000,
       position: 'bottom',
-      positionAnchor: above ?? shownAddButton(document),
+      positionAnchor: above ?? footAnchor(document),
       animated: false,
-      buttons: [
-        ...(also ?? []).map((action) =>
-          this.actionButton(() => shown.toast, action),
-        ),
-        { text: undo, role: 'undo' },
-        this.closeButton(),
-      ],
+      ...stackedIfNeeded(buttons),
     });
     shown.toast = toast;
     const stop = this.tie(toast, until);
@@ -308,13 +356,14 @@ export class UIToast {
   public async showRetryToast(_message: string): Promise<boolean> {
     const message = this.translate.instant(_message) as string;
     const retry = this.translate.instant('SHOT_IMPORT.RETRY') as string;
+    const buttons = [{ text: retry, role: 'retry' }, this.closeButton()];
     const toast = await this.toastController.create({
       message: message,
       duration: this.undoSeconds() * 1000,
       position: 'bottom',
-      positionAnchor: shownAddButton(document),
+      positionAnchor: footAnchor(document),
       animated: false,
-      buttons: [{ text: retry, role: 'retry' }, this.closeButton()],
+      ...stackedIfNeeded(buttons),
     });
     await this.present(toast, `${message}, ${retry}`);
     const { role } = await toast.onDidDismiss();
@@ -386,6 +435,7 @@ export class UIToast {
 
   private present(toast: HTMLIonToastElement, message: string): Promise<void> {
     turnOffOwnLiveRegion(toast);
+    wrapButtons(toast);
     const presented = toast.present();
     this.announcer.announce(message);
     if (isLargeText(appTextScale()())) {
@@ -397,14 +447,18 @@ export class UIToast {
 
 /**
  * With large text a toast grows tall: what does not fit into its height
- * scrolls within it, reached by Tab, and the page moves the focused element
- * up from under it, now and whenever the focus moves while it is shown.
+ * scrolls within it (the message alone, when stacked), reached by Tab, and
+ * the page moves the focused element up from under it, now and whenever the
+ * focus moves while it is shown.
  */
 function keepFocusClear(toast: HTMLIonToastElement): void {
   const clear = () => {
-    const inside =
-      toast.shadowRoot?.querySelector<HTMLElement>('.toast-container');
-    if (inside && inside.scrollHeight > inside.clientHeight) {
+    const inside = [
+      ...(toast.shadowRoot?.querySelectorAll<HTMLElement>(
+        '.toast-content, .toast-container',
+      ) ?? []),
+    ].find((element) => element.scrollHeight > element.clientHeight);
+    if (inside) {
       inside.tabIndex = 0;
     }
     const focused = document.activeElement;

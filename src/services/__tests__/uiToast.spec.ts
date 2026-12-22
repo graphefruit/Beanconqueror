@@ -33,6 +33,8 @@ import {
   coveredBy,
   INFO_TOAST_DURATION_MS,
   INFO_TOAST_DURATION_SCREEN_READER_MS,
+  isStacked,
+  STACKED_CLASS,
   UIToast,
   UNDO_TOAST_MS,
   UNDO_TOAST_SCREEN_READER_MS,
@@ -73,6 +75,8 @@ interface FakeToast extends HTMLElement {
   close(role: string): void;
   dismiss: (data?: unknown, role?: string) => Promise<boolean>;
   positionAnchor?: HTMLElement;
+  layout?: string;
+  cssClass?: string;
 }
 
 function createToast(withShadowRoot = true): FakeToast {
@@ -142,12 +146,16 @@ describe('UIToast', () => {
               buttons?: ToastButton[];
               duration: number;
               positionAnchor?: HTMLElement;
+              layout?: string;
+              cssClass?: string;
             }) => {
               const toast = createToast(withShadowRoot);
               toast.message = options.message;
               toast.positionAnchor = options.positionAnchor;
               toast.buttons = options.buttons;
               toast.duration = options.duration;
+              toast.layout = options.layout;
+              toast.cssClass = options.cssClass;
               toasts.push(toast);
               return Promise.resolve(toast);
             },
@@ -439,6 +447,93 @@ describe('UIToast', () => {
     }
   });
 
+  it('puts further buttons below the message, where they wrap into rows', async () => {
+    const uiToast = createService();
+
+    void uiToast.showUndoToast('RESET_DONE', undefined, {
+      also: [
+        {
+          text: 'Copy IDs',
+          done: '',
+          said: '',
+          run: () => Promise.resolve(true),
+        },
+      ],
+    });
+    void uiToast.showUndoToast('RESET_DONE');
+    await drainMicrotasks();
+
+    const [further, plain] = toasts;
+    expect(further.layout).toBe('stacked');
+    expect(further.cssClass).toBe(STACKED_CLASS);
+    expect(further.shadowRoot?.querySelector('style')?.textContent).toContain(
+      'flex-wrap: wrap',
+    );
+    expect(plain.layout).toBeUndefined();
+    expect(plain.cssClass).toBeUndefined();
+  });
+
+  it('with large text puts Undo below the message, from 130 % as measured', async () => {
+    appTextScale();
+    // What Chromium lays 1rem out as at 130 %: a hair below 1.3.
+    document.documentElement.style.fontSize = '20.796875px';
+    refreshTextScale(document);
+    try {
+      const uiToast = createService();
+      void uiToast.showUndoToast('RESET_DONE');
+      void uiToast.showRetryToast('RESET_DONE');
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+
+      expect(toasts.map((toast) => toast.layout)).toEqual([
+        'stacked',
+        'stacked',
+        undefined,
+      ]);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
+  it('stacks the buttons where beside the message they would not fit', () => {
+    const close: ToastButton = { role: 'cancel', icon: 'close-outline' };
+    expect(isStacked([close], true)).toBeFalse();
+    expect(isStacked([{ text: 'Undo' }, close], false)).toBeFalse();
+    expect(isStacked([{ text: 'Undo' }, close], true)).toBeTrue();
+    expect(
+      isStacked([{ text: 'Copy IDs' }, { text: 'Undo' }, close], false),
+    ).toBeTrue();
+  });
+
+  it('with large text lets the message alone scroll when stacked, reached by Tab', async () => {
+    appTextScale();
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      const uiToast = createService();
+      void uiToast.showUndoToast('RESET_DONE');
+      await drainMicrotasks();
+      const [toast] = toasts;
+      const container = document.createElement('div');
+      container.className = 'toast-container';
+      const message = document.createElement('div');
+      message.className = 'toast-content';
+      spyOnProperty(message, 'scrollHeight').and.returnValue(400);
+      spyOnProperty(message, 'clientHeight').and.returnValue(200);
+      container.append(message);
+      toast.shadowRoot.append(container);
+      document.body.focus();
+      document.dispatchEvent(new FocusEvent('focusin'));
+
+      expect(message.tabIndex).toBe(0);
+      expect(container.tabIndex).toBe(-1);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
   it('measures how far the focus is under the toast', () => {
     const toast = { top: 500, bottom: 700, left: 0, right: 300 };
     expect(
@@ -586,7 +681,7 @@ describe('UIToast', () => {
       expect(toasts[0].positionAnchor).toBe(footer);
     });
 
-    it('stands above the "+" of the list shown, not above one away or hidden', async () => {
+    it('stands above the "+" of the list shown, else above the tab bar', async () => {
       const uiToast = createService();
       const page = (hidden: boolean) => {
         const element = document.createElement('div');
@@ -609,6 +704,20 @@ describe('UIToast', () => {
         void uiToast.showUndoToast('RESET_DONE');
         await drainMicrotasks();
         expect(toasts[1].positionAnchor).toBeUndefined();
+
+        // Not over the tab bar either, while the "+" is away.
+        const tabs = document.createElement('ion-tab-bar');
+        tabs.style.display = 'block';
+        tabs.style.height = '56px';
+        shown.element.append(tabs);
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[2].positionAnchor).toBe(tabs);
+
+        shown.add.classList.remove('away');
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[3].positionAnchor).toBe(shown.add);
       } finally {
         below.element.remove();
         shown.element.remove();

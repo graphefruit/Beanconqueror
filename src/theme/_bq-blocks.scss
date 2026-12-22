@@ -1475,3 +1475,15 @@ $bq-page: ':where(.bq-page):is(html *)';
 :root ion-toast::part(container) {
   overflow-y: auto;
 }
+// Stacked (UIToast): the buttons below the message, and once the toast
+// reaches its height only the message scrolls; the buttons stay in sight.
+:root ion-toast.bq-toast-stacked::part(container) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+:root ion-toast.bq-toast-stacked::part(content) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
