@@ -11,7 +11,6 @@ import {
 } from '../perf/live-start';
 import { LIVE_GRAPH, measureStream, type LiveGraphView } from '../perf/perf';
 import { openAddBrew, showBrewsTab } from '../support/brew-form';
-import { writeStoredValue } from '../support/stored-values';
 import { generateDataSet } from '../support/synthetic-data';
 import {
   APKS,
@@ -21,7 +20,6 @@ import {
   coldStart,
   installApp,
   instrument,
-  leaveApp,
   report,
   seedRunningApp,
   thermal,
@@ -120,7 +118,11 @@ async function measure(series: Series, view: LiveGraphView): Promise<void> {
   );
 }
 
-async function measureStart(series: Series, suffix: string): Promise<void> {
+async function measureStart(
+  series: Series,
+  data: object,
+  suffix: string,
+): Promise<void> {
   const app = await coldStart();
   const page = app.page;
   await instrument(page);
@@ -136,8 +138,7 @@ async function measureStart(series: Series, suffix: string): Promise<void> {
     ...(await thermal()),
   });
   // Without the brew just saved: every run starts with the same data.
-  await leaveApp(page);
-  await writeStoredValue(page, 'BREWS', DATA.BREWS);
+  await seedRunningApp(page, data);
   await closeApp(app);
   expectNoReadingLost(readings);
 }
@@ -178,8 +179,7 @@ for (const milliseconds of [false, true]) {
   test(`start that opens the live view by itself${suffix}`, async () => {
     // About two minutes per run: start, the brew, saving it, closing.
     test.setTimeout((5 + (RUNS + 1) * BUILDS.length * 2) * 60_000);
-    await eachRun(withLiveViewOnStart(DATA, milliseconds), (series) =>
-      measureStart(series, suffix),
-    );
+    const data = withLiveViewOnStart(DATA, milliseconds);
+    await eachRun(data, (series) => measureStart(series, data, suffix));
   });
 }

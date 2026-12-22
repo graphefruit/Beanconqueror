@@ -620,10 +620,10 @@ How it works:
   the local port `DEVICE_CDP_PORT` (default 9333). Playwright's experimental `_android` API is
   not used: it installs driver apps of its own on the phone.
 - Per data set (`DEVICE_TIERS`, default 0, 7,000 and 15,000 synthetic brews, each with 1,000
-  beans) the app's data is deleted and the app started once. Then a plain file of the app takes its
-  place in the WebView, so the app cannot store anything over the data, the data set is written into
-  its IndexedDB as in `e2e/support/seed.ts`, and the app is stopped. The generated backup ZIP is
-  copied into the app's external files directory for the import.
+  beans) the app's data is deleted and the app started once. A plain file of the app then takes its
+  place in the WebView, so that the app cannot store anything over the data; the data set is written
+  into the app's IndexedDB as in `e2e/support/seed.ts`, and the app is stopped. The generated backup
+  ZIP is copied into the app's external files directory for the import.
 - Each run (`DEVICE_RUNS`, default 5) starts the app cold twice (`am force-stop`, caches kept):
   start, memory, brew list and saving a new brew; then start, bean list, export and import. The
   import puts the data set back for the next run.
