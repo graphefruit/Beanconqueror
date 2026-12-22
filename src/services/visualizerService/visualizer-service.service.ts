@@ -81,7 +81,7 @@ export class VisualizerService {
           code: _shareCode,
           with_data: '1',
         });
-      this.uiLog.info('Get SHOT-Data from visualizer ', url);
+      this.uiLog.info('Get SHOT-Data from visualizer');
 
       const result = await fetch(url);
       const responseJSON = await result.json();

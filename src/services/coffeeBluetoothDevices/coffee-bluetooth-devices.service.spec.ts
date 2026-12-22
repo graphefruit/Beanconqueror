@@ -769,6 +769,34 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
     });
   });
 
+  it(
+    'stops reading a polled thermometer it disconnected, however often it is connected again',
+    withMockClock(async () => {
+      const read = jasmine.createSpy('read');
+      Object.assign(globalScope.ble, { read });
+      const connect = async () => {
+        await service.autoConnectTemperatureDevice(
+          TemperatureType.INKBIRD_INT11PB,
+          OLD_ID,
+        );
+        connections.get(OLD_ID).connected({ id: OLD_ID, characteristics: [] });
+      };
+
+      // The app disconnects at every pause and connects again at every resume.
+      for (let pause = 0; pause < 3; pause++) {
+        await connect();
+        await service.disconnectTemperatureDevice(OLD_ID, false);
+      }
+      await advance(5_000);
+      expect(read).not.toHaveBeenCalled();
+
+      await connect();
+      await advance(5_000);
+      expect(read).toHaveBeenCalledTimes(5);
+      await service.disconnectTemperatureDevice(OLD_ID, false);
+    }),
+  );
+
   describe('disconnect by id', () => {
     it('disconnects a device without a device object', async () => {
       await service.disconnectById(OLD_ID);

@@ -294,7 +294,7 @@ describe('BrewBrewingComponent with several beans', () => {
       return component({
         settings,
         getPreparation: () => ({ use_custom_parameters: false }),
-        uiPreparationStorage: { getByUUID: () => undefined },
+        preparations: () => [],
         millStore: { entries: () => [] },
         uiBeanStorage: {
           getByUUID: (_uuid: string) => beans[_uuid],

@@ -1,8 +1,8 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   SANREMO_PROGRAMS,
   sanremoProgramOfMode,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { brewSeconds } from '../mills/grind-stats';
 
@@ -286,6 +286,42 @@ export function keepsFormStop(
     stopStart(params) === 'last' &&
     params[stopWeightParam('brew', program)] === undefined
   );
+}
+
+/** A new brew at its machine, as the form has it so far. */
+export interface BrewAtMachine {
+  /** Uuid of its bean; '' without one. */
+  readonly bean: string;
+  readonly preparation: string;
+  /** Its machine settings, which the form took from the last brew. */
+  readonly machine: DeviceBrew | undefined;
+  /** `customParams` of the machine page. */
+  readonly customParams: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * The stop a new brew gets from the machine page: `startStop` for its program,
+ * or 'form' when it keeps the one the form took. Undefined when the app does
+ * not stop this machine in this mode. `brewsOf` gives the stored brews of a
+ * preparation.
+ */
+export function newBrewStop(
+  { bean, preparation, machine, customParams }: BrewAtMachine,
+  brewsOf: (preparation: string) => readonly unknown[],
+): StartStop | 'form' | undefined {
+  const program = brewStopProgram(machine?.type, machine?.params?.selectedMode);
+  if (!program || !machine.params || !preparation) {
+    return undefined;
+  }
+  const type = machine.type as PreparationDeviceType;
+  const start = startStop(
+    brewsOf(preparation),
+    { start: stopStart(customParams), bean, preparation, type, program },
+    fixedStop(customParams, type, program),
+  );
+  return start.from === 'fixed' && keepsFormStop(customParams, program)
+    ? 'form'
+    : start;
 }
 
 /** What a shot does without "Stop at weight" (V5 T7 point 12). */

@@ -62,6 +62,7 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
+import { changedFields } from '../../../../stores/core/changed-fields';
 import { nameMatches } from '../../../../stores/core/name-match';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import {
@@ -667,11 +668,13 @@ export class WaterFormComponent implements OnInit {
     const attachments = [...this.photos().attachments];
     const saved = await storedOrReported(this.uiAlert, () =>
       stored
-        ? this.waterCommands.edit({
-            ...(structuredClone(stored) as IWater),
-            ...fields,
-            attachments,
-          })
+        ? this.waterCommands.edit(
+            stored.config.uuid,
+            changedFields<Partial<IWater>>(stored as IWater, {
+              ...fields,
+              attachments,
+            }),
+          )
         : this.waterCommands.add(this.newWater(fields, attachments)),
     );
     if (!saved) {

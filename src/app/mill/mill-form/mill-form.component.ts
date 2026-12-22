@@ -62,6 +62,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { changedFields } from '../../../stores/core/changed-fields';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   burrUses,
@@ -438,11 +439,13 @@ export class MillFormComponent implements OnInit {
     const attachments = [...this.photos().attachments];
     const saved = await storedOrReported(this.uiAlert, () =>
       stored
-        ? this.millCommands.edit({
-            ...(structuredClone(stored) as IMill),
-            ...fields,
-            attachments,
-          })
+        ? this.millCommands.edit(
+            stored.config.uuid,
+            changedFields<Partial<IMill>>(stored as IMill, {
+              ...fields,
+              attachments,
+            }),
+          )
         : this.millCommands.add({ ...fields, attachments }),
     );
     if (!saved) {

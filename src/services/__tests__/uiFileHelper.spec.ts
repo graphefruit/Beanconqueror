@@ -39,7 +39,7 @@ async function namesIn(path: string, directory: Directory): Promise<string[]> {
 
 describe('UIFileHelper', () => {
   let fileHelper: UIFileHelper;
-  let uiLog: { error: jasmine.Spy; info: jasmine.Spy };
+  let uiLog: { error: jasmine.Spy; info: jasmine.Spy; debug: jasmine.Spy };
 
   function setup(platforms: string[]): void {
     uiLog = Object.assign(createMockUILog(), {
@@ -1641,6 +1641,18 @@ describe('UIFileHelper', () => {
 
       expect(path).toMatch(new RegExp(`^roaster_${UUID}\\.jpg$`));
       expect(await namesIn('', Directory.Data)).toEqual([path]);
+    });
+
+    it('logs where the file is stored, not where it came from', async () => {
+      spyOn(window, 'fetch').and.resolveTo(new Response(new Blob(['png'])));
+
+      const path = await fileHelper.downloadExternalFile(
+        'https://example.invalid/shared.png',
+      );
+
+      const logged = JSON.stringify(uiLog.debug.calls.allArgs());
+      expect(logged).toContain(path);
+      expect(logged).not.toContain('example.invalid');
     });
 
     it('rejects and stores nothing when the download fails', async () => {

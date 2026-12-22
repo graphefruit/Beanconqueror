@@ -19,11 +19,10 @@ import type { IHandoffEnvelope } from '../../interfaces/brew/IHandoff';
 import { ServerBean } from '../../models/bean/serverBean';
 import {
   classifyCode,
-  matchesIntent,
+  reportedCode,
   type BeanLoadProblem,
 } from '../../stores/beans/bean-scan-rules';
 import { pluralKey } from '../../stores/core/plural-key';
-import { isSanremoProfileLink } from '../../stores/sanremo/own-profile-rules';
 import {
   BrewImportService,
   type IImportedBrew,
@@ -60,6 +59,11 @@ const WEBSITE_PAGE_WITHOUT_DATA =
 
 export function isWebsitePageWithoutData(url: string): boolean {
   return WEBSITE_PAGE_WITHOUT_DATA.test(url);
+}
+
+/** The length instead of the content: a brew handed over runs to hundreds of kilobytes. */
+function loggedLink(url: string): string {
+  return `${reportedCode(url)} (${url.length} chars)`;
 }
 
 interface ICreatedHandoffBean {
@@ -111,28 +115,13 @@ export class IntentHandlerService {
     });
   }
 
-  public static SUPPORTED_INTENTS = {
-    ADD_BEAN_ONLINE: 'ADD_BEAN_ONLINE',
-    ADD_USER_BEAN: 'ADD_USER_BEAN',
-    ADD_BREW: 'ADD_BREW',
-    ADD_BREWS: 'ADD_BREWS',
-  };
-
   public attachOnHandleOpenUrl() {
     // Only the native apps receive links from the OS.
     if (!this.platform.is('capacitor')) {
       return;
     }
     App.addListener('appUrlOpen', (event: URLOpenListenerEvent) => {
-      const matchedHandoff = this.handoffIntentName(event.url);
-      if (matchedHandoff !== undefined) {
-        this.uiLog.log('Deeplink matched', {
-          intent: matchedHandoff,
-          length: event.url.length,
-        });
-      } else {
-        this.uiLog.log('Deeplink matched', event);
-      }
+      this.uiLog.log('Deeplink matched: ' + loggedLink(event.url));
       if (isWebsitePageWithoutData(event.url)) {
         return;
       }
@@ -147,15 +136,7 @@ export class IntentHandlerService {
 
   public async handleQRCodeLink(_url) {
     await this.uiHelper.isBeanconqurorAppReady().then(async () => {
-      const url: string = _url;
-      const matchedHandoff = this.handoffIntentName(url);
-      if (matchedHandoff !== undefined) {
-        this.uiLog.log(
-          `Handle QR Code Link: ${matchedHandoff} (${url.length} chars)`,
-        );
-      } else {
-        this.uiLog.log('Handle QR Code Link: ' + url);
-      }
+      this.uiLog.log('Handle QR Code Link: ' + loggedLink(_url));
       await this.handleDeepLink(_url);
     });
   }
@@ -165,14 +146,7 @@ export class IntentHandlerService {
       if (_url) {
         await this.uiHelper.isBeanconqurorAppReady().then(async () => {
           const url: string = internalLinkFromNfcTagLink(_url) ?? _url;
-          const matchedHandoff = this.handoffIntentName(url);
-          if (matchedHandoff !== undefined) {
-            this.uiLog.log(
-              `Handle deeplink: ${matchedHandoff} (${url.length} chars)`,
-            );
-          } else {
-            this.uiLog.log('Handle deeplink: ' + url);
-          }
+          this.uiLog.log('Handle deeplink: ' + loggedLink(url));
           const code = classifyCode(url);
           switch (code.kind) {
             case 'sanremoProfile':
@@ -358,36 +332,6 @@ export class IntentHandlerService {
         true,
       );
     }
-  }
-
-  /**
-   * The handoff intent this URL carries, if it carries one.
-   *
-   * A handoff URL holds a whole brew and runs to hundreds of kilobytes, so the
-   * log records the intent and the length rather than the URL itself. Naming
-   * the intent that actually matched keeps a batch from being logged as a
-   * single brew.
-   */
-  private handoffIntentName(url: string): string | undefined {
-    // A profile of the Sanremo YOU; its name can be a person's name.
-    if (isSanremoProfileLink(url)) {
-      return 'SANREMO_PROFILE';
-    }
-    if (matchesIntent(url, IntentHandlerService.SUPPORTED_INTENTS.ADD_BREWS)) {
-      return IntentHandlerService.SUPPORTED_INTENTS.ADD_BREWS;
-    }
-    if (matchesIntent(url, IntentHandlerService.SUPPORTED_INTENTS.ADD_BREW)) {
-      return IntentHandlerService.SUPPORTED_INTENTS.ADD_BREW;
-    }
-    // A shared bean carries the whole bean, encoded, in its parameters.
-    if (/[?&]shareUserBean0=/.test(url)) {
-      return IntentHandlerService.SUPPORTED_INTENTS.ADD_USER_BEAN;
-    }
-    // The bean code of a tag stays out of the log.
-    if (/int\/bean\//i.test(url) || internalLinkFromNfcTagLink(url)) {
-      return 'INTERNAL_BEAN';
-    }
-    return undefined;
   }
 
   /**

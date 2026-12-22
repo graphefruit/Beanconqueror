@@ -191,15 +191,15 @@ export class Bean implements IBean {
     this.finished = storedYesNo(this.finished) ?? false;
     this.decaffeinated = storedYesNo(this.decaffeinated) ?? false;
     // Origins of old backups hold the same null and number forms. Fields an
-    // origin lacks stay missing, so that saving writes back what was stored.
+    // origin lacks stay missing, so that saving writes back what was stored;
+    // one stored as null itself, as 8.x could, lacks all of them.
     if (Array.isArray(beanObj.bean_information)) {
-      this.bean_information = beanObj.bean_information.map((origin) =>
-        origin
-          ? (storedFields(
-              createEmptyBeanInformation(),
-              origin,
-            ) as Partial<IBeanInformation> as IBeanInformation)
-          : origin,
+      this.bean_information = beanObj.bean_information.map(
+        (origin) =>
+          storedFields(
+            createEmptyBeanInformation(),
+            origin,
+          ) as Partial<IBeanInformation> as IBeanInformation,
       );
     }
 

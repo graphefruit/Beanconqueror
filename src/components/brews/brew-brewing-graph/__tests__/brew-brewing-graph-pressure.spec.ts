@@ -1,3 +1,5 @@
+import { Subject } from 'rxjs';
+
 import { makePressureDevice, PressureType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { FakeBle } from '../../../../test-utils/fake-ble';
@@ -182,7 +184,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     const component: BrewBrewingGraphComponent = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
-        brewComponent: { maximizeFlowGraphIsShown: false },
+        readings: new Subject(),
         formText: new CoveredText(),
         pressureEl: { nativeElement: pressure },
         temperatureEl: { nativeElement: temperature },

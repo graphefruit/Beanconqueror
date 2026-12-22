@@ -795,6 +795,15 @@ describe('VisualizerService', () => {
       ]);
     });
 
+    it('keeps the code of the shot out of the log', async () => {
+      answer = () => json(shot);
+
+      await service.importShotWithSharedCode('JRKJ');
+
+      expect(log.info).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(log.info.calls.allArgs())).not.toContain('JRKJ');
+    });
+
     it('opens the brew form with the graph of the shot', async () => {
       answer = () => json(shot);
 
