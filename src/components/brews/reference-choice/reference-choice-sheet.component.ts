@@ -255,7 +255,7 @@ const FILTER_ARCHIVE = 'archive';
               [class.first]="row.key === ends().first"
               [class.last]="row.key === ends().last"
             >
-              <ion-item [lines]="row.key === ends().last ? 'none' : 'full'">
+              <ion-item lines="full">
                 <ion-radio
                   [value]="row.key"
                   justify="start"

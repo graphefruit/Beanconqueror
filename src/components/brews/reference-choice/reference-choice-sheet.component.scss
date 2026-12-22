@@ -20,8 +20,11 @@
   padding-inline: var(--bq-gutter);
 }
 
+// Ionic sets 8 round the field; the row keeps it on the gutter.
 ion-searchbar {
   flex: 1;
+  min-width: 0;
+  padding: 0;
 }
 
 // The rows of "All" form one group, each row its own item of the list: the
@@ -42,6 +45,29 @@ ion-list.all {
     border-block-end-width: 1px;
     border-end-start-radius: var(--bq-radius-card);
     border-end-end-radius: var(--bq-radius-card);
+  }
+
+  // Ionic takes the line off the only row of an inset list, and the card
+  // rounds the corners of its first and last row: each of these rows is both.
+  // The line sits on top of the lower row, which is drawn later: on the
+  // bottom of the upper one the next row covered it where rows end between
+  // two pixels.
+  &.bq-rows:not(.first) > ion-item {
+    --border-width: 1px 0 0 0;
+
+    &::part(native),
+    > ion-radio {
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+  }
+
+  &.bq-rows:not(.last) > ion-item {
+    &::part(native),
+    > ion-radio {
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
   }
 }
 
