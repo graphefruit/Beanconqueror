@@ -334,7 +334,6 @@ export class BrewBrewingPreparationDeviceComponent
 
   public preparation: Preparation = undefined;
   public settings: Settings = undefined;
-  public PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   public customXeniaOptions = {
     cssClass: 'xenia-script-chooser',
