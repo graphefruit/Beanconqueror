@@ -182,7 +182,7 @@ const PREPARATION_SHEET: SheetOrder<PreparationRole> = {
 
 /**
  * The sheet "More actions" of "…" and of a long press on the card, in
- * groups (V5 T2): details and editing on top, then the brews, brewing,
+ * groups: details and editing on top, then the brews, brewing,
  * duplicating, the fields, the photos and the machine, then archiving and
  * deleting. Nothing of the former menu falls away; fields, photos and machine
  * are left to the rows of the detail, as the details are. A machine that can

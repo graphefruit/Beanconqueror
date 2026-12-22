@@ -98,7 +98,7 @@ test('fields pages', async ({ page }) => {
   await back(page);
 });
 
-// The fields of a method open from its detail (K9): one list and its preview.
+// The fields of a method open from its detail: one list and its preview.
 test('fields of a method', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithPreparations(page);

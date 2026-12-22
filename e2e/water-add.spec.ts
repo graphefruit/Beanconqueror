@@ -15,7 +15,7 @@ import {
 } from './support/waters';
 
 /**
- * Adding a water (V4 K3): the profiles come first, custom water on top, the
+ * Adding a water: the profiles come first, custom water on top, the
  * profiles of Third Wave Water and the others with their pictures and
  * values; a profile fills in the form, "Save" stores it. Closing with input
  * asks first.
@@ -64,7 +64,7 @@ test('the profiles come first, each with its picture and values', async ({
     'src',
     'assets/img/water-presets/empirical-water-glacial.png',
   );
-  // Dissolved solids by their name, not "TDS" (V4 K3).
+  // Dissolved solids by their name, not "TDS".
   await expect(glacial).toContainText(
     'Total dissolved solids\u00a070.2\u00a0ppm',
   );
@@ -116,7 +116,7 @@ test('a profile fills in the form and is stored with its minerals', async ({
       potassium: 0,
       tds: 150,
       general_hardness_type: 'MG_L',
-      // Minerals are in mg/l, also those a maker gives no number for (V4 K3).
+      // Minerals are in mg/l, also those a maker gives no number for.
       chloride_type: 'MG_L',
       sulfate_type: 'MG_L',
       tds_type: 'PPM',
@@ -135,7 +135,7 @@ test('a custom water starts with the units of the language, one row sets the uni
   await openAddWater(page);
   await page.getByRole('button', { name: /^Custom water,/ }).click();
 
-  // English: hardness in ppm as CaCO3, minerals in mg/l (V4 K3).
+  // English: hardness in ppm as CaCO3, minerals in mg/l.
   await expect(
     page.getByRole('button', {
       name: 'Unit of the hardness, parts per million as calcium carbonate',

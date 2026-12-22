@@ -19,7 +19,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 
 /**
- * A value the typed text names, offered as a filter (V5 T3): its field
+ * A value the typed text names, offered as a filter: its field
  * ("Bean"), its name in three parts around the match, and its brews.
  */
 export interface HeadSuggestion {

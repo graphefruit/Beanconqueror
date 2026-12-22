@@ -96,7 +96,7 @@ export const DEVICE_STATE_KEY = {
       <!-- What else belongs to the connection, e.g. keeping it in the background. -->
       <ng-content />
     </ion-list>
-    <!-- Pills below the card, as on the page of one of two scales (V5 T12). -->
+    <!-- Pills below the card, as on the page of one of two scales. -->
     <div class="bq-btnline device-buttons">
       @if (connection() === 'connected') {
         <ion-button

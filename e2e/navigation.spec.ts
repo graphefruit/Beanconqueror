@@ -123,7 +123,7 @@ const FORMER_MENU_PAGES = [
     title: 'Water',
     switchOn: 'Water',
     // The list head of the equipment: the title below the bar, Back named
-    // after the profile (V4 2.1).
+    // after the profile.
     listHead: true,
   },
   {
@@ -328,7 +328,7 @@ test('the statistics card on Home opens the statistics in the Home tab', async (
   await expect(page).toHaveURL(/\/home\/dashboard$/);
 });
 
-// The statistics have the title of a V4 list: it scrolls with the page, the bar keeps Back.
+// The statistics have the title of a redesigned list: it scrolls with the page, the bar keeps Back.
 test('the statistics open from the profile and from their former link, and lead back to the profile', async ({
   page,
 }) => {
@@ -360,14 +360,14 @@ test('the statistics open from the profile and from their former link, and lead 
   await expectProfileTabSelected(page);
 });
 
-/** Whether the screen title is cut: in the header, or as the heading of a V4 list head. */
+/** Whether the screen title is cut: in the header, or as the heading of a list head. */
 async function screenTitleIsCut(page: Page, title: string): Promise<boolean> {
   const span = page
     .getByRole('heading', { level: 1, name: title, exact: true })
     .filter({ visible: true });
   await expect(span).toBeVisible();
   return span.evaluate((element) => {
-    // The title of a V4 list is the heading of its head, which wraps.
+    // The title of a redesigned list is the heading of its head, which wraps.
     const inner =
       element
         .closest('ion-title')

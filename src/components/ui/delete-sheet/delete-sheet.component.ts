@@ -46,7 +46,7 @@ const CHOSEN = 'chosen';
  * Asked before an entry with brews is deleted: "Used in N brews", or
  * "Delete “Tap”?" with the brews in the text (`titlePlural`), with
  * archiving as the main answer over the full width and deleting as a text
- * button in the accent with the bin (V4 B2). Closes with the answer, or
+ * button in the accent with the bin. Closes with the answer, or
  * without one.
  */
 @Component({
@@ -74,12 +74,12 @@ const CHOSEN = 'chosen';
       margin: 0;
     }
 
-    /* Only deleting is red; "Cancel" is no second danger (V5 T13). */
+    /* Only deleting is red; "Cancel" is no second danger. */
     .answers ion-button.cancel {
       --color: var(--bq-text-primary);
     }
 
-    /* The text right below the head: 8 to 12 under the title (V4 B2). */
+    /* The text right below the head: 8 to 12 under the title. */
     ion-content {
       --padding-top: 0;
     }

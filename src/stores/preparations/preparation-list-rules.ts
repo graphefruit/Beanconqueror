@@ -198,7 +198,7 @@ export type ListRow<P> =
     };
 
 /**
- * The method a wide tablet shows beside the list (K11): the chosen one while
+ * The method a wide tablet shows beside the list: the chosen one while
  * a card of the list holds it, else the first card.
  */
 export function paneChoice<P>(

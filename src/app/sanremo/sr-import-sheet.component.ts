@@ -33,8 +33,7 @@ import { closeSrSheet, SR_APPLY } from './sr-sheet';
 import { srLine, srText } from './sr-text';
 
 /**
- * A profile from a link or a file before it is saved (K9 "Profil aus
- * Link"): name, stages, curve and what changes on saving. It is saved as a
+ * A profile from a link or a file before it is saved: name, stages, curve and what changes on saving. It is saved as a
  * new profile only with "Save"; a damaged link saves nothing.
  */
 @Component({

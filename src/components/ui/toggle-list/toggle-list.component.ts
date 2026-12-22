@@ -38,7 +38,7 @@ export interface ToggleListRow {
 }
 
 /**
- * One sortable list of switches (V5 T9 and T11): per entry a row of at least
+ * One sortable list of switches: per entry a row of at least
  * 52 with its name, a switch and a handle to drag it. A tap on the name asks
  * the page to open the sheet of the entry, which moves it without dragging.
  * The ids of the rows are `idPrefix` and the key.

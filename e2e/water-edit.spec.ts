@@ -17,7 +17,7 @@ import {
 } from './support/waters';
 
 /**
- * Editing and duplicating a water (V4 K3): what "Save" stores, rewriting
+ * Editing and duplicating a water: what "Save" stores, rewriting
  * only the values that were changed, and the question before dropping
  * changes.
  */
@@ -190,7 +190,7 @@ test('the hardness is taken from calcium and magnesium, only into its own field'
   const before = data.WATER.find((water) => water.name === WATERS.tap)!;
 
   await waterBarAction(page, WATERS.tap, 'Edit');
-  // Calcium 40 and magnesium 12 mg/l are 8.4 °dH (V4 K3).
+  // Calcium 40 and magnesium 12 mg/l are 8.4 °dH.
   await page
     .getByRole('button', {
       name: 'Calculate from calcium and magnesium, gives 8.4 degrees of German hardness',

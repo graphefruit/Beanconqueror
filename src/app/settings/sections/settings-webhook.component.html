@@ -4,7 +4,7 @@
     <ion-toggle id="webhook.active" justify="space-between" [checked]="settings().brew_by_weight_webhook.active"
       (ionChange)="editor.change({ brew_by_weight_webhook: { active: $event.detail.checked } })">
       <span class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE" | translate }}</span>
-      <!-- What it is for (V5 T7 point 8); where it stays out is said under its stop. -->
+      <!-- What it is for; where it stays out is said under its stop. -->
       <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE_TOOLTIP" | translate }}</p>
     </ion-toggle>
   </ion-item>
@@ -63,7 +63,7 @@
   }
 </ion-list>
 @if (settings().brew_by_weight_webhook.active) {
-<!-- Below the card, as in the concept (V5 T7). -->
+<!-- Below the card, as in the concept. -->
 <div class="webhook-test">
   <ion-button class="bq-secondary" fill="outline" (click)="testWebhook()">
     <ion-icon aria-hidden="true" name="flash-outline" slot="start" />

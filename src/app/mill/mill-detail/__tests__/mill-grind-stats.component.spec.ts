@@ -122,7 +122,7 @@ describe('MillGrindStatsComponent', () => {
       'V60 · 4×',
       '22–25 · best ★ 4.5 at 24',
     ]);
-    // A list, not a slider (V5 T10): no bar, no axis, no legend of marks.
+    // A list, not a slider: no bar, no axis, no legend of marks.
     for (const drawn of ['.track', '.range', '.dot', '.axis', '.legend']) {
       expect(element.querySelector(drawn)).withContext(drawn).toBeNull();
     }

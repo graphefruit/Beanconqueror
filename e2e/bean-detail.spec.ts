@@ -34,7 +34,7 @@ test('the details of a blend show its values in groups and each variety with its
 }) => {
   await startWithBeans(page);
 
-  // Details are the first entry of the sheet "More actions" (V5 T1).
+  // Details are the first entry of the sheet "More actions".
   await findBean(page, BEANS.blend);
   await beanAction(page, BEANS.blend, 'Details');
   await expect(detailTitle(page)).toHaveText('Bean');

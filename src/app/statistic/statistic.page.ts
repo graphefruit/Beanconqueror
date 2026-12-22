@@ -35,7 +35,7 @@ import { injectStatisticTexts } from './statistic-texts';
 import { PAGE_TITLES, Quantity, quantity, words } from './statistic-view';
 
 /**
- * The overview "Statistics" (V5 T11): the period as one row and the five
+ * The overview "Statistics": the period as one row and the five
  * pages as rows, each with its number in the period. On a wide tablet the
  * chosen page stands beside the overview, and the period only there.
  */

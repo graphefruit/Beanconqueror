@@ -114,7 +114,7 @@ export function millLead(
 }
 
 /**
- * The line below the name in the grinder list (V5 T10, 3.2): what the
+ * The line below the name in the grinder list: what the
  * grinder is and its brews (`count` words them), each part that is known;
  * the last use is a value of the opened card, as for every equipment.
  */
@@ -131,7 +131,7 @@ export function millSubline(
 }
 
 /**
- * The line below a grinder in "Choose grinder" (V4 K10 frame 16): its kind
+ * The line below a grinder in "Choose grinder": its kind
  * when known, its kind of scale and its brews (`count` words them).
  */
 export function millPickSubline(

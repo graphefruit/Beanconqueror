@@ -446,7 +446,7 @@ export class BeansPage {
 
   /**
    * What shows without a card: no bean yet, none in stock, or nothing found
-   * with a sentence about matching archived beans (V5 T3, Jan 11.12.).
+   * with a sentence about matching archived beans.
    */
   public readonly empty = computed(() => {
     const list = this.rows();

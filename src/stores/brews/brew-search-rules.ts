@@ -1,5 +1,5 @@
 /**
- * The suggestions of the brew search (V5 T3): values of beans, methods and
+ * The suggestions of the brew search: values of beans, methods and
  * grinders the typed text names, each a filter to set. Pure functions of the
  * rows of the brew list.
  */
@@ -179,7 +179,7 @@ function matchOf(
 }
 
 /**
- * The best `max` candidates for `query` (V5 T3): those that start a word
+ * The best `max` candidates for `query`: those that start a word
  * with it before those that only hold it, then the most brews, then the
  * newest brew.
  */

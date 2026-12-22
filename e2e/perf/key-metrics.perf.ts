@@ -226,7 +226,7 @@ for (const tier of TIERS) {
       await startWithData(page, tier, testInfo);
       await tab(page, 'Brews').click();
       await waitUntilSettled(page, PAGES.brews.content(tier), 'input');
-      // 8.8.2: "Brew options" and an action sheet; V5: the opened card has "Edit" in its bar.
+      // 8.8.2: "Brew options" and an action sheet; now the opened card has "Edit" in its bar.
       const cards = brewCards(page);
       if ((await cards.count()) > 0) {
         await brewCardHead(cards.first()).click();

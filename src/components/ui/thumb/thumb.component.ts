@@ -10,7 +10,7 @@ import { IonIcon } from '@ionic/angular';
 import { AsyncImageComponent } from '../../async-image/async-image.component';
 
 /**
- * The picture of an entry in a list (V5 T10): a sand tile of 40 with the
+ * The picture of an entry in a list: a sand tile of 40 with the
  * drawing (`icon`), a picture of the app (`image`) shown whole over it, and
  * the photo (`photo`) filling it when there is one.
  * The drawing lies below the photo, so it shows while the photo loads or
