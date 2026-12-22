@@ -80,13 +80,25 @@ const REDESIGN_SYNTAX = [
 const SESSION_IMPORTS = [
   ...REDESIGN_IMPORTS,
   {
-    group: ['**/app/**', '**/components/**', '**/popover/**'],
+    group: [
+      '**/app/**',
+      '**/components/**',
+      '**/directive/**',
+      '**/pipes/**',
+      '**/popover/**',
+    ],
     message:
       'Screens and components read the brew session; it knows none (R4).',
   },
   {
-    regex: '^@(ionic|capacitor)',
-    message: 'The brew session runs without Ionic and native plugins.',
+    group: ['**/native/**'],
+    message: 'The brew session runs without native plugins.',
+  },
+  {
+    // Every package but these: a list of the plugins would let the next one pass.
+    regex: '^(?!\\.|src/|@angular/|(rxjs|moment)(/|$))',
+    message:
+      'The brew session runs without Ionic, plugins and a DOM; its packages are rxjs and moment.',
   },
   {
     regex: '^@angular/',

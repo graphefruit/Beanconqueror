@@ -1572,10 +1572,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - The brew session runs a brew without a screen: clock, recording, scale,
   sensors and machine. The brew form, the barista mode and the live view read
   it; it hands measured values to whoever opened it and never writes into a
-  `Brew`. It imports no screen, no component, no Ionic and no native plugin, and
-  of Angular only signals, so a brew is tested without a DOM; the service that
-  opens a session for a screen will be the one exception. ESLint checks this
-  (`eslint.config.mjs`). What has not moved there yet still sits in the
+  `Brew`. It imports no screen, no component and no native plugin, and of the
+  packages only `rxjs`, `moment` and the signals of Angular, so a brew is tested
+  without a DOM; the service that opens a session for a screen will be the one
+  exception. ESLint checks this (`eslint.config.mjs`), and
+  `e2e/layers.check.ts` tries its lists with the packages and folders of the
+  app. What has not moved there yet still sits in the
   [components of the brew form](#coupling-in-the-brew-area).
 - Rules, data classes and interfaces import no service, no store and no UI;
   what they need comes in as a parameter. For `src/brew-session/rules/` ESLint

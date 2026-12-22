@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { ESLint, Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
+
+/**
+ * ESLint holds the layers with lists of patterns (eslint.config.mjs). A list
+ * that misses a folder or a package says nothing: the import just passes. So
+ * the lists are tried here with the folders and packages the app has.
+ */
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SESSION = 'src/brew-session/probe.ts';
+
+const eslint = new ESLint({ cwd: ROOT });
+
+/** Those of the lines that may stand in the file. */
+async function allowedIn(
+  file: string,
+  lines: readonly string[],
+): Promise<string[]> {
+  const config = await eslint.calculateConfigForFile(join(ROOT, file));
+  const linter = new Linter();
+  return lines.filter((line) => {
+    const problems = linter.verify(
+      line,
+      {
+        files: ['**/*.ts'],
+        languageOptions: { parser: tseslint.parser },
+        rules: {
+          'no-restricted-imports': config?.rules?.['no-restricted-imports'],
+          'no-restricted-syntax': config?.rules?.['no-restricted-syntax'],
+        },
+      },
+      'probe.ts',
+    );
+    assert.ok(!problems.some(({ fatal }) => fatal), `cannot parse: ${line}`);
+    return problems.length === 0;
+  });
+}
+
+const importOf = (source: string) => `import { it } from '${source}';`;
+
+describe('the brew session', () => {
+  test('uses rxjs and moment of the packages of the app', async () => {
+    const { dependencies, devDependencies } = JSON.parse(
+      readFileSync(join(ROOT, 'package.json'), 'utf8'),
+    ) as Record<string, Record<string, string>>;
+    const packages = Object.keys({ ...dependencies, ...devDependencies });
+    assert.deepEqual(await allowedIn(SESSION, packages.map(importOf)), [
+      importOf('moment'),
+      importOf('rxjs'),
+    ]);
+  });
+
+  test('uses the signals and types of Angular', async () => {
+    const signals = [
+      "import { computed, signal, untracked } from '@angular/core';",
+      "import type { Signal } from '@angular/core';",
+    ];
+    assert.deepEqual(
+      await allowedIn(SESSION, [
+        ...signals,
+        "import { inject } from '@angular/core';",
+        "import { toSignal } from '@angular/core/rxjs-interop';",
+      ]),
+      signals,
+    );
+  });
+
+  test('knows no screen and no plugin of the app', async () => {
+    const folders = [
+      'app',
+      'components',
+      'directive',
+      'native',
+      'pipes',
+      'popover',
+    ];
+    assert.deepEqual(
+      await allowedIn(
+        SESSION,
+        folders.map((folder) => importOf(`../${folder}/it`)),
+      ),
+      [],
+    );
+  });
+});
