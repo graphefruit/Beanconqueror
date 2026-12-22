@@ -67,15 +67,32 @@ export function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
   );
 }
 
+/** What `value` says for each moment, one every `ms`. */
+function readings(
+  seconds: number,
+  value: (second: number) => number,
+  ms: number,
+): number[][] {
+  return Array.from({ length: (seconds * 1000) / ms }, (_, i) => [
+    i * ms,
+    value((i * ms) / 1000),
+  ]);
+}
+
 /** A scale that reports every tenth of a second what `grams` says for it. */
 export function weighed(
   seconds: number,
   grams: (second: number) => number,
 ): Recording {
-  return {
-    readings: Array.from({ length: seconds * 10 }, (_, tenth) => [
-      tenth * 100,
-      Math.round(grams(tenth / 10) * 10) / 10,
-    ]),
-  };
+  const shown = (second: number) => Math.round(grams(second) * 10) / 10;
+  return { readings: readings(seconds, shown, 100) };
+}
+
+/** A pressure sensor that reports every `ms` what `bar` says for it. */
+export function pressed(
+  seconds: number,
+  bar: (second: number) => number,
+  ms = 100,
+): Recording {
+  return { pressure: readings(seconds, bar, ms) };
 }

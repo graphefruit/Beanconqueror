@@ -5,7 +5,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
-import { inNumbers, least, rounded, weighed } from './brew-in-numbers';
+import { inNumbers, least, pressed, rounded, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   brewSessionDriver,
@@ -261,6 +261,26 @@ describe('Brew session', () => {
         .toBe(1.37);
       expect(brew.brew_time).toBe(27);
       expect(toSensor).toEqual(['ZERO', 'ENABLE']);
+    });
+
+    it('does not end within the first ten seconds', async () => {
+      await open(ESPRESSO);
+      await driver.play(pressed(13, (second) => (second < 6 ? 9 : 0)));
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBe(11);
+    });
+
+    it('does not end before the sensor has reported a hundred times', async () => {
+      await open(ESPRESSO);
+      await driver.play(pressed(25, (second) => (second < 12 ? 9 : 0), 200));
+      expect(phase()).toBe('done');
+      expect(driver.result().flow.pressureFlow.length).toBe(100);
+    });
+
+    it('does not end when the pressure never reached one bar', async () => {
+      await open(ESPRESSO);
+      await driver.play(pressed(20, (second) => (second < 15 ? 0.9 : 0)));
+      expect(phase()).toBe('running');
     });
 
     it('takes a reading above 15 bar as none', async () => {
