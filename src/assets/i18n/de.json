@@ -1523,6 +1523,7 @@
     "BEAN_ARCHIVE_SHEET_KEEP_OTHER": "Deine {{count}} Brühungen bleiben.",
     "BEAN_ARCHIVE_SHEET_WHERE": "Du findest die Bohne im Filter unter „Archiv“.",
     "BEAN_ARCHIVE_SHEET_LEFT": "Noch {{grams}} g übrig – die Packung scheint aufgebraucht.",
+    "BEAN_ARCHIVE_SHEET_FROZEN": "Alles eingefroren.",
     "BEAN_ARCHIVE_SHEET_SUGGESTED_ONE": "Vorschlag aus einer bewerteten Brühung",
     "BEAN_ARCHIVE_SHEET_SUGGESTED_TWO": "Vorschlag aus {{count}} bewerteten Brühungen",
     "BEAN_ARCHIVE_SHEET_SUGGESTED_FEW": "Vorschlag aus {{count}} bewerteten Brühungen",

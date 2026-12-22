@@ -204,6 +204,19 @@ describe('BeanArchiveFlow', () => {
     expect(toast.showUndoToast).toHaveBeenCalledTimes(1);
   });
 
+  it('says in the sheet that all of the bag was frozen, and archives at once without fields to ask', async () => {
+    expect(await flow.archive(bean, { frozen: true })).toBeTrue();
+    expect(shown().frozen).toBeTrue();
+    expect(shown().left).toBeUndefined();
+
+    ask.calls.reset();
+    settings.bean_manage_parameters.rating = false;
+    settings.bean_manage_parameters.note = false;
+    expect(await flow.archive(bean, { frozen: true })).toBeTrue();
+    expect(ask).not.toHaveBeenCalled();
+    expect(commands.archive).toHaveBeenCalledTimes(2);
+  });
+
   it('asks only the note when the rating is hidden, keeping the stored rating', async () => {
     settings.bean_manage_parameters.rating = false;
 

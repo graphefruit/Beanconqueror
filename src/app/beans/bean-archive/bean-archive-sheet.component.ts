@@ -22,7 +22,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
-import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import {
   setSheetDismissible,
   SheetHeadComponent,
@@ -52,6 +51,8 @@ export interface BeanArchiveSheetProps {
   readonly note: string;
   /** The grams a brew left in the bag, when the sheet came up by itself. */
   readonly left?: number;
+  /** All of the bag went into frozen portions. */
+  readonly frozen?: boolean;
   readonly language: string;
   /** Stores the answer and resolves whether it was stored; reports a failure itself. */
   readonly save: (values: ArchivedValues) => Promise<boolean>;
@@ -80,7 +81,6 @@ const FLOWING_ANSWERS_SCALE = 1.75;
     IonContent,
     IonFooter,
     SheetHeadComponent,
-    FieldRowComponent,
     StarRatingComponent,
     StepperComponent,
     CellGridComponent,
@@ -91,22 +91,52 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       --padding-top: 0;
     }
 
+    /* A word of the sentence moves down whole; only one wider than the
+       line at a large text size is hyphenated. */
     .text {
       margin-block-start: 0;
       padding-inline: var(--bq-gutter);
+      overflow-wrap: break-word;
+      hyphenate-limit-chars: 16 6 6;
+      -webkit-hyphenate-limit-before: 6;
+      -webkit-hyphenate-limit-after: 6;
     }
 
-    .hint {
-      margin: var(--bq-space-1) 0 0;
+    /* The label over the stars, as a heading of the field: the stars get
+       the full line and the chosen number stands after them. */
+    .rating {
+      display: flex;
+      flex-direction: column;
+      gap: var(--bq-space-1);
+      margin-block-end: var(--bq-space-3);
       padding-inline: var(--bq-gutter);
+    }
+
+    .label {
       font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
+      line-height: var(--bq-leading-subhead);
+      font-weight: 600;
       color: var(--bq-text-secondary);
     }
 
-    .rating {
-      display: block;
-      margin-block-end: var(--bq-space-3);
+    .stars {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .number {
+      margin-inline-start: var(--bq-space-2);
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
     }
 
     .answers {
@@ -136,18 +166,25 @@ const FLOWING_ANSWERS_SCALE = 1.75;
     <ion-content>
       <p class="bq-measure text" [id]="leadId">{{ lead() }}</p>
       @if (asks().rating) {
-        <app-field-row #ratingRow class="rating" label="BREW_DATA_RATING">
+        <div class="rating">
+          <span class="label" aria-hidden="true">{{
+            'BREW_DATA_RATING' | translate
+          }}</span>
           @if (rating().stars) {
-            <app-star-rating
-              [label]="'BREW_DATA_RATING' | translate"
-              [describedBy]="suggested() ? hintId : null"
-              [value]="value()"
-              (valueChange)="choose($event)"
-            />
+            <div class="stars">
+              <app-star-rating
+                [label]="'BREW_DATA_RATING' | translate"
+                [describedBy]="suggested() ? hintId : null"
+                [value]="value()"
+                (valueChange)="choose($event)"
+              />
+              <!-- The checked star says the number already. -->
+              <span class="number" aria-hidden="true">{{ ratingText() }}</span>
+            </div>
           } @else {
             <app-stepper
               [label]="'BREW_DATA_RATING' | translate"
-              [controlId]="ratingRow.labelId + '-value'"
+              controlId="bean-archive-rating"
               [value]="value()"
               [min]="0"
               [max]="rating().max"
@@ -157,10 +194,10 @@ const FLOWING_ANSWERS_SCALE = 1.75;
               (announce)="announce($event)"
             />
           }
-        </app-field-row>
-        @if (suggested()) {
-          <p class="hint" [id]="hintId">{{ suggested() }}</p>
-        }
+          @if (suggested()) {
+            <p class="hint" [id]="hintId">{{ suggested() }}</p>
+          }
+        </div>
       }
       @if (asks().note) {
         <app-cell-grid>
@@ -217,6 +254,7 @@ export class BeanArchiveSheetComponent {
   public readonly rating = input.required<BeanRatingControl>();
   public readonly note = input('');
   public readonly left = input<number | undefined>(undefined);
+  public readonly frozen = input(false);
   public readonly language = input('en');
   public readonly save =
     input.required<(values: ArchivedValues) => Promise<boolean>>();
@@ -235,6 +273,12 @@ export class BeanArchiveSheetComponent {
     () => this.textScale() >= FLOWING_ANSWERS_SCALE,
   );
 
+  /** The chosen rating after the stars, "–" without one. */
+  protected readonly ratingText = computed(() => {
+    const value = this.value();
+    return value > 0 ? numberText(value, this.language(), { max: 1 }) : '–';
+  });
+
   /** "4 g left – the bag looks finished. Your 9 brews stay. You'll find …" */
   protected readonly lead = computed(() => {
     const brews = this.brews();
@@ -245,6 +289,7 @@ export class BeanArchiveSheetComponent {
         : this.text('BEAN_ARCHIVE_SHEET_LEFT', {
             grams: numberText(left, this.language(), { max: 1 }),
           }),
+      this.frozen() ? this.text('BEAN_ARCHIVE_SHEET_FROZEN') : '',
       brews === 0
         ? ''
         : this.text(

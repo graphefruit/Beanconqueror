@@ -33,6 +33,7 @@ describe('BeanArchiveSheetComponent', () => {
       rating: BeanRatingControl;
       note: string;
       left: number;
+      frozen: boolean;
     }> = {},
   ): HTMLElement {
     fixture = TestBed.createComponent(BeanArchiveSheetComponent);
@@ -46,6 +47,7 @@ describe('BeanArchiveSheetComponent', () => {
     fixture.componentRef.setInput('rating', inputs.rating ?? STARS);
     fixture.componentRef.setInput('note', inputs.note ?? '');
     fixture.componentRef.setInput('left', inputs.left);
+    fixture.componentRef.setInput('frozen', inputs.frozen ?? false);
     fixture.componentRef.setInput('language', 'de');
     fixture.componentRef.setInput('save', save);
     fixture.detectChanges();
@@ -108,6 +110,49 @@ describe('BeanArchiveSheetComponent', () => {
     );
   });
 
+  it('says the bag went into the freezer when all of it was frozen', () => {
+    expect(
+      render({ frozen: true, brews: 9 }).querySelector('#bean-archive-lead')
+        ?.textContent,
+    ).toBe(
+      'Alles eingefroren. Deine 9 Brühungen bleiben. Du findest die Bohne im Filter unter „Archiv“.',
+    );
+  });
+
+  /** A copy on the page to measure, as neither the modal nor its content draw what they hold here. */
+  function drawn(element: HTMLElement, selector: string): HTMLElement {
+    return document.body.appendChild(
+      element.querySelector(selector).cloneNode(true),
+    ) as HTMLElement;
+  }
+
+  it('heads the rating with its label over the stars and shows the number after them', () => {
+    const rating = drawn(render(), '.rating');
+    const label = rating.querySelector<HTMLElement>('.label');
+    const stars = rating.querySelector<HTMLElement>('app-star-rating');
+
+    expect(label.textContent.trim()).toBe('Bewertung');
+    expect(getComputedStyle(label).fontWeight).toBe('600');
+    // The label stands above the stars, not beside them.
+    expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      stars.getBoundingClientRect().top + 1,
+    );
+    expect(rating.querySelector('.stars .number').textContent.trim()).toBe('4');
+    rating.remove();
+
+    const unrated = render({ rating: { ...STARS, value: 0 } });
+    expect(unrated.querySelector('.number').textContent.trim()).toBe('–');
+  });
+
+  it('hyphenates only a word wider than the line in its sentence', () => {
+    const lead = drawn(render(), '#bean-archive-lead');
+
+    expect(
+      getComputedStyle(lead).getPropertyValue('hyphenate-limit-chars'),
+    ).toBe('16 6 6');
+    lead.remove();
+  });
+
   it('stores the chosen rating and the note, then closes with them', async () => {
     const element = render({ note: 'Johannisbeere' });
     element.querySelectorAll<HTMLElement>('[role="radio"]')[1].click();
@@ -158,7 +203,7 @@ describe('BeanArchiveSheetComponent', () => {
     expect(stepped.querySelector('app-cell')).toBeNull();
 
     const noteOnly = render({ asks: { rating: false, note: true } });
-    expect(noteOnly.querySelector('app-field-row')).toBeNull();
+    expect(noteOnly.querySelector('.rating')).toBeNull();
     expect(noteOnly.querySelector('#bean-archive-hint')).toBeNull();
     expect(noteOnly.querySelector('app-cell')).not.toBeNull();
   });
