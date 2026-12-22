@@ -9,7 +9,7 @@ import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { advance } from '../../test-utils/fake-clock';
+import { advance, drainMicrotasks } from '../../test-utils/fake-clock';
 import type {
   BrewResult,
   BrewSessionDriver,
@@ -66,16 +66,21 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       setup.mode === 'form' ? BrewAddComponent : BaristaPage,
     );
     let loaded = false;
-    let watched = false;
+    // Round by round: a form with nothing to wait for loads within one advance().
+    for (
+      let round = 0;
+      !this.page.brewBrewing && round < FRAMES_TO_BUILD;
+      round++
+    ) {
+      jasmine.clock().tick(0);
+      await drainMicrotasks();
+    }
+    this.page.brewBrewing?.loaded.subscribe(() => (loaded = true));
     for (let frame = 0; frame < FRAMES_TO_BUILD; frame++) {
       await advance();
-      if (!watched && this.page.brewBrewing) {
-        watched = true;
-        this.page.brewBrewing.loaded.subscribe(() => (loaded = true));
-      }
     }
     await this.wait(OPENING_MS);
-    if (!loaded) {
+    if (!loaded && !setup.unanswered) {
       throw new Error('The brew was not ready in time');
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
@@ -163,6 +168,21 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public async enterFirstDrip(seconds: number): Promise<void> {
+    this.find(
+      '[label-id=brewFirstDripTime] ion-input',
+      'field for the time of the first drip',
+    ).click();
+    await advance();
+    const displayingTime = new Date(2026, 0, 15, 0, 0, seconds).toISOString();
+    this.around.closeDialog('datetime-popover', { data: { displayingTime } });
+    await advance();
+  }
+
+  public shareMachine(): () => void {
+    return this.around.shareMachine();
+  }
+
   public async connectScale(scale: RecordedScale): Promise<void> {
     this.scale = scale;
     this.scaleConnected = true;
@@ -237,6 +257,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await advance(AFTERWARDS_MS);
       return [...this.around.errors, ...this.running()];
     } finally {
+      this.machine?.uninstall?.();
       this.around.tearDown();
     }
   }
