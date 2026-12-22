@@ -66,7 +66,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
     getScaleType: () => ScaleType.DECENT,
     resetSmoothedValue: () => undefined,
     setDoubleWeight: () => undefined,
-    setOldWeight: () => undefined,
     tare: () => undefined,
   };
   const pressureDevice = {

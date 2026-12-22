@@ -103,10 +103,6 @@ export class BluetoothScale {
     return 0;
   }
 
-  public setOldWeight(_weight: number) {
-    this.weight.old = _weight;
-  }
-
   protected setBattery(percent: unknown): void {
     if (typeof percent !== 'number' || Number.isNaN(percent)) {
       return;

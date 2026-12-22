@@ -2980,7 +2980,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** What the brew takes over of a reading; the scale goes on from there. */
+  /** What the brew takes over of a reading; an empty scale then smooths anew. */
   private mutateWeightAndSeeAnomalys(
     _scaleChange: ScaleReading,
     _scale: BluetoothScale,
@@ -2996,9 +2996,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         settled: this.scaleHasSettled(),
       },
     );
-    if (effect.oldWeight !== undefined) {
-      _scale.setOldWeight(effect.oldWeight);
-    }
     if (effect.resetSmoothing) {
       _scale.resetSmoothedValue();
     }

@@ -31,10 +31,9 @@ export interface WeightFilter {
   readonly settled: boolean;
 }
 
-/** What to set at the scale, so that its next reading goes on from this one. */
+/** What has to be done at the scale before its next reading. */
 export interface ScaleEffect {
-  /** The weight that was kept in place of a refused one. */
-  readonly oldWeight?: number;
+  /** It is empty: what comes next is smoothed from 0 g, not from what lay on it. */
   readonly resetSmoothing: boolean;
 }
 
@@ -85,7 +84,7 @@ export function filterWeight(
       smoothed: empty ? 0 : reading.smoothed,
       oldSmoothed: empty ? 0 : reading.oldSmoothed,
     },
-    effect: { oldWeight: refused ? actual : undefined, resetSmoothing: empty },
+    effect: { resetSmoothing: empty },
   };
 }
 

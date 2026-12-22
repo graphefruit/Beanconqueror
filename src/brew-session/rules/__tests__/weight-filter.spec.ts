@@ -76,9 +76,6 @@ function weigh(
       ...AN_ESPRESSO,
       ...filter,
     });
-    if (effect.oldWeight !== undefined) {
-      scale.setOldWeight(effect.oldWeight);
-    }
     if (effect.resetSmoothing) {
       scale.resetSmoothedValue();
     }
@@ -140,10 +137,10 @@ describe('filterWeight', () => {
       expect(takenOver([24, 31, 30], BARISTA)).toEqual([24, 24, 24]);
     });
 
-    it('sets the scale back to the weight before', () => {
+    it('has the weight before as the one before it too, and leaves the scale alone', () => {
       const { reading, effect } = filtered({ actual: 259 }, [18, 20]);
-      expect(effect).toEqual({ oldWeight: 20, resetSmoothing: false });
       expect(reading.old).toBe(20);
+      expect(effect).toEqual({ resetSmoothing: false });
     });
 
     it('is not checked before two weights are known', () => {
@@ -155,10 +152,9 @@ describe('filterWeight', () => {
   describe('for an espresso below zero', () => {
     it('keeps the last weight while the weight stood still or rose', () => {
       expect(weightOf({ actual: -25.9 }, [10, 11, 12])).toBe(12);
-      const { reading, effect } = filtered({ actual: -5 }, [12, 12, 12]);
+      const { reading } = filtered({ actual: -5 }, [12, 12, 12]);
       expect(reading.actual).toBe(12);
       expect(reading.old).toBe(12);
-      expect(effect.oldWeight).toBe(12);
     });
 
     it('keeps the last weight when only the last reading fell, or rose again', () => {
@@ -167,9 +163,9 @@ describe('filterWeight', () => {
     });
 
     it('takes the weight over while the cup is being emptied', () => {
-      const { reading, effect } = filtered({ actual: -3 }, [12, 8, 4]);
+      const { reading } = filtered({ actual: -3, old: 4 }, [12, 8, 4]);
       expect(reading.actual).toBe(-3);
-      expect(effect.oldWeight).toBeUndefined();
+      expect(reading.old).toBe(4);
     });
 
     it('is not checked before three weights are known', () => {
@@ -255,14 +251,12 @@ describe('filterWeight', () => {
 
     it('takes the last weight in place of more, not the old weight of the scale', () => {
       for (const style of [ESPRESSO, POUR_OVER]) {
-        const { reading, effect } = filtered(
-          { actual: 6553.5, old: 7 },
-          [20, 21],
-          { ...lunar, style },
-        );
+        const { reading } = filtered({ actual: 6553.5, old: 7 }, [20, 21], {
+          ...lunar,
+          style,
+        });
         expect(reading.actual).toBe(21);
         expect(reading.old).toBe(7);
-        expect(effect.oldWeight).toBeUndefined();
       }
     });
 
