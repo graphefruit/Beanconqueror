@@ -12,6 +12,7 @@ import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
 import { Mill } from '../../classes/mill/mill';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
+import { RepeatBrewParameter } from '../../classes/parameter/repeatBrewParameter';
 import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationTool } from '../../classes/preparation/preparationTool';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
@@ -20,6 +21,8 @@ import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { EMPTY_VALUES } from '../../stores/brews/brew-draft';
+import { valuesOfBrew } from '../../stores/brews/brew-draft-rules';
 import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -663,6 +666,61 @@ describe('UIBrewHelper brew data', () => {
 
       it('repeats as it is while every bean is open', () => {
         expect(helper.repeatBeansState(mixed())).toBe('open');
+      });
+    });
+
+    describe('follows the switches for repeating', () => {
+      /** A list of switches in which only these fields are repeated. */
+      function repeating(...fields: string[]): RepeatBrewParameter {
+        const list = new RepeatBrewParameter();
+        for (const key of Object.keys(list)) {
+          list[key] = key === 'repeat_coffee_active' || fields.includes(key);
+        }
+        return list;
+      }
+
+      it('leaves out rating and note while they are switched off', () => {
+        settings.repeat_coffee_parameters.rating = false;
+        settings.repeat_coffee_parameters.note = false;
+
+        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect(stored(repeat)).toEqual({
+          ...stored(recordedBrew()),
+          ...notInherited(),
+          rating: 0,
+          note: '',
+        });
+      });
+
+      it('asks the preparation when it has switches of its own', () => {
+        settings.repeat_coffee_parameters = repeating('note');
+        preparation.use_custom_parameters = true;
+        preparation.manage_parameters = allParameters(true);
+        preparation.repeat_coffee_parameters = repeating('rating');
+
+        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect([repeat.rating, repeat.note]).toEqual([4, '']);
+      });
+
+      it('leaves out what is not in the form', () => {
+        settings.manage_parameters.tds = false;
+
+        expect(helper.copyBrewToRepeat(link(recordedBrew())).tds).toBe(0);
+      });
+
+      it('takes over bean, mill and preparation in any case', () => {
+        settings.repeat_coffee_parameters = repeating();
+        const chosen = {
+          bean: 'bean-1',
+          mill: 'mill-1',
+          method_of_preparation: 'preparation-1',
+        };
+
+        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect(valuesOfBrew(repeat)).toEqual({ ...EMPTY_VALUES, ...chosen });
       });
     });
 
