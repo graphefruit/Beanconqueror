@@ -37,6 +37,7 @@ import { download } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
+import { stoppedByWeight } from '../../../brew-session/rules/lag-lesson';
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -72,7 +73,6 @@ import {
   BaristamodeBrewCommands,
   RecordedShot,
 } from '../../../stores/baristamode/baristamode-brew-commands';
-import { stoppedByWeight } from '../../../stores/baristamode/baristamode-brew-rules';
 import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { MillStore } from '../../../stores/mills/mill.store';
