@@ -6,8 +6,9 @@ export interface ClockTime {
   readonly milliseconds: number;
 }
 
-/** What a clock holds: its time, and whether it counts. */
-export interface ClockState extends ClockTime {
+/** What the status of a clock follows from. */
+export interface ClockState {
+  readonly seconds: number;
   readonly running: boolean;
   readonly started: boolean;
 }

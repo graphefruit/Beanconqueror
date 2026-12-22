@@ -37,7 +37,7 @@ export class SessionClock {
   public readonly status = computed(
     () =>
       timerStatus({
-        ...this.now(),
+        seconds: this.shownSeconds(),
         running: this.running(),
         started: this.started(),
       }),
@@ -50,7 +50,10 @@ export class SessionClock {
   /** @param pace is asked at every start, as the settings can change between two brews. */
   constructor(private readonly pace: () => ClockPace) {}
 
-  /** The time of the last tick, or the one shown since. */
+  /**
+   * The time of the last tick, or the one shown since. Its milliseconds are
+   * no signal: in a computed or a template they would go stale.
+   */
   public now(): ClockTime {
     return {
       seconds: this.shownSeconds(),

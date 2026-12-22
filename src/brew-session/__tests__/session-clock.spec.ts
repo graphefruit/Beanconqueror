@@ -113,6 +113,17 @@ describe('SessionClock', () => {
     expect(clock.status()).toBe(status);
   });
 
+  it('has a time to reset from its first whole second on', async () => {
+    make(() => EVERY_10_MS);
+    clock.start();
+    await advance(990);
+    expect(clock.status().hasTime).toBeFalse();
+
+    await advance(10);
+
+    expect(clock.status().hasTime).toBeTrue();
+  });
+
   it('says from one hour on that the time has hours', async () => {
     clock.start({ seconds: 3599, milliseconds: 0 });
     expect(clock.status().hours).toBeFalse();

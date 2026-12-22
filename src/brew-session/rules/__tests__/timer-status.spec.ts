@@ -12,13 +12,7 @@ import {
 
 describe('timer status', () => {
   function timer(_fields: Partial<ClockState>): ClockState {
-    return {
-      running: false,
-      started: false,
-      seconds: 0,
-      milliseconds: 0,
-      ..._fields,
-    };
+    return { running: false, started: false, seconds: 0, ..._fields };
   }
 
   it('is the status of a new timer before the first count', () => {
@@ -35,7 +29,7 @@ describe('timer status', () => {
   });
 
   it('has a time to reset from the first second on', () => {
-    expect(timerStatus(timer({ milliseconds: 900 })).hasTime).toBeFalse();
+    expect(timerStatus(timer({ seconds: 0 })).hasTime).toBeFalse();
     expect(timerStatus(timer({ seconds: 1 })).hasTime).toBeTrue();
   });
 
@@ -46,9 +40,7 @@ describe('timer status', () => {
 
   it('stays the same while only the time inside a status runs on', () => {
     const before = timerStatus(timer({ running: true, seconds: 5 }));
-    const after = timerStatus(
-      timer({ running: true, seconds: 6, milliseconds: 20 }),
-    );
+    const after = timerStatus(timer({ running: true, seconds: 6 }));
 
     expect(sameTimerStatus(before, after)).toBeTrue();
   });
