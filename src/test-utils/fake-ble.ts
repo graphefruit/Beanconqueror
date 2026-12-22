@@ -1,10 +1,22 @@
+interface Listener {
+  readonly onData: (data: ArrayBuffer) => void;
+  readonly onEnd: ((reason: string) => void) | undefined;
+  /** The connection it was started on, as `connects` counts them. */
+  readonly connection: number;
+}
+
 /**
  * Stands in for the global `ble` of the Bluetooth plugin: writes succeed and
  * the notifications a device starts can be sent from the test. Connecting
  * answers as the plugin does on Android.
  */
 export class FakeBle {
-  private readonly listeners = new Map<string, (data: ArrayBuffer) => void>();
+  /** Told of each write that reaches the device. */
+  public onWrite: (characteristic: string, data: Uint8Array) => void = () =>
+    undefined;
+  /** Writes fail, although the device is connected. */
+  public refusesWrites = false;
+  private readonly listeners = new Map<string, Listener>();
   public readonly written: Uint8Array[] = [];
   /** Out of reach, a device leaves a connection asked for without an answer. */
   public inReach = true;
@@ -20,6 +32,33 @@ export class FakeBle {
     delete (window as unknown as { ble?: unknown }).ble;
   }
 
+  /** The notifications of a characteristic arrive; a new connection starts without any. */
+  public hears(characteristic: string): boolean {
+    const listener = this.listeners.get(characteristic);
+    return listener?.connection === this.connects && !this.lost;
+  }
+
+  /**
+   * On iOS the plugin tells who listens that a lost connection has ended the
+   * notifications, before it reports the loss itself. On Android nobody
+   * hears of it.
+   */
+  public endNotifications(): void {
+    const ended = [...this.listeners.values()];
+    this.listeners.clear();
+    ended.forEach(({ onEnd }) => onEnd?.('Peripheral disconnected'));
+  }
+
+  /** There was a connection, and it is gone. */
+  private get lost(): boolean {
+    return this.connects > 0 && !this.broken;
+  }
+
+  private take(characteristic: string, bytes: Uint8Array): void {
+    this.written.push(bytes);
+    this.onWrite(characteristic, bytes);
+  }
+
   /** Sends a notification on a characteristic, or the only one started. */
   public notify(bytes: number[] | ArrayBuffer, characteristic?: string): void {
     const listener =
@@ -29,7 +68,7 @@ export class FakeBle {
     if (!listener) {
       throw new Error('The device listens to no notification');
     }
-    listener(
+    listener.onData(
       bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer,
     );
   }
@@ -44,13 +83,18 @@ export class FakeBle {
 
   private api() {
     const success = (
-      _id: string,
+      id: string,
       _service: string,
-      _char: string,
+      characteristic: string,
       data: ArrayBuffer,
       ok: () => void,
+      failed?: (reason: string) => void,
     ) => {
-      this.written.push(new Uint8Array(data));
+      if (this.lost || this.refusesWrites) {
+        failed?.(`Peripheral ${id} is not connected.`);
+        return;
+      }
+      this.take(characteristic, new Uint8Array(data));
       ok();
     };
     return {
@@ -76,13 +120,25 @@ export class FakeBle {
         _id: string,
         _service: string,
         characteristic: string,
-        onData: (data: ArrayBuffer) => void,
-      ) => this.listeners.set(characteristic, onData),
+        onData: Listener['onData'],
+        onEnd?: Listener['onEnd'],
+      ) =>
+        this.listeners.set(characteristic, {
+          onData,
+          onEnd,
+          connection: this.connects,
+        }),
       stopNotification: (
         _id: string,
         _service: string,
         characteristic: string,
-      ) => this.listeners.delete(characteristic),
+        done?: () => void,
+      ) => {
+        this.listeners.delete(characteristic);
+        done?.();
+      },
+      isConnected: (_id: string, yes: () => void, no: () => void) =>
+        this.broken ? yes() : no(),
     };
   }
 }
