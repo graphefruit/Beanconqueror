@@ -47,7 +47,10 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
-import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
+import {
+  endsShot,
+  MACHINE_CAPABILITIES,
+} from '../../../brew-session/rules/machine-capabilities';
 import { BrewMachine } from '../../../brew-session/rules/start-rules';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
@@ -1672,6 +1675,19 @@ export class BrewBrewingPreparationDeviceComponent
     return preparationDeviceConnected(
       this.preparationDevice,
       this.data.preparationDeviceBrew.type,
+    );
+  }
+
+  /**
+   * The app or the machine of this brew ends the shot. A Move 2 counts out of
+   * reach too: it connects again by itself, also in the middle of a shot.
+   */
+  public machineEndsShot(): boolean {
+    const type = this.getDataPreparationDeviceType();
+    return (
+      (type === PreparationDeviceType.MOVE2 ||
+        this.preparationDeviceConnected()) &&
+      endsShot(type)
     );
   }
 

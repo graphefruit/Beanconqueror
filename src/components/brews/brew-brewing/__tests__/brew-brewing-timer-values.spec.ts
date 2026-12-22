@@ -665,13 +665,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         { actual_weight: 37 },
       ] as never;
       graph.flow_profile_raw = flow;
-      // A new brew the webhook stopped: no machine the app stops itself.
+      // A new brew the webhook stopped: no machine ends it.
       Object.assign(component, {
         baristamode: false,
         uiSettingsStorage: { saveSettings },
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => false,
-        },
+        brewBrewingPreparationDeviceEl: { machineEndsShot: () => false },
       });
     });
 
@@ -724,7 +722,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         baristamode: true,
         lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
+          machineEndsShot: () => true,
           preparationDevice: {
             lastRunnedProgramm: 1,
             getActualShotData: () => undefined,
@@ -740,11 +738,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(saveSettings).not.toHaveBeenCalled();
     });
 
-    it('learns nothing when the app stopped a machine itself', async () => {
+    it('learns nothing when the machine ended the shot', async () => {
       Object.assign(component, {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
-        },
+        brewBrewingPreparationDeviceEl: { machineEndsShot: () => true },
       });
 
       await component.timerPaused(undefined);

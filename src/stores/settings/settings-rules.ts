@@ -242,20 +242,19 @@ export function webhookDefaultWeight(
 
 interface WebhookBrew {
   readonly baristaMode: boolean;
-  readonly machineConnected: boolean;
+  /** The app stops its machine, or the machine ends the shot itself. */
+  readonly machineEnds: boolean;
 }
 
 /**
- * The webhook is for machines the app cannot stop otherwise: it stays out
- * while the app controls a connected machine, and of the barista mode.
+ * The webhook is for shots nothing else ends: it stays out with a machine
+ * that the app stops or follows, and of the barista mode.
  */
 function webhookTakesPart(
   webhook: Pick<BrewByWeightWebhookConfig, 'active'> | undefined,
   brew: WebhookBrew,
 ): boolean {
-  return (
-    webhook?.active === true && !brew.baristaMode && !brew.machineConnected
-  );
+  return webhook?.active === true && !brew.baristaMode && !brew.machineEnds;
 }
 
 /**

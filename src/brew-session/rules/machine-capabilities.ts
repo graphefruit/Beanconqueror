@@ -72,3 +72,9 @@ export const MACHINE_CAPABILITIES: Readonly<
   [PreparationDeviceType.GAGGIUINO]: IMPORT_ONLY,
   [PreparationDeviceType.GAGGIMATE]: IMPORT_ONLY,
 };
+
+/** Whether the app stops a shot at this machine, or follows it to its own end. */
+export function endsShot(type: PreparationDeviceType | undefined): boolean {
+  const machine = type && MACHINE_CAPABILITIES[type];
+  return !!machine && (machine.stoppedByApp || machine.reportsShot);
+}

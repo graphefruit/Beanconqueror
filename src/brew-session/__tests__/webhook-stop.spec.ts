@@ -1,0 +1,101 @@
+import { Settings } from '../../classes/settings/settings';
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { BrewBarAction } from '../../interfaces/brew/brew-bar';
+import { BrewSessionDriver, brewSessionDriver } from './brew-session-driver';
+import { MachineStub, MeticulousStub, SanremoStub } from './machine-stubs';
+import { RecordedScale } from './recorded-devices';
+import {
+  importedMachineStub,
+  move2Stub,
+  xeniaStub,
+} from './silent-machine-stubs';
+
+const PLUG = 'http://plug.test/off';
+
+/** A webhook, e.g. of a smart plug, stops what neither the app nor the machine ends. */
+describe('The webhook at the weight of a brew', () => {
+  let driver: BrewSessionDriver;
+
+  beforeEach(() => (driver = brewSessionDriver()));
+
+  afterEach(async () => {
+    expect(await driver.close())
+      .withContext('gone wrong unseen, or still going on')
+      .toEqual([]);
+  });
+
+  const machines: readonly [
+    name: string,
+    machine: () => MachineStub | undefined,
+    start: BrewBarAction,
+    calls: number,
+  ][] = [
+    ['no machine', () => undefined, 'start', 1],
+    ['a GaggiMate', () => importedMachineStub('GAGGIMATE'), 'timer', 1],
+    ['a Gaggiuino', () => importedMachineStub('GAGGIUINO'), 'timer', 1],
+    ['a Xenia', () => xeniaStub(1), 'start', 0],
+    ['a Move 2', () => move2Stub(), 'start', 0],
+    [
+      'a Move 2 out of reach',
+      () => move2Stub({ outOfReach: true }),
+      'start',
+      0,
+    ],
+    [
+      'a Sanremo YOU',
+      () => new SanremoStub({ mode: SanremoYOUMode.PROFILE_P1_CONTROLLING }),
+      'start',
+      0,
+    ],
+    [
+      'a Meticulous',
+      () =>
+        new MeticulousStub({
+          profiles: { evening: 'Evening' },
+          chosen: 'evening',
+        }),
+      'start',
+      0,
+    ],
+  ];
+
+  for (const [name, make, start, calls] of machines) {
+    it(`is ${calls ? 'called once' : 'not called'} with ${name}`, async () => {
+      const scale = new RecordedScale();
+      await driver.open({
+        mode: 'form',
+        style: PREPARATION_STYLE_TYPE.ESPRESSO,
+        machine: make(),
+        scale,
+        settings: {
+          brew_by_weight_webhook: Object.assign(
+            new Settings().brew_by_weight_webhook,
+            { active: true, url: PLUG, defaultTargetWeight: 36 },
+          ),
+        },
+      });
+      // The Sanremo YOU has the network already.
+      if (!jasmine.isSpy((window as { fetch: jasmine.Func }).fetch)) {
+        spyOn(window, 'fetch').and.callFake(() =>
+          Promise.resolve(new Response('', { status: 200 })),
+        );
+      }
+
+      await driver.press(start);
+      await driver.wait(1000);
+      scale.put({ brew: 9 });
+      await driver.wait(1000);
+      for (const brew of [18, 27, 36, 38]) {
+        scale.put({ brew });
+        await driver.wait(500);
+      }
+
+      expect(
+        (window.fetch as jasmine.Spy).calls
+          .allArgs()
+          .filter(([url]) => url === PLUG).length,
+      ).toBe(calls);
+    });
+  }
+});

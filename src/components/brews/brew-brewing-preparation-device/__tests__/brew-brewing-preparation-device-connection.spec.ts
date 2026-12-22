@@ -271,12 +271,12 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       expect(component.uiPreparationDeviceType).toBe(kind.type);
       expect(showMessage).not.toHaveBeenCalled();
       // The app follows no shot of these two.
-      expect(component.importOffered()).toBe(
-        [
-          PreparationDeviceType.GAGGIUINO,
-          PreparationDeviceType.GAGGIMATE,
-        ].includes(kind.type),
-      );
+      const imported = [
+        PreparationDeviceType.GAGGIUINO,
+        PreparationDeviceType.GAGGIMATE,
+      ].includes(kind.type);
+      expect(component.importOffered()).toBe(imported);
+      expect(component.machineEndsShot()).toBe(!imported);
 
       await component.ngOnDestroy();
 
@@ -301,6 +301,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
     expect(component.uiHasAPreparationDeviceSet).toBeTrue();
+    expect(component.machineEndsShot()).toBeFalse();
   });
 
   for (const reachable of [true, false]) {
@@ -390,6 +391,9 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     );
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
+    expect(component.machineEndsShot())
+      .withContext('still the machine of the brew')
+      .toBeTrue();
   });
 
   describe('target values', () => {

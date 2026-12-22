@@ -54,6 +54,7 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
+import { endsShot } from '../../../brew-session/rules/machine-capabilities';
 import { ShotStart, shotStart } from '../../../brew-session/rules/start-rules';
 import { Brew } from '../../../classes/brew/brew';
 import {
@@ -115,10 +116,7 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import {
-  firstDripDetected,
-  hasPreparationDevice,
-} from '../../../stores/brews/brew-visibility-rules';
+import { firstDripDetected } from '../../../stores/brews/brew-visibility-rules';
 import { liveViewOnStart } from '../../../stores/brews/live-view-rules';
 import {
   sanremoProgramTarget,
@@ -483,8 +481,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const prefill = webhookTarget({
       webhook: this.settings?.brew_by_weight_webhook,
       baristaMode: this.baristamode,
-      // Before the machine connects, its method says the app stops it.
-      machineConnected: hasPreparationDevice(
+      // Before the machine connects, its method says whether it ends the shot.
+      machineEnds: endsShot(
         this.data?.getPreparation()?.connectedPreparationDevice.type,
       ),
       quantity: this.data?.brew_beverage_quantity ?? 0,
@@ -2370,7 +2368,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.webhookTargetWeight = webhookTarget({
       webhook: this.settings?.brew_by_weight_webhook,
       baristaMode: this.baristamode,
-      machineConnected: prepDeviceConnected === true,
+      machineEnds: this.machineEndsShot(),
       quantity: this.data.brew_beverage_quantity,
     });
     this.awaitsShot.set(this.isLeftToMachine(_event));
@@ -3309,6 +3307,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** The webhook has nothing to stop then. */
+  private machineEndsShot(): boolean {
+    return !!this.brewComponent?.brewBrewingPreparationDeviceEl?.machineEndsShot();
+  }
+
   /** The bar takes its main button from the same rule. */
   private shotStartOf(type: PreparationDeviceType): ShotStart {
     const choice = this.data.preparationDeviceBrew?.params ?? {};
@@ -3618,13 +3621,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         // Predictive mode: uses calculateBrewByWeight with learnedLagTime,
         // pushing brewbyweight frames for post-brew lag learning.
         // Direct mode: simple actual >= target.
-        // A machine the app controls stops the shot itself, also when it
-        // connected after the start, so its connection is asked per weight.
+        // A machine that ends the shot may connect after the start, so it is
+        // asked for with every weight.
         if (
           this.webhookTargetWeight > 0 &&
           this.webhookFired === false &&
           this.brewComponent.timer?.isTimerRunning() &&
-          !this.brewComponent.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
+          !this.machineEndsShot()
         ) {
           const cfg = this.settings.brew_by_weight_webhook;
           let webhookThresholdHit: boolean;

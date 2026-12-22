@@ -1,5 +1,5 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
-import { MACHINE_CAPABILITIES } from '../machine-capabilities';
+import { endsShot, MACHINE_CAPABILITIES } from '../machine-capabilities';
 
 const { NONE, SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE } =
   PreparationDeviceType;
@@ -77,5 +77,15 @@ describe('machine capabilities', () => {
       SANREMO_YOU,
       MOVE2,
     ]);
+  });
+
+  it('leaves the end of a shot open only without a machine and where it is imported', () => {
+    expect(Object.values(PreparationDeviceType).filter(endsShot)).toEqual([
+      XENIA,
+      METICULOUS,
+      SANREMO_YOU,
+      MOVE2,
+    ]);
+    expect(endsShot(undefined)).toBeFalse();
   });
 });

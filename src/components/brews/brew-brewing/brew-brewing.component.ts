@@ -1929,9 +1929,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       !webhookLearns({
         webhook: webhookCfg,
         baristaMode: this.baristamode,
-        machineConnected:
-          this.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() ??
-          false,
+        machineEnds:
+          this.brewBrewingPreparationDeviceEl?.machineEndsShot() ?? false,
         frames: flow?.brewbyweight?.length ?? 0,
       })
     ) {
