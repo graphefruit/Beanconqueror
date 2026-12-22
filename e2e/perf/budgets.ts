@@ -47,6 +47,11 @@ export type PerfTier = 7_000 | 15_000 | 30_000;
  * values per budget) after the bar "Brewing" was built a frame after the form: 83 / 100 ms for
  * every number of brews, so 150 ms. Interleaved runs of the commit before: 100 / 100–117 ms.
  *
+ * Since 2026-12-22 the frames of a tap are timed by the clock, no longer by the time each was due,
+ * which hid the delay of a frame and added it to the next one. Three runs per number of brews
+ * (machine 12 to 24 % busy) gave 64 to 99 ms for `brewFormOpenLongestFrame` and 42 to 47 ms for
+ * `beanFilterOpenLongestFrame`, so both budgets stay.
+ *
  * `brewListScroll` and `brewListScrollLongestFrame` are from scrolling 300 screen heights from the
  * top, four to five values per budget from two runs (2026-12-03, machine 14 to 28 % busy).
  * `brewListScrollLongestFrame` follows the rule above. `brewListScroll` is the time per screen

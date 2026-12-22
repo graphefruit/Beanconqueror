@@ -77,9 +77,10 @@ export function observePerf(): void {
     recordFrames: () => {
       const frames: number[] = [];
       perf.frames = frames;
-      const record = (time: number) => {
+      const record = () => {
         if (perf.frames === frames) {
-          frames.push(time);
+          // Not the time given to the callback: a frame that was held up gets the one it was due at.
+          frames.push(performance.now());
           requestFrame(record);
         }
       };
@@ -414,8 +415,9 @@ async function recordedFrames(page: Page, until: Timing): Promise<FrameStats> {
     const start = perf.lastInput;
     const times = [
       start,
+      // `settled` is rounded, and the frame it ends with belongs to it.
       ...(perf.frames ?? []).filter(
-        (time) => time > start && time <= start + settled,
+        (time) => time > start && time < start + settled + 1,
       ),
     ];
     perf.frames = undefined;
