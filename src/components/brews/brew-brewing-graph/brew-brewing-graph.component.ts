@@ -6,13 +6,11 @@ import {
   DoCheck,
   effect,
   ElementRef,
-  EventEmitter,
   HostListener,
   inject,
   Input,
   OnDestroy,
   OnInit,
-  Output,
   output,
   signal,
   untracked,
@@ -286,7 +284,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public scaleTaredWithLoad = false;
 
   @Input() public data: Brew;
-  @Output() public dataChange = new EventEmitter<Brew>();
   /** The barista page opened the graph, so it can be sized to the room left. */
   public readonly baristaGraphShown = output<void>();
 
@@ -2034,7 +2031,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           void this.uiAlert.showLoadingSpinner(
             'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
           );
-          let lastState = '';
           this.meticulousInterval = setInterval(() => {
             const shotData: MeticulousShotData =
               prepDeviceCall.getActualShotData();
@@ -2112,7 +2108,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               // We have found a written weight which is above 5 grams at least
               this.__setScaleWeight(shotData.weight, false, false);
             }
-            lastState = shotData.status;
           }, 100);
         }
       },

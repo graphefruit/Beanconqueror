@@ -2012,9 +2012,6 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
     "@angular-eslint/prefer-signals": {
       "count": 21
     },
@@ -2059,9 +2056,6 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
     "@angular-eslint/prefer-signals": {
       "count": 4
     },
@@ -2091,9 +2085,6 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
     "@angular-eslint/prefer-signals": {
       "count": 3
     }
@@ -2116,7 +2107,7 @@
       "count": 1
     },
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 2
+      "count": 1
     },
     "@angular-eslint/prefer-signals": {
       "count": 16

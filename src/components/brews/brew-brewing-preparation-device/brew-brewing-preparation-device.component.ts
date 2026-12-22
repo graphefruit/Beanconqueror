@@ -2,13 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  EventEmitter,
   inject,
   Injector,
   Input,
   OnDestroy,
   OnInit,
-  Output,
   signal,
   Type,
 } from '@angular/core';
@@ -286,7 +284,6 @@ export class BrewBrewingPreparationDeviceComponent
     return this.brew();
   }
   @Input() public isEdit = false;
-  @Output() public dataChange = new EventEmitter<Brew>();
   @Input() public brewComponent: BrewBrewingComponent;
 
   @Input() public baristamode = false;
