@@ -180,11 +180,12 @@ export class RoastRowsComponent {
       greenBeanName: (uuid: string) => greenBeans.get(uuid) ?? '',
       machineName: (uuid: string) => machines.get(uuid) ?? '',
     };
-    // At a green bean the date leads in bold; under a green bean nothing does.
+    // At a green bean the date leads in bold; under a green bean, and without
+    // a date, nothing does.
     return this.rows().map((row) => {
       const text = roastRowText(row, this.at(), words);
       const [first, ...after] = text.parts;
-      return text.title
+      return text.title || !row.date
         ? { ...text, lead: '', rest: text.parts }
         : {
             ...text,

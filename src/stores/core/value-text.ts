@@ -383,6 +383,7 @@ export function ratingText(
 /**
  * The day of unix seconds `at` in `formats`, the year only outside the year
  * of `now`; said with the month written out. In the locale moment is set to.
+ * Empty for the time of a date that is missing or cannot be read (NaN).
  */
 export function dayText(
   at: number,
@@ -390,6 +391,9 @@ export function dayText(
   now: moment.Moment,
 ): ValueText {
   const day = moment.unix(at);
+  if (!day.isValid()) {
+    return { shown: '', spoken: '' };
+  }
   return {
     shown: day.format(formatOfYear(at, formats, now)),
     spoken: day.format(formatOfYear(at, spokenFormats(formats), now)),

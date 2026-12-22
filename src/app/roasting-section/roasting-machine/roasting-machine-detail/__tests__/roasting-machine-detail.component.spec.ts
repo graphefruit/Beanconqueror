@@ -118,6 +118,14 @@ describe('RoastingMachineDetailComponent', () => {
     expect(element().querySelector('.without')).toBeNull();
   });
 
+  it('has no day of the last roast where no roast has a date', async () => {
+    stores.beans.set([{ ...roasted('kenya', 'gene', 1), roastingDate: '' }]);
+    await show(GENE);
+
+    expect(values()[0]).toEqual(['Roasts', '1']);
+    expect(values()[2]).toEqual(['Last roasted', '–']);
+  });
+
   it('ends an archived machine with "Unarchive"', async () => {
     await show(BEHMOR);
     let asked = 0;

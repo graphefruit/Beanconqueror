@@ -55,7 +55,7 @@ export class RoastingMachineWording {
     return this.t(text.key, { count: this.number(count) });
   }
 
-  /** The day of a stored roast date: "12 Dec", said "12 December". */
+  /** The day of a stored roast date: "12 Dec", said "12 December"; empty where it cannot be read. */
   public day(date: string): Worded {
     const day = dayText(
       moment(date).unix(),
@@ -65,13 +65,13 @@ export class RoastingMachineWording {
     return { shown: day.shown, said: day.spoken };
   }
 
-  /** "30 roasts · last 12 Dec"; without a roast "0 roasts". */
+  /** "30 roasts · last 12 Dec"; without a roast that has a date "0 roasts". */
   public subline(stats: RoastStats): { shown: string[]; said: string[] } {
     const count = this.count(stats.count);
-    if (stats.last === null) {
+    const day = stats.last ? this.day(stats.last) : undefined;
+    if (!day?.shown) {
       return { shown: [count], said: [count] };
     }
-    const day = this.day(stats.last);
     return {
       shown: [count, this.t('ROASTING_MACHINE_LAST', { day: day.shown })],
       said: [count, this.t('ROASTING_MACHINE_LAST_SAY', { day: day.said })],
