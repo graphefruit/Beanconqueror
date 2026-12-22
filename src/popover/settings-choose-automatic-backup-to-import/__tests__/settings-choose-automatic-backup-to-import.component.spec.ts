@@ -350,6 +350,11 @@ describe('Sharing a backup file from the list', () => {
     );
     const back = element.querySelector<StencilElement>('ion-header ion-button');
     await back.componentOnReady?.();
+    // Ionic moves the name bound by Angular into its shadow root on a render
+    // of its own, which may come a few frames after the button is ready.
+    for (let frame = 0; frame < 60 && !nameOf(back); frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
     expect(nameOf(back)).toBe('Back');
     expect(
       [...element.querySelectorAll('ion-button')].map((_button) =>
