@@ -63,6 +63,8 @@ pnpm test:coverage # as in CI; the HTML report lands in coverage/
 or lines covered, or when no unit test loads it. New files need no list entry. Only the old code in
 `tools/coverage-old-code.json` is exempt, and that list may only shrink: an entry that reaches 80 %
 or no longer exists fails the run until it is removed, and `pnpm check:ratchets` fails a new entry.
+New code in an old file needs tests, too: `tools/coverage-floor.json` holds how many statements of
+each may lack one, and a run with more fails.
 Spec files, `__tests__` folders and files without code of their own (only types, re-exports or an
 `export default` value without functions) are skipped. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage).
 
@@ -1096,6 +1098,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Writes one after the other, held while an import reloads               | `writesInTurn()`                                                       | `src/stores/core/store-hub.ts`                                |
 | Save and report a failure to the user                                  | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
 | Read a stored entry into its model (legacy null, numbers)              | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
+| The newest brew, also with a method, bean or machine; grind settings   | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
+| What a brew takes over from an earlier one, and which value from where | `draftFrom()`, `writeValues()`, `BrewDraft`                            | `src/stores/brews/brew-draft-rules.ts`                        |
+| What follows another bean, method or grinder of a brew, and its undo   | `changeBean()`, `changePreparation()`, `changeMill()`, `undoChange()`  | `src/stores/brews/brew-draft-change-rules.ts`                 |
 | Equipment list page (grinders, water, vessels)                         | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                    | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
 | Shared actions of an equipment menu; can it merge                      | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |

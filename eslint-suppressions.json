@@ -2114,10 +2114,10 @@
       "count": 5
     },
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     },
     "no-empty": {
       "count": 4
@@ -2782,12 +2782,6 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 1
-    },
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
     },
     "no-async-promise-executor": {
       "count": 1
