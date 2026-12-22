@@ -11,6 +11,7 @@ import {
   Part,
 } from '../beans/bean-card-rules';
 import { countKey } from '../core/count-key';
+import { searchKey } from '../core/name-match';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
@@ -97,12 +98,13 @@ type SearchFields = GreenBeanFields<
 /**
  * Whether `text` is in the name, notes, flavours or article number of the
  * green bean, or in the country, region, variety or processing of an origin.
+ * Case and accents do not matter, as in the bean list.
  */
 export function greenBeanMatches(
   greenBean: SearchFields,
   text: string,
 ): boolean {
-  const wanted = text.trim().toLowerCase();
+  const wanted = searchKey(text);
   // Older versions stored some of them as numbers or null.
   const values: (string | number | null | undefined)[] = [
     greenBean.name,
@@ -117,9 +119,7 @@ export function greenBeanMatches(
     ]),
   ];
   return values.some((value) =>
-    String(value ?? '')
-      .toLowerCase()
-      .includes(wanted),
+    searchKey(String(value ?? '')).includes(wanted),
   );
 }
 
