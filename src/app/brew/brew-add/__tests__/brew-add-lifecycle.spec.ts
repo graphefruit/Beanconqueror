@@ -8,7 +8,7 @@ import { BrewAddComponent } from '../brew-add.component';
 /** Bar, keyboard, screen, scale and leaving around a new brew. */
 describe('BrewAddComponent around the brew', () => {
   let component: BrewAddComponent;
-  let brewing: { barPressed: jasmine.Spy };
+  let brewing: { barPressed: jasmine.Spy; endAutomaticSave: jasmine.Spy };
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
   let uiHelper: { deviceAllowSleepAgain: jasmine.Spy };
   let visualizerService: { uploadToVisualizer: jasmine.Spy };
@@ -18,7 +18,10 @@ describe('BrewAddComponent around the brew', () => {
   beforeEach(() => {
     scale = null;
     settings = { wake_lock: true };
-    brewing = { barPressed: jasmine.createSpy('barPressed') };
+    brewing = jasmine.createSpyObj('BrewBrewingComponent', [
+      'barPressed',
+      'endAutomaticSave',
+    ]);
     modalController = jasmine.createSpyObj('ModalController', [
       'dismiss',
       'create',
@@ -93,6 +96,14 @@ describe('BrewAddComponent around the brew', () => {
     );
   });
 
+  it('ends the countdown of automatic saving before it closes', async () => {
+    await component.dismiss();
+
+    expect(brewing.endAutomaticSave).toHaveBeenCalledBefore(
+      modalController.dismiss,
+    );
+  });
+
   it('opens the device actions as a half sheet and waits until it closes', async () => {
     const popover = jasmine.createSpyObj('HTMLIonModalElement', {
       present: Promise.resolve(),
@@ -112,30 +123,14 @@ describe('BrewAddComponent around the brew', () => {
     expect(popover.present).toHaveBeenCalledBefore(popover.onWillDismiss);
   });
 
-  it('ends both event subscriptions when the form goes', () => {
-    const save = new Subject<void>();
-    const close = new Subject<void>();
-    const automatic: Subscription = save.subscribe();
-    const closing: Subscription = close.subscribe();
-    component.automaticSaveSubscription = automatic;
+  it('ends the close subscription when the form goes', () => {
+    const closing: Subscription = new Subject<void>().subscribe();
     component.closeBrewScreenSubscription = closing;
 
     component.ngOnDestroy();
 
-    expect(automatic.closed).toBeTrue();
     expect(closing.closed).toBeTrue();
-    expect(component.automaticSaveSubscription).toBeUndefined();
     expect(component.closeBrewScreenSubscription).toBeUndefined();
-  });
-
-  it('stops saving automatically once detached', () => {
-    const automatic = new Subject<void>().subscribe();
-    component.automaticSaveSubscription = automatic;
-
-    component.deattachBrewAutoSave();
-
-    expect(automatic.closed).toBeTrue();
-    expect(component.automaticSaveSubscription).toBeUndefined();
   });
 
   describe('automatic visualizer upload', () => {

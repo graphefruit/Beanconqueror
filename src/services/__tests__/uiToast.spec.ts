@@ -307,7 +307,9 @@ describe('UIToast', () => {
     const uiToast = createService();
     let role: string | undefined;
 
-    void uiToast.showAutomaticSaveTimer(3).then((result) => (role = result));
+    void uiToast
+      .showAutomaticSaveTimer(3, new AbortController().signal)
+      .then((result) => (role = result));
     await drainMicrotasks();
     const [toast] = toasts;
     expect(toast.liveWhenPresented).toBe('off');
@@ -323,6 +325,41 @@ describe('UIToast', () => {
     expect(liveRegion.heard).toEqual([
       { message: 'Saving brew in 3', politeness: 'polite' },
     ]);
+  });
+
+  it('closes the automatic save countdown as "Cancel" does once it is ended', async () => {
+    const uiToast = createService();
+    const countdown = new AbortController();
+    let role: string | undefined;
+    void uiToast
+      .showAutomaticSaveTimer(3, countdown.signal)
+      .then((result) => (role = result));
+    await drainMicrotasks();
+    await advance(1000);
+
+    countdown.abort();
+    await drainMicrotasks();
+
+    expect(role).toBe('cancel');
+    // It counts no further behind the closed toast.
+    await advance(3000);
+    expect(toasts[0].message).toBe('Saving brew in 2');
+  });
+
+  it('shows no countdown that was ended while its toast was made', async () => {
+    const uiToast = createService();
+    const countdown = new AbortController();
+    let role: string | undefined;
+
+    void uiToast
+      .showAutomaticSaveTimer(3, countdown.signal)
+      .then((result) => (role = result));
+    countdown.abort();
+    await drainMicrotasks();
+
+    expect(role).toBe('cancel');
+    expect(toasts[0].present).not.toHaveBeenCalled();
+    expect(liveRegion.heard).toEqual([]);
   });
 
   it('offers to undo and tells whether it was chosen', async () => {
@@ -628,7 +665,7 @@ describe('UIToast', () => {
       );
       await drainMicrotasks();
 
-      void uiToast.showAutomaticSaveTimer(3);
+      void uiToast.showAutomaticSaveTimer(3, new AbortController().signal);
       await drainMicrotasks();
 
       expect(toasts[0].duration).toBe(3000);

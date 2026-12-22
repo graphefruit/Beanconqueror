@@ -41,7 +41,10 @@ import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import {
+  BrewBrewingComponent,
+  STOP_TO_SAVE,
+} from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
@@ -190,6 +193,8 @@ export class BrewAddComponent implements OnDestroy {
 
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
+  /** From the save on, until it failed: the brew is neither saved twice nor given up. */
+  private saving = false;
   /** A graph of the brew could not be written; said once the brew is saved. */
   private graphLost = false;
 
@@ -202,6 +207,7 @@ export class BrewAddComponent implements OnDestroy {
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
     discarded: () => this.uiImage.deleteAddedPhotos(this.data),
+    saving: () => this.saving,
   });
   /**
    * The form is built a frame after the modal, so choosing the beans and
@@ -213,7 +219,6 @@ export class BrewAddComponent implements OnDestroy {
    * would otherwise lay out the whole new form within the form's frame.
    */
   protected readonly barShown = signal(false);
-  public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;
 
   constructor() {
@@ -246,11 +251,6 @@ export class BrewAddComponent implements OnDestroy {
       cancelAnimationFrame(frame);
       clearTimeout(task);
     });
-    const eventSubs = this.eventQueue.on(AppEventType.BREW_AUTOMATIC_SAVE);
-    this.automaticSaveSubscription = eventSubs.subscribe((event) => {
-      this.finish(true);
-    });
-
     const eventCloseScreen = this.eventQueue.on(AppEventType.CLOSE_BREW_SCREEN);
     this.closeBrewScreenSubscription = eventCloseScreen.subscribe((event) => {
       this.dismiss();
@@ -454,6 +454,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   public async dismiss() {
+    this.brewBrewing?.endAutomaticSave();
     this.stopScaleTimer();
     this.modalController.dismiss(
       {
@@ -472,7 +473,11 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   public async finish(_automaticSave: boolean = false) {
-    this.deattachBrewAutoSave();
+    if (this.saving) {
+      return;
+    }
+    this.saving = true;
+    this.brewBrewing?.endAutomaticSave();
     let added: Brew | undefined;
     try {
       await this.uiAlert.showLoadingMessage(undefined, undefined, true);
@@ -483,17 +488,20 @@ export class BrewAddComponent implements OnDestroy {
       // Before the message, which would wait behind the spinner.
       await this.uiAlert.hideLoadingSpinner();
       await this.uiAlert.showMessageWithDetails('BREW_NOT_SAVED', error);
+    } finally {
+      this.saving = added !== undefined;
     }
     if (!added) {
       // The form stays open with what was entered.
       return;
     }
-    await this.followUp(added, _automaticSave);
-
-    await this.uiAlert.hideLoadingSpinner();
-    await sleep(100);
-
-    this.dismiss();
+    try {
+      await this.followUp(added, _automaticSave);
+      await this.uiAlert.hideLoadingSpinner();
+      await sleep(100);
+    } finally {
+      this.dismiss();
+    }
   }
 
   /** What follows the stored brew, each step whether or not another failed. */
@@ -853,7 +861,7 @@ export class BrewAddComponent implements OnDestroy {
 
   private async manageBrewBrewingTimer() {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
-      this.brewBrewing.timer.pauseTimer('click');
+      this.brewBrewing.timer.pauseTimer(STOP_TO_SAVE);
 
       //Don't ask we why we sleep here, but looks like we need it
       await sleep(100);
@@ -883,24 +891,11 @@ export class BrewAddComponent implements OnDestroy {
     return this.uiPreparationStorage.getByUUID(this.data.method_of_preparation);
   }
 
-  public deattachBrewAutoSave() {
-    if (this.automaticSaveSubscription) {
-      this.automaticSaveSubscription.unsubscribe();
-      this.automaticSaveSubscription = undefined;
-    }
-  }
-
   public ngOnDestroy() {
     this.setMagicTapEnabled(false);
     if (this.closeBrewScreenSubscription) {
       this.closeBrewScreenSubscription.unsubscribe();
       this.closeBrewScreenSubscription = undefined;
     }
-    if (this.automaticSaveSubscription) {
-      this.automaticSaveSubscription.unsubscribe();
-      this.automaticSaveSubscription = undefined;
-    }
-
-    this.deattachBrewAutoSave();
   }
 }

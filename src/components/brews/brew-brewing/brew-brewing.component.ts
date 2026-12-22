@@ -81,7 +81,6 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
-import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -104,7 +103,6 @@ import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-numb
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
-import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { BREW_QUANTITY_UNITS } from '../../../enums/brews/brewQuantityTypes';
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
@@ -124,7 +122,6 @@ import {
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
 import { appLanguage } from '../../../services/i18n/app-language';
-import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   brewTimeToSay,
@@ -264,6 +261,9 @@ const TIMER_BAR_ACTIONS: Partial<
   tare: (_timer) => _timer.__tareScale(),
 };
 
+/** Why the timer stops when a running brew is saved by hand. */
+export const STOP_TO_SAVE = 'save';
+
 /** Fields built per frame when the form opens, see buildNextFields. */
 const FIELDS_PER_FRAME = 2;
 /** Shared by every brew form without a stored method; it is only read. */
@@ -338,7 +338,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
-  private readonly eventQueue = inject(EventQueueService);
   private readonly hapticService = inject(HapticService);
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly destroyRef = inject(DestroyRef);
@@ -406,6 +405,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly baristaGraphShown = output<void>();
   /** The form has filled itself in (last brew, device, graph). */
   public readonly loaded = output<void>();
+  /** The countdown after a stop has run out: the brew is to be saved. */
+  public readonly automaticSave = output<void>();
+  /** Ends the countdown, which belongs to this form; undefined without one. */
+  private savingCountdown: AbortController | undefined;
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   protected readonly quantityUnits = BREW_QUANTITY_UNITS;
@@ -1088,6 +1091,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public ngOnDestroy() {
+    this.endAutomaticSave();
     this.deattachToRefractometerChange();
     try {
       this.brewBrewingGraphEl?.destroy();
@@ -1722,6 +1726,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async timerResumed(_event) {
+    this.endAutomaticSave();
     await this.brewBrewingGraphEl.timerResumed(_event);
   }
 
@@ -1829,30 +1834,59 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     ) {
       this.hapticService.vibrate();
     }
-    if (this.settings.brew_save_automatic_active && !this.baristamode) {
-      const delayTimer = this.settings.brew_save_automatic_active_delay;
-      const response = await this.uiToast.showAutomaticSaveTimer(delayTimer);
-      if (response !== 'cancel') {
-        this.eventQueue.dispatch(
-          new AppEvent(AppEventType.BREW_AUTOMATIC_SAVE, undefined),
-        );
+    await this.countDownToSave(_event);
+  }
 
-        setTimeout(() => {
-          try {
-            this.modalController.dismiss(
-              null,
-              null,
-              BrewFlowComponent.COMPONENT_ID,
-            );
-            this.modalController.dismiss(
-              null,
-              null,
-              BrewMaximizeControlsComponent.COMPONENT_ID,
-            );
-          } catch (ex) {}
-        }, 250);
-      }
+  /**
+   * "Save brew automatically": a new brew that stopped, by hand or by itself,
+   * is saved once the countdown has run out. Not while it is saved by hand,
+   * nor when it runs again by the time the devices have stopped.
+   */
+  private async countDownToSave(_stop: unknown): Promise<void> {
+    if (
+      !this.settings.brew_save_automatic_active ||
+      this.baristamode ||
+      this.isEdit ||
+      _stop === STOP_TO_SAVE ||
+      this.savingCountdown ||
+      this.timer?.isTimerRunning()
+    ) {
+      return;
     }
+    const countdown = new AbortController();
+    this.savingCountdown = countdown;
+    const role = await this.uiToast.showAutomaticSaveTimer(
+      this.settings.brew_save_automatic_active_delay,
+      countdown.signal,
+    );
+    if (this.savingCountdown === countdown) {
+      this.savingCountdown = undefined;
+    }
+    if (role === 'cancel') {
+      return;
+    }
+    this.automaticSave.emit();
+
+    setTimeout(() => {
+      try {
+        this.modalController.dismiss(
+          null,
+          null,
+          BrewFlowComponent.COMPONENT_ID,
+        );
+        this.modalController.dismiss(
+          null,
+          null,
+          BrewMaximizeControlsComponent.COMPONENT_ID,
+        );
+      } catch (ex) {}
+    }, 250);
+  }
+
+  /** The brew goes on, is reset, saved by hand or left: it saves itself no more. */
+  public endAutomaticSave(): void {
+    this.savingCountdown?.abort();
+    this.savingCountdown = undefined;
   }
 
   /**
@@ -1917,6 +1951,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async timerReset(_event) {
+    this.endAutomaticSave();
     await this.brewBrewingGraphEl.timerReset(_event);
     this.scaleRecording.set(false);
   }

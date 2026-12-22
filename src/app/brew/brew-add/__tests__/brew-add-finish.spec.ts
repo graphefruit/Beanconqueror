@@ -5,6 +5,7 @@ import moment from 'moment';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
+import { STOP_TO_SAVE } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -126,6 +127,7 @@ describe('BrewAddComponent finish', () => {
     } as any);
 
     brewing = {
+      endAutomaticSave: jasmine.createSpy('endAutomaticSave'),
       timer: { isTimerRunning: () => false },
       shotImport: () => undefined,
       customCreationDate: CUSTOM_DATE,
@@ -229,7 +231,7 @@ describe('BrewAddComponent finish', () => {
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(pauseTimer).toHaveBeenCalledOnceWith(STOP_TO_SAVE);
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
@@ -408,6 +410,49 @@ describe('BrewAddComponent finish', () => {
       'TOAST_BREW_ADDED_SUCCESSFULLY',
     );
     expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends the countdown of automatic saving before it saves by hand', async () => {
+    component = createComponent(false);
+    brewing.endAutomaticSave.and.callFake(() =>
+      expect(mockUIStorage.set.calls.count()).toBe(0),
+    );
+
+    await component.finish();
+
+    expect(brewing.endAutomaticSave).toHaveBeenCalled();
+    expect(brewStorage.getAllEntries().length).toBe(1);
+  });
+
+  it('saves once when it is tapped twice, or the countdown runs out meanwhile', async () => {
+    component = createComponent(false);
+
+    await Promise.all([
+      component.finish(),
+      component.finish(),
+      component.finish(true),
+    ]);
+    // The form is still closing.
+    await component.finish();
+
+    expect(brewStorage.getAllEntries().length).toBe(1);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes after the save whatever happens, and can be left after a failed one', async () => {
+    const guarded = () => (component as unknown as { saving: boolean }).saving;
+    component = createComponent(false);
+    service('uiAlert').hideLoadingSpinner.and.rejectWith(new Error('gone'));
+    await expectAsync(component.finish()).toBeRejectedWithError('gone');
+    expect(brewStorage.getAllEntries().length).toBe(1);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+
+    component = createComponent(false);
+    service('uiAlert').hideLoadingSpinner.and.rejectWith(new Error('gone'));
+    service('uiBrewHelper').cleanInvisibleBrewData.and.throwError('no mill');
+    await expectAsync(component.finish()).toBeRejectedWithError('gone');
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(guarded()).toBeFalse();
   });
 
   describe('an error before the brew is stored', () => {
@@ -690,7 +735,7 @@ describe('BrewAddComponent finish', () => {
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(pauseTimer).toHaveBeenCalledOnceWith(STOP_TO_SAVE);
     expect(writesBeforePause).toBe(0);
     expect(mockUIStorage.set.calls.count()).toBe(1);
   });

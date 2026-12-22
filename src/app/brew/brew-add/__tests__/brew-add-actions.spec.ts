@@ -43,7 +43,7 @@ describe('BrewAddComponent actions', () => {
       uiHelper,
       uiAnalytics: { trackEvent },
       bleManager: { getScale: () => scale },
-      brewBrewing: { barPressed },
+      brewBrewing: { barPressed, endAutomaticSave: () => undefined },
     }) as BrewAddComponent;
   });
 
@@ -134,17 +134,13 @@ describe('BrewAddComponent actions', () => {
     expect(popover.onWillDismiss).toHaveBeenCalled();
   });
 
-  it('ends the automatic save and the close request when it is destroyed', () => {
-    const automaticSave = new Subscription();
+  it('ends the close request when it is destroyed', () => {
     const closeScreen = new Subscription();
-    component.automaticSaveSubscription = automaticSave;
     component.closeBrewScreenSubscription = closeScreen;
 
     component.ngOnDestroy();
 
-    expect(automaticSave.closed).toBeTrue();
     expect(closeScreen.closed).toBeTrue();
-    expect(component.automaticSaveSubscription).toBeUndefined();
     expect(component.closeBrewScreenSubscription).toBeUndefined();
   });
 });

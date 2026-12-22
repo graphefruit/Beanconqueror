@@ -126,14 +126,6 @@ describe('BrewAddComponent head, bar and machine events', () => {
     );
   };
 
-  it('saves the brew when the machine ends the shot by itself', () => {
-    const finish = spyOn(component, 'finish').and.resolveTo();
-
-    events.get(AppEventType.BREW_AUTOMATIC_SAVE).next(undefined);
-
-    expect(finish).toHaveBeenCalledOnceWith(true);
-  });
-
   it('closes when the brew screen is to close', () => {
     const dismiss = spyOn(component, 'dismiss').and.resolveTo();
 

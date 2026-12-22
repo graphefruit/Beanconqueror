@@ -23,6 +23,7 @@ describe('BrewAddComponent leaving the form', () => {
       modalController: { dismiss: modalDismiss },
       bleManager: { getScale: () => null },
       brewBrewing: {
+        endAutomaticSave: () => undefined,
         timer: { isTimerRunning: () => timerRunning },
         brewBrewingGraphEl: {
           flow_profile_raw: {
