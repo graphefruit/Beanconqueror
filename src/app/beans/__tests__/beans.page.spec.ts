@@ -789,21 +789,6 @@ describe('BeansPage', () => {
     expect(page().open()).toBeNull();
   });
 
-  it('keeps the card marked while the choice "Share …" is open', async () => {
-    const alpha = entries()[0];
-    let marked: string | null = null;
-    menu.pick.and.resolveTo('SHARE_CHOICE');
-    menu.run.and.callFake(() => {
-      marked = page().menuFor();
-      return Promise.resolve();
-    });
-
-    await page().more(alpha);
-
-    expect(marked).toBe('Alpha');
-    expect(page().menuFor()).toBeNull();
-  });
-
   it('opens the sheet of a portion of a bag as one', async () => {
     const alpha = entries()[0];
     menu.pick.and.resolveTo(undefined);

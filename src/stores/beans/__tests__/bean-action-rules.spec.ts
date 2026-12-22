@@ -96,7 +96,7 @@ describe('bean action rules', () => {
           {
             role: 'SHARE_CHOICE',
             translationKey: 'BEAN_ACTION_SHARE',
-            icon: 'share-social-outline',
+            icon: 'share-outline',
           },
         ],
         [
@@ -120,7 +120,7 @@ describe('bean action rules', () => {
         {
           role: A.SHARE,
           translationKey: 'SHARE_BEAN_URL',
-          icon: 'share-social-outline',
+          icon: 'share-outline',
         },
         {
           role: A.SHARE_IMAGE,

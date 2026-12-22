@@ -173,7 +173,7 @@ export function beanMenu(
       ),
       bean.attachments.length > 0,
     ],
-    [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', 'share-social-outline'), true],
+    [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', 'share-outline'), true],
     [UNARCHIVE, bean.finished === true],
     [
       entry(A.BEANS_CONSUMED, 'BEANS_CONSUMED', 'archive-outline'),
@@ -195,7 +195,7 @@ export function beanShareMenu(
   bean: Pick<MenuBean, 'frozenId'>,
 ): BeanActionEntry[] {
   return [
-    entry(A.SHARE, 'SHARE_BEAN_URL', 'share-social-outline'),
+    entry(A.SHARE, 'SHARE_BEAN_URL', 'share-outline'),
     entry(A.SHARE_IMAGE, 'SHARE_CARD.MENU', 'image-outline'),
     entry(
       A.GENERATE_INTERNAL_SHARE_CODE,

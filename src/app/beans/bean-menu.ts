@@ -18,7 +18,7 @@ import {
   refreshOutline,
   reorderThreeOutline,
   repeatOutline,
-  shareSocialOutline,
+  shareOutline,
   snowOutline,
   thermometerOutline,
   trashOutline,
@@ -33,6 +33,7 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { BeanShareComponent } from '../../components/bean-share/bean-share.component';
 import {
   ActionSheetComponent,
+  SHEET_BACK,
   sheetGroupsOf,
 } from '../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
@@ -121,7 +122,7 @@ export class BeanMenu {
       refreshOutline,
       reorderThreeOutline,
       repeatOutline,
-      shareSocialOutline,
+      shareOutline,
       snowOutline,
       thermometerOutline,
       trashOutline,
@@ -131,11 +132,28 @@ export class BeanMenu {
   /**
    * Shows the sheet of `bean`, named with its roast day; the role of the
    * entry picked. `portion`: opened for a portion of a bag; `inDetail`:
-   * opened in the details, which edit in their head.
+   * opened in the details, which edit in their head. "Share …" leads to the
+   * ways to share, a level of its own whose "Back" returns to the sheet.
    */
   public async pick(
     bean: BeanEntry,
-    { portion = false, inDetail = false } = {},
+    options: { portion?: boolean; inDetail?: boolean } = {},
+  ): Promise<BeanRole | undefined> {
+    for (;;) {
+      const role = await this.pickEntry(bean, options);
+      if (role !== 'SHARE_CHOICE') {
+        return role;
+      }
+      const way = await this.pickShare(this.stored(bean));
+      if (way !== SHEET_BACK) {
+        return way;
+      }
+    }
+  }
+
+  private async pickEntry(
+    bean: BeanEntry,
+    { portion = false, inDetail = false },
   ): Promise<BeanRole | undefined> {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
@@ -208,7 +226,6 @@ export class BeanMenu {
     },
     [BEAN_ACTION.CUPPING]: (bean) => this.uiBeanHelper.cupBean(bean),
     [BEAN_ACTION.TOGGLE_FAVOURITE]: (bean) => this.toggleFavourite(bean),
-    SHARE_CHOICE: (bean, gone) => this.shareChoice(bean, gone),
     [BEAN_ACTION.SHARE]: (bean) => this.shareService.shareBean(bean),
     [BEAN_ACTION.SHARE_IMAGE]: (bean) => this.shareImage(bean),
     [BEAN_ACTION.REFRESH_DATA_FROM_QR_CODE]: (bean) =>
@@ -244,16 +261,18 @@ export class BeanMenu {
   };
 
   /** "Share …": the ways to share the bean in a sheet of their own. */
-  private async shareChoice(bean: Bean, gone: () => void): Promise<void> {
-    const role = (await ActionSheetComponent.pick(this.modalController, {
+  private async pickShare(
+    bean: BeanEntry,
+  ): Promise<BeanRole | typeof SHEET_BACK | undefined> {
+    return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-share',
       title: this.translate.instant('SHARE') as string,
       subtitle: [bean.name],
       subtitleSaid: bean.name,
       groups: signal(sheetGroupsOf([beanShareMenu(bean)], String)),
       tablet: this.tabletLayout.tablet(),
-    })) as BeanRole | undefined;
-    await (role && this.actions[role])?.(bean, gone);
+      back: true,
+    })) as BeanRole | typeof SHEET_BACK | undefined;
   }
 
   private async shareImage(bean: Bean): Promise<void> {

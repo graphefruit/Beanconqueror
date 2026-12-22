@@ -7,7 +7,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { chevronBackOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -37,15 +37,27 @@ export function setSheetDismissible(
 
 /**
  * The head of every sheet (V5 T2): the title on the start side as a heading
- * of level 1, which wraps and is never cut off, "✕" at the end. `closed`
- * passes the button, from which the sheet finds its modal.
+ * of level 1, which wraps and is never cut off, "✕" at the end; a sheet that
+ * leads on from another has "Back" before the title. `closed` and `backed`
+ * pass the button, from which the sheet finds its modal.
  */
 @Component({
   selector: 'app-sheet-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, IonIcon],
   styleUrl: './sheet-head.component.scss',
+  host: { '[class.with-back]': 'back()' },
   template: `
+    @if (back()) {
+      <button
+        type="button"
+        class="close"
+        [attr.aria-label]="'BACK' | translate"
+        (click)="backed.emit($event.currentTarget)"
+      >
+        <ion-icon name="chevron-back-outline" aria-hidden="true" />
+      </button>
+    }
     <div class="text">
       <h1 class="title" tabindex="-1">{{ title() }}</h1>
       <ng-content />
@@ -66,9 +78,12 @@ export class SheetHeadComponent {
   public readonly title = input.required<string>();
   /** False while the sheet must not close, e.g. while it sends to a machine. */
   public readonly closable = input(true);
+  /** Leads on from another sheet: "Back" returns to it. */
+  public readonly back = input(false);
   public readonly closed = output<EventTarget | null>();
+  public readonly backed = output<EventTarget | null>();
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ chevronBackOutline, closeOutline });
   }
 }
