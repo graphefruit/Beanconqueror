@@ -2073,43 +2073,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               return;
             }
             if (hasShotStarted) {
-              this.__setPressureFlow({
-                actual: shotData.pressure,
-                old: shotData.pressure,
-              });
-
-              /** this.__setTemperatureFlow({
-                              actual: shotData.temperature,
-                              old: shotData.temperature,
-                            });**/
-
-              this.__setFlowProfile({
-                actual: shotData.weight,
-                old: shotData.oldWeight,
-                smoothed: shotData.smoothedWeight,
-                oldSmoothed: shotData.oldSmoothedWeight,
-              });
-
-              // Override weight-based flow with Meticulous gravimetric flow if available
-              const flow = machineFlow(shotData.gravimetric_flow);
-              if (flow !== undefined) {
-                const lastRealtimeFlow =
-                  this.flow_profile_raw.realtimeFlow[
-                    this.flow_profile_raw.realtimeFlow.length - 1
-                  ];
-                if (lastRealtimeFlow) {
-                  lastRealtimeFlow.flow_value = flow;
-                  this.liveBuffer.replaceLast('realtimeFlow', flow);
-                }
-              }
-
-              //this.__setMachineWeightFlow({ actual: shotData.weight, old: shotData.weight,smoothed:100,oldSmoothed:100 });
-              //this.__setMachineWaterFlow({ actual: shotData.flow, old: shotData.flow });
-
-              this.setActualSmartInformation(shotData.weight);
-
-              // We have found a written weight which is above 5 grams at least
-              this.__setScaleWeight(shotData.weight, false, false);
+              this.takeMeticulousReading(shotData);
             }
           }, 100);
         }
@@ -2118,6 +2082,46 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         //Should never trigger
       },
     );
+  }
+
+  private takeMeticulousReading(shotData: MeticulousShotData): void {
+    this.__setPressureFlow({
+      actual: shotData.pressure,
+      old: shotData.pressure,
+    });
+
+    /** this.__setTemperatureFlow({
+                    actual: shotData.temperature,
+                    old: shotData.temperature,
+                  });**/
+
+    this.__setFlowProfile({
+      actual: shotData.weight,
+      old: shotData.oldWeight,
+      smoothed: shotData.smoothedWeight,
+      oldSmoothed: shotData.oldSmoothedWeight,
+    });
+
+    // Override weight-based flow with Meticulous gravimetric flow if available
+    const flow = machineFlow(shotData.gravimetric_flow);
+    if (flow !== undefined) {
+      const lastRealtimeFlow =
+        this.flow_profile_raw.realtimeFlow[
+          this.flow_profile_raw.realtimeFlow.length - 1
+        ];
+      if (lastRealtimeFlow) {
+        lastRealtimeFlow.flow_value = flow;
+        this.liveBuffer.replaceLast('realtimeFlow', flow);
+      }
+    }
+
+    //this.__setMachineWeightFlow({ actual: shotData.weight, old: shotData.weight,smoothed:100,oldSmoothed:100 });
+    //this.__setMachineWaterFlow({ actual: shotData.flow, old: shotData.flow });
+
+    this.setActualSmartInformation(shotData.weight);
+
+    // We have found a written weight which is above 5 grams at least
+    this.__setScaleWeight(shotData.weight, false, false);
   }
 
   public startFetchingAndSettingDataFromXenia() {
