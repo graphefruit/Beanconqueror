@@ -171,16 +171,13 @@ import { changeMill } from '../../../stores/brews/brew-draft-change-rules';
 import {
   brewToStartFrom,
   draftFrom,
-  startsFromEarlierBrew,
+  lastBrewWith,
   valuesOfBrew,
   writeValues,
 } from '../../../stores/brews/brew-draft-rules';
 import { machineForMethod } from '../../../stores/brews/brew-form-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
-import {
-  DatedBrew,
-  GrindField,
-} from '../../../stores/brews/brew-prefill-index';
+import { GrindField } from '../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
@@ -192,6 +189,7 @@ import {
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
+import { BrewRule, FoundBrew } from '../../../stores/brews/prefill-rules';
 import {
   FormShotImport,
   withShotTime,
@@ -2186,19 +2184,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * presetting with the last brew is on, with the values of its last brew.
    */
   private async __loadLastBrewOf(preparation: Preparation) {
-    const { uuid } = preparation.config;
-    this.data.method_of_preparation = uuid;
+    this.data.method_of_preparation = preparation.config.uuid;
     this.setChoosenPreparation();
     await this.startFrom(
-      startsFromEarlierBrew(preparation, this.settings)
-        ? this.prefill.index().byPreparation.get(uuid)
-        : undefined,
+      lastBrewWith(this.prefill.index, preparation, this.settings),
     );
   }
 
-  private async startFrom(_last: DatedBrew | undefined) {
+  private async startFrom(_last: FoundBrew | undefined) {
     if (_last) {
-      await this.__loadBrew(toLegacyBrew(_last.brew), false);
+      await this.__loadBrew(toLegacyBrew(_last.brew), false, _last.rule);
       return;
     }
     this.applyBeanPreset();
@@ -2206,9 +2201,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     await this.brewBrewingPreparationDeviceEl?.instancePreparationDevice();
   }
 
-  private async __loadBrew(brew: Brew, _template: boolean) {
+  private async __loadBrew(brew: Brew, _template: boolean, _rule?: BrewRule) {
     const { values, origins } = draftFrom(brew, {
       entry: _template ? 'repeat' : 'new',
+      rule: _rule,
       values: this.data,
       preparation: this.getPreparation(),
       settings: this.settings,

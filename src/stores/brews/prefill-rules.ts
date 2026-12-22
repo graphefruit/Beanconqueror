@@ -84,7 +84,10 @@ export function grindChain(
   };
 }
 
-export type BrewRule = 'group-preparation' | 'preparation';
+export type BrewRule = 'last-brew' | 'group-preparation' | 'preparation';
+
+/** An earlier brew that a brew is filled from, and the rule that found it. */
+export type FoundBrew = DatedBrew & { readonly rule: BrewRule };
 
 /**
  * The brew a brew with another preparation is filled from: the newest one of
@@ -93,7 +96,7 @@ export type BrewRule = 'group-preparation' | 'preparation';
 export function newestWith(
   index: PrefillIndex,
   choice: Pick<GrindChoice, 'group' | 'preparation'>,
-): (DatedBrew & { readonly rule: BrewRule }) | undefined {
+): FoundBrew | undefined {
   const { group, preparation } = choice;
   const ofGroup =
     group === ''

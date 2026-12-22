@@ -15,6 +15,7 @@ import {
   emptiedOnSave,
   filledFields,
   isEmpty,
+  lastBrewWith,
   PrefillSwitches,
   startsFromEarlierBrew,
   takenFields,
@@ -23,6 +24,7 @@ import {
 } from '../brew-draft-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import { MEASURED_BREW_FIELDS } from '../brew-visibility-rules';
+import { FoundBrew } from '../prefill-rules';
 
 type Lists = Record<DraftField, boolean>;
 
@@ -84,25 +86,31 @@ describe('startsFromEarlierBrew', () => {
   }
 });
 
-describe('brewToStartFrom', () => {
+describe('the brew a new one starts from', () => {
   const brewWith = (method_of_preparation: string, unix_timestamp: number) => ({
     config: { uuid: method_of_preparation, unix_timestamp },
     method_of_preparation,
   });
   const INDEX = prefillIndex([brewWith('v60', 1), brewWith('espresso', 2)]);
 
-  /** The preparation of the brew when "V60" stands first and `on` prefill. */
-  function startedFrom(
+  /** What is found from "New brew" when "V60" stands first and `on` prefill. */
+  function found(
     on: readonly string[],
     settings = switches(),
     archived?: string,
-  ): string | undefined {
+  ): FoundBrew | undefined {
     const preparations = ['v60', 'espresso'].map((uuid) => ({
       ...preparation(true, { prefills: on.includes(uuid) }),
       config: { uuid },
       finished: uuid === archived,
     }));
-    const brew = brewToStartFrom(() => INDEX, 'v60', settings, preparations);
+    return brewToStartFrom(() => INDEX, 'v60', settings, preparations);
+  }
+
+  const startedFrom = (...choice: Parameters<typeof found>) =>
+    methodOf(found(...choice));
+
+  function methodOf(brew: FoundBrew | undefined): string | undefined {
     return brew && valuesOfBrew(brew.brew).method_of_preparation;
   }
 
@@ -151,7 +159,33 @@ describe('brewToStartFrom', () => {
     };
 
     expect(brewToStartFrom(index, 'v60', switches(), [v60])).toBeUndefined();
+    expect(lastBrewWith(index, v60, switches())).toBeUndefined();
     expect(index).not.toHaveBeenCalled();
+  });
+
+  it('is the last one with the preparation from "Brew" at it, when that prefills', () => {
+    const v60 = (prefills: boolean) => ({
+      ...preparation(false, { prefills }),
+      config: { uuid: 'v60' },
+    });
+    const inGeneral = switches({ prefills: true });
+
+    expect(methodOf(lastBrewWith(() => INDEX, v60(true), switches()))).toBe(
+      'v60',
+    );
+    expect(methodOf(lastBrewWith(() => INDEX, v60(false), inGeneral))).toBe(
+      'v60',
+    );
+  });
+
+  it('says whether it is the last of all or the last with the preparation', () => {
+    const inGeneral = switches({ prefills: true });
+    const v60 = { ...preparation(false), config: { uuid: 'v60' } };
+
+    expect(found([], inGeneral)?.rule).toBe('last-brew');
+    expect(found(['espresso'])?.rule).toBe('last-brew');
+    expect(found(['v60'])?.rule).toBe('preparation');
+    expect(lastBrewWith(() => INDEX, v60, inGeneral)?.rule).toBe('preparation');
   });
 });
 
@@ -330,6 +364,7 @@ describe('draftFrom', () => {
   function start(fields: Partial<DraftStart> = {}): DraftStart {
     return {
       entry: 'new',
+      rule: 'last-brew',
       values: FIRST,
       preparation: preparation(false),
       settings: switches(),
@@ -354,6 +389,14 @@ describe('draftFrom', () => {
     });
     expect(draftFrom(LAST, start({ entry: 'repeat' })).origins.mill).toEqual(
       jasmine.objectContaining({ rule: 'repeated', brew: 'last' }),
+    );
+  });
+
+  it('tells how the brew was found, not that it is the last of all', () => {
+    const { origins } = draftFrom(LAST, start({ rule: 'preparation' }));
+
+    expect(origins.grind_size).toEqual(
+      jasmine.objectContaining({ rule: 'preparation', brew: 'last' }),
     );
   });
 

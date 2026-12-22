@@ -18,8 +18,9 @@ import {
   EMPTY_VALUES,
   Origin,
 } from './brew-draft';
-import { DatedBrew, PrefillIndex } from './brew-prefill-index';
+import { PrefillIndex } from './brew-prefill-index';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
+import { BrewRule, FoundBrew, newestWith } from './prefill-rules';
 
 /**
  * How a brew starts from an earlier one and what is emptied when it is saved,
@@ -58,6 +59,11 @@ export function startsFromEarlierBrew(
   );
 }
 
+/** A preparation as it is stored, with what decides about prefilling. */
+type StoredSwitches = PrefillSwitches & {
+  readonly config: { readonly uuid: string };
+};
+
 /**
  * The brew "New brew" starts from: the last one while the settings prefill.
  * Where only single preparations do, it is the last one when its preparation
@@ -68,13 +74,10 @@ export function brewToStartFrom(
   index: () => PrefillIndex,
   chosen: string,
   settings: PrefillSwitches,
-  preparations: readonly (PrefillSwitches & {
-    readonly config: { readonly uuid: string };
-    readonly finished: boolean;
-  })[],
-): DatedBrew | undefined {
+  preparations: readonly (StoredSwitches & { readonly finished: boolean })[],
+): FoundBrew | undefined {
   if (settings.manage_parameters.set_last_coffee_brew === true) {
-    return index().newest;
+    return lastBrew(index());
   }
   const prefilling = preparations
     .filter(
@@ -85,15 +88,35 @@ export function brewToStartFrom(
   if (prefilling.length === 0) {
     return undefined;
   }
-  const { newest, byPreparation } = index();
-  const takesNewest =
-    newest &&
+  const last = lastBrew(index());
+  const takesLast =
+    last &&
     settings.default_last_coffee_parameters.method_of_preparation &&
-    prefilling.includes(valuesOfBrew(newest.brew).method_of_preparation);
-  if (takesNewest) {
-    return newest;
+    prefilling.includes(valuesOfBrew(last.brew).method_of_preparation);
+  if (takesLast) {
+    return last;
   }
-  return prefilling.includes(chosen) ? byPreparation.get(chosen) : undefined;
+  return prefilling.includes(chosen)
+    ? newestWith(index(), { group: '', preparation: chosen })
+    : undefined;
+}
+
+/**
+ * The brew "Brew" at a preparation starts from: the last one with it, when it
+ * prefills.
+ */
+export function lastBrewWith(
+  index: () => PrefillIndex,
+  preparation: StoredSwitches,
+  settings: PrefillSwitches,
+): FoundBrew | undefined {
+  return startsFromEarlierBrew(preparation, settings)
+    ? newestWith(index(), { group: '', preparation: preparation.config.uuid })
+    : undefined;
+}
+
+function lastBrew({ newest }: PrefillIndex): FoundBrew | undefined {
+  return newest && { ...newest, rule: 'last-brew' };
 }
 
 /**
@@ -184,6 +207,8 @@ export function writeValues(
 /** What a brew has before it starts from an earlier one, and what it may take. */
 export interface DraftStart {
   readonly entry: 'new' | 'repeat';
+  /** The rule that found the brew a new one starts from; a repeated one is chosen. */
+  readonly rule?: BrewRule;
   /** Its bean, preparation and grinder stay unless others come along. */
   readonly values: Readonly<DraftValues>;
   /** The preparation of `values`. */
@@ -216,7 +241,7 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
       : start.always?.has(field) === true || switchedOn(field);
   const source = sourceOf(
     brew,
-    start.entry === 'repeat' ? 'repeated' : 'last-brew',
+    start.entry === 'repeat' ? 'repeated' : start.rule,
   );
   const from: Earlier = {
     values: takes('bean_type')
