@@ -50,6 +50,9 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (setup.scale) {
       await this.connectScale(setup.scale);
     }
+    if (setup.mode === 'form') {
+      void this.around.openDialog(BrewAddComponent.COMPONENT_ID);
+    }
     this.fixture = TestBed.createComponent<BrewAddComponent | BaristaPage>(
       setup.mode === 'form' ? BrewAddComponent : BaristaPage,
     );

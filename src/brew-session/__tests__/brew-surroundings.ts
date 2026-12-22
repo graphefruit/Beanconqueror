@@ -222,6 +222,8 @@ export class BrewSurroundings {
   public busy = false;
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
+  /** What waits for the end of each dialog that is open. */
+  private readonly dialogs = new Map<string, (result: object) => void>();
   private answerCountdown: (role: string) => void = nothing;
   private removeIcons: () => void = nothing;
   private readonly cached: Subscription[] = [];
@@ -250,6 +252,18 @@ export class BrewSurroundings {
     BrewInstanceHelper.setEntryAmountBackToZero();
     discardPendingTimers();
     uninstallFakeClock();
+  }
+
+  /** Shows a dialog; resolves once it is closed. */
+  public openDialog(id: string): Promise<object> {
+    return new Promise((resolve) => this.dialogs.set(id, resolve));
+  }
+
+  /** Closes a dialog, by the app or by a tap in it; false when it is not open. */
+  public closeDialog(id: string, result: object = {}): boolean {
+    const close = this.dialogs.get(id);
+    close?.(result);
+    return this.dialogs.delete(id);
   }
 
   /** Taps a button of the countdown before an automatic save. */
@@ -419,22 +433,19 @@ export class BrewSurroundings {
   }
 
   private modals() {
-    const waiting = new Map<string, (result: object) => void>();
     return {
       create: ({ id = '' }: { id?: string }) => {
         this.opened.push(id);
-        const result = new Promise<object>((resolve) =>
-          waiting.set(id, resolve),
-        );
-        return Promise.resolve({
-          present: done,
-          onWillDismiss: () => result,
-        });
+        const closed = this.openDialog(id);
+        return Promise.resolve({ present: done, onWillDismiss: () => closed });
       },
       dismiss: (data: unknown, role: string | undefined, id = '') => {
+        if (!this.closeDialog(id, { data, role })) {
+          // As Ionic does, and in its words.
+          return Promise.reject(new Error('overlay does not exist'));
+        }
         this.closed.push(id);
-        waiting.get(id)?.({ data, role });
-        return Promise.resolve(waiting.delete(id));
+        return Promise.resolve(true);
       },
     };
   }

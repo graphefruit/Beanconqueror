@@ -1093,11 +1093,30 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual(['SAVING_BREW_COUNTDOWN']);
     });
 
+    /** What is rejected meanwhile without anybody handling it. */
+    const rejectedWhile = async (run: () => Promise<void>) => {
+      const rejected: string[] = [];
+      await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
+        await run();
+        rejected.push(...uncaught.calls.allArgs().map(String));
+      });
+      return rejected;
+    };
+
+    itKnownWrong(
+      'closes nothing but what is open once it has saved itself',
+      'also the maximised controls, which were never open, and Ionic refuses that',
+      async () =>
+        expect(await rejectedWhile(() => driver.wait(6500))).toEqual([]),
+    );
+
     it('is stored once with its graph after the countdown, and the form closes', async () => {
       await driver.wait(3500);
       expect(driver.result().brews).toEqual([]);
 
-      await driver.wait(3000);
+      expect(await rejectedWhile(() => driver.wait(3000))).toEqual(
+        wrongToday('closes nothing but what is open once it has saved itself'),
+      );
       const { brews, closed } = driver.result();
       expect(closed).toBeTrue();
       expect(brews.length).toBe(1);
