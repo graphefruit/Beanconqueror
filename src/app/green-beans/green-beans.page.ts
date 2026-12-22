@@ -48,7 +48,10 @@ import { ListHeadComponent } from '../../components/ui/list-head/list-head.compo
 import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SaveLineComponent } from '../../components/ui/save-line/save-line.component';
-import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
+import {
+  SplitShown,
+  SplitViewComponent,
+} from '../../components/ui/split-view/split-view.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -118,7 +121,7 @@ const ARCHIVE = 'archive';
   templateUrl: './green-beans.page.html',
   styleUrl: '../equipment/equipment-list.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.bq-split-page]': 'split()' },
+  host: { class: 'bq-page', '[class.bq-split-page]': "layout() !== 'list'" },
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
@@ -176,14 +179,16 @@ export class GreenBeansPage {
   public readonly menuFor = signal<string | null>(null);
   /** The green bean chosen for the right column. */
   private readonly chosen = signal<string | null>(null);
-  /** The green bean edited in the right column on a wide tablet. */
-  private readonly editingUuid = signal<string | null>(null);
-  public readonly editing = computed(() => {
-    const uuid = this.editingUuid();
-    return this.split() && uuid
-      ? this.entries().find((entry) => entry.config.uuid === uuid)
-      : undefined;
-  });
+  /**
+   * The green bean edited in the right column, as it was when Edit was
+   * chosen: a copy the store hands later would reset the form. It stays when
+   * the tablet is turned.
+   */
+  public readonly editing = signal<GreenBeanEntry | undefined>(undefined);
+  /** Beside each other, or the form alone on a tablet turned upright. */
+  public readonly layout = computed((): SplitShown =>
+    this.split() ? 'both' : this.editing() ? 'detail' : 'list',
+  );
   private readonly paneForm = viewChild(BeanFormComponent);
   public readonly recent = new RecentSearches('green-bean');
   public readonly typing = signal(false);
@@ -384,7 +389,7 @@ export class GreenBeansPage {
     if (!(await this.mayLeave())) {
       return;
     }
-    this.editingUuid.set(null);
+    this.editing.set(undefined);
     this.chosen.set(greenBean.config.uuid);
   }
 
@@ -399,7 +404,7 @@ export class GreenBeansPage {
 
   /** The form in the right column closed: back to the details, on Edit. */
   public formClosed(): void {
-    this.editingUuid.set(null);
+    this.editing.set(undefined);
     afterNextRender(
       () => {
         const edit = this.host.nativeElement.querySelector<HTMLElement>(
@@ -439,7 +444,7 @@ export class GreenBeansPage {
     if (role === GREEN_BEAN_ACTION.EDIT && this.split()) {
       if (await this.mayLeave()) {
         this.chosen.set(uuid);
-        this.editingUuid.set(uuid);
+        this.editing.set(greenBean);
       }
       return;
     }
@@ -447,7 +452,7 @@ export class GreenBeansPage {
       return;
     }
     if (role !== undefined) {
-      this.editingUuid.set(null);
+      this.editing.set(undefined);
     }
     const next = this.neighbour(uuid);
     await this.menu.run(greenBean, role, {
