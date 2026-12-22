@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
+import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -487,7 +488,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   });
 
   describe('learning the lag time of a Sanremo YOU', () => {
-    let setLag: jasmine.Spy;
+    let setLag: jasmine.Spy<
+      (program: number, lesson: LagLesson) => Promise<void>
+    >;
 
     beforeEach(() => {
       setLag = jasmine.createSpy('setResidualLagTimeByProgram');
@@ -546,7 +549,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       await component.timerPaused(undefined);
 
-      return setLag.calls.mostRecent()?.args[1] as number | undefined;
+      return setLag.calls.mostRecent()?.args[1].lag;
     }
 
     it('lengthens the lag time by half the time the shot ran over', async () => {
@@ -555,7 +558,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 37 }),
       ).toBe(0.75);
       // Of the second program, which ran with half a second.
-      expect(setLag).toHaveBeenCalledOnceWith(2, 0.75, 0.5);
+      expect(setLag).toHaveBeenCalledOnceWith(2, { used: 0.5, lag: 0.75 });
     });
 
     it('shortens the lag time by half the time the shot stayed under', async () => {

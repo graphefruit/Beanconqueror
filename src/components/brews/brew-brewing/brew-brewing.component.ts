@@ -1749,8 +1749,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           );
           await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
             lastRunnedProgramm,
-            lesson.lag,
-            lesson.used,
+            lesson,
           );
         }
       } catch (error) {

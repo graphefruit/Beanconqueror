@@ -47,6 +47,7 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
+import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -447,14 +448,13 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  /** Keeps the lag a barista shot taught its program; `used` is the one it ran with. */
+  /** Keeps the lag a barista shot taught its program. */
   public async setResidualLagTimeByProgram(
     program: number,
-    learned: number,
-    used: number,
+    lesson: LagLesson,
   ): Promise<void> {
     await this.changeStoredMachine((device) =>
-      withLearnedLag(device, program, used, learned),
+      withLearnedLag(device, program, lesson),
     );
   }
 

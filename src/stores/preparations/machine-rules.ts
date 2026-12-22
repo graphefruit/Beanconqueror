@@ -1,3 +1,4 @@
+import type { LagLesson } from '../../brew-session/rules/lag-lesson';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   SANREMO_LAG,
@@ -431,22 +432,21 @@ export function withLag(
 
 /**
  * The connection with the lag a shot taught a program, given by the number
- * the machine reports. `used` is the lag the shot ran with: one stored since,
- * as by "Reset" on the machine page, stays, as the shot tells nothing about
- * it. When it was learned is not noted, for the shots before still count.
+ * the machine reports. A lag that is no longer the one the shot ran with, as
+ * after "Reset" on the machine page, stays: the shot tells nothing about it.
+ * When it was learned is not noted, for the shots before still count.
  */
 export function withLearnedLag(
   device: Connection,
   programNumber: number,
-  used: number,
-  learned: number,
+  { used, lag }: LagLesson,
 ): IConnectedPreparationDevice {
   const program = SANREMO_PROGRAMS.find(
     (each) => each.number === programNumber,
   );
   const isUsed = sanremoProgramLag(device.customParams, programNumber) === used;
   return program && isUsed
-    ? withParams(device, { [program.lagParam]: learned })
+    ? withParams(device, { [program.lagParam]: lag })
     : jsonCopy(device as IConnectedPreparationDevice);
 }
 

@@ -654,10 +654,8 @@ describe('withLearnedLag', () => {
   const sanremo = (params: Record<string, unknown>) =>
     device(PreparationDeviceType.SANREMO_YOU, params);
   const learned = (params: Record<string, unknown>, program = 2) =>
-    withLearnedLag(sanremo(params), program, 0.9, 1.1).customParams as Record<
-      string,
-      unknown
-    >;
+    withLearnedLag(sanremo(params), program, { used: 0.9, lag: 1.1 })
+      .customParams as Record<string, unknown>;
 
   it('sets the lag of the program alone, and not when', () => {
     const params = {

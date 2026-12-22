@@ -174,11 +174,10 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
     });
 
     it(`stores the lag a shot taught ${program}, and the machine stops the next shot with it`, async () => {
-      await component.setResidualLagTimeByProgram(
-        i + 1,
-        1.4,
-        device.getResidualLagTimeByProgram(i + 1),
-      );
+      await component.setResidualLagTimeByProgram(i + 1, {
+        used: device.getResidualLagTimeByProgram(i + 1),
+        lag: 1.4,
+      });
 
       expect(settings()).toEqual({
         ...STORED,
@@ -203,7 +202,8 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
     },
     {
       name: 'the learned lag',
-      change: () => component.setResidualLagTimeByProgram(1, 0.85, 0.8),
+      change: () =>
+        component.setResidualLagTimeByProgram(1, { used: 0.8, lag: 0.85 }),
       changed: { residualLagTimeP1: 0.85 },
     },
   ]) {
@@ -235,7 +235,7 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
         withLag(connection, 'residualLagTimeP1', 0.9, 1_700_000_000),
     );
 
-    await component.setResidualLagTimeByProgram(1, 0.85, 0.8);
+    await component.setResidualLagTimeByProgram(1, { used: 0.8, lag: 0.85 });
 
     expect(settings()).toEqual({
       ...STORED,
@@ -249,7 +249,8 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
     { name: 'a weight', change: () => type('P1', '38') },
     {
       name: 'a learned lag',
-      change: () => component.setResidualLagTimeByProgram(2, 1.4, 0.9),
+      change: () =>
+        component.setResidualLagTimeByProgram(2, { used: 0.9, lag: 1.4 }),
     },
   ]) {
     it(`tells once that ${name} could not be stored`, async () => {
