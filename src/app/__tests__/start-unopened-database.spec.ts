@@ -11,7 +11,7 @@ import { UIExportImportHelper } from '../../services/uiExportImportHelper';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIStorage } from '../../services/uiStorage';
+import { ImportNotRolledBackError, UIStorage } from '../../services/uiStorage';
 import { createMockUILog } from '../../test-utils';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
@@ -254,6 +254,24 @@ describe('Opening the database at the start', () => {
     await expectAsync(uiStorage.export()).toBeRejected();
     await expectAsync(uiStorage.set('BREWS', [])).toBeRejected();
     await expectAsync(uiStorage.remove('BREWS')).toBeRejected();
+    await expectNothingWritten();
+  });
+
+  it('lets no chosen backup be imported when it fails, and does not call the stored data incomplete', async () => {
+    failing = Infinity;
+    await uiStorage.init();
+
+    const failed: unknown = await helper
+      .importBackup(
+        createLegacyData({ brews: 5, beans: 2 }),
+        'import',
+        'Beanconqueror.zip',
+        true,
+      )
+      .catch((_error: unknown) => _error);
+
+    expect(failed).toBeInstanceOf(Error);
+    expect(failed).not.toBeInstanceOf(ImportNotRolledBackError);
     await expectNothingWritten();
   });
 });

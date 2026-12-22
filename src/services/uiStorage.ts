@@ -446,7 +446,8 @@ export class UIStorage {
    * `_currentDataUnreadable`: the user chose the backup because the
    * database could not be read at start-up. If the current data still
    * cannot be read, it is imported without a copy, and an import that fails
-   * is reported as one that could not be rolled back.
+   * is reported as one that could not be rolled back. When nothing can be
+   * written either, it rejects before anything is replaced.
    *
    * Resolves `{ BACKUP: false }` once the import is stored, and
    * `{ BACKUP: true }` with the error of the import as `cause` when it failed
@@ -477,16 +478,7 @@ export class UIStorage {
     const _backup =
       _current?.writeCount === this.writeCount
         ? _current.values
-        : await this.__safteyBackup().catch((ex: unknown) => {
-            if (!_currentDataUnreadable) {
-              throw ex;
-            }
-            this.uiLog.error(
-              'UIStorage - Import - the current data could not be read, imported without a copy to roll back to',
-              ex,
-            );
-            return undefined;
-          });
+        : await this.__safteyBackup(_currentDataUnreadable);
     this.__countWrite();
     const previousNote: unknown = _backup?.[LAST_RESTORE_STORAGE_KEY];
     let importData: any;
@@ -694,8 +686,26 @@ export class UIStorage {
     }
   }
 
-  private async __safteyBackup(): Promise<any> {
-    return await this.export();
+  /**
+   * The values to roll back to; none when they cannot be read and
+   * `_currentDataUnreadable` allows an import without them.
+   */
+  private async __safteyBackup(_currentDataUnreadable: boolean): Promise<any> {
+    try {
+      return await this.export();
+    } catch (ex) {
+      if (!_currentDataUnreadable) {
+        throw ex;
+      }
+      // Rejects for a database that was not opened: nothing can be imported
+      // into it, so the stored data stays as it is and is not incomplete.
+      await this._storage.remove(PENDING_DELETION_STORAGE_KEY);
+      this.uiLog.error(
+        'UIStorage - Import - the current data could not be read, imported without a copy to roll back to',
+        ex,
+      );
+      return undefined;
+    }
   }
 
   /**
