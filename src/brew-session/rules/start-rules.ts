@@ -80,3 +80,31 @@ export function startTriggers(input: StartInput): StartTriggers {
       settings.temperature_threshold_active === true,
   };
 }
+
+/** The time a brew shows before its start, and what would record it. */
+export interface StandingTime {
+  readonly seconds: number;
+  /** A scale, a pressure sensor or a thermometer is connected. */
+  readonly device: boolean;
+  /** The connected machine. */
+  readonly machine: PreparationDeviceType | undefined;
+}
+
+/**
+ * Who records the brew from 0 on, so that its clock cannot go on from the
+ * time it shows: that has to be reset first. Without them only the clock runs,
+ * and it does go on.
+ */
+export function startLockedBy({
+  seconds,
+  device,
+  machine,
+}: StandingTime): 'device' | 'machine' | undefined {
+  if (!(seconds > 0)) {
+    return undefined;
+  }
+  if (device) {
+    return 'device';
+  }
+  return machine === PreparationDeviceType.METICULOUS ? 'machine' : undefined;
+}

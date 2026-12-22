@@ -5,6 +5,7 @@ import {
   ShotStart,
   shotStart,
   StartInput,
+  startLockedBy,
   StartTriggers,
   startTriggers,
 } from '../start-rules';
@@ -157,6 +158,33 @@ describe('start rules', () => {
       expect(
         startTriggers({ ...ALL, settings: {} as StartInput['settings'] }),
       ).toEqual(NOTHING);
+    });
+  });
+
+  describe('startLockedBy', () => {
+    const STANDING = { seconds: 25, device: false, machine: undefined };
+
+    it('goes on from the time of a brew that only the clock counts', () => {
+      expect(startLockedBy(STANDING)).toBeUndefined();
+      expect(startLockedBy({ ...STANDING, machine: MOVE2 })).toBeUndefined();
+    });
+
+    it('asks to reset it first with a device or a Meticulous', () => {
+      expect(startLockedBy({ ...STANDING, device: true })).toBe('device');
+      expect(startLockedBy({ ...STANDING, machine: METICULOUS })).toBe(
+        'machine',
+      );
+      expect(
+        startLockedBy({ ...STANDING, device: true, machine: METICULOUS }),
+      ).toBe('device');
+    });
+
+    it('starts a brew without a time at once', () => {
+      for (const seconds of [0, undefined]) {
+        expect(
+          startLockedBy({ seconds, device: true, machine: METICULOUS }),
+        ).toBeUndefined();
+      }
     });
   });
 });
