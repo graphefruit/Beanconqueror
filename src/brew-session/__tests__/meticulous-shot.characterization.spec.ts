@@ -55,6 +55,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([]);
       expect(messages.slice(-2)).toEqual([STARTED, ENDED]);
       expect(phase()).toBe('done');
+      expect(brew.pressure_profile).toBe('Morning');
       expect(brew.brew_time).toBe(30);
       expect(brew.brew_beverage_quantity).toBe(36);
       expect(inNumbers(flow).weight).toEqual([300, 903006]);
@@ -126,47 +127,52 @@ describe('Brew session', () => {
       },
     );
 
-    describe('for a second time in the same connection', () => {
-      let first: ReturnType<BrewSessionDriver['result']>;
+    it('is started and recorded once more in the same connection', async () => {
+      await start();
+      await driver.wait(35_000);
+      const first = inNumbers(driver.result().flow);
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.wait(35_000);
 
+      const { brew, flow, messages } = driver.result();
+      expect(machine.connections).toBe(1);
+      expect(commands()).toEqual([
+        'load evening',
+        'start',
+        'load evening',
+        'start',
+      ]);
+      expect(messages).toEqual([STARTED, ENDED, STARTED, ENDED]);
+      expect(brew.brew_time).toBe(30);
+      expect(brew.brew_beverage_quantity).toBe(36);
+      const { weight, pressure } = inNumbers(flow);
+      expect([weight, pressure]).toEqual([first.weight, first.pressure]);
+    });
+
+    describe('whose second shot is started at the machine with another profile', () => {
       beforeEach(async () => {
-        await start({ chosen: 'morning' });
+        await open({ chosen: '' });
+        await startAtTheMachine();
         await driver.wait(35_000);
-        first = driver.result();
         await driver.press('reset');
+        machine.choose('evening');
+        await startAtTheMachine();
       });
 
-      it('is started and recorded once more', async () => {
-        await driver.press('start');
+      it('is recorded once more in the same connection', async () => {
         await driver.wait(35_000);
-
-        const { brew, flow, messages } = driver.result();
+        const { brew, flow } = driver.result();
         expect(machine.connections).toBe(1);
-        expect(commands()).toEqual([
-          'load morning',
-          'start',
-          'load morning',
-          'start',
-        ]);
-        expect(messages).toEqual([STARTED, ENDED, STARTED, ENDED]);
+        expect(commands()).toEqual([]);
         expect(brew.brew_time).toBe(30);
-        expect(brew.brew_beverage_quantity).toBe(36);
-        expect(inNumbers(flow).weight).toEqual(inNumbers(first.flow).weight);
-        expect(inNumbers(flow).pressure).toEqual(
-          inNumbers(first.flow).pressure,
-        );
+        expect(inNumbers(flow).weight).toEqual([300, 903006]);
       });
 
       itKnownWrong(
-        'names the profile that was chosen at the machine meanwhile',
-        'keeps the one that was loaded when the app connected',
-        async () => {
-          machine.choose('evening');
-          setTimeout(() => machine.brew(), 1500);
-          await driver.press('start');
-          await driver.wait(35_000);
-          expect(driver.result().brew.pressure_profile).toBe('Evening');
-        },
+        'gives the brew the name of that profile',
+        'the name stays that of the profile that was loaded when the app connected',
+        () => expect(driver.result().brew.pressure_profile).toBe('Evening'),
       );
     });
 
