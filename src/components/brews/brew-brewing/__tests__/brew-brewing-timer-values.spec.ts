@@ -1,9 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { EMPTY } from 'rxjs';
+
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
@@ -630,6 +633,16 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 36 }),
       ).toBeUndefined();
     });
+
+    it('learns from a shot once, whatever stops the timer again', async () => {
+      await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 36 });
+      // It hit the target; what comes on top now is no lag.
+      graph.flow_profile_raw.brewbyweight.at(-1).actual_scale_weight = 40;
+
+      await component.timerPaused(undefined);
+
+      expect(setLag).not.toHaveBeenCalled();
+    });
   });
 
   describe('learning the lag time of the brew by weight webhook', () => {
@@ -687,6 +700,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         settingsCommands: TestBed.inject(SettingsCommands),
         brewBrewingPreparationDeviceEl: {
           preparationDeviceConnected: () => false,
+          instancePreparationDevice: () => Promise.resolve(),
         },
       });
     });
@@ -741,6 +755,84 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       expect(storedLag()).toBe(0.5);
     });
+
+    it('learns from a shot once, whatever stops the timer again', async () => {
+      await component.timerPaused(undefined);
+      await component.timerPaused(undefined);
+      expect(storedLag()).toBe(0.75);
+
+      graph.flow_profile_raw = shot(0.75);
+      await component.timerPaused(undefined);
+      expect(storedLag()).toBe(1);
+    });
+
+    it('learns from a shot that was paused before it was stopped', async () => {
+      const recording = graph.flow_profile_raw;
+      const [before, stop] = recording.brewbyweight;
+      recording.brewbyweight = [before];
+      await component.timerPaused(undefined);
+      expect(storedLag()).toBe(0.5);
+
+      recording.brewbyweight = [before, stop];
+      await component.timerPaused(undefined);
+
+      expect(storedLag()).toBe(0.75);
+    });
+
+    it('learns nothing from the graph of a stored brew, whose shot taught the lag when it was brewed', async () => {
+      const stored = shot();
+      graph.flow_profile_raw = new BrewFlow();
+      Object.assign(graph, {
+        instance: () => {
+          graph.flow_profile_raw = stored;
+          return Promise.resolve();
+        },
+      });
+      await openToEdit();
+
+      // The scale can stop its timer while the form is open.
+      await component.timerPaused(undefined);
+      expect(storedLag()).toBe(0.5);
+
+      // Recorded anew it is another shot.
+      graph.flow_profile_raw = shot();
+      await component.timerPaused(undefined);
+      expect(storedLag()).toBe(0.75);
+    });
+
+    it('learns from a stored brew without a graph that is brewed only now', async () => {
+      const recording = new BrewFlow();
+      graph.flow_profile_raw = recording;
+      Object.assign(graph, { instance: () => Promise.resolve() });
+      await openToEdit();
+      Object.assign(recording, shot());
+
+      await component.timerPaused(undefined);
+
+      expect(storedLag()).toBe(0.75);
+    });
+
+    /** Opens the form on a stored brew; resolves once it has loaded. */
+    function openToEdit(): Promise<void> {
+      spyOn(component, 'setChoosenPreparation');
+      spyOn(component, 'setChoosenMill');
+      spyOn(component, 'applyBeanPreset');
+      spyOn(component, 'changedRating');
+      spyOn(component, 'getPreparation').and.returnValue(new Preparation());
+      spyOn(component, 'refractometerConnected').and.returnValue(false);
+      return new Promise((resolve) => {
+        Object.assign(component, {
+          isEdit: true,
+          allFieldsBuilt: Promise.resolve(),
+          loaded: { emit: resolve },
+          changeDetectorRef: { markForCheck: () => undefined },
+          bleManager: { attachOnEvent: () => EMPTY },
+          destroyRef: { onDestroy: () => () => undefined },
+          espresso: () => true,
+        });
+        void component.ngAfterViewInit();
+      });
+    }
 
     it('keeps a stored lag of 0 seconds as it was', async () => {
       // A new installation stores 0; the stop always used it as 0 s.
