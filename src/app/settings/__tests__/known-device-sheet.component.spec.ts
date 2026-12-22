@@ -160,6 +160,29 @@ describe('KnownDeviceSheetComponent', () => {
     expect(dismiss).toHaveBeenCalledWith({ action: 'forget' }, 'chosen');
   });
 
+  it('opens on its title', async () => {
+    const title = document.createElement('h1');
+    title.tabIndex = -1;
+    document.body.appendChild(title);
+    const modalController = {
+      create: () =>
+        Promise.resolve({
+          present: () => Promise.resolve(),
+          querySelector: (selector: string) =>
+            selector === 'h1' ? title : null,
+          onWillDismiss: () => Promise.resolve({ role: 'cancel' }),
+        }),
+    } as unknown as ModalController;
+
+    await KnownDeviceSheetComponent.open(modalController, false, {
+      ...DEVICE,
+      asks: false,
+    });
+
+    expect(document.activeElement).toBe(title);
+    title.remove();
+  });
+
   it('opens as a sheet named after the device and as an alert dialog for the question', async () => {
     const created: ModalOptions[] = [];
     const answers = [
@@ -173,6 +196,7 @@ describe('KnownDeviceSheetComponent', () => {
         const answer = answers.shift();
         return Promise.resolve({
           present: () => Promise.resolve(),
+          querySelector: () => null,
           onWillDismiss: () => Promise.resolve(answer),
         });
       },

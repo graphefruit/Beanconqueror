@@ -194,6 +194,7 @@ export class KnownDeviceSheetComponent {
       component: KnownDeviceSheetComponent,
       props: { ...props },
       tablet,
+      focus: 'title',
       label: props.title,
     });
     return role === CHOSEN ? data : undefined;

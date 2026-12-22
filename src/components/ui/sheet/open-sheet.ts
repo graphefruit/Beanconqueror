@@ -11,8 +11,11 @@ export interface SheetOptions {
   /** Says why something stopped and asks what next: an alert dialog. */
   readonly alert?: boolean;
   readonly canDismiss?: () => Promise<boolean>;
-  /** Focus the element marked `data-sr-focus` once the sheet is shown. */
-  readonly focus?: boolean;
+  /**
+   * Once the sheet is shown, focus the element marked `data-sr-focus`
+   * (true) or the title, so a screen reader starts at it, not on the dialog.
+   */
+  readonly focus?: boolean | 'title';
   /**
    * 90 % high from the start, whatever it shows, so a search or an opened
    * group never moves what is on top.
@@ -46,7 +49,9 @@ export async function openSheet<T>(
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
   });
   await modal.present();
-  if (options.focus) {
+  if (options.focus === 'title') {
+    modal.querySelector<HTMLElement>('h1')?.focus();
+  } else if (options.focus) {
     focusTarget(modal.querySelector<HTMLElement>('[data-sr-focus]'));
   }
   const { data, role } = await modal.onWillDismiss<T>();
