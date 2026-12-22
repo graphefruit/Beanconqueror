@@ -1,6 +1,7 @@
 import type { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import type { IBrew } from '../../interfaces/brew/iBrew';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import type { BrewRule, PrefillRule } from './prefill-rules';
 
 /**
  * A brew while it is prepared in a form: what its fields hold and where each
@@ -101,7 +102,7 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
 /** The rule that found a value, and the brew it found it in. */
 export type PrefillSource =
   | {
-      readonly rule: 'last-brew' | 'repeated';
+      readonly rule: 'last-brew' | 'repeated' | BrewRule | PrefillRule;
       /** Uuid of the brew. */
       readonly brew: string;
       /** When it was brewed, in unix seconds. */
@@ -113,13 +114,58 @@ export type PrefillSource =
 /** Where a value comes from: an earlier brew, the user, or a device. */
 export type Origin =
   | ({ readonly kind: 'prefilled' } & PrefillSource)
-  | { readonly kind: 'own' }
+  | {
+      readonly kind: 'own';
+      /** What a grind size was entered for: on another grinder it means nothing. */
+      readonly grindOf?: Pick<
+        DraftValues,
+        'mill' | 'mill_burr' | 'method_of_preparation'
+      >;
+    }
   | { readonly kind: 'measured' };
 
 /** A field without an origin is empty or holds what the form started with. */
 export type Origins = Readonly<Partial<Record<DraftField, Origin>>>;
 
+/** What a field could get instead of what the user entered. */
+export interface Suggestion {
+  readonly values: Readonly<Partial<DraftValues>>;
+  readonly source: PrefillSource;
+}
+
+/** What a change of bean, preparation or grinder did to another field. */
+export interface FieldChange {
+  readonly field: DraftField;
+  /**
+   * 'changed' or 'emptied' with the choice, 'dropped' because the form does not
+   * show it any more, or 'kept' because the user or a device entered it while
+   * the choice would have brought another value.
+   */
+  readonly became: 'changed' | 'emptied' | 'dropped' | 'kept';
+  readonly before: Readonly<Partial<DraftValues>>;
+  readonly after: Readonly<Partial<DraftValues>>;
+  /** Only for a value the user entered. */
+  readonly suggestion?: Suggestion;
+}
+
+/** The last change of bean, preparation or grinder, to show and to undo it. */
+export interface DraftChange {
+  /** What was chosen; `before` still holds the old choice. */
+  readonly of: 'bean_type' | 'method_of_preparation' | 'mill';
+  /** Empty when nothing followed the choice. */
+  readonly fields: readonly FieldChange[];
+  /** What was entered since then. */
+  readonly entered: readonly DraftField[];
+  /** With the change before this one, so that both can be undone in turn. */
+  readonly before: BrewDraft;
+}
+
 export interface BrewDraft {
+  /** In a stored brew ('edit') only the accessories follow a change. */
+  readonly entry: 'new' | 'repeat' | 'edit';
   readonly values: Readonly<DraftValues>;
   readonly origins: Origins;
+  /** Set once the brew has started: its values are those of this brew then. */
+  readonly brewed?: boolean;
+  readonly change?: DraftChange;
 }

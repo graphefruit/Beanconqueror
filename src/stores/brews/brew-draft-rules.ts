@@ -15,6 +15,7 @@ import {
   DraftValues,
   EMPTY_VALUES,
   Origin,
+  PrefillSource,
 } from './brew-draft';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 
@@ -79,6 +80,21 @@ export function takenFields(
   );
 }
 
+/**
+ * Which fields a change of bean, preparation or grinder may fill: those a new
+ * brew takes over, so none while it does not start from an earlier one; in a
+ * repeated brew those that are repeated.
+ */
+export function filledFields(
+  entry: 'new' | 'repeat',
+  preparation: DraftPreparation,
+  settings: PrefillSwitches,
+): (field: DraftField) => boolean {
+  return entry === 'new' && !startsFromEarlierBrew(preparation, settings)
+    ? () => false
+    : takenFields(entry, preparation, settings);
+}
+
 const ALL_KEYS = Object.values(DRAFT_KEYS).flat();
 
 /** Units: without an amount they are no value of their own. */
@@ -112,14 +128,16 @@ export function valuesOfBrew(brew: object): DraftValues {
   return { ...EMPTY_VALUES, ...(stored as Partial<DraftValues>) };
 }
 
-/** Writes `values` into a brew; a brew of one bean stores no parts. */
+/** Writes `values` into a brew; parts and burrs are only stored when it has them. */
 export function writeValues(
   brew: Partial<DraftValues>,
   values: Readonly<Partial<DraftValues>>,
 ): void {
   Object.assign(brew, values);
-  if (brew.bean_parts === undefined) {
-    delete brew.bean_parts;
+  for (const key of ['bean_parts', 'mill_burr'] as const) {
+    if (brew[key] === undefined) {
+      delete brew[key];
+    }
   }
 }
 
@@ -173,7 +191,7 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
       origins[field] = originOf(field, brew, start.entry);
     }
   }
-  return { values, origins };
+  return { entry: start.entry, values, origins };
 }
 
 /**
@@ -235,7 +253,7 @@ function takenValues(
         ? undefined
         : { bean: values.bean, bean_parts: values.bean_parts };
     case 'mill':
-      return start.openMill(values.mill) ? { mill: values.mill } : undefined;
+      return takenMill(values, start.openMill);
     case 'vessel':
       return {
         vessel:
@@ -252,13 +270,30 @@ function takenValues(
         ),
       };
     default:
-      return pick(
-        values,
-        DRAFT_KEYS[field].filter(
-          (key) => start.milliseconds || !key.endsWith('_milliseconds'),
-        ),
-      );
+      return copiedValues(field, values, start.milliseconds);
   }
+}
+
+/** The grinder of an earlier brew, unless it is archived. */
+export function takenMill(
+  { mill }: Readonly<DraftValues>,
+  openMill: DraftStart['openMill'],
+): Partial<DraftValues> | undefined {
+  return openMill(mill) ? { mill, mill_burr: undefined } : undefined;
+}
+
+/** A field as `values` hold it; without `milliseconds` in full seconds. */
+export function copiedValues(
+  field: DraftField,
+  values: Readonly<DraftValues>,
+  milliseconds: boolean,
+): Partial<DraftValues> {
+  return pick(
+    values,
+    DRAFT_KEYS[field].filter(
+      (key) => milliseconds || !key.endsWith('_milliseconds'),
+    ),
+  );
 }
 
 function originOf(
@@ -269,12 +304,22 @@ function originOf(
   if (field === 'vessel' && entry === 'new') {
     return { kind: 'prefilled', rule: 'vessel-of-preparation' };
   }
+  return {
+    kind: 'prefilled',
+    ...sourceOf(brew, entry === 'repeat' ? 'repeated' : 'last-brew'),
+  };
+}
+
+/** A stored brew as the source of what `rule` found in it. */
+export function sourceOf(
+  brew: object,
+  rule: Exclude<PrefillSource['rule'], 'vessel-of-preparation'>,
+): PrefillSource {
   const { config } = brew as {
     config?: { uuid?: string; unix_timestamp?: unknown };
   };
   return {
-    kind: 'prefilled',
-    rule: entry === 'repeat' ? 'repeated' : 'last-brew',
+    rule,
     brew: config?.uuid ?? '',
     at: estimateCreatedAt(config?.unix_timestamp) / 1000,
   };
@@ -292,6 +337,32 @@ const WEIGHTS: ReadonlySet<DraftField> = new Set([
   'bean_weight_in',
 ]);
 
+/** Whether a field belongs to the parts of several beans, which hold its value. */
+export function isOfParts(
+  field: DraftField,
+  values: Readonly<Pick<DraftValues, 'bean_parts'>>,
+): boolean {
+  return WEIGHTS.has(field) && hasBeanParts(values);
+}
+
+/**
+ * The fields whose values go because a form does not show them. The weights of
+ * several beans stay; the totals follow from the parts.
+ */
+export function hiddenFields(
+  values: Readonly<DraftValues>,
+  shows: (field: DraftField) => boolean,
+  measured: (field: DraftField) => boolean,
+): DraftField[] {
+  return DRAFT_FIELDS.filter(
+    (field) =>
+      !shows(field) &&
+      !measured(field) &&
+      !ALWAYS_KEPT.has(field) &&
+      !isOfParts(field, values),
+  );
+}
+
 /** The form a brew is saved from. */
 export interface SavedForm {
   /** The fields that are switched on for its preparation. */
@@ -306,8 +377,7 @@ export interface SavedForm {
 
 /**
  * What saving a new brew empties: the values of fields its form does not show,
- * and speed and timer of a grinder without them. The weights of several beans
- * belong to its parts and stay; the totals follow from them.
+ * and speed and timer of a grinder without them.
  */
 export function emptiedOnSave(
   brew: Readonly<DraftValues>,
@@ -317,15 +387,8 @@ export function emptiedOnSave(
     !!parameters[field] &&
     (field !== 'mill_timer' || mill.has_timer) &&
     (field !== 'mill_speed' || mill.has_adjustable_speed);
-  const severalBeans = hasBeanParts(brew);
   return Object.assign(
     {},
-    ...DRAFT_FIELDS.filter(
-      (field) =>
-        !shows(field) &&
-        !measured.has(field) &&
-        !ALWAYS_KEPT.has(field) &&
-        !(severalBeans && WEIGHTS.has(field)),
-    ).map(emptied),
+    ...hiddenFields(brew, shows, (field) => measured.has(field)).map(emptied),
   ) as Partial<DraftValues>;
 }

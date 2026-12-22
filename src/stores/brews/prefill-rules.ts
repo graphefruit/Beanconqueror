@@ -1,4 +1,5 @@
 import {
+  DatedBrew,
   GrindField,
   GrindValues,
   groupKey,
@@ -9,8 +10,8 @@ import {
 } from './brew-prefill-index';
 
 /**
- * Prefilling a new brew from earlier ones, as pure functions of the index of
- * the stored brews. First part: the grind chain of grind size, speed and timer.
+ * Where a brew finds its values when bean, preparation or grinder change, as
+ * pure functions of the index of the stored brews.
  */
 
 export type PrefillRule = 'group-mill-preparation' | 'mill-preparation';
@@ -23,9 +24,9 @@ export interface Prefilled<T> {
 }
 
 export interface GrindPrefill {
-  readonly grind_size?: Prefilled<string>;
-  readonly mill_speed?: Prefilled<number>;
-  readonly mill_timer?: Prefilled<MillTimer>;
+  readonly grind_size: Prefilled<string>;
+  readonly mill_speed: Prefilled<number>;
+  readonly mill_timer: Prefilled<MillTimer>;
 }
 
 export interface GrindChoice {
@@ -42,13 +43,11 @@ export interface GrindChoice {
  * the same group, grinder, burrs and preparation, else of the same grinder,
  * burrs and preparation, else empty. Never from another preparation (filter
  * and espresso are ground far apart), another grinder or other burrs (the
- * same number grinds differently), never 0. Fields in
- * `touched` were set by the user and are left out, so they stay.
+ * same number grinds differently), never 0.
  */
 export function grindChain(
   index: PrefillIndex,
   choice: GrindChoice,
-  options: { readonly touched?: ReadonlySet<GrindField> } = {},
 ): GrindPrefill {
   const millPreparation = millKey(
     choice.mill,
@@ -66,9 +65,11 @@ export function grindChain(
     ],
     ['mill-preparation', index.byMillPreparation.get(millPreparation)],
   ];
-  const pick = <F extends GrindField>(name: F) => {
+  const pick = <F extends GrindField>(
+    name: F,
+  ): Prefilled<GrindValues[F]['value']> => {
     for (const [rule, values] of stages) {
-      const newest = values?.[name] as Newest<unknown> | undefined;
+      const newest = values?.[name];
       if (newest) {
         const { value, ...source } = newest;
         return { value, source: { ...source, rule } };
@@ -76,55 +77,31 @@ export function grindChain(
     }
     return { value: undefined, source: undefined };
   };
-  const prefill: Record<string, unknown> = {};
-  for (const name of ['grind_size', 'mill_speed', 'mill_timer'] as const) {
-    if (!options.touched?.has(name)) {
-      prefill[name] = pick(name);
-    }
-  }
-  return prefill;
+  return {
+    grind_size: pick('grind_size'),
+    mill_speed: pick('mill_speed'),
+    mill_timer: pick('mill_timer'),
+  };
 }
 
-/** What the grind fields of a new brew become when its grinder or burrs change. */
-export interface MillChangeFill {
-  readonly grind_size?: string;
-  readonly mill_speed?: number;
-  readonly mill_timer?: MillTimer;
-  /** Where the grind size comes from; undefined when it was emptied. */
-  readonly grindRule?: PrefillRule;
-}
+export type BrewRule = 'group-preparation' | 'preparation';
 
 /**
- * The grind fields after a change of grinder or burrs: each field the user
- * has not touched takes the value of the grind chain or is emptied, so no
- * value of the grinder before stays behind. A repeated brew keeps its speed
- * and timer; only the grind size follows.
+ * The brew a brew with another preparation is filled from: the newest one of
+ * the same group with it, else the newest one with it.
  */
-export function millChangeFill(
+export function newestWith(
   index: PrefillIndex,
-  choice: GrindChoice,
-  options: {
-    readonly touched?: ReadonlySet<GrindField>;
-    readonly repeat?: boolean;
-  } = {},
-): MillChangeFill {
-  const touched = new Set<GrindField>(options.touched);
-  if (options.repeat) {
-    touched.add('mill_speed');
-    touched.add('mill_timer');
+  choice: Pick<GrindChoice, 'group' | 'preparation'>,
+): (DatedBrew & { readonly rule: BrewRule }) | undefined {
+  const { group, preparation } = choice;
+  const ofGroup =
+    group === ''
+      ? undefined
+      : index.byGroupPreparation.get(groupKey(group, preparation));
+  if (ofGroup) {
+    return { ...ofGroup, rule: 'group-preparation' };
   }
-  const chain = grindChain(index, choice, { touched });
-  return {
-    ...(chain.grind_size && {
-      grind_size: chain.grind_size.value ?? '',
-      grindRule: chain.grind_size.source?.rule,
-    }),
-    ...(chain.mill_speed && { mill_speed: chain.mill_speed.value ?? 0 }),
-    ...(chain.mill_timer && {
-      mill_timer: chain.mill_timer.value ?? {
-        mill_timer: 0,
-        mill_timer_milliseconds: 0,
-      },
-    }),
-  };
+  const newest = index.byPreparation.get(preparation);
+  return newest && { ...newest, rule: 'preparation' };
 }

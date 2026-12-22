@@ -111,6 +111,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import type { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparationDeviceBrew';
+import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
@@ -165,18 +166,17 @@ import {
   ScaleTakes,
   scaleTakesWithoutPart,
 } from '../../../stores/brews/brew-bean-scale-rules';
-import { Origins } from '../../../stores/brews/brew-draft';
+import { FieldChange, Origin, Origins } from '../../../stores/brews/brew-draft';
+import { changeMill } from '../../../stores/brews/brew-draft-change-rules';
 import {
   draftFrom,
   startsFromEarlierBrew,
+  valuesOfBrew,
   writeValues,
 } from '../../../stores/brews/brew-draft-rules';
 import { machineForMethod } from '../../../stores/brews/brew-form-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
-import {
-  beanAsGroup,
-  GrindField,
-} from '../../../stores/brews/brew-prefill-index';
+import { GrindField } from '../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
@@ -184,13 +184,10 @@ import {
   dripTimerShown,
   hasActivePreparationTools,
   hasChoosableWater,
+  managedBrewParameters,
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
-import {
-  MillChangeFill,
-  millChangeFill,
-} from '../../../stores/brews/prefill-rules';
 import {
   FormShotImport,
   withShotTime,
@@ -199,6 +196,7 @@ import { rangePin } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   activeBurrs,
+  BurrUse,
   burrUses,
   installedBurr,
   showsBurrChoice,
@@ -2299,79 +2297,79 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   public millChosen(): void {
     this.setChoosenMill();
-    if (this.isEdit) {
-      return;
-    }
     const mill = this.millStore
       .entries()
       .find((entry) => entry.config.uuid === this.data.mill);
-    if (!mill) {
+    if (this.isEdit || !mill) {
       return;
     }
-    const brews = this.brewUsage.storedBrewsOf('mill', mill.config.uuid);
-    const burr =
-      this.data.mill_burr ||
-      installedBurr(mill, burrUses(brews, mill))?.config.uuid ||
-      '';
-    const fill = millChangeFill(
-      this.prefill.index(),
+    const shown = managedBrewParameters(this.getPreparation(), this.settings);
+    const burr = this.data.mill_burr || this.installedBurrOf(mill);
+    const { origins, change } = changeMill(
       {
-        group: beanAsGroup({ bean: this.data.bean }),
-        mill: mill.config.uuid,
-        burr,
-        preparation: this.data.method_of_preparation ?? '',
+        entry: this.brewTemplate ? 'repeat' : 'new',
+        values: valuesOfBrew(this.data),
+        origins: Object.fromEntries(
+          [...this.touchedGrind].map((field) => [field, { kind: 'own' }]),
+        ),
       },
-      { touched: this.untouchableGrind(), repeat: !!this.brewTemplate },
+      { mill: mill.config.uuid, mill_burr: burr },
+      {
+        index: this.prefill.index(),
+        shows: (field) => shown[field] === true,
+        // Here they follow the grinder also while new brews start empty.
+        fills: () => true,
+        installedBurr: () => undefined,
+      },
     );
-    if (fill.mill_speed !== undefined) {
-      this.data.mill_speed = fill.mill_speed;
-    }
-    if (fill.mill_timer) {
-      this.data.mill_timer = fill.mill_timer.mill_timer;
-      this.data.mill_timer_milliseconds =
-        fill.mill_timer.mill_timer_milliseconds;
-      this.brewMillTimer?.setTime(
-        this.data.mill_timer,
-        this.data.mill_timer_milliseconds,
-      );
-    }
-    if (fill.grind_size !== undefined) {
-      this.data.grind_size = fill.grind_size;
+    this.writeGrind(change.fields);
+    if (shown.grind_size && !this.touchedGrind.has('grind_size')) {
       const burrName = showsBurrChoice(mill)
         ? activeBurrs(mill).find((entry) => entry.config.uuid === burr)?.name
         : undefined;
       this.announceGrind(
         burrName ? `${mill.name}, ${burrName}` : mill.name,
-        fill,
+        origins.grind_size,
       );
     }
   }
 
-  /** The grind fields a change of grinder leaves: set by the user, or hidden. */
-  private untouchableGrind(): Set<GrindField> {
-    const managed = (
-      this.getPreparation()?.use_custom_parameters
-        ? this.getPreparation()
-        : this.settings
-    ).manage_parameters;
-    const fields = new Set(this.touchedGrind);
-    for (const field of ['grind_size', 'mill_speed', 'mill_timer'] as const) {
-      if (!managed[field]) {
-        fields.add(field);
-      }
-    }
-    return fields;
+  /** The burrs a new brew gets; only a choice of burrs asks its brews. */
+  private installedBurrOf(mill: DeepReadonly<IMill>): string | undefined {
+    const uses = showsBurrChoice(mill)
+      ? burrUses(this.brewUsage.storedBrewsOf('mill', mill.config.uuid), mill)
+      : new Map<string, BurrUse>();
+    return installedBurr(mill, uses)?.config.uuid;
   }
 
-  private announceGrind(millName: string, fill: MillChangeFill): void {
+  private writeGrind(fields: readonly FieldChange[]): void {
+    for (const { field, became, after } of fields) {
+      if (became !== 'changed' && became !== 'emptied') {
+        continue;
+      }
+      Object.assign(this.data, after);
+      if (field === 'mill_timer') {
+        this.brewMillTimer?.setTime(
+          this.data.mill_timer,
+          this.data.mill_timer_milliseconds,
+        );
+      }
+    }
+  }
+
+  private announceGrind(millName: string, origin: Origin | undefined): void {
+    const rule = origin?.kind === 'prefilled' ? origin.rule : undefined;
     const key =
-      fill.grindRule === 'group-mill-preparation'
+      rule === 'group-mill-preparation'
         ? 'BREW.GRIND_PREFILLED_BEAN'
-        : fill.grindRule === 'mill-preparation'
+        : rule === 'mill-preparation'
           ? 'BREW.GRIND_PREFILLED_MILL'
           : 'BREW.GRIND_EMPTIED';
     this.announcer.announce(
-      this.translate.instant(key, { mill: millName, value: fill.grind_size }),
+      this.translate.instant(key, {
+        mill: millName,
+        value: this.data.grind_size,
+      }),
       'polite',
     );
   }

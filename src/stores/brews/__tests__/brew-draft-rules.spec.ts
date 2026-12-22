@@ -11,6 +11,7 @@ import {
   DraftStart,
   emptied,
   emptiedOnSave,
+  filledFields,
   isEmpty,
   PrefillSwitches,
   startsFromEarlierBrew,
@@ -130,6 +131,34 @@ describe('takenFields', () => {
     );
 
     expect([takes('note'), takes('grind_size')]).toEqual([true, false]);
+  });
+});
+
+describe('filledFields', () => {
+  const fills = (
+    entry: 'new' | 'repeat',
+    method: Parameters<typeof switches>[0],
+    global: Parameters<typeof switches>[0],
+  ) => filledFields(entry, preparation(true, method), switches(global));
+
+  it('are none of a new brew while nothing prefills it', () => {
+    const none = fills('new', {}, {});
+
+    expect(DRAFT_FIELDS.filter(none)).toEqual([]);
+  });
+
+  it('are those a new brew takes over, by the preparation or in general', () => {
+    const byMethod = { prefills: true, prefill: list('note') };
+    const inGeneral = { prefills: true, prefill: list('water') };
+
+    expect(DRAFT_FIELDS.filter(fills('new', byMethod, {}))).toEqual(['note']);
+    expect(DRAFT_FIELDS.filter(fills('new', {}, inGeneral))).toEqual(['water']);
+  });
+
+  it('are those that are repeated in a repeated brew, prefilled or not', () => {
+    const repeated = fills('repeat', {}, { repeat: list('grind_size') });
+
+    expect(DRAFT_FIELDS.filter(repeated)).toEqual(['grind_size']);
   });
 });
 
@@ -322,6 +351,7 @@ describe('draftFrom', () => {
       method_of_preparation: 'espresso',
       bean: 'kenya',
       mill: 'niche',
+      mill_burr: undefined,
       grind_size: '14',
       bean_parts: undefined,
     });

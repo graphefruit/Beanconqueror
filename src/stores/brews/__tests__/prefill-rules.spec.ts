@@ -1,5 +1,5 @@
-import { beanAsGroup, GrindField, prefillIndex } from '../brew-prefill-index';
-import { grindChain, GrindChoice, millChangeFill } from '../prefill-rules';
+import { beanAsGroup, prefillIndex } from '../brew-prefill-index';
+import { grindChain, GrindChoice, newestWith } from '../prefill-rules';
 
 let counter = 0;
 function brew(fields: {
@@ -36,9 +36,8 @@ const ESPRESSO_ON_NICHE = {
 function chain(
   brews: readonly unknown[],
   choice: GrindChoice = ESPRESSO_ON_NICHE,
-  options = {},
 ) {
-  return grindChain(prefillIndex(brews), choice, options);
+  return grindChain(prefillIndex(brews), choice);
 }
 
 /** The brews as a list that counts how often one is taken out of it. */
@@ -167,18 +166,6 @@ describe('grindChain', () => {
     ).toBe('14');
   });
 
-  it('keeps the fields the user set and leaves them out', () => {
-    const touched = new Set<GrindField>(['grind_size', 'mill_timer']);
-
-    const prefill = chain(
-      [brew({ at: 1, grind: '14', speed: 800 })],
-      ESPRESSO_ON_NICHE,
-      { touched },
-    );
-
-    expect(Object.keys(prefill)).toEqual(['mill_speed']);
-  });
-
   it('has no group stage for a brew without a bean', () => {
     const brews = [
       brew({ at: 2, bean: '', grind: '11' }),
@@ -258,85 +245,35 @@ describe('grindChain', () => {
   });
 });
 
-describe('millChangeFill', () => {
-  const ON_COMANDANTE = { ...ESPRESSO_ON_NICHE, mill: 'comandante' };
+describe('newestWith', () => {
+  const brews = [
+    brew({ at: 1, prep: 'v60' }),
+    brew({ at: 3, prep: 'v60', bean: 'x' }),
+    brew({ at: 2, prep: 'espresso' }),
+  ];
+  const [ofBean, ofAnother] = brews;
+  const index = prefillIndex(brews);
 
-  it('takes the grind of the new grinder, not that of the grinder before', () => {
-    const brews = [
-      brew({ at: 1, grind: '14', speed: 900, timer: 12 }),
-      brew({ at: 2, mill: 'comandante', grind: '22' }),
-    ];
-
-    const fill = millChangeFill(prefillIndex(brews), ON_COMANDANTE);
-
-    expect(fill).toEqual({
-      grind_size: '22',
-      grindRule: 'group-mill-preparation',
-      mill_speed: 0,
-      mill_timer: { mill_timer: 0, mill_timer_milliseconds: 0 },
-    });
-  });
-
-  it('empties the fields when the new grinder has no value', () => {
-    const fill = millChangeFill(
-      prefillIndex([brew({ at: 1, grind: '14', speed: 900 })]),
-      ON_COMANDANTE,
-    );
-
-    expect(fill.grind_size).toBe('');
-    expect(fill.grindRule).toBeUndefined();
-    expect(fill.mill_speed).toBe(0);
-  });
-
-  it('names the grinder rule when only another bean was ground with it', () => {
-    const fill = millChangeFill(
-      prefillIndex([
-        brew({ at: 1, mill: 'comandante', bean: 'x', grind: '20' }),
-      ]),
-      ON_COMANDANTE,
-    );
-
-    expect(fill.grind_size).toBe('20');
-    expect(fill.grindRule).toBe('mill-preparation');
-  });
-
-  it('follows the burrs', () => {
-    const brews = [
-      brew({ at: 1, grind: '14' }),
-      brew({ at: 2, burr: 'ssp', grind: '38.5' }),
-    ];
-    const index = prefillIndex(brews);
-
+  it('finds the newest brew of the bean with the preparation, though another bean was brewed later', () => {
     expect(
-      millChangeFill(index, { ...ESPRESSO_ON_NICHE, burr: 'ssp' }).grind_size,
-    ).toBe('38.5');
-    expect(millChangeFill(index, ESPRESSO_ON_NICHE).grind_size).toBe('14');
+      newestWith(index, { group: 'chelbesa', preparation: 'v60' }),
+    ).toEqual({ brew: ofBean, at: 1, rule: 'group-preparation' });
   });
 
-  it('leaves the fields the user touched', () => {
-    const fill = millChangeFill(
-      prefillIndex([brew({ at: 1, mill: 'comandante', grind: '22' })]),
-      ON_COMANDANTE,
-      { touched: new Set<GrindField>(['grind_size', 'mill_timer']) },
-    );
+  it('falls back to the newest brew with the preparation', () => {
+    const newest = { brew: ofAnother, at: 3, rule: 'preparation' as const };
 
-    expect('grind_size' in fill).toBeFalse();
-    expect('mill_timer' in fill).toBeFalse();
-    expect(fill.mill_speed).toBe(0);
+    expect(newestWith(index, { group: 'new', preparation: 'v60' })).toEqual(
+      newest,
+    );
+    expect(newestWith(index, { group: '', preparation: 'v60' })).toEqual(
+      newest,
+    );
   });
 
-  it('lets only the grind size follow when a brew is repeated', () => {
-    const fill = millChangeFill(
-      prefillIndex([
-        brew({ at: 1, mill: 'comandante', grind: '22', speed: 600 }),
-      ]),
-      ON_COMANDANTE,
-      { repeat: true },
-    );
-
-    expect(fill).toEqual({
-      grind_size: '22',
-      grindRule: 'group-mill-preparation',
-    });
+  it('finds none with a preparation that was never used', () => {
+    expect(
+      newestWith(index, { group: 'chelbesa', preparation: 'aeropress' }),
+    ).toBeUndefined();
   });
 });
