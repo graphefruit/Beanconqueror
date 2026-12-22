@@ -162,7 +162,11 @@ export class BeanOriginsComponent {
   private readonly detailsOpened = signal<ReadonlyMap<number, OriginLayout>>(
     new Map(),
   );
-  /** What was typed into a number, until it is a number to show again. */
+  /**
+   * What was typed into a number, shown while it says the number stored: the
+   * form has these parts twice, and the other one may have removed or copied
+   * an origin.
+   */
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
 
   protected readonly blend = computed(() => isBlendMix(this.mix()));
@@ -256,17 +260,25 @@ export class BeanOriginsComponent {
   ): OriginCell {
     const number = NUMBERS.includes(key);
     const stored: unknown = origin?.[key];
-    const typed = this.typed().get(`${index}.${key}`);
     return {
       key,
       label: LABELS.get(key) ?? key,
-      value:
-        typed ??
-        (number ? cellNumberText(stored, this.language()) : storedText(stored)),
+      value: number
+        ? this.numberShown(`${index}.${key}`, stored)
+        : storedText(stored),
       kind: number ? 'decimal' : 'text',
       unit: key === 'percentage' ? '%' : '',
       recognised: index === 0 && this.recognised().has(`origin.${key}`),
     };
+  }
+
+  private numberShown(place: string, stored: unknown): string {
+    const language = this.language();
+    const typed = this.typed().get(place);
+    return typed !== undefined &&
+      positiveDecimal(typed, language) === positiveDecimal(stored)
+      ? typed
+      : cellNumberText(stored, language);
   }
 
   protected setValue(index: number, key: OriginKey, text: string): void {
