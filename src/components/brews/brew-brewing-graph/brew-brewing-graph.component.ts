@@ -1111,8 +1111,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
                 }
                 break;
               case SCALE_TIMER_COMMAND.STOP:
-                this.brewComponent.timer.pauseTimer();
-                this.checkChanges();
+                if (this.brewComponent?.timer?.isTimerRunning() === true) {
+                  this.brewComponent.timer.pauseTimer();
+                  this.checkChanges();
+                }
                 break;
               case SCALE_TIMER_COMMAND.RESET:
                 // HACK: We don't handle the rejection case for this promise
@@ -1633,6 +1635,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     if (scale || pressureDevice || temperatureDevice) {
       await this.uiAlert.showLoadingSpinner();
       if (scale) {
+        this.deattachToWeightChange();
+        this.deattachToFlowChange();
+        this.deattachToTextToSpeedChange();
+
         scale.tare();
         await sleep(this.settings.bluetooth_command_delay);
 
@@ -1642,9 +1648,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         scale.setTimer(SCALE_TIMER_COMMAND.RESET);
         await sleep(this.settings.bluetooth_command_delay);
 
-        this.deattachToWeightChange();
-        this.deattachToFlowChange();
-        this.deattachToTextToSpeedChange();
         // 551 - Always attach to flow change, even when reset is triggerd
         this.attachToFlowChange();
       }
