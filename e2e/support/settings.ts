@@ -112,10 +112,10 @@ export async function openDevicePage(
   );
 }
 
-/** Back from a device page to the group Devices. */
+/** Back from a device page to the group Devices ("‹ Devices"). */
 export async function backToDevices(page: Page): Promise<void> {
   await devicePage(page)
-    .getByRole('button', { name: 'Back', exact: true })
+    .getByRole('button', { name: 'Back to Devices', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
   // The leaving page stays in the DOM during its animation; its rows would
@@ -328,8 +328,8 @@ function escape(text: string): string {
 
 /** How the device page on show lays out its head, its rows and its sliders. */
 export interface DevicePageLayout {
-  /** The middle of the title less the middle of the bar. */
-  titleOffset: number;
+  /** The start of the large title less the start of the first card. */
+  titleInset: number;
   /** Per row the start of its label from the start of its card. */
   labelStarts: Record<string, number>;
   /** Per row the size of its label, and of the value of a slider. */
@@ -367,9 +367,11 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
     const name = (element: Element) =>
       element.textContent!.trim().replace(/\s+/g, ' ').slice(0, 30);
 
-    const bar = host.querySelector('ion-toolbar')!.getBoundingClientRect();
+    const firstCard = host
+      .querySelector('ion-list.bq-rows')!
+      .getBoundingClientRect();
     const title = host
-      .querySelector('ion-title [role="heading"]')!
+      .querySelector('app-list-head h1')!
       .getBoundingClientRect();
 
     const labelStarts: Record<string, number> = {};
@@ -432,7 +434,7 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
     );
 
     return {
-      titleOffset: title.left + title.width / 2 - (bar.left + bar.width / 2),
+      titleInset: title.left - firstCard.left,
       labelStarts,
       labelSizes,
       foldIsOneCard,

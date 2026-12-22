@@ -111,7 +111,11 @@ test('every group opens from the hub and leads back', async ({ page }) => {
     await page
       .getByRole('banner')
       .filter({ hasText: group })
-      .getByRole('button', { name: 'Back', exact: true })
+      // The devices name where Back leads, as their pages do.
+      .getByRole('button', {
+        name: group === 'Devices' ? 'Back to Profile' : 'Back',
+        exact: true,
+      })
       .click();
     await expect(page).toHaveURL(/\/home\/profile$/);
   }
