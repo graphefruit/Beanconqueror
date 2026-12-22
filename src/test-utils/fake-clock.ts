@@ -43,9 +43,11 @@ export function installFakeClock(): void {
     ...args: unknown[]
   ) => {
     const id = setTimeout(() => {
-      timers.delete(id);
+      const cleared = !timers.delete(id);
       origins.delete(id);
-      handler(...args);
+      if (!cleared) {
+        handler(...args);
+      }
     }, delay);
     timers.set(id, Date.now() + delay);
     origins.set(id, origin());
@@ -57,6 +59,10 @@ export function installFakeClock(): void {
     ...args: unknown[]
   ) => {
     const id = setInterval(() => {
+      if (!timers.has(id)) {
+        clearInterval(id);
+        return;
+      }
       timers.set(id, Date.now() + delay);
       handler(...args);
     }, delay);
@@ -64,16 +70,24 @@ export function installFakeClock(): void {
     origins.set(id, origin());
     return id;
   }) as typeof window.setInterval;
-  window.clearTimeout = ((id?: number) => {
-    timers.delete(id);
-    origins.delete(id);
-    clearTimeout(id);
-  }) as typeof window.clearTimeout;
-  window.clearInterval = ((id?: number) => {
-    timers.delete(id);
-    origins.delete(id);
-    clearInterval(id);
-  }) as typeof window.clearInterval;
+  window.clearTimeout = ((id?: number) =>
+    forget(id, clearTimeout)) as typeof window.clearTimeout;
+  window.clearInterval = ((id?: number) =>
+    forget(id, clearInterval)) as typeof window.clearInterval;
+}
+
+/**
+ * When a timer clears one that is due at the same moment, jasmine drops the
+ * others of that moment as well. So such a one stays with jasmine, and does
+ * nothing when its turn comes.
+ */
+function forget(id: number | undefined, clear: (id?: number) => void): void {
+  const dueNow = due.get(id) === Date.now();
+  due.delete(id);
+  startedAt.delete(id);
+  if (!dueNow) {
+    clear(id);
+  }
 }
 
 /**

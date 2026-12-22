@@ -57,6 +57,25 @@ describe('fake clock', () => {
     expect(timer).not.toHaveBeenCalled();
   });
 
+  it('runs the other timers of a moment in which one clears another', () => {
+    const ran: string[] = [];
+    const note = (name: string) => () => ran.push(name);
+    setTimeout(() => {
+      ran.push('first');
+      clearTimeout(second);
+      clearInterval(third);
+    }, 10);
+    const second = setTimeout(note('second'), 10);
+    const third = setInterval(note('third'), 10);
+    setTimeout(note('fourth'), 10);
+
+    // In place of advance(), which would wait for a lost timer for ever.
+    jasmine.clock().tick(10);
+    jasmine.clock().tick(10);
+
+    expect(ran).toEqual(['first', 'fourth']);
+  });
+
   it('runs an interval until it is cleared', async () => {
     let runs = 0;
     const interval = setInterval(() => {
