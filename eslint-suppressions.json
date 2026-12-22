@@ -662,7 +662,7 @@
       "count": 6
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
+      "count": 8
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -2066,10 +2066,10 @@
       "count": 4
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 10
+      "count": 9
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1

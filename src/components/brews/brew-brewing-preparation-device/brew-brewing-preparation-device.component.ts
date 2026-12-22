@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   EventEmitter,
   inject,
   Injector,
@@ -11,6 +12,7 @@ import {
   Output,
   signal,
   Type,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -50,7 +52,6 @@ import {
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
 import { SanremoMachines } from '../../../app/sanremo/sanremo-machines.service';
-import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -88,11 +89,11 @@ import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
-import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { AppNumberPipe } from '../../../pipes/app-number';
-import { EventQueueService } from '../../../services/queueService/queue-service.service';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
@@ -231,6 +232,31 @@ const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
     'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
   [PreparationDeviceType.GAGGIMATE]:
     'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+};
+
+/** The texts of the group of a machine that is out of reach, translation keys. */
+interface AwayTexts {
+  readonly title: string;
+  readonly titleSpoken: string;
+  readonly titleParams?: { readonly machine: string };
+  readonly check: string;
+  readonly stop: string;
+}
+
+const AWAY_TEXTS: Partial<Record<PreparationDeviceType, AwayTexts>> = {
+  [PreparationDeviceType.SANREMO_YOU]: {
+    title: 'SANREMO_BREW.GROUP',
+    titleSpoken: 'SANREMO_BREW.GROUP_SPOKEN',
+    check: 'SANREMO_MACHINE_AWAY_CHECK',
+    stop: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT',
+  },
+  [PreparationDeviceType.MOVE2]: {
+    title: 'SHOT_IMPORT.GROUP',
+    titleSpoken: 'SHOT_IMPORT.GROUP_SPOKEN',
+    titleParams: { machine: 'Move 2' },
+    check: 'PREPARATION_DEVICE.TYPE_MOVE2.AWAY_CHECK',
+    stop: 'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT',
+  },
 };
 
 @Component({
@@ -413,16 +439,29 @@ export class BrewBrewingPreparationDeviceComponent
     return this.sanremoTurnedOff();
   }
 
-  /** A Sanremo YOU that did not answer; its group says so. */
-  protected readonly sanremoAway = computed(() => {
+  /**
+   * A machine that did not answer, or a Move 2 that went out of reach since;
+   * its group says so.
+   */
+  protected readonly away = computed(() => {
     const machine = this.shownMachine();
-    return (
-      machine.connected === false &&
-      machine.type === PreparationDeviceType.SANREMO_YOU
-    );
+    return machine.connected === false && machine.type
+      ? AWAY_TEXTS[machine.type]
+      : undefined;
   });
+  /**
+   * "Connect again" of the Move 2, whose driver can. Not while the brew runs:
+   * the driver tries by itself, and the stop goes to the machine it holds.
+   */
+  protected readonly canConnectAgain = computed(
+    () =>
+      this.shownMachine().type === PreparationDeviceType.MOVE2 &&
+      this.brewComponent?.barButtons?.().phase !== 'running',
+  );
+  protected readonly connectingAgain = signal(false);
+  private readonly move2Title =
+    viewChild<ElementRef<HTMLElement>>('move2Title');
 
-  private eventQueue = inject(EventQueueService);
   /** Whether this brew takes its stop from the machine page (a new brew). */
   private startsStop = false;
   /** The weight it took, to tell whether the user changed it since. */
@@ -1076,9 +1115,6 @@ export class BrewBrewingPreparationDeviceComponent
         errorCallback = () => {};
       };
 
-      let hasAutoDisconnectBeenCalled = false;
-      let ignoreAutoReconnect = false;
-
       connectedDevice.connect(
         () => {
           successCallback();
@@ -1086,44 +1122,74 @@ export class BrewBrewingPreparationDeviceComponent
         () => {
           errorCallback();
         },
+        () => this.showMove2Back(),
         () => {
-          if (!ignoreAutoReconnect) {
-            /**User dismissed, even so we may connected, ignore it because we throw away the screen **/
-            this.uiToast.showInfoToast(
-              'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECTION_COULD_BE_ESTABLISHED',
-            );
-            this.uiAlert.hideLoadingSpinner();
-          }
-          /**Reset**/
-          hasAutoDisconnectBeenCalled = false;
-        },
-        async () => {
-          if (!hasAutoDisconnectBeenCalled) {
-            hasAutoDisconnectBeenCalled = true;
-
-            if (!this.brewComponent.timer?.isTimerRunning()) {
-              // Only show the alert if the timer is not running, else we may have already started a brew and the user would get confused if we show an alert in the middle of the brew, even so the device got reconnected.
-              const dismissedData =
-                await this.uiAlert.showLoadingMessageWithCustomTimeout(
-                  'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-                  true,
-                  true,
-                  5000,
-                );
-              if (dismissedData?.dismissed) {
-                ignoreAutoReconnect = true;
-                /**
-                 * This event is grabbed on brew-add screen, so when the preparation cant be connected why ever we close the screen then.
-                 */
-                this.eventQueue.dispatch(
-                  new AppEvent(AppEventType.CLOSE_BREW_SCREEN, undefined),
-                );
-              }
-            }
-          }
+          // The form stays as it is, whether the brew runs or is finished.
+          this.shownMachine.update((machine) => ({
+            ...machine,
+            connected: false,
+          }));
+          this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
         },
       );
     });
+  }
+
+  /** The group shows the state without a word; a screen reader hears it. */
+  private sayAway(_state: string): void {
+    const texts = this.away();
+    if (!texts) {
+      return;
+    }
+    const translate = this.injector.get(TranslateService);
+    const machine = translate.instant(
+      texts.titleSpoken,
+      texts.titleParams,
+    ) as string;
+    this.injector
+      .get(Announcer)
+      .announce(`${machine}, ${translate.instant(_state) as string}`);
+  }
+
+  /**
+   * "Connect again": a new connection as on opening the form, but the form
+   * stays free meanwhile and the settings of the brew stay.
+   */
+  protected async connectAgain(): Promise<void> {
+    if (this.connectingAgain()) {
+      return;
+    }
+    const machine = this.uiPreparationHelper.getConnectedDevice(
+      this.preparation,
+    );
+    if (!(machine instanceof Move2Device)) {
+      return;
+    }
+    this.connectingAgain.set(true);
+    this.sayAway('PREPARATION_MACHINE_STATE_CHECKING');
+    await this.disconnectCurrentDevice();
+    this.activeConnectingDevice = machine;
+    const connected = await this.connectMove2(machine);
+    this.connectingAgain.set(false);
+    if (this.activeConnectingDevice !== machine) {
+      // Another method was chosen meanwhile, or the form was left.
+      return;
+    }
+    if (!connected) {
+      this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
+      return;
+    }
+    this.device.set(machine);
+    this.showMove2Back();
+    // The row that was tapped goes with its group.
+    focusAfterRender(this.injector, () => this.move2Title()?.nativeElement);
+  }
+
+  private showMove2Back(): void {
+    this.setUIParams();
+    this.uiToast.showInfoToast(
+      'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECTION_COULD_BE_ESTABLISHED',
+    );
   }
 
   private async instanceMeticulousPreparationDevice(

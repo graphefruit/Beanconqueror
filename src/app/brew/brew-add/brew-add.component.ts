@@ -24,7 +24,6 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
-import { Subscription } from 'rxjs';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -56,7 +55,6 @@ import {
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
-import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes'; // Added import
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
@@ -64,7 +62,6 @@ import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHel
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
-import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import {
   spokenWeight,
   spokenWeightDecimals,
@@ -152,7 +149,6 @@ export class BrewAddComponent implements OnDestroy {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly visualizerService = inject(VisualizerService);
   private readonly uiHelper = inject(UIHelper);
-  private readonly eventQueue = inject(EventQueueService);
   private readonly elementRef = inject(ElementRef);
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly translate = inject(TranslateService);
@@ -219,7 +215,6 @@ export class BrewAddComponent implements OnDestroy {
    * would otherwise lay out the whole new form within the form's frame.
    */
   protected readonly barShown = signal(false);
-  public closeBrewScreenSubscription: Subscription = undefined;
 
   constructor() {
     // Initialize to standard in drop down
@@ -250,10 +245,6 @@ export class BrewAddComponent implements OnDestroy {
     inject(DestroyRef).onDestroy(() => {
       cancelAnimationFrame(frame);
       clearTimeout(task);
-    });
-    const eventCloseScreen = this.eventQueue.on(AppEventType.CLOSE_BREW_SCREEN);
-    this.closeBrewScreenSubscription = eventCloseScreen.subscribe((event) => {
-      this.dismiss();
     });
   }
   @HostListener('window:keyboardWillShow')
@@ -893,9 +884,5 @@ export class BrewAddComponent implements OnDestroy {
 
   public ngOnDestroy() {
     this.setMagicTapEnabled(false);
-    if (this.closeBrewScreenSubscription) {
-      this.closeBrewScreenSubscription.unsubscribe();
-      this.closeBrewScreenSubscription = undefined;
-    }
   }
 }

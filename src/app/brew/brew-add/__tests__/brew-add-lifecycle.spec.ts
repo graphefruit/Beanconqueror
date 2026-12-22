@@ -1,5 +1,3 @@
-import { Subject, Subscription } from 'rxjs';
-
 import { Brew } from '../../../../classes/brew/brew';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
@@ -121,16 +119,6 @@ describe('BrewAddComponent around the brew', () => {
       }),
     );
     expect(popover.present).toHaveBeenCalledBefore(popover.onWillDismiss);
-  });
-
-  it('ends the close subscription when the form goes', () => {
-    const closing: Subscription = new Subject<void>().subscribe();
-    component.closeBrewScreenSubscription = closing;
-
-    component.ngOnDestroy();
-
-    expect(closing.closed).toBeTrue();
-    expect(component.closeBrewScreenSubscription).toBeUndefined();
   });
 
   describe('automatic visualizer upload', () => {

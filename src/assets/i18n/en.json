@@ -1289,7 +1289,7 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Connection could not be established to Move 2, please make sure you're close enough to the machine and that bluetooth is activated",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Connection could not be re-established to Move 2, please make sure you're close enough to the machine and that bluetooth is activated",
+            "AWAY_CHECK": "Is the machine switched on, Bluetooth on and the phone close enough?",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Reconnection was successful",
             "STOP_AT_WEIGHT": "Stop at weight",
             "TITLE": "Move 2",

@@ -18,7 +18,6 @@ import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -95,7 +94,6 @@ describe('BrewAddComponent saving automatically', () => {
         stub(UISettingsStorage, { getSettings: () => new Settings() }),
         stub(BrewUsageStore, { byPreparation: () => new Map() }),
         stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
-        stub(EventQueueService, { on: () => EMPTY }),
         stub(UIBrewStorage, empty),
         ...[
           ModalController,

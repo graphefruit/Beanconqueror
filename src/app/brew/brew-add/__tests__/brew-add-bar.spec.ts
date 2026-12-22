@@ -10,15 +10,13 @@ import { TestBed } from '@angular/core/testing';
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, Subject } from 'rxjs';
+import { EMPTY } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
 import type { BrewBarPhase } from '../../../../components/ui/brew-bar/brew-bar.component';
-import { AppEventType } from '../../../../enums/appEvent/appEvent';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../../services/hapticService/haptic.service';
-import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -57,20 +55,13 @@ async function afterFrame(): Promise<void> {
 /**
  * A new brew saves from the head until its timer ran; from then on the bar
  * "Brewing" saves, and its other buttons go to the form. The head names the
- * kind of brew, and the machine can save or close the form.
+ * kind of brew.
  */
-describe('BrewAddComponent head, bar and machine events', () => {
+describe('BrewAddComponent head and bar', () => {
   let component: BrewAddComponent;
   let view: BarView;
-  let events: Map<AppEventType, Subject<unknown>>;
 
   beforeEach(() => {
-    events = new Map();
-    const on = (_type: AppEventType) => {
-      const subject = new Subject<unknown>();
-      events.set(_type, subject);
-      return subject;
-    };
     const stub = (token: unknown, value: unknown = {}) => ({
       provide: token,
       useValue: value,
@@ -90,7 +81,6 @@ describe('BrewAddComponent head, bar and machine events', () => {
         stub(UISettingsStorage, { getSettings: () => new Settings() }),
         stub(BrewUsageStore, { byPreparation: () => new Map() }),
         stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
-        stub(EventQueueService, { on }),
         stub(ElementRef, new ElementRef(document.createElement('div'))),
         ...[
           ModalController,
@@ -125,14 +115,6 @@ describe('BrewAddComponent head, bar and machine events', () => {
       phase === undefined ? undefined : { barButtons: () => ({ phase }) },
     );
   };
-
-  it('closes when the brew screen is to close', () => {
-    const dismiss = spyOn(component, 'dismiss').and.resolveTo();
-
-    events.get(AppEventType.CLOSE_BREW_SCREEN).next(undefined);
-
-    expect(dismiss).toHaveBeenCalledTimes(1);
-  });
 
   it('saves from the head while no form is there yet', () => {
     formIn(undefined);

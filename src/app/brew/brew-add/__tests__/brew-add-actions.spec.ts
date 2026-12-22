@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 
-import { Subscription } from 'rxjs';
-
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import type { BrewBarAction } from '../../../../components/ui/brew-bar/brew-bar.component';
 import BREW_TRACKING from '../../../../data/tracking/brewTracking';
@@ -134,13 +132,16 @@ describe('BrewAddComponent actions', () => {
     expect(popover.onWillDismiss).toHaveBeenCalled();
   });
 
-  it('ends the close request when it is destroyed', () => {
-    const closeScreen = new Subscription();
-    component.closeBrewScreenSubscription = closeScreen;
-
+  it('answers no Magic Tap once it is destroyed', async () => {
+    const timerStartPressed = jasmine.createSpy('timerStartPressed');
+    Object.assign(component, {
+      brewBrewing: { timer: {}, timerStartPressed },
+    });
+    component.ionViewDidEnter();
     component.ngOnDestroy();
 
-    expect(closeScreen.closed).toBeTrue();
-    expect(component.closeBrewScreenSubscription).toBeUndefined();
+    await component.handleVoiceOverMagicTap();
+
+    expect(timerStartPressed).not.toHaveBeenCalled();
   });
 });
