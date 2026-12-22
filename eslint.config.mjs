@@ -310,18 +310,33 @@ export default defineConfig(
           patterns: [
             ...SESSION_IMPORTS,
             {
-              group: ['**/services/**'],
+              // With what keeps a state or injects in the store core; its other files calculate.
+              group: [
+                '**/services/**',
+                '**/stores/core/app-clock',
+                '**/stores/core/card-level-actions',
+                '**/stores/core/card-level-choice',
+                '**/stores/core/collection-store',
+                '**/stores/core/store-hub',
+              ],
               message: 'What a rule needs comes in as a parameter (R4).',
             },
             {
               regex: '/stores/(?!core/|.*-rules$)',
-              message: 'Of the stores a rule imports other rules only (R19).',
+              message:
+                'Of the stores a rule imports other rules and the helpers in core/ (R19).',
             },
             {
               regex: '/classes/(?!devices/types$)',
               allowTypeImports: true,
               message:
                 'A rule builds no class; import its type with "import type" (R19).',
+            },
+            {
+              regex: '^\\.\\./(?!\\.)',
+              allowTypeImports: true,
+              message:
+                'Rules stand below the brew session; import its types with "import type" (R4).',
             },
           ],
         },

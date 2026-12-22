@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,8 @@ import tseslint from 'typescript-eslint';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SESSION = 'src/brew-session/probe.ts';
+const RULE = 'src/brew-session/rules/probe.ts';
+const CORE = 'src/stores/core';
 
 const eslint = new ESLint({ cwd: ROOT });
 
@@ -87,6 +89,47 @@ describe('the brew session', () => {
         folders.map((folder) => importOf(`../${folder}/it`)),
       ),
       [],
+    );
+  });
+});
+
+describe('the rules of a brew', () => {
+  test('use what calculates in the store core, not what keeps a state or injects', async () => {
+    const files = readdirSync(join(ROOT, CORE)).filter((name) =>
+      name.endsWith('.ts'),
+    );
+    const calculating = files.filter(
+      (name) =>
+        !/^export (abstract )?class |\binject\(/m.test(
+          readFileSync(join(ROOT, CORE, name), 'utf8'),
+        ),
+    );
+    const importsOf = (names: readonly string[]) =>
+      names.map((name) => importOf(`../../stores/core/${name.slice(0, -3)}`));
+    assert.ok(calculating.length < files.length);
+    assert.deepEqual(
+      await allowedIn(RULE, importsOf(files)),
+      importsOf(calculating),
+    );
+  });
+
+  test('know nothing above them but its types', async () => {
+    const allowed = [
+      importOf('./timer-status'),
+      importOf('../../stores/brews/brew-bar-rules'),
+      "import type { SessionClock } from '../session-clock';",
+      "import type { Brew } from '../../classes/brew/brew';",
+    ];
+    assert.deepEqual(
+      await allowedIn(RULE, [
+        ...allowed,
+        importOf('../session-clock'),
+        importOf('../../classes/brew/brew'),
+        importOf('../../services/uiLog'),
+        importOf('../../stores/brews/brew-commands'),
+        importOf('../../stores/brews/brew-usage.store'),
+      ]),
+      allowed,
     );
   });
 });

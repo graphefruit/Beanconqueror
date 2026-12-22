@@ -1581,7 +1581,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   [components of the brew form](#coupling-in-the-brew-area).
 - Rules, data classes and interfaces import no service, no store and no UI;
   what they need comes in as a parameter. For `src/brew-session/rules/` ESLint
-  checks this as well.
+  checks this as well: of the stores they import other rules and the helpers in
+  `src/stores/core/`, of the brew session itself only types, and of the classes
+  only types and the enums in `src/classes/devices/types.ts`.
 - Storage knows no store, no helper and no UI; errors go up as a result or a
   signal.
 - Commands, runners and helpers import no screen class; the page or the overlay
