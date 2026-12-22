@@ -111,7 +111,10 @@ export class SessionClock {
     this.startedAt = Date.now() - this.held;
   }
 
-  /** Shows a stored or imported time, which only a new start counts on from. */
+  /**
+   * Shows a stored or imported time, which only a new start counts on from,
+   * as the two timers of the form do. A time to go on from is given with set().
+   */
   public show(time: ClockTime): void {
     this.shownMilliseconds = time.milliseconds;
     this.shownSeconds.set(time.seconds);

@@ -404,7 +404,7 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
-  it('keeps its own count when the form shows another time', async () => {
+  it('shows another time the form sets after a pause', async () => {
     await open(false);
     press('start');
     await settle(3);
@@ -413,13 +413,31 @@ describe('BrewTimerComponent', () => {
     // As an imported shot does, or taking it back.
     fixture.componentInstance.setTime(28, 500);
     await settle(0);
-    expect(shownTime()).toBe('0:28');
-    press('resume');
-    await settle(1);
 
-    expect(fixture.componentInstance.getSeconds()).toBe(4);
+    expect(shownTime()).toBe('0:28');
+    expect(fixture.componentInstance.getSeconds()).toBe(28);
     await stop();
   });
+
+  itKnownWrong(
+    'goes on from a time the form has set after a pause',
+    'it goes on from its own count, while the graph starts at the time set',
+    async () => {
+      await open(false);
+      const timer = fixture.componentInstance;
+      timer.startTimer();
+      await settle(3);
+      timer.pauseTimer();
+      timer.setTime(28, 500);
+
+      // The bar offers no "Resume" after an import, the button of the scale still resumes.
+      timer.resumeTimer();
+      await settle(1);
+
+      expect(timer.getSeconds()).toBe(29);
+      await stop();
+    },
+  );
 
   it('lets nothing run on once its form is closed', async () => {
     await open(false);
