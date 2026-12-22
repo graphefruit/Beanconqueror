@@ -161,7 +161,9 @@ describe('BrewBrewingComponent bar', () => {
     component.barPressed('timer');
     expect(graph.beginShot).toHaveBeenCalledTimes(1);
     expect(timer.__startTimer).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.TIMER_STARTED');
 
+    announce.calls.reset();
     component.barPressed('stopWaiting');
     expect(timer.reset).toHaveBeenCalledOnceWith(true);
     expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.WAITING_STOPPED');

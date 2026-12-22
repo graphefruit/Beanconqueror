@@ -67,6 +67,7 @@
         "STOP_WAITING_SHORT": "Stop",
         "WAITING": "Start the shot at the machine now",
         "WAITING_STOPPED": "No longer waiting for the machine",
+        "TIMER_STARTED": "Timer started",
         "FINISH": "Done"
     },
     "SHOT_IMPORT": {

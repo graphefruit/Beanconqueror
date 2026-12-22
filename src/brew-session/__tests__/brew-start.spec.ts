@@ -446,6 +446,10 @@ describe('Starting a brew', () => {
 
         expect(phase()).toBe('running');
         expect(driver.result().brew.brew_time).toBe(2);
+        expect(driver.result().said).toEqual(['BREW_BAR.TIMER_STARTED']);
+        expect(document.activeElement).toBe(
+          document.querySelector('app-brew-bar .main'),
+        );
       });
 
       it('is timed from the tap on when the machine cannot be reached', async () => {

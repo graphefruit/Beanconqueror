@@ -67,6 +67,7 @@
         "STOP_WAITING_SHORT": "Beenden",
         "WAITING": "Starte den Bezug jetzt an der Maschine",
         "WAITING_STOPPED": "Es wird nicht mehr auf die Maschine gewartet",
+        "TIMER_STARTED": "Timer gestartet",
         "FINISH": "Fertig"
     },
     "SHOT_IMPORT": {

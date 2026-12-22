@@ -744,6 +744,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const graph = this.brewBrewingGraphEl;
     if (graph?.awaitsShot()) {
       graph.beginShot();
+      this.announcer.announce(this.translate.instant('BREW_BAR.TIMER_STARTED'));
     } else {
       _timer.__startTimer(undefined);
     }
