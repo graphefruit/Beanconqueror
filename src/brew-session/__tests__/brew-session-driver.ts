@@ -30,6 +30,11 @@ export interface BrewSetup {
   readonly dose?: number;
 }
 
+/** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */
+export const ENDS_WHEN_DRY: Partial<ISettings> = {
+  bluetooth_scale_espresso_stop_on_no_weight_change: true,
+};
+
 export interface SavedBrew<T> {
   readonly brew: T;
   /** Its graph, read from the file the brew names; undefined without one. */

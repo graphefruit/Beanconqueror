@@ -30,6 +30,13 @@ export interface MachineStub {
   install(): void;
 }
 
+/** What the app sends a Sanremo YOU to start its first program and to stop it. */
+export const START_P1 = 'GET /api/action/p1/start';
+export const STOP_P1 = '{"key":220,"id":1,"value":0}';
+/** What the app says about its shot. */
+export const SHOT_STARTED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED';
+export const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
+
 const SANREMO_URL = 'http://sanremo.test';
 /** The module reports a changed value about three times a second. */
 const SANREMO_FRAME_MS = 300;

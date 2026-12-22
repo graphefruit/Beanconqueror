@@ -7,6 +7,9 @@ import {
   FakeScale,
 } from '../../stores/devices/__tests__/fake-devices';
 
+/** What the app tells a scale when a brew is opened or reset. */
+export const SET_BACK = ['TARE', 'STOP', 'RESET'];
+
 const nothing = (): Weight => ({
   actual: 0,
   old: 0,

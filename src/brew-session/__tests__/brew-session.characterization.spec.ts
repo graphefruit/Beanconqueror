@@ -1,4 +1,3 @@
-import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -7,12 +6,26 @@ import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetooth
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import {
+  inNumbers,
+  least,
+  rounded,
+  weighed,
+  WRONG_TODAY,
+} from './brew-in-numbers';
+import {
   BrewSessionDriver,
   brewSessionDriver,
-  Recording,
+  ENDS_WHEN_DRY,
 } from './brew-session-driver';
-import { MeticulousStub, SanremoStub } from './machine-stubs';
-import { RecordedPressure, RecordedScale } from './recorded-devices';
+import {
+  MeticulousStub,
+  SanremoStub,
+  SHOT_ENDED,
+  SHOT_STARTED,
+  START_P1,
+  STOP_P1,
+} from './machine-stubs';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import cupRemoved from './recordings/cup-removed.json';
 import espresso from './recordings/espresso.json';
 import fastShot from './recordings/fast-shot.json';
@@ -24,89 +37,6 @@ import slowScale from './recordings/slow-scale.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
-
-/** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */
-const ENDS_WHEN_DRY: Partial<ISettings> = {
-  bluetooth_scale_espresso_stop_on_no_weight_change: true,
-};
-
-const START_P1 = 'GET /api/action/p1/start';
-const STOP_P1 = '{"key":220,"id":1,"value":0}';
-const SHOT_STARTED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED';
-const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
-
-/** What a scale is told when a brew is opened or reset. */
-const SET_BACK = ['TARE', 'STOP', 'RESET'];
-
-/**
- * Stands in for a number that is wrong today. An itKnownWrong() says what is
- * right, and it alone turns red once the number is.
- */
-const WRONG_TODAY = jasmine.any(Number);
-
-const rounded = (value: number) => Number(value.toFixed(3));
-const least = (values: readonly number[]) => Math.min(...values);
-
-/**
- * A series in two numbers: how many samples it has, and their sum, which any
- * other sample changes.
- */
-function counted(values: readonly number[]): [count: number, sum: number] {
-  return [values.length, rounded(values.reduce((a, b) => a + b, 0))];
-}
-
-/**
- * The flow with each reading. The second one is 0 here: where a brew begins
- * with a weight it is endless today, which an itKnownWrong() describes.
- */
-const flowOf = (samples: BrewFlow['realtimeFlow']) =>
-  samples.map(({ flow_value }, index) => (index === 1 ? 0 : flow_value));
-
-/** Every series of a graph that has samples. */
-function inNumbers(flow: BrewFlow): Record<string, [number, number]> {
-  const clock = (time: string) => Date.parse(`2026-01-15T${time}`);
-  const series = {
-    // Milliseconds since the first reading.
-    readAt: flow.weight.map(
-      ({ timestamp }) => clock(timestamp) - clock(flow.weight[0].timestamp),
-    ),
-    weight: flow.weight.map((sample) => sample.actual_weight),
-    weightBefore: flow.weight.map((sample) => sample.old_weight),
-    smoothed: flow.weight.map((sample) => sample.actual_smoothed_weight),
-    raw: flow.weight.map((sample) => sample.not_mutated_weight),
-    flow: flowOf(flow.realtimeFlow),
-    // The first second is 0 here too: with an endless flow in it, it has none today.
-    flowPerSecond: flow.waterFlow.map(({ brew_time, value }) =>
-      brew_time === '0' ? 0 : value,
-    ),
-    secondWeight: flow.weightSecond.map((sample) => sample.actual_weight),
-    secondFlow: flowOf(flow.realtimeFlowSecond),
-    pressure: flow.pressureFlow.map((sample) => sample.actual_pressure),
-    temperature: flow.temperatureFlow.map(
-      (sample) => sample.actual_temperature,
-    ),
-    water: flow.waterDispensed.map((sample) => sample.actual),
-    predictedFlow: flow.brewbyweight.map((frame) => frame.average_flow_rate),
-  };
-  return Object.fromEntries(
-    Object.entries(series)
-      .filter(([, values]) => values.length > 0)
-      .map(([name, values]) => [name, counted(values)]),
-  );
-}
-
-/** A scale that reports every tenth of a second what `grams` says for it. */
-function weighed(
-  seconds: number,
-  grams: (second: number) => number,
-): Recording {
-  return {
-    readings: Array.from({ length: seconds * 10 }, (_, tenth) => [
-      tenth * 100,
-      Math.round(grams(tenth / 10) * 10) / 10,
-    ]),
-  };
-}
 
 /**
  * Pins what a brew does today, before the parts that run it are built anew:
