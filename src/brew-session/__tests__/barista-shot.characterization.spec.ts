@@ -21,6 +21,10 @@ import stopAtWeight from './recordings/stop-at-weight.json';
 
 const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 
+/**
+ * Whole shots in the barista mode, which start and end at the machine. Read
+ * them as those of the form in brew-session.characterization.spec.ts.
+ */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
 
@@ -33,10 +37,6 @@ describe('Brew session', () => {
       .withContext('gone wrong unseen')
       .toEqual([]);
   });
-
-  /** The flow with each reading, in grams a second. */
-  const flows = () =>
-    driver.result().flow.realtimeFlow.map(({ flow_value }) => flow_value);
 
   describe('a shot in the barista mode', () => {
     let scale: RecordedScale;
@@ -299,7 +299,8 @@ describe('Brew session', () => {
         await driver.wait(500);
         machine.pressProgram(1);
         await driver.wait(3000);
-        expect(least(flows())).toBe(0);
+        const { realtimeFlow } = driver.result().flow;
+        expect(least(realtimeFlow.map(({ flow_value }) => flow_value))).toBe(0);
       },
     );
 

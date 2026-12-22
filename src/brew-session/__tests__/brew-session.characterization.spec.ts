@@ -33,9 +33,11 @@ import stopAtWeight from './recordings/stop-at-weight.json';
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
 /**
- * Pins what a brew does today, before the parts that run it are built anew:
- * recorded readings and taps go in, and the brew, the commands to the devices
- * and the messages come out. The numbers are those of the code as it was.
+ * Whole brews in the form: readings of the devices and taps go in, and the
+ * brew, the commands to the devices and the messages come out. A pair such as
+ * [1492, 641674654.5] stands for a whole series of the graph, see inNumbers().
+ * Another number there means that brews are recorded in another way, which
+ * somebody has to want; it does not mean that the number is out of date.
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
