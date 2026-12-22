@@ -1279,7 +1279,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 this.startFromScale();
                 break;
               case SCALE_TIMER_COMMAND.STOP:
-                this.brewComponent.timer?.pauseTimer();
+                // Without a brew there is nothing to stop, nor to save.
+                if (this.brewComponent.timer?.isTimerRunning() === true) {
+                  this.brewComponent.timer.pauseTimer();
+                }
                 break;
               case SCALE_TIMER_COMMAND.RESET:
                 // HACK: We don't handle the rejection case for this promise

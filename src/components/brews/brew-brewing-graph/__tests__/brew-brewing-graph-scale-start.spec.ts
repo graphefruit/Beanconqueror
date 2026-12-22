@@ -20,6 +20,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
     running: boolean;
     isTimerRunning: () => boolean;
     startTimer: jasmine.Spy;
+    pauseTimer: jasmine.Spy;
     resumeTimer: jasmine.Spy;
   };
   let speech: jasmine.Spy;
@@ -50,6 +51,9 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
       startTimer: jasmine.createSpy('startTimer').and.callFake(() => {
         timer.running = true;
         timer.timer.hasStarted = true;
+      }),
+      pauseTimer: jasmine.createSpy('pauseTimer').and.callFake(() => {
+        timer.running = false;
       }),
       resumeTimer: jasmine.createSpy('resumeTimer').and.callFake(() => {
         timer.running = true;
@@ -182,6 +186,21 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
     expect(timer.startTimer).not.toHaveBeenCalled();
     expect(recording).toHaveBeenCalledTimes(1);
     expect(scale.setTimer).not.toHaveBeenCalled();
+  });
+
+  // A stop pauses the brew, tells the machine to stop and may count down to
+  // save it: without a running timer it would do so with an empty brew.
+  it('stops only a running timer with the stop button of the scale', async () => {
+    press(SCALE_TIMER_COMMAND.STOP);
+    expect(timer.pauseTimer).not.toHaveBeenCalled();
+
+    press(SCALE_TIMER_COMMAND.START);
+    await settle();
+    press(SCALE_TIMER_COMMAND.STOP);
+    expect(timer.pauseTimer).toHaveBeenCalledTimes(1);
+
+    press(SCALE_TIMER_COMMAND.STOP);
+    expect(timer.pauseTimer).toHaveBeenCalledTimes(1);
   });
 
   it('ignores the start the scale reports back after the app started', async () => {
