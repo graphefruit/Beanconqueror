@@ -1,6 +1,5 @@
 import { isEqual, pick } from 'lodash';
 
-import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import { storedFields } from '../../classes/storedFields';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
@@ -18,7 +17,7 @@ import {
   EMPTY_VALUES,
   Origin,
 } from './brew-draft';
-import { PrefillIndex } from './brew-prefill-index';
+import { brewRef, PrefillIndex } from './brew-prefill-index';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 import { BrewRule, FoundBrew, newestWith } from './prefill-rules';
 
@@ -383,14 +382,7 @@ export function copiedValues(
 
 /** A stored brew as the source of what `rule` found in it. */
 export function sourceOf(brew: object, rule: BrewSource['rule']): BrewSource {
-  const { config } = brew as {
-    config?: { uuid?: string; unix_timestamp?: unknown };
-  };
-  return {
-    rule,
-    brew: config?.uuid ?? '',
-    at: estimateCreatedAt(config?.unix_timestamp) / 1000,
-  };
+  return { rule, ...brewRef(brew) };
 }
 
 /** What every brew has, whatever its form shows. */

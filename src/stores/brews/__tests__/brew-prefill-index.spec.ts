@@ -1,5 +1,10 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { DatedBrew, groupKey, prefillIndex } from '../brew-prefill-index';
+import {
+  DatedBrew,
+  groupKey,
+  millKey,
+  prefillIndex,
+} from '../brew-prefill-index';
 
 /** A stored brew; `at` is its time as it is stored. */
 function brew(
@@ -60,6 +65,27 @@ describe('prefillIndex', () => {
       1_560_000_000,
     );
     expect(prefillIndex([brew('none', undefined)]).newest.at).toBe(0);
+  });
+
+  it('gives a brew one time, for what it is the newest of and for its grind size', () => {
+    const ground = (grind_size: string) => ({ mill: 'niche', grind_size });
+    const older = brew('older', 1_700_000_000, ground('22'));
+
+    for (const [at, seconds] of [
+      ['1750000000', 1_750_000_000],
+      [1_750_000_000_500, 1_750_000_000.5],
+    ] as const) {
+      const index = prefillIndex([older, brew('newer', at, ground('24'))]);
+      const grind = index.byMillPreparation.get(millKey('niche', '', 'v60'));
+
+      expect(uuidOf(index.newest)).toBe('newer');
+      expect(index.newest.at).toBe(seconds);
+      expect(grind.grind_size).toEqual({
+        value: '24',
+        brew: 'newer',
+        at: seconds,
+      });
+    }
   });
 
   it('keeps the brew stored first of the same time and leaves the order', () => {

@@ -1,6 +1,7 @@
 import type { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import type { IBrew } from '../../interfaces/brew/iBrew';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import type { BrewRef } from './brew-prefill-index';
 import type { BrewRule, PrefillRule } from './prefill-rules';
 
 /**
@@ -100,12 +101,8 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
 };
 
 /** The rule that found a value, and the brew it found it in. */
-export interface BrewSource {
+export interface BrewSource extends BrewRef {
   readonly rule: 'repeated' | BrewRule | PrefillRule;
-  /** Uuid of the brew. */
-  readonly brew: string;
-  /** When it was brewed, in unix seconds. */
-  readonly at: number;
 }
 
 export type PrefillSource =

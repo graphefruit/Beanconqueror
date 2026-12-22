@@ -1,11 +1,11 @@
 import {
+  BrewRef,
   DatedBrew,
   GrindField,
   GrindValues,
   groupKey,
   millKey,
   MillTimer,
-  Newest,
   PrefillIndex,
 } from './brew-prefill-index';
 
@@ -19,8 +19,7 @@ export type PrefillRule = 'group-mill-preparation' | 'mill-preparation';
 /** A prefilled field: its value, or undefined to leave it empty. */
 export interface Prefilled<T> {
   readonly value: T | undefined;
-  readonly source:
-    (Omit<Newest<T>, 'value'> & { rule: PrefillRule }) | undefined;
+  readonly source: (BrewRef & { rule: PrefillRule }) | undefined;
 }
 
 export interface GrindPrefill {
