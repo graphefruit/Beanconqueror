@@ -90,7 +90,7 @@ describe('PhotoPopoverComponent', () => {
 
       expect(text('ion-header h1')).toBe('Kiambu AA');
       page()
-        .querySelector<HTMLElement>('ion-header app-header-button ion-button')
+        .querySelector<HTMLElement>('ion-header ion-buttons ion-button')
         ?.click();
       expect(dismiss).toHaveBeenCalledOnceWith(
         { dismissed: true },

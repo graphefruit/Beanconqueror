@@ -611,7 +611,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   // The fixed foot of a sheet: its actions apart from the content by a
   // hairline, on the colour of the sheet (filter sheet, AI import problems).
   .bq-sheet-foot {
-    padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+    padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
     border-block-start: 1px solid var(--bq-border-card);
     background: var(--bq-surface-sheet);
   }

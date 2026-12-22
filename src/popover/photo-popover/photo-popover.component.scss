@@ -1,15 +1,22 @@
-// Dark in both modes: the modal carries .bq-always-dark (UIImage).
-ion-toolbar {
-  --background: var(--bq-surface-page);
+// Dark in both modes: the modal carries .bq-always-dark (UIImage). On a
+// tablet the photo takes the width of the screen, 24 from its edges, and the
+// actions below it stay centred.
+:host {
+  --bq-content-max-width: calc(100% - 2 * var(--bq-space-6));
 }
 
-// Centred under the close button; at large text it wraps instead of being
-// cut, so the whole name stays readable.
+// On a tablet × and the name stand over the column of the forms.
+ion-toolbar {
+  --background: var(--bq-surface-page);
+  --padding-start: max(var(--bq-space-1), calc(50% - 364px));
+  --padding-end: max(var(--bq-space-1), calc(50% - 364px));
+}
+
+// The name in the letters of the form head (block above); at large text it
+// wraps instead of being cut, so the whole name stays readable.
 .title {
   margin: 0;
-  font-size: var(--bq-type-ui-label);
-  font-weight: 600;
-  white-space: normal;
+  font: inherit;
   overflow-wrap: anywhere;
 }
 
@@ -32,7 +39,6 @@ swiper-slide {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding: var(--bq-space-2);
 
   > * {
     grid-area: 1 / 1;
@@ -60,7 +66,7 @@ swiper-slide {
   justify-content: center;
   gap: var(--bq-space-2);
   width: min(100%, 480px);
-  min-height: min(100%, 360px);
+  aspect-ratio: 4 / 3;
   max-height: 100%;
   overflow-y: auto;
   padding: var(--bq-space-4);
@@ -154,13 +160,23 @@ ion-footer > .position {
   text-align: center;
 }
 
-// Side by side while both fit; else one above the other, each as wide as
-// the screen, so large text does not leave them ragged.
+// Side by side and equally wide while both fit; else one above the other,
+// each as wide as the screen, so large text does not leave them ragged. On a
+// tablet they stay a pair in the middle.
 .actions {
-  padding: var(--bq-space-3) var(--bq-space-4);
+  padding: var(--bq-space-3) var(--bq-space-4) var(--bq-space-4);
+  border-block-start: 1px solid var(--bq-border-card);
 
   > * {
-    flex: 1 1 auto;
+    flex: 1 1 8em;
+  }
+}
+
+:host-context(.bq-tablet) .actions {
+  justify-content: center;
+
+  > * {
+    max-width: 232px;
   }
 }
 

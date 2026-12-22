@@ -38,10 +38,11 @@ import { closeSheet, openSheet } from '../ui/sheet/open-sheet';
   styles: `
     ion-content {
       --padding-top: 0;
+      --padding-bottom: var(--bq-space-6);
     }
 
     p {
-      margin: 0;
+      margin: 0 0 var(--bq-space-3);
       line-height: var(--bq-leading-body);
     }
 

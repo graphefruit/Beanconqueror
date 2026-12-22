@@ -20,7 +20,6 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
-  IonTitle,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -38,7 +37,6 @@ import type { SwiperContainer } from 'swiper/element/bundle';
 
 import { appTextScale } from '../../classes/angular/text-scale';
 import { AsyncImageComponent } from '../../components/async-image/async-image.component';
-import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { appText } from '../../services/i18n/app-language';
 import { photoAlt, photoLoaded, photoStep } from '../../stores/photo-rules';
@@ -64,7 +62,6 @@ const STEPS: Readonly<Record<string, number>> = {
   styleUrls: ['./photo-popover.component.scss'],
   imports: [
     AsyncImageComponent,
-    HeaderButtonComponent,
     NgTemplateOutlet,
     TranslatePipe,
     IonButton,
@@ -73,7 +70,6 @@ const STEPS: Readonly<Record<string, number>> = {
     IonFooter,
     IonHeader,
     IonIcon,
-    IonTitle,
     IonToolbar,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

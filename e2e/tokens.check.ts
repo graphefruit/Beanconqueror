@@ -213,6 +213,34 @@ describe('contrast of the token pairs (WCAG AA)', () => {
   }
 });
 
+describe('the screen dark in both modes (photos)', () => {
+  // In either mode of the app the modal declares its own values last.
+  const SCOPES_BY_MODE: Record<Mode, readonly string[]> = {
+    light: [...SCOPES.light, 'ion-modal.bq-always-dark'],
+    dark: [...SCOPES.dark, 'ion-modal.bq-always-dark'],
+  };
+
+  for (const mode of MODES) {
+    test(`reads its red as text on its page in ${mode} mode`, () => {
+      const values = new Map<string, string>();
+      for (const scope of SCOPES_BY_MODE[mode]) {
+        for (const rule of RULES.filter((r) => r.selectors.includes(scope))) {
+          for (const [name, value] of rule.declarations) {
+            values.set(name, value);
+          }
+        }
+      }
+      const red = values.get('--ion-color-danger');
+      const page = values.get('--bq-surface-page');
+      assert.ok(red && page, 'the modal declares its red and its page');
+      assert.ok(
+        contrast(red, page) >= TEXT,
+        `${red} on ${page}: ${contrast(red, page).toFixed(2)}`,
+      );
+    });
+  }
+});
+
 /**
  * Where the design handoff (styles/design-tokens.css) and the V2 component
  * norm (bq.css) name a colour, and which --bq-* token carries it in the app.

@@ -1,16 +1,14 @@
-<ion-header class="ion-no-border">
-  <ion-toolbar>
+<ion-header class="ion-no-border bq-head-symbols">
+  <ion-toolbar class="bq-head">
     <ion-buttons slot="start">
-      <app-header-button
-        icon="close-outline"
-        buttonClass="big-icon-only"
-        [ariaLabel]="'CLOSE' | translate"
-        (clicked)="dismiss()"
-      />
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="dismiss()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
     </ion-buttons>
-    <ion-title>
+    <!-- Not ion-title: a long name wraps instead of being cut. -->
+    <div class="bq-form-title centred">
       <h1 class="title" tabindex="-1">{{ heading() }}</h1>
-    </ion-title>
+    </div>
   </ion-toolbar>
 </ion-header>
 <ion-content [scrollY]="false">
@@ -43,7 +41,7 @@
       } @else if (!slide()?.gone) {
         <ion-button class="bq-secondary" fill="outline" (click)="dismiss('cover')">{{ 'MAKE_COVER_PHOTO' | translate }}</ion-button>
       }
-      <ion-button class="delete" fill="clear" color="danger" (click)="dismiss('delete')">{{ 'A11Y.DELETE_PHOTO' | translate }}</ion-button>
+      <ion-button class="bq-text delete" fill="clear" color="danger" (click)="dismiss('delete')">{{ 'A11Y.DELETE_PHOTO' | translate }}</ion-button>
     </div>
   </ion-footer>
 } @else if (photos().length > 1) {
