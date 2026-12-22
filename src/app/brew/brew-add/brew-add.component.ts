@@ -474,41 +474,8 @@ export class BrewAddComponent implements OnDestroy {
     await this.uiAlert.showLoadingMessage(undefined, undefined, true);
     await sleep(50);
     try {
-      this.uiLog.log('Brew add - Step 1');
-      await this.manageBrewBrewingTimer();
-
-      this.uiLog.log('Brew add - Step 2');
-      this.uiBrewHelper.cleanInvisibleBrewData(
-        this.data,
-        this.brewBrewing?.measured,
-      );
-      this.uiBrewHelper.logUsedBrewParameters(this.data);
-
-      // The brew is complete before it is stored, so the brew collection is
-      // written once. Its flow profile files are named after it, so the uuid
-      // is fixed beforehand: once for the form, so another try after a failed
-      // save writes the same files again instead of leaving them behind.
-      this.brewUuid ??= crypto.randomUUID();
-      const uuid = this.brewUuid;
-      this.uiLog.log('Brew add - Step 3');
-      await this.manageFlowProfile(uuid);
-
-      this.uiLog.log('Brew add - Step 4');
-      let addedBrewObj: Brew;
-      if (
-        !(await storedOrReported(this.uiAlert, async () => {
-          const added = await this.brewCommands.add(this.data, {
-            uuid,
-            unix_timestamp: this.getCustomBrewTime(),
-          });
-          addedBrewObj = added.entry;
-          if (!added.saved) {
-            // Before the message, which would wait behind the spinner.
-            await this.uiAlert.hideLoadingSpinner();
-          }
-          return added.saved;
-        }))
-      ) {
+      const addedBrewObj = await this.storeBrew();
+      if (!addedBrewObj) {
         // The form stays open with what was entered.
         return;
       }
@@ -531,140 +498,192 @@ export class BrewAddComponent implements OnDestroy {
       await sleep(100);
 
       if (_automaticSave === false) {
-        // Each bean of the brew can have emptied its package.
-        for (const bean of this.data.getBeans()) {
-          if (this.uiBrewHelper.checkIfBeanPackageIsConsumed(bean)) {
-            await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-              bean,
-            );
-          }
-        }
+        await this.askAboutEmptyPackages();
       }
-      const eventsToTrack: IEventPayload[] = [];
-      // Add subsequent events to the same eventsToTrack array
-      eventsToTrack.push({
-        category: BREW_TRACKING.TITLE,
-        action: BREW_TRACKING.ACTIONS.ADD_FINISH,
-      });
-      eventsToTrack.push({
-        category: BREW_TRACKING.TITLE,
-        action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_TYPE,
-        name: addedBrewObj.getPreparation().type,
-      });
-      eventsToTrack.push({
-        category: BREW_TRACKING.TITLE,
-        action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_STYLE,
-        name: addedBrewObj.getPreparation().style_type,
-      });
-
-      const bean: Bean = this.data.getBean();
-      if (bean.roaster) {
-        eventsToTrack.push({
-          category: BEAN_TRACKING.TITLE,
-          action:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-            '_' +
-            bean.roaster +
-            '_' +
-            bean.name,
-          name:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_NAME +
-            '_' +
-            addedBrewObj.getPreparation().name,
-        });
-        eventsToTrack.push({
-          category: BEAN_TRACKING.TITLE,
-          action:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-            '_' +
-            bean.roaster +
-            '_' +
-            bean.name,
-          name:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_TYPE +
-            '_' +
-            addedBrewObj.getPreparation().type,
-        });
-        eventsToTrack.push({
-          category: BEAN_TRACKING.TITLE,
-          action:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-            '_' +
-            bean.roaster +
-            '_' +
-            bean.name,
-          name:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_STYLE +
-            '_' +
-            addedBrewObj.getPreparation().style_type,
-        });
-
-        const water = this.data.getWater();
-        if (water && water.name) {
-          eventsToTrack.push({
-            category: BEAN_TRACKING.TITLE,
-            action:
-              BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-              '_' +
-              bean.roaster +
-              '_' +
-              bean.name,
-            name:
-              BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.WATER_NAME +
-              '_' +
-              water.name,
-          });
-        }
-
-        const grinder: Mill = this.data.getMill();
-        if (grinder && grinder.name) {
-          eventsToTrack.push({
-            category: BEAN_TRACKING.TITLE,
-            action:
-              BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-              '_' +
-              bean.roaster +
-              '_' +
-              bean.name,
-            name:
-              BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.GRINDER_NAME +
-              '_' +
-              grinder.name,
-          });
-        }
-      }
-
-      // Single call to trackBulkEvents after all events are collected
-      if (eventsToTrack.length > 0) {
-        this.uiAnalytics.trackBulkEvents(eventsToTrack);
-      }
-
-      if (
-        this.brewBrewing?.brewBrewingPreparationDeviceEl?.getDataPreparationDeviceType() ===
-        PreparationDeviceType.XENIA
-      ) {
-        const prepDeviceCall: XeniaDevice = this.brewBrewing
-          .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-        if (prepDeviceCall.getSaveLogfilesFromMachine()) {
-          try {
-            const logs = await prepDeviceCall.getLogs();
-            addedBrewObj.note =
-              addedBrewObj.note + '\r\n' + JSON.stringify(logs);
-            await this.brewCommands.update(addedBrewObj);
-          } catch (ex) {
-            this.uiLog.log('We could not get the logs from xenia', ex);
-            this.uiToast.showInfoToast(
-              'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
-            );
-          }
-        }
-      }
+      this.trackAddedBrew(addedBrewObj);
+      await this.keepXeniaLog(addedBrewObj);
     } catch (ex) {}
 
     await this.uiAlert.hideLoadingSpinner();
     await sleep(100);
 
     this.dismiss();
+  }
+
+  /**
+   * Stores the brew of the form. Resolves undefined when it could not be
+   * stored, which has been reported then.
+   */
+  private async storeBrew(): Promise<Brew | undefined> {
+    this.uiLog.log('Brew add - Step 1');
+    await this.manageBrewBrewingTimer();
+
+    this.uiLog.log('Brew add - Step 2');
+    this.uiBrewHelper.cleanInvisibleBrewData(
+      this.data,
+      this.brewBrewing?.measured,
+    );
+    this.uiBrewHelper.logUsedBrewParameters(this.data);
+
+    // The brew is complete before it is stored, so the brew collection is
+    // written once. Its flow profile files are named after it, so the uuid
+    // is fixed beforehand: once for the form, so another try after a failed
+    // save writes the same files again instead of leaving them behind.
+    this.brewUuid ??= crypto.randomUUID();
+    const uuid = this.brewUuid;
+    this.uiLog.log('Brew add - Step 3');
+    await this.manageFlowProfile(uuid);
+
+    this.uiLog.log('Brew add - Step 4');
+    let addedBrewObj: Brew;
+    const stored = await storedOrReported(this.uiAlert, async () => {
+      const added = await this.brewCommands.add(this.data, {
+        uuid,
+        unix_timestamp: this.getCustomBrewTime(),
+      });
+      addedBrewObj = added.entry;
+      if (!added.saved) {
+        // Before the message, which would wait behind the spinner.
+        await this.uiAlert.hideLoadingSpinner();
+      }
+      return added.saved;
+    });
+    return stored ? addedBrewObj : undefined;
+  }
+
+  /** Each bean of the brew can have emptied its package. */
+  private async askAboutEmptyPackages(): Promise<void> {
+    for (const bean of this.data.getBeans()) {
+      if (this.uiBrewHelper.checkIfBeanPackageIsConsumed(bean)) {
+        await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
+          bean,
+        );
+      }
+    }
+  }
+
+  private trackAddedBrew(addedBrewObj: Brew): void {
+    const eventsToTrack: IEventPayload[] = [];
+    // Add subsequent events to the same eventsToTrack array
+    eventsToTrack.push({
+      category: BREW_TRACKING.TITLE,
+      action: BREW_TRACKING.ACTIONS.ADD_FINISH,
+    });
+    eventsToTrack.push({
+      category: BREW_TRACKING.TITLE,
+      action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_TYPE,
+      name: addedBrewObj.getPreparation().type,
+    });
+    eventsToTrack.push({
+      category: BREW_TRACKING.TITLE,
+      action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_STYLE,
+      name: addedBrewObj.getPreparation().style_type,
+    });
+
+    const bean: Bean = this.data.getBean();
+    if (bean.roaster) {
+      eventsToTrack.push({
+        category: BEAN_TRACKING.TITLE,
+        action:
+          BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
+          '_' +
+          bean.roaster +
+          '_' +
+          bean.name,
+        name:
+          BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_NAME +
+          '_' +
+          addedBrewObj.getPreparation().name,
+      });
+      eventsToTrack.push({
+        category: BEAN_TRACKING.TITLE,
+        action:
+          BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
+          '_' +
+          bean.roaster +
+          '_' +
+          bean.name,
+        name:
+          BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_TYPE +
+          '_' +
+          addedBrewObj.getPreparation().type,
+      });
+      eventsToTrack.push({
+        category: BEAN_TRACKING.TITLE,
+        action:
+          BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
+          '_' +
+          bean.roaster +
+          '_' +
+          bean.name,
+        name:
+          BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_STYLE +
+          '_' +
+          addedBrewObj.getPreparation().style_type,
+      });
+
+      const water = this.data.getWater();
+      if (water && water.name) {
+        eventsToTrack.push({
+          category: BEAN_TRACKING.TITLE,
+          action:
+            BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
+            '_' +
+            bean.roaster +
+            '_' +
+            bean.name,
+          name:
+            BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.WATER_NAME +
+            '_' +
+            water.name,
+        });
+      }
+
+      const grinder: Mill = this.data.getMill();
+      if (grinder && grinder.name) {
+        eventsToTrack.push({
+          category: BEAN_TRACKING.TITLE,
+          action:
+            BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
+            '_' +
+            bean.roaster +
+            '_' +
+            bean.name,
+          name:
+            BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.GRINDER_NAME +
+            '_' +
+            grinder.name,
+        });
+      }
+    }
+
+    // Single call to trackBulkEvents after all events are collected
+    if (eventsToTrack.length > 0) {
+      this.uiAnalytics.trackBulkEvents(eventsToTrack);
+    }
+  }
+
+  /** The log of a Xenia goes into the note of the brew, with a second save. */
+  private async keepXeniaLog(addedBrewObj: Brew): Promise<void> {
+    if (
+      this.brewBrewing?.brewBrewingPreparationDeviceEl?.getDataPreparationDeviceType() ===
+      PreparationDeviceType.XENIA
+    ) {
+      const prepDeviceCall: XeniaDevice = this.brewBrewing
+        .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
+      if (prepDeviceCall.getSaveLogfilesFromMachine()) {
+        try {
+          const logs = await prepDeviceCall.getLogs();
+          addedBrewObj.note = addedBrewObj.note + '\r\n' + JSON.stringify(logs);
+          await this.brewCommands.update(addedBrewObj);
+        } catch (ex) {
+          this.uiLog.log('We could not get the logs from xenia', ex);
+          this.uiToast.showInfoToast(
+            'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
+          );
+        }
+      }
+    }
   }
 
   private manageCaffeineConsumption(): void {
