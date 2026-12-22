@@ -2224,13 +2224,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public startFetchingDataFromMove2() {
-    const prepDeviceCall: Move2Device = this.brewComponent
-      ?.brewBrewingPreparationDeviceEl?.preparationDevice as Move2Device;
+    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    const prepDeviceCall = section?.preparationDevice as Move2Device;
 
     // To continuously poll the updated pressure from the class property:
     this.stopFetchingDataFromMove2();
     let grabbedFirstTimeTemperature = undefined;
     this.move2FetchingInterval = setInterval(() => {
+      // Out of reach, its driver only knows the values from before.
+      if (!section.machine().connected) {
+        return;
+      }
       const pressure = prepDeviceCall.getPressure();
 
       if (grabbedFirstTimeTemperature === undefined) {
@@ -2593,10 +2597,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
         });
 
-      // Out of reach, the driver only knows the pressure from before.
-      if (this.connectedMachine() !== undefined) {
-        this.startFetchingDataFromMove2();
-      }
+      this.startFetchingDataFromMove2();
     }
   }
 
