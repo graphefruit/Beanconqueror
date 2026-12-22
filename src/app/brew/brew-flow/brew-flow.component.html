@@ -88,5 +88,5 @@
 </ion-content>
 <ion-footer class="ion-no-border">
   <app-brew-bar [buttons]="brewComponent.barButtons()" [clock]="brewComponent.barClock()" [ignored]="weightIgnored()"
-                [startLabel]="brewComponent.preparationDeviceSection()?.sanremoStart()" (pressed)="barPressed($event)" />
+                (pressed)="barPressed($event)" />
 </ion-footer>

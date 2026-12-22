@@ -19,12 +19,23 @@ import {
   xeniaStub,
 } from './silent-machine-stubs';
 
-const { LISTENING, MANUAL_CONTROLLING, PROFILE_P1_CONTROLLING } =
-  SanremoYOUMode;
+const {
+  LISTENING,
+  MANUAL_CONTROLLING,
+  PROFILE_P1_CONTROLLING,
+  SLOT_CONTROLLING,
+} = SanremoYOUMode;
 
 const sanremo = (mode: SanremoYOUMode) => new SanremoStub({ mode });
 const meticulous = (chosen = '') =>
   new MeticulousStub({ profiles: { evening: 'Evening' }, chosen });
+
+/** A place of a Sanremo YOU with YOUmod. */
+const sanremoPlace = () => {
+  const machine = sanremo(SLOT_CONTROLLING);
+  Object.assign(machine.brewParams, { slot: 12 });
+  return machine;
+};
 
 /**
  * Who starts a new espresso: a tap, the machine or a device beside it. The bar
@@ -47,8 +58,12 @@ describe('Starting a brew', () => {
       style: PREPARATION_STYLE_TYPE.ESPRESSO,
       ...setup,
     });
+  const main = () => driver.buttons().main;
   const phase = () => driver.buttons().phase;
   const told = () => driver.result().toMachine.map(([, command]) => command);
+  /** What a screen reader calls the main button: its key, as no texts are loaded. */
+  const mainName = () =>
+    document.querySelector('app-brew-bar .main').getAttribute('aria-label');
 
   const machines: readonly [
     name: string,
@@ -103,6 +118,16 @@ describe('Starting a brew', () => {
       expect(told()).toEqual(commands);
     });
   }
+
+  it('offers "start" for a place of a Sanremo YOU', async () => {
+    await open({
+      machine: sanremoPlace(),
+      scale: new RecordedScale(),
+    });
+
+    expect(main()).toBe('start');
+    expect(mainName()).toBe('SANREMO_BREW.START_PLACE_SPOKEN');
+  });
 
   for (const machine of ['GAGGIMATE', 'GAGGIUINO'] as const) {
     it(`starts the timer by hand beside the import from a ${machine}`, async () => {

@@ -627,6 +627,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const scale = graph?.uiSmartScaleConnected === true;
     const autoStart =
       this.settings?.bluetooth_scale_listening_threshold_active === true;
+    const startLabel = this.preparationDeviceSection()?.sanremoStart();
     return brewBarButtons({
       started: status.started,
       running: status.running,
@@ -635,7 +636,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       scale,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
       autoStart,
-      machine: !!this.preparationDeviceSection()?.sanremoStart(),
+      machine: !!startLabel,
+      startLabel,
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
       bloom: timer?.showBloomTimer === true,
