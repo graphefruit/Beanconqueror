@@ -2014,6 +2014,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The machine reports its shot, or the awaited one is timed by hand: its times begin. */
   public beginShot(): void {
+    const awaited = this.awaitsShot();
     this.endWait();
     this.startingFlowTime = Date.now();
     this.data.brew_time = 0;
@@ -2027,6 +2028,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.timerStarted('sanremo_barista_mode');
     }
     this.brewComponent.timer?.startTimer(false, false);
+    if (awaited) {
+      this.dropReadingsOfWait();
+    }
     this.updateChart();
   }
 
@@ -2037,6 +2041,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.speakBrewStart();
       this.shotBegan.emit();
     }
+  }
+
+  /** The cup put on the scale in the wait is no coffee, and the graph begins with the shot. */
+  private dropReadingsOfWait(): void {
+    this.dropReadings();
+    this.liveBuffer.clear();
+    // The first reading would still count to the last second of the wait.
+    this.flowTime = undefined;
+    this.flowSecondTick = 0;
+    this.flowProfileArr = [];
+    this.flowProfileArrObjs = [];
+    this.flowProfileArrCalculated = [];
+    this.tareAtStart();
   }
 
   public startFetchingDataFromMeticulous() {

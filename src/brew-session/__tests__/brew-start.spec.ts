@@ -7,6 +7,8 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../classes/settings/settings';
+import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
+import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
@@ -15,6 +17,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { HapticService } from '../../services/hapticService/haptic.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ShotImport } from '../../stores/brews/shot-import-rules';
+import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   brewSessionDriver,
@@ -27,7 +30,7 @@ import {
   SanremoStub,
   START_P1,
 } from './machine-stubs';
-import { RecordedPressure, RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import {
   importedMachineStub,
   move2Stub,
@@ -441,12 +444,13 @@ describe('Starting a brew', () => {
         await driver.wait(9000);
         expect(phase()).toBe('waiting');
         expect(driver.result().brew.brew_time).toBe(9);
+
+        // Longer than a brew runs on with a weight that stands still.
+        startThere();
+        await driver.wait(8000);
+        expect(phase()).toBe('running');
         expect(driver.result().brew.coffee_first_drip_time).toBe(0);
         expect(driver.result().said).toEqual([]);
-
-        startThere();
-        await driver.wait(2000);
-        expect(phase()).toBe('running');
       });
 
       it('is not ended by a pressure before it', async () => {
@@ -501,6 +505,61 @@ describe('Starting a brew', () => {
       });
     });
   }
+
+  for (const seconds of [0, 1]) {
+    it(`weighs only the coffee of an awaited shot with the cup put on ${seconds} s after the tap`, async () => {
+      const machine = sanremo(LISTENING);
+      const scale = new RecordedScale();
+      await open({ machine, scale, settings: ENDS_WHEN_DRY });
+      await driver.press('waitForMachine');
+      await driver.wait(seconds * 1000);
+      scale.put({ vessel: 150 });
+      await driver.wait(7000);
+
+      machine.pressProgram(1);
+      await driver.wait(8000);
+      await driver.play(weighed(10, (second) => 2 * second));
+
+      const { brew, flow, said } = driver.result();
+      expect(phase()).toBe('running');
+      expect(brew.coffee_first_drip_time).toBe(7);
+      expect(said).toEqual(['LIVE.FIRST_DRIP']);
+      expect(brew.brew_time).toBe(17);
+      expect(flow.weight.at(-1).actual_weight).toBe(19.8);
+      // The graph begins with the shot, not with the tap: ten readings a second.
+      expect(flow.weight[0]).toEqual(
+        jasmine.objectContaining({ brew_time: '0.0', actual_weight: 0 }),
+      );
+      expect(flow.weight.length).toBeLessThan(10 * (brew.brew_time + 1) + 2);
+      expect(
+        flow.waterFlow.filter(({ brew_time }) => brew_time === '0').length,
+      ).toBeLessThan(12);
+      const [drawn] = (
+        UplotRenderer.prototype.attach as jasmine.Spy
+      ).calls.mostRecent().args as [FlowSeriesBuffer];
+      expect(drawn.length('weight')).toBe(flow.weight.length);
+    });
+  }
+
+  it('leaves the cup on the scale to the user where the settings do not tare at the start', async () => {
+    const machine = sanremo(LISTENING);
+    const scale = new RecordedScale();
+    await open({
+      machine,
+      scale,
+      settings: { bluetooth_scale_tare_on_start_timer: false },
+    });
+    await driver.press('waitForMachine');
+    scale.put({ vessel: 150 });
+    await driver.wait(3000);
+
+    machine.pressProgram(1);
+    await driver.wait(2000);
+
+    const { flow, toScale } = driver.result();
+    expect(toScale).toEqual([...SET_BACK, 'START']);
+    expect(flow.weight.at(-1).actual_weight).toBe(150);
+  });
 
   describe('the time of the last brew', () => {
     const TIMER_NOT_RESET =

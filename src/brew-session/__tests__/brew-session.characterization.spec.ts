@@ -490,8 +490,8 @@ describe('Brew session', () => {
       expect(toMachine).toEqual([]);
       expect(messages).toEqual(['BREW_BAR.WAITING', SHOT_STARTED]);
       expect(brew.brew_time).toBe(37);
-      // With the readings from the tap to the start at the machine.
-      expect(flow.weight.length).toBe(409);
+      // Without those from the tap to the start at the machine.
+      expect(flow.weight.length).toBe(378);
       expect(phase()).toBe('done');
     });
 
