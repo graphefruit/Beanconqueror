@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  linkedSignal,
   Signal,
   signal,
   viewChild,
@@ -86,6 +87,8 @@ export interface EquipmentKind<E> {
   readonly searchFrom?: number;
   /** Translation keys of sorts the kind names in its own words. */
   readonly sortLabels?: Partial<Record<UsageSort, string>>;
+  /** The sort the list opens with; used last first (V4 K3) if not given. */
+  readonly firstSort?: UsageSort;
   /** The archive counts only its own entries: "1 roasting machine in the archive". */
   readonly statusInArchive?: boolean;
   /**
@@ -191,11 +194,14 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   public readonly rowKey = (row: ListRow<E>): string => row.key;
 
   private readonly chosen = signal<ListSegment>('open');
-  /** Used last first (V4 K3); the sheet changes it while the page is open. */
-  private readonly localOrder = signal<ListOrder>({
-    sort: 'lastUsed',
+  /**
+   * Used last first (V4 K3) or the kind's first sort; the sheet changes it
+   * while the page is open. Linked, as the kind is set after this base.
+   */
+  private readonly localOrder = linkedSignal<ListOrder>(() => ({
+    sort: this.kind.firstSort ?? 'lastUsed',
     reversed: false,
-  });
+  }));
   private readonly order = computed(
     () => this.kind.ownOrder?.order() ?? this.localOrder(),
   );

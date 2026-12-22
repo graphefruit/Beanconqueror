@@ -115,6 +115,35 @@ describe('GraphPage', () => {
     expect(shown.chips().length).toBe(1);
   });
 
+  it('opens sorted by name, not by the curve used last', () => {
+    const shown = page();
+    entries.set([graph('Turbo'), graph('Blooming')]);
+    usage.set(
+      new Map([
+        ['Turbo', { brews: 3, lastBrew: { config: { unix_timestamp: 2000 } } }],
+      ]),
+    );
+
+    expect(names(shown)).toEqual(['Blooming', 'Turbo']);
+  });
+
+  it('counts the archive at the filter button and resets it beside its one chip', async () => {
+    entries.set([graph('Turbo'), graph('Old', true)]);
+    const fixture = TestBed.createComponent(GraphPage);
+    fixture.detectChanges();
+    fixture.componentInstance.showArchive();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const reset = root.querySelector<HTMLElement>('app-active-chips .reset');
+    expect(reset).withContext('reset beside one chip').not.toBeNull();
+    reset?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.segment()).toBe('open');
+    fixture.destroy();
+  });
+
   it('leaves out the curves whose deletion can still be undone', () => {
     const shown = page();
     entries.set([graph('Turbo'), graph('Lever')]);

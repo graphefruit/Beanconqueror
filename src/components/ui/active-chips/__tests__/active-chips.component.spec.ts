@@ -89,6 +89,12 @@ describe('ActiveChipsComponent', () => {
     expect(cleared).toBe(1);
   });
 
+  it('offers "Reset filters" beside one chip where the list asks for it', async () => {
+    fixture.componentRef.setInput('resetWithOne', true);
+    await settle();
+    expect(reset()?.textContent.trim()).toBe('Filter zurücksetzen');
+  });
+
   it('wraps "Reset filters" rather than cutting it off where it is wider than the screen', async () => {
     document.body.appendChild(element());
     await show(three);

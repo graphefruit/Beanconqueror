@@ -14,7 +14,7 @@
       <app-bar-title [title]="kind.title | translate" titleId="graph-list-title" />
     </ng-container>
     @if (filterSay()) {
-      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" (clicked)="openFilter()" />
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" [count]="chips().length" (clicked)="openFilter()" />
     }
   </app-header>
 </ion-header>
@@ -39,7 +39,7 @@
   @let shown = rows();
   <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
     @if (chips().length > 0) {
-      <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
+      <app-active-chips [chips]="chips()" [status]="status()" resetWithOne (removed)="removeChip()" (cleared)="removeChip()" />
     }
     @if (shownEntries().length === 0) {
       <!-- With none at all it says what a reference curve is and where it comes from. -->

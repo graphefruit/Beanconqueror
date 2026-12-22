@@ -1,5 +1,6 @@
 import {
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -25,7 +26,8 @@ export interface ActiveChip {
 
 /**
  * What narrows a list, under its search: one line with a chip for each
- * value, which removes it, and "Reset filters" at its end from two chips on.
+ * value, which removes it, and "Reset filters" at its end from two chips on,
+ * or from one where the list asks for it.
  * The line never wraps, so the list keeps its place however much is set; it
  * scrolls sideways and fades out where it runs on. Under it how many entries
  * show, "4 of 11 methods", alone while only a search narrows. The page says
@@ -80,7 +82,12 @@ export class ActiveChipsComponent {
   /** "Reset filters": the page clears everything and offers to undo it. */
   public readonly cleared = output<void>();
 
-  protected readonly resettable = computed(() => this.chips().length >= 2);
+  /** "Reset filters" already beside one chip, e.g. the reference curves. */
+  public readonly resetWithOne = input(false, { transform: booleanAttribute });
+
+  protected readonly resettable = computed(
+    () => this.chips().length >= (this.resetWithOne() ? 1 : 2),
+  );
   /** The line runs on past its end. */
   protected readonly more = signal(false);
 
