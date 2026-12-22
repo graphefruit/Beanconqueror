@@ -1,5 +1,9 @@
+import type { LiveBrew } from '../../../../app/brew/brew-flow/live-brew';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
+import { BrewTimerComponent } from '../../../brew-timer/brew-timer.component';
+import { BrewBrewingGraphComponent } from '../../brew-brewing-graph/brew-brewing-graph.component';
 import { loadUplot } from '../../graph/uplot-renderer';
+import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** The full-screen views of a brew, opened from its form. */
 describe('BrewBrewingComponent full-screen views', () => {
@@ -99,6 +103,89 @@ describe('BrewBrewingComponent full-screen views', () => {
       form.send(8);
 
       expect(form.recorded()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    });
+  });
+
+  describe('what the form hands its views', () => {
+    /** The values in `given`, also those of the objects made for it. */
+    const values = (given: object): unknown[] =>
+      Object.values(given).flatMap((value: unknown) =>
+        value && Object.getPrototypeOf(value) === Object.prototype
+          ? values(value as object)
+          : [value],
+      );
+
+    const liveBrew = () =>
+      form.opened.at(-1).componentProps['brew'] as LiveBrew;
+
+    it('is no component of the form', async () => {
+      await form.open();
+      await form.connect();
+      await form.openLiveView();
+      await form.openLargeControls();
+
+      expect(
+        form.opened.map(({ componentProps }) => Object.keys(componentProps)),
+      ).toEqual([['brew'], ['timer', 'bar']]);
+      for (const value of form.opened.flatMap(({ componentProps }) =>
+        values(componentProps),
+      )) {
+        for (const part of [
+          BrewBrewingComponent,
+          BrewBrewingGraphComponent,
+          BrewTimerComponent,
+        ]) {
+          expect(value).not.toBeInstanceOf(part);
+        }
+      }
+    });
+
+    it('sets the sensor to zero', async () => {
+      const updateZero = spyOn(form.sensor, 'updateZero').and.resolveTo();
+      await form.open();
+      await form.openLiveView();
+
+      inLiveView('.first [role=button]').click();
+
+      expect(updateZero).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows and hides the curves of the graph', async () => {
+      await form.open();
+      await form.connect();
+      await form.openLiveView();
+      const { graph } = liveBrew();
+      const pressure = () =>
+        graph.curves().find(({ key }) => key === 'pressure').visible;
+      expect(pressure()).toBeTrue();
+
+      graph.toggleCurve('pressure');
+
+      expect(pressure()).toBeFalse();
+    });
+
+    it('finds the first drip in the large graph and opens its time', async () => {
+      form.showField('coffee_first_drip_time');
+      await form.open();
+      await form.connect();
+      await form.press('start');
+      await form.openLiveView();
+      const { firstDrip } = liveBrew();
+      expect(firstDrip.button()).toBeNull();
+
+      await form.setTime(8);
+      await form.press('drip');
+      form.send(1, 2);
+      await form.settle();
+      expect(firstDrip.seconds()).toBe(8);
+      expect(firstDrip.button()).toBe('A11Y.GRAPH_MARK_CHANGE');
+      expect(firstDrip.locate()).toEqual(
+        jasmine.objectContaining({ w: jasmine.any(Number) }),
+      );
+
+      firstDrip.correct(new Event('click'));
+      await form.settle();
+      expect(form.opened.at(-1).id).toBe('datetime-popover');
     });
   });
 

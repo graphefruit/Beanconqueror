@@ -109,7 +109,6 @@ class NoMachineComponent {
     undefined,
   );
   public readonly importOffered = signal(false);
-  public readonly uiPreparationDeviceConnected = false;
 
   public preparationDeviceConnected(): boolean {
     return false;
@@ -182,7 +181,7 @@ class Modals {
       height: '500px',
     });
     this.shown.set(id, view);
-    (view.instance as { ionViewDidEnter(): void }).ionViewDidEnter();
+    (view.instance as { ionViewDidEnter?(): void }).ionViewDidEnter?.();
   }
 }
 
@@ -197,8 +196,8 @@ export class LiveViewHarness {
   public readonly brew = new Brew();
   /** What a screen reader was told. */
   public readonly announced: string[] = [];
+  public readonly sensor = new FakePressure();
   private readonly modals = new Modals();
-  private readonly sensor = new FakePressure();
   /** A graph clears its canvas before it paints. */
   private readonly cleared = spyOn(
     CanvasRenderingContext2D.prototype,

@@ -46,7 +46,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment/moment';
 import regression from 'regression';
-import { filter, Subscription } from 'rxjs';
+import { filter, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import {
@@ -118,7 +118,10 @@ import {
   firstDripDetected,
   hasPreparationDevice,
 } from '../../../stores/brews/brew-visibility-rules';
-import { liveViewOnStart } from '../../../stores/brews/live-view-rules';
+import {
+  LiveReading,
+  liveViewOnStart,
+} from '../../../stores/brews/live-view-rules';
 import {
   sanremoProgramTarget,
   sanremoShotLabel,
@@ -353,6 +356,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private maximizedRenderer: UplotRenderer | null = null;
   /** The value tiles of the form, which the maximized view covers. */
   private readonly formText = new CoveredText();
+  private readonly readings = new Subject<LiveReading>();
+  /** What the tiles show, as it comes, for the maximized view. */
+  public readonly readings$ = this.readings.asObservable();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
   /** Chip state of the live series; read this instead of the drawing internals. */
@@ -1393,12 +1399,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualTemperatureInformation(_temperature) {
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewTemperatureGraphSubject.next({
-        temperature: _temperature,
-      });
-    }
-
+    this.readings.next({ temperature: _temperature });
     this.formText.write(
       this.temperatureEl?.nativeElement,
       _temperature + ' °C',
@@ -1406,12 +1407,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualPressureInformation(_pressure) {
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewPressureGraphSubject.next({
-        pressure: _pressure,
-      });
-    }
-
+    this.readings.next({ pressure: _pressure });
     this.formText.write(this.pressureEl?.nativeElement, _pressure + ' bar');
   }
 
@@ -1450,14 +1446,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const actualSmoothedWeightPerSecond =
       this.getActualSmoothedWeightPerSecond();
     const avgFlow = this.uiHelper.toFixedIfNecessary(this.getAvgFlow(), 2);
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewFlowGraphSubject.next({
-        scaleWeight: actualScaleWeight,
-        smoothedWeight: actualSmoothedWeightPerSecond,
-        avgFlow: avgFlow,
-      });
-    }
-
+    this.readings.next({
+      weight: actualScaleWeight,
+      flow: actualSmoothedWeightPerSecond,
+    });
     this.formText.write(
       this.smartScaleWeightEl?.nativeElement,
       actualScaleWeight + ' g',

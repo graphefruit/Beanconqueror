@@ -1,11 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
-  EventEmitter,
   inject,
-  Input,
+  input,
   OnInit,
   ViewChild,
 } from '@angular/core';
@@ -31,12 +31,10 @@ import { closeOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { timerText } from '../../../brew-session/rules/timer-status';
-import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
-import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import type { LiveBar, LiveTimer } from '../brew-flow/live-brew';
 
 @Component({
   selector: 'app-brew-maximize-controls',
@@ -65,13 +63,17 @@ export class BrewMaximizeControlsComponent implements OnInit {
 
   public static COMPONENT_ID: string = 'brew-maximize-controls';
 
-  // Ionic's modal sets these as properties, not as signal inputs.
-  @Input() public brew: Brew;
-  @Input() public brewComponent: BrewBrewingComponent;
-  @Input() private brewTimerTickedEvent: EventEmitter<void>;
+  public readonly timer = input.required<LiveTimer>();
+  /** The bar of the brew, whose buttons it shows large. */
+  public readonly bar = input.required<Pick<LiveBar, 'buttons' | 'press'>>();
   public settings: Settings;
 
-  protected readonly PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
+  /** The times that can be taken now. */
+  protected readonly takes = computed(() => {
+    const { side } = this.bar().buttons();
+    return { bloom: side.includes('bloom'), drip: side.includes('drip') };
+  });
+
   private readonly releaseBack = dismissOnHardwareBack(
     this.platform,
     this.destroyRef,
@@ -90,40 +92,21 @@ export class BrewMaximizeControlsComponent implements OnInit {
   }
 
   public ionViewDidEnter() {
-    this.__writeTimeNative();
+    this.writeTime();
     // The time changes with every tick of the timer; it is written into the
     // element directly so that the ticks need no change detection.
-    this.brewTimerTickedEvent
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.__writeTimeNative());
+    this.timer()
+      .ticks$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.writeTime());
   }
 
-  private __writeTimeNative() {
-    const writingVal = timerText(
-      {
-        seconds: this.brew.brew_time,
-        milliseconds: this.brew.brew_time_milliseconds,
-      },
-      this.settings,
-    );
+  private writeTime(): void {
+    const text = timerText(this.timer().now(), this.settings);
     if (this.timerElement?.nativeElement) {
       window.requestAnimationFrame(() => {
-        this.timerElement.nativeElement.innerHTML = writingVal;
+        this.timerElement.nativeElement.textContent = text;
       });
     }
-  }
-
-  public async startTimer() {
-    await this.brewComponent.timerStartPressed(undefined);
-  }
-  public pauseTimer() {
-    this.brewComponent.timer.pauseTimer();
-  }
-  public resetTimer() {
-    this.brewComponent.timer.reset();
-  }
-  public resumeTimer() {
-    this.brewComponent.timerResumedPressed(undefined);
   }
 
   public dismiss() {

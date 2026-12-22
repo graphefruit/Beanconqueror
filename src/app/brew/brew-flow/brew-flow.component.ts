@@ -4,12 +4,10 @@ import {
   computed,
   DestroyRef,
   ElementRef,
-  EventEmitter,
   inject,
   Injector,
-  Input,
+  input,
   OnDestroy,
-  OnInit,
   runInInjectionContext,
   signal,
   ViewChild,
@@ -36,22 +34,12 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { UILog } from 'src/services/uiLog';
 import { UIToast } from 'src/services/uiToast';
 import { timerText } from '../../../brew-session/rules/timer-status';
-import { Brew } from '../../../classes/brew/brew';
 import { sleep } from '../../../classes/devices';
-import { PressureDevice } from '../../../classes/devices/pressureBluetoothDevice';
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
-import {
-  LiveCurve,
-  liveCurves,
-} from '../../../components/brews/brew-brewing-graph/live-series-state';
-import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
-import type { Box } from '../../../components/brews/graph/brew-chart-port';
 import { GraphMarkButtonComponent } from '../../../components/brews/graph/graph-mark-button/graph-mark-button.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
@@ -60,17 +48,19 @@ import { appLanguage } from '../../../services/i18n/app-language';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { brewBarClock } from '../../../stores/brews/brew-bar-rules';
 import {
-  LiveDevices,
   liveDripSeconds,
   liveMeasureRow,
+  LiveReading,
   liveReadingText,
   liveSources,
   LiveValue,
+  MeasuredValue,
 } from '../../../stores/brews/live-view-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { openMachineSheet } from '../../preparation/machine/machine-sheet';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
 import { SettingsEditor } from '../../settings/settings-editor';
+import type { LiveBrew } from './live-brew';
 import {
   LiveViewControls,
   LiveViewSheetComponent,
@@ -112,7 +102,7 @@ const LIVE_UNIT: Readonly<Record<LiveValue, string>> = {
     GraphMarkButtonComponent,
   ],
 })
-export class BrewFlowComponent implements OnDestroy, OnInit {
+export class BrewFlowComponent implements OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
@@ -141,14 +131,8 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     typeof CameraPreview,
     'start' | 'stop' | 'addListener' | 'setPreviewSize'
   > = CameraPreview;
-  // Ionic's modal sets these as properties, not as signal inputs.
-  @Input() private brewFlowGraphEvent: EventEmitter<any>;
-  @Input() private brewPressureGraphEvent: EventEmitter<any>;
-  @Input() private brewTemperatureGraphEvent: EventEmitter<any>;
-  @Input() private brewTimerTickedEvent: EventEmitter<any>;
-
-  @Input() public brew: Brew;
-  @Input() public brewComponent: BrewBrewingComponent;
+  /** The brew it shows and works. */
+  public readonly brew = input.required<LiveBrew>();
 
   @ViewChild('timerElement', { static: false })
   public timerElement: ElementRef;
@@ -163,53 +147,29 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   );
   /** Sizes the graph whenever the view, the values or the camera change. */
   private graphSizes: ResizeObserver | null = null;
-  protected readonly locateFirstDrip = (): Box | null =>
-    this.brewComponent?.brewBrewingGraphEl?.firstDripBox(true) ?? null;
 
   public readonly isIOS = Capacitor.getPlatform() === 'ios';
 
   protected readonly LIVE_LABEL = LIVE_LABEL;
   protected readonly LIVE_UNIT = LIVE_UNIT;
 
-  /** The name of the preparation, the one heading of the view. */
-  protected readonly title = signal('');
   /** "Graph only": the measure row is hidden. */
   protected readonly graphOnly = signal(false);
   /** The first drip is taken, so the coffee extraction time runs. */
   private readonly dripTaken = signal(false);
 
-  /**
-   * What delivers values. The graph and the machine publish which devices
-   * are connected, so the row follows a device that connects or goes while
-   * the view is open.
-   */
-  private readonly devices = computed<LiveDevices>(() => {
-    const graph = this.brewComponent?.graph();
-    const machine = this.brewComponent?.brewBrewingPreparationDeviceEl;
-    return {
-      scale: graph?.uiSmartScaleConnected === true,
-      pressure: graph?.uiPressureConnected === true,
-      temperature: graph?.uiTemperatureConnected === true,
-      machine:
-        machine?.uiPreparationDeviceConnected === true
-          ? (machine.uiPreparationDeviceType ?? null)
-          : null,
-      espresso:
-        this.brew?.getPreparation().style_type ===
-        PREPARATION_STYLE_TYPE.ESPRESSO,
-    };
-  });
-
   /** A tap on the pressure of a pressure sensor sets it to zero. */
-  protected readonly pressureZeroable = computed(() => this.devices().pressure);
+  protected readonly pressureZeroable = computed(
+    () => this.brew().devices().pressure,
+  );
 
   protected readonly measureRow = computed(() =>
-    liveMeasureRow(this.devices(), this.dripTaken()),
+    liveMeasureRow(this.brew().devices(), this.dripTaken()),
   );
 
   /** Who delivers each value, by name. */
   private readonly sources = computed(() => {
-    const devices = this.devices();
+    const devices = this.brew().devices();
     return liveSources(devices, {
       scale: this.bleManager.getScale?.()?.device_name,
       pressure: this.bleManager.getPressureDevice?.()?.device_name,
@@ -232,7 +192,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   /** "Weight: Bookoo Themis · Pressure: Sanremo YOU", before the start only. */
   protected readonly sourceLine = computed(() => {
-    const phase = this.brewComponent?.barButtons().phase;
+    const { phase } = this.brew().bar.buttons();
     if (phase !== 'before' && phase !== 'waiting') {
       return '';
     }
@@ -244,14 +204,9 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       .join(' · ');
   });
 
-  /** A device that stopped sending, in the place of the sources. */
-  protected readonly faults = computed(
-    () => this.brewComponent?.graph()?.deviceSilenceHints() ?? [],
-  );
-
   /** "Waiting for 0.5 g" in the place of the time while the timer waits. */
   protected readonly waitingFor = computed(() => {
-    if (this.brewComponent?.barButtons().phase !== 'waiting') {
+    if (this.brew().bar.buttons().phase !== 'waiting') {
       return undefined;
     }
     return numberText(
@@ -259,16 +214,6 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       this.language(),
       { max: 1, min: 1 },
     );
-  });
-
-  protected readonly weightIgnored = computed(
-    () => this.brewComponent?.barIgnored() === true,
-  );
-
-  /** The curves of the sheet "View", as the graph has them. */
-  private readonly curves = computed<LiveCurve[]>(() => {
-    const series = this.brewComponent?.graph()?.seriesState();
-    return series ? liveCurves(series) : [];
   });
 
   constructor() {
@@ -279,22 +224,14 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     addIcons({ chevronBackOutline, optionsOutline });
   }
 
-  public ngOnInit() {
-    this.title.set(this.brew?.getPreparation().name ?? '');
-  }
-
   public async ionViewDidEnter() {
     this.focusHeading();
-    const graph = this.brewComponent.brewBrewingGraphEl;
+    const { graph, readings$, timer } = this.brew();
     const { width, height } = this.graphSize();
-    await graph.showMaximized(
-      this.brewFlowContainer.nativeElement,
-      width,
-      height,
-    );
+    await graph.show(this.brewFlowContainer.nativeElement, width, height);
     this.graphSizes = new ResizeObserver(() => {
       const size = this.graphSize();
-      graph.resizeMaximized(size.width, size.height);
+      graph.resize(size.width, size.height);
     });
     for (const el of [
       this.brewFlowContent.nativeElement,
@@ -307,20 +244,12 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     // The readings and the time change many times a second; they are
     // written into their elements directly and need no change detection.
     const untilDestroyed = takeUntilDestroyed(this.destroyRef);
-    this.brewFlowGraphEvent
+    readings$
       .pipe(untilDestroyed)
-      .subscribe((_val) => this.setActualScaleInformation(_val));
-    this.brewPressureGraphEvent
-      .pipe(untilDestroyed)
-      .subscribe((_val) => this.setActualPressureInformation(_val));
-    this.brewTemperatureGraphEvent
-      .pipe(untilDestroyed)
-      .subscribe((_val) => this.setActualTemperatureInformation(_val));
+      .subscribe((reading) => this.writeReading(reading));
 
-    this.__writeTimeNative();
-    this.brewTimerTickedEvent
-      .pipe(untilDestroyed)
-      .subscribe(() => this.__writeTimeNative());
+    this.writeTime();
+    timer.ticks$.pipe(untilDestroyed).subscribe(() => this.writeTime());
   }
 
   /** The focus starts on the heading; a running brew says it is recorded. */
@@ -332,30 +261,23 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       heading.tabIndex = -1;
       heading.focus();
     }
-    if (this.brewComponent?.barButtons().phase === 'running') {
+    if (this.brew().bar.buttons().phase === 'running') {
       this.injector
         .get(Announcer)
         .announce(this.translate.instant('LIVE.STARTED'));
     }
   }
 
-  private __writeTimeNative() {
-    const writingVal = timerText(
-      {
-        seconds: this.brew.brew_time,
-        milliseconds: this.brew.brew_time_milliseconds,
-      },
-      this.settings,
-    );
-    const drip = liveDripSeconds(
-      this.brew.brew_time,
-      this.brew.coffee_first_drip_time,
-    );
+  private writeTime(): void {
+    const { timer, firstDrip } = this.brew();
+    const time = timer.now();
+    const text = timerText(time, this.settings);
+    const drip = liveDripSeconds(time.seconds, firstDrip.seconds());
     this.dripTaken.set(drip !== undefined);
 
     window.requestAnimationFrame(() => {
       if (this.timerElement?.nativeElement) {
-        this.timerElement.nativeElement.textContent = writingVal;
+        this.timerElement.nativeElement.textContent = text;
       }
       if (drip !== undefined) {
         this.write('dripTime', brewBarClock(drip));
@@ -379,7 +301,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       this.dismiss();
       return;
     }
-    this.brewComponent.barPressed(_action);
+    this.brew().bar.press(_action);
     if (_action === 'finish') {
       this.dismiss();
     }
@@ -387,16 +309,15 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   /** The sheet "View": curves, "Graph only", camera and reference graph. */
   protected async openView(): Promise<void> {
+    const { graph } = this.brew();
     const controls: LiveViewControls = {
-      curves: this.curves,
+      curves: graph.curves,
       graphOnly: this.graphOnly,
       camera: computed(() => (this.isIOS ? this.cameraVisible() : undefined)),
-      toggleCurve: (key) =>
-        this.brewComponent.brewBrewingGraphEl.toggleChartLines(key),
+      toggleCurve: (key) => graph.toggleCurve(key),
       setGraphOnly: (on) => this.setGraphOnly(on),
       toggleCamera: () => void this.toggleCamera(),
-      chooseReference: () =>
-        void this.brewComponent.chooseGraphToSetAsReference(),
+      chooseReference: () => graph.chooseReference(),
     };
     await openMachineSheet(
       this.modalController,
@@ -426,39 +347,13 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     }
   }
 
-  public pressureDeviceConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
+  private writeReading(_reading: LiveReading): void {
+    for (const value of Object.keys(_reading) as MeasuredValue[]) {
+      this.write(
+        value,
+        liveReadingText(value, _reading[value], this.language()),
+      );
     }
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.METICULOUS
-    ) {
-      return true;
-    }
-    const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
-    return !!pressureDevice;
-  }
-
-  public setActualScaleInformation(_val: any) {
-    this.writeReading('weight', _val.scaleWeight);
-    this.writeReading('flow', _val.smoothedWeight);
-  }
-
-  public setActualPressureInformation(_val: any) {
-    this.writeReading('pressure', _val.pressure);
-  }
-
-  public setActualTemperatureInformation(_val: any) {
-    this.writeReading('temperature', _val.temperature);
-  }
-
-  private writeReading(
-    _value: Exclude<LiveValue, 'dripTime'>,
-    _reading: unknown,
-  ): void {
-    this.write(_value, liveReadingText(_value, _reading, this.language()));
   }
 
   private async __resizeCamera() {
@@ -555,24 +450,14 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   /** A tap on the pressure; space would scroll the page as well. */
   protected zeroPressure(_event?: Event): void {
     _event?.preventDefault();
-    this.resetPressure();
-  }
-
-  public resetPressure() {
-    if (this.pressureDeviceConnected()) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      try {
-        pressureDevice.updateZero();
-      } catch (ex) {}
-    }
+    this.brew().zeroPressure();
   }
 
   /** The brew form's own graph stays where it is; only the second one goes. */
   private releaseGraph(): void {
     this.graphSizes?.disconnect();
     this.graphSizes = null;
-    this.brewComponent?.brewBrewingGraphEl?.closeMaximized();
+    this.brew().graph.close();
   }
 
   public dismiss() {
