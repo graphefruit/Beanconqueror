@@ -147,7 +147,7 @@ test.describe('the machine screen', () => {
       expect(
         shots.map((shot) => [shot.pressure_profile, shot.water_volume_intake]),
       ).toEqual([['P1', 17]]);
-      // The clock of the page runs on between the statuses.
+      // A slow computer sends the last status late.
       expect(shots[0].brew_time).toBeGreaterThanOrEqual(8);
       expect(shots[0].brew_time).toBeLessThanOrEqual(10);
 

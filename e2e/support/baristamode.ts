@@ -222,10 +222,17 @@ export async function connectMachine(page: Page): Promise<MachineSocket> {
       accepting = true;
     },
     play: async (statuses) => {
-      let played = 0;
+      const now = () => page.evaluate(() => Date.now());
+      const begin = await now();
+      // The clock of the page also runs by itself: only what is missing is added.
+      const runTo = async (at: number) => {
+        const missing = begin + at - (await now());
+        if (missing > 0) {
+          await page.clock.runFor(missing);
+        }
+      };
       for (const { at, program, bar, volume, flow } of statuses) {
-        await page.clock.runFor(at - played);
-        played = at;
+        await runTo(at);
         open?.send(
           JSON.stringify({
             ...SANREMO_RUNTIME_OFF,
