@@ -95,6 +95,7 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
     name: 'Method',
     style_type: setup.style,
     type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
+    ...setup.method,
   });
   Object.assign(method.connectedPreparationDevice, machine?.connection);
   // A new brew takes the settings of the machine from the brew before.

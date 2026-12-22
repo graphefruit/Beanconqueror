@@ -1,5 +1,6 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
+import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
@@ -222,14 +223,59 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_time).toBe(6);
       expect(driver.result().flow.weight.length).toBe(61);
     });
+  });
 
-    it('takes a first drip in the first second once, as one after a second', async () => {
-      await startEspresso({ settings: {} });
-      await driver.play(weighed(3, (second) => second));
-
+  describe('the first drip of an espresso', () => {
+    /** Its time in the brew, and what was said of it. */
+    const firstDrip = () => {
       const { brew, said } = driver.result();
-      expect(said).toEqual(['LIVE.FIRST_DRIP']);
-      expect(brew.coffee_first_drip_time).toBe(1);
+      return { seconds: brew.coffee_first_drip_time, said };
+    };
+    const once = (seconds: number) => ({ seconds, said: ['LIVE.FIRST_DRIP'] });
+    const none = { seconds: 0, said: [] as string[] };
+
+    /** A gram a second from the start. */
+    const coffee = weighed(4, (second) => second);
+
+    it('is taken once when it comes within the first second, as one after a second', async () => {
+      await startEspresso();
+      await driver.play(coffee);
+      expect(firstDrip()).toEqual(once(1));
+    });
+
+    it('comes with the weight that the setting says', async () => {
+      await startEspresso({
+        settings: { bluetooth_scale_first_drip_threshold: 2.5 },
+      });
+      await driver.play(coffee);
+      expect(firstDrip()).toEqual(once(2));
+    });
+
+    describe('with its field turned off', () => {
+      const settings: Partial<ISettings> = {
+        manage_parameters: {
+          ...new ManageBrewParameter(),
+          coffee_first_drip_time: false,
+        },
+      };
+
+      it('is not taken', async () => {
+        await startEspresso({ settings });
+        await driver.play(coffee);
+        expect(firstDrip()).toEqual(none);
+      });
+
+      it('is taken where the method has fields of its own and this one among them', async () => {
+        await startEspresso({
+          settings,
+          method: {
+            use_custom_parameters: true,
+            manage_parameters: new ManageBrewParameter(),
+          },
+        });
+        await driver.play(coffee);
+        expect(firstDrip()).toEqual(once(1));
+      });
     });
   });
 

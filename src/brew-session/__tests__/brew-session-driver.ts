@@ -3,6 +3,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
@@ -18,6 +19,8 @@ export interface BrewSetup {
   /** A new brew in the form, or the page of the barista mode. */
   readonly mode: 'form' | 'barista';
   readonly style: PREPARATION_STYLE_TYPE;
+  /** What differs from a new method of that style. */
+  readonly method?: Partial<IPreparation>;
   readonly machine?: MachineStub;
   readonly scale?: RecordedScale;
   readonly pressure?: RecordedPressure;

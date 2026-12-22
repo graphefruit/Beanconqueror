@@ -156,6 +156,16 @@ describe('Brew session', () => {
       ]);
     });
 
+    it('takes no first drip, as its page has no place for one', async () => {
+      const machine = new SanremoStub();
+      await open({ machine });
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 8000 });
+
+      const { brew, said } = driver.result();
+      expect([brew.coffee_first_drip_time, said]).toEqual([0, []]);
+    });
+
     it('is stopped by no weight in its first six seconds', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });
