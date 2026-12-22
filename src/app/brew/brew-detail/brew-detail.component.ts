@@ -22,7 +22,6 @@ import {
   cutOutline,
   downloadOutline,
   expandOutline,
-  shareSocialOutline,
   trophy,
 } from 'ionicons/icons';
 
@@ -467,7 +466,6 @@ export class BrewDetailComponent {
       cutOutline,
       downloadOutline,
       expandOutline,
-      shareSocialOutline,
       trophy,
     });
     closeWhenGone(this.stored, () => this.dismiss());
