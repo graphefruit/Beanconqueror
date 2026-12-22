@@ -4,7 +4,7 @@ import { firstValueFrom, from, timeout } from 'rxjs';
 
 import type { Brew } from '../../classes/brew/brew';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
-import { StorageClass } from '../../classes/storageClass';
+import { StorageAddOptions, StorageClass } from '../../classes/storageClass';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { BREW_GRAPH_TYPE } from '../../enums/brews/brewGraphType';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
@@ -55,8 +55,9 @@ export interface BrewFormSave {
 
 /**
  * Saves brews and lets follow what has to: a new or an edited one from its
- * form. A failure before the save keeps the form open and stores nothing; one
- * after it changes nothing about the brew being saved.
+ * form, or the copy of one without a form. A failure before the save keeps the
+ * form open and stores nothing; one after it changes nothing about the brew
+ * being saved.
  */
 @Service()
 export class BrewSaveRunner {
@@ -108,25 +109,24 @@ export class BrewSaveRunner {
     brew.config.uuid = uuid;
     const flowProfileLost = !(await this.keepGraphs(brew, toAdd));
     const machineLogLost = !(await this.keepMachineLog(brew, toAdd));
-    let entry = brew;
-    const stored = await storedOrReported(this.uiAlert, async () => {
-      const added = await this.brewCommands.add(brew, {
-        uuid,
-        unix_timestamp: unixTimestamp,
-      });
-      entry = added.entry;
-      if (!added.saved) {
-        // Before the message, which would wait behind the spinner.
-        await this.uiAlert.hideLoadingSpinner();
-      }
-      return added.saved;
+    const stored = await this.storeNew(brew, {
+      uuid,
+      unix_timestamp: unixTimestamp,
     });
     if (!stored) {
       return undefined;
     }
     // The log is for the user alone: what follows gets the note as entered.
-    entry.note = toAdd.brew.note;
-    return { brew: entry, flowProfileLost, machineLogLost, brewedAt };
+    stored.note = toAdd.brew.note;
+    return { brew: stored, flowProfileLost, machineLogLost, brewedAt };
+  }
+
+  /** Saves the copy of a brew that is repeated without its form. */
+  public async repeat(copy: Brew): Promise<void> {
+    const brew = await this.storeNew(copy);
+    if (brew) {
+      await this.followUps.run({ brew, flowProfileLost: false }, 'quickRepeat');
+    }
   }
 
   /**
@@ -158,6 +158,27 @@ export class BrewSaveRunner {
       await this.flowFiles.delete(formerGraph);
     }
     return { brew, flowProfileLost: graph !== 'none' && graph !== 'replaced' };
+  }
+
+  /**
+   * Resolves the brew as it is stored, or undefined when it was not, which
+   * the user knows then.
+   */
+  private async storeNew(
+    brew: Brew,
+    options?: StorageAddOptions,
+  ): Promise<Brew | undefined> {
+    let entry: Brew | undefined;
+    const stored = await storedOrReported(this.uiAlert, async () => {
+      const added = await this.brewCommands.add(brew, options);
+      entry = added.entry;
+      if (!added.saved) {
+        // Before the message, which would wait behind the spinner.
+        await this.uiAlert.hideLoadingSpinner();
+      }
+      return added.saved;
+    });
+    return stored ? entry : undefined;
   }
 
   /**

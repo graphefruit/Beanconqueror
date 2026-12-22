@@ -126,7 +126,7 @@ describe('BrewInformationComponent', () => {
         {
           provide: BrewCommands,
           useValue: jasmine.createSpyObj('BrewCommands', [
-            'repeat',
+            'add',
             'setFavourite',
             'setBestBrew',
           ]),
@@ -797,14 +797,17 @@ describe('BrewInformationComponent', () => {
 
     it('stores the copy and reports the repeat', async () => {
       const copy = makeBrew();
+      const stored = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      commands.repeat.and.resolveTo(true);
+      commands.add.and.resolveTo({ entry: stored, saved: true });
 
       await run(BREW_ACTION.FAST_REPEAT);
 
-      expect(commands.repeat).toHaveBeenCalledOnceWith(copy);
-      expect(tracking.trackBrew).toHaveBeenCalledOnceWith(copy);
+      expect(commands.add).toHaveBeenCalledTimes(1);
+      expect(commands.add.calls.mostRecent().args[0]).toBe(copy);
+      expect(tracking.trackBrew).toHaveBeenCalledTimes(1);
+      expect(tracking.trackBrew.calls.mostRecent().args[0]).toBe(stored);
       expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
         'TOAST_BREW_REPEATED_SUCCESSFULLY',
       );
@@ -823,7 +826,7 @@ describe('BrewInformationComponent', () => {
         undefined,
         true,
       );
-      expect(commands.repeat).not.toHaveBeenCalled();
+      expect(commands.add).not.toHaveBeenCalled();
       expect(toast.showInfoToast).not.toHaveBeenCalled();
     });
 
@@ -840,7 +843,7 @@ describe('BrewInformationComponent', () => {
         undefined,
         true,
       );
-      expect(commands.repeat).not.toHaveBeenCalled();
+      expect(commands.add).not.toHaveBeenCalled();
       expect(toast.showInfoToast).not.toHaveBeenCalled();
     });
 
@@ -848,7 +851,7 @@ describe('BrewInformationComponent', () => {
       const copy = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      commands.repeat.and.resolveTo(false);
+      commands.add.and.resolveTo({ entry: copy, saved: false });
       spyOn(StorageClass, 'getMessagesShown').and.returnValues(3, 4);
 
       await run(BREW_ACTION.FAST_REPEAT);
@@ -862,7 +865,7 @@ describe('BrewInformationComponent', () => {
       const copy = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      commands.repeat.and.resolveTo(false);
+      commands.add.and.resolveTo({ entry: copy, saved: false });
       // A collection that was not read reports its refused writes only once
       spyOn(StorageClass, 'getMessagesShown').and.returnValue(4);
 
@@ -1351,7 +1354,7 @@ describe('BrewInformationComponent', () => {
       render(makeBrew());
       helper().canBrewIfNotShowMessage.and.returnValue(true);
       helper().copyBrewToRepeat.and.returnValue(copy);
-      spyOf(BrewCommands, 'repeat').and.resolveTo(true);
+      spyOf(BrewCommands, 'add').and.resolveTo({ entry: copy, saved: true });
       spyOn(copy, 'getCaffeineAmount').and.returnValue(120);
 
       await run(BREW_ACTION.FAST_REPEAT);

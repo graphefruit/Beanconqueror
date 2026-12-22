@@ -201,11 +201,14 @@ describe('BrewCommands', () => {
     const copy = new Brew();
     copy.bean = 'bean';
 
-    expect(await commands.repeat(copy)).toBeTrue();
+    const { entry, saved } = await commands.add(copy);
+
+    expect(saved).toBeTrue();
 
     expect(stored().length).toBe(4);
     expect(stored()[3].bean).toBe('bean');
     expect(stored()[3].config.uuid).toMatch(/.+/);
+    expect(entry.config.uuid).toBe(stored()[3].config.uuid);
   });
 
   /**
@@ -248,12 +251,12 @@ describe('BrewCommands', () => {
     const copy = new Brew();
     copy.bean = 'bean';
 
-    const repeated = commands.repeat(copy);
+    const repeated = commands.add(copy);
     await new Promise((resolve) => setTimeout(resolve));
     running.finish();
     await running.done;
 
-    expect(await repeated).toBeTrue();
+    expect((await repeated).saved).toBeTrue();
     expect(stored().length).toBe(2);
     expect(stored()[0].config.uuid).toBe('imported');
     expect(stored()[1].bean).toBe('bean');
@@ -283,7 +286,6 @@ describe('BrewCommands', () => {
         { custom_flavors: ['lost'], predefined_flavors: {} },
       ),
     ).toBeFalse();
-    expect(await commands.repeat(new Brew())).toBeFalse();
     expect((await commands.add(new Brew())).saved).toBeFalse();
     const edited = storage.getEntryByUUID('a');
     edited.note = 'lost';

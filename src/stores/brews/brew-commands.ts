@@ -30,7 +30,7 @@ export class BrewCommands {
   private readonly inTurn = writesInTurn(inject(StoreHub));
 
   /**
-   * Stores the brew of the add form as a new brew. The entry resolved is the
+   * Stores a new brew, or the copy of one to repeat. The entry resolved is the
    * stored brew, or only what would have been stored when it was not saved.
    */
   public add(
@@ -43,11 +43,6 @@ export class BrewCommands {
   /** Stores the brew of the edit form in place of the stored one. */
   public update(brew: Brew): Promise<boolean> {
     return this.inTurn(() => this.brews.update(brew));
-  }
-
-  /** Stores the copy of a brew to repeat as a new brew. */
-  public async repeat(copy: Brew): Promise<boolean> {
-    return (await this.add(copy)).saved;
   }
 
   public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {

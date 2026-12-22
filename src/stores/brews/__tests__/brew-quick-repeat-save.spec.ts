@@ -51,17 +51,13 @@ describe('A brew repeated without its form', () => {
     },
   );
 
-  itKnownWrong(
-    'is told to the roaster under its own id',
-    'the id is empty',
-    async () => {
-      await world.quickRepeat();
+  it('is told to the roaster under its own id', async () => {
+    await world.quickRepeat();
 
-      expect(world.followUps().roaster).toEqual([
-        { brew_id: world.brews()[1].config.uuid, bean: 'Kenya' },
-      ]);
-    },
-  );
+    expect(world.followUps().roaster).toEqual([
+      { brew_id: world.brews()[1].config.uuid, bean: 'Kenya' },
+    ]);
+  });
 
   it('is told to nobody when it could not be stored', async () => {
     world.db.failingWrites.add('BREWS');

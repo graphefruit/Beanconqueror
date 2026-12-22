@@ -16,7 +16,7 @@ import { DeleteCommands } from '../delete-commands';
 import { confirmAndDelete } from '../delete-flow';
 import { SettingsStore } from '../settings/settings.store';
 import { BrewCommands } from './brew-commands';
-import { BrewFollowUps } from './brew-follow-ups';
+import { BrewSaveRunner } from './brew-save-runner';
 
 /**
  * Runs what the user picked for a brew: asks, writes through the commands,
@@ -28,7 +28,7 @@ export class BrewActionRunner {
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brewCommands = inject(BrewCommands);
-  private readonly followUps = inject(BrewFollowUps);
+  private readonly saveRunner = inject(BrewSaveRunner);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -161,17 +161,7 @@ export class BrewActionRunner {
       );
       return;
     }
-    const saved = await storedOrReported(this.uiAlert, () =>
-      this.brewCommands.repeat(repeatBrew),
-    );
-    if (!saved) {
-      return;
-    }
-
-    await this.followUps.run(
-      { brew: repeatBrew, flowProfileLost: false },
-      'quickRepeat',
-    );
+    await this.saveRunner.repeat(repeatBrew);
   }
 
   private delete(brew: Brew): Promise<void> {
