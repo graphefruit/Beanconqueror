@@ -44,6 +44,7 @@ import {
   stagesText,
 } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
+import { SanremoMachine } from '../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileCommands } from '../../stores/sanremo/sanremo-profile-commands';
 import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import {
@@ -55,7 +56,6 @@ import {
   slotOccupant,
 } from '../../stores/sanremo/slot-journal-rules';
 import { openChoice } from '../settings/group/open-choice';
-import { SanremoMachine } from './sanremo-machines.service';
 import { SrConfirmSheetComponent } from './sr-confirm-sheet.component';
 import { closeSrSheet } from './sr-sheet';
 import { srText } from './sr-text';

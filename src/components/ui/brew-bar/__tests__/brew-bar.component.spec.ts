@@ -8,9 +8,9 @@ import en from '../../../../assets/i18n/en.json';
 import {
   BrewBarAction,
   BrewBarButtons,
-  BrewBarComponent,
   BrewBarStartLabel,
-} from '../brew-bar.component';
+} from '../../../../interfaces/brew/brew-bar';
+import { BrewBarComponent } from '../brew-bar.component';
 
 @Component({
   imports: [BrewBarComponent],

@@ -2,13 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  EventEmitter,
   inject,
   Injector,
   Input,
   OnDestroy,
   OnInit,
-  Output,
   signal,
   Type,
 } from '@angular/core';
@@ -49,7 +47,6 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
-import { SanremoMachines } from '../../../app/sanremo/sanremo-machines.service';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -139,6 +136,7 @@ import {
   stopWeight,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
+import { SanremoMachines } from '../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
 import {
   machineSlots,
@@ -286,7 +284,6 @@ export class BrewBrewingPreparationDeviceComponent
     return this.brew();
   }
   @Input() public isEdit = false;
-  @Output() public dataChange = new EventEmitter<Brew>();
   @Input() public brewComponent: BrewBrewingComponent;
 
   @Input() public baristamode = false;
@@ -337,7 +334,6 @@ export class BrewBrewingPreparationDeviceComponent
 
   public preparation: Preparation = undefined;
   public settings: Settings = undefined;
-  public PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   public customXeniaOptions = {
     cssClass: 'xenia-script-chooser',

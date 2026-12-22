@@ -4,11 +4,9 @@ import {
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
-  EventEmitter,
   Input,
   NO_ERRORS_SCHEMA,
   OnDestroy,
-  Output,
   provideZonelessChangeDetection,
   Signal,
   signal,
@@ -111,7 +109,6 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   @Input() public isEdit: boolean;
   @Input() public brewComponent: BrewBrewingComponent;
   @Input() public data: Brew;
-  @Output() public dataChange = new EventEmitter<Brew>();
 
   public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();

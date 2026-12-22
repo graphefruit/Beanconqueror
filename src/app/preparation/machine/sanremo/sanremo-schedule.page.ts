@@ -45,7 +45,7 @@ import {
 import {
   SanremoMachine,
   SanremoMachines,
-} from '../../../sanremo/sanremo-machines.service';
+} from '../../../../stores/sanremo/sanremo-machines.service';
 import { SrPageHeadComponent } from '../../../sanremo/sr-page-head.component';
 import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { SanremoWindowSheetComponent } from './sanremo-window-sheet.component';

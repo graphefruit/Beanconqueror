@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { Settings } from '../../../../classes/settings/settings';
-import type { BrewBarPhase } from '../../../../components/ui/brew-bar/brew-bar.component';
+import type { BrewBarPhase } from '../../../../interfaces/brew/brew-bar';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';

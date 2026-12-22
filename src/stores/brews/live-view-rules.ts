@@ -4,7 +4,7 @@
  */
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import type { BrewBarPhase } from '../../components/ui/brew-bar/brew-bar.component';
+import type { BrewBarPhase } from '../../interfaces/brew/brew-bar';
 import { numberText } from '../core/number-text';
 
 /** What is connected for the brew. */

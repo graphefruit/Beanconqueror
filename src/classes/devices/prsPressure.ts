@@ -96,11 +96,12 @@ export class PrsPressure extends PressureDevice {
     );
   }
 
-  public enableValueTransmission(): void {
+  public enableValueTransmission(): Promise<void> {
     this.attachNotification();
+    return Promise.resolve();
   }
   public disableValueTransmission(): Promise<void> {
     this.deattachNotification();
-    return null;
+    return Promise.resolve();
   }
 }

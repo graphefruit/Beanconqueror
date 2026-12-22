@@ -6,13 +6,11 @@ import {
   DoCheck,
   effect,
   ElementRef,
-  EventEmitter,
   HostListener,
   inject,
   Input,
   OnDestroy,
   OnInit,
-  Output,
   output,
   signal,
   untracked,
@@ -286,7 +284,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public scaleTaredWithLoad = false;
 
   @Input() public data: Brew;
-  @Output() public dataChange = new EventEmitter<Brew>();
   /** The barista page opened the graph, so it can be sized to the room left. */
   public readonly baristaGraphShown = output<void>();
 
@@ -1200,12 +1197,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       if (!_firstStart) {
         /** IF we're a PRS or Bookoo-device we stop the transmission and start it after 300ms again **/
-        try {
-          await pressureDevice.disableValueTransmission();
-        } catch (ex) {
-          // A failed BLE write must not keep the brew from switching.
-          this.uiLog.error('Pressure device - disable transmission failed', ex);
-        }
+        await this.stopPressureSensor(pressureDevice);
         await sleep(300);
         if (this.bleManager.getPressureDevice() !== pressureDevice) {
           // Disconnected or replaced while waiting.
@@ -1215,7 +1207,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (_firstStart) {
         pressureDevice.updateZero();
       }
-      pressureDevice.enableValueTransmission();
+      pressureDevice.enableValueTransmission().catch((ex) => {
+        this.uiLog.error('Pressure device - enable transmission failed', ex);
+      });
       if (
         this.brewComponent?.timer?.isTimerRunning() === true &&
         _firstStart === false
@@ -1226,6 +1220,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
 
       this.changeDetectorRef.markForCheck();
+    }
+  }
+
+  /** A sensor that is just going away refuses the write; nothing depends on its answer. */
+  private async stopPressureSensor(sensor: PressureDevice): Promise<void> {
+    try {
+      await sensor?.disableValueTransmission();
+    } catch (ex) {
+      this.uiLog.error('Pressure device - disable transmission failed', ex);
     }
   }
 
@@ -2034,7 +2037,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           void this.uiAlert.showLoadingSpinner(
             'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
           );
-          let lastState = '';
           this.meticulousInterval = setInterval(() => {
             const shotData: MeticulousShotData =
               prepDeviceCall.getActualShotData();
@@ -2112,7 +2114,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               // We have found a written weight which is above 5 grams at least
               this.__setScaleWeight(shotData.weight, false, false);
             }
-            lastState = shotData.status;
           }, 100);
         }
       },
@@ -3655,14 +3656,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.textToSpeech.end();
     }
 
-    /**
-     * After we want to save battery capacity here, we disconnect now specially on the PRS and on the BOOKOO device, so no values are send anymore.
-     */
-    if (this.pressureDeviceConnected()) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      pressureDevice?.disableValueTransmission();
-    }
+    // Without a brew the sensor saves its battery (PRS and Bookoo).
+    void this.stopPressureSensor(this.bleManager.getPressureDevice());
 
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
@@ -4335,11 +4330,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     } else {
       // A filter brew neither starts from nor records the pressure.
       this.deattachToPressureChange();
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      pressureDevice?.disableValueTransmission().catch((ex) => {
-        this.uiLog.error('Pressure device - disable transmission failed', ex);
-      });
+      void this.stopPressureSensor(this.bleManager.getPressureDevice());
     }
     // The pressure series is drawn for espresso only.
     if (this.brewComponent?.timer?.isTimerRunning() !== true) {

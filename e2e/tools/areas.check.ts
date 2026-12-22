@@ -138,6 +138,19 @@ describe('selectSpecs', () => {
     );
   });
 
+  test('a change of what runs a brew runs the barista specs as well', () => {
+    for (const path of [
+      'src/brew-session/rules/brewFieldLayout.ts',
+      'src/components/brew-timer/brew-timer.component.ts',
+      'src/components/brews/brew-brewing/brew-brewing.component.ts',
+      'src/stores/sanremo/sanremo-machines.service.ts',
+    ]) {
+      const specs = specsFor(path);
+      assert.ok(specs.includes('e2e/baristamode.spec.ts'), path);
+      assert.ok(specs.includes('e2e/brew-journey.spec.ts'), path);
+    }
+  });
+
   test('a changed spec runs itself', () => {
     assert.deepEqual(specsFor('e2e/tablet.spec.ts', 'docs/TESTING.md'), [
       SMOKE_SPEC,

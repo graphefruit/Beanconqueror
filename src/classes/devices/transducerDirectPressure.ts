@@ -78,13 +78,6 @@ export class TransducerDirectPressure extends PressureDevice {
       (e: any) => {},
     );
   }
-  public enableValueTransmission(): void {
-    // not needed for this device
-  }
-  public disableValueTransmission(): Promise<void> {
-    // not needed for this device
-    return null;
-  }
 }
 
 function swap16(val: any) {

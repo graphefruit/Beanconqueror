@@ -166,8 +166,9 @@ export class RecordedPressure extends FakePressure {
     return Promise.resolve();
   }
 
-  public override enableValueTransmission(): void {
+  public override enableValueTransmission(): Promise<void> {
     this.commands.push('ENABLE');
+    return Promise.resolve();
   }
 
   public override disableValueTransmission(): Promise<void> {

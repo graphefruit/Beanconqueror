@@ -8,7 +8,7 @@ import type {
   BrewBarButtons,
   BrewBarPhase,
   BrewBarSide,
-} from '../../components/ui/brew-bar/brew-bar.component';
+} from '../../interfaces/brew/brew-bar';
 import { clockText } from '../core/clock-text';
 
 /** What the bar shows its buttons from. */
