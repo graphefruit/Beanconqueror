@@ -621,9 +621,7 @@ export class UIFileHelper extends InstanceClass {
     const result = await Filesystem.downloadFile({ url, path, directory });
 
     this.uiLog.debug(
-      'downloadExternalFile successful for url',
-      url,
-      'to path',
+      'downloadExternalFile successful to path',
       path,
       'in directory',
       directory,

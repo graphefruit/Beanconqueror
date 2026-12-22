@@ -49,10 +49,12 @@ export class UIHelper {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
 
-  /**
-   *
-   */
+  /** 1 once the start is through; read only by the browser tests (`startDone`). */
   private isAppReady: number = -1;
+  private resolveAppReady: () => void;
+  private readonly appReady = new Promise<void>((resolve) => {
+    this.resolveAppReady = resolve;
+  });
 
   private appStateIsActive: boolean = true;
 
@@ -207,24 +209,6 @@ export class UIHelper {
     return moment.unix(_unix).format(format);
   }
 
-  public formatSeconds(_seconds, _format) {
-    try {
-      return moment().startOf('day').add('seconds', _seconds).format(_format);
-    } catch (ex) {
-      return 0;
-    }
-  }
-  public formatSecondsAndMilliseconds(_seconds, _milliseconds, _format) {
-    try {
-      return moment()
-        .startOf('day')
-        .add('seconds', _seconds)
-        .add('milliseconds', _milliseconds)
-        .format(_format);
-    } catch (ex) {
-      return 0;
-    }
-  }
   public getActualTimeWithMilliseconds() {
     return moment(new Date()).format('HH:mm:ss.SSS');
   }
@@ -258,25 +242,11 @@ export class UIHelper {
    */
   public setAppReady(_ready: number): void {
     this.isAppReady = _ready;
+    this.resolveAppReady();
   }
 
   public isBeanconqurorAppReady(): Promise<void> {
-    const promise = new Promise<void>((resolve, reject) => {
-      if (this.isAppReady === 1 || this.isAppReady === 2) {
-        this.uiLog.log('Check app ready - Already loaded, no interval needed');
-        resolve();
-      } else {
-        const intV = setInterval(() => {
-          this.uiLog.log('Check app ready');
-          if (this.isAppReady === 1 || this.isAppReady === 2) {
-            resolve();
-            clearInterval(intV);
-          }
-        }, 50);
-      }
-    });
-
-    return promise;
+    return this.appReady;
   }
 
   // Both reject where the screen cannot be kept on, e.g. in a browser before the first tap.

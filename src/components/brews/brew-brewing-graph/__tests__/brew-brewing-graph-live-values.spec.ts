@@ -1,17 +1,22 @@
+import { Subject } from 'rxjs';
+
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 
 describe('BrewBrewingGraphComponent live values of the scale', () => {
   let graph: BrewBrewingGraphComponent;
-  let flowGraph: { next: jasmine.Spy };
+  let readings: LiveReading[];
   let scale: { getWeight: jasmine.Spy; getSecondWeight: jasmine.Spy };
   const el = (): { nativeElement: HTMLElement } => ({
     nativeElement: document.createElement('span'),
   });
 
   function create(fields: Record<string, unknown> = {}): void {
-    flowGraph = { next: jasmine.createSpy('next') };
+    readings = [];
+    const sent = new Subject<LiveReading>();
+    sent.subscribe((reading) => readings.push(reading));
     scale = {
       getWeight: jasmine.createSpy('getWeight').and.returnValue(36.04),
       getSecondWeight: jasmine
@@ -32,10 +37,7 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
           +Number(value).toFixed(digits),
       },
       bleManager: { getScale: () => scale },
-      brewComponent: {
-        maximizeFlowGraphIsShown: false,
-        brewFlowGraphSubject: flowGraph,
-      },
+      readings: sent,
       smartScaleWeightEl: el(),
       smartScaleWeightPerSecondEl: el(),
       smartScaleAvgFlowPerSecondEl: el(),
@@ -59,7 +61,6 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
     expect(text('smartScaleWeightPerSecondEl')).toBe('2.46 g/s');
     expect(text('smartScaleAvgFlowPerSecondEl')).toBe('Ø 1.5 g/s');
     expect(text('smartScaleBrewRatio')).toBe('(1 / 2.00)');
-    expect(flowGraph.next).not.toHaveBeenCalled();
   });
 
   it('takes a weight that is handed in over the reading of the scale', () => {
@@ -79,19 +80,12 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
     expect(text('smartScaleBrewRatio')).toBe('(1 / ?)');
   });
 
-  it('hands the values to the maximized graph while it is shown', () => {
+  it('hands weight and flow on as one reading', () => {
     create();
-    (
-      graph.brewComponent as unknown as { maximizeFlowGraphIsShown: boolean }
-    ).maximizeFlowGraphIsShown = true;
 
     graph.setActualSmartInformation();
 
-    expect(flowGraph.next).toHaveBeenCalledOnceWith({
-      scaleWeight: 36,
-      smoothedWeight: 2.46,
-      avgFlow: 1.5,
-    });
+    expect(readings).toEqual([{ weight: 36, flow: 2.46 }]);
   });
 
   it('writes nothing in the plain barista mode', () => {
@@ -100,15 +94,17 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
     graph.setActualSmartInformation();
 
     expect(text('smartScaleWeightEl')).toBe('');
+    expect(readings).toEqual([]);
   });
 
-  it('writes nothing while a full-screen view covers the form', () => {
+  it('writes nothing while a full-screen view covers the form, which gets the reading', () => {
     create();
     (graph as unknown as { formText: CoveredText }).formText.setCovered(true);
 
     graph.setActualSmartInformation();
 
     expect(text('smartScaleWeightEl')).toBe('');
+    expect(readings.length).toBe(1);
   });
 
   it('writes the weight and flow of the second scale', () => {

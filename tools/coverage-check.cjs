@@ -2,6 +2,8 @@
 
 const MIN_COVERAGE = 80;
 
+const FLOOR = 'tools/coverage-floor.json';
+
 /** Specs, the helpers in `__tests__` folders and declarations are not checked. */
 function isCheckedFile(file) {
   return (
@@ -19,23 +21,46 @@ function isCheckedFile(file) {
  * - `coverage(file)`: the summary entry of the file, or undefined when no
  *   test loaded it.
  * - `hasStatements(file)`: whether istanbul would count statements in it.
+ * - `sourceLines(file)`: the lines of a file no test loads; istanbul knows
+ *   nothing of it, so all of them count as untested.
  * - `oldCode`: the frozen list of files that are below the threshold.
+ * - `floor`: how many statements of each old file may lack a test. A count, not
+ *   a percentage: moving tested code out of an old file keeps it, and a new
+ *   statement without a test raises it.
  *
- * Returns the files below the threshold (`failing`) and the problems: a file
- * below the threshold that is not old code, and an old-code entry that
- * reaches the threshold or no longer exists, so that the list only shrinks.
+ * Returns the files below the threshold (`failing`), their statements without
+ * a test (`untested`) and the problems: a file below the threshold that is not
+ * old code, old code with more untested statements than its floor, and an
+ * old-code entry that reaches the threshold or no longer exists, so that the
+ * list only shrinks.
  */
-function checkCoverage({ files, coverage, hasStatements, oldCode }) {
+function checkCoverage({
+  files,
+  coverage,
+  hasStatements,
+  sourceLines,
+  oldCode,
+  floor,
+}) {
   const checked = files.filter(isCheckedFile);
   const old = new Set(oldCode);
   const failing = [];
+  const untested = {};
   const problems = [];
   for (const file of checked) {
-    const reasons = missedThreshold(file, coverage(file), hasStatements);
+    const entry = coverage(file);
+    const reasons = missedThreshold(file, entry, hasStatements);
     if (reasons.length > 0) {
       failing.push(file);
+      untested[file] = entry
+        ? entry.statements.total - entry.statements.covered
+        : sourceLines(file);
       if (!old.has(file)) {
         problems.push(...reasons);
+      } else if (untested[file] > (floor[file] ?? 0)) {
+        problems.push(
+          `${file}: ${untested[file]} statements without a test, at most ${floor[file] ?? 0} in ${FLOOR}. Cover the new code with tests.`,
+        );
       }
     } else if (old.has(file)) {
       problems.push(
@@ -51,7 +76,7 @@ function checkCoverage({ files, coverage, hasStatements, oldCode }) {
       );
     }
   }
-  return { checked: checked.length, failing, problems };
+  return { checked: checked.length, failing, untested, problems };
 }
 
 function missedThreshold(file, entry, hasStatements) {
@@ -71,4 +96,14 @@ function missedThreshold(file, entry, hasStatements) {
     );
 }
 
-module.exports = { checkCoverage, MIN_COVERAGE };
+/** The floors to write after a run: never higher than before, only for old code. */
+function lowerFloors(floor, untested) {
+  return Object.fromEntries(
+    Object.entries(untested).map(([file, count]) => [
+      file,
+      Math.min(count, floor[file] ?? count),
+    ]),
+  );
+}
+
+module.exports = { checkCoverage, FLOOR, lowerFloors, MIN_COVERAGE };
