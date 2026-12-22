@@ -7,9 +7,9 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 
 /**
- * What became of an entry that was to be stored with another graph. After
- * `notWritten` nothing was stored, after `notStored` entry and graph are as
- * they were, and after `notReplaced` the entry is stored without the graph.
+ * What became of an entry that was to be stored with another graph. Only
+ * after `notReplaced` it is stored, but with its former graph; after
+ * `notWritten` and `notStored` entry and graph are as they were.
  */
 export type GraphReplacement =
   'replaced' | 'notWritten' | 'notStored' | 'notReplaced';
@@ -51,8 +51,8 @@ export class FlowFiles {
     if (!this.hasFiles()) {
       return (await store('')) ? 'replaced' : 'notStored';
     }
-    const former = (await this.files.statInternalFile(path)) !== undefined;
-    const written = former ? besideOf(path) : path;
+    const former = await this.isThere(path);
+    const written = former ? besideOf(path, 'new') : path;
     try {
       await this.write(written, flow);
     } catch (error) {
@@ -92,18 +92,38 @@ export class FlowFiles {
     return this.platform.is('capacitor');
   }
 
+  private async isThere(path: string): Promise<boolean> {
+    return (await this.files.statInternalFile(path)) !== undefined;
+  }
+
+  /**
+   * A move deletes the file at its target before it can fail. So the former
+   * graph steps aside first: it comes back where the new one does not arrive,
+   * and is deleted last.
+   */
   private async takePlace(written: string, path: string): Promise<boolean> {
+    const aside = besideOf(path, 'former');
     try {
-      await this.files.renameInternalFile(written, path);
-      return true;
+      await this.files.renameInternalFile(path, aside);
+      try {
+        await this.files.renameInternalFile(written, path);
+      } catch (error) {
+        await this.files.renameInternalFile(aside, path);
+        throw error;
+      }
     } catch (error) {
-      this.uiLog.error('Graph - could not replace the former one', error);
+      this.uiLog.error('Graph - the new one could not take its place', error);
+      if (await this.isThere(path)) {
+        await this.delete(written);
+      }
       return false;
     }
+    await this.delete(aside);
+    return true;
   }
 }
 
 /** `brews/<uuid>_flow_profile.json` → `brews/<uuid>_flow_profile.new.json` */
-function besideOf(path: string): string {
-  return path.replace(/(\.json)?$/, '.new.json');
+function besideOf(path: string, what: 'new' | 'former'): string {
+  return path.replace(/(\.json)?$/, `.${what}.json`);
 }

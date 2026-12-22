@@ -28,6 +28,7 @@ import { brewEditStubs } from './brew-edit-stubs';
 describe('BrewEditComponent flow profile file', () => {
   const STORED_PATH = 'brews/brew-1_flow_profile.json';
   const NEW_PATH = 'brews/brew-1_flow_profile.new.json';
+  const FORMER_PATH = 'brews/brew-1_flow_profile.former.json';
   let component: BrewEditComponent;
   let disk: FakeDisk;
   let capacitor: boolean;
@@ -174,7 +175,10 @@ describe('BrewEditComponent flow profile file', () => {
     expect(calls).toEqual([
       'write ' + NEW_PATH,
       'store',
+      // A move deletes the file at its target, so the former one steps aside.
+      `move ${STORED_PATH} to ${FORMER_PATH}`,
       `move ${NEW_PATH} to ${STORED_PATH}`,
+      'delete ' + FORMER_PATH,
     ]);
     expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
   });
@@ -233,7 +237,7 @@ describe('BrewEditComponent flow profile file', () => {
     await component.updateBrew();
 
     expect(storedFlowProfile).toBe(STORED_PATH);
-    expect(asked('delete')).toEqual([]);
+    expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
   });
 
   it('keeps file and reference when a reset emptied only the shown graph', async () => {
@@ -341,13 +345,14 @@ describe('BrewEditComponent flow profile file', () => {
       expect([...disk.files]).toEqual([]);
     });
 
-    it('says so when the new graph cannot take the place of the stored one, and uploads no other', async () => {
+    it('says so when the new graph cannot take the place of the stored one, keeps that and uploads no other', async () => {
       disk.refuses = (action) => action === 'move';
       component.settings.visualizer_active = true;
       component.settings.visualizer_upload_automatic = true;
 
       await component.updateBrew();
 
+      expect([...disk.files]).toEqual([[STORED_PATH, 'stored graph']]);
       expect(
         service(VisualizerService).uploadToVisualizer,
       ).not.toHaveBeenCalled();

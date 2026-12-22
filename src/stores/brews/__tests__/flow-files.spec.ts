@@ -5,7 +5,7 @@ import { Platform } from '@ionic/angular';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UILog } from '../../../services/uiLog';
-import { createMockUILog, itKnownWrong } from '../../../test-utils';
+import { createMockUILog } from '../../../test-utils';
 import { FakeDisk } from '../../../test-utils/fake-disk';
 import { FlowFiles } from '../flow-files';
 
@@ -118,27 +118,44 @@ describe('FlowFiles', () => {
       expect([...disk.files]).toEqual([[PATH, 'former']]);
     });
 
-    it('tells when the new graph cannot take the place of the former one', async () => {
+    it('keeps the former graph when the new one cannot take its place', async () => {
+      disk.files.set(PATH, 'former');
+      let moves = 0;
+      disk.refuses = (action, path) =>
+        action === 'move' && path === PATH && ++moves === 1;
+
+      expect(await files.replace(PATH, flow, store)).toBe('notReplaced');
+
+      expect([...disk.files]).toEqual([[PATH, 'former']]);
+    });
+
+    it('keeps the former graph when it cannot make room for the new one', async () => {
       disk.files.set(PATH, 'former');
       disk.refuses = (action) => action === 'move';
 
       expect(await files.replace(PATH, flow, store)).toBe('notReplaced');
 
-      expect(store).toHaveBeenCalledTimes(1);
+      expect([...disk.files]).toEqual([[PATH, 'former']]);
     });
 
-    itKnownWrong(
-      'keeps the former graph when the new one cannot take its place',
-      'it is gone: a move deletes the file at its target before it fails',
-      async () => {
-        disk.files.set(PATH, 'former');
-        disk.refuses = (action) => action === 'move';
+    it('replaces a graph beside which an earlier try has left its files', async () => {
+      disk.files.set(PATH, 'former');
+      disk.files.set('brews/a_flow_profile.new.json', 'left over');
+      disk.files.set('brews/a_flow_profile.former.json', 'left over');
 
-        await files.replace(PATH, flow, store);
+      expect(await files.replace(PATH, flow, store)).toBe('replaced');
 
-        expect(disk.files.get(PATH)).toBe('former');
-      },
-    );
+      expect([...disk.files]).toEqual([[PATH, graph]]);
+    });
+
+    it('drops neither graph where no file can be moved to the path any more', async () => {
+      disk.files.set(PATH, 'former');
+      disk.refuses = (action, path) => action === 'move' && path === PATH;
+
+      expect(await files.replace(PATH, flow, store)).toBe('notReplaced');
+
+      expect([...disk.files.values()].sort()).toEqual(['former', graph].sort());
+    });
 
     it('stores the entry without a path in the browser', async () => {
       capacitor = false;
