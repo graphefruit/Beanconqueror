@@ -3,8 +3,8 @@ import { signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
-import type { BrewBarAction } from '../../../../components/ui/brew-bar/brew-bar.component';
 import BREW_TRACKING from '../../../../data/tracking/brewTracking';
+import type { BrewBarAction } from '../../../../interfaces/brew/brew-bar';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { BrewAddComponent } from '../brew-add.component';
 

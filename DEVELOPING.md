@@ -722,8 +722,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
   passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
   have no listener at all.
-- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
-  queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
+- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders and in
+  `src/brew-session/**`, ESLint against the queue service, `AppEvent` and `new EventEmitter`
+  (see R2). Planned: the same for `src/stores/**`;
   `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
   `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
   frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`
@@ -749,8 +750,11 @@ description. Lint suppressions follow [Running tests](#running-tests).
   in tests and an undefined base class; 34 spec files patch `instance` or `getInstance`. A storage
   error is reported through `UIAlert.getInstance()?.` and is lost silently while `UIAlert` does not
   exist yet (`src/classes/storageClass.ts`, `src/services/uiStorage.ts`).
-- Enforced by: planned, without a new package: `no-restricted-imports` with `patterns` per `files`
-  block, `no-restricted-syntax` for `getInstance` and `static instance`, and
+- Enforced by: ESLint for `src/brew-session/**` (`eslint.config.mjs`, tested in
+  `e2e/layers.check.ts`): its imports, no `import()`, no `getInstance()`, no static `instance`; its
+  rules besides read no clock and no storage, start no timer and have no `let` outside a function.
+  Planned for the other layers, without a new package: `no-restricted-imports` with `patterns` per
+  `files` block, `no-restricted-syntax` for `getInstance` and `static instance`, and
   `@typescript-eslint/consistent-type-imports`, so edges made of types alone disappear; the existing
   uses frozen as suppressions. A ratchet on the number of cycles in `pnpm lint` (madge, 113 today,
   may only fall).
@@ -781,8 +785,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   new. A rejected review is fixed in the branch; the branch is merged only after approval. Exception:
   live brewing is cut inside, step by step, with a test that the old and the new part do not
   overwrite the same brew.
-- Why: A switch doubles the test surface. The largest clones today (brew timer and timer, 227 lines)
-  are old parallel variants.
+- Why: A switch doubles the test surface. Old parallel variants are the largest clones: the brew timer
+  and the timer shared 227 lines until one clock counted for both.
 - Enforced by: review; the sign-off of each screen lists what was deleted.
 
 **R7. Size and clones are limited.**
@@ -975,7 +979,8 @@ change that rebuilds one of them, in addition to the rules above.
   `new Bean()`. Rules import neither stores nor classes from `src/classes`.
 - Why: Building a legacy instance pulls storages and UI services into the rules and closes import
   cycles.
-- Enforced by: review. Planned: a lint block for `src/stores/**/*-rules.ts`.
+- Enforced by: ESLint for `src/brew-session/rules/**`, otherwise review. Planned: a lint block for
+  `src/stores/**/*-rules.ts`.
 
 **R20. Settings and texts follow their signals.**
 
@@ -1037,6 +1042,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Day and month of a time on this device; a stored time made safe        | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
+| Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
 | Rating, heart (a toggle), snowflake and flame in the head of a card    | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
 | Compact line of a brew card                                            | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said             | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |

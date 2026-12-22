@@ -34,7 +34,7 @@ import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-sourc
 import { CollectionStore } from '../../../stores/core/collection-store';
 import { StoreHub } from '../../../stores/core/store-hub';
 import { createLegacyData } from '../../../test-utils/legacy-data-fixture';
-import { BackupCommands } from '../backup-commands';
+import { BackupCommands, MissingFile } from '../backup-commands';
 import { BackupContent } from '../backup-rules';
 
 /** What an import of a prepared backup uses; the commands are not injected. */
@@ -1223,5 +1223,43 @@ describe('BackupCommands avoiding legacy class-instance caches during import', (
     expect(beanStorage.getAllEntries).not.toHaveBeenCalled();
     expect(brewStorage.getRawEntries).toHaveBeenCalled();
     expect(beanStorage.getRawEntries).toHaveBeenCalled();
+  });
+
+  it('reports a missing photo of a stored entry without config instead of failing', async () => {
+    const storage = (path: string, entries: unknown[]) => ({
+      getDBPath: () => path,
+      getRawEntries: () => entries,
+    });
+    const empty = (path: string) => storage(path, []);
+    const commands = Object.assign(
+      Object.create(BackupCommands.prototype) as Record<string, unknown>,
+      {
+        platform: { is: (name: string) => name === 'capacitor' },
+        importFile: () => Promise.resolve(false),
+        uiBrewStorage: empty('BREWS'),
+        uiBeanStorage: storage('BEANS', [{ attachments: ['beans/photo.jpg'] }]),
+        uiPreparationStorage: empty('PREPARATION'),
+        uiMillStorage: empty('MILL'),
+        uiGreenBeanStorage: empty('GREEN_BEANS'),
+        uiRoastingMachineStorage: empty('ROASTING_MACHINES'),
+        uiWaterStorage: empty('WATER'),
+        uiVesselStorage: empty('VESSEL'),
+        uiGraphStorage: empty('GRAPH'),
+        uiBaristamodeBrewStorage: empty('BARISTAMODE_BREWS'),
+      },
+    ) as unknown as {
+      importFiles(folder: string): Promise<MissingFile[]>;
+    };
+
+    const missing = await commands.importFiles('backup-dir');
+
+    expect(missing).toEqual([
+      {
+        collection: 'BEANS',
+        name: undefined,
+        unixTimestamp: undefined,
+        path: 'beans/photo.jpg',
+      },
+    ]);
   });
 });

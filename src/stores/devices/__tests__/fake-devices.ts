@@ -41,12 +41,6 @@ export class FakePressure extends PressureDevice {
   public async updateZero(): Promise<void> {
     // Nothing to do without a radio.
   }
-  public enableValueTransmission(): void {
-    // Nothing to do without a radio.
-  }
-  public async disableValueTransmission(): Promise<void> {
-    // Nothing to do without a radio.
-  }
 }
 
 export class FakeThermometer extends TemperatureDevice {

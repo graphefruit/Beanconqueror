@@ -344,6 +344,8 @@ test.describe(() => {
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
+    // The exact time of the pause is written in the next frame.
+    await tick(page, 1);
     const shown = await timeField(page).inputValue();
     await tick(page, 2);
     await expect(timeField(page)).toHaveValue(shown);
