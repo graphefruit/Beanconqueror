@@ -180,21 +180,24 @@ describe('Brew session', () => {
       ]);
     });
 
-    itKnownWrong(
-      'runs no script when the time of the first drip is entered without a shot',
-      'every change of that time runs it, where there is no scale',
-      async () => {
+    describe('when the time of the first drip is entered without a shot', () => {
+      beforeEach(async () => {
         await openEspresso({
           machine: new XeniaStub({ firstDrip: 4 }),
           scale: undefined,
         });
         await driver.enterFirstDrip(8);
-        expect(driver.result().brew.coffee_first_drip_time)
-          .withContext('entered')
-          .toBe(8);
-        expect(commands()).toEqual([]);
-      },
-    );
+      });
+
+      it('leaves that time in the brew', () =>
+        expect(driver.result().brew.coffee_first_drip_time).toBe(8));
+
+      itKnownWrong(
+        'runs no script',
+        'every change of that time runs the one for the first drip, where there is no scale',
+        () => expect(commands()).toEqual([]),
+      );
+    });
 
     it('runs the script for the weight once, and is recorded until the coffee is dry', async () => {
       await startEspresso({
@@ -280,19 +283,32 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([]);
     });
 
-    itKnownWrong(
-      'is asked no more after "Done" while the coffee still drips',
-      'its pressure and temperature go on into the finished brew',
-      async () => {
-        await startEspresso({ machine: new XeniaStub({ grams: 34 }) });
+    describe('when "Done" is tapped while the coffee still drips', () => {
+      let machine: XeniaStub;
+
+      beforeEach(async () => {
+        machine = new XeniaStub({ grams: 34 });
+        await startEspresso({ machine });
         await driver.play(stopAtWeight, { to: 34_500 });
-        expect(commands().at(-1)).withContext('dripping').toBe(STOP_SCRIPT);
         await driver.press('finish');
-        const before = pressures().length;
-        await driver.wait(2000);
-        expect(pressures().length).toBe(before);
-      },
-    );
+      });
+
+      it('is stopped no second time', () =>
+        expect(received()).toEqual([
+          [0, runScript(3)],
+          [32968, STOP_SCRIPT],
+        ]));
+
+      itKnownWrong(
+        'is asked no more',
+        'its pressure and temperature go on into the finished brew',
+        async () => {
+          const { length } = machine.asked;
+          await driver.wait(2000);
+          expect(machine.asked.length).toBe(length);
+        },
+      );
+    });
 
     it('is stopped when the coffee stops flowing before the target', async () => {
       await startEspresso({ machine: new XeniaStub({ grams: 60 }) });

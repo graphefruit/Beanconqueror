@@ -144,17 +144,21 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'is stopped when the coffee stops flowing before the target',
-      'only the recording ends, and the machine runs on',
-      async () => {
+    describe('whose coffee stops flowing before the target', () => {
+      beforeEach(async () => {
         await startEspresso({ machine: new SanremoStub({ stopAtWeight: 60 }) });
         await driver.play(gap);
         await driver.wait(3000);
-        expect(phase()).withContext('ended by the scale').toBe('done');
-        expect(commands()).toEqual([START_P1, STOP_P1]);
-      },
-    );
+      });
+
+      it('is recorded until then', () => expect(phase()).toBe('done'));
+
+      itKnownWrong(
+        'is stopped',
+        'only the recording ends, and the machine runs on',
+        () => expect(commands()).toEqual([START_P1, STOP_P1]),
+      );
+    });
 
     it('takes a rinse for no shot, but the paddle for one', async () => {
       const machine = new SanremoStub({ mode: LISTENING });
@@ -377,24 +381,30 @@ describe('Brew session', () => {
         expect(commands()).toEqual([START_P1]);
       });
 
-      itKnownWrong(
-        'is read once the socket is there after all',
-        'after one try in vain the brew never looks at it again',
-        async () => {
+      describe('before the start, and is there again during the shot', () => {
+        let machine: SanremoStub;
+
+        beforeEach(async () => {
           expectUnseen([
             'Brew-Brewing-Graph - SanremoYOU - We could not connect to websocket',
           ]);
-          const machine = new SanremoStub();
+          machine = new SanremoStub();
           await openEspresso({ machine, scale: undefined });
           machine.dropSocket();
           await driver.press('start');
           await driver.wait(1000);
           machine.takeSockets();
           await driver.wait(5000);
-          expect(machine.connected).withContext('connected').toBeTrue();
-          expect(pressures().length).toBeGreaterThan(0);
-        },
-      );
+        });
+
+        it('is connected by then', () => expect(machine.connected).toBeTrue());
+
+        itKnownWrong(
+          'is read from then on',
+          'after one try in vain the brew never looks at it again',
+          () => expect(pressures().length).toBeGreaterThan(0),
+        );
+      });
     });
 
     describe('that another screen uses as well', () => {

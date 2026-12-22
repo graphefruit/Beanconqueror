@@ -31,6 +31,7 @@ describe('Brew session', () => {
     openEspresso,
     startEspresso,
     phase,
+    received,
     commands,
     pressures,
     temperatures,
@@ -129,7 +130,7 @@ describe('Brew session', () => {
       });
       await driver.play(stopAtWeight);
 
-      expect(driver.result().toMachine.at(-1)).toEqual([33060, STOP]);
+      expect(received().at(-1)).toEqual([33060, STOP]);
       expect(commands().filter((command) => command === STOP).length).toBe(1);
       expect(phase()).toBe('done');
       expect(driver.result().brew.brew_time).toBe(33);
@@ -161,20 +162,27 @@ describe('Brew session', () => {
       const { length } = pressures();
       await driver.wait(2000);
 
-      expect(commands().filter((command) => command === STOP).length).toBe(1);
+      expect(received().filter(([, command]) => command === STOP)).toEqual([
+        [33060, STOP],
+      ]);
       expect(pressures().length).toBe(length);
     });
 
-    itKnownWrong(
-      'is stopped when the coffee stops flowing before the target',
-      'only the recording ends, and the machine runs on',
-      async () => {
+    describe('whose coffee stops flowing before the target', () => {
+      beforeEach(async () => {
         await startEspresso({ machine: new Move2Stub({ stopAtWeight: 60 }) });
         await driver.play(gap);
         await driver.wait(2000);
-        expect(commands().slice(1)).toEqual([...STARTED, STOP]);
-      },
-    );
+      });
+
+      it('is recorded until then', () => expect(phase()).toBe('done'));
+
+      itKnownWrong(
+        'is stopped',
+        'only the recording ends, and the machine runs on',
+        () => expect(commands().slice(1)).toEqual([...STARTED, STOP]),
+      );
+    });
 
     it('is sent nothing by "Resume"', async () => {
       await startEspresso({ machine: new Move2Stub() });
@@ -256,7 +264,7 @@ describe('Brew session', () => {
           await interrupted(machine, 10, 11);
           await driver.play(stopAtWeight, { from: 11_000 });
 
-          expect(driver.result().toMachine.at(-1)).toEqual([33060, STOP]);
+          expect(received().at(-1)).toEqual([33060, STOP]);
           expect(driver.result().messages).toEqual([
             reconnected,
             'PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED',
