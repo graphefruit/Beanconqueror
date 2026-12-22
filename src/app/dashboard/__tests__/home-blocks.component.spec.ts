@@ -96,6 +96,10 @@ const TEXTS = {
   HOME_REPEAT_FROZEN: '{{bean}} frozen',
   HOME_REPEAT_CHOOSE: 'choose the bean anew',
   HOME_REPEAT_SAY: 'Repeat: {{row}}',
+  TODAY: 'Today',
+  YESTERDAY: 'Yesterday',
+  PREPARATION_LIST_DATE: 'MMM\u00a0D',
+  PREPARATION_LIST_DATE_YEAR: 'MMM\u00a0D, YYYY',
   STATISTIC_QTY_BREWS_ONE: '{{count}} brew',
   STATISTIC_QTY_BREWS_OTHER: '{{count}} brews',
   STATISTIC_QTY_BEANS_ONE: '{{count}} bean',
@@ -139,7 +143,6 @@ function setUp() {
     run: jasmine.createSpy('run').and.resolveTo(),
     pick: jasmine.createSpy('pick').and.resolveTo(undefined),
     nameOf: (shown: { bean: string }) => `Bean ${shown.bean}`,
-    whenParts: () => ['Today', '13:40'],
   };
   const beanMenu = {
     run: jasmine.createSpy('run').and.resolveTo(),
@@ -299,6 +302,11 @@ describe('HomeBlocksComponent', () => {
       'Repeat: V60 02, Today 13:40, Bean kiambu, kiambu archived, choose the bean anew',
     );
     expect(t.text('[data-repeat="a"] .note')).toEqual(['kiambu archived']);
+    expect(t.text('[data-repeat] .when')).toEqual([
+      'Today 13:40',
+      'Today 11:40',
+      'Yesterday 08:40',
+    ]);
 
     (rows[1] as HTMLElement).click();
     await t.render();

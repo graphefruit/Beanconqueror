@@ -1,8 +1,13 @@
+import moment from 'moment';
+
+import 'moment/locale/de';
+
 import {
   almostEmptyBeans,
   homeStock,
   missingSetup,
   repeatRows,
+  repeatWhen,
   sinceLast,
   sinceText,
 } from '../home-rules';
@@ -206,5 +211,38 @@ describe('missingSetup', () => {
     expect(missingSetup({ bean: true, preparation: true, mill: true })).toEqual(
       [],
     );
+  });
+});
+
+describe('repeatWhen', () => {
+  let locale: string;
+  const now = moment('2026-12-17T14:40:00');
+  const unix = (day: string) => moment(day).unix();
+  const formats = { date: 'D.\u00a0MMM', withYear: 'D.\u00a0MMM YYYY' };
+  const t = (key: string) =>
+    ({ TODAY: 'Heute', YESTERDAY: 'Gestern' })[key] ?? key;
+
+  beforeAll(() => {
+    locale = moment.locale();
+    moment.locale('de');
+  });
+  afterAll(() => moment.locale(locale));
+
+  it('names today and yesterday, else the short day, with the time', () => {
+    expect(
+      repeatWhen(unix('2026-12-17T13:40'), formats, t, 'de', now).shown,
+    ).toBe('Heute 13:40');
+    expect(
+      repeatWhen(unix('2026-12-16T08:15'), formats, t, 'de', now).shown,
+    ).toBe('Gestern 08:15');
+    expect(repeatWhen(unix('2026-12-13T09:30'), formats, t, 'de', now)).toEqual(
+      { shown: '13.\u00a0Dez. 09:30', said: '13.\u00a0Dezember 09:30' },
+    );
+  });
+
+  it('adds the year only outside the year of now', () => {
+    expect(
+      repeatWhen(unix('2025-11-18T08:00'), formats, t, 'de', now).shown,
+    ).toBe('18.\u00a0Nov. 2025 08:00');
   });
 });

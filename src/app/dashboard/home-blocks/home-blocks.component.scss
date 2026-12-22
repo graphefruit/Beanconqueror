@@ -23,7 +23,7 @@ h2 {
   font-size: var(--bq-type-group);
   font-weight: 700;
   line-height: var(--bq-leading-caption);
-  color: var(--bq-text-primary);
+  color: var(--bq-text-secondary);
 }
 
 .more,
@@ -53,14 +53,19 @@ h2 {
 }
 
 .all {
+  min-height: var(--bq-space-12);
   margin-inline: var(--bq-gutter);
 }
 
-// The recap: one quiet row with "×" at its end.
+// The recap: one quiet row in a card, "×" at its end.
 .recap {
   display: flex;
   align-items: center;
-  margin: var(--bq-space-1) var(--bq-gutter) 0;
+  margin-inline: var(--bq-gutter);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
 }
 
 .recap .open {
@@ -70,7 +75,8 @@ h2 {
   gap: var(--bq-space-2);
   min-width: 0;
   min-height: var(--bq-touch-target);
-  padding: var(--bq-space-1) var(--bq-space-1) var(--bq-space-1) 0;
+  padding: var(--bq-space-1) var(--bq-space-1) var(--bq-space-1)
+    var(--bq-card-pad);
   border: 0;
   background: none;
   font-size: var(--bq-type-body);
@@ -153,7 +159,7 @@ dl > .stock {
 dt {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+  color: var(--bq-text-placeholder);
 }
 
 dd {
