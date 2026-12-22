@@ -1,4 +1,5 @@
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
+import { BurrMill } from '../../mills/burr-rules';
 import {
   DRAFT_FIELDS,
   DraftField,
@@ -222,6 +223,18 @@ describe('isEmpty', () => {
   });
 });
 
+/** A grinder with two sets of burrs, the original ones named like it. */
+function grinder(uuid: string): BurrMill {
+  return {
+    config: { uuid, unix_timestamp: 1 },
+    burrs: [uuid, 'ssp'].map((burr) => ({
+      config: { uuid: burr, unix_timestamp: 1 },
+      name: burr,
+      archived: false,
+    })),
+  };
+}
+
 describe('draftFrom', () => {
   const FIRST = {
     ...EMPTY_VALUES,
@@ -250,7 +263,7 @@ describe('draftFrom', () => {
       milliseconds: true,
       openBean: () => true,
       openPreparation: () => preparation(false),
-      openMill: () => ({}),
+      openMill: grinder,
       vesselOf: (method) => `vessel of ${method}`,
       ...fields,
     };
@@ -269,6 +282,27 @@ describe('draftFrom', () => {
     expect(draftFrom(LAST, start({ entry: 'repeat' })).origins.mill).toEqual(
       jasmine.objectContaining({ rule: 'repeated', brew: 'last' }),
     );
+  });
+
+  it('takes the burrs over with the grinder, by the time of the brew when it is new', () => {
+    const { burrs, ...niche } = grinder('niche');
+    const installedSince = {
+      ...niche,
+      burrs: [burrs[0], { ...burrs[1], installed_at: 1_700_000_001 }],
+    };
+    const burrOf = (
+      brew: object,
+      entry: DraftStart['entry'],
+      openMill: DraftStart['openMill'] = grinder,
+    ) => draftFrom(brew, start({ entry, openMill })).values.mill_burr;
+
+    for (const entry of ['new', 'repeat'] as const) {
+      expect(burrOf({ ...LAST, mill_burr: 'ssp' }, entry)).toBe('ssp');
+      expect(burrOf(LAST, entry)).toBe('niche');
+      expect(burrOf(LAST, entry, () => niche)).toBeUndefined();
+    }
+    expect(burrOf(LAST, 'new', () => installedSince)).toBeUndefined();
+    expect(burrOf(LAST, 'repeat', () => installedSince)).toBe('niche');
   });
 
   it('gives no origin to a field that is empty or keeps what it had', () => {
@@ -351,7 +385,7 @@ describe('draftFrom', () => {
       method_of_preparation: 'espresso',
       bean: 'kenya',
       mill: 'niche',
-      mill_burr: undefined,
+      mill_burr: 'niche',
       grind_size: '14',
       bean_parts: undefined,
     });

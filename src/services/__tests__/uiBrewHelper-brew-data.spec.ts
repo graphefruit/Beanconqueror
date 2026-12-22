@@ -666,6 +666,26 @@ describe('UIBrewHelper brew data', () => {
       });
     });
 
+    it('takes over the burrs of the mill, but no archived ones', () => {
+      const burrs = ['mill-1', 'ssp'].map((uuid) => ({
+        config: { uuid, unix_timestamp: 1 },
+        name: uuid,
+        archived: false,
+      }));
+      mill.burrs = burrs;
+      const brew = link(recordedBrew());
+
+      brew.mill_burr = 'ssp';
+      expect(helper.copyBrewToRepeat(brew).mill_burr).toBe('ssp');
+
+      delete brew.mill_burr;
+      expect(helper.copyBrewToRepeat(brew).mill_burr).toBe('mill-1');
+
+      brew.mill_burr = 'ssp';
+      burrs[1].archived = true;
+      expect('mill_burr' in helper.copyBrewToRepeat(brew)).toBeFalse();
+    });
+
     it('leaves out an archived mill but keeps its grind time and speed', () => {
       mill.finished = true;
 

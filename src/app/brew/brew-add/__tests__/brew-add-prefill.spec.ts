@@ -11,6 +11,7 @@ import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTy
 import { PREPARATION_SORT_AFTER } from '../../../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparationSortOrder';
 import { IBrew } from '../../../../interfaces/brew/iBrew';
+import { IMillBurr } from '../../../../interfaces/mill/iMill';
 import { IBrewParameter } from '../../../../interfaces/parameter/iBrewParameter';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import {
@@ -39,6 +40,15 @@ function named<T extends { name: string; config: { uuid: string } }>(
 ): T {
   entry.name = uuid;
   return withUuid(entry, uuid, fields);
+}
+
+/** Burrs that were added to their grinder at this time. */
+function burr(uuid: string, addedAt: number): IMillBurr {
+  return {
+    config: { uuid, unix_timestamp: addedAt },
+    name: uuid,
+    archived: false,
+  };
 }
 
 function switchAll(switches: object, on: boolean): void {
@@ -243,6 +253,33 @@ describe('A new brew that starts from an earlier one', () => {
         expect(brew.grind_size).toBe('14');
       });
 
+      for (const [burrs, storedAs, expected] of [
+        ['the burrs', 'ssp', 'ssp'],
+        ['the original burrs', undefined, 'niche'],
+      ]) {
+        it(`takes over ${burrs} with the grinder`, async () => {
+          switches().mill = true;
+          stored.mills[1].burrs = [burr('niche', 1000), burr('ssp', 1500)];
+          last.mill_burr = storedAs;
+
+          expect((await open(way)).mill_burr).toBe(expected);
+        });
+      }
+
+      it('leaves out archived burrs', async () => {
+        switches().mill = true;
+        stored.mills[1].burrs = [
+          burr('niche', 1000),
+          { ...burr('ssp', 1500), archived: true },
+        ];
+        last.mill_burr = 'ssp';
+
+        const brew = await open(way);
+
+        expect(brew.mill).toBe('niche');
+        expect(brew.mill_burr).toBeUndefined();
+      });
+
       it('takes over water that is used up', async () => {
         switches().water = true;
         stored.waters[0].finished = true;
@@ -265,6 +302,25 @@ describe('A new brew that starts from an earlier one', () => {
       });
     });
   }
+
+  describe('when other burrs were installed after it', () => {
+    beforeEach(() => {
+      switchAll(settings.default_last_coffee_parameters, true);
+      switchAll(settings.repeat_coffee_parameters, true);
+      stored.mills[1].burrs = [
+        burr('niche', 1000),
+        { ...burr('ssp', 1500), installed_at: 3000 },
+      ];
+    });
+
+    it('leaves the burrs of a new brew to those in the grinder', async () => {
+      expect((await open()).mill_burr).toBeUndefined();
+    });
+
+    it('repeats it with its own burrs', async () => {
+      expect((await open({ repeat: 'last' })).mill_burr).toBe('niche');
+    });
+  });
 
   describe('by the way into the form', () => {
     /** An older brew with the espresso, and a newer one with the AeroPress. */
@@ -400,6 +456,18 @@ describe('A new brew that starts from an earlier one', () => {
         brew: '0:28.500',
         bloom: '0:30.700',
       });
+    });
+
+    it('names the burrs it took over with the grinder', async () => {
+      stored.mills[1].burrs = [burr('niche', 1000), burr('ssp', 1500)];
+      last.mill_burr = 'ssp';
+
+      await repeatOnScreen();
+
+      const grinder = [...form.element.querySelectorAll('ion-select')].find(
+        (select) => select.label === 'Grinder',
+      );
+      expect(grinder.selectedText).toBe('niche – ssp');
     });
 
     it('sets no time any more once it was left', async () => {

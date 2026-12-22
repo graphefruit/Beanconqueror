@@ -1,5 +1,6 @@
 import { pick } from 'lodash';
 
+import { BurrMill } from '../../mills/burr-rules';
 import {
   BrewDraft,
   DRAFT_FIELDS,
@@ -90,6 +91,19 @@ const BREWS = {
 };
 const INDEX = prefillIndex(Object.values(BREWS));
 
+/** Only the DF64 has a second set of burrs. */
+function grinder(uuid: string): BurrMill {
+  const burrs = uuid === 'df64' ? ['df64', 'ssp'] : [];
+  return {
+    config: { uuid, unix_timestamp: 1 },
+    burrs: burrs.map((burr) => ({
+      config: { uuid: burr, unix_timestamp: 1 },
+      name: burr,
+      archived: false,
+    })),
+  };
+}
+
 function sources(
   changes: Partial<PreparationSources> = {},
 ): PreparationSources {
@@ -99,7 +113,7 @@ function sources(
     fills: () => true,
     installedBurr: (mill) => (mill === 'df64' ? 'ssp' : undefined),
     milliseconds: true,
-    openMill: (uuid) => (uuid ? {} : undefined),
+    openMill: (uuid) => (uuid ? grinder(uuid) : undefined),
     vesselOf: (preparation) => (preparation === 'v60' ? 'server' : ''),
     ...changes,
   };
@@ -463,7 +477,7 @@ describe('the other fields after another preparation', () => {
         milliseconds: true,
         openBean: () => true,
         openPreparation: () => preparation,
-        openMill: () => ({}),
+        openMill: grinder,
         vesselOf: (method) => (method === 'v60' ? 'server' : 'cup'),
       });
 
@@ -569,6 +583,45 @@ describe('grinder, vessel and accessories after another preparation', () => {
 
     expect(changeOf(next, 'mill')).toBeUndefined();
     expect(next.values.mill_speed).toBe(900);
+  });
+
+  it('bring the burrs of that brew, but none when the grinder has them anyway', () => {
+    const from = (mill: Partial<DraftValues>, brewed = 'df64') =>
+      changePreparation(
+        espresso(TAKEN, mill),
+        'v60',
+        sources({
+          index: prefillIndex([
+            stored('v60-df64', 50, {
+              ...V60,
+              mill: 'df64',
+              mill_burr: brewed,
+              grind_size: '60',
+            }),
+          ]),
+        }),
+      );
+
+    const onSsp = from({ mill: 'df64', mill_burr: 'ssp' });
+    expect(changeOf(onSsp, 'mill')).toEqual({
+      field: 'mill',
+      became: 'changed',
+      before: { mill: 'df64', mill_burr: 'ssp' },
+      after: { mill: 'df64', mill_burr: 'df64' },
+    });
+    expect(onSsp.values.grind_size).toBe('60');
+
+    const onBase = from({ mill: 'df64', mill_burr: 'df64' });
+    expect(changeOf(onBase, 'mill')).toBeUndefined();
+    expect(onBase.values.mill_speed).toBe(900);
+
+    // Unnamed burrs are those in the grinder: here the SSP burrs.
+    const unnamed = { mill: 'df64' };
+    expect(changeOf(from(unnamed), 'mill')?.after).toEqual({
+      mill: 'df64',
+      mill_burr: 'df64',
+    });
+    expect(changeOf(from(unnamed, 'ssp'), 'mill')).toBeUndefined();
   });
 
   it('take no vessel into a form without one', () => {

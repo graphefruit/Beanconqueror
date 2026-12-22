@@ -100,14 +100,16 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
 };
 
 /** The rule that found a value, and the brew it found it in. */
+export interface BrewSource {
+  readonly rule: 'last-brew' | 'repeated' | BrewRule | PrefillRule;
+  /** Uuid of the brew. */
+  readonly brew: string;
+  /** When it was brewed, in unix seconds. */
+  readonly at: number;
+}
+
 export type PrefillSource =
-  | {
-      readonly rule: 'last-brew' | 'repeated' | BrewRule | PrefillRule;
-      /** Uuid of the brew. */
-      readonly brew: string;
-      /** When it was brewed, in unix seconds. */
-      readonly at: number;
-    }
+  | BrewSource
   /** The vessel used last with the preparation, whatever the last brew had. */
   | { readonly rule: 'vessel-of-preparation' };
 

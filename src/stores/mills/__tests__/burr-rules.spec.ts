@@ -14,6 +14,7 @@ import {
   scaleChangeQuestion,
   shownBurrName,
   showsBurrChoice,
+  takenBurr,
 } from '../burr-rules';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -151,6 +152,36 @@ describe('burr rules', () => {
         installedBurr(mill([{ ...BASE, archived: true }]), uses([])),
       ).toBeUndefined();
       expect(installedBurr(mill(), uses([]))).toBeUndefined();
+    });
+  });
+
+  describe('takenBurr', () => {
+    const df64 = mill([BASE, SSP]);
+
+    it('gives the burrs of the earlier brew, the base burrs by their uuid', () => {
+      expect(takenBurr(df64, { mill_burr: 'ssp' })).toBe('ssp');
+      expect(takenBurr(df64, {})).toBe('df64');
+      expect(takenBurr(mill(), {})).toBeUndefined();
+    });
+
+    it('gives no archived burrs', () => {
+      const one = mill([BASE, { ...SSP, archived: true }]);
+
+      expect(takenBurr(one, { mill_burr: 'ssp' })).toBeUndefined();
+      expect(
+        takenBurr(one, { mill_burr: 'ssp' }, CREATED + 900),
+      ).toBeUndefined();
+    });
+
+    it('gives a new brew none when others were added or installed since', () => {
+      expect(takenBurr(df64, {}, CREATED + 400)).toBeUndefined();
+      expect(takenBurr(df64, {}, CREATED + 600)).toBe('df64');
+
+      const installed = mill([{ ...BASE, installed_at: CREATED + 1000 }, SSP]);
+      const ssp = { mill_burr: 'ssp' };
+      expect(takenBurr(installed, ssp, CREATED + 900)).toBeUndefined();
+      expect(takenBurr(installed, ssp, CREATED + 1100)).toBe('ssp');
+      expect(takenBurr(installed, ssp)).toBe('ssp');
     });
   });
 

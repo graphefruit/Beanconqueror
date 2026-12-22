@@ -133,7 +133,6 @@ export function changePreparation(
   const recipe =
     draft.entry === 'new' ? recipeOffers(draft, uuid, sources) : [];
   const mill = recipe.find(({ field }) => field === 'mill')?.found?.values;
-  const otherMill = differs('mill', draft.values, { ...draft.values, ...mill });
   return changed(
     draft,
     'method_of_preparation',
@@ -143,7 +142,7 @@ export function changePreparation(
       ...grindOffers(
         draft,
         { ...chosen, ...mill },
-        otherMill ? GRIND_FIELDS : ['grind_size'],
+        mill ? GRIND_FIELDS : ['grind_size'],
         sources,
       ),
       ...vesselOffers(draft, uuid, sources),
@@ -200,12 +199,12 @@ function grindOffers(
   });
 }
 
-/** An own grinder stays without a suggestion. */
 function recipeOffers(
   draft: BrewDraft,
   uuid: string,
-  { index, fills, milliseconds, openMill }: PreparationSources,
+  sources: PreparationSources,
 ): Offer[] {
+  const { index, fills, milliseconds } = sources;
   const newest = newestWith(index, {
     group: beanAsGroup({ bean: draft.values.bean }),
     preparation: uuid,
@@ -226,11 +225,29 @@ function recipeOffers(
       ? { field }
       : offer(field, copiedValues(field, earlier, milliseconds)),
   );
-  const mill =
-    fills('mill') && !isEntered(draft, 'mill')
-      ? takenMill(earlier, openMill)
-      : undefined;
+  const mill = otherMill(draft, earlier, newest?.at, sources);
   return mill ? [offer('mill', mill), ...recipe] : recipe;
+}
+
+/**
+ * The grinder of the earlier brew when it is another one or has other burrs. An
+ * own grinder stays without a suggestion.
+ */
+function otherMill(
+  draft: BrewDraft,
+  earlier: DraftValues,
+  at: number | undefined,
+  { fills, openMill, installedBurr }: PreparationSources,
+): Partial<DraftValues> | undefined {
+  if (!fills('mill') || isEntered(draft, 'mill')) {
+    return undefined;
+  }
+  const { mill, mill_burr } = draft.values;
+  const burr = mill_burr || installedBurr(mill);
+  const taken = takenMill(earlier, openMill, at);
+  return taken && (taken.mill !== mill || (taken.mill_burr ?? burr) !== burr)
+    ? taken
+    : undefined;
 }
 
 /** An own vessel stays without a suggestion. */
@@ -263,9 +280,7 @@ function differs(
 ): boolean {
   return (
     !(isEmpty(field, before) && isEmpty(field, after)) &&
-    DRAFT_KEYS[field].some(
-      (key) => !isEqual(before[key] || undefined, after[key] || undefined),
-    )
+    DRAFT_KEYS[field].some((key) => !isEqual(before[key], after[key]))
   );
 }
 

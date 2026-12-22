@@ -5,17 +5,18 @@ import { storedFields } from '../../classes/storedFields';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { jsonCopy } from '../core/read-only';
+import { BurrMill, takenBurr } from '../mills/burr-rules';
 import { formBeansOfParts } from './brew-bean-form-rules';
 import { beansFromPreviousBrew, hasBeanParts } from './brew-bean-rules';
 import {
   BrewDraft,
+  BrewSource,
   DRAFT_FIELDS,
   DRAFT_KEYS,
   DraftField,
   DraftValues,
   EMPTY_VALUES,
   Origin,
-  PrefillSource,
 } from './brew-draft';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 
@@ -156,7 +157,7 @@ export interface DraftStart {
   /** These find what is stored and not archived. */
   readonly openBean: (uuid: string) => boolean;
   readonly openPreparation: (uuid: string) => DraftPreparation | undefined;
-  readonly openMill: (uuid: string) => object | undefined;
+  readonly openMill: (uuid: string) => BurrMill | undefined;
   /** The vessel used last with a preparation; only a new brew asks for it. */
   readonly vesselOf?: (preparation: string) => string;
 }
@@ -174,10 +175,15 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
     field === 'method_of_preparation'
       ? brought !== undefined
       : start.always?.has(field) === true || switchedOn(field);
+  const source = sourceOf(
+    brew,
+    start.entry === 'repeat' ? 'repeated' : 'last-brew',
+  );
   const from: Earlier = {
     values: takes('bean_type')
       ? withOpenBeans(earlier, takes, start.openBean)
       : earlier,
+    at: source.at,
     method: (brought ? earlier : start.values).method_of_preparation,
     tools: preparation.tools,
   };
@@ -188,7 +194,12 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
     const taken = takenValues(field, from, start);
     Object.assign(values, taken);
     if (taken && !isEmpty(field, taken)) {
-      origins[field] = originOf(field, brew, start.entry);
+      origins[field] = {
+        kind: 'prefilled',
+        ...(field === 'vessel' && start.entry === 'new'
+          ? { rule: 'vessel-of-preparation' }
+          : source),
+      };
     }
   }
   return { entry: start.entry, values, origins };
@@ -237,6 +248,7 @@ function withOpenBeans(
 /** What the fields are taken from, with the preparation the brew gets. */
 interface Earlier {
   readonly values: DraftValues;
+  readonly at: number;
   readonly method: string;
   readonly tools: DraftPreparation['tools'];
 }
@@ -244,7 +256,7 @@ interface Earlier {
 /** What `field` takes over; undefined when the brew keeps what it has. */
 function takenValues(
   field: DraftField,
-  { values, method, tools }: Earlier,
+  { values, at, method, tools }: Earlier,
   start: DraftStart,
 ): Partial<DraftValues> | undefined {
   switch (field) {
@@ -253,7 +265,11 @@ function takenValues(
         ? undefined
         : { bean: values.bean, bean_parts: values.bean_parts };
     case 'mill':
-      return takenMill(values, start.openMill);
+      return takenMill(
+        values,
+        start.openMill,
+        start.entry === 'new' ? at : undefined,
+      );
     case 'vessel':
       return {
         vessel:
@@ -274,12 +290,17 @@ function takenValues(
   }
 }
 
-/** The grinder of an earlier brew, unless it is archived. */
+/**
+ * The grinder of an earlier brew, unless it is archived, with its burrs; see
+ * `takenBurr` for `at`.
+ */
 export function takenMill(
-  { mill }: Readonly<DraftValues>,
+  { mill, mill_burr }: Readonly<DraftValues>,
   openMill: DraftStart['openMill'],
-): Partial<DraftValues> | undefined {
-  return openMill(mill) ? { mill, mill_burr: undefined } : undefined;
+  at?: number,
+): Pick<DraftValues, 'mill' | 'mill_burr'> | undefined {
+  const open = openMill(mill);
+  return open && { mill, mill_burr: takenBurr(open, { mill_burr }, at) };
 }
 
 /** A field as `values` hold it; without `milliseconds` in full seconds. */
@@ -296,25 +317,8 @@ export function copiedValues(
   );
 }
 
-function originOf(
-  field: DraftField,
-  brew: object,
-  entry: DraftStart['entry'],
-): Origin {
-  if (field === 'vessel' && entry === 'new') {
-    return { kind: 'prefilled', rule: 'vessel-of-preparation' };
-  }
-  return {
-    kind: 'prefilled',
-    ...sourceOf(brew, entry === 'repeat' ? 'repeated' : 'last-brew'),
-  };
-}
-
 /** A stored brew as the source of what `rule` found in it. */
-export function sourceOf(
-  brew: object,
-  rule: Exclude<PrefillSource['rule'], 'vessel-of-preparation'>,
-): PrefillSource {
+export function sourceOf(brew: object, rule: BrewSource['rule']): BrewSource {
   const { config } = brew as {
     config?: { uuid?: string; unix_timestamp?: unknown };
   };
