@@ -265,6 +265,8 @@ export default defineConfig(
       'src/app/sanremo/**/*.ts',
       'src/app/statistic/**/*.ts',
       'src/app/roasting-section/roast/**/*.ts',
+      // Shared by the brew and these screens; the block planned for src/stores/** replaces the entry.
+      'src/stores/sanremo/sanremo-machines.service.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {

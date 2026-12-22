@@ -164,6 +164,16 @@ describe('the rules of a brew', () => {
   });
 });
 
+test('the connection a brew shares with the screens uses no storage and no bus', async () => {
+  assert.deepEqual(
+    await allowedIn('src/stores/sanremo/sanremo-machines.service.ts', [
+      importOf('../../services/uiPreparationStorage'),
+      importOf('../../services/queueService/queue-service.service'),
+    ]),
+    [],
+  );
+});
+
 test('the brew session and its rules fetch nothing past their imports', async () => {
   const fetches = [
     "void import('../app/brew/brew.page');",
