@@ -18,8 +18,8 @@ import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
+import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
-import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
 import { MachineSearchSheetComponent } from '../machine-search-sheet.component';

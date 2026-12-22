@@ -49,7 +49,6 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
-import { SanremoMachines } from '../../../app/sanremo/sanremo-machines.service';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -139,6 +138,7 @@ import {
   stopWeight,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
+import { SanremoMachines } from '../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
 import {
   machineSlots,
