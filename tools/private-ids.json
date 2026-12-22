@@ -1,7 +1,8 @@
 {
   "e2e/bean-freeze.spec.ts": 1,
   "e2e/bean-photo.spec.ts": 1,
-  "src/app/equipment/equipment-list-page.ts": 11,
+  "src/app/equipment/equipment-list-page.ts": 12,
+  "src/app/graph-section/graph/graph.page.html": 2,
   "src/app/profile/devices/devices-overview.component.ts": 1,
   "src/app/profile/devices/known-devices-all.component.ts": 1,
   "src/app/profile/devices/scale-setup.component.ts": 1,
