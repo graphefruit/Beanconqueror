@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -64,6 +65,7 @@ const MODES = [
   },
   { value: SANREMO_STAGE_MODE.flow, label: 'SANREMO_PROFILE_MODE_FLOW' },
   { value: SANREMO_STAGE_MODE.duty, label: 'SANREMO_PROFILE_MODE_POWER' },
+  { value: SANREMO_STAGE_MODE.pulse, label: 'SANREMO_PROFILE_MODE_PULSE' },
 ];
 
 const UNIT_SAID: Readonly<Record<SanremoStageUnit, string>> = {
@@ -79,6 +81,8 @@ function unitOf(
   const unit = stageUnit(mode, field);
   return [unit, UNIT_SAID[unit]];
 }
+
+const SECONDS = ['s', 'SANREMO_PROFILE_UNIT_S_SAID'] as const;
 
 interface StepperField {
   readonly field: SanremoStageField;
@@ -102,6 +106,7 @@ interface StepperField {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
@@ -208,11 +213,18 @@ export class SrStageSheetComponent {
       unitOf(this.draft().mode, 'target'),
     ),
   );
+  protected readonly pulse = computed(
+    () => this.draft().mode === SANREMO_STAGE_MODE.pulse,
+  );
   protected readonly ramp = computed(() =>
-    this.stepper('ramp', 'SANREMO_PROFILE_RAMP', [
-      's',
-      'SANREMO_PROFILE_UNIT_S_SAID',
-    ]),
+    this.stepper(
+      'ramp',
+      this.pulse() ? 'SANREMO_PROFILE_PULSE_POUR' : 'SANREMO_PROFILE_RAMP',
+      SECONDS,
+    ),
+  );
+  protected readonly pause = computed(() =>
+    this.stepper('pause', 'SANREMO_PROFILE_PULSE_PAUSE', SECONDS),
   );
   protected readonly limit = computed(() =>
     this.stepper(
@@ -254,7 +266,7 @@ export class SrStageSheetComponent {
   ): StepperField {
     const stage = this.draft();
     const stored = stageValue(stage, field);
-    const offable = field === 'limit';
+    const offable = field === 'limit' && !this.pulse();
     const value = offable && stored === 0 ? limitStart(stage.mode) : stored;
     const bounds = editBounds(stageBounds(stage, field), value);
     return {

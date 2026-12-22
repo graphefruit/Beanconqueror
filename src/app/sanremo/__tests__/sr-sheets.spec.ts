@@ -279,6 +279,30 @@ describe('Sanremo profile sheets', () => {
       expect(dismiss).toHaveBeenCalledWith(undefined, SR_DELETE);
     });
 
+    it('shows water and pause instead of the course in a pulse stage', async () => {
+      const { fixture, element } = await render(SrStageSheetComponent, {
+        stage: profile.stages[0],
+        index: 0,
+        count: 2,
+        language: 'en',
+      });
+      element
+        .querySelector('ion-radio-group')
+        .dispatchEvent(new CustomEvent('ionChange', { detail: { value: 3 } }));
+      await fixture.whenStable();
+
+      expect(element.querySelector('.segment')).toBeNull();
+      expect(
+        [...element.querySelectorAll('.bq-stepper-label')].map(textOf),
+      ).toEqual(['Target', 'Water for', 'Pause', 'Pressure at most']);
+      expect(element.textContent).toContain('YOUmod Power 12.53');
+
+      buttons(element, 'Apply').click();
+      expect(dismiss.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({ mode: 3, shape: 10, ramp: 30, limit: 0 }),
+      );
+    });
+
     it('switches the own temperature of a later stage and edits its end conditions', async () => {
       const modals: FakeModals = bed.modals;
       const { fixture, element } = await render(SrStageSheetComponent, {

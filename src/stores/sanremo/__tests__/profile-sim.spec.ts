@@ -6,7 +6,7 @@ import { sanremoTestProfile } from './sanremo-test-profiles';
 import { SIM_PARITY } from './sim-parity.fixture';
 
 describe('Sanremo profile preview (lc_v2_sim)', () => {
-  it('matches the firmware simulator for all 47 profiles of the test data', () => {
+  it('matches the firmware simulator for all 58 profiles of the test data', () => {
     // The firmware is tested with the original ceilings, so the parity runs on the original bytes.
     const byId = new Map(
       sanremoLibraryRecords(SANREMO_LIBRARY_ROWS).map((record) => [
@@ -14,7 +14,7 @@ describe('Sanremo profile preview (lc_v2_sim)', () => {
         record.profile,
       ]),
     );
-    expect(SIM_PARITY.length).toBe(47);
+    expect(SIM_PARITY.length).toBe(58);
 
     for (const expected of SIM_PARITY) {
       const profile = byId.get(expected.id);
@@ -48,7 +48,10 @@ describe('Sanremo profile preview (lc_v2_sim)', () => {
   });
 
   it('runs in steps of 0.2 s and reports volume and weight', () => {
-    const curve = simulateSanremoProfile(sanremoTestProfile());
+    const curve = simulateSanremoProfile({
+      ...sanremoTestProfile(),
+      maxTime: 600,
+    });
 
     expect(curve[0].tenths).toBe(2);
     expect(curve[1].tenths).toBe(4);
@@ -62,7 +65,9 @@ describe('Sanremo profile preview (lc_v2_sim)', () => {
     const toWeight: SanremoProfile = {
       ...profile,
       maxVolume: 0,
-      stages: [{ ...profile.stages[0], opt16: 100 }],
+      stages: [
+        { ...profile.stages[0], opt16: 100, exits: [{ kind: 0, raw: 0 }] },
+      ],
     };
 
     const curve = simulateSanremoProfile(toWeight);
@@ -72,7 +77,7 @@ describe('Sanremo profile preview (lc_v2_sim)', () => {
     expect(curve[curve.length - 2].weight).toBeLessThan(1000);
   });
 
-  it('shows at most 60 s when the profile has no or a longer time limit', () => {
+  it('shows 60 s without a time limit and at most 300 s with a longer one', () => {
     const profile = sanremoTestProfile();
     const endless: SanremoProfile = {
       ...profile,
@@ -95,6 +100,10 @@ describe('Sanremo profile preview (lc_v2_sim)', () => {
 
     expect(curve.length).toBe(300);
     expect(curve[curve.length - 1].tenths).toBe(600);
+
+    const long = simulateSanremoProfile({ ...endless, maxTime: 6000 });
+    expect(long.length).toBe(300);
+    expect(long[long.length - 1].tenths).toBe(3000);
   });
 
   it('covers every end condition and the power mode', () => {
@@ -136,6 +145,38 @@ describe('Sanremo profile preview (lc_v2_sim)', () => {
     expect(new Set(curve.map((point) => point.stage)).size).toBe(8);
     expect(curve.every((point) => point.pressure <= 900)).toBeTrue();
     expect(curve.every((point) => point.flow <= 800)).toBeTrue();
+  });
+
+  it('pours and pauses in turn in a pulse stage, below 0.3 bar', () => {
+    const profile = sanremoTestProfile();
+    const curve = simulateSanremoProfile({
+      ...profile,
+      pmax: 20,
+      maxVolume: 0,
+      maxTime: 300,
+      stages: [
+        {
+          ...profile.stages[0],
+          mode: 3,
+          shape: 4,
+          target: 40,
+          ramp: 0,
+          limit: 0,
+          opt16: 0,
+          exits: [{ kind: 0, raw: 0 }],
+        },
+      ],
+    });
+    const flowAt = (tenths: number) =>
+      curve.find((point) => point.tenths === tenths + 2).flow;
+
+    // 3 s of water without a value of its own, then 2 s of pause.
+    expect(flowAt(0)).toBeGreaterThan(0);
+    expect(flowAt(28)).toBeGreaterThan(0);
+    expect(flowAt(30)).toBe(0);
+    expect(flowAt(48)).toBe(0);
+    expect(flowAt(50)).toBeGreaterThan(0);
+    expect(curve.every((point) => point.pressure <= 30)).toBeTrue();
   });
 
   it('returns nothing for a profile without stages', () => {
