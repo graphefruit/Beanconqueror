@@ -13,7 +13,6 @@ import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import { BeanCommands } from '../../beans/bean-commands';
 import { SettingsStore } from '../../settings/settings.store';
-import { BrewCommands } from '../brew-commands';
 import { afterSaving, BrewFollowUps, SaveWay } from '../brew-follow-ups';
 
 describe('afterSaving', () => {
@@ -102,9 +101,10 @@ describe('BrewFollowUps', () => {
           UIToast,
           VisualizerService,
         ].map((provide) => ({ provide, useValue: services })),
-        ...[BeanCommands, BrewCommands, UIAnalytics, UIHealthKit].map(
-          (provide) => ({ provide, useValue: {} }),
-        ),
+        ...[BeanCommands, UIAnalytics, UIHealthKit].map((provide) => ({
+          provide,
+          useValue: {},
+        })),
       ],
     });
   });

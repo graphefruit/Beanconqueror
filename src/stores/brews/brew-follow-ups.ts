@@ -14,18 +14,18 @@ import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { BeanCommands } from '../beans/bean-commands';
 import { SettingsStore } from '../settings/settings.store';
-import { BrewCommands } from './brew-commands';
 import { addedBrewEvents, editedBrewEvents } from './brew-save-events';
 
 /** A brew that was stored. */
 export interface SavedBrew {
+  /** Without the log of the machine that its stored note can have. */
   readonly brew: Brew;
   /** The brew had a graph, and it could not be kept with the brew. */
   readonly flowProfileLost: boolean;
   /** When a new brew was made, for its caffeine and the packages it opened. */
   readonly brewedAt?: Date;
-  /** Reads the log of the machine, where the user wants it in the note. */
-  readonly readMachineLog?: () => Promise<unknown>;
+  /** The user wants the log of the machine in the note, and it could not be read. */
+  readonly machineLogLost?: boolean;
 }
 
 /** How a brew came to be stored. */
@@ -116,7 +116,6 @@ export async function afterSaving(
 @Service()
 export class BrewFollowUps {
   private readonly settings = inject(SettingsStore).settings;
-  private readonly brewCommands = inject(BrewCommands);
   private readonly beanCommands = inject(BeanCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -164,6 +163,11 @@ export class BrewFollowUps {
       }
     }
     void this.uiToast.showInfoToast(toast);
+    if (saved.machineLogLost) {
+      void this.uiToast.showInfoToast(
+        'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
+      );
+    }
     if (this.uiAlert.isLoadingSpinnerShown()) {
       // Before a message, which would wait behind it.
       await this.uiAlert.hideLoadingSpinner();
@@ -180,11 +184,6 @@ export class BrewFollowUps {
     if (asksAboutPackages) {
       await this.step('asking about empty packages', () =>
         this.askAboutPackages(saved),
-      );
-    }
-    if (saved.readMachineLog) {
-      await this.step('keeping the log of the machine', () =>
-        this.keepMachineLog(saved),
       );
     }
   }
@@ -232,23 +231,6 @@ export class BrewFollowUps {
     for (const bean of brew.getBeans()) {
       await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
         bean,
-      );
-    }
-  }
-
-  /** The log goes into the note of the brew, with a second save. */
-  private async keepMachineLog({
-    brew,
-    readMachineLog,
-  }: SavedBrew): Promise<void> {
-    try {
-      const log = await readMachineLog();
-      brew.note = brew.note + '\r\n' + JSON.stringify(log);
-      await this.brewCommands.update(brew);
-    } catch (error) {
-      this.uiLog.log('We could not get the logs from xenia', error);
-      void this.uiToast.showInfoToast(
-        'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
       );
     }
   }

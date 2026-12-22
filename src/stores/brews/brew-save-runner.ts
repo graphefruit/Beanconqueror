@@ -1,5 +1,7 @@
 import { inject, Service, WritableSignal } from '@angular/core';
 
+import { firstValueFrom, from, timeout } from 'rxjs';
+
 import type { Brew } from '../../classes/brew/brew';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
 import { StorageClass } from '../../classes/storageClass';
@@ -14,8 +16,12 @@ import { BrewFollowUps, SavedBrew, SaveWay } from './brew-follow-ups';
 import { flowPoints } from './brew-form-rules';
 import { FlowFiles } from './flow-files';
 
+/** A machine that is out of reach holds the save of a brew no longer than that. */
+const MACHINE_LOG_LIMIT_MS = 5000;
+
 /** A new brew that is to be stored. */
-export interface NewBrew extends Omit<SavedBrew, 'flowProfileLost'> {
+export interface NewBrew {
+  readonly brew: Brew;
   /** Names its files too: another try with the same one leaves none behind. */
   readonly uuid: string;
   /** Left out, the brew gets the time it is stored at. */
@@ -23,6 +29,10 @@ export interface NewBrew extends Omit<SavedBrew, 'flowProfileLost'> {
   readonly flow?: BrewFlow;
   /** The shot from Visualizer it was made against, which is stored nowhere yet. */
   readonly reference?: BrewFlow;
+  /** Reads the log of the machine, where the user wants it in the note. */
+  readonly readMachineLog?: () => Promise<unknown>;
+  /** When it was made, for its caffeine and the packages it opened. */
+  readonly brewedAt?: Date;
 }
 
 /** An edited brew that is to be stored in its place. */
@@ -88,14 +98,16 @@ export class BrewSaveRunner {
   }
 
   /**
-   * Stores a new brew with its graph. Resolves undefined when it was not
-   * stored, which the user knows then; `toAdd` is as before, for another try.
+   * Stores a new brew, once, with its graph and the log of its machine.
+   * Resolves undefined when it was not stored, which the user knows then;
+   * `toAdd` is as before, for another try.
    */
   public async add(toAdd: NewBrew): Promise<SavedBrew | undefined> {
-    const { uuid, unixTimestamp, brewedAt, readMachineLog } = toAdd;
+    const { uuid, unixTimestamp, brewedAt } = toAdd;
     const brew = StorageClass.cloneData(toAdd.brew);
     brew.config.uuid = uuid;
     const flowProfileLost = !(await this.keepGraphs(brew, toAdd));
+    const machineLogLost = !(await this.keepMachineLog(brew, toAdd));
     let entry = brew;
     const stored = await storedOrReported(this.uiAlert, async () => {
       const added = await this.brewCommands.add(brew, {
@@ -109,9 +121,12 @@ export class BrewSaveRunner {
       }
       return added.saved;
     });
-    return stored
-      ? { brew: entry, flowProfileLost, brewedAt, readMachineLog }
-      : undefined;
+    if (!stored) {
+      return undefined;
+    }
+    // The log is for the user alone: what follows gets the note as entered.
+    entry.note = toAdd.brew.note;
+    return { brew: entry, flowProfileLost, machineLogLost, brewedAt };
   }
 
   /**
@@ -186,6 +201,32 @@ export class BrewSaveRunner {
     } catch (error) {
       brew.reference_flow_profile = none;
       this.uiLog.error('Brew - its reference could not be written', error);
+    }
+  }
+
+  /**
+   * Adds the log of the machine to the note. Resolves false when it could not
+   * be read, which keeps no brew from being stored.
+   */
+  private async keepMachineLog(
+    brew: Brew,
+    { readMachineLog }: NewBrew,
+  ): Promise<boolean> {
+    if (!readMachineLog) {
+      return true;
+    }
+    try {
+      const log = await firstValueFrom(
+        from(readMachineLog()).pipe(timeout(MACHINE_LOG_LIMIT_MS)),
+      );
+      // Some machines keep none.
+      if (log !== undefined) {
+        brew.note += '\r\n' + JSON.stringify(log);
+      }
+      return true;
+    } catch (error) {
+      this.uiLog.error('Brew - the log of its machine is missing', error);
+      return false;
     }
   }
 

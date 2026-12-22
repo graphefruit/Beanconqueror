@@ -145,6 +145,8 @@ export class BrewSaveHarness {
   public readonly preparation = new Preparation();
   /** When the caffeine was taken, for each entry of `caffeine`. */
   public readonly caffeineAt: Date[] = [];
+  /** The note as Visualizer got it, for each entry of `visualizer`. */
+  public readonly uploadedNotes: string[] = [];
   private readonly told: Omit<FollowUps, 'opened'> = {
     machine: [],
     visualizer: [],
@@ -388,6 +390,7 @@ export class BrewSaveHarness {
         useValue: {
           uploadToVisualizer: (brew: Brew) => {
             visualizer.push(brew.config.uuid);
+            this.uploadedNotes.push(brew.note);
             return Promise.resolve();
           },
         },

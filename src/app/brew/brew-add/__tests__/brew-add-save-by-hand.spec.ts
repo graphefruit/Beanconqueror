@@ -131,6 +131,7 @@ describe('A new brew saved by hand', () => {
       world.connectXenia(answer);
       await world.start();
       await world.openNew();
+      world.record();
       await world.save();
     };
 
@@ -154,14 +155,16 @@ describe('A new brew saved by hand', () => {
       expect(world.formClosed()).toBeTrue();
     });
 
-    itKnownWrong(
-      'is stored once',
-      'the log follows with a second save',
-      async () => {
-        await save(() => Promise.resolve(Response.json(log)));
+    it('is uploaded without the log', async () => {
+      await save(() => Promise.resolve(Response.json(log)));
 
-        expect(world.db.writes('BREWS')).toBe(1);
-      },
-    );
+      expect(world.uploadedNotes).toEqual(['']);
+    });
+
+    it('is stored once', async () => {
+      await save(() => Promise.resolve(Response.json(log)));
+
+      expect(world.db.writes('BREWS')).toBe(1);
+    });
   });
 });

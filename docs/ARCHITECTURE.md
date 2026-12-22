@@ -335,8 +335,10 @@ writes:
   holds and how it closes. It stays open for an error before the brew is
   stored as well, which is reported with its technical cause
   (`BREW_NOT_SAVED`). A new brew is stored from a copy, so a failed try leaves
-  nothing of itself in the form. A graph that could not be written never keeps
-  the brew from being stored; the user is told once it is
+  nothing of itself in the form. It is stored once: the log of a machine that
+  keeps one is read before, for five seconds at most, and goes into the note;
+  the steps that follow get the note without it. A graph that could not be
+  written never keeps the brew from being stored; the user is told once it is
   (`BREW_GRAPH_NOT_SAVED`). What follows the stored brew (photos, machine,
   upload, opening date, statistics) is listed for each way of saving in
   `src/stores/brews/brew-follow-ups.ts`, the quick repeat of the card
