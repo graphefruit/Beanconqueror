@@ -739,8 +739,9 @@ new code ◀─signal── CollectionStore      entries
   `PreparationCommands.saveTool`, into the stored method and without the
   form's other changes, and deletes one through `deleteTool`: the brews of
   the method lose the tool as stored (`brewsWithoutTool`), nothing else of
-  them changes. Sorting the tools changes the form's copy, which its "Save"
-  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  them changes. Sorting the tools stores their order alone (`sortTools`), so
+  one deleted since the dialog opened stays deleted. The tool chooser
+  (`preparation-tool-modal-select`, opened only by
   `appEntityPicker="preparation-tool"`) reads the store and returns the
   tools in their stored order. The custom parameters dialog
   (`preparation-custom-parameters`) edits a copy of the entry; it and its

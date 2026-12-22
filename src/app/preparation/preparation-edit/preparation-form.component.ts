@@ -686,10 +686,13 @@ export class PreparationFormComponent implements OnInit {
    * when they could not be stored; the user has been told.
    */
   private async storeChangedTools(uuid: string): Promise<boolean> {
-    const changed = changedTools(
-      this.draft().tools,
-      this.stored()?.tools ?? [],
-    );
+    const stored = this.stored();
+    if (stored) {
+      // One deleted since their page was open is gone, not added by the form.
+      this.draft.set(this.withToolsNow(stored));
+      this.storedTools.set(preparationDraft(stored).tools);
+    }
+    const changed = changedTools(this.draft().tools, stored?.tools ?? []);
     if (changed.length === 0) {
       return true;
     }
