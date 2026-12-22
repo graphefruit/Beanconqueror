@@ -349,7 +349,9 @@ writes:
   the stored brew (photos, machine, upload, opening date, statistics) is listed
   for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
   repeat of the card included: a step that fails is logged, the others run and
-  the form closes.
+  the form closes. The upload of a new brew then goes on without its form. An
+  edited brew replaces the stored one as a whole, but for the id that upload got
+  from Visualizer meanwhile (`BrewCommands.update()`).
 - `applyChanges({ update, remove, add })` is the one way to write several
   entries of a collection with a single save: it replaces, removes and adds,
   in this order, and stores all of it or nothing. `updateMany(entries)`,

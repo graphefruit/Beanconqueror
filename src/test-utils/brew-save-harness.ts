@@ -150,6 +150,8 @@ export class BrewSaveHarness {
   public readonly caffeineAt: Date[] = [];
   /** The note as Visualizer got it, for each entry of `visualizer`. */
   public readonly uploadedNotes: string[] = [];
+  /** The shot each entry of `visualizer` replaces there, '' for a new one. */
+  public readonly replacedShots: string[] = [];
   private readonly told: Omit<FollowUps, 'opened'> = {
     machine: [],
     visualizer: [],
@@ -413,6 +415,7 @@ export class BrewSaveHarness {
           uploadToVisualizer: (brew: Brew) => {
             visualizer.push(brew.config.uuid);
             this.uploadedNotes.push(brew.note);
+            this.replacedShots.push(brew.customInformation.visualizer_id);
             return Promise.resolve();
           },
         },

@@ -5,6 +5,7 @@ import {
   StorageAddOptions,
   StorageWriteOptions,
 } from '../../classes/storageClass';
+import { IBrew } from '../../interfaces/brew/iBrew';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -43,12 +44,24 @@ export class BrewCommands {
     return this.inTurn(() => this.brews.addAndConfirm(brew, options));
   }
 
-  /** Stores the brew of the edit form in place of the stored one. */
+  /**
+   * Stores the brew of the edit form in place of the stored one. The upload of
+   * a new brew goes on after its form has closed: an id that the stored one got
+   * from Visualizer meanwhile stays, and `brew` gets it for the next upload.
+   */
   public update(
     brew: Brew,
     options: StorageWriteOptions = {},
   ): Promise<boolean> {
-    return this.inTurn(() => this.brews.update(brew, options));
+    return this.inTurn(() => {
+      const stored = this.brews.getByUUID(brew.config.uuid) as
+        IBrew | undefined;
+      const visualizerId = stored?.customInformation?.visualizer_id;
+      if (visualizerId) {
+        brew.customInformation.visualizer_id = visualizerId;
+      }
+      return this.brews.update(brew, options);
+    });
   }
 
   public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {

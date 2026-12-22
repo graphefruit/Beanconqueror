@@ -85,6 +85,7 @@ describe('BrewEditComponent around saving', () => {
         stub(UIImage, uiImage),
         stub(CoffeeBluetoothDevicesService, { getScale: () => scale }),
         stub(UIBrewStorage, {
+          getByUUID: (): undefined => undefined,
           update: jasmine.createSpy('update').and.resolveTo(true),
         }),
         stub(UIFileHelper, { deleteInternalFile: () => Promise.resolve() }),

@@ -116,6 +116,18 @@ describe('BrewCommands', () => {
     expect(storedOne('a').favourite).toBeTrue();
   });
 
+  it('keeps the visualizer id that a brew got while it was edited, and gives it to the edited one', async () => {
+    const edited = storage.getEntryByUUID('a');
+    edited.note = 'edited';
+    await commands.setVisualizerId('a', 'shot-1');
+
+    expect(await commands.update(edited)).toBeTrue();
+
+    expect(storedOne('a').note).toBe('edited');
+    expect(storedOne('a').customInformation.visualizer_id).toBe('shot-1');
+    expect(edited.customInformation.visualizer_id).toBe('shot-1');
+  });
+
   it('marks the best brew and takes the mark off the former one of its bean with one save', async () => {
     const writes = db.writes('BREWS');
 

@@ -1,3 +1,6 @@
+import { TestBed } from '@angular/core/testing';
+
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import {
   BrewSaveHarness,
   recordedFlow,
@@ -44,6 +47,16 @@ describe('An edited brew that is saved', () => {
     expect([...world.disk.files]).toEqual([
       [flow_profile, JSON.stringify(recordedFlow())],
     ]);
+  });
+
+  // The upload of a new brew goes on after its form has closed.
+  it('keeps the id it got from Visualizer meanwhile, and replaces that shot there', async () => {
+    await TestBed.inject(BrewCommands).setVisualizerId('last', 'shot-1');
+
+    await world.save();
+
+    expect(world.brews()[0].customInformation.visualizer_id).toBe('shot-1');
+    expect(world.replacedShots).toEqual(['shot-1']);
   });
 
   it('is told to nobody while it could not be stored', async () => {
