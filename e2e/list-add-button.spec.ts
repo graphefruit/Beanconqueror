@@ -39,10 +39,12 @@ const LISTS: List[] = [
       await expect(page).toHaveURL(/\/home\/beans$/);
     },
     add: 'Add bean',
-    card: 'beans bean-information',
+    card: 'beans app-bean-card',
     options: /^More actions for /,
-    collapse: 'Collapse bean list items',
+    expand: (card) =>
+      card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) => page.getByRole('textbox', { name: /^Name/ }),
+    search: 'Search beans',
   },
   {
     name: 'grinders',

@@ -8,6 +8,7 @@ import {
   ChoiceOption,
   ChoiceSheetComponent,
   CHOSEN_ROLE,
+  LINK_ROLE,
 } from '../choice-sheet.component';
 
 const OPTIONS: readonly ChoiceOption<string>[] = [
@@ -37,6 +38,7 @@ describe('ChoiceSheetComponent', () => {
       LIGHT_KEY: 'Light',
       DARK_KEY: 'Dark',
       HINT_KEY: 'Easy on the eyes',
+      GROUP_KEY: 'Night',
     });
     translate.use('en');
     fixture = TestBed.createComponent(ChoiceSheetComponent<string>);
@@ -116,6 +118,53 @@ describe('ChoiceSheetComponent', () => {
     (close as HTMLElement).click();
 
     expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
+
+  it('keeps the values in one card without heads', () => {
+    expect(element().querySelectorAll('h2, [role="group"]').length).toBe(0);
+    expect(element().querySelectorAll('ion-list').length).toBe(1);
+  });
+
+  it('puts the values below a head into a card of their own named by it, all in one choice', () => {
+    fixture.componentRef.setInput('options', [
+      OPTIONS[0],
+      { ...OPTIONS[1], head: 'GROUP_KEY' },
+    ]);
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('ion-list').length).toBe(2);
+    const groups = [...element().querySelectorAll('[role="group"]')];
+    expect(groups.length).toBe(1);
+    const head = element().querySelector('h2');
+    expect(head.textContent.trim()).toBe('Night');
+    expect(groups[0].getAttribute('aria-labelledby')).toBe(head.id);
+    expect(
+      [...groups[0].querySelectorAll('ion-radio .label')].map(
+        (label) => label.textContent,
+      ),
+    ).toEqual(['Dark']);
+    expect(element().querySelectorAll('ion-radio-group').length).toBe(1);
+  });
+
+  it('shows no row below the values without a link', () => {
+    expect(element().querySelectorAll('ion-list').length).toBe(1);
+  });
+
+  it('closes with the link role from the row below the values', () => {
+    fixture.componentRef.setInput('link', {
+      label: 'LIGHT_KEY',
+      hint: 'HINT_KEY',
+    });
+    fixture.detectChanges();
+    const row = element()
+      .querySelectorAll('ion-list')[1]
+      .querySelector('ion-item');
+    expect(
+      [...row.querySelectorAll('.label, .hint')].map((one) => one.textContent),
+    ).toEqual(['Light', 'Easy on the eyes']);
+    (row as HTMLElement).click();
+
+    expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, LINK_ROLE);
   });
 });
 

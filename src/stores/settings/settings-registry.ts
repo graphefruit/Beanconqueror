@@ -788,6 +788,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'show_archived_mills',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_MILLS',
     },
+    {
+      id: 'archive.roastingMachines',
+      kind: 'toggle',
+      field: 'show_archived_roasting_machines',
+      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_ROASTING_MACHINES',
+      visible: (s) => s.show_roasting_section,
+      parent: 'sections.roasting',
+    },
   ]),
   ...rows('allgemein', 'statistics', [
     {
@@ -1010,7 +1018,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'ai.model',
-      kind: 'text',
+      kind: 'select',
       field: 'cloud_ai_model',
       labelKey: 'CLOUD_AI_MODEL',
       visible: cloudAi,
@@ -1018,7 +1026,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'ai.promptAppendix',
-      kind: 'text',
+      kind: 'select',
       field: 'cloud_ai_prompt_appendix',
       labelKey: 'CLOUD_AI_PROMPT_APPENDIX',
       visible: cloudAi,

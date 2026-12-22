@@ -2,19 +2,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
-  IonIcon,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { closeSrSheet, openSrSheet, SR_APPLY } from './sr-sheet';
 
 /**
@@ -26,34 +21,15 @@ import { closeSrSheet, openSrSheet, SR_APPLY } from './sr-sheet';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
-    IonIcon,
-    IonToolbar,
   ],
   styleUrl: './sr-sheet.scss',
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="sr-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <h1 class="sr-sheet-title">{{ title() }}</h1>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content>
       <div class="sr-body">
         <p class="sr-text">{{ text() }}</p>
@@ -85,10 +61,6 @@ export class SrConfirmSheetComponent {
   public readonly text = input.required<string>();
   /** The word of the answer, e.g. "Überschreiben". */
   public readonly confirm = input.required<string>();
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   /** Resolves true only for the answer, not for Cancel, ✕ or a tap beside. */
   public static async ask(

@@ -7,7 +7,17 @@ import {
   type BeanDataSet,
 } from './bean-data';
 import { BEAN_TEST_NOW, type StoredBean } from './beans';
-import { openFromProfile } from './profile';
+import {
+  cardAction,
+  cardFacts,
+  cardSubline,
+  listCard,
+  listCardButton,
+  listCards,
+  listNames,
+  openListCard,
+} from './list-cards';
+import { openFromProfile, profileHub, showProfileHub } from './profile';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
 import type { SyntheticBeanInformation } from './synthetic-data';
@@ -73,6 +83,7 @@ export interface StoredGreenBean {
 export interface RoastingTestSettings {
   show_roasting_section: boolean;
   show_archived_mills: boolean;
+  show_archived_roasting_machines?: boolean;
   show_archived_green_beans: boolean;
   green_bean_sort?: Record<
     'OPEN' | 'ARCHIVED',
@@ -241,7 +252,7 @@ export function createRoastingDataSet(
 
 /**
  * Starts the app as an installation that holds the roasting data set, with the browser clock at
- * `BEAN_TEST_NOW`, and shows the green bean page, the first page of the roasting section.
+ * `BEAN_TEST_NOW`, and shows the green coffee list, opened from the profile.
  */
 export async function startWithGreenBeans(
   page: Page,
@@ -256,27 +267,26 @@ export async function startWithGreenBeans(
   ).toBeVisible();
 }
 
-/** Like `startWithGreenBeans`, then shows the roasting machine page through its tab. */
+/**
+ * Starts the app as an installation that holds the roasting data set, with the browser clock at
+ * `BEAN_TEST_NOW`, and shows the roasting machines from the profile.
+ */
 export async function startWithRoastingMachines(
   page: Page,
   data: object = createRoastingDataSet(),
 ): Promise<void> {
-  await startWithGreenBeans(page, data);
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
   await openRoastingMachinePage(page);
 }
 
-/** The tabs at the bottom of the roasting section. */
-export function sectionTab(
-  page: Page,
-  name: 'Green Beans' | 'Roasting Machines',
-): Locator {
-  return page.locator('app-roasting-section ion-tab-bar').getByRole('tab', {
-    name,
-  });
-}
-
+/** The row of the profile that leads to the roasting machines. */
 export async function openRoastingMachinePage(page: Page): Promise<void> {
-  await sectionTab(page, 'Roasting Machines').click();
+  await showProfileHub(page);
+  await profileHub(page)
+    .getByRole('button', { name: /^Roasting machines/i })
+    .click();
   await expect(
     page.getByRole('button', { name: 'Add roasting machine' }),
   ).toBeVisible();
@@ -284,49 +294,61 @@ export async function openRoastingMachinePage(page: Page): Promise<void> {
 
 // Roasting machines ----------------------------------------------------------------------------
 
-/** The cards of the machine page. A card has neither a role nor a name, so it is found by its element. */
-export function machineCards(page: Page): Locator {
-  return page
-    .locator('roasting-machine-information-card')
-    .filter({ visible: true });
-}
+/** The cards of the machine list, as every equipment list has them. */
+export const machineCards = listCards;
+export const machineCard = listCard;
+export const machineCardButton = listCardButton;
+export const machineNames = listNames;
+export const machineSubline = cardSubline;
+export const machineFacts = cardFacts;
+export const openMachineCard = openListCard;
+export const machineAction = cardAction;
 
-export function machineCard(page: Page, name: string): Locator {
-  return machineCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
+/** The last row of the list, "Archive · 1 roasting machine", there only while machines are archived. */
+export function machineArchiveRow(page: Page): Locator {
+  return page.getByRole('button', {
+    name: /^Archive, \d+ roasting machines?$/,
   });
 }
 
-/** The names of the machine cards on screen, from top to bottom. */
-export async function machineNames(page: Page): Promise<string[]> {
-  return (await machineCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
-  );
+/** The page of a machine, not the list left open below it in the stack. */
+export function machineDetailPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-roasting-machine-detail-page');
 }
 
-/** One of the tabs "Current" and "Archive" above the machine list. */
-export function machineSegment(
-  page: Page,
-  name: 'Current' | 'Archive',
-): Locator {
-  return page
-    .locator('app-roasting-machine')
-    .getByRole('tab', { name, exact: true });
+/** The page "Roasts" with every roast of a green bean or a machine. */
+export function roastHistoryPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-roast-history-page');
 }
 
-/** Opens the menu of a card ("More actions for …") of either page. */
+/** The rows of a roast history: the green bean and the line below it as said. */
+export function roastRows(scope: Locator): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return scope.locator('app-roast-rows ion-item.roast');
+}
+
+/**
+ * A dialog of the machines by its title. Ionic puts the content into the
+ * dialog through a slot, so it is found by its element: the dialog role sits
+ * in the shadow root and holds none of the content.
+ */
+export function machineDialog(page: Page, title: string): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('ion-modal').filter({
+    has: page.getByRole('heading', { level: 1, name: title, exact: true }),
+  });
+}
+
+/** The sheet that chooses the machine of a roast. */
+export function machinePickSheet(page: Page): Locator {
+  return machineDialog(page, 'Choose roasting machine');
+}
+
+/** Opens the menu of a card ("More actions for …") of the green bean page. */
 export async function openCardMenu(card: Locator, name: string): Promise<void> {
   await card.getByRole('button', { name: `More actions for ${name}` }).click();
-}
-
-/** Opens the menu of a machine card and picks an entry. */
-export async function machineAction(
-  page: Page,
-  name: string,
-  action: string,
-): Promise<void> {
-  await openCardMenu(machineCard(page, name), name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /** The entries of the menu of a card, which is closed again. */
@@ -357,6 +379,8 @@ export function textField(page: Page, name: string | RegExp): Locator {
 export interface StoredRoast {
   roaster_machine: string;
   bean_uuid: string;
+  green_bean_weight: number;
+  roast_length: number;
 }
 
 /** The stored beans with this name, with their roast and their origins. */
@@ -391,38 +415,88 @@ export async function storedMachine(
 
 // Green beans ----------------------------------------------------------------------------------
 
+/** The cards of the green coffee list. A card has no role of its own, so it is found by its element. */
 export function greenBeanCards(page: Page): Locator {
-  return page.locator('green-bean-information').filter({ visible: true });
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-green-bean-card').filter({ visible: true });
 }
 
-export function greenBeanCard(page: Page, name: string): Locator {
-  return greenBeanCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
+/** The head button of a card: named by the green bean and what follows the name. */
+function cardHead(page: Page, name: string): Locator {
+  return page.getByRole('button', {
+    name: new RegExp(`^${escapeRegExp(name)} ?(,|$)`),
   });
 }
 
+export function greenBeanCard(page: Page, name: string): Locator {
+  return greenBeanCards(page).filter({ has: cardHead(page, name) });
+}
+
+/** The names of the cards on screen, from top to bottom. */
 export async function greenBeanNames(page: Page): Promise<string[]> {
-  return (await greenBeanCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
-  );
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return greenBeanCards(page)
+    .locator('.title')
+    .evaluateAll((titles) =>
+      titles.map((title) =>
+        [...title.childNodes]
+          .filter((node) =>
+            node instanceof HTMLElement
+              ? !node.classList.contains('visually-hidden')
+              : node.nodeType === Node.TEXT_NODE,
+          )
+          .map((node) => node.textContent)
+          .join('')
+          .trim(),
+      ),
+    );
 }
 
-/** One of the tabs "Roastable" and "Archive" above the green bean list. */
-export function greenBeanSegment(
+/** Opens the card of a green bean, so its buttons show. */
+export async function openGreenBeanCard(
   page: Page,
-  name: 'Roastable' | 'Archive',
-): Locator {
-  return page
-    .locator('app-green-beans')
-    .getByRole('tab', { name, exact: true });
+  name: string,
+): Promise<Locator> {
+  const card = greenBeanCard(page, name);
+  const head = card.locator(cardHead(page, name)).first();
+  if ((await head.getAttribute('aria-expanded')) !== 'true') {
+    await head.click();
+  }
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  return card;
 }
 
+/** The roast mask; Ionic puts its content into the dialog through a slot. */
+export function roastMask(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('ion-modal').filter({
+    has: page.getByRole('heading', { level: 1, name: /^(Roast|Edit roast)$/ }),
+  });
+}
+
+/**
+ * The pieces of the head of the roast mask ("Brazil Cerrado", "green bean", "3,500 g left"),
+ * each as it is read: the dots between them are hidden from screen readers.
+ */
+export function roastHeadPieces(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return roastMask(page).locator('.head-line app-pieces .piece');
+}
+
+/** The sheet before deleting a green bean; Ionic puts its content into the dialog through a slot. */
+export function deleteSheet(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-delete-sheet');
+}
+
+/** Opens the card of a green bean and picks an entry of its sheet "More actions". */
 export async function greenBeanAction(
   page: Page,
   name: string,
   action: string,
 ): Promise<void> {
-  await openCardMenu(greenBeanCard(page, name), name);
+  const card = await openGreenBeanCard(page, name);
+  await openCardMenu(card, name);
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
@@ -435,4 +509,8 @@ export async function storedGreenBean(
   name: string,
 ): Promise<StoredGreenBean | undefined> {
   return (await storedGreenBeans(page)).find((bean) => bean.name === name);
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

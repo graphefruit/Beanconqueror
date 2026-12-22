@@ -10,14 +10,18 @@ import {
  * A row that shows a setting with its chosen value and opens the choice
  * (a sheet, a centred dialog on tablets) instead of a select. It is named
  * "Label, value", so the value is heard with the setting, and says that it
- * opens a dialog. Placed in an ion-item of a card of rows.
+ * opens a dialog. Placed in an ion-item of a card of rows. At most one
+ * button (`action`) may follow at the end, reached after the row; it moves
+ * below the row where both do not fit beside each other.
  */
 @Component({
   selector: 'app-choice-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.with-action]': '!!action()' },
   template: `
     <button
       type="button"
+      class="choice"
       aria-haspopup="dialog"
       [id]="controlId()"
       [attr.aria-label]="name()"
@@ -26,12 +30,24 @@ import {
     >
       <span class="text"
         ><span class="label">{{ label() }}</span
-        >&ngsp;<span class="value">{{ valueLabel() }}</span></span
+        >&ngsp;<span class="value" [class.code]="code()">{{
+          valueLabel()
+        }}</span></span
       >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M9 5l7 7-7 7" />
       </svg>
     </button>
+    @if (action(); as label) {
+      <button
+        type="button"
+        class="act bq-outline-pill bq-outline-pill-words"
+        [attr.aria-label]="actionName() || null"
+        (click)="act.emit()"
+      >
+        {{ label }}
+      </button>
+    }
     <!-- Below the button, so the text shown on it is its name (label in name). -->
     @if (description()) {
       <span class="description" [id]="descriptionId()">{{
@@ -47,7 +63,7 @@ import {
       min-width: 0;
     }
 
-    button {
+    .choice {
       display: flex;
       align-items: center;
       gap: var(--bq-space-3);
@@ -64,17 +80,17 @@ import {
     }
 
     /* The whole row, its quiet line too, opens the choice. */
-    button::after {
+    .choice::after {
       content: '';
       position: absolute;
       inset: 0;
     }
 
-    button:focus-visible {
+    .choice:focus-visible {
       outline: none;
     }
 
-    button:focus-visible::after {
+    .choice:focus-visible::after {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
@@ -100,7 +116,31 @@ import {
       overflow-wrap: break-word;
     }
 
+    :host(.with-action) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--bq-space-3);
+    }
+
+    :host(.with-action) .choice {
+      flex: 1 1 0;
+      width: auto;
+      min-width: min(100%, 10em);
+    }
+
+    /* The pill of an opened card (bq-outline-pill-words), 40 high, over
+       the row that opens the choice. */
+    .act {
+      z-index: 1;
+      flex: none;
+      max-width: 100%;
+      min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
+      margin-inline-start: auto;
+    }
+
     .description {
+      flex-basis: 100%;
       display: block;
       margin-top: calc(-1 * var(--bq-space-2));
       padding-bottom: var(--bq-space-2);
@@ -118,6 +158,10 @@ import {
       text-align: end;
       hyphens: auto;
       overflow-wrap: break-word;
+    }
+
+    .code {
+      font-family: var(--bq-font-family-code);
     }
 
     svg {
@@ -141,15 +185,28 @@ export class ChoiceRowComponent {
   public readonly valueLabel = input.required<string>();
   /** Id of the button, which a jump from the settings search focuses. */
   public readonly controlId = input.required<string>();
+  /** The value is typed exactly as shown, e.g. a model name: in a monospace font. */
+  public readonly code = input(false);
   /** A quiet line under the name. */
   public readonly description = input('');
   /** Id of a further text that describes the row, e.g. a warning below it. */
   public readonly describedFrom = input<string | null>(null);
+  /**
+   * The name when the shown text reads badly aloud ("Portion 1 · 25 g");
+   * it keeps the shown words, so speech input still finds the row.
+   */
+  public readonly said = input('');
   /** The row was tapped: the page opens the choice. */
   public readonly opened = output();
+  /** The one button at the end of the row, e.g. "Brew"; none when empty. */
+  public readonly action = input('');
+  /** Its name for a screen reader, with what it acts on: "Brew, Portion 2, K1-2". */
+  public readonly actionName = input('');
+  /** The button at the end was tapped. */
+  public readonly act = output();
 
   protected readonly name = computed(
-    () => `${this.label()}, ${this.valueLabel()}`,
+    () => this.said() || `${this.label()}, ${this.valueLabel()}`,
   );
   protected readonly descriptionId = computed(
     () => `${this.controlId()}-description`,

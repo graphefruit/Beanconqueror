@@ -11,6 +11,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UIHelper } from '../../../../services/uiHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import {
@@ -77,6 +78,7 @@ describe('devices group', () => {
   let infoToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let announce: jasmine.Spy;
+  let openExternalWebpage: jasmine.Spy;
 
   async function show<T>(
     component: new (...args: never[]) => T,
@@ -96,7 +98,9 @@ describe('devices group', () => {
     infoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     announceUndone = jasmine.createSpy('announceUndone');
     announce = jasmine.createSpy('announce').and.returnValue(true);
+    openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     harness = new SectionHarness<unknown>(component, [
+      { provide: UIHelper, useValue: { openExternalWebpage } },
       provideRouter([]),
       { provide: PreparationStore, useValue: { entries: preparations } },
       { provide: UIPreparationHelper, useValue: { connectDevice } },
@@ -264,6 +268,10 @@ describe('devices group', () => {
 
       expect(nameOf(item('Move 2'))).toContain('Bluetooth · on “Espresso”');
       expect(nameOf(item('Sanremo YOU'))).toContain('Wi-Fi · on “Sanremo”');
+      // The picture of the method, not a cup for every machine.
+      expect(
+        item('Move 2').querySelector('app-thumb ion-icon').getAttribute('name'),
+      ).toBe('beanconqueror-preparation-custom');
 
       item('Move 2').click();
       await harness.settle();
@@ -1350,7 +1358,7 @@ describe('devices group', () => {
     it('show the pressure sensor without a switch to maximise', async () => {
       await show(PressureDeviceComponent, { pressure_threshold_active: true });
 
-      expect(nameOf(item('Live graph'))).toContain('off');
+      expect(nameOf(item('Live graph'))).toContain('Full screen on');
       expect(
         toggles().filter((each) => nameOf(each).includes('Maximize')),
       ).toEqual([]);
@@ -1373,6 +1381,32 @@ describe('devices group', () => {
         '/home/profile/info/logs?focus=logs.bluetooth',
       );
     });
+
+    for (const [name, page] of [
+      ['scale', ScaleDeviceComponent],
+      ['pressure sensor', PressureDeviceComponent],
+      ['thermometer', TemperatureDeviceComponent],
+      ['refractometer', RefractometerDeviceComponent],
+    ] as [string, new (...args: never[]) => unknown][]) {
+      it(`links the page of the ${name} to the compatible devices on the website instead of listing them`, async () => {
+        await show(page);
+        const links = harness.element.querySelectorAll<HTMLAnchorElement>(
+          'app-compatible-devices-link a',
+        );
+        expect(links.length).toBe(1);
+        expect(links[0].textContent).toContain(
+          'Compatible devices on beanconqueror.com',
+        );
+        expect(harness.element.textContent).not.toContain('Supported');
+
+        const click = new MouseEvent('click', { cancelable: true });
+        links[0].dispatchEvent(click);
+        expect(click.defaultPrevented).toBeTrue();
+        expect(openExternalWebpage).toHaveBeenCalledOnceWith(
+          'https://beanconqueror.com/blog/compatible-devices/',
+        );
+      });
+    }
 
     it('stores the values of the thermometer', async () => {
       await show(TemperatureDeviceComponent, {

@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   provideZonelessChangeDetection,
+  signal,
+  WritableSignal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -14,16 +16,12 @@ import { BeanModalSelectComponent } from '../../app/beans/bean-modal-select/bean
 import { MillModalSelectComponent } from '../../app/mill/mill-modal-select/mill-modal-select.component';
 import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { PreparationToolModalSelectComponent } from '../../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
-import { RoastingMachineModalSelectComponent } from '../../app/roasting-section/roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
 import { WaterModalSelectComponent } from '../../app/water-section/water/water-modal-select/water-modal-select.component';
-import { AppEvent } from '../../classes/appEvent/appEvent';
-import { AppEventType } from '../../enums/appEvent/appEvent';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
-import { UIMillStorage } from '../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
-import { UIWaterStorage } from '../../services/uiWaterStorage';
+import { BeanStore } from '../../stores/beans/bean.store';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { WaterStore } from '../../stores/waters/water.store';
 import { EntityKind, EntityPickerDirective } from '../entity-picker.directive';
 
 interface ShownModal {
@@ -32,10 +30,10 @@ interface ShownModal {
   id: string;
 }
 
-const NAMES: Record<string, string> = {
-  a: 'Comandante',
-  b: 'Niche',
-};
+const NAMED = [
+  { name: 'Comandante', config: { uuid: 'a' } },
+  { name: 'Niche', config: { uuid: 'b' } },
+];
 
 const BURR = {
   archived: false,
@@ -71,10 +69,16 @@ const MIGNON = {
   ],
 };
 
-const PREPARATIONS: Record<string, { tools: unknown[] }> = {
-  p1: { tools: [{ name: 'Basket 18 g', config: { uuid: 't1' } }] },
-  p2: { tools: [{ name: 'Paper filter', config: { uuid: 't2' } }] },
-};
+const PREPARATIONS = [
+  {
+    config: { uuid: 'p1' },
+    tools: [{ name: 'Basket 18 g', config: { uuid: 't1' } }],
+  },
+  {
+    config: { uuid: 'p2' },
+    tools: [{ name: 'Paper filter', config: { uuid: 't2' } }],
+  },
+];
 
 @Component({
   imports: [EntityPickerDirective, FormsModule],
@@ -126,7 +130,7 @@ class BurrHostComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<input
     [formControl]="control"
-    appEntityPicker="roasting-machine"
+    appEntityPicker="water"
     [showFinished]="false"
   />`,
 })
@@ -137,14 +141,15 @@ class FormControlHostComponent {
 describe('EntityPickerDirective', () => {
   let shown: ShownModal[];
   let answer: { selected_values: string[]; selected_burr?: string };
-  let dispatched: AppEvent<unknown>[];
-
-  const named = { getByUUID: (_uuid: string) => ({ name: NAMES[_uuid] }) };
+  let dispatch: jasmine.Spy;
+  let mills: WritableSignal<unknown[]>;
 
   beforeEach(() => {
     shown = [];
     answer = undefined;
-    dispatched = [];
+    dispatch = jasmine.createSpy('dispatch');
+    mills = signal([DF64, MIGNON, ...NAMED]);
+    const named = { entries: signal(NAMED) };
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
@@ -161,29 +166,15 @@ describe('EntityPickerDirective', () => {
             },
           },
         },
+        { provide: MillStore, useValue: { entries: mills } },
+        { provide: BeanStore, useValue: named },
+        { provide: WaterStore, useValue: named },
         {
-          provide: UIMillStorage,
-          useValue: {
-            getByUUID: (_uuid: string) =>
-              ({ df64: DF64, mignon: MIGNON })[_uuid] ?? named.getByUUID(_uuid),
-          },
+          provide: PreparationStore,
+          useValue: { entries: signal([...PREPARATIONS, ...NAMED]) },
         },
-        { provide: UIBeanStorage, useValue: named },
-        { provide: UIWaterStorage, useValue: named },
-        { provide: UIRoastingMachineStorage, useValue: named },
-        {
-          provide: UIPreparationStorage,
-          useValue: {
-            getByUUID: (_uuid: string) =>
-              PREPARATIONS[_uuid] ?? { name: NAMES[_uuid] },
-          },
-        },
-        {
-          provide: EventQueueService,
-          useValue: {
-            dispatch: (_e: AppEvent<unknown>) => dispatched.push(_e),
-          },
-        },
+        // Nothing may go over the old event bus any more.
+        { provide: EventQueueService, useValue: { dispatch } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -309,15 +300,26 @@ describe('EntityPickerDirective', () => {
     expect(field(fixture).selectedText).toBe('Niche');
   });
 
-  it('tells the brew form once that the method changed', async () => {
+  it('shows the new name once the entry is renamed in its store', async () => {
+    const fixture = await render(ModelHostComponent, (_h) => {
+      _h.value = 'a';
+    });
+    expect(field(fixture).selectedText).toBe('Comandante');
+
+    mills.set([{ name: 'Comandante C40', config: { uuid: 'a' } }]);
+    await fixture.whenStable();
+
+    expect(field(fixture).selectedText).toBe('Comandante C40');
+  });
+
+  it('tells of a chosen method once, by the change of the model alone', async () => {
     const fixture = await render(ModelHostComponent, (_h) => {
       _h.kind = 'preparation';
     });
     await pick(fixture, { selected_values: ['b'] });
     expect(fixture.componentInstance.value).toBe('b');
     expect(fixture.componentInstance.changes).toBe(1);
-    expect(dispatched.length).toBe(1);
-    expect(dispatched[0].type).toBe(AppEventType.PREPARATION_SELECTION_CHANGED);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('names a tool of the method it belongs to', async () => {
@@ -351,7 +353,7 @@ describe('EntityPickerDirective', () => {
 
     await pick(fixture, { selected_values: ['b'] });
 
-    expect(shown[0].component).toBe(RoastingMachineModalSelectComponent);
+    expect(shown[0].component).toBe(WaterModalSelectComponent);
     expect(shown[0].componentProps).toEqual(
       jasmine.objectContaining({ selectedValues: ['a'], showFinished: false }),
     );

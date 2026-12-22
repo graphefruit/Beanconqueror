@@ -3,7 +3,6 @@ import {
   brewBeansView,
   NamedBean,
   partTitles,
-  shareOfBean,
 } from '../brew-bean-names';
 
 const BEANS: Record<string, NamedBean> = {
@@ -132,16 +131,5 @@ describe('brew bean names', () => {
 
     expect(view.name).toBe('Kenya');
     expect(view.shares).toEqual([]);
-  });
-
-  it('finds the share of a bean, none for a single bean or an empty place', () => {
-    const view = brewBeansView(brew(['A', 'X']), beanOf, TEXTS);
-
-    expect(shareOfBean(view, 'A')?.grindWeight).toBe(9);
-    expect(shareOfBean(view, '')).toBeUndefined();
-    expect(shareOfBean(view, 'B')).toBeUndefined();
-    expect(
-      shareOfBean(brewBeansView({ bean: 'A' }, beanOf, TEXTS), 'A'),
-    ).toBeUndefined();
   });
 });

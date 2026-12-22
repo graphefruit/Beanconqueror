@@ -7,11 +7,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
 import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
-import { BrewCuppingComponent } from '../app/brew/brew-cupping/brew-cupping.component';
 import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.component';
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
-import { BrewSortComponent } from '../app/brew/brew-sort/brew-sort.component';
+import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
@@ -25,8 +24,6 @@ import BREW_TRACKING from '../data/tracking/brewTracking';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
-import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
-import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { buildBeanUsage } from '../stores/beans/bean-usage.store';
@@ -40,13 +37,12 @@ import {
 } from '../stores/brews/brew-bean-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import {
-  brewFieldOrder,
   brewFieldVisible,
   clearsHiddenValue,
   managedBrewParameters,
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
-import { cuppingChartValues } from '../stores/cupping/cupping-rules';
+import { languageTag } from '../stores/core/number-text';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
 import { VesselStore } from '../stores/vessels/vessel.store';
@@ -118,20 +114,6 @@ export class UIBrewHelper {
     });
     return sortedBrews;
   }
-  public static sortBrewsASC(_sortingBrews: Array<Brew>): Array<Brew> {
-    const sortedBrews: Array<Brew> = _sortingBrews.sort((obj1, obj2) => {
-      if (obj1.config.unix_timestamp > obj2.config.unix_timestamp) {
-        return 1;
-      }
-      if (obj1.config.unix_timestamp < obj2.config.unix_timestamp) {
-        return -1;
-      }
-
-      return 0;
-    });
-    return sortedBrews;
-  }
-
   constructor() {
     this.uiBeanStorage.attachOnEvent().subscribe(() => {
       this.canBrewBoolean = undefined;
@@ -156,18 +138,6 @@ export class UIBrewHelper {
     return brewFieldVisible(
       _settingsField,
       _preparationField,
-      _useCustomPreparation,
-    );
-  }
-
-  public fieldOrder(
-    _settingsOrder: number,
-    _preparationOrder: number,
-    _useCustomPreparation: boolean,
-  ) {
-    return brewFieldOrder(
-      _settingsOrder,
-      _preparationOrder,
       _useCustomPreparation,
     );
   }
@@ -515,84 +485,6 @@ export class UIBrewHelper {
     writeBeansToSave(brew);
   }
 
-  public showCupping(_data: Brew): boolean {
-    return (
-      _data.cupping.dry_fragrance > 0 ||
-      _data.cupping.wet_aroma > 0 ||
-      _data.cupping.brightness > 0 ||
-      _data.cupping.flavor > 0 ||
-      _data.cupping.body > 0 ||
-      _data.cupping.finish > 0 ||
-      _data.cupping.sweetness > 0 ||
-      _data.cupping.clean_cup > 0 ||
-      _data.cupping.complexity > 0 ||
-      _data.cupping.uniformity > 0
-    );
-  }
-
-  public getCuppingChartData(_data: Brew | ICupping) {
-    const data: ICupping = _data instanceof Brew ? _data.cupping : _data;
-    const cuppingData = {
-      labels: [
-        this.translate.instant('CUPPING_SCORE_DRY_FRAGRANCE'),
-        this.translate.instant('CUPPING_SCORE_WET_AROMA'),
-        this.translate.instant('CUPPING_SCORE_BRIGHTNESS'),
-        this.translate.instant('CUPPING_SCORE_FLAVOR'),
-        this.translate.instant('CUPPING_SCORE_BODY'),
-        this.translate.instant('CUPPING_SCORE_FINISH'),
-        this.translate.instant('CUPPING_SCORE_SWEETNESS'),
-        this.translate.instant('CUPPING_SCORE_CLEAN_CUP'),
-        this.translate.instant('CUPPING_SCORE_COMPLEXITY'),
-        this.translate.instant('CUPPING_SCORE_UNIFORMITY'),
-      ],
-      datasets: [
-        {
-          fillColor: 'rgba(220,220,220,0.5)',
-          strokeColor: 'rgba(220,220,220,1)',
-          pointColor: 'rgba(220,220,220,1)',
-          pointStrokeColor: '#fff',
-          data: cuppingChartValues(data),
-        },
-      ],
-    };
-    const chartOptions = {
-      responsive: true,
-      title: {
-        display: false,
-        text: '',
-      },
-      plugins: {
-        legend: false,
-        tooltip: false,
-      },
-
-      scale: {
-        beginAtZero: true,
-        max: 10,
-        min: 0,
-        step: 0.1,
-      },
-      tooltips: {
-        // Disable the on-canvas tooltip
-        enabled: false,
-      },
-      maintainAspectRatio: true,
-      aspectRatio: 1,
-    };
-    const cuppingElementData = {
-      type: 'radar',
-      data: cuppingData,
-      options: chartOptions,
-    };
-    return cuppingElementData;
-  }
-
-  /**
-   * Quick actions, NFC tags and links can ask for a new brew while a brew form
-   * is still open. Both forms would save on BREW_AUTOMATIC_SAVE and close on
-   * CLOSE_BREW_SCREEN, so the open one is kept and no second one is opened.
-   * The preparation chooser counts as an open form, as the form follows it.
-   */
   public canOpenBrewFormIfNotShowMessage(): boolean {
     if (this.brewFormOpen) {
       void this.uiToast.showInfoToast('TOAST_BREW_ALREADY_OPEN');
@@ -790,6 +682,7 @@ export class UIBrewHelper {
     const modal = await this.modalController.create({
       component: BrewDetailComponent,
       id: BrewDetailComponent.COMPONENT_ID,
+      cssClass: 'bq-detail-modal',
       componentProps: { brew: _brew },
     });
     await modal.present();
@@ -797,33 +690,23 @@ export class UIBrewHelper {
   }
 
   public async cupBrew(_brew: Brew) {
-    const modal = await this.modalController.create({
-      component: BrewCuppingComponent,
-      id: BrewCuppingComponent.COMPONENT_ID,
-      componentProps: { brew: _brew },
+    this.uiAnalytics.trackEvent(
+      BREW_TRACKING.TITLE,
+      BREW_TRACKING.ACTIONS.CUPPING,
+    );
+    const at = Number(_brew.config.unix_timestamp);
+    const day = at
+      ? new Date(at * 1000).toLocaleDateString(
+          languageTag(this.translate.getCurrentLang() || 'en'),
+          { day: 'numeric', month: 'short' },
+        )
+      : '';
+    const parts = [_brew.getBean()?.name, _brew.getPreparation()?.name, day];
+    await CuppingPageComponent.open(this.modalController, {
+      kind: 'brew',
+      uuid: _brew.config.uuid,
+      context: parts.filter(Boolean).join(' · '),
     });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
-
-  public async showSort(_sort: IBrewPageSort) {
-    const brewSort: IBrewPageSort = this.uiHelper.cloneData(_sort);
-
-    const modal = await this.modalController.create({
-      component: BrewSortComponent,
-      componentProps: { brew_sort: brewSort },
-      id: BrewSortComponent.COMPONENT_ID,
-      cssClass: 'popover-actions',
-      breakpoints: [0, 0.75, 1],
-      initialBreakpoint: 1,
-    });
-    await modal.present();
-    const modalData = await modal.onWillDismiss();
-    if (modalData?.data?.brew_sort !== undefined) {
-      return modalData.data.brew_sort;
-    } else {
-      return undefined;
-    }
   }
 
   /**

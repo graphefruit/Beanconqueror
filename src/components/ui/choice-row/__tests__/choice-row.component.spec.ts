@@ -11,7 +11,12 @@ import { ChoiceRowComponent } from '../choice-row.component';
       [valueLabel]="value()"
       [description]="description()"
       [describedFrom]="warning()"
+      [said]="said()"
+      [code]="code()"
+      [action]="action()"
+      actionName="Brew, Portion 2, K1-2"
       (opened)="opened = opened + 1"
+      (act)="acted = acted + 1"
     />
     <p id="warning">Lowering hides ratings.</p>`,
 })
@@ -19,7 +24,11 @@ class HostComponent {
   public readonly value = signal('YYYY-MM-DD');
   public readonly description = signal('');
   public readonly warning = signal<string | null>(null);
+  public readonly said = signal('');
+  public readonly code = signal(false);
+  public readonly action = signal('');
   public opened = 0;
+  public acted = 0;
 }
 
 describe('ChoiceRowComponent', () => {
@@ -66,6 +75,27 @@ describe('ChoiceRowComponent', () => {
     expect(button().querySelector('.value')?.textContent).toBe('DD.MM.YYYY');
   });
 
+  it('shows a value typed exactly as shown, such as a model name, in a monospace font', async () => {
+    const value = () => button().querySelector('.value');
+    expect(getComputedStyle(value()).fontFamily).not.toContain('monospace');
+
+    fixture.componentInstance.code.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(value().classList).toContain('code');
+  });
+
+  it('is named as said when the shown words read badly aloud', async () => {
+    fixture.componentInstance.said.set('Date format, year, month, day');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(button().getAttribute('aria-label')).toBe(
+      'Date format, year, month, day',
+    );
+  });
+
   it('is described by its quiet line and a further text', async () => {
     fixture.componentInstance.description.set('As on the brew card');
     fixture.componentInstance.warning.set('warning');
@@ -95,10 +125,63 @@ describe('ChoiceRowComponent', () => {
     const line = (
       fixture.nativeElement as HTMLElement
     ).querySelector<HTMLElement>('.description');
+    // Hit testing finds only what is in the viewport; the dots of the specs
+    // run before push the fixture further down the page with every spec.
+    line.scrollIntoView();
     const { x, y, width, height } = line.getBoundingClientRect();
     (
       document.elementFromPoint(x + width / 2, y + height / 2) as HTMLElement
     ).click();
     expect(fixture.componentInstance.opened).toBe(1);
+  });
+
+  describe('with a button at the end', () => {
+    function buttons(): HTMLButtonElement[] {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ];
+    }
+
+    it('has none without an action', () => {
+      expect(buttons().length).toBe(1);
+    });
+
+    it('follows the row, named with what it acts on', async () => {
+      fixture.componentInstance.action.set('Brew');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const [row, act] = buttons();
+      expect(row).toBe(button());
+      expect(act.type).toBe('button');
+      expect(act.textContent?.trim()).toBe('Brew');
+      expect(act.getAttribute('aria-label')).toBe('Brew, Portion 2, K1-2');
+    });
+
+    it('looks like the words of an opened card, 15 on 1.25', async () => {
+      fixture.componentInstance.action.set('Brew');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const style = getComputedStyle(buttons()[1]);
+      expect(style.fontSize).toBe('15px');
+      expect(style.lineHeight).toBe('18.75px');
+      expect(style.fontWeight).toBe('500');
+    });
+
+    it('takes its own tap, above the row that opens the choice', async () => {
+      fixture.componentInstance.action.set('Brew');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const act = buttons()[1];
+      act.scrollIntoView();
+      const { x, y, width, height } = act.getBoundingClientRect();
+      (
+        document.elementFromPoint(x + width / 2, y + height / 2) as HTMLElement
+      ).click();
+      expect(fixture.componentInstance.acted).toBe(1);
+      expect(fixture.componentInstance.opened).toBe(0);
+    });
   });
 });

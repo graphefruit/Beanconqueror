@@ -15,6 +15,7 @@ import { _resetIOSDetectionForTests } from '@tanstack/angular-virtual';
 
 import { FOCUS_LOST_EVENT } from '../../../services/a11y/page-focus.service';
 import { UILog } from '../../../services/uiLog';
+import { advance, withMockClock } from '../../../test-utils/fake-clock';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -25,6 +26,8 @@ interface Item {
   height: number;
   /** Width to height: the row is as high as its width allows. */
   ratio?: number;
+  /** A row without a control, as the head of a day. */
+  head?: boolean;
 }
 
 /** The content above the rows, where a page shows it. */
@@ -45,7 +48,7 @@ function items(count: number, height = 100): Item[] {
   template: `
     <div
       id="scroller"
-      style="height: ${SCREEN}px; width: ${WIDTH}px; overflow: auto; --bq-space-4: 16px"
+      style="height: ${SCREEN}px; width: ${WIDTH}px; overflow: auto; --bq-clear-of-add: 88px"
     >
       <app-virtual-list
         [items]="items()"
@@ -58,15 +61,25 @@ function items(count: number, height = 100): Item[] {
           <p class="above" style="height: ${ABOVE}px; margin: 0">Above</p>
         }
         <ng-template [appVirtualRow]="items()" let-item>
-          <button
-            class="item"
-            style="display: block; width: 100%"
-            [id]="item.id"
-            [style.height.px]="item.ratio ? null : item.height"
-            [style.aspect-ratio]="item.ratio ?? null"
-          >
-            {{ item.id }}
-          </button>
+          @if (item.head) {
+            <h3
+              [id]="item.id"
+              style="margin: 0"
+              [style.height.px]="item.height"
+            >
+              {{ item.id }}
+            </h3>
+          } @else {
+            <button
+              class="item"
+              style="display: block; width: 100%"
+              [id]="item.id"
+              [style.height.px]="item.ratio ? null : item.height"
+              [style.aspect-ratio]="item.ratio ?? null"
+            >
+              {{ item.id }}
+            </button>
+          }
         </ng-template>
       </app-virtual-list>
     </div>
@@ -83,7 +96,7 @@ function items(count: number, height = 100): Item[] {
 })
 class HostComponent {
   public readonly items = signal(items(100));
-  public readonly estimate = signal(100);
+  public readonly estimate = signal<number | ((item: Item) => number)>(100);
   public readonly clearOfAddButton = signal(true);
   public readonly contentAbove = signal(false);
   public ends = 0;
@@ -200,6 +213,20 @@ describe('VirtualListComponent', () => {
     expect(top('item-0')).toBe(0);
     // The list ends with room for the add button.
     expect(scroller().scrollHeight).toBe(100 * 100 + 56 + 2 * 16);
+  });
+
+  it('estimates a row not yet measured by its item', async () => {
+    // Rows of 40 and of 100: the heads of days and the cards of a list.
+    host.items.set(
+      items(100).map((item, index) =>
+        index % 2 === 0 ? { ...item, height: 40, head: true } : item,
+      ),
+    );
+    host.estimate.set((item) => (item.head ? 40 : 100));
+    await settle();
+
+    // Measured or not, the list is as high as its rows.
+    expect(scroller().scrollHeight).toBe(50 * 40 + 50 * 100 + 56 + 2 * 16);
   });
 
   it('tells when the last row is rendered, to load more', async () => {
@@ -375,6 +402,21 @@ describe('VirtualListComponent', () => {
     expect(scroller().scrollHeight).toBeLessThan(100 * 100);
   });
 
+  it('keeps the row at the top in place when it measures the rows again', async () => {
+    await scrollTo(3020);
+    const anchor = host.list().anchor();
+    const before = top(String(anchor?.key));
+
+    // Every row gets lower, as the cards of a smaller view.
+    host.items.set(items(100, 40));
+    host.estimate.set(40);
+    host.list().measure();
+    await settle();
+
+    expect(host.list().anchor()?.key).toBe(anchor?.key);
+    expect(top(String(anchor?.key))).toBe(before);
+  });
+
   it('keeps the heights of other items when the estimate changes', async () => {
     host.items.set(items(100, 150));
     await settle();
@@ -403,6 +445,21 @@ describe('VirtualListComponent', () => {
       document.getElementById('item-2').focus();
 
       without('item-2');
+      await settle();
+
+      expect(document.activeElement?.id).toBe('item-3');
+    });
+
+    it('passes the focus over a row without a control, such as the head of a day', async () => {
+      host.items.set([
+        ...items(2),
+        { id: 'head-2', height: 40, head: true },
+        ...items(5).slice(3),
+      ]);
+      await settle();
+      document.getElementById('item-1').focus();
+
+      without('item-1');
       await settle();
 
       expect(document.activeElement?.id).toBe('item-3');
@@ -762,70 +819,74 @@ describe('VirtualListComponent', () => {
       expect(top('item-1')).toBe(ABOVE + 300);
     });
 
-    it('lets go of a touch on a row taken off once the list rests, and goes back to the top', async () => {
-      // Turned sideways: the cards are lower than estimated, and those above
-      // the screen make the list shorter as they are measured.
-      scroller().style.width = `${2 * WIDTH}px`;
-      host.items.set(items(100, 150));
-      host.estimate.set(280);
-      host.list().measure();
-      await settle();
-      await scrollTo(5000);
+    it(
+      'lets go of a touch on a row taken off once the list rests, and goes back to the top',
+      withMockClock(async () => {
+        // Turned sideways: the cards are lower than estimated, and those above
+        // the screen make the list shorter as they are measured.
+        scroller().style.width = `${2 * WIDTH}px`;
+        host.items.set(items(100, 150));
+        host.estimate.set(280);
+        host.list().measure();
+        await settle();
+        await scrollTo(5000);
 
-      // The finger is on a row that is taken off (deleted); the end of its
-      // touch goes to the row, off the list.
-      const touched = shown().find((id) => top(id) >= 0);
-      const row = document.getElementById(touched);
-      row.dispatchEvent(new Event('touchstart', { bubbles: true }));
-      host.items.set(host.items().filter((item) => item.id !== touched));
-      await settle();
-      row.dispatchEvent(new Event('touchend', { bubbles: true }));
+        // The finger is on a row that is taken off (deleted); the end of its
+        // touch goes to the row, off the list.
+        const touched = shown().find((id) => top(id) >= 0);
+        const row = document.getElementById(touched);
+        row.dispatchEvent(new Event('touchstart', { bubbles: true }));
+        host.items.set(host.items().filter((item) => item.id !== touched));
+        await settle();
+        row.dispatchEvent(new Event('touchend', { bubbles: true }));
 
-      for (let offset = 4700; offset >= 2000; offset -= 300) {
-        await scrollTo(offset);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      host.list().scrollToTop();
-      await paintedTops('item-1', 30);
+        for (let offset = 4700; offset >= 2000; offset -= 300) {
+          await scrollTo(offset);
+        }
+        await advance(500);
+        host.list().scrollToTop();
+        await paintedTops('item-1', 30);
+        // And comes to rest at the top.
+        await advance(150);
+        await settle();
 
-      expect(scroller().scrollTop).toBe(0);
-      expect(top('item-0')).toBe(0);
-      expect(top('item-1')).toBe(150);
-    });
+        expect(scroller().scrollTop).toBe(0);
+        expect(top('item-0')).toBe(0);
+        expect(top('item-1')).toBe(150);
+      }),
+    );
 
-    it('writes the corrections of a fling into the bounce at the top once it rests, after the device was turned', async () => {
-      host.items.set(items(100, 150));
-      host.estimate.set(280);
-      await settle();
-      await scrollTo(5000);
-      // Turned: the rows above the screen count with the estimate again.
-      scroller().style.width = `${2 * WIDTH}px`;
-      await settle();
+    it(
+      'writes the corrections of a fling into the bounce at the top once it rests, after the device was turned',
+      withMockClock(async () => {
+        host.items.set(items(100, 150));
+        host.estimate.set(280);
+        await settle();
+        await scrollTo(5000);
+        // Turned: the rows above the screen count with the estimate again.
+        scroller().style.width = `${2 * WIDTH}px`;
+        await settle();
 
-      // The scroller reports what iOS reports while it bounces.
-      let bounce: number | null = null;
-      const native = Object.getOwnPropertyDescriptor(
-        Element.prototype,
-        'scrollTop',
-      );
-      Object.defineProperty(scroller(), 'scrollTop', {
-        configurable: true,
-        get(this: Element) {
-          return bounce ?? (native.get.call(this) as number);
-        },
-        set(this: Element, value: number) {
-          native.set.call(this, value);
-        },
-      });
+        // The scroller reports what iOS reports while it bounces.
+        let bounce: number | null = null;
+        const native = Object.getOwnPropertyDescriptor(
+          Element.prototype,
+          'scrollTop',
+        );
+        Object.defineProperty(scroller(), 'scrollTop', {
+          configurable: true,
+          get(this: Element) {
+            return bounce ?? (native.get.call(this) as number);
+          },
+          set(this: Element, value: number) {
+            native.set.call(this, value);
+          },
+        });
 
-      // The fling ends 150ms after its last scroll event. A slow runner
-      // can take that long between two of them, so the time stands still
-      // until the list rests. The end of the scroll before is waited for
-      // first: the held clock cannot cancel a timer started before it.
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      jasmine.clock().install();
-      let held: number;
-      try {
+        // The fling ends 150ms after its last scroll event. A slow runner
+        // can take that long between two of them; on the fake clock the time
+        // stands still until the list rests.
+        await advance(200);
         touch('touchstart');
         for (let offset = 4700; offset >= 3500; offset -= 300) {
           await scrollTo(offset);
@@ -841,20 +902,18 @@ describe('VirtualListComponent', () => {
           await frame();
         }
         // Held while it bounces: the rows measured lower above the screen.
-        held = top('item-0');
+        const held = top('item-0');
         // Back at 0 with no further scroll event.
         bounce = null;
-        jasmine.clock().tick(300);
-      } finally {
-        jasmine.clock().uninstall();
-      }
-      await paintedTops('item-1', 30);
+        await advance(300);
+        await paintedTops('item-1', 30);
 
-      expect(held).toBeGreaterThan(1000);
-      expect(scroller().scrollTop).toBe(0);
-      expect(top('item-0')).toBe(0);
-      expect(top('item-1')).toBe(150);
-    });
+        expect(held).toBeGreaterThan(1000);
+        expect(scroller().scrollTop).toBe(0);
+        expect(top('item-0')).toBe(0);
+        expect(top('item-1')).toBe(150);
+      }),
+    );
   });
 });
 

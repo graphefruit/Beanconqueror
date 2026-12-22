@@ -2,7 +2,7 @@ import { Bean } from '../../../classes/bean/bean';
 import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
-import { Translate } from '../../brews/brew-share-card-rules';
+import { AppText } from '../../../interfaces/i18n/appText';
 import {
   beanShareCard,
   beanSharePhotoSrc,
@@ -15,7 +15,7 @@ const NOW = Date.parse('2027-01-15T09:00:00.000Z');
 const DAY = 86_400_000;
 
 /** Keys stay keys, with their parameters, so the tests read what is asked. */
-const t: Translate = (key, params) =>
+const t: AppText = (key, params) =>
   params ? `${key} ${JSON.stringify(params)}` : key;
 
 function origin(fields: Partial<IBeanInformation>): IBeanInformation {
@@ -333,7 +333,7 @@ describe('bean share card rules', () => {
       BEAN_MIX_SINGLE_ORIGIN: 'Single origin',
       NOTES: 'Notes',
     };
-    const en: Translate = (key, values?: object) => {
+    const en: AppText = (key, values?: object) => {
       const params = values as Record<string, string | number>;
       if (key === 'A11Y.STARS') {
         return `${params.name}: ${params.rating} of ${params.max} stars`;

@@ -29,6 +29,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
@@ -111,6 +112,7 @@ describe('BrewAddComponent preselection of a new brew', () => {
           HapticService,
           UIBeanHelper,
           BeanUsageStore,
+          BeanCommands,
           TextToSpeechService,
           TranslateService,
         ].map((token) => stub(token)),

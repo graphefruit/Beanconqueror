@@ -1,11 +1,16 @@
+import { DELETION_JOURNAL_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import {
   backupCountsOf,
   backupFormatProblem,
+  chunkFileName,
   countTrackedRecords,
+  exportFiles,
   holdsDataToSave,
   holdsMoreThanDevice,
   holdsUnchangedImport,
+  IncompleteExportError,
   NotABackupError,
+  splitExportJoinProblem,
   splitExportPartProblem,
 } from '../backup-format-rules';
 
@@ -73,6 +78,73 @@ describe('splitExportPartProblem', () => {
       );
     });
   }
+});
+
+describe('splitExportJoinProblem', () => {
+  const main = { SETTINGS: [{}], BREWS: [], BEANS: [], BARISTAMODE_BREWS: [] };
+
+  for (const [name, content, files] of [
+    ['a backup of one file', main, ['Beanconqueror.json']],
+    [
+      'all parts in order',
+      main,
+      ['Beanconqueror_Brews_2.json', 'Beanconqueror_Brews_1.json'],
+    ],
+    [
+      'files that are no part',
+      { SETTINGS: [{}] },
+      ['Beanconqueror_Brews_0.json', 'Beanconqueror_Brews_x.json', 'photo.jpg'],
+    ],
+    ['no object', null, ['Beanconqueror.json']],
+  ] as [string, unknown, string[]][]) {
+    it(`finds nothing in ${name}`, () => {
+      expect(splitExportJoinProblem(content, files)).toBeNull();
+    });
+  }
+
+  it('finds the first missing part', () => {
+    expect(
+      splitExportJoinProblem(main, [
+        'Beanconqueror_Brews_1.json',
+        'Beanconqueror_Brews_4.json',
+      ]),
+    ).toBe('The part Beanconqueror_Brews_2.json of the export is missing');
+  });
+
+  it('finds a missing first part of any split list', () => {
+    expect(
+      splitExportJoinProblem(main, ['Beanconqueror_Baristamode_2.json']),
+    ).toBe(
+      'The part Beanconqueror_Baristamode_1.json of the export is missing',
+    );
+  });
+
+  for (const [name, content] of [
+    ['lacks', { SETTINGS: [{}] }],
+    ['has no list for', { SETTINGS: [{}], BEANS: { length: 500 } }],
+  ] as [string, unknown][]) {
+    it(`finds a part whose main file ${name} its list`, () => {
+      expect(
+        splitExportJoinProblem(content, ['Beanconqueror_Beans_1.json']),
+      ).toBe(
+        'The main file holds no list BEANS, which further files of the export continue',
+      );
+    });
+  }
+
+  it('names the parts as the export writes them', () => {
+    expect(chunkFileName('Brews', 3)).toBe('Beanconqueror_Brews_3.json');
+  });
+});
+
+describe('IncompleteExportError', () => {
+  it('carries the reason as its message', () => {
+    const error = new IncompleteExportError('missing');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('IncompleteExportError');
+    expect(error.message).toBe('missing');
+  });
 });
 
 describe('NotABackupError', () => {
@@ -183,5 +255,47 @@ describe('the checks of the stored data before a backup or an import', () => {
       ).toBeFalse();
       expect(holdsUnchangedImport(undefined, now)).toBeFalse();
     });
+  });
+});
+
+describe('exportFiles', () => {
+  const brews = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ index }));
+
+  it('keeps a short list in the main file and writes no parts', () => {
+    const data = { BREWS: brews(3), MILL: [{ name: 'Mill' }] };
+    const { main, parts } = exportFiles(data);
+    expect(main).toEqual(data);
+    expect(parts).toEqual([]);
+  });
+
+  it('splits a long list into the main file and numbered parts', () => {
+    const data = { BREWS: brews(1001), BEANS: [] as unknown[] };
+    const { main, parts } = exportFiles(data);
+    expect((main.BREWS as unknown[]).length).toBe(500);
+    expect(main.BEANS).toEqual([]);
+    expect(parts.map((part) => part.fileName)).toEqual([
+      chunkFileName('Brews', 1),
+      chunkFileName('Brews', 2),
+    ]);
+    expect(parts[0].content[0]).toEqual({ index: 500 });
+    expect(parts[1].content).toEqual([{ index: 1000 }]);
+    expect(data.BREWS.length).toBe(1001);
+  });
+
+  it('leaves out local values and credentials without changing the data', () => {
+    const settings = { visualizer_password: 'secret', language: 'de' };
+    const data = {
+      SETTINGS: [settings],
+      [DELETION_JOURNAL_STORAGE_KEY]: [{ deleted_at: 1 }],
+    };
+    const { main } = exportFiles(data);
+    expect(DELETION_JOURNAL_STORAGE_KEY in main).toBeFalse();
+    expect(
+      (main.SETTINGS as { visualizer_password?: string }[])[0]
+        .visualizer_password,
+    ).not.toBe('secret');
+    expect(settings.visualizer_password).toBe('secret');
+    expect(DELETION_JOURNAL_STORAGE_KEY in data).toBeTrue();
   });
 });

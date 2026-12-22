@@ -1,4 +1,4 @@
-import { EquipmentUsage } from '../brew-usage.store';
+import { EquipmentUsage } from '../brew-usage-rules';
 import { sortedByUse } from '../usage-sort';
 
 const entry = (name: string) => ({ name, config: { uuid: name } });

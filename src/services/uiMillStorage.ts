@@ -1,15 +1,10 @@
-import { inject, Service } from '@angular/core';
-
-import { TranslateService } from '@ngx-translate/core';
+import { Service } from '@angular/core';
 
 import { Mill } from '../classes/mill/mill';
 import { StorageClass } from '../classes/storageClass';
-import { IMill } from '../interfaces/mill/iMill';
 
 @Service()
 export class UIMillStorage extends StorageClass {
-  private readonly translate = inject(TranslateService);
-
   /**
    * Singelton instance
    */
@@ -32,21 +27,6 @@ export class UIMillStorage extends StorageClass {
     super.attachOnEvent().subscribe((data) => {
       this.mills = [];
     });
-  }
-
-  public getMillNameByUUID(_uuid: string): string {
-    if (_uuid.toLowerCase() === 'standard') {
-      return 'Standard';
-    }
-
-    const entries: Array<IMill> = this.getAllEntries();
-    for (const mill of entries) {
-      if (mill.config.uuid === _uuid) {
-        return mill.name;
-      }
-    }
-
-    return this.translate.instant('NOT_FOUND');
   }
 
   public async initializeStorage() {

@@ -1,13 +1,16 @@
 import type { CameraPlugin } from '@capacitor/camera';
 import type { FilePickerPlugin } from '@capawesome/capacitor-file-picker';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
 import {
+  beanAction,
   beanField,
+  closeBeanPage,
   dialogsClosed,
   findBean,
+  openMoreFields,
   saveBean,
   startWithBeans,
   storedBean,
@@ -32,6 +35,8 @@ test('a user is told when the camera refuses to take a bean photo', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('button', { name: 'Take photo' }).click();
 
@@ -64,6 +69,8 @@ test('closing the camera without a photo shows no error', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('button', { name: 'Take photo' }).click();
   await expect
@@ -91,8 +98,10 @@ test('closing the photo picker without a photo shows no error', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: 'Choose', exact: true }).click();
   await expect
     .poll(() => native.calls())
     .toContainEqual({
@@ -103,7 +112,9 @@ test('closing the photo picker without a photo shows no error', async ({
   // Open the choice again: an error shown for the closed picker is up by then.
   await page.getByRole('button', { name: 'Add Photo' }).click();
 
-  await expect(page.getByRole('button', { name: 'Choose' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Choose', exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('An error occurred')).toHaveCount(0);
   await expect(page.getByText('The photo could not be added.')).toHaveCount(0);
 });
@@ -118,8 +129,10 @@ test('a user is told when the photo picker fails', async ({ page, native }) => {
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
+  // A new bean has its photos in "More fields".
+  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: 'Choose', exact: true }).click();
 
   await expect(page.getByText('An error occurred')).toBeVisible();
   await expect(page.getByText('The photo could not be added.')).toBeVisible();
@@ -145,9 +158,8 @@ test.describe('a bean with a photo', () => {
     return { card: await findBean(page, BEANS.blend), data };
   }
 
-  async function editBean(page: Page, card: Locator): Promise<void> {
-    await card.getByRole('button', { name: /^More actions for / }).click();
-    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  async function editBean(page: Page): Promise<void> {
+    await beanAction(page, BEANS.blend, 'Edit');
     await expect(beanField(page, /^Name/)).toHaveValue(BEANS.blend);
   }
 
@@ -159,8 +171,8 @@ test.describe('a bean with a photo', () => {
     ).toBeVisible();
   }
 
-  async function deletePhotoInForm(page: Page, card: Locator): Promise<void> {
-    await editBean(page, card);
+  async function deletePhotoInForm(page: Page): Promise<void> {
+    await editBean(page);
     await expect(page.getByRole('group', { name: 'Photos, 1' })).toBeVisible();
     await openFormPhoto(page, 'Photo 1 of 1, cover photo, open');
     await page.getByRole('button', { name: 'Delete photo' }).click();
@@ -177,19 +189,13 @@ test.describe('a bean with a photo', () => {
   }) => {
     const { card } = await startWithPhoto(page, baseURL);
 
+    // The picture of the card is part of its button: only shown.
     const thumbnail = card.locator('async-image');
-    await expect(thumbnail.getByRole('img')).toBeVisible();
-    // A tap on the photo opens the gallery, not the details of the bean.
-    await thumbnail.click();
-    await expect(photoSlides(page)).toHaveCount(1);
     await expect(
-      page.getByRole('banner').getByText('Bean details'),
-    ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await dialogsClosed(page);
-
-    await card.getByRole('button', { name: /^More actions for / }).click();
-    await page.getByRole('menuitem', { name: 'Photo Gallery' }).click();
+      thumbnail.getByRole('img', { includeHidden: true }),
+    ).toBeVisible();
+    // The gallery opens from the sheet "More actions" (V5 T2).
+    await beanAction(page, BEANS.blend, 'Photo Gallery');
     await expect(photoSlides(page)).toHaveCount(1);
   });
 
@@ -201,9 +207,9 @@ test.describe('a bean with a photo', () => {
       'water-presets/empirical-water-spring',
       'water-presets/empirical-water-glacial',
     ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
-    const { card, data } = await startWithBeanPhotos(page, photos);
+    const { data } = await startWithBeanPhotos(page, photos);
 
-    await card.locator('async-image').click();
+    await beanAction(page, BEANS.blend, 'Photo Gallery');
     await expect(photoSlides(page)).toHaveCount(2);
     await expect(photoSlides(page).nth(0)).toHaveAccessibleName('1 / 2');
     await expect(photoSlides(page).nth(1)).toHaveAccessibleName('2 / 2');
@@ -224,8 +230,8 @@ test.describe('a bean with a photo', () => {
   }) => {
     const { card, data } = await startWithPhoto(page, baseURL);
 
-    await deletePhotoInForm(page, card);
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await deletePhotoInForm(page);
+    await closeBeanPage(page);
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Yes' })
@@ -233,7 +239,9 @@ test.describe('a bean with a photo', () => {
     await dialogsClosed(page);
 
     expect(await storedBeans(page)).toEqual(data.BEANS);
-    await expect(card.locator('async-image').getByRole('img')).toBeVisible();
+    await expect(
+      card.locator('async-image').getByRole('img', { includeHidden: true }),
+    ).toBeVisible();
   });
 
   test('a photo deleted in the form is taken off the bean when the form is saved', async ({
@@ -242,7 +250,7 @@ test.describe('a bean with a photo', () => {
   }) => {
     const { card } = await startWithPhoto(page, baseURL);
 
-    await deletePhotoInForm(page, card);
+    await deletePhotoInForm(page);
     await saveBean(page);
 
     expect((await storedBean(page, BEANS.blend)).attachments).toEqual([]);
@@ -253,12 +261,12 @@ test.describe('a bean with a photo', () => {
     page,
     baseURL,
   }) => {
-    const { card, data } = await startWithPhoto(page, baseURL);
+    const { data } = await startWithPhoto(page, baseURL);
     const { attachments } = data.BEANS.find(
       (bean) => bean.name === BEANS.blend,
     )!;
 
-    await deletePhotoInForm(page, card);
+    await deletePhotoInForm(page);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Photos, 1' })).toBeVisible();
     await saveBean(page);
@@ -277,9 +285,8 @@ test('the photo made the cover photo in the form comes first once saved', async 
     'water-presets/empirical-water-spring',
     'water-presets/empirical-water-glacial',
   ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
-  const { card } = await startWithBeanPhotos(page, photos);
-  await card.getByRole('button', { name: /^More actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await startWithBeanPhotos(page, photos);
+  await beanAction(page, BEANS.blend, 'Edit');
 
   await page
     .getByRole('button', { name: 'Photo 2 of 2, open', exact: true })

@@ -1,11 +1,11 @@
-import { Brew } from '../../classes/brew/brew';
 import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IGrindScale } from '../../interfaces/mill/iMill';
+import { LocalDay, localDay, storedSeconds } from '../core/local-day';
 import { DeepReadonly } from '../core/read-only';
-import { field } from '../core/stored-entry-fields';
+import { field, textField } from '../core/stored-entry-fields';
 import { grindFits } from '../mills/mill-rules';
 import {
   beansArchiveMark,
@@ -28,6 +28,10 @@ export interface BrewListRow {
   readonly uuid: string;
   readonly raw: StoredBrew;
   readonly at: unknown;
+  /** When it was made, in seconds; undefined for a stored time that is none. */
+  readonly time?: number;
+  /** Its day and month on this device, read once with the brew. */
+  readonly local?: LocalDay;
   readonly bean: unknown;
   /**
    * The beans of a brew of several, in their order; undefined for a single
@@ -153,12 +157,29 @@ export function brewReferences(
 }
 
 /**
+ * The value a row takes for a field the stored brew does not have: the
+ * initial value of that field in the brew class.
+ */
+export const BREW_FIELD_DEFAULTS = Object.freeze({
+  config: Object.freeze({ uuid: '', unix_timestamp: 0 }),
+  bean: '',
+  mill: '',
+  method_of_preparation: '',
+  method_of_preparation_tools: Object.freeze([]),
+  water: '',
+  vessel: '',
+  pressure_profile: '',
+  favourite: false,
+  best_brew: false,
+  rating: 0,
+});
+
+/**
  * One row per stored brew, in their stored order. A field a stored brew does
- * not have counts with its default in `new Brew()`. An entry that is no
- * object (damaged import) has no row.
+ * not have counts with its value in `BREW_FIELD_DEFAULTS`. An entry that is
+ * no object (damaged import) has no row.
  */
 export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
-  const defaults = new Brew() as unknown as Record<string, unknown>;
   const seen = new Map<string, number>();
   const rows: BrewListRow[] = [];
   for (const entry of storedBrews) {
@@ -166,7 +187,13 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       continue;
     }
     const brew = entry as Record<string, unknown>;
-    const value = (key: string) => field(brew, key, defaults[key]);
+    // Read directly first: only a field that is undefined needs the slower
+    // check whether the brew has it. No prototype of a stored entry has
+    // these keys.
+    const value = (key: keyof typeof BREW_FIELD_DEFAULTS) =>
+      brew[key] !== undefined
+        ? brew[key]
+        : field(brew, key, BREW_FIELD_DEFAULTS[key]);
     const config = value('config') as {
       uuid?: unknown;
       unix_timestamp?: unknown;
@@ -175,12 +202,14 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
     const before = seen.get(uuid) ?? 0;
     seen.set(uuid, before + 1);
     const tools = value('method_of_preparation_tools');
-    const flow = value('flow_profile');
+    const time = storedSeconds(config?.unix_timestamp);
     rows.push({
       key: before === 0 ? uuid : `${uuid}#${before}`,
       uuid,
       raw: brew,
       at: config?.unix_timestamp,
+      time,
+      local: time === undefined ? undefined : localDay(time),
       bean: value('bean'),
       beans: hasBeanParts(brew) ? beanUuidsOfBrew(brew) : undefined,
       mill: value('mill'),
@@ -192,9 +221,10 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       favourite: value('favourite'),
       best_brew: value('best_brew'),
       rating: value('rating'),
-      hasFlow: flow !== '' && flow !== undefined,
-      note: text(value('note')).toLowerCase(),
-      coffeeType: text(value('coffee_type')).toLowerCase(),
+      // Older stores hold null or numbers here, read as the brew class does.
+      hasFlow: textField(brew, 'flow_profile') !== '',
+      note: textField(brew, 'note').toLowerCase(),
+      coffeeType: textField(brew, 'coffee_type').toLowerCase(),
     });
   }
   return rows;
@@ -351,7 +381,7 @@ function sortKey(
       byUuid.get(row[key] as string)?.sortName ?? '';
   switch (sortAfter) {
     case BREW_SORT_AFTER.BREW_DATE:
-      return (row) => row.at;
+      return (row) => row.time;
     case BREW_SORT_AFTER.RATING:
       return (row) => row.rating;
     case BREW_SORT_AFTER.GRINDER:
@@ -368,7 +398,8 @@ function sortKey(
 /**
  * The rows that pass the filter, in the chosen order. The sort is stable;
  * descending reverses the ascending order, so brews of the same value come
- * last stored first. Without a known order no brew is listed.
+ * last stored first. By date, brews without a time come last. Without a
+ * known order no brew is listed.
  */
 export function filterAndSort(
   rows: readonly BrewListRow[],
@@ -380,12 +411,20 @@ export function filterAndSort(
   if (sort.sort_order === BREW_SORT_ORDER.UNKOWN || key === undefined) {
     return [];
   }
-  const sorted = rows
-    .filter((row) => matchesFilter(row, filter))
-    .sort((a, b) => compareValues(key(a), key(b)));
-  return sort.sort_order === BREW_SORT_ORDER.DESCENDING
-    ? sorted.reverse()
-    : sorted;
+  const shown = rows.filter((row) => matchesFilter(row, filter));
+  // A brew without a time has no place among the days: it comes last in
+  // either order, as stored.
+  const timeless =
+    sort.sort_after === BREW_SORT_AFTER.BREW_DATE
+      ? shown.filter((row) => row.time === undefined)
+      : [];
+  const sorted = (
+    timeless.length > 0 ? shown.filter((row) => row.time !== undefined) : shown
+  ).sort((a, b) => compareValues(key(a), key(b)));
+  if (sort.sort_order === BREW_SORT_ORDER.DESCENDING) {
+    sorted.reverse();
+  }
+  return timeless.length > 0 ? [...sorted, ...timeless] : sorted;
 }
 
 /**
@@ -401,18 +440,26 @@ export function search(
   if (!searchText) {
     return rows;
   }
-  const found = (texts: readonly string[] | undefined) =>
-    texts?.some((value) => value.includes(searchText)) ?? false;
+  // Beans and methods are few against the brews: each is looked at once per
+  // search, not once per brew.
+  const found = (byUuid: ReadonlyMap<string, BrewReference>) => {
+    const uuids = new Set<unknown>();
+    for (const [uuid, reference] of byUuid) {
+      if (reference.search.some((value) => value.includes(searchText))) {
+        uuids.add(uuid);
+      }
+    }
+    return uuids;
+  };
+  const preparations = found(references.preparations);
+  const beans = found(references.beans);
   return rows.filter(
     (row) =>
       row.note.includes(searchText) ||
-      found(
-        references.preparations.get(row.method_of_preparation as string)
-          ?.search,
-      ) ||
+      preparations.has(row.method_of_preparation) ||
       (row.beans
-        ? row.beans.some((_bean) => found(references.beans.get(_bean)?.search))
-        : found(references.beans.get(row.bean as string)?.search)) ||
+        ? row.beans.some((_bean) => beans.has(_bean))
+        : beans.has(row.bean)) ||
       row.coffeeType.includes(searchText),
   );
 }
@@ -492,34 +539,6 @@ export function hasPreparationTools(
       chosen.includes(preparation.config.uuid) &&
       (preparation.tools?.length ?? 0) > 0,
   );
-}
-
-/** A criterion chosen without a direction sorts the newest first. */
-export function chooseSortAfter(
-  sort: IBrewPageSort,
-  after: BREW_SORT_AFTER,
-): IBrewPageSort {
-  return {
-    sort_after: after,
-    sort_order:
-      sort.sort_order === BREW_SORT_ORDER.UNKOWN
-        ? BREW_SORT_ORDER.DESCENDING
-        : sort.sort_order,
-  };
-}
-
-/** A direction chosen without a criterion sorts by the time of the brew. */
-export function chooseSortOrder(
-  sort: IBrewPageSort,
-  order: BREW_SORT_ORDER,
-): IBrewPageSort {
-  return {
-    sort_after:
-      sort.sort_after === BREW_SORT_AFTER.UNKOWN
-        ? BREW_SORT_AFTER.BREW_DATE
-        : sort.sort_after,
-    sort_order: order,
-  };
 }
 
 /** The field of a row that names its bean, grinder, method or water. */

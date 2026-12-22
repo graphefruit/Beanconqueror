@@ -78,6 +78,19 @@ describe('SrUploadSheetComponent', () => {
     expect(textOf(button('Load onto'))).toBe('Load onto P1');
   });
 
+  it('heads the sheet with its title and closes it on ✕ without an answer', async () => {
+    const { element } = await render();
+
+    expect(textOf(element.querySelector('app-sheet-head h1'))).toBe(
+      'Load onto the machine',
+    );
+    expect(element.querySelector('ion-header')).toBeNull();
+    element
+      .querySelector<HTMLButtonElement>('app-sheet-head button.close')
+      .click();
+    expect(dismissed.calls.allArgs()).toEqual([[undefined, 'cancel']]);
+  });
+
   it('asks before a built-in profile is overwritten and does nothing on Cancel', async () => {
     const { fixture, button } = await render();
     bed.modals.results.push({ role: 'cancel' });
@@ -119,7 +132,8 @@ describe('SrUploadSheetComponent', () => {
     ]);
     expect(bed.upload.calls.argsFor(0)[1]).toBe(0);
     expect(textOf(element.querySelector('h1'))).toBe('Loading');
-    expect(element.querySelector('ion-buttons')).toBeNull();
+    expect(textOf(element.querySelector('app-sheet-head h1'))).toBe('Loading');
+    expect(element.querySelector('app-sheet-head button.close')).toBeNull();
     expect(modal.canDismiss).toBeFalse();
     const bar = element.querySelector('[role=progressbar]');
     expect(bar.getAttribute('aria-label')).toBe('148 of 262 values sent');
@@ -133,6 +147,7 @@ describe('SrUploadSheetComponent', () => {
     expect(bed.commands.recordSlot.calls.argsFor(1)[3]).toBe('sent');
     expect(modal.canDismiss).toBeTrue();
     expect(textOf(element.querySelector('h1'))).toBe('Sent to P1');
+    expect(element.querySelector('app-sheet-head button.close')).not.toBeNull();
     const status = element.querySelector('[role=status]');
     expect(textOf(status.querySelector('.strong'))).toBe('Sent, not confirmed');
     expect(textOf(status.querySelector('.sr-value'))).toBe(

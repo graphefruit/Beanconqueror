@@ -152,17 +152,18 @@ describe('MillDetailComponent', () => {
     expect(texts(fixture.nativeElement as HTMLElement, '.meta')).toEqual([]);
   });
 
-  it('shows the name as the page title only when given one', async () => {
+  it('shows the name below the bar, which names the kind, only when given one', async () => {
     let fixture = await render(entry({ name: 'Electric grinder' }));
-    expect(texts(fixture.nativeElement as HTMLElement, 'h1')).toEqual([]);
+    expect(texts(fixture.nativeElement as HTMLElement, 'h2.title')).toEqual([]);
 
     fixture = TestBed.createComponent(MillDetailComponent);
     fixture.componentRef.setInput('mill', entry({ name: 'Electric grinder' }));
     fixture.componentRef.setInput('heading', 'Electric grinder');
     await fixture.whenStable();
-    expect(texts(fixture.nativeElement as HTMLElement, 'h1')).toEqual([
-      'Electric grinder',
-    ]);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')).toBeNull();
+    expect(texts(element, 'h2.title')).toEqual(['Electric grinder']);
+    expect(element.querySelector('h2.title')?.hasAttribute('id')).toBeFalse();
   });
 
   it('names the column beside the list with the name below the photo', async () => {

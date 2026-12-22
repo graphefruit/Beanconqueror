@@ -56,7 +56,7 @@ test('the available beans', async ({ page }) => {
   await startWithStatistics(page);
   await openStatisticPage(page, 'Beans');
   await statisticScreen(page, 'page')
-    .getByRole('radio', { name: 'Available' })
+    .getByRole('radio', { name: 'In stock' })
     .click();
   await shot(page, 'beans-available');
 });

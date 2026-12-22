@@ -4,7 +4,6 @@ import { inject, Injector, Service } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
-import { PreparationCustomParametersComponent } from '../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
@@ -28,10 +27,13 @@ import { UIAnalytics } from './uiAnalytics';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
 
+/** The GaggiMate could not be reached to write the notes of a brew. */
+const WRITE_BACK_FAILED =
+  'PREPARATION_DEVICE.TYPE_GAGGIMATE.WRITE_BACK_NOTES_ERROR';
+
 /**
  * Handles every helping functionalities
  */
-
 @Service()
 export class UIPreparationHelper {
   private readonly modalController = inject(ModalController);
@@ -166,19 +168,23 @@ export class UIPreparationHelper {
 
   /**
    * The fields of a stored method in their dialog, which stores them itself;
-   * or of a method being added (`adding`), which it changes in place.
+   * or of a method being added (`adding`), which it changes in place. Loaded
+   * when needed: the method model reaches this helper, the fields the model.
    */
   public async editCustomParameters(
     _preparation: DeepReadonly<IPreparation>,
     adding?: Preparation,
+    tab: 'form' | 'card' = 'form',
   ) {
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CUSTOM_PARAMETERS,
     );
+    const { PreparationCustomParametersComponent } =
+      await import('../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component');
     const modal = await this.modalController.create({
       component: PreparationCustomParametersComponent,
-      componentProps: { preparation: _preparation, adding },
+      componentProps: { preparation: _preparation, adding, tab },
       id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
     await modal.present();
@@ -250,7 +256,12 @@ export class UIPreparationHelper {
         _brew,
         this.uiSettingsStorage.getSettings(),
       );
-      if (messageKey) {
+      if (messageKey === WRITE_BACK_FAILED) {
+        // The machine was off or in another network: it may be back now.
+        if (await this.uiToast.showRetryToast(messageKey)) {
+          await this.doMachineSpecificSyncs(_brew);
+        }
+      } else if (messageKey) {
         await this.uiToast.showInfoToast(messageKey);
       }
     } catch {

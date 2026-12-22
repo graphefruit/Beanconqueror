@@ -1,12 +1,14 @@
+import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import {
   duplicatePreparation,
-  groupOfType,
+  isPreparationTypeOffered,
   isVessel,
   machineLink,
+  preparationIcon,
   presetStyleOf,
   typeGroups,
   typeNameKey,
@@ -17,6 +19,8 @@ import { storedPreparation } from './preparation-fixtures';
 const T = PREPARATION_TYPES;
 const S = PREPARATION_STYLE_TYPE;
 const ALL_ON = { SANREMO_YOU: true, MOVE2: true };
+const groupOf = (type: PREPARATION_TYPES) =>
+  typeGroups(ALL_ON).find((group) => group.types.includes(type))?.group;
 
 describe('typeGroups', () => {
   it('offers the four groups of the concept in their order', () => {
@@ -56,15 +60,15 @@ describe('typeGroups', () => {
   });
 
   it('puts types the concept does not draw in the group of their style', () => {
-    expect(groupOfType(T.AEROPRESS_INVERTED)).toBe(S.FULL_IMMERSION);
-    expect(groupOfType(T.DECENT_ESPRESSO)).toBe(S.ESPRESSO);
-    expect(groupOfType(T.COLD_DRIP)).toBe(S.PERCOLATION);
-    expect(groupOfType(T.HARIO_WOODNECK)).toBe(S.POUR_OVER);
+    expect(groupOf(T.AEROPRESS_INVERTED)).toBe(S.FULL_IMMERSION);
+    expect(groupOf(T.DECENT_ESPRESSO)).toBe(S.ESPRESSO);
+    expect(groupOf(T.COLD_DRIP)).toBe(S.PERCOLATION);
+    expect(groupOf(T.HARIO_WOODNECK)).toBe(S.POUR_OVER);
   });
 
   it('shows pots and own methods under "Pot & machine" without changing their style', () => {
-    expect(groupOfType(T.TURKISH)).toBe(S.PERCOLATION);
-    expect(groupOfType(T.KARLSBADER_KANNE)).toBe(S.PERCOLATION);
+    expect(groupOf(T.TURKISH)).toBe(S.PERCOLATION);
+    expect(groupOf(T.KARLSBADER_KANNE)).toBe(S.PERCOLATION);
     expect(presetStyleOf(T.TURKISH)).toBe(S.FULL_IMMERSION);
     expect(presetStyleOf(T.KARLSBADER_KANNE)).toBe(S.POUR_OVER);
   });
@@ -90,10 +94,6 @@ describe('typeGroups', () => {
     expect(presetStyleOf(T.MELITTA)).toBe(S.POUR_OVER);
     expect(presetStyleOf(T.CLEVER_DRIPPER)).toBe(S.FULL_IMMERSION);
     expect(presetStyleOf(T.FILTER_MACHINE)).toBe(S.PERCOLATION);
-  });
-
-  it('puts an unknown type, as from a newer app, under pour-over', () => {
-    expect(groupOfType('NEW_DRIPPER')).toBe(S.POUR_OVER);
   });
 
   it('leaves out the machines behind a switch that is off', () => {
@@ -251,5 +251,45 @@ describe('duplicatePreparation', () => {
     duplicatePreparation(source, 'Copy', newUuid);
 
     expect(JSON.stringify(source)).toBe(before);
+  });
+});
+
+describe('isPreparationTypeOffered', () => {
+  it('offers a type behind a feature switch only while it is on', () => {
+    expect(isPreparationTypeOffered('V60', {})).toBeTrue();
+    expect(isPreparationTypeOffered('SANREMO_YOU', {})).toBeFalse();
+    expect(isPreparationTypeOffered('MOVE2', { MOVE2: false })).toBeFalse();
+    expect(isPreparationTypeOffered('MOVE2', { MOVE2: true })).toBeTrue();
+  });
+});
+
+describe('preparationIcon', () => {
+  it('names the icon of a type, the same one for kindred types', () => {
+    expect(preparationIcon(T.V60)).toBe('beanconqueror-preparation-v60');
+    expect(preparationIcon(T.MELITTA)).toBe(preparationIcon(T.CLEVER_DRIPPER));
+    expect(preparationIcon(T.FILTER_MACHINE)).toBe(
+      'beanconqueror-preparation-mocca-master',
+    );
+  });
+
+  it('gives an own method and a type of a newer app the custom icon', () => {
+    expect(preparationIcon(T.CUSTOM_PREPARATION)).toBe(
+      'beanconqueror-preparation-custom',
+    );
+    expect(preparationIcon('NEW_TYPE_OF_A_NEWER_APP')).toBe(
+      'beanconqueror-preparation-custom',
+    );
+  });
+});
+
+describe('presetStyleOf and Preparation', () => {
+  it('let a new method of a type start with the style of the table', () => {
+    const preparation = new Preparation();
+    preparation.type = T.CUSTOM_PREPARATION;
+    expect(preparation.getPresetStyleType()).toBe(S.ESPRESSO);
+    expect(preparation.getIcon(T.AEROPRESS)).toBe(
+      'beanconqueror-preparation-aeropress',
+    );
+    expect(presetStyleOf('NEW_TYPE_OF_A_NEWER_APP')).toBe(S.POUR_OVER);
   });
 });

@@ -3,8 +3,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { BEANS, ROASTER_NORTH } from './support/bean-data';
 import {
-  beanAction,
   beanCard,
+  beanShareAction,
   findBean,
   showBeanSegment,
   startWithBeans,
@@ -22,6 +22,23 @@ function picture(page: Page): Locator {
   return page.getByRole('img', { name: /^Image of the bean: / });
 }
 
+/**
+ * The picture shows what the bean card shows; the cards of the bean data
+ * leave out the roasting type and the cost, which these tests look for.
+ */
+function startWithCardOfRoastingTypeAndCost(page: Page) {
+  return startWithBeans(page, {
+    settings: {
+      bean_visible_list_view_parameters: {
+        bean_information: true,
+        country: true,
+        bean_roasting_type: true,
+        cost: true,
+      },
+    },
+  });
+}
+
 /** Height to width of the picture: 4:5 at least. */
 async function aspect(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -31,8 +48,8 @@ async function aspect(locator: Locator): Promise<number> {
 test('a bean is shared as a picture of its card, in a colour of choice', async ({
   page,
 }) => {
-  await startWithBeans(page);
-  await beanAction(page, BEANS.alpha, 'Share as image');
+  await startWithCardOfRoastingTypeAndCost(page);
+  await beanShareAction(page, BEANS.alpha, 'Share as image');
 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Share bean' }),
@@ -80,11 +97,11 @@ test('a bean is shared as a picture of its card, in a colour of choice', async (
 test('the card of frozen portions and the frozen notes go on the picture', async ({
   page,
 }) => {
-  await startWithBeans(page);
+  await startWithCardOfRoastingTypeAndCost(page);
   await showBeanSegment(page, 'Frozen');
 
   // The card of the group shares the portion it shows.
-  await beanAction(page, BEANS.portion, 'Share as image');
+  await beanShareAction(page, BEANS.portion, 'Share as image');
   await expect(picture(page)).toHaveAccessibleName(
     new RegExp(
       `^Image of the bean: Frozen\\. ${BEANS.portion} .*Frozen id: ZP\\d\\.`,
@@ -94,7 +111,7 @@ test('the card of frozen portions and the frozen notes go on the picture', async
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(picture(page)).toHaveCount(0);
 
-  await beanAction(page, BEANS.frozen, 'Share as image');
+  await beanShareAction(page, BEANS.frozen, 'Share as image');
   await expect(picture(page)).toHaveAccessibleName(
     /Frozen notes: Vakuumiert\./,
   );
@@ -113,7 +130,7 @@ test('the photo of the bean goes on the picture only when it is switched on', as
   });
   // The blend sits below the fold and the list only draws what is in view.
   await findBean(page, BEANS.blend);
-  await beanAction(page, BEANS.blend, 'Share as image');
+  await beanShareAction(page, BEANS.blend, 'Share as image');
 
   const toggle = page.getByRole('switch', { name: 'Show photo' });
   await expect(toggle).not.toBeChecked();
@@ -139,7 +156,7 @@ test('the photo of the bean goes on the picture only when it is switched on', as
 
   // A bean without a photo offers no switch.
   await findBean(page, BEANS.alpha);
-  await beanAction(page, BEANS.alpha, 'Share as image');
+  await beanShareAction(page, BEANS.alpha, 'Share as image');
   await expect(picture(page)).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Show photo' })).toHaveCount(0);
 });

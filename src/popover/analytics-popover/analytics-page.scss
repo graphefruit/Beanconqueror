@@ -1,0 +1,70 @@
+// A question about analytics as a page of its own: the title, the text and
+// both answers at its end; the whole page scrolls. Its width is the reading
+// measure (bq-measure). The notch is kept clear by the app.
+//
+// The home indicator is kept clear by .ion-page (app.scss) and, in a
+// full-screen modal without a footer, by Ionic in the scrolling content: on
+// these pages it would count twice. A sheet is no such modal and keeps it.
+:host(.analytics-page) {
+  padding-bottom: 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-8);
+}
+
+// On a tablet the column is narrower and in the middle of the screen, the
+// answers right below the text.
+:host-context(.bq-tablet) {
+  .column {
+    justify-content: center;
+    max-width: var(--bq-pane-max-width);
+  }
+
+  .answers {
+    margin-block-start: 0;
+    padding-block-start: var(--bq-space-8);
+  }
+}
+
+.title {
+  margin: var(--bq-space-4) 0 var(--bq-space-3);
+  font-size: var(--bq-type-screen-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 0 0 var(--bq-space-3);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.hint {
+  margin: var(--bq-space-2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  text-align: center;
+}
+
+// Both answers alike, side by side; below each other at large text sizes.
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-3);
+  margin-block-start: auto;
+  padding-block-start: var(--bq-space-6);
+
+  ion-button {
+    flex: 1 1 8rem;
+    white-space: normal;
+  }
+}

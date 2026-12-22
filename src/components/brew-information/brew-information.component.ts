@@ -54,7 +54,6 @@ import { BEAN_FUNCTION_PIPE_ENUM } from '../../enums/beans/beanFunctionPipe';
 import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../enums/brews/brewDisplayImageType';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../enums/brews/brewFunctionPipe';
-import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_FUNCTION_PIPE_ENUM } from '../../enums/preparations/preparationFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BeanFunction } from '../../pipes/bean/beanFunction';
@@ -67,7 +66,6 @@ import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
 import { brewActions } from '../../stores/brews/brew-action-rules';
 import { BrewActionRunner } from '../../stores/brews/brew-action-runner';
-import { shareOfBean } from '../../stores/brews/brew-bean-names';
 import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -153,8 +151,6 @@ export class BrewInformationComponent implements OnInit {
   public readonly brew = input.required<Brew>();
   public readonly layout = input('brew');
   public readonly collapsed = input(false);
-  /** The bean whose brews are listed: the card shows its share of the dose. */
-  public readonly forBean = input('');
   public readonly brewAction = output<[BREW_ACTION, Brew]>();
 
   private readonly brewInformationContainer = viewChild(
@@ -166,7 +162,6 @@ export class BrewInformationComponent implements OnInit {
   });
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  public brewQuantityEnum = BREW_QUANTITY_TYPES_ENUM;
 
   public readonly settings = this.settingsStore.settings;
 
@@ -176,18 +171,14 @@ export class BrewInformationComponent implements OnInit {
   public readonly singleBean = computed(() =>
     this.beans().shares.length === 0 ? this.bean() : undefined,
   );
-  /** With several beans: their shares, or the one of the listed bean. */
-  protected readonly beanDose = computed((): string => {
-    const view = this.beans();
-    const own = shareOfBean(view, this.forBean());
-    return own
-      ? (this.translate.instant('BREW_DOSE_OF_TOTAL', {
-          part: this.beanNames.grams(own.grindWeight),
-          total: this.beanNames.grams(this.brew().grind_weight),
-        }) as string)
-      : view.sharesText;
-  });
+  /** With several beans: their shares. */
+  protected readonly beanDose = computed(() => this.beans().sharesText);
   public readonly preparation = computed(() => this.brew().getPreparation());
+  /** The units of water and beverage as symbols, also for 'gr' stored by old brews. */
+  public readonly units = computed(() => ({
+    water: this.brew().getBrewQuantityTypeName(),
+    beverage: this.brew().getBrewBeverageQuantityTypeName(),
+  }));
   public readonly mill = computed(() => this.brew().getMill());
 
   /** The room of the graph slide, 0 until it is measured. */

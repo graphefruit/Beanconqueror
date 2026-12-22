@@ -2,7 +2,6 @@ import { IGrindScale } from '../../../interfaces/mill/iMill';
 import {
   grindSetting,
   millChoices,
-  millFieldStates,
   millLists,
   millPickSections,
   millsUsedWith,
@@ -112,11 +111,11 @@ describe('millChoices', () => {
       'comandante',
       'Zassenhaus',
       undefined,
+      'Archived',
       'Öl-Mühle',
     ]);
-    // Anything truthy is archived, as in the chooser before.
+    // Only a real true archives; 1 from an old backup stays current.
     expect(choices.archive.map((choice) => choice.mill.name)).toEqual([
-      'Archived',
       'Baratza',
     ]);
     expect(stored[0].name).toBe('Zassenhaus');
@@ -271,34 +270,6 @@ describe('millPickSections', () => {
         }).all,
       ),
     ).toEqual(['C', 'A', 'B']);
-  });
-});
-
-describe('millFieldStates', () => {
-  it('hides a field whose switch is off, whatever the brews have', () => {
-    expect(
-      millFieldStates(
-        { has_adjustable_speed: false, has_timer: false },
-        { speedUsed: true, timerUsed: true },
-      ),
-    ).toEqual({ speed: 'hidden', timer: 'hidden' });
-  });
-
-  it('folds a field that is on but has no value at any brew yet', () => {
-    expect(
-      millFieldStates(
-        { has_adjustable_speed: true, has_timer: true },
-        { speedUsed: false, timerUsed: true },
-      ),
-    ).toEqual({ speed: 'collapsed', timer: 'open' });
-  });
-
-  it('changes nothing at the grinder: the stored switch stays as it is', () => {
-    const mill = Object.freeze({ has_adjustable_speed: true, has_timer: true });
-
-    millFieldStates(mill, { speedUsed: false, timerUsed: false });
-
-    expect(mill).toEqual({ has_adjustable_speed: true, has_timer: true });
   });
 });
 

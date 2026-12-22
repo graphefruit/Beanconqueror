@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { SanremoMachines } from '../../../../app/sanremo/sanremo-machines.service';
 import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceBrew } from '../../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -27,6 +26,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
@@ -470,6 +470,23 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
 
       expect(shown().preinfusionPauseStart).toBe(2.9);
       expect(shown().preinfusionPauseTime).toBe(30);
+    });
+
+    it('takes the smallest Move 2 preinfusion value for one it cannot read', () => {
+      const params = {
+        preinfusionPauseStart: '2.9.8',
+        preinfusionPauseTime: '1.2.3',
+      };
+      component.data = {
+        preparationDeviceBrew: { params },
+      } as unknown as Brew;
+      const shown = shownTargets();
+
+      component.preinfusionPauseStartBlur();
+      component.preinfusionPauseTimeBlur();
+
+      expect(shown().preinfusionPauseStart).toBe(0.1);
+      expect(shown().preinfusionPauseTime).toBe(0.1);
     });
 
     it('clears the Sanremo YOU target weight when only listening', () => {

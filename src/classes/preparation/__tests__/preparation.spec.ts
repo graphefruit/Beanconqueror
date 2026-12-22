@@ -101,6 +101,20 @@ describe('Preparation method', () => {
       return preparation;
     }
 
+    it('keeps the views of its card as stored, and has none when they were never changed', () => {
+      const view: IPreparation['card_view'] = {
+        compact: ['brew_time'],
+        detailed: [],
+        order: ['tds'],
+      };
+      const preparation = loaded({ card_view: view });
+
+      expect(preparation.card_view).toEqual(view);
+      expect(JSON.parse(JSON.stringify(preparation)).card_view).toEqual(view);
+      expect('card_view' in loaded({ name: 'Old V60' })).toBeFalse();
+      expect('card_view' in new Preparation()).toBeFalse();
+    });
+
     it('gets a connection to no machine when it was stored before machines existed', () => {
       const preparation = loaded({ name: 'Old V60' });
 
@@ -192,38 +206,6 @@ describe('Preparation method', () => {
       expect(preparation.tools).toEqual([]);
     });
 
-    it('copies a tool with a new id and keeps whether it is archived', () => {
-      const tool = new PreparationTool();
-      tool.name = 'Old filter';
-      tool.archived = true;
-      tool.config.uuid = 'elsewhere';
-
-      expect(preparation.addToolByObject(tool)).toBeTrue();
-
-      const [copy] = preparation.tools;
-      expect([copy.name, copy.archived]).toEqual(['Old filter', true]);
-      expect(copy.config.uuid).not.toBe('elsewhere');
-      expect(preparation.addToolByObject(new PreparationTool())).toBeFalse();
-    });
-
-    it('changes and deletes a tool by its id, not by its name', () => {
-      preparation.addTool('Kettle');
-      preparation.addTool('Kettle');
-      const [first, second] = preparation.tools;
-
-      const renamed = new PreparationTool();
-      renamed.name = 'Gooseneck';
-      renamed.config.uuid = second.config.uuid;
-      expect(preparation.updateTool(renamed)).toBeTrue();
-      expect(preparation.tools.map((tool) => tool.name)).toEqual([
-        'Kettle',
-        'Gooseneck',
-      ]);
-
-      expect(preparation.deleteTool(first)).toBeTrue();
-      expect(preparation.tools.map((tool) => tool.name)).toEqual(['Gooseneck']);
-    });
-
     it('deletes only the tool with its id when two tools share a name', () => {
       preparation.addTool('Kettle');
       preparation.addTool('Kettle');
@@ -236,14 +218,33 @@ describe('Preparation method', () => {
       ]);
     });
 
-    it('changes and deletes nothing for a tool it does not have', () => {
+    it('deletes nothing for a tool it does not have', () => {
       preparation.addTool('Kettle');
       const stranger = new PreparationTool();
       stranger.config.uuid = 'unknown';
 
-      expect(preparation.updateTool(stranger)).toBeFalse();
       expect(preparation.deleteTool(stranger)).toBeFalse();
       expect(preparation.tools.length).toBe(1);
     });
+  });
+});
+
+describe('Preparation stored by older versions with null or numbers for text', () => {
+  it('reads them as text, null as the empty default, and keeps the entry', () => {
+    const stored = {
+      ...JSON.parse(JSON.stringify(new Preparation())),
+      name: 60,
+      note: null,
+      finished: true,
+    };
+    const preparation = new Preparation();
+
+    preparation.initializeByObject(stored as IPreparation);
+
+    expect(preparation.name).toBe('60');
+    expect(preparation.note).toBe('');
+    expect(preparation.finished).toBeTrue();
+    expect(stored.name).toBe(60);
+    expect(stored.note).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  forwardRef,
   inject,
   input,
   OnInit,
@@ -71,7 +72,10 @@ import {
   BeanUsageStore,
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
-import { BeanStore } from '../../../stores/beans/bean.store';
+import {
+  BeanStore,
+  readOnlyLegacyBean,
+} from '../../../stores/beans/bean.store';
 
 /** A bean of the chooser with what its row shows beside the bean. */
 export interface BeanChoice {
@@ -102,7 +106,8 @@ const SETTINGS_KEY = {
     PluralKeyPipe,
     TranslatePipe,
     FormatDatePipe,
-    BeanFunction,
+    // The pipe loads Bean, whose helpers lead back to this chooser.
+    forwardRef(() => BeanFunction),
     IonHeader,
     IonContent,
     IonButton,
@@ -193,7 +198,7 @@ export class BeanModalSelectComponent implements OnInit {
 
   /** All beans by name, for the sort helper and the counts. */
   private readonly beans = computed(() =>
-    beansByName(this.beanStore.entries()),
+    beansByName(this.beanStore.entries()).map(readOnlyLegacyBean),
   );
 
   public readonly beanCount = computed(() => countBySegment(this.beans()));

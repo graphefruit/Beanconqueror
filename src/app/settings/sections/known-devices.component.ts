@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -25,6 +24,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../../pipes/formatDate';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -35,25 +35,7 @@ import {
 } from '../../../stores/settings/known-device-rules';
 import { HEADING_OFFSET } from '../group/section-title.component';
 import { KnownDeviceActions } from '../known-device-actions';
-import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
-
-/** What can take focus; an Ionic control takes it with the one in its shadow root. */
-const FOCUSABLE = 'button, [tabindex]';
-
-/** Ionic renders a control after Angular; it takes focus once it has. */
-export function focusWhenShown(element: HTMLElement | null, frames = 30): void {
-  if (!element) {
-    return;
-  }
-  (
-    element.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE) ?? element
-  ).focus();
-  // Focus in the shadow root of a host makes the host the active element.
-  if (document.activeElement !== element && frames > 0) {
-    requestAnimationFrame(() => focusWhenShown(element, frames - 1));
-  }
-}
 
 /** In the settings no search runs, so only these states are known there. */
 function statusKey(row: KnownDeviceRow): string | undefined {
@@ -101,8 +83,7 @@ export class KnownDevicesComponent {
   private readonly platform = phonePlatform(inject(Platform));
 
   private readonly editor = new SettingsEditor();
-  private readonly devices = new SettingsDevices(this.editor);
-  private readonly actions = new KnownDeviceActions(this.editor, this.devices);
+  private readonly actions = new KnownDeviceActions(this.editor);
   private readonly settings = this.editor.settings;
 
   protected readonly dateFormat = computed(() => this.settings().date_format);
@@ -151,24 +132,20 @@ export class KnownDevicesComponent {
   }
 
   private focusAfterForget(index: number): void {
-    afterNextRender(
-      () => {
-        const host = this.host.nativeElement;
-        const buttons = host.querySelectorAll<HTMLElement>('.known-rename');
-        // The section of the settings page, or the page of the device.
-        const list = host.closest(
-          'ion-card, app-device-connection, app-known-devices-all',
-        );
-        focusWhenShown(
-          buttons[Math.min(index, buttons.length - 1)] ??
-            list?.querySelector<HTMLElement>('.device-connect') ??
-            list?.querySelector<HTMLElement>(
-              'ion-item[button], .known-rename, .known-empty',
-            ) ??
-            null,
-        );
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => {
+      const host = this.host.nativeElement;
+      const buttons = host.querySelectorAll<HTMLElement>('.known-rename');
+      // The section of the settings page, or the page of the device.
+      const list = host.closest(
+        'ion-card, app-device-connection, app-known-devices-all',
+      );
+      return (
+        buttons[Math.min(index, buttons.length - 1)] ??
+        list?.querySelector<HTMLElement>('.device-connect') ??
+        list?.querySelector<HTMLElement>(
+          'ion-item[button], .known-rename, .known-empty',
+        )
+      );
+    });
   }
 }

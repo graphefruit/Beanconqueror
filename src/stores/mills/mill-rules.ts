@@ -2,9 +2,9 @@ import { SEARCH_FROM } from '../../data/search';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { ListSegment } from '../core/archive-list';
-import { archiveLists } from '../core/archive-rules';
+import { archiveLists, isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -16,13 +16,12 @@ type MillFields = Pick<DeepReadonly<IMill>, 'name' | 'finished'>;
 
 /**
  * The current and the archived grinders of the grinder page, each by name in
- * the order of the language. A grinder whose `finished` is neither true nor
- * false, e.g. from an old backup, is current: it never disappears.
+ * the order of the language.
  */
 export function millLists<M extends MillFields>(
   mills: readonly M[],
 ): Record<ListSegment, M[]> {
-  return archiveLists(mills, (mill) => mill.finished === true);
+  return archiveLists(mills, isArchived);
 }
 
 /** The grind setting of a brew, with the grinder speed when it has one. */
@@ -90,8 +89,8 @@ export function millChoices<
   });
   const byUse = choices.sort(byLastUse);
   return {
-    open: byUse.filter((choice) => !choice.mill.finished),
-    archive: byUse.filter((choice) => !!choice.mill.finished),
+    open: byUse.filter((choice) => !isArchived(choice.mill)),
+    archive: byUse.filter((choice) => isArchived(choice.mill)),
   };
 }
 
@@ -188,26 +187,6 @@ export function millPickSections<
     all: found(offered.filter((choice) => !recent.has(uuid(choice)))),
     archive: found(archive),
     searchable,
-  };
-}
-
-/**
- * How the brew form shows speed or timer of a grinder: not at all when its
- * switch is off; folded under "More fields" when it is on but no brew of the
- * grinder has a value yet (the switch is on by default, so "on" is no
- * conscious choice); else open. Derived when read; nothing is stored.
- */
-export type MillFieldState = 'hidden' | 'collapsed' | 'open';
-
-export function millFieldStates(
-  mill: Pick<DeepReadonly<IMill>, 'has_adjustable_speed' | 'has_timer'>,
-  usage: { readonly speedUsed: boolean; readonly timerUsed: boolean },
-): { speed: MillFieldState; timer: MillFieldState } {
-  const state = (on: boolean, used: boolean): MillFieldState =>
-    !on ? 'hidden' : used ? 'open' : 'collapsed';
-  return {
-    speed: state(mill.has_adjustable_speed, usage.speedUsed),
-    timer: state(mill.has_timer, usage.timerUsed),
   };
 }
 

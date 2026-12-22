@@ -1,0 +1,90 @@
+import { Type } from '@angular/core';
+
+import { ModalController } from '@ionic/angular';
+
+export interface SheetOptions {
+  readonly component: Type<unknown>;
+  readonly props: Record<string, unknown>;
+  readonly tablet: boolean;
+  /** Dialog name, for sheets whose title alone does not name them. */
+  readonly label?: string;
+  /** Says why something stopped and asks what next: an alert dialog. */
+  readonly alert?: boolean;
+  readonly canDismiss?: () => Promise<boolean>;
+  /** Focus the element marked `data-sr-focus` once the sheet is shown. */
+  readonly focus?: boolean;
+  /**
+   * 90 % high from the start, whatever it shows, so a search or an opened
+   * group never moves what is on top.
+   */
+  readonly tall?: boolean;
+}
+
+export interface SheetResult<T> {
+  readonly data?: T;
+  readonly role?: string;
+}
+
+/**
+ * Opens a sheet: as high as its content on a phone, a centred dialog on a
+ * tablet. Resolves its answer and the role it closed with.
+ */
+export async function openSheet<T>(
+  modalController: ModalController,
+  options: SheetOptions,
+): Promise<SheetResult<T>> {
+  const modal = await modalController.create({
+    component: options.component,
+    cssClass: options.tall ? ['bq-sheet', 'bq-sheet--tall'] : 'bq-sheet',
+    // One size only, so the grip has nothing to cycle: 'none' takes it out
+    // of the tab order and the labels service hides it from screen readers.
+    ...(options.tablet
+      ? {}
+      : { breakpoints: [0, 1], initialBreakpoint: 1, handleBehavior: 'none' }),
+    componentProps: options.props,
+    ...dialogAttributes(options),
+    ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
+  });
+  await modal.present();
+  if (options.focus) {
+    focusTarget(modal.querySelector<HTMLElement>('[data-sr-focus]'));
+  }
+  const { data, role } = await modal.onWillDismiss<T>();
+  return { data, role };
+}
+
+/** Name and role of the dialog; Ionic hands them from the host on to it. */
+function dialogAttributes(options: SheetOptions): {
+  htmlAttributes?: Record<string, string>;
+} {
+  if (!options.label && !options.alert) {
+    return {};
+  }
+  return {
+    htmlAttributes: {
+      ...(options.label ? { 'aria-label': options.label } : {}),
+      ...(options.alert ? { role: 'alertdialog' } : {}),
+    },
+  };
+}
+
+/** Closes the sheet the element sits in. */
+export async function closeSheet(
+  from: EventTarget | null,
+  data?: unknown,
+  role = 'cancel',
+): Promise<void> {
+  const modal = (from as HTMLElement | null)?.closest('ion-modal');
+  await modal?.dismiss(data, role);
+}
+
+/**
+ * Focuses the control of the element: the native button of an Ionic button,
+ * the field or first button of a stepper, or the element itself.
+ */
+function focusTarget(element: HTMLElement | null): void {
+  const inner =
+    element?.shadowRoot?.querySelector<HTMLElement>('button, input') ??
+    element?.querySelector<HTMLElement>('input, button');
+  (inner ?? element)?.focus();
+}

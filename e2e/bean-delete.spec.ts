@@ -4,7 +4,7 @@ import {
   beanAction,
   beanCard,
   beanNames,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
   NO_BEAN_FILTER,
   openBeansTab,
@@ -14,11 +14,12 @@ import {
   storedBeans,
   tabName,
 } from './support/beans';
+import { brewCards } from './support/brew-list';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Deleting a bean: after a question the bean and all of its brews are
+ * Deleting a bean: after the delete sheet the bean and all of its brews are
  * removed, and each removed entry leaves a local note.
  */
 
@@ -27,7 +28,7 @@ interface StoredBrew {
   config: { uuid: string };
 }
 
-test('deleting a bean removes it and its brews after a question', async ({
+test('deleting a bean removes it and its brews after the delete sheet', async ({
   page,
 }) => {
   const data = await startWithBeans(page, {
@@ -44,13 +45,20 @@ test('deleting a bean removes it and its brews after a question', async ({
   expect(brews).toHaveLength(3);
 
   await beanAction(page, BEANS.overused, 'Delete');
-  const question = page.getByRole('alertdialog');
-  await expect(question).toContainText(
-    'Delete bean? 3 brews of this bean will be deleted as well!',
-  );
-  // The number is part of the name a screen reader announces.
-  await expect(question).toHaveAccessibleName(/3 brews/);
-  await question.getByRole('button', { name: 'No' }).click();
+  // The delete sheet of the other equipment, named by the bean.
+  const sheet = page.getByRole('dialog', {
+    name: `Delete “${BEANS.overused}”?`,
+  });
+  await expect(sheet).toBeVisible();
+  await expect(
+    page.getByText(
+      'Deleting also removes 3 brews with this bean. All data is backed up first.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive instead' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
   await expect(beanCard(page, BEANS.overused)).toBeVisible();
   expect(await storedBeans(page)).toHaveLength(14);
@@ -58,7 +66,8 @@ test('deleting a bean removes it and its brews after a question', async ({
   const names = await beanNames(page);
   const next = names[names.indexOf(BEANS.overused) + 1];
   await beanAction(page, BEANS.overused, 'Delete');
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await expect(sheet).toBeVisible();
+  await page.getByRole('button', { name: 'Delete bean and 3 brews' }).click();
 
   await expect(toast(page, 'Bean has been deleted')).toBeVisible();
   await dialogsClosed(page);
@@ -69,14 +78,12 @@ test('deleting a bean removes it and its brews after a question', async ({
       page.evaluate(
         () =>
           document.activeElement
-            ?.closest('bean-information')
-            ?.querySelector('.ion-title')?.textContent,
+            ?.closest('app-bean-card')
+            ?.querySelector('.title')?.textContent,
       ),
     )
     .toContain(next);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   await expect
@@ -108,26 +115,18 @@ test('deleting a bean removes it and its brews after a question', async ({
     .poll(() => readStoredValue(page, 'DELETION_JOURNAL'))
     .toEqual(notes);
 
-  // Deleting resets the filters of all segments as well.
+  // Deleting from the sheet keeps the stored filters (V5 T3).
   await expect
-    .poll(() => storedBeanFilters(page))
-    .toEqual({
-      OPEN: NO_BEAN_FILTER,
-      FROZEN: NO_BEAN_FILTER,
-      ARCHIVED: NO_BEAN_FILTER,
-    });
+    .poll(async () => (await storedBeanFilters(page))?.ARCHIVED)
+    .toMatchObject({ favourite: true });
 
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
-  await expect(
-    page.getByRole('tab', { name: /^Current/ }),
-  ).toHaveAccessibleName(tabName('Current ( 2 )'));
+  await expect(brewCards(page)).toHaveCount(2);
 
   // Bean, brews and notes are the same after a restart.
   await page.goto('/');
   await openBeansTab(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
   await expect(beanCard(page, BEANS.overused)).toHaveCount(0);
   expect(await storedBeans(page)).toHaveLength(13);
   expect(await readStoredValue<StoredBrew[]>(page, 'BREWS')).toHaveLength(

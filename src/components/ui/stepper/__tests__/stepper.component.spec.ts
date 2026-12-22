@@ -20,20 +20,29 @@ import {
     [min]="0.1"
     [max]="1"
     [step]="0.1"
-    [value]="weight()"
+    [value]="weight() ?? 0.1"
+    [unset]="weight() === null"
     [off]="off()"
+    [start]="start()"
+    [stepMin]="stepMin()"
     [fixedDecimals]="fixed()"
     (valueChange)="changed($event)"
     (announce)="heard.push($event)"
   />`,
 })
 class HostComponent {
-  public readonly weight = signal(0.5);
+  public readonly weight = signal<number | null>(0.5);
   public readonly off = signal<boolean | null>(null);
+  public readonly start = signal<number | null>(null);
+  public readonly stepMin = signal<number | null>(null);
   public readonly fixed = signal(false);
   public readonly heard: string[] = [];
 
   public changed(next: number | null): void {
+    if (next === null && this.start() !== null) {
+      this.weight.set(null);
+      return;
+    }
     if (next === null) {
       this.off.set(true);
       return;
@@ -91,6 +100,7 @@ describe('StepperComponent', () => {
         STEPPER_OFF_INCREASE: '{{name}}: aus, erhöhen',
         STEPPER_OFF_SAID: '{{name}}: aus',
         STEPPER_SWITCH_OFF: '{{name}}: ausschalten',
+        STEPPER_UNSET: 'nicht gesetzt',
       },
     });
     translate.use('de');
@@ -237,6 +247,73 @@ describe('StepperComponent', () => {
     expect(host().heard).toEqual([]);
   });
 
+  describe('not set', () => {
+    beforeEach(async () => {
+      host().start.set(0.5);
+      host().weight.set(null);
+      await settle();
+    });
+
+    it('shows a dash and names the buttons as not set', () => {
+      expect(field().value).toBe('');
+      expect(field().placeholder).toBe('–');
+      expect(field().getAttribute('aria-description')).toBe('nicht gesetzt');
+      expect(
+        buttons().map((button) => button.getAttribute('aria-label')),
+      ).toEqual([
+        'Timer-Start ab nicht gesetzt, verringern',
+        'Timer-Start ab nicht gesetzt, erhöhen',
+      ]);
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('false');
+    });
+
+    it('takes the start with − as well as with +', async () => {
+      buttons()[0].click();
+      await settle();
+      expect(host().weight()).toBe(0.5);
+      host().weight.set(null);
+      await settle();
+      buttons()[1].click();
+      await settle();
+      expect(host().weight()).toBe(0.5);
+      expect(host().heard).toEqual([
+        'Timer-Start ab 0,5 Gramm',
+        'Timer-Start ab 0,5 Gramm',
+      ]);
+    });
+
+    it('is not set again when 0 is typed or the field is cleared', async () => {
+      host().weight.set(0.7);
+      await settle();
+      await type('0');
+      expect(host().weight()).toBeNull();
+      expect(field().value).toBe('');
+      host().weight.set(0.7);
+      await settle();
+      await type(' ');
+      expect(host().weight()).toBeNull();
+      expect(host().heard).toEqual([
+        'Timer-Start ab nicht gesetzt',
+        'Timer-Start ab nicht gesetzt',
+      ]);
+    });
+
+    it('stops − at the step minimum, below which only typing goes', async () => {
+      host().stepMin.set(0.3);
+      host().weight.set(0.3);
+      await settle();
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+      await type('0,2');
+      expect(host().weight()).toBe(0.2);
+    });
+
+    it('stops at the smallest value instead of clearing', async () => {
+      host().weight.set(0.1);
+      await settle();
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+    });
+  });
+
   describe('with off', () => {
     beforeEach(async () => {
       host().off.set(false);
@@ -284,6 +361,62 @@ describe('StepperComponent', () => {
       expect(document.activeElement).toBe(buttons()[1]);
     });
 
+    it('makes the ✕ a target as large as − and +, its sign as large as theirs', () => {
+      // The tokens of the app, which the test page does not load.
+      const stepper = element().querySelector<HTMLElement>('app-stepper');
+      stepper.style.setProperty('--bq-touch-target', '44px');
+      stepper.style.setProperty('--bq-space-8', '32px');
+      stepper.style.setProperty('--bq-type-subhead', '20px');
+      stepper.style.setProperty('--bq-type-micro', '12px');
+      const [decrease, switchOff] = buttons();
+      const box = switchOff.getBoundingClientRect();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(switchOff).fontSize).toBe(
+        getComputedStyle(decrease).fontSize,
+      );
+      expect(getComputedStyle(switchOff).color).toBe(
+        getComputedStyle(decrease).color,
+      );
+    });
+
+    it('draws the ✕ as a sign of the same font as − and +, not a heavier symbol', () => {
+      const [decrease, switchOff, increase] = buttons();
+      const glyph = (button: HTMLButtonElement) =>
+        button.querySelector('span').getBoundingClientRect();
+      expect(glyph(switchOff).width).toBeLessThanOrEqual(
+        Math.max(glyph(decrease).width, glyph(increase).width) + 0.5,
+      );
+      expect(glyph(switchOff).height).toBe(glyph(increase).height);
+    });
+
+    it('fits −, value, ✕ and + into the row of a 320 screen at 200 % text', () => {
+      // The tokens at 200 % text and the width a card leaves at 320.
+      const stepper = element().querySelector<HTMLElement>('app-stepper');
+      stepper.style.setProperty('--bq-touch-target', '44px');
+      stepper.style.setProperty('--bq-type-subhead', '40px');
+      stepper.style.setProperty('--bq-type-micro', '24px');
+      stepper.style.setProperty('--bq-space-1', '4px');
+      const row = stepper.parentElement;
+      row.style.display = 'block';
+      row.style.width = '262px';
+      const [decrease, switchOff, increase] = buttons();
+      const value = field().getBoundingClientRect();
+
+      expect(stepper.getBoundingClientRect().width).toBeLessThanOrEqual(262);
+      expect(value.left).toBeGreaterThanOrEqual(
+        decrease.getBoundingClientRect().right,
+      );
+      expect(value.right).toBeLessThanOrEqual(
+        switchOff.getBoundingClientRect().left,
+      );
+      expect(increase.getBoundingClientRect().right).toBeLessThanOrEqual(
+        stepper.getBoundingClientRect().right,
+      );
+      // The number stays whole.
+      expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth);
+    });
+
     it('shows no ✕ when it cannot be switched off', async () => {
       host().off.set(null);
       await settle();
@@ -325,28 +458,36 @@ describe('parseStepperValue', () => {
   const bounds = { min: 0.5, max: 10, step: 0.5 };
 
   it('reads a decimal comma or point', () => {
-    expect(parseStepperValue('2,5', bounds)).toBe(2.5);
-    expect(parseStepperValue(' 2.5 ', bounds)).toBe(2.5);
+    expect(parseStepperValue('2,5', bounds, 'de')).toBe(2.5);
+    expect(parseStepperValue(' 2.5 ', bounds, 'de')).toBe(2.5);
   });
 
   it('keeps the value within the bounds and the decimals of the step', () => {
-    expect(parseStepperValue('-3', bounds)).toBe(0.5);
-    expect(parseStepperValue('0', bounds)).toBe(0.5);
-    expect(parseStepperValue('12', bounds)).toBe(10);
-    expect(parseStepperValue('2,345', bounds)).toBe(2.3);
+    expect(parseStepperValue('-3', bounds, 'de')).toBe(0.5);
+    expect(parseStepperValue('0', bounds, 'de')).toBe(0.5);
+    expect(parseStepperValue('12', bounds, 'de')).toBe(10);
+    expect(parseStepperValue('2,345', bounds, 'de')).toBe(2.3);
   });
 
   it('gives undefined for an empty or wrong text', () => {
-    expect(parseStepperValue('', bounds)).toBeUndefined();
-    expect(parseStepperValue('aus', bounds)).toBeUndefined();
-    expect(parseStepperValue('', bounds, 'Aus')).toBeUndefined();
+    expect(parseStepperValue('', bounds, 'de')).toBeUndefined();
+    expect(parseStepperValue('aus', bounds, 'de')).toBeUndefined();
+    expect(parseStepperValue('', bounds, 'de', 'Aus')).toBeUndefined();
   });
 
   it('reads 0 and the word for off as off where it can be switched off', () => {
-    expect(parseStepperValue('0', bounds, 'Aus')).toBeNull();
-    expect(parseStepperValue('0,0', bounds, 'Aus')).toBeNull();
-    expect(parseStepperValue('AUS', bounds, 'Aus')).toBeNull();
-    expect(parseStepperValue('3', bounds, 'Aus')).toBe(3);
+    expect(parseStepperValue('0', bounds, 'de', 'Aus')).toBeNull();
+    expect(parseStepperValue('0,0', bounds, 'de', 'Aus')).toBeNull();
+    expect(parseStepperValue('AUS', bounds, 'de', 'Aus')).toBeNull();
+    expect(parseStepperValue('3', bounds, 'de', 'Aus')).toBe(3);
+  });
+
+  it('reads the grouping of the app language', () => {
+    const wide = { min: 0, max: 5000, step: 0.5 };
+    expect(parseStepperValue('1.234,5', wide, 'de')).toBe(1234.5);
+    expect(parseStepperValue('1,234.5', wide, 'en')).toBe(1234.5);
+    expect(parseStepperValue('1.234', wide, 'de')).toBe(1234);
+    expect(parseStepperValue('1,234.5', wide, 'de')).toBeUndefined();
   });
 });
 

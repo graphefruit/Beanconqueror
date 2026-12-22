@@ -1011,93 +1011,12 @@ describe('UIBrewHelper brew data', () => {
         'old',
       ]);
     });
-
-    it('puts the oldest first and keeps brews of the same time in their order', () => {
-      const list = [
-        brewAt('new', 30),
-        brewAt('same-a', 20),
-        brewAt('old', 10),
-        brewAt('same-b', 20),
-      ];
-
-      const sorted = UIBrewHelper.sortBrewsASC(list);
-
-      expect(uuids(sorted)).toEqual(['old', 'same-a', 'same-b', 'new']);
-      expect(sorted).toBe(list);
-    });
-
-    it('leaves a list alone that has the oldest first already', () => {
-      const list = [brewAt('old', 10), brewAt('middle', 20), brewAt('new', 30)];
-
-      expect(uuids(UIBrewHelper.sortBrewsASC(list))).toEqual([
-        'old',
-        'middle',
-        'new',
-      ]);
-    });
   });
 
   describe('field switches', () => {
     it('picks the preparation value for a preparation with custom parameters', () => {
       expect(helper.fieldVisible(true, false, true)).toBeFalse();
       expect(helper.fieldVisible(true, false, false)).toBeTrue();
-      expect(helper.fieldOrder(1, 7, true)).toBe(7);
-      expect(helper.fieldOrder(1, 7, false)).toBe(1);
-    });
-  });
-
-  describe('cupping', () => {
-    const scores = [
-      'dry_fragrance',
-      'wet_aroma',
-      'brightness',
-      'flavor',
-      'body',
-      'finish',
-      'sweetness',
-      'clean_cup',
-      'complexity',
-      'uniformity',
-    ];
-
-    it('is hidden while no score was given', () => {
-      const brew = new Brew();
-      brew.cupping.cuppers_correction = 3;
-      brew.cupping.notes = 'not a score';
-
-      expect(helper.showCupping(brew)).toBeFalse();
-    });
-
-    for (const score of scores) {
-      it(`is shown for a ${score} score`, () => {
-        const brew = new Brew();
-        brew.cupping[score] = 0.5;
-
-        expect(helper.showCupping(brew)).toBeTrue();
-      });
-    }
-
-    it('charts the ten scores of a brew and of a cupping in the same order', () => {
-      const brew = new Brew();
-      scores.forEach((score, index) => (brew.cupping[score] = index + 1));
-
-      const ofBrew = helper.getCuppingChartData(brew);
-      const ofCupping = helper.getCuppingChartData({ ...brew.cupping });
-
-      expect(ofBrew.type).toBe('radar');
-      expect(ofBrew.data.datasets[0].data).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-      ]);
-      expect(ofBrew.data.labels).toEqual(
-        scores.map((score) => `CUPPING_SCORE_${score.toUpperCase()}`),
-      );
-      expect(ofCupping.data).toEqual(ofBrew.data);
-      expect(ofBrew.options.scale).toEqual({
-        beginAtZero: true,
-        max: 10,
-        min: 0,
-        step: 0.1,
-      });
     });
   });
 
@@ -1297,28 +1216,6 @@ describe('UIBrewHelper brew data', () => {
     it('leaves the dialog named by its title for an entry that is gone', async () => {
       expect(await nameOf('gone', 'bean')).toBeUndefined();
       expect(instant).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('choosing the brew sorting', () => {
-    const sort = { sort_after: 'brew_time', sort_order: 'ascending' };
-
-    it('hands a copy to the dialog and returns the chosen sorting', async () => {
-      const chosen = { sort_after: 'rating', sort_order: 'descending' };
-      modalController.dismissData = { brew_sort: chosen };
-
-      const result = await helper.showSort(sort as never);
-
-      const handedOver = modalController.opened[0].componentProps.brew_sort;
-      expect(handedOver).toEqual(sort);
-      expect(handedOver).not.toBe(sort);
-      expect(result).toBe(chosen);
-    });
-
-    it('returns nothing when the dialog is closed without a choice', async () => {
-      modalController.dismissData = undefined;
-
-      expect(await helper.showSort(sort as never)).toBeUndefined();
     });
   });
 

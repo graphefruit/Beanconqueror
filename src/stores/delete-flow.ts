@@ -3,10 +3,10 @@ import type { UIToast } from '../services/uiToast';
 import type { Deletion } from './delete-commands';
 import type { TranslatedText } from './delete-rules';
 
-/** How the card of an entry deletes it, once the user agreed. */
-export interface DeleteFlow {
-  /** A translation key, or texts with their parameters asked as one. */
-  readonly question: string | readonly TranslatedText[];
+/** How an entry is deleted once the user agreed. */
+export interface AgreedDeletion {
+  /** A backup of all data first; when it fails nothing is deleted. */
+  readonly backup?: () => Promise<boolean>;
   readonly track?: () => void;
   /** Called only once the user agreed: reads the entry as it is then. */
   readonly run: () => Promise<Deletion>;
@@ -17,21 +17,24 @@ export interface DeleteFlow {
   readonly spinner?: string;
 }
 
-/**
- * Asks before deleting, deletes, then shows the toast, or `ERROR_OCCURED`
- * unless a collection has told the user about the failure already.
- */
+/** How the card of an entry asks before deleting it. */
+export interface DeleteFlow extends AgreedDeletion {
+  /** A translation key, or texts with their parameters asked as one. */
+  readonly question: string | readonly TranslatedText[];
+}
+
+/** What deleting after a question needs of the alerts and toasts. */
+interface DeleteUi {
+  alert: Pick<
+    UIAlert,
+    'showConfirm' | 'showConfirmOfTexts' | 'withLoadingSpinner' | 'showMessage'
+  >;
+  toast: Pick<UIToast, 'showInfoToast'>;
+}
+
+/** Asks before deleting, then deletes as `deleteAgreed` does. */
 export async function confirmAndDelete(
-  _ui: {
-    alert: Pick<
-      UIAlert,
-      | 'showConfirm'
-      | 'showConfirmOfTexts'
-      | 'withLoadingSpinner'
-      | 'showMessage'
-    >;
-    toast: Pick<UIToast, 'showInfoToast'>;
-  },
+  _ui: DeleteUi,
   _flow: DeleteFlow,
 ): Promise<void> {
   const question = _flow.question;
@@ -49,8 +52,26 @@ export async function confirmAndDelete(
   if (choice !== 'YES') {
     return;
   }
+  await deleteAgreed(_ui, _flow);
+}
 
-  const remove = async (): Promise<Deletion> => {
+/**
+ * Backs up first when the flow asks for it, deletes, then shows the toast;
+ * `DELETE_BACKUP_FAILED` when the backup failed and nothing was deleted, or
+ * `ERROR_OCCURED` unless a collection has told the user about the failure
+ * already.
+ */
+export async function deleteAgreed(
+  _ui: {
+    alert: Pick<UIAlert, 'withLoadingSpinner' | 'showMessage'>;
+    toast: DeleteUi['toast'];
+  },
+  _flow: AgreedDeletion,
+): Promise<void> {
+  const remove = async (): Promise<Deletion | 'backup'> => {
+    if (_flow.backup && !(await _flow.backup())) {
+      return 'backup';
+    }
     _flow.track?.();
     const deletion = await _flow.run();
     if (deletion === 'deleted') {
@@ -63,7 +84,14 @@ export async function confirmAndDelete(
     _flow.spinner === undefined
       ? await remove()
       : await _ui.alert.withLoadingSpinner(remove, _flow.spinner);
-  if (deletion === 'failed') {
+  if (deletion === 'backup') {
+    await _ui.alert.showMessage(
+      'DELETE_BACKUP_FAILED',
+      'CARE',
+      undefined,
+      true,
+    );
+  } else if (deletion === 'failed') {
     await _ui.alert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
   }
 }

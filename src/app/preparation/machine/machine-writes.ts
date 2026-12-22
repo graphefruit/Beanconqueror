@@ -14,13 +14,24 @@ import {
   withStop,
 } from '../../../stores/preparations/machine-rules';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { revertedConnection } from '../../../stores/preparations/preparation-device-rules';
 
 type Method = DeepReadonly<IPreparation>;
+/** Gets a copy of the stored device. */
+type DeviceChange = (
+  device: IConnectedPreparationDevice,
+) => IConnectedPreparationDevice;
+interface UndoMessage {
+  key: string;
+  params: Record<string, string>;
+}
 
 /**
  * Stores what the machine page changes: each setting at once, as on every
- * settings page, and a reset or disconnect with Undo. A failed write is
- * reported once and changes nothing.
+ * settings page, and a reset or disconnect with Undo. Each change applies to
+ * the device as stored when its turn comes, so a setting the machine reports
+ * while the user changes another one does not take that back. A failed write
+ * is reported once and changes nothing.
  */
 @Injectable({ providedIn: 'root' })
 export class MachineWrites {
@@ -28,17 +39,15 @@ export class MachineWrites {
   private readonly alert = inject(UIAlert);
   private readonly toast = inject(UIToast);
 
-  /** Stores `device` as the connection of `preparation`; resolves whether it did. */
-  public connection(
+  /**
+   * Stores the connection `change` makes of the stored one; resolves
+   * whether it did.
+   */
+  public async connection(
     preparation: Method,
-    device: DeepReadonly<IConnectedPreparationDevice>,
+    change: DeviceChange,
   ): Promise<boolean> {
-    return storedOrReported(this.alert, () =>
-      this.commands.saveConnectedDevice({
-        ...(preparation as IPreparation),
-        connectedPreparationDevice: device,
-      }),
-    );
+    return (await this.write(preparation, change)) !== undefined;
   }
 
   /** Stores one setting of the machine, e.g. a switch. */
@@ -47,14 +56,13 @@ export class MachineWrites {
     param: string,
     value: unknown,
   ): Promise<boolean> {
-    const device = preparation.connectedPreparationDevice;
-    return this.connection(preparation, {
+    return this.connection(preparation, (device) => ({
       ...device,
       customParams: {
         ...(device.customParams as Record<string, unknown>),
         [param]: value,
       },
-    });
+    }));
   }
 
   /**
@@ -65,12 +73,20 @@ export class MachineWrites {
     preparation: Method,
     stop: StopEntry,
     values: StopValues,
-    undo?: { key: string; params: Record<string, string> },
+    undo?: UndoMessage,
   ): Promise<void> {
-    const before = preparation.connectedPreparationDevice;
-    const after = withStop(before, stop, values, Math.floor(Date.now() / 1000));
-    if (after && (await this.connection(preparation, after)) && undo) {
-      await this.offerUndo(preparation, before, undo);
+    const setAt = Math.floor(Date.now() / 1000);
+    if (
+      !withStop(preparation.connectedPreparationDevice, stop, values, setAt)
+    ) {
+      return;
+    }
+    const revert = await this.write(
+      preparation,
+      (device) => withStop(device, stop, values, setAt) ?? device,
+    );
+    if (revert && undo) {
+      await this.offerUndo(preparation, revert, undo);
     }
   }
 
@@ -82,26 +98,42 @@ export class MachineWrites {
   public async disconnect(
     preparation: Method,
     forget: boolean,
-    message: { key: string; params: Record<string, string> },
+    message: UndoMessage,
   ): Promise<boolean> {
-    const before = preparation.connectedPreparationDevice;
-    const after = forget
-      ? forgottenConnection(before)
-      : disconnectedConnection(before);
-    if (!(await this.connection(preparation, after))) {
+    const revert = await this.write(
+      preparation,
+      forget ? forgottenConnection : disconnectedConnection,
+    );
+    if (!revert) {
       return false;
     }
-    void this.offerUndo(preparation, before, message);
+    void this.offerUndo(preparation, revert, message);
     return true;
+  }
+
+  /** Resolves the change that takes this one back, undefined when not stored. */
+  private async write(
+    preparation: Method,
+    change: DeviceChange,
+  ): Promise<DeviceChange | undefined> {
+    let revert: DeviceChange | undefined;
+    const saved = await storedOrReported(this.alert, () =>
+      this.commands.saveConnectedDevice(preparation.config.uuid, (device) => {
+        const after = change(device);
+        revert = revertedConnection(device, after);
+        return after;
+      }),
+    );
+    return saved ? revert : undefined;
   }
 
   private async offerUndo(
     preparation: Method,
-    before: DeepReadonly<IConnectedPreparationDevice>,
-    message: { key: string; params: Record<string, string> },
+    revert: DeviceChange,
+    message: UndoMessage,
   ): Promise<void> {
     const chosen = await this.toast.showUndoToast(message.key, message.params);
-    if (chosen && (await this.connection(preparation, before))) {
+    if (chosen && (await this.connection(preparation, revert))) {
       this.toast.announceUndone();
     }
   }

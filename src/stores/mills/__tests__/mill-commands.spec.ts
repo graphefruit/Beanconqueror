@@ -5,6 +5,7 @@ import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { StoreHub } from '../../core/store-hub';
 import { MillCommands } from '../mill-commands';
 import { MillStore } from '../mill.store';
 
@@ -39,7 +40,7 @@ describe('MillCommands', () => {
   let storage: UIMillStorage;
   let commands: MillCommands;
 
-  const stored = () => db.values.get('MILL') as IMill[];
+  const stored = () => db.entries<IMill>('MILL');
   const storedOne = (uuid: string) =>
     stored().find((mill) => mill.config.uuid === uuid);
 
@@ -250,6 +251,59 @@ describe('MillCommands', () => {
       expect(storedOne('c').finished).toBeTrue();
       // Never deleted.
       expect(db.uuids('MILL')).toContain('c');
+    });
+
+    it('moves the imported brews when it is asked to during an import', async () => {
+      let finish!: () => void;
+      const imported = TestBed.inject(StoreHub).reload(async () => {
+        db.values.set('BREWS', [
+          { config: { uuid: 'b1', unix_timestamp: 1_700_000_100 }, mill: 'c' },
+          { config: { uuid: 'b5', unix_timestamp: 1_700_000_500 }, mill: 'c' },
+        ]);
+        await new Promise<void>((resolve) => (finish = resolve));
+        await TestBed.inject(UIBrewStorage).reinitializeStorage();
+        await storage.reinitializeStorage();
+      });
+
+      const merged = commands.merge(
+        'a',
+        [{ uuid: 'c', name: 'SSP' }],
+        'Original',
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+      finish();
+      await imported;
+
+      expect(await merged).toBe('merged');
+      expect(placed()).toEqual([
+        ['b1', 'a', 'c'],
+        ['b5', 'a', 'c'],
+      ]);
+    });
+
+    it('splits the brews of an import that ran while it was asked to', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+      let finish!: () => void;
+      const imported = TestBed.inject(StoreHub).reload(async () => {
+        db.values.set('BREWS', [
+          {
+            config: { uuid: 'b5', unix_timestamp: 1_700_000_500 },
+            mill: 'a',
+            mill_burr: 'c',
+          },
+        ]);
+        await new Promise<void>((resolve) => (finish = resolve));
+        await TestBed.inject(UIBrewStorage).reinitializeStorage();
+        await storage.reinitializeStorage();
+      });
+
+      const split = commands.split('a', 'c');
+      await new Promise((resolve) => setTimeout(resolve));
+      finish();
+      await imported;
+
+      expect(await split).toBe(storedOne('c').name);
+      expect(placed()).toEqual([['b5', 'c', '']]);
     });
 
     it('splits the burrs back: every brew where it was before', async () => {

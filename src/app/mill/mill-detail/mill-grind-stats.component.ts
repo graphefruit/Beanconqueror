@@ -23,7 +23,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
-import { numberText, stepDecimals } from '../../../stores/core/number-text';
+import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   formatGrind,
@@ -419,9 +419,7 @@ export class MillGrindStatsComponent {
       this.language(),
     );
     // Said with the digits it is shown with.
-    const number = numberText(value, this.language(), {
-      max: Math.min(stepDecimals(brew_rating_steps), 2),
-    });
+    const number = shown.number;
     return {
       text: shown.text,
       stars: shown.stars,

@@ -3,28 +3,31 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ContentChild,
+  contentChild,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
   input,
-  OnDestroy,
   output,
   signal,
 } from '@angular/core';
 
 import { IonInput, IonItem } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
+import { suggestionCountAnnouncer } from '../../services/a11y/suggestion-count';
 import {
-  Announcer,
-  ProgressAnnouncement,
-} from '../../services/a11y/announcer.service';
-import { pluralKey } from '../../stores/core/plural-key';
-
-/** The most suggestions shown at once. */
-export const SUGGESTION_LIMIT = 8;
+  comboboxField,
+  comboboxKeydown,
+  markCombobox,
+  showComboboxState,
+  showOption,
+  SUGGESTION_LIMIT,
+  tappedOptionId,
+  TextField,
+} from '../ui/typeahead/combobox';
 
 /**
  * Picking a suggestion by touch leaves the field before the tap arrives, so
@@ -106,10 +109,10 @@ let nextListId = 0;
     '(click)': 'onClick($event)',
   },
 })
-export class SuggestionListComponent implements AfterContentInit, OnDestroy {
+export class SuggestionListComponent implements AfterContentInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly announcer = inject(Announcer);
-  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly announceCount = suggestionCountAnnouncer();
 
   /**
    * Every value to suggest from, in the order to suggest them. Called once
@@ -118,7 +121,7 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
   public readonly candidates = input.required<() => readonly string[]>();
   public readonly picked = output<string>();
 
-  @ContentChild(IonInput) private field?: IonInput;
+  private readonly field = contentChild(IonInput);
 
   public readonly listId = `suggestion-list-${nextListId++}`;
   public readonly results = signal<readonly string[]>([]);
@@ -131,13 +134,10 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
     })),
   );
 
-  private readonly nativeInput = signal<HTMLInputElement | undefined>(
-    undefined,
-  );
+  private readonly nativeInput = signal<TextField | undefined>(undefined);
   private pool: readonly string[] = [];
   private focused = false;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
-  private announcement: ProgressAnnouncement | undefined;
 
   constructor() {
     effect(() => {
@@ -145,41 +145,33 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
       if (!nativeInput) {
         return;
       }
-      const open = this.results().length > 0;
       const active = this.activeIndex();
-      nativeInput.setAttribute('aria-expanded', String(open));
-      setOrRemove(nativeInput, 'aria-controls', open ? this.listId : null);
-      setOrRemove(
+      showComboboxState(
         nativeInput,
-        'aria-activedescendant',
+        this.listId,
+        this.results().length > 0,
         active >= 0 ? this.optionId(active) : null,
       );
     });
+    this.destroyRef.onDestroy(() => clearTimeout(this.closeTimer));
   }
 
   public ngAfterContentInit(): void {
-    const field = this.field;
+    const field = this.field();
     if (!field) {
       return;
     }
-    // ion-input copies ARIA attributes to its native field only once, so the
-    // combobox attributes are set on the native field itself.
-    customElements
-      .whenDefined('ion-input')
-      .then(() => field.getInputElement())
+    comboboxField(this.host.nativeElement, field)
       .then((nativeInput) => {
-        nativeInput.setAttribute('role', 'combobox');
-        nativeInput.setAttribute('aria-autocomplete', 'list');
-        this.nativeInput.set(nativeInput);
+        // A dialog closed right after opening is gone before ion-input is ready.
+        if (nativeInput && !this.destroyRef.destroyed) {
+          markCombobox(nativeInput);
+          this.nativeInput.set(nativeInput);
+        }
       })
       // Without the native field the suggestions still work, only without
       // the combobox semantics.
       .catch(() => undefined);
-  }
-
-  public ngOnDestroy(): void {
-    clearTimeout(this.closeTimer);
-    this.announcement?.end();
   }
 
   public optionId(index: number): string {
@@ -218,52 +210,22 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
   }
 
   public onKeydown(event: KeyboardEvent): void {
-    const count = this.results().length;
-    if (count === 0 || !this.fromField(event)) {
+    if (!this.fromField(event)) {
       return;
     }
-    const active = this.activeIndex();
-    switch (event.key) {
-      case 'ArrowDown':
-      case 'ArrowUp': {
-        event.preventDefault();
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        const next =
-          active < 0
-            ? step > 0
-              ? 0
-              : count - 1
-            : (active + step + count) % count;
+    comboboxKeydown(event, this.activeIndex(), this.results().length, {
+      move: (next) => {
         this.activeIndex.set(next);
-        this.host.nativeElement
-          .querySelector(`#${this.optionId(next)}`)
-          ?.scrollIntoView?.({ block: 'nearest' });
-        break;
-      }
-      case 'Enter':
-        if (active >= 0) {
-          event.preventDefault();
-          this.pick(this.results()[active]);
-        }
-        break;
-      case 'Escape':
-        // Closes the list only, not the dialog the field is in.
-        event.preventDefault();
-        event.stopPropagation();
-        this.close();
-        break;
-    }
+        showOption(this.host.nativeElement, this.optionId(next));
+      },
+      pick: (index) => this.pick(this.results()[index]),
+      close: () => this.close(),
+    });
   }
 
-  /**
-   * The options take no focus: the keyboard stays in the field, which points
-   * to the active option. So a tap on an option is picked up here.
-   */
   public onClick(event: Event): void {
-    const option = (event.target as Element | null)?.closest('[role="option"]');
-    const index = this.results().findIndex(
-      (_, i) => option?.id === this.optionId(i),
-    );
+    const id = tappedOptionId(event);
+    const index = this.results().findIndex((_, i) => id === this.optionId(i));
     if (index >= 0) {
       this.pick(this.results()[index]);
     }
@@ -282,45 +244,12 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
   private show(results: string[]): void {
     this.results.set(results);
     this.activeIndex.set(-1);
-    if (results.length === 0) {
-      this.endAnnouncement();
-      return;
-    }
-    const message = this.translate.instant(
-      pluralKey(
-        'SUGGESTIONS_COUNT',
-        results.length,
-        this.translate.getCurrentLang() ?? 'en',
-      ),
-      { count: results.length },
-    );
-    if (this.announcement) {
-      this.announcement.update(message);
-    } else {
-      this.announcement = this.announcer.startProgress(message);
-    }
+    this.announceCount(results.length);
   }
 
   private close(): void {
     this.results.set([]);
     this.activeIndex.set(-1);
-    this.endAnnouncement();
-  }
-
-  private endAnnouncement(): void {
-    this.announcement?.end();
-    this.announcement = undefined;
-  }
-}
-
-function setOrRemove(
-  element: HTMLElement,
-  name: string,
-  value: string | null,
-): void {
-  if (value === null) {
-    element.removeAttribute(name);
-  } else {
-    element.setAttribute(name, value);
+    this.announceCount(0);
   }
 }

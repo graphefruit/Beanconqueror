@@ -3,7 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
 import { IRoastingMachine } from '../../../interfaces/roasting-machine/iRoastingMachine';
 import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
+import { createLegacyBackup } from '../../../test-utils/legacy-data-fixture';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
+import { byName } from '../../core/archive-rules';
 import {
   ingestRoastingMachine,
   RoastingMachineStore,
@@ -24,6 +26,20 @@ describe('ingestRoastingMachine', () => {
       finished: false,
       attachments: [],
     } as IRoastingMachine);
+  });
+
+  it('reads a name an old backup holds as null or a number as text, so the machine page lists it', () => {
+    const stored = [
+      ...createLegacyBackup().ROASTING_MACHINES,
+      { name: 1904, config: { uuid: 'r1' } },
+      { name: 'Aillio', config: { uuid: 'r2' } },
+    ].map((entry) => ingestRoastingMachine(JSON.stringify(entry)));
+
+    expect(byName(stored).map((machine) => machine.name)).toEqual([
+      '',
+      '1904',
+      'Aillio',
+    ]);
   });
 });
 

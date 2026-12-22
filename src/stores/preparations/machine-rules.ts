@@ -1,3 +1,4 @@
+import type { IBrewByWeight } from '../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   SANREMO_LAG,
@@ -6,7 +7,7 @@ import {
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { numberText } from '../core/number-text';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { lagShots, lagState, LagSummary } from './lag-rules';
 import {
   completedConnection,
@@ -112,10 +113,6 @@ export function addressProblem(input: string): AddressProblem | undefined {
   return undefined;
 }
 
-function copy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value ?? {})) as T;
-}
-
 /**
  * The connection to store when the wizard is done: the machine with its
  * address or Bluetooth device, its own settings completed. The settings of
@@ -127,7 +124,9 @@ export function connectionFor(
   type: PreparationDeviceType,
   link: { url?: string; bluetoothId?: string; bluetoothName?: string },
 ): IConnectedPreparationDevice {
-  const { machine, ...kept } = copy(previous.customParams as Params);
+  const { machine, ...kept } = jsonCopy(
+    (previous.customParams ?? {}) as Params,
+  );
   const keep =
     previous.type === type ||
     (previous.type === PreparationDeviceType.NONE &&
@@ -157,7 +156,7 @@ export function connectionFor(
 export function disconnectedConnection(
   device: Connection,
 ): IConnectedPreparationDevice {
-  const kept = copy(device as IConnectedPreparationDevice);
+  const kept = jsonCopy(device as IConnectedPreparationDevice);
   return {
     ...kept,
     type: PreparationDeviceType.NONE,
@@ -414,7 +413,7 @@ export function withLag(
   seconds: number,
   setAt: number,
 ): IConnectedPreparationDevice {
-  const changed = copy(device as IConnectedPreparationDevice);
+  const changed = jsonCopy(device as IConnectedPreparationDevice);
   changed.customParams = {
     ...(changed.customParams as Params),
     [param]: Math.round(seconds * 100) / 100,
@@ -484,7 +483,7 @@ export function withStop(
   const weight = Math.round(Math.max(0, values.weight) * 10) / 10;
   if (weight !== stop.weight) {
     changed = {
-      ...copy(device as IConnectedPreparationDevice),
+      ...jsonCopy(device as IConnectedPreparationDevice),
       customParams: { ...params(), [stop.weightParam]: weight },
     };
   }
@@ -493,7 +492,7 @@ export function withStop(
     values.brewByWeight !== stop.brewByWeight
   ) {
     changed = {
-      ...copy(changed ?? (device as IConnectedPreparationDevice)),
+      ...jsonCopy(changed ?? (device as IConnectedPreparationDevice)),
       customParams: {
         ...params(),
         [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,
@@ -576,4 +575,48 @@ export function deviceRowView(
  */
 export function powerOutdated(power: MachinePower, reached: boolean): boolean {
   return reached ? power === 'offline' : power === 'on' || power === 'off';
+}
+
+const MIN_LAG = 0.1;
+const MAX_LAG = 2.0;
+const LAG_STEP = 0.05;
+/** How far one shot moves the lag towards its ideal value. */
+const LAG_SMOOTHING = 0.5;
+/** Below this flow (g/s) at the stop the miss says nothing about the lag. */
+const MIN_LAG_FLOW = 0.1;
+
+/**
+ * The lag after a shot the weight stopped: half way to the lag that would
+ * have hit the target, between 0.1 and 2 s, in steps of 0.05 s. A shot
+ * stopped by hand (no frame that exceeded the weight) or with almost no flow
+ * at the stop keeps `currentLag`. `finalWeight` is the cup; by default the
+ * last frame, which a machine writes after its stop too.
+ */
+export function nextResidualLag(
+  history: {
+    readonly brewbyweight: readonly Pick<
+      IBrewByWeight,
+      | 'calc_exceeds_weight'
+      | 'average_flow_rate'
+      | 'target_weight'
+      | 'actual_scale_weight'
+    >[];
+  },
+  currentLag: number,
+  finalWeight?: number,
+): number {
+  const frames = history.brewbyweight;
+  const trigger = frames.find((frame) => frame.calc_exceeds_weight === true);
+  if (!trigger) {
+    return currentLag;
+  }
+  const flow = trigger.average_flow_rate;
+  if (!flow || flow < MIN_LAG_FLOW) {
+    return currentLag;
+  }
+  const cup = finalWeight ?? frames[frames.length - 1].actual_scale_weight;
+  const idealLag = currentLag + (cup - trigger.target_weight) / flow;
+  const smoothed = currentLag * (1 - LAG_SMOOTHING) + idealLag * LAG_SMOOTHING;
+  const clamped = Math.min(MAX_LAG, Math.max(MIN_LAG, smoothed));
+  return parseFloat((Math.round(clamped / LAG_STEP) * LAG_STEP).toFixed(2));
 }

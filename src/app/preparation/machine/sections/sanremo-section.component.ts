@@ -63,11 +63,11 @@ import {
   scheduleWindows,
   setpointsRead,
 } from '../../../../stores/sanremo/sanremo-machine-rules';
-import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import {
   SanremoMachine,
   SanremoMachines,
-} from '../../../sanremo/sanremo-machines.service';
+} from '../../../../stores/sanremo/sanremo-machines.service';
+import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import {
   sanremoProfilesPath,
   sanremoSchedulePath,

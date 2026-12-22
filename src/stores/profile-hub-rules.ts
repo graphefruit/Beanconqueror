@@ -85,6 +85,7 @@ export const LANGUAGES: readonly { code: string; key: string }[] = [
   { code: 'el', key: 'PAGE_SETTINGS_LANGUAGE_GREEK' },
   { code: 'cs', key: 'PAGE_SETTINGS_LANGUAGE_CZECH' },
   { code: 'ja', key: 'PAGE_SETTINGS_LANGUAGE_JAPANESE' },
+  { code: 'fa', key: 'PAGE_SETTINGS_LANGUAGE_PERSIAN' },
 ];
 
 const START_KEYS: Readonly<Record<STARTUP_VIEW_ENUM, string>> = {
@@ -118,6 +119,14 @@ export function countLine(
   return count === 0 ? undefined : plural(`${prefix}_COUNT`, count, language);
 }
 
+/** The fields a brew and a bean record, for every method and the beans. */
+export const FIELDS: HubEntry = {
+  link: '/home/profile/fields',
+  icon: 'list-outline',
+  title: 'FIELDS_TITLE',
+  description: 'PROFILE_HUB.FIELDS_DESCRIPTION',
+};
+
 export const BARISTA_MODE: HubEntry = {
   link: '/baristamode',
   icon: 'beanconqueror-preparation-sanremo-you',
@@ -142,28 +151,6 @@ export function baristaModeEntry(
   )
     ? BARISTA_MODE
     : undefined;
-}
-
-const ROASTING: readonly HubEntry[] = [
-  {
-    link: '/roasting-section/dashboard',
-    icon: 'beanconqueror-bean',
-    title: 'PROFILE_HUB.GREEN_BEANS',
-    description: 'PROFILE_HUB.GREEN_BEANS_DESCRIPTION',
-  },
-  {
-    link: '/roasting-section/roasting-machine',
-    icon: 'beanconqueror-coffee-roaster',
-    title: 'NAV_ROASTING_MACHINE',
-    description: 'PROFILE_HUB.ROASTING_MACHINES_DESCRIPTION',
-  },
-];
-
-/** Green beans and roasting machines, while roasting is switched on. */
-export function roastingEntries(
-  settings: Pick<SettingsView, 'show_roasting_section'>,
-): readonly HubEntry[] {
-  return settings.show_roasting_section ? ROASTING : [];
 }
 
 const STATISTICS: HubEntry = {

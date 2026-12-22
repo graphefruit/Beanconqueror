@@ -9,13 +9,18 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
-import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
+import { emptyOrigin } from '../../stores/beans/bean-origin-rules';
 import { roastShownAs } from '../../stores/beans/bean-rules';
+import { storedRoast } from '../../stores/roasts/stored-roast';
 import { Config } from '../objectConfig/objectConfig';
-import { RoastingMachine } from '../roasting-machine/roasting-machine';
+import { storedFields, storedNumber } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
+
+/** An origin with all fields empty. */
+export function createEmptyBeanInformation(): IBeanInformation {
+  return emptyOrigin();
+}
 
 export class Bean implements IBean {
   public name: string;
@@ -175,21 +180,31 @@ export class Bean implements IBean {
 
   public initializeByObject(beanObj: IBean): void {
     // Shared beans imported before that import was fixed are stored with
-    // fields set to undefined. They keep the defaults instead, else every
-    // list filter hides them. Only read so, nothing is written.
-    Object.assign(
-      this,
-      Object.fromEntries(
-        Object.entries(beanObj).filter(([, value]) => value !== undefined),
-      ),
-    );
+    // fields set to undefined; else every list filter hides them.
+    Object.assign(this, storedFields(this, beanObj));
+    // 8.x backups keep weight and cost as text; the card and the rest of the
+    // bag count with numbers.
+    this.weight = storedNumber(this.weight);
+    this.cost = storedNumber(this.cost);
+    // Origins of old backups hold the same null and number forms. Fields an
+    // origin lacks stay missing, so that saving writes back what was stored.
+    if (Array.isArray(beanObj.bean_information)) {
+      this.bean_information = beanObj.bean_information.map((origin) =>
+        origin
+          ? (storedFields(
+              createEmptyBeanInformation(),
+              origin,
+            ) as Partial<IBeanInformation> as IBeanInformation)
+          : origin,
+      );
+    }
 
-    // Newer version, this information may not exist
-    if (beanObj.bean_roast_information) {
+    // Older versions stored no roast information, or null.
+    if (Object.hasOwn(beanObj, 'bean_roast_information')) {
       this.bean_roast_information = new BeanRoastInformation();
       Object.assign(
         this.bean_roast_information,
-        beanObj.bean_roast_information,
+        storedRoast(beanObj.bean_roast_information),
       );
     }
   }
@@ -336,23 +351,6 @@ export class Bean implements IBean {
   }
   public isScannedBean(): boolean {
     return !!this.qr_code;
-  }
-
-  private getRoastingMachineStorage(): UIRoastingMachineStorage {
-    let uiRoastingMachineStorage: UIRoastingMachineStorage;
-    uiRoastingMachineStorage = UIRoastingMachineStorage.getInstance();
-
-    return uiRoastingMachineStorage;
-  }
-
-  public getRoastingMachine(): RoastingMachine {
-    const iRoastingMachine: IRoastingMachine =
-      this.getRoastingMachineStorage().getByUUID(
-        this.bean_roast_information.roaster_machine,
-      ) as IRoastingMachine;
-    const roastingMachine: RoastingMachine = new RoastingMachine();
-    roastingMachine.initializeByObject(iRoastingMachine);
-    return roastingMachine;
   }
 
   public hasPhotos() {

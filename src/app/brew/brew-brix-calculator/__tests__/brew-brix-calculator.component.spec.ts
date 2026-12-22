@@ -1,4 +1,11 @@
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { TranslateService } from '@ngx-translate/core';
+
 import BREW_TRACKING from '../../../../data/tracking/brewTracking';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { BrewBrixCalculatorComponent } from '../brew-brix-calculator.component';
 
 /**
@@ -13,9 +20,15 @@ describe('Brix calculator', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss');
     trackEvent = jasmine.createSpy('trackEvent');
-    component = Object.assign(
-      Object.create(BrewBrixCalculatorComponent.prototype),
-      { modalController: { dismiss }, uiAnalytics: { trackEvent } },
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ModalController, useValue: { dismiss } },
+        { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: TranslateService, useValue: { getCurrentLang: () => 'de' } },
+      ],
+    });
+    component = TestBed.runInInjectionContext(
+      () => new BrewBrixCalculatorComponent(),
     );
   });
 
@@ -48,6 +61,12 @@ describe('Brix calculator', () => {
   it('reads a Brix typed with a decimal comma or as text', async () => {
     expect(await tdsFor('8,5')).toBe(6.97);
     expect(await tdsFor('1.8')).toBe(1.43);
+  });
+
+  it('reads the grouping of the app language', async () => {
+    // 1.234 Brix in German is 1234; one with a decimal comma stays 1.234.
+    expect(await tdsFor('1,234')).toBe(await tdsFor(1.234));
+    expect(await tdsFor('1.234')).toBe(await tdsFor(1234));
   });
 
   it('hands no TDS back for a Brix it cannot read', async () => {

@@ -26,6 +26,24 @@ describe('Settings', () => {
     expect(hydratedSettings.cloud_ai_prompt_appendix).toBe('');
   });
 
+  it('keeps the views of the brew and bean card of a backup, and stores none it was not given', () => {
+    const stored = {
+      ...JSON.parse(JSON.stringify(new Settings())),
+      card_view: { compact: ['rating'], order: ['tds'] },
+      bean_card_view: { detailed: ['cost'] },
+    } as Settings;
+    const settings = new Settings();
+
+    settings.initializeByObject(stored);
+
+    const saved = JSON.parse(JSON.stringify(settings));
+    expect(saved.card_view).toEqual({ compact: ['rating'], order: ['tds'] });
+    expect(saved.bean_card_view).toEqual({ detailed: ['cost'] });
+    expect(
+      Object.keys(JSON.parse(JSON.stringify(new Settings()))),
+    ).not.toContain('card_view');
+  });
+
   it('loads stored settings that still hold the removed safety question switch', () => {
     const stored = {
       ...JSON.parse(JSON.stringify(new Settings())),
@@ -35,6 +53,36 @@ describe('Settings', () => {
 
     expect(() => settings.initializeByObject(stored)).not.toThrow();
     expect(settings.wake_lock).toBeFalse();
+  });
+
+  it('keeps the stored fields of the bean form over the defaults', () => {
+    const saved = JSON.parse(JSON.stringify(new Settings())) as Settings;
+    const stored = {
+      roast_range: !saved.bean_manage_parameters.roast_range,
+      roast: !saved.bean_manage_parameters.roast,
+      bean_information: !saved.bean_manage_parameters.bean_information,
+      url: !saved.bean_manage_parameters.url,
+    };
+    Object.assign(saved.bean_manage_parameters, stored);
+    const settings = new Settings();
+
+    settings.initializeByObject(saved);
+
+    expect(settings.bean_manage_parameters).toEqual(
+      jasmine.objectContaining(stored),
+    );
+  });
+
+  it('shows roast degree, roast type and origin in the bean form of a new installation, the website not', () => {
+    const form = new Settings().bean_manage_parameters;
+
+    expect(form.roast_range).toBeTrue();
+    expect(form.roast).toBeTrue();
+    expect(form.bean_information).toBeTrue();
+    expect(form.url).toBeFalse();
+    expect(form.certification).toBeFalse();
+    expect(form.purchasing_price).toBeFalse();
+    expect(form.fob_price).toBeFalse();
   });
 
   describe('Bluetooth log', () => {
@@ -320,5 +368,21 @@ describe('Settings', () => {
         expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(lag);
       });
     }
+  });
+
+  describe('live view on start', () => {
+    it('opens the live view on start in a new installation', () => {
+      expect(new Settings().bluetooth_scale_maximize_on_start_timer).toBe(true);
+    });
+
+    it('keeps a stored choice to stay in the form', () => {
+      const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+      stored.bluetooth_scale_maximize_on_start_timer = false;
+      const settings = new Settings();
+
+      settings.initializeByObject(stored);
+
+      expect(settings.bluetooth_scale_maximize_on_start_timer).toBe(false);
+    });
   });
 });

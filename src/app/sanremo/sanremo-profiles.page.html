@@ -1,5 +1,10 @@
 <ion-header class="ion-no-border">
-  <app-sr-page-head [back]="'SANREMO_PROFILE_MACHINE' | translate" (leave)="back()" />
+  <app-sr-page-head [back]="'SANREMO_PROFILE_MACHINE' | translate" (leave)="back()">
+    <app-bar-title head-title [title]="'SANREMO_PROFILE_PROFILES' | translate" titleId="sanremo-profiles-title" />
+    <ion-button head-end class="filter" fill="clear" aria-haspopup="dialog" [attr.aria-label]="sortSaid()" (click)="chooseOrder()">
+      <ion-icon slot="icon-only" name="options-outline" aria-hidden="true" />
+    </ion-button>
+  </app-sr-page-head>
 </ion-header>
 <ion-content>
   <app-list-head
@@ -7,9 +12,7 @@
     titleId="sanremo-profiles-title"
     [searchName]="'SANREMO_PROFILE_SEARCH' | translate"
     [query]="query()"
-    [filterSay]="sortSaid()"
     (searched)="search($event)"
-    (filter)="chooseOrder()"
   />
 
   @if (query().trim()) {

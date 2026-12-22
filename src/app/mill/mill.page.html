@@ -11,13 +11,11 @@
           defaultHref="/home/profile"
         />
       }
-      <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
-      @if (titleAway()) {
-        <button type="button" class="bq-bar-title" (click)="toTop()">
-          {{ kind.title | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
-        </button>
-      }
+      <app-bar-title [title]="kind.title | translate" titleId="mill-list-title" />
     </ng-container>
+    @if (filterSay()) {
+      <app-header-button header-slot="end" icon="options-outline" buttonClass="filter" hasPopup="dialog" [ariaLabel]="filterSay()" (clicked)="openFilter()" />
+    }
   </app-header>
 </ion-header>
 
@@ -131,13 +129,13 @@
     [title]="kind.title | translate"
     titleId="mill-list-title"
     [searchName]="'MILL_SEARCH' | translate"
+    [recent]="recent.terms()"
     [searchable]="showSearch()"
     [query]="query()"
-    [filterSay]="filterSay()"
-    (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
-    (titleAway)="titleAway.set($event)"
+    (committed)="recent.remember($event)"
+    (recentCleared)="recent.clear()"
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->
     @if (!paneForming()) {

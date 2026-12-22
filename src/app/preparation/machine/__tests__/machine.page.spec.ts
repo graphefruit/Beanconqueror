@@ -10,6 +10,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
@@ -17,8 +18,8 @@ import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
+import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
-import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
 import { MachineSearchSheetComponent } from '../machine-search-sheet.component';
@@ -40,6 +41,16 @@ function method(
   preparation.connectedPreparationDevice.url = 'http://10.0.0.2';
   preparation.connectedPreparationDevice.customParams = customParams;
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+}
+
+/** The device the last connection write makes of the one the method had. */
+function written(writes: jasmine.SpyObj<MachineWrites>) {
+  const [preparation, change] = writes.connection.calls.mostRecent().args;
+  return change(
+    JSON.parse(
+      JSON.stringify(preparation.connectedPreparationDevice),
+    ) as IConnectedPreparationDevice,
+  );
 }
 
 describe('MachinePage', () => {
@@ -233,9 +244,9 @@ describe('MachinePage', () => {
       MachineSearchSheetComponent,
     );
     // Only the address changes: the learned lags stay with the machine.
-    const written = writes.connection.calls.mostRecent().args[1];
-    expect(written.url).toBe('http://10.0.0.57');
-    expect(written.customParams).toEqual(
+    const device = written(writes);
+    expect(device.url).toBe('http://10.0.0.57');
+    expect(device.customParams).toEqual(
       jasmine.objectContaining({ residualLagTimeP1: 1.1 }),
     );
     expect(element.querySelector('app-machine-problem')).toBeNull();
@@ -291,9 +302,7 @@ describe('MachinePage', () => {
     expect(create.calls.mostRecent().args[0].component).toBe(
       MachineAddressSheetComponent,
     );
-    expect(writes.connection.calls.mostRecent().args[1].url).toBe(
-      'http://10.0.0.9',
-    );
+    expect(written(writes).url).toBe('http://10.0.0.9');
     expect(
       element.querySelector('app-machine-gaggimate-section'),
     ).not.toBeNull();
@@ -338,6 +347,21 @@ describe('MachinePage', () => {
       '/home/profile/preparations',
       'm1',
     ]);
+  });
+
+  it('leaves once, not again on each later change of the method', async () => {
+    const { fixture } = setup(method(PreparationDeviceType.XENIA));
+    await settle(fixture);
+
+    entries.set([method(PreparationDeviceType.NONE)]);
+    await settle(fixture);
+    expect(navigateBack).toHaveBeenCalledTimes(1);
+
+    entries.set([
+      { ...method(PreparationDeviceType.NONE), name: 'Espresso renamed' },
+    ]);
+    await settle(fixture);
+    expect(navigateBack).toHaveBeenCalledTimes(1);
   });
 
   it('changes nothing when the disconnect sheet is closed', async () => {

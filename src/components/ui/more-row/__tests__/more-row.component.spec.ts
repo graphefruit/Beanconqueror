@@ -1,0 +1,84 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import { accessibleName } from '../../../../test-utils/accessible-name';
+import { MoreRowComponent } from '../more-row.component';
+
+describe('MoreRowComponent', () => {
+  let fixture: ComponentFixture<MoreRowComponent>;
+
+  function button(): HTMLButtonElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('button');
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    TestBed.inject(TranslateService).setTranslation('en', {
+      MORE: 'More fields',
+    });
+    TestBed.inject(TranslateService).use('en');
+    fixture = TestBed.createComponent(MoreRowComponent);
+    fixture.componentRef.setInput('label', 'MORE');
+    fixture.componentRef.setInput('count', 4);
+    await render();
+  });
+
+  it('is a button that says what it folds, how many, and that it is closed', () => {
+    expect(button().type).toBe('button');
+    expect(accessibleName(button())).toBe('More fields 4');
+    expect(button().textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'More fields · 4',
+    );
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(button().getAttribute('aria-controls')).toBeNull();
+  });
+
+  it('opens and closes with a tap, and turns its arrow', async () => {
+    const arrow = () => button().querySelector('path')?.getAttribute('d');
+    const closed = arrow();
+
+    button().click();
+    await render();
+    expect(fixture.componentInstance.expanded()).toBeTrue();
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    expect(arrow()).not.toBe(closed);
+
+    button().click();
+    await render();
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(arrow()).toBe(closed);
+  });
+
+  it('points to what it folds', async () => {
+    fixture.componentRef.setInput('controls', 'more-fields');
+    await render();
+
+    expect(button().getAttribute('aria-controls')).toBe('more-fields');
+  });
+
+  it('names what the folded fields hold in place of the count, as one text that wraps and ends after two lines', async () => {
+    fixture.componentRef.setInput('summary', ['frozen 03.12.2026', 'Zip lock']);
+    await render();
+
+    const text = button().querySelector<HTMLElement>('.text');
+    expect(text.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'More fields ·, frozen 03.12.2026, Zip lock',
+    );
+    expect(text.querySelector('app-pieces')).toBeNull();
+    expect(getComputedStyle(text).webkitLineClamp).toBe('2');
+    expect(accessibleName(button())).toBe(
+      'More fields , frozen 03.12.2026, Zip lock',
+    );
+  });
+
+  it('keeps the count on one line without the summary', () => {
+    const text = button().querySelector<HTMLElement>('.text');
+    expect(getComputedStyle(text).webkitLineClamp).not.toBe('2');
+  });
+});

@@ -1,0 +1,37 @@
+@use '../../../../theme/hairline';
+
+// The fields edge to edge in their card, 4 below the head; the fields keep
+// the text edge themselves.
+.group {
+  margin-block-start: var(--bq-space-1);
+  padding: 0;
+  overflow: visible;
+}
+
+app-cell,
+photo-add {
+  display: block;
+}
+
+// Rows apart by a hairline from the text edge on.
+.group > :not(:first-child) {
+  @include hairline.from-text-edge;
+}
+
+// "Save" in the head: 16/600 in the colour of actions, a target of 44, 12
+// off the edge. In a toolbar Ionic colours its buttons by --ion-toolbar-color.
+.save {
+  --color: var(--bq-text-accent);
+  --ion-toolbar-color: var(--bq-text-accent);
+  --padding-start: var(--bq-space-3);
+  --padding-end: var(--bq-space-3);
+  min-height: var(--bq-touch-target);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.bq-form-title.centred {
+  padding-inline-end: var(--bq-space-2);
+}

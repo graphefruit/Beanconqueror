@@ -11,16 +11,17 @@ import { thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { AroundPipe, SLOT } from '../../../pipes/around';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { devicesOverview } from '../../../stores/settings/device-rules';
 import { MAX_KNOWN_DEVICES_PER_KIND } from '../../../stores/settings/known-device-rules';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DEVICE_STATE_KEY } from './device-connection.component';
@@ -54,6 +55,7 @@ import {
     IonLabel,
     IonToggle,
     IonIcon,
+    ThumbComponent,
   ],
 })
 export class DevicesOverviewComponent {
@@ -66,7 +68,7 @@ export class DevicesOverviewComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   // Turns the Bluetooth log on and off with the switch.
-  protected readonly devices = new SettingsDevices(this.editor);
+  protected readonly devices = inject(DeviceCommands);
   protected readonly maxKnown = MAX_KNOWN_DEVICES_PER_KIND;
   protected readonly slot = SLOT;
   protected readonly knownLink = `${DEVICES_PATH}/bekannte-geraete`;

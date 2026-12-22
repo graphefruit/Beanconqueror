@@ -5,6 +5,7 @@ import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIVesselStorage } from '../../../services/uiVesselStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { StoreHub } from '../../core/store-hub';
 import { VesselCommands } from '../vessel-commands';
 import { VesselStore } from '../vessel.store';
 
@@ -28,7 +29,7 @@ describe('VesselCommands', () => {
   let db: MemoryDatabase;
   let commands: VesselCommands;
 
-  const stored = () => db.values.get('VESSEL') as IVessel[];
+  const stored = () => db.entries<IVessel>('VESSEL');
   const storedOne = (uuid: string) =>
     stored().find((vessel) => vessel.config.uuid === uuid);
   const brews = () =>
@@ -117,6 +118,30 @@ describe('VesselCommands', () => {
   });
 
   describe('merge', () => {
+    it('moves the imported brews when it is asked to during an import', async () => {
+      let finish!: () => void;
+      const imported = TestBed.inject(StoreHub).reload(async () => {
+        db.values.set('BREWS', [
+          { config: { uuid: 'b1', unix_timestamp: 1 }, vessel: 'typo' },
+          { config: { uuid: 'b5', unix_timestamp: 5 }, vessel: 'typo' },
+        ]);
+        await new Promise<void>((resolve) => (finish = resolve));
+        await TestBed.inject(UIBrewStorage).reinitializeStorage();
+        await TestBed.inject(UIVesselStorage).reinitializeStorage();
+      });
+
+      const merged = commands.merge('kept', ['typo']);
+      await new Promise((resolve) => setTimeout(resolve));
+      finish();
+      await imported;
+
+      expect(await merged).toBe('merged');
+      expect(brews()).toEqual([
+        ['b1', 'kept'],
+        ['b5', 'kept'],
+      ]);
+    });
+
     it('points the brews at the kept vessel in one save, then archives the others', async () => {
       const writes = db.writes('BREWS');
 

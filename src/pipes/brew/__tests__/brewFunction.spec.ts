@@ -47,4 +47,48 @@ describe('BrewFunction pipe', () => {
 
     expect(ratio).toHaveBeenCalledWith('en');
   });
+
+  it('hands on what the brew answers for each of its questions', () => {
+    const asked = {
+      getFormattedTotalCoffeeTemperatureTime: () => 'temperature time',
+      getFormattedTotalCoffeeBloomingTime: () => 'blooming time',
+      getFormattedTotalCoffeeFirstDripTime: () => 'first drip time',
+      getFormattedCoffeeBrewTime: () => 'coffee brew time',
+      getFormattedTotalCoffeeBrewTime: () => 'brew time',
+      getCalculatedBeanAge: () => 12,
+      getExtractionYield: () => '20.5',
+      isArchived: () => true,
+      getPreparationToolName: (uuid: string) => `tool ${uuid}`,
+    } as unknown as Brew;
+    const answers = [
+      [
+        BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_TEMPERATURE_TIME,
+        'temperature time',
+      ],
+      [
+        BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BLOOMING_TIME,
+        'blooming time',
+      ],
+      [
+        BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_FIRST_DRIP_TIME,
+        'first drip time',
+      ],
+      [BREW_FUNCTION_PIPE_ENUM.FORMATTED_COFFEE_BREW_TIME, 'coffee brew time'],
+      [BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BREW_TIME, 'brew time'],
+      [BREW_FUNCTION_PIPE_ENUM.GET_CALCULATED_BEAN_AGE, 12],
+      [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD, '20.5'],
+      [BREW_FUNCTION_PIPE_ENUM.IS_ARCHIVED, true],
+    ] as const;
+    for (const [question, answer] of answers) {
+      expect(pipe.transform(asked, question))
+        .withContext(question)
+        .toBe(answer);
+    }
+    expect(
+      pipe.transform(asked, [
+        BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_TOOL_NAME,
+        'kettle',
+      ]),
+    ).toBe('tool kettle');
+  });
 });

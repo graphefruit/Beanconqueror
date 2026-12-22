@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { BEANS } from '../support/bean-data';
 import { BREW_TEST_START, openAddBrew } from '../support/brew-form';
+import { detailName } from '../support/details';
 import { startWithFirstBrew } from '../support/first-brew';
 import {
   MODELS_URL,
@@ -47,7 +48,7 @@ test('cloud model chooser', async ({ page }) => {
   await fixClock(page);
   await openSettingsWithOpenAi(page, BREW_TEST_START);
   await openModelChooser(page);
-  await expect(page.getByRole('button', { name: /^gpt-5/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'gpt-5' })).toBeVisible();
   await shot(page, 'model-chooser');
 });
 
@@ -115,9 +116,7 @@ test('photos in the bean details', async ({ page, baseURL }) => {
     `${baseURL}/assets/img/water-presets/empirical-water-glacial.png`,
   ]);
   await card.getByText(BEANS.blend).click();
-  await expect(
-    page.getByRole('dialog', { name: 'Bean details' }),
-  ).toBeVisible();
+  await expect(detailName(page)).toHaveText(BEANS.blend);
   const photos = page.locator('photo-view');
   await photos.scrollIntoViewIfNeeded();
   await expect(photoSlides(page)).toHaveCount(2);
@@ -129,13 +128,11 @@ test('brew ratio page', async ({ page }) => {
   await fixClock(page);
   await startWithFirstBrew(page, BREW_TEST_START);
   await openFromProfile(page, 'Calculations');
-  await page.getByRole('button', { name: /^Brew Ratio/ }).click();
+  await page.getByRole('button', { name: /^Brew ratio/ }).click();
   const result = page.getByRole('status');
   await expect(result).toContainText('–');
   await shot(page, 'brew-ratio-empty');
-  await page
-    .getByRole('textbox', { name: 'Ground coffee weight, grams' })
-    .fill('15');
+  await page.getByRole('textbox', { name: 'Dose, grams' }).fill('15');
   await page
     .getByRole('textbox', { name: 'Water / espresso weight, grams' })
     .fill('240');

@@ -1,0 +1,7 @@
+// The label of a field of a form, over or beside its value: one size and
+// colour for every label of cells, rows, switches, dates and swatches.
+@mixin field-label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-secondary);
+}

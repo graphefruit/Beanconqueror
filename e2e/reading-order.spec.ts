@@ -8,18 +8,25 @@ import {
   brewAction,
   brewField,
   openAddBrew,
-  openBrewParameterPage,
-  setParameter,
+  openFieldsTemplate,
+  setInForm,
   WATER,
 } from './support/brew-form';
+import {
+  detailGroup,
+  detailGroupNames,
+  details,
+  detailTerms,
+} from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { tabOrder } from './support/layout';
 
 /**
  * Screen readers (VoiceOver, TalkBack) and the Tab key follow the markup,
- * not the screen. The brew form and the brew details therefore have to
- * place their fields in the configured order in the markup itself, so blind
- * users hear them in the order sighted users see them. Each test starts
+ * not the screen. The brew form therefore has to place its fields in the
+ * configured order in the markup itself, and the brew details their groups
+ * and values as they stand on screen, so blind users hear them in the order
+ * sighted users see them. Each test starts
  * like the brew parameter tests: one bean, a V60, one grinder and one brew.
  */
 
@@ -46,6 +53,8 @@ async function top(locator: Locator): Promise<number> {
 async function startWithBrewTemperatureFirst(page: Page): Promise<void> {
   await startWithFirstBrew(page, BREW_TEST_START, (data) => {
     data.SETTINGS[0].brew_order.before.brew_temperature = 0;
+    // A temperature the details can show.
+    data.BREWS[0].brew_temperature = 93;
   });
 }
 
@@ -129,7 +138,7 @@ test('the brew form reads its fields in the sorted order', async ({
   expect((await expectReadingOrder(page)).slice(0, 6)).toEqual([
     'Brew Temperature',
     'Bean Type',
-    'Ground Coffee (gr)',
+    'Dose (g)',
     'Grinder',
     'Grind Setting',
     'Preparation',
@@ -141,21 +150,38 @@ test('the brew form reads its fields in the sorted order', async ({
   });
 });
 
-test('the brew details read their fields in the sorted order', async ({
+test('the brew details read their groups and values in the order shown, whatever the order of the form', async ({
   page,
 }, testInfo) => {
   await startWithBrewTemperatureFirst(page);
   await brewAction(page, 'Details');
 
-  expect((await expectReadingOrder(page)).slice(0, 7)).toEqual([
-    'Brew Temperature:',
-    'Bean Type:',
-    'Brew Ratio:',
-    'Ground Coffee (gr):',
-    'Grinder:',
-    'Grind Setting:',
-    'Preparation:',
+  // Groups by topic in a fixed order; the order of the form stays there.
+  expect(await detailGroupNames(page)).toEqual([
+    'Beans',
+    'Recipe',
+    'Grinding',
+    'Result',
+    'Equipment',
   ]);
+  const recipe = await detailTerms(detailGroup(page, 'Recipe'));
+  expect(recipe[0]).toBe('Dose → amount');
+  expect(recipe.indexOf('Brew Temperature')).toBeGreaterThan(0);
+  // The markup reads groups and values as they stand on screen: top to
+  // bottom, in a row from the start.
+  const order = await details(page)
+    .getByRole('term')
+    .evaluateAll((terms) =>
+      terms
+        .map((term) => term.getBoundingClientRect())
+        .filter((box) => box.height > 0)
+        .map((box) => [Math.round(box.top), Math.round(box.left)]),
+    );
+  expect(order, 'markup order equals screen order').toEqual(
+    [...order].sort(([topA, leftA], [topB, leftB]) =>
+      topA === topB ? leftA - leftB : topA - topB,
+    ),
+  );
 
   await testInfo.attach('brew details (aria snapshot)', {
     body: await topModal(page).ariaSnapshot(),
@@ -167,8 +193,8 @@ test('the brew graph stays in the brew form when the brew time is hidden', async
   page,
 }) => {
   await startWithFirstBrew(page, BREW_TEST_START);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Time', false);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Brew time', false);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -194,7 +220,7 @@ test('Tab moves through the brew form in the sorted order', async ({
   const fields = [
     brewField(page, 'Brew Temperature'),
     page.getByRole('button', { name: /^Bean Type, / }),
-    brewField(page, 'Ground Coffee (gr)'),
+    brewField(page, 'Dose (g)'),
     page.getByRole('button', { name: /^Grinder, / }),
     brewField(page, 'Grind Setting'),
     page.getByRole('button', { name: /^Preparation, / }),
@@ -222,7 +248,7 @@ test('Tab reaches the buttons beside a field right after the field', async ({
 
   const controls = [
     page.getByRole('button', { name: /^Bean Type, / }),
-    brewField(page, 'Ground Coffee (gr)'),
+    brewField(page, 'Dose (g)'),
     page.getByRole('button', { name: /^Grinder, / }),
     brewField(page, WATER),
     brewField(page, BEVERAGE),

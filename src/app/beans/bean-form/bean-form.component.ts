@@ -1,0 +1,871 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonFooter,
+  IonHeader,
+  IonIcon,
+  IonToggle,
+  IonToolbar,
+  ModalController,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import {
+  chevronForwardOutline,
+  closeOutline,
+  documentTextOutline,
+  qrCodeOutline,
+} from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { Bean } from '../../../classes/bean/bean';
+import { GreenBean } from '../../../classes/green-bean/green-bean';
+import { storedOrReported } from '../../../classes/storedOrReported';
+import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
+import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
+import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
+import { CellComponent } from '../../../components/ui/cell/cell.component';
+import {
+  ChoiceOption,
+  ChoiceSheetComponent,
+  openChosen,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
+import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
+import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
+import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
+import { SegmentComponent } from '../../../components/ui/segment/segment.component';
+import { StarRatingComponent } from '../../../components/ui/star-rating/star-rating.component';
+import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
+import { ROASTS_ENUM } from '../../../enums/beans/roasts';
+import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
+import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
+import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import { suggestionCountAnnouncer } from '../../../services/a11y/suggestion-count';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIImage } from '../../../services/uiImage';
+import {
+  beanFormLayout,
+  cellNumberText,
+  costCell,
+  greenBeanFormLayout,
+  hasFrozenData,
+  moreFilled,
+} from '../../../stores/beans/bean-form-layout-rules';
+import { hasBeanName } from '../../../stores/beans/bean-form-rules';
+import {
+  dateShown,
+  greenBeanStock,
+  newBeanStart,
+  newGreenBeanOrigins,
+  recognisedFields,
+  roastValues,
+  storedText as textOf,
+} from '../../../stores/beans/bean-page-rules';
+import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
+import {
+  originPool,
+  originSuggestions,
+} from '../../../stores/beans/origin-suggestion-rules';
+import { AppClock } from '../../../stores/core/app-clock';
+import { changedFields } from '../../../stores/core/changed-fields';
+import { countValues } from '../../../stores/core/count-values';
+import {
+  positiveDecimal,
+  typedNumberText,
+} from '../../../stores/core/number-text';
+import { pluralKey } from '../../../stores/core/plural-key';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  repeatedGreenBean,
+  roastUse,
+} from '../../../stores/green-beans/green-bean-rules';
+import {
+  GreenBeanStore,
+  ingestGreenBean,
+} from '../../../stores/green-beans/green-bean.store';
+import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import {
+  injectEquipmentForm,
+  openFormModal,
+} from '../../equipment/equipment-form';
+import { RoastOpener } from '../../roasting-section/roast/roast-opener';
+import { announceStep } from '../../settings/group/open-choice';
+import { BeanDateRowComponent } from './bean-date-row.component';
+import { beanBlocks } from './bean-form-blocks';
+import { BeanFormSaving } from './bean-form-saving';
+import { BeanOriginsComponent } from './bean-origins.component';
+import { OriginSuggestions } from './origin-suggestions';
+
+/** What the page edits: the fields of a bean or of a green bean, as stored. */
+export type BeanDraft = Partial<IBean> & Partial<IGreenBean>;
+
+/** Roles the page closes with to start the scan or the import from photos instead. */
+export const BEAN_FORM_SCAN_ROLE = 'scan';
+export const BEAN_FORM_AI_ROLE = 'ai';
+
+/** A cell of the page, everything it shows worked out. */
+interface CellView {
+  readonly label: string;
+  readonly value: string;
+  readonly kind: 'decimal' | 'text' | 'url';
+  readonly multiline: boolean;
+  readonly literal: boolean;
+  readonly unit: string;
+  readonly unitSaid: string;
+  readonly required: boolean;
+  readonly error: string;
+  readonly recognised: boolean;
+  readonly wide: boolean;
+  readonly scale: string;
+  readonly suggest: Suggest | undefined;
+}
+
+const UNITS: Readonly<Record<string, string>> = { weight: 'g' };
+const SCALES: Readonly<Record<string, string>> = {
+  weight: 'A11Y.SET_BEAN_WEIGHT_FROM_SCALE',
+};
+const NUMBER_KEYS: ReadonlySet<string> = new Set(['weight', 'cost', 'co2e_kg']);
+/** Free text over several lines; every other text field is one line. */
+const MULTILINE_KEYS: ReadonlySet<string> = new Set([
+  'aromatics',
+  'note',
+  'frozenNote',
+]);
+const WIDE_KEYS: ReadonlySet<string> = new Set([
+  'aromatics',
+  'note',
+  'frozenNote',
+  'roast_custom',
+  'url',
+]);
+const LABELS: Readonly<Record<string, string>> = {
+  name: 'BEAN_DATA_NAME',
+  roaster: 'BEAN_DATA_ROASTER',
+  weight: 'BEAN_DATA_WEIGHT',
+  cost: 'BEAN_DATA_COST',
+  url: 'BEAN_DATA_URL',
+  ean_article_number: 'BEAN_DATA_EAN',
+  co2e_kg: 'BEAN_DATA_CO2E_KG',
+  aromatics: 'BEAN_DATA_AROMATICS',
+  cupping_points: 'BEAN_DATA_CUPPING_POINTS',
+  roast_custom: 'BEAN_DATA_CUSTOM_ROAST_NAME',
+  note: 'NOTES',
+  frozenNote: 'BEAN_DATA_FROZEN_NOTE',
+  roastingDate: 'BEAN_DATA_ROASTING_DATE',
+  buyDate: 'BEAN_DATA_BUY_DATE',
+  date: 'BEAN_DATA_BUY_DATE',
+  openDate: 'BEAN_DATA_OPEN_DATE',
+  bestDate: 'BEAN_DATA_BEST_DATE',
+  frozenDate: 'BEAN_DATA_FROZEN_DATE',
+  unfrozenDate: 'BEAN_DATA_UNFROZEN_DATE',
+};
+
+const ROASTING_TYPES: readonly ChoiceOption<string>[] = [
+  { value: 'FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
+  { value: 'ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
+  {
+    value: 'OMNI',
+    label: 'BEAN_ROASTING_TYPE_OMNI',
+    hint: 'BEAN_PAGE_OMNI_HINT',
+  },
+];
+
+/** "Unknown" first, then the roast types in the order of the app. */
+const ROAST_TYPES: readonly ChoiceOption<string>[] = Object.keys(
+  ROASTS_ENUM,
+).map((key) => ({ value: key, label: `ROAST_TYPE_${key}` }));
+
+const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
+  BEAN_FREEZING_STORAGE_ENUM,
+).map((key) => ({ value: key, label: `BEAN_FREEZING_STORAGE_TYPE_${key}` }));
+
+/**
+ * Adding and editing a bean or a green bean on one page instead of tabs:
+ * the bag, its roast, its origins and the tasting, each field where the
+ * bean fields of the settings put it, the rest in "More fields". Closing
+ * with changes asks first; "Save" writes the changed fields once, through
+ * the commands of the beans.
+ */
+@Component({
+  selector: 'app-bean-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
+  providers: [OriginSuggestions],
+  imports: [
+    TranslatePipe,
+    NgTemplateOutlet,
+    PiecesComponent,
+    BeanDateRowComponent,
+    BeanOriginsComponent,
+    CellComponent,
+    CellGridComponent,
+    FieldRowComponent,
+    MoreRowComponent,
+    PhotoAddComponent,
+    RoastSwatchesComponent,
+    SaveLineComponent,
+    SegmentComponent,
+    StarRatingComponent,
+    StepperComponent,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonFooter,
+    IonHeader,
+    IonIcon,
+    IonToggle,
+    IonToolbar,
+  ],
+  styleUrl: './bean-form.component.scss',
+  templateUrl: './bean-form.component.html',
+})
+export class BeanFormComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** At large text every row stands below its label (as the field rows do). */
+  protected readonly large = largeTextOf(() => this.host.nativeElement);
+  private readonly injector = inject(Injector);
+  private readonly modalController = inject(ModalController);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly announcer = inject(Announcer);
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly beanStore = inject(BeanStore);
+  private readonly greenBeanStore = inject(GreenBeanStore);
+  private readonly machineStore = inject(RoastingMachineStore);
+  private readonly devices = inject(DeviceState);
+  private readonly clock = inject(AppClock);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiImage = inject(UIImage);
+  private readonly roastOpener = inject(RoastOpener);
+  private readonly saving = new BeanFormSaving();
+  private readonly text = appText();
+  protected readonly language = appLanguage();
+  protected readonly announce = announceStep();
+  protected readonly announceCount = suggestionCountAnnouncer();
+
+  public static readonly COMPONENT_ID = 'bean-form';
+
+  /** `green` adds or edits a green bean. */
+  public readonly kind = input<'bean' | 'green'>('bean');
+  /** The bean to edit; none for a new one. */
+  public readonly bean = input<DeepReadonly<IBean> | undefined>(undefined);
+  /** The green bean to edit. */
+  public readonly greenBean = input<DeepReadonly<IGreenBean> | undefined>(
+    undefined,
+  );
+  /** A bean to repeat, or one read from a code, a share or photos. */
+  public readonly template = input<DeepReadonly<IBean> | undefined>(undefined);
+  /** A green bean to repeat. */
+  public readonly greenTemplate = input<DeepReadonly<IGreenBean> | undefined>(
+    undefined,
+  );
+  /** The photos of the template are its own already and are not copied. */
+  public readonly reuseAttachments = input(false);
+  /** The template came from photos of the pack: its fields are marked as recognised. */
+  public readonly recognised = input(false);
+  /** How many photos of the pack the import read; 0 where it is not known. */
+  public readonly photoCount = input(0);
+  /** "Scan · AI import" at the top of a new bean; `aiImport` where the import is offered. */
+  public readonly quickStart = input(false);
+  public readonly aiImport = input(false);
+  /** The welcome screen says itself that the bean was added. */
+  public readonly hideToastMessage = input(false);
+  /** The page is done, `true` when it saved. */
+  public readonly closed = output<boolean>();
+
+  protected readonly green = computed(() => this.kind() === 'green');
+  protected readonly editing = computed(
+    () => !!(this.green() ? this.greenBean() : this.bean()),
+  );
+  protected readonly title = computed(() =>
+    this.green()
+      ? this.editing()
+        ? 'BEAN_PAGE_EDIT_GREEN'
+        : 'BEAN_PAGE_ADD_GREEN'
+      : this.editing()
+        ? 'BEAN_PAGE_EDIT'
+        : 'ADD_BEAN',
+  );
+  protected readonly settings = this.settingsStore.settings;
+  // Only the parts of the settings the page reads, so another setting
+  // changes nothing here.
+  protected readonly beanFields = computed(
+    () => this.settings().bean_manage_parameters,
+  );
+  private readonly freezing = computed(
+    () => this.settings().freeze_coffee_beans,
+  );
+  private readonly currency = computed(() => this.settings().currency);
+  private readonly ratingScale = computed(
+    () => ({
+      scale: Number(this.settings().bean_rating) || 5,
+      step: Number(this.settings().bean_rating_steps) || 1,
+    }),
+    { equal: (a, b) => a.scale === b.scale && a.step === b.step },
+  );
+
+  /** What the page started from, as it would be stored. */
+  public readonly start = linkedSignal<BeanDraft>(() => this.opened());
+  /** The fields as changed on the page; numbers as typed live in `typed`. */
+  // From what opened, not from `start`: the photos of a template arrive
+  // later and must not take back what was typed meanwhile.
+  public readonly draft = linkedSignal<BeanDraft>(() =>
+    structuredClone(this.opened()),
+  );
+  private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly nameMissing = signal(false);
+
+  protected readonly frozenOpen = linkedSignal(() =>
+    hasFrozenData(this.opened()),
+  );
+  protected readonly moreOpen = signal(false);
+
+  /** The photo field puts its photos on this entry. */
+  protected readonly photos = linkedSignal(() => {
+    const entry = this.green() ? new GreenBean() : new Bean();
+    entry.config.uuid = this.opened().config?.uuid ?? '';
+    entry.attachments = [...(this.opened().attachments ?? [])];
+    return entry;
+  });
+
+  private readonly equipment = injectEquipmentForm({
+    question: 'PAGE_BEANS_DISCARD_CONFIRM',
+    initial: () => ({
+      fields: this.start(),
+      photos: this.start().attachments ?? [],
+    }),
+    current: () => ({
+      fields: this.draft(),
+      photos: this.photos().attachments,
+    }),
+    closed: this.closed,
+    photos: () => this.photos(),
+  });
+  protected readonly headingLevel = this.equipment.headingLevel;
+  protected readonly busy = this.equipment.saving;
+
+  private readonly opened = computed<BeanDraft>(() => {
+    if (this.green()) {
+      const greenBean = this.greenBean();
+      if (greenBean) {
+        return structuredClone(greenBean) as BeanDraft;
+      }
+      const template = this.greenTemplate();
+      const repeated = template ? repeatedGreenBean(template) : undefined;
+      return ingestGreenBean(
+        JSON.stringify({
+          ...repeated,
+          bean_information: newGreenBeanOrigins(repeated?.bean_information),
+          attachments: [],
+        }),
+      );
+    }
+    const bean = this.bean();
+    if (bean) {
+      return structuredClone(bean) as BeanDraft;
+    }
+    return ingestBean(JSON.stringify(newBeanStart(this.template())));
+  });
+
+  /** The places of the fields, from what the page opened with, so nothing jumps while typing. */
+  protected readonly layout = computed(() =>
+    this.green()
+      ? greenBeanFormLayout(this.start())
+      : beanFormLayout(this.beanFields(), this.start(), this.freezing()),
+  );
+  /** The folded fields that hold a value, named in "More fields". */
+  protected readonly moreSummary = computed(() =>
+    moreFilled(this.layout().more, this.draft()).map((label) =>
+      this.text(label),
+    ),
+  );
+  private readonly custom = computed(
+    () =>
+      this.draft().roast === ('CUSTOM_ROAST' as ROASTS_ENUM) ||
+      positiveText(this.start().roast_custom),
+  );
+  protected readonly blocks = computed(() => {
+    const { sections, more } = this.layout();
+    const custom = this.custom();
+    return {
+      bean: beanBlocks(sections.bean, false),
+      roast: beanBlocks(sections.roast, custom),
+      tasting: beanBlocks(sections.tasting, false),
+      frozen: beanBlocks(this.layout().frozen, false),
+      more: more.map((group) => ({
+        label: group.label,
+        blocks: beanBlocks(
+          group.fields.map((field) => field.key),
+          custom,
+        ),
+      })),
+    };
+  });
+  protected readonly originPart = computed(() =>
+    this.layout().sections.origin.includes('beanMix') ? 'all' : 'origins',
+  );
+  protected readonly showOrigins = computed(() =>
+    this.layout().sections.origin.includes('bean_information'),
+  );
+  protected readonly moreLabelled = computed(
+    () => this.layout().more.length > 1,
+  );
+
+  private readonly recognisedSet = computed<ReadonlySet<string>>(() => {
+    const template = this.template();
+    return this.recognised() && template
+      ? recognisedFields(template)
+      : new Set();
+  });
+  protected readonly recognisedOrigin = this.recognisedSet;
+  /** "From 2 photos recognised: 12 fields", without the photos where their count is unknown. */
+  protected readonly recognisedText = computed(() => {
+    const count = this.recognisedSet().size;
+    const photos = this.photoCount();
+    const language = this.language();
+    if (count === 0) {
+      return '';
+    }
+    if (photos === 0) {
+      return this.text(
+        pluralKey('BEAN_PAGE_RECOGNISED_FIELDS', count, language),
+        {
+          count,
+        },
+      );
+    }
+    const from = this.text(
+      pluralKey('BEAN_PAGE_FROM_PHOTOS', photos, language),
+      {
+        count: photos,
+      },
+    );
+    const fields = this.text(
+      pluralKey('BEAN_PAGE_RECOGNISED_COUNT', count, language),
+      { count },
+    );
+    return `${from} ${fields}`;
+  });
+
+  private readonly roasterSuggest = computed<Suggest>(() => {
+    const { counts } = countValues(this.beanStore.entries(), (bean) =>
+      typeof bean.roaster === 'string' && bean.roaster.trim() !== ''
+        ? [bean.roaster]
+        : [],
+    );
+    const pool = originPool(
+      [...counts].map(([value, count]) => ({ value, count })),
+      [],
+    );
+    return (text, limit) => originSuggestions(pool, text, limit);
+  });
+  private readonly scaleShown = computed(() => this.devices.scaleConnected());
+
+  /** Every cell of the page, by its field. */
+  protected readonly cells = computed<Readonly<Record<string, CellView>>>(
+    () => {
+      const draft = this.draft() as Record<string, unknown>;
+      const cost = costCell(draft.cost, this.language(), this.currency());
+      return Object.fromEntries(
+        Object.keys(LABELS).map((key) => [
+          key,
+          this.cellView(key, draft, cost),
+        ]),
+      );
+    },
+  );
+
+  private cellView(
+    key: string,
+    draft: Readonly<Record<string, unknown>>,
+    cost: { value: string; unit: string },
+  ): CellView {
+    const number = NUMBER_KEYS.has(key);
+    const nameMissing =
+      key === 'name' &&
+      this.nameMissing() &&
+      !hasBeanName({ name: textOf(draft.name) });
+    return {
+      label: LABELS[key],
+      value: this.typed().get(key) ?? this.shownValue(key, draft, cost.value),
+      kind: cellKind(key, number),
+      multiline: MULTILINE_KEYS.has(key),
+      literal: key === 'url' || key === 'ean_article_number',
+      unit: UNITS[key] ?? (key === 'cost' ? cost.unit : ''),
+      unitSaid: key === 'weight' ? this.text('BEAN_PAGE_GRAMS_SAID') : '',
+      required: key === 'name',
+      error: nameMissing ? 'BEAN.VALIDATION.NAME_REQUIRED' : '',
+      recognised: this.recognisedSet().has(key),
+      wide: WIDE_KEYS.has(key) || (key === 'name' && this.green()),
+      scale: SCALES[key] && this.scaleShown() ? SCALES[key] : '',
+      suggest: key === 'roaster' ? this.roasterSuggest() : undefined,
+    };
+  }
+
+  /** A stored value as its cell shows it, before anything is typed. */
+  private shownValue(
+    key: string,
+    draft: Readonly<Record<string, unknown>>,
+    cost: string,
+  ): string {
+    if (key === 'cost') {
+      return cost;
+    }
+    return NUMBER_KEYS.has(key)
+      ? cellNumberText(draft[key], this.language())
+      : textOf(draft[key]);
+  }
+
+  /** The dates by their field, for the date rows. */
+  protected readonly dates = computed(
+    () => this.draft() as Readonly<Record<string, unknown>>,
+  );
+  protected readonly dateFormat = computed(() => this.settings().date_format);
+
+  protected readonly roastingTypes = ROASTING_TYPES;
+  protected readonly roastingType = computed(() => {
+    const type = this.draft().bean_roasting_type as string | undefined;
+    return type && type !== 'UNKNOWN' ? type : null;
+  });
+  /** The roast degree as written in the head of its swatches, "2,5" for a half one of before. */
+  protected readonly degreeText = computed(() => {
+    const degree = positiveDecimal(this.draft().roast_range);
+    return degree > 0 ? typedNumberText(degree, this.language()) : '';
+  });
+  /** An unknown roast type shows "–" like any empty value ('' here). */
+  protected readonly roastType = computed(() => {
+    const roast = (this.draft().roast as string | undefined) ?? 'UNKNOWN';
+    const known = roast in ROASTS_ENUM && roast !== 'UNKNOWN';
+    return {
+      value: roast,
+      label: known ? this.text(`ROAST_TYPE_${roast}`) : '',
+    };
+  });
+  protected readonly storage = computed(() => {
+    const storage =
+      (this.draft().frozenStorageType as string | undefined) ?? 'UNKNOWN';
+    const known =
+      storage in BEAN_FREEZING_STORAGE_ENUM && storage !== 'UNKNOWN';
+    return {
+      value: storage,
+      label: known ? this.text(`BEAN_FREEZING_STORAGE_TYPE_${storage}`) : '',
+    };
+  });
+  protected readonly rating = computed(() => {
+    const value = positiveDecimal(this.draft().rating);
+    const stored = positiveDecimal(this.start().rating);
+    const { scale, step } = this.ratingScale();
+    // A stored rating above today's scale is shown as it is, not cut.
+    return {
+      value,
+      max: Math.max(scale, value),
+      step,
+      // Whole stars on the scale 5; any other scale, or a stored rating
+      // between or beyond the stars, steps with − and +. Decided by what
+      // was stored, so the control and its focus stay while stepping.
+      stars:
+        scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
+    };
+  });
+
+  /** "Self-roasted from …" with the roast to read, for a bean roasted here. */
+  public readonly roast = computed(() => {
+    const uuid = this.draft().bean_roast_information?.bean_uuid;
+    if (this.green() || !uuid) {
+      return undefined;
+    }
+    // As stored: the roast mask saves the roast on its own.
+    const draft =
+      this.beanStore.byUuid().get(this.bean()?.config.uuid ?? '') ??
+      this.draft();
+    const machineUuid = draft.bean_roast_information?.roaster_machine;
+    const machine = this.machineStore
+      .entries()
+      .find((entry) => entry.config.uuid === machineUuid);
+    const greenBean = this.greenBeanStore
+      .entries()
+      .find((entry) => entry.config.uuid === uuid);
+    return {
+      from: greenBean?.name ?? '',
+      greenBean,
+      values: roastValues(draft, machine?.name ?? '', this.language()),
+    };
+  });
+
+  /** The roasts of a green bean being edited, from all beans once per change of them. */
+  private readonly roastsOfGreenBean = computed(() => {
+    const greenBean = this.greenBean();
+    return this.green() && greenBean
+      ? roastUse(this.beanStore.entries(), greenBean.config.uuid)
+      : undefined;
+  });
+
+  /** "Stock · 2 400 g" of a green bean being edited. */
+  protected readonly stock = computed(() => {
+    const use = this.roastsOfGreenBean();
+    return use
+      ? greenBeanStock(this.draft().weight, use, this.language(), this.text)
+      : undefined;
+  });
+
+  /** What the folded freezing holds, so nothing stored is hidden unsaid. */
+  protected readonly frozenSummary = computed(() => {
+    const draft = this.draft();
+    const format = this.dateFormat();
+    const parts = [
+      draft.frozenDate &&
+        this.text('BEAN_PAGE_FROZEN_ON', {
+          date: dateShown(draft.frozenDate, format),
+        }),
+      draft.unfrozenDate &&
+        this.text('BEAN_PAGE_UNFROZEN_ON', {
+          date: dateShown(draft.unfrozenDate, format),
+        }),
+      this.storage().value !== 'UNKNOWN' && this.storage().label,
+      textOf(draft.frozenNote).trim(),
+    ];
+    return parts.filter((part): part is string => !!part);
+  });
+
+  public constructor() {
+    addIcons({
+      closeOutline,
+      qrCodeOutline,
+      documentTextOutline,
+      chevronForwardOutline,
+    });
+    // With two scales one is connected for weighing beans when none is.
+    inject(ScaleSwitch).forBeans();
+  }
+
+  /**
+   * Fills in what has to be loaded first: the photos of a template are
+   * copied, as the new bean must not share their files.
+   */
+  public async ionViewWillEnter(): Promise<void> {
+    this.saving.trackOpen(this.green(), this.editing());
+    const template = this.green() ? this.greenTemplate() : this.template();
+    if (!template || this.editing()) {
+      return;
+    }
+    const copied = this.green() || !this.reuseAttachments();
+    const attachments = copied
+      ? await this.saving.copyPhotos(template.attachments ?? [])
+      : [...(template.attachments ?? [])];
+    const entry = this.photos();
+    if (copied) {
+      // Copies of this page: left without saving, their files go again.
+      attachments.forEach((path) => this.uiImage.photoAdded(entry, path));
+    }
+    // Only the photos change: what was typed meanwhile stays.
+    entry.attachments = [...attachments, ...entry.attachments];
+    this.start.update((start) => ({ ...start, attachments }));
+    this.draft.update((draft) => ({ ...draft, attachments }));
+  }
+
+  /**
+   * Once Ionic has opened the page, the title takes the focus, so the page
+   * is read from its name on; only while the focus is still where Ionic put
+   * it, never away from a field reached first.
+   */
+  public ionViewDidEnter(): void {
+    const active = document.activeElement;
+    const modal = this.host.nativeElement.closest('ion-modal');
+    if (!active || active === document.body || active === modal) {
+      this.host.nativeElement
+        .querySelector<HTMLElement>('#bean-form-title')
+        ?.focus();
+    }
+  }
+
+  /** "×", Android back and Escape: asks first when something changed. */
+  public close(): Promise<void> {
+    return this.equipment.guard.confirmDismiss();
+  }
+
+  protected set(key: string, value: unknown): void {
+    this.draft.update((draft) => ({ ...draft, [key]: value }));
+  }
+
+  protected typedValue(key: string, text: string): void {
+    if (NUMBER_KEYS.has(key)) {
+      this.typed.update((typed) => new Map(typed).set(key, text));
+      this.set(key, positiveDecimal(text, this.language()));
+    } else {
+      this.set(key, text);
+    }
+  }
+
+  protected setOrigins(origins: IBeanInformation[]): void {
+    this.set('bean_information', origins);
+  }
+
+  protected setRating(value: number | null): void {
+    this.set('rating', value ?? 0);
+  }
+
+  protected setRoastingType(value: string | null): void {
+    this.set('bean_roasting_type', value ?? 'UNKNOWN');
+  }
+
+  protected takeScaleWeight(): void {
+    let weight: number;
+    try {
+      weight = Math.round((this.devices.scale()?.getWeight() ?? 0) * 10) / 10;
+    } catch {
+      // A scale that cannot be read leaves the weight as it is.
+      return;
+    }
+    this.typed.update((typed) => {
+      const next = new Map(typed);
+      next.delete('weight');
+      return next;
+    });
+    this.set('weight', weight);
+  }
+
+  /** The green bean a bean was roasted from, on the page of its own. */
+  protected async openGreenBean(): Promise<void> {
+    const greenBean = this.roast()?.greenBean;
+    if (greenBean) {
+      await openFormModal(this.modalController, BeanFormComponent, {
+        kind: 'green',
+        greenBean,
+      });
+    }
+    this.focus('#bean-form-from');
+  }
+
+  /** The roast mask, for the roast data of a self-roasted bean. */
+  protected async editRoast(): Promise<void> {
+    const bean = this.bean();
+    if (bean) {
+      await this.roastOpener.edit(bean);
+    }
+    this.focus('#bean-form-roast-edit');
+  }
+
+  protected async chooseRoastType(): Promise<void> {
+    const chosen = await openChosen<string>(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      ChoiceSheetComponent,
+      {
+        title: this.text('BEAN_DATA_ROAST_NAME_TYPE'),
+        options: ROAST_TYPES,
+        value: this.roastType().value,
+      },
+    );
+    // A custom roast name stays when another type is chosen.
+    if (chosen !== undefined) {
+      this.set('roast', chosen);
+    }
+    this.focus('#bean-form-roast');
+  }
+
+  protected async chooseStorage(): Promise<void> {
+    const chosen = await openChosen<string>(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      ChoiceSheetComponent,
+      {
+        title: this.text('BEAN_DATA_FROZEN_STORAGE_TYPE'),
+        options: FREEZING_STORAGES,
+        value: this.storage().value,
+      },
+    );
+    if (chosen !== undefined) {
+      this.set('frozenStorageType', chosen);
+    }
+    this.focus('#bean-form-frozenStorageType');
+  }
+
+  /** "Scan" or "AI import": closes the empty page for the flow that fills it. */
+  protected async startFrom(role: string): Promise<void> {
+    if (!(await this.equipment.guard.confirmLeave())) {
+      return;
+    }
+    this.closed.emit(false);
+    await this.equipment.hostModal?.dismiss(undefined, role);
+  }
+
+  public save(): Promise<void> {
+    return this.equipment.run(() => this.store());
+  }
+
+  /** Beside a list: whether another entry may replace the form. */
+  public confirmLeave(): Promise<boolean> {
+    return this.equipment.guard.confirmLeave();
+  }
+
+  private async store(): Promise<void> {
+    const draft = this.draft();
+    if (!hasBeanName({ name: textOf(draft.name) })) {
+      this.nameMissing.set(true);
+      this.announcer.announce(this.text('BEAN.VALIDATION.NAME_REQUIRED'));
+      this.focus('#bean-form-name input, #bean-form-name textarea');
+      return;
+    }
+    const fields = changedFields(this.start(), {
+      ...draft,
+      attachments: [...this.photos().attachments],
+    });
+    const saved = await storedOrReported(this.uiAlert, () =>
+      this.saving.write(this.green(), this.start(), fields),
+    );
+    if (!saved) {
+      return;
+    }
+    // Also for a new entry: its photos are the stored entry's now.
+    await this.uiImage.deleteRemovedPhotos(this.photos());
+    this.saving.report(
+      this.green(),
+      this.editing(),
+      { ...this.start(), ...fields },
+      this.hideToastMessage(),
+    );
+    await this.equipment.leave(true);
+  }
+
+  private focus(selector: string): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector),
+    );
+  }
+}
+
+function positiveText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function cellKind(key: string, number: boolean): CellView['kind'] {
+  if (number || key === 'cupping_points') {
+    return 'decimal';
+  }
+  return key === 'url' ? 'url' : 'text';
+}

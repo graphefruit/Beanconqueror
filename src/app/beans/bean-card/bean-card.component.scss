@@ -1,0 +1,35 @@
+:host {
+  display: block;
+}
+
+// Lifted while its menu is open, as an open card.
+:host(.lifted) app-list-row {
+  box-shadow:
+    var(--bq-shadow-card-open),
+    inset 0 0 0 1px var(--bq-list-card-edge);
+}
+
+// The portions of a bag: the day they were frozen once above
+// them, then a row each with a line between, which opens its sheet.
+.bag {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+}
+
+.frozen-on {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.portions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li + li {
+    border-top: 1px solid var(--bq-border-subtle);
+  }
+}

@@ -15,6 +15,7 @@ import {
   SanremoScheduler,
   SanremoSchedulerSlot,
 } from '../../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { SanremoMachines } from '../../../../../stores/sanremo/sanremo-machines.service';
 import {
   dismissed,
   inModal,
@@ -22,7 +23,6 @@ import {
   setUpSanremo,
   textOf,
 } from '../../../../../test-utils/sanremo-testing';
-import { SanremoMachines } from '../../../../sanremo/sanremo-machines.service';
 import { SR_APPLY } from '../../../../sanremo/sr-sheet';
 import { SanremoSchedulePage } from '../sanremo-schedule.page';
 import {
@@ -72,6 +72,40 @@ describe('Sanremo YOU machine sheets and schedule', () => {
 
   beforeEach(() => {
     dismissed.calls.reset();
+  });
+
+  describe('heads', () => {
+    beforeEach(() => {
+      bed = setUpSanremo();
+    });
+
+    const heads: [string, Type<unknown>, Record<string, unknown>, string][] = [
+      [
+        'temperatures',
+        SanremoTempSheetComponent,
+        { rows: [], values: {}, write: () => Promise.resolve() },
+        'Temperatures and steam',
+      ],
+      [
+        'window',
+        SanremoWindowSheetComponent,
+        { slot: 2, window: WEEKDAYS },
+        'Time window 2',
+      ],
+    ];
+
+    for (const [name, component, inputs, title] of heads) {
+      it(`gives the ${name} sheet its title as heading and closes it on ✕ without an answer`, async () => {
+        const { element } = await render(component, inputs);
+
+        expect(textOf(element.querySelector('app-sheet-head h1'))).toBe(title);
+        expect(element.querySelector('ion-header')).toBeNull();
+        element
+          .querySelector<HTMLButtonElement>('app-sheet-head button.close')
+          .click();
+        expect(dismissed.calls.allArgs()).toEqual([[undefined, 'cancel']]);
+      });
+    }
   });
 
   describe('temperatures', () => {

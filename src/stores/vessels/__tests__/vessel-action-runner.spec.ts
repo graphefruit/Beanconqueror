@@ -7,7 +7,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore, EquipmentUsage } from '../../brews/brew-usage.store';
 import { DeleteCommands } from '../../delete-commands';
-import { BackupCommands } from '../../settings/backup-commands';
+import { ChangeBackup } from '../../settings/change-backup';
 import { SettingsCommands } from '../../settings/settings-commands';
 import { VesselActionRunner } from '../vessel-action-runner';
 import { VesselCommands } from '../vessel-commands';
@@ -80,7 +80,7 @@ describe('VesselActionRunner', () => {
         { provide: DeleteCommands, useValue: deletes },
         { provide: BrewUsageStore, useValue: { byVessel: usage } },
         {
-          provide: BackupCommands,
+          provide: ChangeBackup,
           useValue: {
             backupBeforeChange: () => {
               steps.push('backup');

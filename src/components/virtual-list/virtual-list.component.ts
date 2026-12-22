@@ -78,6 +78,18 @@ export class VirtualRowDirective<T> {
   }
 }
 
+type ListTop = Pick<VirtualListComponent<unknown>, 'scrollToTop'>;
+
+const lists = new WeakMap<Element, ListTop>();
+
+/**
+ * The list an `app-virtual-list` element draws, for a part of the page that
+ * cannot reach it in its template, such as the title in the bar.
+ */
+export function virtualListOf(element: Element): ListTop | undefined {
+  return lists.get(element);
+}
+
 /**
  * A list inside an `ion-content` that renders only the rows near the screen.
  * The content scrolls; each row is measured as it is rendered and again
@@ -112,8 +124,7 @@ export class VirtualRowDirective<T> {
       overflow-anchor: none;
     }
     :host(.clear-of-add-button) {
-      /* 56px is the size of Ionic's floating button. */
-      padding-bottom: calc(56px + 2 * var(--bq-space-4));
+      padding-bottom: var(--bq-clear-of-add);
     }
     :host(.card) .panel {
       /* Ionic's card margin. */
@@ -192,10 +203,13 @@ export class VirtualListComponent<T> {
   public readonly items = input.required<readonly T[]>();
   public readonly itemKey = input.required<(item: T) => RowKey>();
   /**
-   * The height of a row before it is measured. Measured rows keep their
-   * height when it changes; `measure` forgets them.
+   * The height of a row before it is measured, the same for all rows or by
+   * the item of the row. Measured rows keep their height when it changes;
+   * `measure` forgets them.
    */
-  public readonly estimateSize = input.required<number>();
+  public readonly estimateSize = input.required<
+    number | ((item: T) => number)
+  >();
   /** Whether a floating add button lies over the end of the list. */
   public readonly clearOfAddButton = input(true);
   /**
@@ -260,13 +274,15 @@ export class VirtualListComponent<T> {
     () => {
       const items = this.items();
       const key = this.itemKey();
-      const size = this.estimateSize();
+      const estimate = this.estimateSize();
+      const size = (index: number) =>
+        typeof estimate === 'number' ? estimate : estimate(items[index]);
       const kept = this.keptIndexes();
       return {
         scrollElement: this.scroller(),
         count: items.length,
         getItemKey: (index) => key(items[index]),
-        estimateSize: () => size,
+        estimateSize: size,
         rangeExtractor: (range) =>
           withIndexes(defaultRangeExtractor(range), kept),
         // Only the ResizeObserver measures a row: when it is rendered, its
@@ -278,11 +294,11 @@ export class VirtualListComponent<T> {
             this.observeRows();
           }
           const measured = entry ? measureElement(element, entry, instance) : 0;
+          const index = instance.indexFromElement(element);
           return measured > 0
             ? measured
-            : (instance.itemSizeCache.get(
-                instance.options.getItemKey(instance.indexFromElement(element)),
-              ) ?? size);
+            : (instance.itemSizeCache.get(instance.options.getItemKey(index)) ??
+                size(index));
         },
         // A hidden page (another tab) has no height and reads as scrolled to
         // the top. The list keeps its rows and position meanwhile, so that
@@ -393,6 +409,7 @@ export class VirtualListComponent<T> {
   );
 
   public constructor() {
+    lists.set(this.host.nativeElement, this);
     inject(IonContent)
       .getScrollElement()
       .then((element) => this.scroller.set(element))
@@ -529,22 +546,34 @@ export class VirtualListComponent<T> {
    * false when nothing there takes it.
    */
   private focusInPlaceOfLastRow(): boolean {
-    const document = this.host.nativeElement.ownerDocument;
     const index = Math.min(
       this.lastFocusedRow?.index ?? 0,
       this.items().length - 1,
     );
-    const element = this.rowElements().find(
-      ({ nativeElement }) =>
-        nativeElement.getAttribute('data-index') === `${index}`,
-    )?.nativeElement;
-    for (const control of element?.querySelectorAll<HTMLElement>(FOCUSABLE) ??
-      []) {
+    const rendered = this.rowElements()
+      .map(({ nativeElement }) => ({
+        element: nativeElement,
+        at: Number(nativeElement.getAttribute('data-index')),
+      }))
+      .sort((one, other) => one.at - other.at);
+    // A row without a control (the head of a day) passes the focus on to the
+    // next row, or to the one before at the end of the list.
+    const order = [
+      ...rendered.filter((row) => row.at >= index),
+      ...rendered.filter((row) => row.at < index).reverse(),
+    ];
+    return order.some((row) => this.focusIn(row.element));
+  }
+
+  /** Focuses the first control in `element` that takes the focus. */
+  private focusIn(element: HTMLElement): boolean {
+    const document = this.host.nativeElement.ownerDocument;
+    for (const control of element.querySelectorAll<HTMLElement>(FOCUSABLE)) {
       // An Ionic button takes focus with the button in its shadow root.
       (
         control.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE) ?? control
       ).focus();
-      if (element?.contains(document.activeElement)) {
+      if (element.contains(document.activeElement)) {
         return true;
       }
     }
@@ -621,12 +650,20 @@ export class VirtualListComponent<T> {
   }
 
   /**
-   * Forgets the heights, for when all rows change theirs (cards collapsed):
-   * the rows on the screen are measured again, the others count with the
-   * estimate.
+   * Forgets the heights, for when all rows change theirs (another view of
+   * the cards): the rows on the screen are measured again, the others count
+   * with the estimate, and the row at the top stays there.
    */
   public measure(): void {
-    this.afterRender(() => this.measureShown());
+    // Taken now, before the rows are drawn with their new heights.
+    const anchor = this.anchor();
+    this.afterRender(() => {
+      this.measureShown();
+      const offset = this.offsetOf(anchor);
+      if (offset !== null) {
+        this.jumpTo(offset);
+      }
+    });
   }
 
   private measureShown(): void {
@@ -672,13 +709,11 @@ export class VirtualListComponent<T> {
     // Lays the rows out with the heights measured last.
     this.virtualizer.getVirtualItems();
     const index = anchor ? this.indexOf(anchor.key) : -1;
-    const start =
-      index < 0
-        ? undefined
-        : this.virtualizer().measurementsCache[index]?.start;
+    const row =
+      index < 0 ? undefined : this.virtualizer().measurementsCache[index];
     return anchorOffset(
       anchor,
-      start,
+      row,
       scroller.scrollHeight - scroller.clientHeight,
     );
   }

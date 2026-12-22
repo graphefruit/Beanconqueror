@@ -147,11 +147,11 @@ export interface TranslatedText {
 }
 
 /**
- * The question before deleting a bean or a green bean: the brews that go
- * along, then, if there are any, the brews that keep their other beans.
+ * The question before deleting a bean: the brews that go along, then, if
+ * there are any, the brews that keep their other beans.
  */
 export function deleteBeanQuestion(
-  _question: 'DELETE_BEAN_QUESTION' | 'DELETE_GREEN_BEAN_QUESTION',
+  _question: 'DELETE_BEAN_QUESTION',
   _brews: { deleted: number; kept: number },
   _language: string,
 ): TranslatedText[] {
@@ -168,6 +168,49 @@ export function deleteBeanQuestion(
     });
   }
   return texts;
+}
+
+/** The texts of the delete sheet of a bean with brews. */
+export interface BeanDeleteSheet {
+  /** The count the plural forms of the texts follow. */
+  readonly brews: number;
+  readonly titlePlural: 'BEAN_DELETE_SHEET_TITLE';
+  readonly textPlural: string;
+  readonly deletePlural: string;
+  /** The sentence about the brews that keep their other beans, if any. */
+  readonly kept?: TranslatedText;
+}
+
+/**
+ * The delete sheet of a bean with brews: it counts the brews that go along
+ * and names those that keep their other beans. When none goes along, it
+ * counts the brews that stay instead, so no text says "0 brews".
+ */
+export function deleteBeanSheet(
+  _brews: { deleted: number; kept: number },
+  _language: string,
+): BeanDeleteSheet {
+  const titlePlural = 'BEAN_DELETE_SHEET_TITLE';
+  if (_brews.deleted === 0) {
+    return {
+      brews: _brews.kept,
+      titlePlural,
+      textPlural: 'BEAN_DELETE_SHEET_TEXT_KEPT',
+      deletePlural: 'BEAN_DELETE_SHEET_DELETE_KEPT',
+    };
+  }
+  return {
+    brews: _brews.deleted,
+    titlePlural,
+    textPlural: 'BEAN_DELETE_SHEET_TEXT',
+    deletePlural: 'BEAN_DELETE_SHEET_DELETE',
+    ...(_brews.kept > 0 && {
+      kept: {
+        key: pluralKey('DELETE_BEAN_KEEPS_BREWS', _brews.kept, _language),
+        params: { count: _brews.kept },
+      },
+    }),
+  };
 }
 
 /**

@@ -11,7 +11,7 @@ import {
   DeleteWithUndoUi,
   UndoableDeletion,
 } from './delete-flow';
-import { BackupCommands } from './settings/backup-commands';
+import { ChangeBackup } from './settings/change-backup';
 import { SettingsCommands } from './settings/settings-commands';
 
 /** The message of the spinner over a backup and a deletion. */
@@ -48,6 +48,10 @@ export interface EquipmentDeletion {
   readonly hidden: () => void;
   /** Backs up also before deleting an entry without brews. */
   readonly backupAlways?: boolean;
+  /** Deletes an entry without brews without asking first. */
+  readonly unasked?: boolean;
+  /** Further parameters of the message with Undo, besides the name. */
+  readonly undoParams?: Readonly<Record<string, string>>;
 }
 
 /** What archiving writes: the archive mark of the entry. */
@@ -71,7 +75,7 @@ export interface EquipmentTracking {
 export abstract class EquipmentActionRunner {
   protected readonly alert = inject(UIAlert);
   protected readonly toast = inject(UIToast);
-  protected readonly backup = inject(BackupCommands);
+  protected readonly backup = inject(ChangeBackup);
   protected readonly settings = inject(SettingsCommands);
   protected readonly analytics = inject(UIAnalytics);
 
@@ -135,7 +139,7 @@ export abstract class EquipmentActionRunner {
     const brews = deletion.brews();
     return deleteWithUndo(this.undoUi, {
       dependents: brews,
-      name: entry.name,
+      name: deletion.unasked ? undefined : entry.name,
       dependentsNow: deletion.brews,
       ask: () => deletion.ask(brews),
       archiveInstead: async () => {
@@ -151,6 +155,7 @@ export abstract class EquipmentActionRunner {
       },
       offerUndo: () =>
         this.toast.showUndoToast(this.undoTexts.deleted, {
+          ...deletion.undoParams,
           name: entry.name,
         }),
       run: deletion.run,

@@ -18,9 +18,14 @@ getTestBed().initTestEnvironment(
 // Scrollbars take no width, as on phones: a classic one (headless Chrome on
 // Linux) narrows a list once it overflows, which changes the heights of its
 // rows and can make the scrollbar come and go within one frame.
+// The report of the test runner grows with every test; in the flow of the page
+// it pushes the elements under test below the viewport, where a test that taps
+// a point finds nothing, and it makes the page scroll. The progress reporter in
+// the terminal reports the same.
 const noScrollbars = document.createElement('style');
 noScrollbars.textContent =
-  '*, ion-content::part(scroll) { scrollbar-width: none; }';
+  '*, ion-content::part(scroll) { scrollbar-width: none; }' +
+  ' .jasmine_html-reporter { position: fixed; top: 100vh; }';
 document.head.append(noScrollbars);
 
 // Focus moves of earlier tests scroll the page; a test that needs its element

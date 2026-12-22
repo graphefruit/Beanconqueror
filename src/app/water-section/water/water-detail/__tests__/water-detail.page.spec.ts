@@ -1,5 +1,10 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController, NavController } from '@ionic/angular';
@@ -7,6 +12,7 @@ import { ModalController, NavController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { Water } from '../../../../../classes/water/water';
+import { DetailBarComponent } from '../../../../../components/ui/detail/detail-bar.component';
 import WATER_TRACKING from '../../../../../data/tracking/waterTracking';
 import { IWater } from '../../../../../interfaces/water/iWater';
 import { UIAnalytics } from '../../../../../services/uiAnalytics';
@@ -35,6 +41,19 @@ interface PageView {
 
 function view(page: WaterDetailPage): PageView {
   return page as unknown as PageView;
+}
+
+/** The bar of the details the page renders. */
+function barOf(fixture: ComponentFixture<unknown>): DetailBarComponent {
+  return fixture.debugElement.query(By.directive(DetailBarComponent))
+    .componentInstance as DetailBarComponent;
+}
+
+/** A part of the bar of the details the page renders. */
+function bar(fixture: ComponentFixture<unknown>, part: string): HTMLElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+    `app-detail-bar ${part}`,
+  );
 }
 
 describe('WaterDetailPage', () => {
@@ -72,11 +91,11 @@ describe('WaterDetailPage', () => {
         },
       ],
     });
-    // The detail itself is tested on its own.
+    // The detail itself is tested on its own; the page renders its bar.
     TestBed.overrideComponent(WaterDetailPage, {
       remove: { imports: [WaterDetailComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
-    TestBed.overrideTemplate(WaterDetailPage, '');
   });
 
   it('shows the water of its route and tracks the opening', () => {
@@ -118,6 +137,19 @@ describe('WaterDetailPage', () => {
     expect(menu.run.calls.count()).toBe(1);
     expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/water');
     expect(view(fixture.componentInstance).menuOpen()).toBeFalse();
+  });
+
+  it('has the bar of the details: the kind, Edit named with it, Back to the list', async () => {
+    const fixture = TestBed.createComponent(WaterDetailPage);
+    await fixture.whenStable();
+
+    expect(bar(fixture, '.title').textContent).toBe('BREW_DATA_WATER');
+    expect(barOf(fixture).editLabel()).toBe('WATER_FORM_EDIT');
+    bar(fixture, '.edit').click();
+    bar(fixture, '.back').click();
+    await fixture.whenStable();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/water');
   });
 
   it('goes back when the water is deleted elsewhere', async () => {

@@ -329,6 +329,8 @@ export interface SyntheticSettings {
   show_water_section?: boolean;
   /** Shows the frozen beans, and the tab for them in the bean form. */
   freeze_coffee_beans?: boolean;
+  /** Fields of the brew form (`ManageBrewParameter`) that are not as the app switches them by default. */
+  manage_parameters?: Record<string, boolean>;
   /** The profile the change info migration stores for an existing installation. */
   user: {
     experience_mode: 'advanced';

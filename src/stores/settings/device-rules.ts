@@ -4,7 +4,9 @@ import { Settings } from '../../classes/settings/settings';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { DeepReadonly } from '../core/read-only';
+import { TypePicture } from '../core/list-picture';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
+import { preparationPicture } from '../preparations/preparation-rules';
 import { activeId, deviceTitle, knownOfKind } from './known-device-rules';
 import {
   readSetups,
@@ -40,6 +42,8 @@ export interface MachineRow {
   readonly preparationUuid: string;
   readonly preparationName: string;
   readonly type: PreparationDeviceType;
+  /** The picture of the method, the photo of the machine where there is one. */
+  readonly picture: TypePicture;
   /** The Move 2 talks Bluetooth, every other machine the local network. */
   readonly bluetooth: boolean;
 }
@@ -52,7 +56,7 @@ export interface DevicesOverview {
 
 type Preparation = Pick<
   DeepReadonly<IPreparation>,
-  'name' | 'finished' | 'config' | 'connectedPreparationDevice'
+  'name' | 'type' | 'finished' | 'config' | 'connectedPreparationDevice'
 >;
 
 /** The device of a kind: connected, saved but not connected, or none set up. */
@@ -142,6 +146,7 @@ export function devicesOverview(
         preparationUuid: preparation.config.uuid,
         preparationName: preparation.name,
         type: preparation.connectedPreparationDevice.type,
+        picture: preparationPicture(preparation.type),
         bluetooth:
           preparation.connectedPreparationDevice.type ===
           PreparationDeviceType.MOVE2,
@@ -210,10 +215,6 @@ export interface DeviceReset {
   readonly changed: number;
 }
 
-function copy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
 /** Resetting the device settings of a kind, and taking it back. */
 export function deviceReset(
   settings: DeepReadonly<ISettings>,
@@ -224,8 +225,8 @@ export function deviceReset(
   const undo: Record<string, unknown> = {};
   let changed = 0;
   for (const field of DEVICE_RESET_FIELDS[kind]) {
-    reset[field] = copy(defaults[field]);
-    undo[field] = copy(settings[field]);
+    reset[field] = jsonCopy(defaults[field]);
+    undo[field] = jsonCopy(settings[field]);
     if (JSON.stringify(settings[field]) !== JSON.stringify(defaults[field])) {
       changed++;
     }
@@ -237,7 +238,7 @@ export function deviceReset(
       : undefined;
   if (setups) {
     reset.scale_setups = setups.setups;
-    undo.scale_setups = copy(settings.scale_setups);
+    undo.scale_setups = jsonCopy(settings.scale_setups);
     changed += setups.changed;
   }
   return {

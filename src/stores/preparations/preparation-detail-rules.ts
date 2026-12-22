@@ -5,7 +5,7 @@ import {
   BrewFieldSummary,
   brewFieldSummary,
 } from '../brews/brew-field-summary-rules';
-import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
+import { EquipmentUsage, lastUseOf } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { MachineState, machineState } from './preparation-card-rules';

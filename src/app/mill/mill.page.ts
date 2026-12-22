@@ -17,10 +17,12 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import { AddButtonComponent } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
@@ -37,6 +39,7 @@ import { withoutMerged } from '../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { millLists } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
+import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   EquipmentKind,
@@ -80,7 +83,9 @@ type MillEntry = DeepReadonly<IMill>;
     IonButton,
     IonContent,
     IonIcon,
+    BarTitleComponent,
     ListHeadComponent,
+    HeaderButtonComponent,
     AddButtonComponent,
     ActiveChipsComponent,
     EmptyStateComponent,
@@ -106,6 +111,8 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     usage: inject(BrewUsageStore).byMill,
   };
   protected readonly paneForm = viewChild(MillFormComponent);
+  /** The terms searched last, on this device only. */
+  public readonly recent = new RecentSearches('mill');
   /** No grinder at all, not only none found or archived. */
   protected readonly noneAtAll = computed(
     () => !this.searching() && this.segment() === 'open',

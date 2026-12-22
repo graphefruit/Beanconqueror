@@ -6,10 +6,8 @@ import {
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
-import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import moment from 'moment';
 
 import {
   CardAction,
@@ -17,9 +15,10 @@ import {
 } from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
-import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -41,10 +40,10 @@ const MACHINE_STATE_KEYS = {
 /**
  * The card of a method (V5 T10): its picture, name and in one line its style,
  * or its machine with the state the menu learned, its brews and last use.
- * Opened, Edit · Brew (Barista, Restore) · "…" follow the line, then its
- * tools. A long press opens the sheet of "…" as well. Screen readers reach
- * the sheet by "…" only: a web view gives an element no named actions. The
- * page carries out the actions.
+ * Opened, its tools follow, then Edit · Brew (Barista, Restore) · "…" as
+ * the last line. A long press opens the sheet of "…" as well. Screen readers
+ * reach the sheet by "…" only: a web view gives an element no named actions.
+ * The page carries out the actions.
  */
 @Component({
   selector: 'app-preparation-card',
@@ -54,12 +53,7 @@ const MACHINE_STATE_KEYS = {
     '[attr.data-preparation]': 'preparation().config.uuid',
     '[class.lifted]': 'menuOpen()',
   },
-  imports: [
-    ListRowComponent,
-    CardActionsComponent,
-    LongPressDirective,
-    ThumbComponent,
-  ],
+  imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
   template: `
     <app-list-row
       [title]="preparation().name"
@@ -69,8 +63,7 @@ const MACHINE_STATE_KEYS = {
       [current]="current()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
-      (long-press)="more.emit()"
-      [long-press-delay]="450"
+      (held)="more.emit()"
     >
       <app-thumb
         bqLead
@@ -78,6 +71,10 @@ const MACHINE_STATE_KEYS = {
         [image]="facts().picture.image"
         [photo]="facts().picture.photo"
       />
+      <!-- The list row shows it only on an open card. -->
+      @if (tools()) {
+        <p bqExtra class="tools">{{ tools() }}</p>
+      }
       @if (expanded()) {
         <app-card-actions
           [actions]="bar()"
@@ -87,18 +84,14 @@ const MACHINE_STATE_KEYS = {
           (more)="more.emit()"
         />
       }
-      <!-- The list row shows it only on an open card. -->
-      @if (tools()) {
-        <p bqExtra class="tools">{{ tools() }}</p>
-      }
     </app-list-row>
   `,
 })
 export class PreparationCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
+  private readonly today = inject(AppClock).today;
   /** What the menu learned of the machines. */
   private readonly powers = inject(PreparationMenu).powers;
-  private readonly translate = inject(TranslateService);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly expanded = input(false);
@@ -111,10 +104,8 @@ export class PreparationCardComponent {
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
+  private readonly t = appText();
 
   protected readonly facts = computed(() =>
     preparationCardFacts(
@@ -156,6 +147,7 @@ export class PreparationCardComponent {
       this.facts().lastAt,
       (key) => this.t(key),
       this.dateFormats(),
+      moment(this.today()),
     ),
   );
   /** The same with the month written out, for a screen reader. */
@@ -164,6 +156,7 @@ export class PreparationCardComponent {
       this.facts().lastAt,
       (key) => this.t(key),
       spokenFormats(this.dateFormats()),
+      moment(this.today()),
     ),
   );
 
@@ -206,10 +199,4 @@ export class PreparationCardComponent {
     ]);
     return name ? `, ${name}` : '';
   });
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read, so a change of the language says the card anew.
-    this.language();
-    return this.translate.instant(key, params) as string;
-  }
 }

@@ -32,11 +32,11 @@ interface PreparationRow {
 }
 
 /**
- * What the vessel detail shows below its head (V5 T13): its name as the
- * title of the page, or of the column by `titleId`, then empty weight,
- * brews and last use, the preparation methods with their brews, and the
- * way to its brews. A page on a phone and the right column on a wide
- * tablet give it its head.
+ * What the vessel detail shows below its head: its name below
+ * the bar that names the kind, or as the title of the column by `titleId`,
+ * then empty weight, brews and last use, the preparation methods with their
+ * brews, and the way to its brews. A page on a phone and the right column on
+ * a wide tablet give it its head.
  */
 @Component({
   selector: 'app-vessel-detail',
@@ -59,11 +59,9 @@ interface PreparationRow {
     }
   `,
   template: `
-    @if (titleId()) {
-      <h2 class="title" tabindex="-1" [id]="titleId()">{{ title() }}</h2>
-    } @else {
-      <h1 class="title">{{ title() }}</h1>
-    }
+    <h2 class="title" tabindex="-1" [attr.id]="titleId() || null">
+      {{ title() }}
+    </h2>
     <app-value-row class="values" [values]="values()" />
 
     @if (preparations().length > 0) {

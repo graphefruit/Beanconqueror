@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { answerDeleteQuestion, dialogsClosed } from './support/beans';
+import { associatedBrewCards } from './support/brew-list';
 import {
   cardAction,
   cardBarAction,
@@ -90,12 +91,13 @@ test('an edited vessel is the vessel of its brews at once; their quantities stay
   page,
 }) => {
   const base = createVesselDataSet();
-  // The brew cards show the vessel.
+  // The brew form records the vessel and the brew cards show it.
   const data = {
     ...base,
     SETTINGS: [
       {
         ...base.SETTINGS[0],
+        manage_parameters: { vessel: true },
         visible_list_view_parameters: { vessel: true, bean_type: true },
       },
     ],
@@ -122,10 +124,12 @@ test('an edited vessel is the vessel of its brews at once; their quantities stay
     '3 brews',
   ]);
 
-  // Its brews show the vessel as it is now.
+  // Its brews show the vessel by its name as it is now.
   await cardAction(page, 'Hario jug', /^Show brews ?, 3$/);
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
-  await expect(page.getByText('Hario jug · 240 g')).toHaveCount(3);
+  await expect(
+    associatedBrewCards(page).getByText('Hario jug', { exact: true }),
+  ).toHaveCount(3);
 });
 
 test('deleting a vessel with brews asks first: cancel, archive instead, or reset it in its brews', async ({

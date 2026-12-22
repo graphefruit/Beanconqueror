@@ -8,7 +8,12 @@ import type {
 } from '../../classes/storageClass';
 import type { UILog } from '../../services/uiLog';
 import { DeepReadonly, freezeInDev } from './read-only';
-import { collectionVersion, readSettled, StoreHub } from './store-hub';
+import {
+  collectionVersion,
+  readSettled,
+  StoreHub,
+  writesInTurn,
+} from './store-hub';
 import { isStoredObject } from './stored-entry-fields';
 
 /** What a store reads from a legacy collection; every `StorageClass` has it. */
@@ -61,8 +66,14 @@ export class CollectionStore<T extends StoredEntry> {
   private readonly version: Signal<number>;
   private readonly snapshot: Signal<Snapshot<T>>;
   private skipped = 0;
+  /**
+   * Writes of the store run one after the other, so each one starts from
+   * what the one before saved: two quick taps on a toggle end where they
+   * began. None starts while the stores reload: `entries` still holds the
+   * data from before.
+   */
+  protected readonly inTurn: <R>(write: () => Promise<R>) => Promise<R>;
   private changed: Changed = 'all';
-  private lastWrite: Promise<unknown> = Promise.resolve();
 
   /**
    * In stored order. Empty until the collection has been read; while it is
@@ -92,6 +103,7 @@ export class CollectionStore<T extends StoredEntry> {
     private readonly toStored: (entry: T) => unknown,
     hub: StoreHub,
   ) {
+    this.inTurn = writesInTurn(hub);
     // Before the version counts the change, so a read after it knows it.
     // Stores live as long as the app, so there is nothing to unsubscribe.
     source.attachOnEvent().subscribe((event) => this.noteChange(event));
@@ -155,13 +167,16 @@ export class CollectionStore<T extends StoredEntry> {
    * Puts the entries `build` returns in place of the stored ones with their
    * uuids, with one save. `build` gets the entries as they are when the
    * writes before have ended. Resolves whether all of them were saved; when
-   * not, nothing changed.
+   * not, nothing changed. With no entries to put, nothing is written.
    */
   public replace(
     build: (entries: readonly DeepReadonly<T>[]) => readonly T[],
   ): Promise<boolean> {
     return this.inTurn(async () => {
       const replacements = build(this.entries());
+      if (!replacements.length) {
+        return true;
+      }
       const { saved } = await this.source.applyChanges({
         update: replacements.map((entry) => this.toStored(entry)),
       });
@@ -169,25 +184,18 @@ export class CollectionStore<T extends StoredEntry> {
     });
   }
 
-  /** Removes the entry with this uuid. Resolves whether it was saved. */
-  public remove(uuid: string): Promise<boolean> {
+  /**
+   * Removes the entry with this uuid. Resolves whether it was saved. When
+   * `keep` holds, checked in the turn of the removal right before it, the
+   * entry stays and nothing is written.
+   */
+  public remove(uuid: string, keep?: () => boolean): Promise<boolean> {
     return this.inTurn(async () => {
-      if (!this.find(uuid, 'remove')) {
+      if (!this.find(uuid, 'remove') || keep?.()) {
         return false;
       }
       return (await this.source.applyChanges({ remove: [uuid] })).saved;
     });
-  }
-
-  /**
-   * Writes of the store run one after the other, so each one starts from
-   * what the one before saved: two quick taps on a toggle end where they
-   * began.
-   */
-  private inTurn<R>(write: () => Promise<R>): Promise<R> {
-    const result = this.lastWrite.then(write);
-    this.lastWrite = result.catch(() => undefined);
-    return result;
   }
 
   private find(uuid: string, action: string): DeepReadonly<T> | undefined {

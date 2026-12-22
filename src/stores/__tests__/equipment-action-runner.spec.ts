@@ -6,7 +6,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIToast } from '../../services/uiToast';
 import { UndoableDeletion } from '../delete-flow';
 import { EquipmentActionRunner, MergeResult } from '../equipment-action-runner';
-import { BackupCommands } from '../settings/backup-commands';
+import { ChangeBackup } from '../settings/change-backup';
 import { SettingsCommands } from '../settings/settings-commands';
 
 @Service()
@@ -26,7 +26,10 @@ class TestRunner extends EquipmentActionRunner {
     return this.mergeAfterBackup(run);
   }
 
-  public drop(backupAlways?: boolean): Promise<UndoableDeletion> {
+  public drop(
+    backupAlways?: boolean,
+    extra: { unasked?: boolean; undoParams?: Record<string, string> } = {},
+  ): Promise<UndoableDeletion> {
     return this.remove(
       { uuid: 'e1', name: 'Entry' },
       {
@@ -38,6 +41,7 @@ class TestRunner extends EquipmentActionRunner {
         },
         hidden: () => undefined,
         backupAlways,
+        ...extra,
       },
     );
   }
@@ -60,7 +64,7 @@ describe('EquipmentActionRunner', () => {
     TestBed.configureTestingModule({
       providers: [
         {
-          provide: BackupCommands,
+          provide: ChangeBackup,
           useValue: {
             backupBeforeChange: () => {
               steps.push('backup');
@@ -71,12 +75,20 @@ describe('EquipmentActionRunner', () => {
         { provide: SettingsCommands, useValue: {} },
         {
           provide: UIToast,
-          useValue: { showUndoToast: () => Promise.resolve(false) },
+          useValue: {
+            showUndoToast: (key: string, params: Record<string, string>) => {
+              steps.push(`undo ${key} ${JSON.stringify(params)}`);
+              return Promise.resolve(false);
+            },
+          },
         },
         {
           provide: UIAlert,
           useValue: {
-            showConfirm: () => Promise.resolve('YES'),
+            showConfirm: () => {
+              steps.push('ask');
+              return Promise.resolve('YES');
+            },
             withLoadingSpinner: (action: () => Promise<unknown>) => action(),
           },
         },
@@ -107,12 +119,28 @@ describe('EquipmentActionRunner', () => {
   describe('deleting an entry without brews', () => {
     it('backs it up first with backupAlways', async () => {
       expect(await runner.drop(true)).toBe('deleted');
-      expect(steps).toEqual(['backup', 'delete']);
+      expect(steps).toEqual([
+        'ask',
+        'backup',
+        'undo  {"name":"Entry"}',
+        'delete',
+      ]);
     });
 
     it('deletes it without a backup otherwise', async () => {
       expect(await runner.drop()).toBe('deleted');
-      expect(steps).toEqual(['delete']);
+      expect(steps).toEqual(['ask', 'undo  {"name":"Entry"}', 'delete']);
+    });
+
+    it('deletes it unasked, naming more in the message with Undo', async () => {
+      expect(
+        await runner.drop(true, { unasked: true, undoParams: { along: ' +' } }),
+      ).toBe('deleted');
+      expect(steps).toEqual([
+        'backup',
+        'undo  {"along":" +","name":"Entry"}',
+        'delete',
+      ]);
     });
   });
 });

@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { answerDeleteQuestion, dialogsClosed } from './support/beans';
+import { associatedBrewDays, dayHeadName } from './support/brew-list';
 import { sheetEntryNames } from './support/list-cards';
-import { localDateTime } from './support/local-time';
 import { readStoredValue } from './support/stored-values';
 import type { SyntheticBrew } from './support/synthetic-data';
 import { toast } from './support/toast';
@@ -95,12 +95,44 @@ test('the sheet is a dialog named after the water, and a long press opens it, to
     page.getByRole('button', { name: `More actions for ${WATERS.tap}` }),
   ).toBeFocused();
 
-  // The sheet opens while the finger is still down.
+  // The sheet opens while the finger is still down, which stays down until
+  // the sheet is up and its backdrop takes taps. A phone then sends a click
+  // where the finger is lifted, here the backdrop; it must not close the sheet.
   const card = await waterCardButton(page, WATERS.spring).elementHandle();
   await card!.dispatchEvent('touchstart');
   await page.clock.runFor(600);
-  await card!.dispatchEvent('touchend');
   await expect(page.getByRole('dialog', { name: WATERS.spring })).toBeVisible();
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(100);
+      return page.evaluate(
+        () =>
+          getComputedStyle(
+            document
+              .querySelector('ion-modal')!
+              .shadowRoot!.querySelector('ion-backdrop')!,
+          ).pointerEvents,
+      );
+    })
+    .toBe('auto');
+  await card!.dispatchEvent('touchend');
+  // That click comes without a pointerdown of its own. Ionic lets the page
+  // scroll again as soon as a sheet starts to close.
+  const closing = await page.evaluate(() => {
+    document
+      .querySelector('ion-modal')!
+      .shadowRoot!.querySelector('ion-backdrop')!
+      .dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+    return !document.body.classList.contains('backdrop-no-scroll');
+  });
+  expect(closing).toBe(false);
+  await page.clock.runFor(400);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
   await expect(waterCardButton(page, WATERS.spring)).toHaveAttribute(
@@ -285,14 +317,14 @@ test('"Show brews" lists the brews of the water, newest first', async ({
   await waterAction(page, WATERS.bottled, /^Show brews ?, 3$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
-  // The water page behind the dialog is hidden, so these are the brews of the dialog.
-  const dates = page.getByRole('listitem').getByRole('heading', { level: 2 });
+  // Each brew was made on a day of its own: one head of the day per card.
+  const dates = associatedBrewDays(page);
   await expect(dates).toHaveCount(3);
   for (const [i, date] of [
-    localDateTime('2026-02-25T09:00:00+01:00'),
-    localDateTime('2026-02-24T09:00:00+01:00'),
-    localDateTime('2026-02-23T09:00:00+01:00'),
+    '2026-02-25T09:00:00+01:00',
+    '2026-02-24T09:00:00+01:00',
+    '2026-02-23T09:00:00+01:00',
   ].entries()) {
-    await expect(dates.nth(i)).toHaveAccessibleName(date);
+    await expect(dates.nth(i)).toHaveAccessibleName(dayHeadName(date));
   }
 });

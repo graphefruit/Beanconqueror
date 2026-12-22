@@ -1,0 +1,62 @@
+// The cards keep their own gutter; the page around them has one already.
+:host {
+  display: block;
+  margin-inline: calc(-1 * var(--bq-gutter));
+}
+
+// As the line of the page of values that says a search found nothing.
+.none {
+  margin: 0;
+  padding-inline: var(--bq-gutter);
+  color: var(--bq-text-secondary);
+
+  &:not(:empty) {
+    padding-block: var(--bq-space-3);
+  }
+}
+
+// A frozen or thawed bean: its freezing in one short line below the roaster.
+.frozen {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// Three columns of the same width in every row, each a label above its
+// value; on a narrow card or at large text they stack, each with its label.
+.cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bq-space-1) var(--bq-space-3);
+  margin: 0;
+}
+
+@container (width < 18em) {
+  .cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+dt {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-placeholder);
+}
+
+dd {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}

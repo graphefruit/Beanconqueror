@@ -9,7 +9,8 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <ng-template #cards>
+  <app-fields-preview-split listLabel="STATISTIC_CARDS" [split]="split()" [(view)]="view">
+  <ng-template #list>
     <app-toggle-list
       headId="statistic-cards-head"
       idPrefix="statistic-card-"
@@ -48,38 +49,21 @@
     }
   </ng-template>
 
-  @if (split()) {
-    <!-- Tablet: the list and the page it gives side by side. -->
-    <div class="side-by-side">
-      <div><ng-container *ngTemplateOutlet="cards" /></div>
+  <ng-template #preview let-beside>
+    @if (beside) {
       <section aria-labelledby="statistic-preview-title">
         <h2 id="statistic-preview-title" class="bq-section-title">{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</h2>
         <app-statistic-section [page]="page" [base]="base" [level]="3" [preview]="true" />
       </section>
-    </div>
-  } @else {
-    <div class="segment">
-      <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="view()" (ngModelChange)="view.set($event)">
-        <ion-segment-button value="cards">
-          <ion-label>{{ 'STATISTIC_CARDS' | translate }}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="preview">
-          <ion-label>{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</ion-label>
-        </ion-segment-button>
-      </ion-segment>
-    </div>
-    <div appTabPanel>
-      @if (view() === 'cards') {
-        <ng-container *ngTemplateOutlet="cards" />
-      } @else {
-        <!-- The cards look like the page itself: the group says that it is a preview. -->
-        <p id="statistic-preview-intro" class="preview-intro" aria-hidden="true">
-          {{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: pageName() } }}
-        </p>
-        <div role="group" aria-labelledby="statistic-preview-intro">
-          <app-statistic-section [page]="page" [base]="base" [preview]="true" />
-        </div>
-      }
-    </div>
-  }
+    } @else {
+      <!-- The cards look like the page itself: the group says that it is a preview. -->
+      <p id="statistic-preview-intro" class="preview-intro" aria-hidden="true">
+        {{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: pageName() } }}
+      </p>
+      <div role="group" aria-labelledby="statistic-preview-intro">
+        <app-statistic-section [page]="page" [base]="base" [preview]="true" />
+      </div>
+    }
+  </ng-template>
+  </app-fields-preview-split>
 </ion-content>

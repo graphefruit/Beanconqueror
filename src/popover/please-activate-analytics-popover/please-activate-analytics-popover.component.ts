@@ -2,125 +2,72 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
-  inject,
-  OnInit,
-  signal,
+  input,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonCol,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonRow,
-  IonTitle,
-  ModalController,
-  Platform,
-} from '@ionic/angular';
+import { IonButton, IonContent } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment/moment';
 
-import { storedOrReported } from '../../classes/storedOrReported';
-import { UIAlert } from '../../services/uiAlert';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { analyticsAnswer } from '../../stores/settings/analytics-rules';
-import { SettingsStore } from '../../stores/settings/settings.store';
+import { appLanguage, appText } from '../../services/i18n/app-language';
+import { countKey } from '../../stores/core/count-key';
+import { numberText } from '../../stores/core/number-text';
+import { countFigure } from '../../stores/core/value-text';
+import { analyticsPage } from '../analytics-popover/analytics-page';
 
+/**
+ * Reminds someone who said no to analytics, once they use the app a lot:
+ * their beans and brews, why it helps, and two answers alike.
+ */
 @Component({
   selector: 'app-please-activate-analytics-popover',
   templateUrl: './please-activate-analytics-popover.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    IonHeader,
-    IonTitle,
-    IonContent,
-    IonFooter,
-    IonRow,
-    IonCol,
-    IonButton,
+  styleUrls: [
+    '../analytics-popover/analytics-page.scss',
+    './please-activate-analytics-popover.component.scss',
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page analytics-page' },
+  imports: [TranslatePipe, IonContent, IonButton],
 })
-export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
-  private readonly modalController = inject(ModalController);
-  private readonly settingsStore = inject(SettingsStore);
-  private readonly platform = inject(Platform);
-  private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly destroyRef = inject(DestroyRef);
+export class PleaseActivateAnalyticsPopoverComponent {
+  public static readonly POPOVER_ID = 'please-activate-analytics-popover';
 
-  public static POPOVER_ID: string = 'please-activate-analytics-popover';
-
-  /** Seconds before declining is possible. */
-  public readonly delayCounter = signal(10);
-  public readonly finishButtonDisabled = computed(
-    () => this.delayCounter() > 0,
+  private readonly language = appLanguage();
+  private readonly text = appText();
+  protected readonly page = analyticsPage(
+    PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
   );
-  public readonly brewsCount: number;
-  public readonly beansCount: number;
-  constructor() {
-    this.beansCount = this.uiBeanStorage.getRawEntries().length;
-    this.brewsCount = this.uiBrewStorage.getRawEntries().length;
-  }
 
-  public ngOnInit() {
-    // Hardware back must not skip the question.
-    const hardwareBack = this.platform.backButton.subscribeWithPriority(
-      9999,
-      () => undefined,
-    );
-    const countdown = setInterval(() => {
-      this.delayCounter.update((seconds) => seconds - 1);
-      if (!this.finishButtonDisabled()) {
-        clearInterval(countdown);
-      }
-    }, 1000);
-    this.destroyRef.onDestroy(() => {
-      hardwareBack.unsubscribe();
-      clearInterval(countdown);
-    });
-  }
+  /** The stored beans and brews, counted by the start check that opens it. */
+  public readonly beans = input.required<number>();
+  public readonly brews = input.required<number>();
 
-  public async dontActivateAnalytics() {
-    this.uiAnalytics.disableTracking();
-    await this.answer(false);
-  }
+  /** Each count as one text ("4.210 Brühungen"), its number set larger. */
+  protected readonly figures = computed(() => {
+    const language = this.language();
+    // The number in the text is the one written with the app's grouping.
+    const figure = (key: string, count: number) => {
+      const number = numberText(count, language, { max: 0 });
+      return countFigure(this.text(key, { count: number }), number);
+    };
+    const beans = this.beans();
+    const brews = this.brews();
+    return [
+      figure(countKey('ANALYTICS.REMINDER_BEANS', beans, language).key, beans),
+      figure(countKey('ANALYTICS.REMINDER_BREWS', brews, language).key, brews),
+    ];
+  });
 
-  /** Tracks only once the consent is stored. */
-  public async understoodAnalytics() {
-    if (await this.answer(true)) {
-      await this.uiAnalytics.enableTracking();
-    }
-  }
+  /** The privacy text in parts; the name of the app is never hyphenated. */
+  protected readonly privacy = computed(() =>
+    this.text('ANALYTICS.REMINDER_PRIVACY')
+      .split(/(BeanConqueror)/)
+      .filter((part) => part !== '')
+      .map((part) => ({ text: part, name: part === 'BeanConqueror' })),
+  );
 
-  /**
-   * The answer and when it was given are saved together. Closes also when
-   * that failed: the user is told, and the question comes again.
-   */
-  private async answer(consent: boolean): Promise<boolean> {
-    await this.uiAlert.showLoadingSpinner();
-    const saved = await storedOrReported(this.uiAlert, () =>
-      this.settingsStore
-        .update((draft) =>
-          Object.assign(draft, analyticsAnswer(consent, moment().unix())),
-        )
-        // Before a message on a failure, which the spinner would cover.
-        .finally(() => this.uiAlert.hideLoadingSpinner()),
-    );
-    void this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
-      undefined,
-      PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
-    );
-    return saved;
+  public answer(consent: boolean): Promise<void> {
+    return this.page.answer(consent);
   }
 }

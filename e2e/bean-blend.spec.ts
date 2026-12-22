@@ -3,43 +3,30 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
 import {
+  beanAction,
   beanField,
   findBean,
   openAddBean,
   saveBean,
-  showTab,
+  sharesPieces,
   startWithBeans,
   storedBean,
   suggestionField,
 } from './support/beans';
 
 /**
- * Characterization of blends as they work today: a blend has a numbered
- * card per variety in the form and numbered fields on its list card; a
- * single origin bean has exactly one variety.
+ * Blends on the bean page: a blend lists its origins with their shares, a
+ * new origin takes the share still missing, and turning a blend into a
+ * single origin asks before it drops origins.
  */
 
-const varietyTab = (page: Page) =>
-  page.getByRole('tab', { name: 'Variety information' });
-
-/**
- * Chooses the mix of the bean in the form. Opened from the keyboard: Ionic
- * layers the select's visible wrapper over its button, so a pointer click on
- * the button itself never lands.
- */
+/** Chooses the mix of the bean in the segment "Blend" of the origin. */
 async function chooseMix(
   page: Page,
   option: 'Single Origin' | 'Blend',
 ): Promise<void> {
-  await page.getByRole('button', { name: /^Blend, / }).focus();
-  await page.keyboard.press('Enter');
-  const mix = page.getByRole('alertdialog', { name: 'Blend' });
+  const mix = page.getByRole('radiogroup', { name: 'Blend' });
   await mix.getByRole('radio', { name: option, exact: true }).click();
-  await mix.getByRole('button', { name: 'Choose' }).click();
-  await expect(mix).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: `Blend, ${option}` }),
-  ).toBeVisible();
 }
 
 async function storedVarieties(page: Page, name: string) {
@@ -51,29 +38,29 @@ async function storedVarieties(page: Page, name: string) {
 }
 
 async function editBean(page: Page, name: string): Promise<void> {
-  const card = await findBean(page, name);
-  await card.getByRole('button', { name: /^More actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await findBean(page, name);
+  await beanAction(page, name, 'Edit');
   await expect(beanField(page, /^Name/)).toHaveValue(name);
 }
 
-test('varieties added to a blend in the form are stored', async ({ page }) => {
-  // Which buttons a variety has and what they do is checked by unit tests.
+test('origins added to a blend on the bean page are stored with their shares', async ({
+  page,
+}) => {
   await startWithBeans(page);
   await openAddBean(page);
   await beanField(page, /^Name/).fill('Hausmischung');
   await chooseMix(page, 'Blend');
-  await showTab(varietyTab(page));
 
-  await page.getByRole('button', { name: 'Add another bean type' }).click();
-  const countries = suggestionField(page, 'Country');
-  const percentages = beanField(page, 'Percentage');
-  await expect(countries).toHaveCount(2);
-  await countries.nth(0).fill('Kenya');
-  await percentages.nth(0).fill('60');
-  await countries.nth(1).fill('Peru');
-  await percentages.nth(1).fill('40');
-  await percentages.nth(1).blur();
+  await suggestionField(page, 'Country').fill('Kenya');
+  await beanField(page, /^Percentage/).fill('60');
+  await page.getByRole('button', { name: 'Add another origin' }).click();
+  await expect(
+    page.getByRole('button', { name: /^Origin 2/, expanded: true }),
+  ).toBeVisible();
+  // The new origin is open alone and takes the share still missing.
+  await expect(beanField(page, /^Percentage/)).toHaveValue('40');
+  await suggestionField(page, 'Country').fill('Peru');
+  await expect(sharesPieces(page)).toHaveText(['Shares 100 %']);
   await saveBean(page);
 
   expect(await storedVarieties(page, 'Hausmischung')).toEqual([
@@ -83,16 +70,15 @@ test('varieties added to a blend in the form are stored', async ({ page }) => {
   expect((await storedBean(page, 'Hausmischung')).beanMix).toBe('BLEND');
 });
 
-test('a blend keeps all varieties when it is saved after a look at its mix', async ({
+test('a blend keeps all origins when it is saved unchanged', async ({
   page,
 }) => {
   await startWithBeans(page);
   await editBean(page, BEANS.blend);
 
-  await page.getByRole('button', { name: 'Blend, Blend' }).focus();
-  await showTab(varietyTab(page));
-  await expect(suggestionField(page, 'Country')).toHaveCount(3);
-  await showTab(page.getByRole('tab', { name: 'General' }));
+  await expect(
+    page.getByRole('button', { name: /^Origin \d|^\d+ %/ }),
+  ).toHaveCount(3);
   await saveBean(page);
 
   expect(await storedVarieties(page, BEANS.blend)).toEqual([
@@ -102,14 +88,20 @@ test('a blend keeps all varieties when it is saved after a look at its mix', asy
   ]);
 });
 
-test('a blend turned into a single origin bean keeps its first variety only', async ({
+test('a blend turned into a single origin bean keeps its first origin once that is confirmed', async ({
   page,
 }) => {
   await startWithBeans(page);
   await editBean(page, BEANS.blend);
 
   await chooseMix(page, 'Single Origin');
-  await showTab(varietyTab(page));
+  const question = page.getByRole('alertdialog', {
+    name: /^Remove 2 origins\?/,
+  });
+  await expect(question).toContainText('Brazil');
+  await question.getByRole('button', { name: 'Remove origin' }).click();
+  // One origin is no list any more.
+  await expect(page.getByRole('button', { name: /^Origin 1/ })).toHaveCount(0);
   await expect(suggestionField(page, 'Country')).toHaveCount(1);
   await expect(suggestionField(page, 'Country')).toHaveValue('Ethiopia');
   await saveBean(page);

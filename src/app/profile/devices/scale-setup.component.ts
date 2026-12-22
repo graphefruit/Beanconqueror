@@ -23,6 +23,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BluetoothTypes } from '../../../classes/devices/types';
+import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
   choiceLabel,
@@ -34,6 +35,7 @@ import { FormatDatePipe } from '../../../pipes/formatDate';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   hasAcaiaValues,
@@ -56,7 +58,6 @@ import {
   KnownDeviceActions,
   KnownDeviceNames,
 } from '../../settings/known-device-actions';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DEVICE_STATE_KEY } from './device-connection.component';
@@ -120,6 +121,7 @@ function knownScale(
     SectionTitleComponent,
     LiveWeightComponent,
     ChoiceRowComponent,
+    ButtonHintComponent,
     SaveOnReleaseDirective,
     RangeNameDirective,
     IonButton,
@@ -225,9 +227,6 @@ function knownScale(
             fill="outline"
             id="scale.setup.connect"
             [attr.aria-disabled]="s.searching ? 'true' : null"
-            [attr.aria-description]="
-              s.alone ? null : ('SCALE_ROLE.CONNECT_ONLY_ONE' | translate)
-            "
             (click)="connect()"
           >
             {{ 'CONNECT' | translate }}
@@ -242,13 +241,13 @@ function knownScale(
           {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
         </ion-button>
       </div>
-      <!-- Only one scale is connected at a time (V5-16 a). An id here would not reach
-           the button inside the shadow root of ion-button, so Connect carries the
-           sentence as its description. -->
+      <!-- Only one scale is connected at a time. -->
       @if (!s.alone && !s.connected) {
-        <p class="note connect-note">
-          {{ 'SCALE_ROLE.CONNECT_ONLY_ONE' | translate }}
-        </p>
+        <app-button-hint
+          class="note connect-note"
+          button="scale.setup.connect"
+          [text]="'SCALE_ROLE.CONNECT_ONLY_ONE' | translate"
+        />
       }
       @if (s.connected) {
         <!-- In a card, as on the page of one scale. -->
@@ -364,8 +363,8 @@ export class ScaleSetupComponent {
   private readonly pane = inject(ProfilePane, { optional: true });
   private readonly openChoice = openChoice();
   protected readonly editor = new SettingsEditor();
-  private readonly devices = new SettingsDevices(this.editor);
-  private readonly actions = new KnownDeviceActions(this.editor, this.devices);
+  private readonly devices = inject(DeviceCommands);
+  private readonly actions = new KnownDeviceActions(this.editor);
   protected readonly isIos = inject(Platform).is('ios');
   protected readonly slot = SLOT;
   protected readonly dateFormat = computed(
@@ -458,7 +457,11 @@ export class ScaleSetupComponent {
     }
     const before = this.devices.scaleState();
     const partner = swapPartner(this.setups(), scale.id, role);
-    if (!(await this.editor.change(rolePatch(settings, scale.id, role)))) {
+    if (
+      !(await this.editor.change((current) =>
+        rolePatch(current, scale.id, role),
+      ))
+    ) {
       return;
     }
     // After a swap the message names the other scale and its new role.
@@ -477,8 +480,8 @@ export class ScaleSetupComponent {
   protected changeValues(values: ScaleValues): void {
     const scale = this.scale();
     if (scale) {
-      void this.editor.change(
-        scaleValuesPatch(this.editor.settings(), scale.id, values),
+      void this.editor.change((current) =>
+        scaleValuesPatch(current, scale.id, values),
       );
     }
   }

@@ -474,6 +474,29 @@ describe('BrewInformationComponent', () => {
     expect(millName()).toBe('Electric grinder');
   });
 
+  it('shows the method always and the grinder speed with the grind size, as neither has a switch of its own', () => {
+    const column = (label: string) =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('ion-col'),
+      )
+        .find((col) => col.textContent.includes(label))
+        ?.querySelector('ion-text')
+        .textContent.replace(/\s+/g, ' ')
+        .trim();
+    Object.assign(settings.visible_list_view_parameters, {
+      method_of_preparation: false,
+      mill_speed: false,
+      grind_size: true,
+    });
+    const brew = makeBrew();
+    brew.grind_size = '12';
+    brew.mill_speed = 800;
+    render(brew);
+
+    expect(column('BREW_DATA_PREPARATION_METHOD')).toBe('Pour over');
+    expect(column('BREW_DATA_GRIND_SIZE')).toBe('12 @ 800');
+  });
+
   it('applies best-brew and favourite-brew classes on the card for brew layout', () => {
     const brew = makeBrew();
     brew.best_brew = true;
@@ -1088,7 +1111,7 @@ describe('BrewInformationComponent', () => {
       brew.brew_quantity_type = 'ML' as BREW_QUANTITY_TYPES_ENUM;
       brew.brew_beverage_quantity = 280;
 
-      expect(inAndOut(brew)).toBe('18gr / 300ml (1 / 16.67)');
+      expect(inAndOut(brew)).toBe('18g / 300ml (1 : 16.7)');
     });
 
     it('shows dose and beverage quantity with its unit for an espresso', () => {
@@ -1096,7 +1119,15 @@ describe('BrewInformationComponent', () => {
       brew.brew_beverage_quantity = 36;
       brew.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
 
-      expect(inAndOut(brew)).toBe('18gr / 36gr (1 / 2.00)');
+      expect(inAndOut(brew)).toBe('18g / 36g (1 : 2.00)');
+    });
+
+    it('shows grams as g for a shot the barista mode stored with the old value', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+      brew.brew_beverage_quantity = 36;
+      brew.brew_beverage_quantity_type = 'gr' as BREW_QUANTITY_TYPES_ENUM;
+
+      expect(inAndOut(brew)).toBe('18g / 36g (1 : 2.00)');
     });
 
     it('shows dose and beverage quantity with the decimal sign of the app language', () => {
@@ -1106,7 +1137,7 @@ describe('BrewInformationComponent', () => {
       espresso.brew_beverage_quantity = 40.3;
       espresso.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
 
-      expect(inAndOut(espresso)).toBe('18,5gr / 40,3gr (1 / 2,18)');
+      expect(inAndOut(espresso)).toBe('18,5g / 40,3g (1 : 2,18)');
     });
 
     it('shows the amount of water with the decimal sign of the app language', () => {
@@ -1115,7 +1146,7 @@ describe('BrewInformationComponent', () => {
       filter.brew_quantity = 250.5;
       filter.brew_quantity_type = 'ML' as BREW_QUANTITY_TYPES_ENUM;
 
-      expect(inAndOut(filter)).toContain('18gr / 250,5ml');
+      expect(inAndOut(filter)).toContain('18g / 250,5ml');
     });
   });
 
@@ -1447,20 +1478,6 @@ describe('BrewInformationComponent', () => {
       expect(
         fixture.nativeElement.querySelector('ion-icon[name="snow-outline"]'),
       ).toBeNull();
-    });
-
-    it('shows the share of the listed bean in the brews of that bean', () => {
-      const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('en', {
-        BREW_DOSE_OF_TOTAL: '{{part}} of {{total}}',
-      });
-      translate.use('en');
-      fixture.componentRef.setInput('forBean', 'bean-2');
-      render(mixedBrew());
-
-      const text = fixture.nativeElement.textContent;
-      expect(text).toContain('8 g of 18 g');
-      expect(text).not.toContain('Filter roast 10 g');
     });
   });
 });

@@ -1,0 +1,37 @@
+// Measures of the concept (the preview of the card, .av-pv): the title, the
+// label of the chips, the chips, a note without an entry, then the card on
+// the page gutter as in the list.
+:host {
+  display: block;
+}
+
+.legend {
+  margin: 0;
+  padding: 0 var(--bq-gutter);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.levels {
+  display: block;
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
+}
+
+.sample {
+  margin: 0 var(--bq-gutter) var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-space-3);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-mid);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+}
+
+// The card keeps its own margins as in the list; the dashed edge of example
+// values goes on the card itself (.bq-sample-card).
+.card {
+  display: block;
+  margin-block-end: var(--bq-space-4);
+}

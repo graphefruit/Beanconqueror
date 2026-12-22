@@ -1,0 +1,64 @@
+@use '../../../theme/field-label';
+
+// The label over the quick buttons or the date, both at the text edge as in
+// the cells: every date row looks the same, whatever the length of its label
+// and the width of the screen.
+:host {
+  display: block;
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4) 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  @include field-label.field-label;
+}
+
+// The buttons of 44 right below the label, so their focus ring stays off
+// its text; they end with the row.
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--bq-space-3);
+}
+
+// A quick button wraps as a whole, never inside its word.
+button {
+  min-height: var(--bq-touch-target);
+  white-space: nowrap;
+  padding: 0 calc(var(--bq-space-1) / 2);
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.pick {
+  min-width: var(--bq-touch-target);
+}
+
+.pick svg {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+// A chosen date is a value, as in the roast mask; a tap opens the calendar.
+.date {
+  display: block;
+  color: var(--bq-text-primary);
+  font-variant-numeric: tabular-nums;
+}

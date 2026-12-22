@@ -75,7 +75,6 @@ ion-fab-button ion-icon {
 }
 app-home.ion-page,
 helper.ion-page,
-app-roasting-section.ion-page,
 water-section.ion-page,
 brew.ion-page,
 dashboard.ion-page,
@@ -203,12 +202,12 @@ ion-label {
     white-space: normal;
   }
 }
-ion-modal:not(.bq-sheet) {
+ion-modal:not(.bq-sheet, .bq-detail-modal) {
   --min-height: 100% !important;
 }
 // Sheets keep Ionic's own width (full width on phones), so tablets can show
 // them as a narrower panel.
-ion-modal:not(.modal-sheet, .bq-sheet) {
+ion-modal:not(.modal-sheet, .bq-sheet, .bq-detail-modal) {
   --min-width: 100% !important;
 }
 
@@ -532,7 +531,8 @@ ion-alert {
   }
 
   @media (min-width: 768px) {
-    ion-content {
+    // Sheets keep the edges of a phone sheet; :where adds no weight.
+    ion-content:where(:not(ion-modal.bq-sheet *)) {
       --padding-start: 2.5%;
       --padding-end: 2.5%;
     }
@@ -543,7 +543,7 @@ ion-alert {
       padding-right: 2.5%;
     }
 
-    ion-footer {
+    ion-footer:where(:not(ion-modal.bq-sheet *)) {
       padding-left: 2.5%;
       padding-right: 2.5%;
     }
@@ -554,16 +554,15 @@ ion-alert {
     &.bq-tablet {
       // Screens and full-screen modals keep their bars full width and
       // put content and footer actions in a centred column, so lines, cards and
-      // forms stay readable. Barista mode and the live brew chart are made for
-      // wide screens and keep the full width. The menu is no page and keeps the
-      // rule above.
+      // forms stay readable. Barista mode, the live brew chart and sheets keep
+      // their own width and edges. The menu is no page (rule above).
       .ion-page:not(
         app-baristamode,
         app-barista,
         app-baristamode-brews,
         app-baristamode-statistics,
         brew-flow
-      ) {
+      ):where(:not(ion-modal.bq-sheet *)) {
         // Resolved where it is used: the percentage is the page width.
         --bq-content-inset: max(
           var(--bq-content-gutter),
@@ -890,27 +889,8 @@ ion-alert {
   ion-checkbox.ion-touched.ion-invalid {
     --border-color: var(--bq-control-error);
   }
-  .disablePointerEvents {
-    pointer-events: none;
-  }
 }
 
-ion-segment.tabs {
-  display: flex;
-  flex-direction: row;
-  flex-grow: 1;
-
-  padding-top: 0px;
-
-  ion-segment-button {
-    width: 100%;
-
-    // Full label colour: faded, the count misses AA on the segment track.
-    .value {
-      font-size: var(--bq-type-caption);
-    }
-  }
-}
 .select-max-width {
   max-width: 100%;
   width: 100%;

@@ -28,7 +28,7 @@ import { UIAlert } from '../uiAlert';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
-import { UIExcel } from '../uiExcel';
+import { loadXlsx, UIExcel } from '../uiExcel';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIGreenBeanStorage } from '../uiGreenBeanStorage';
 import { UIHelper } from '../uiHelper';
@@ -142,6 +142,8 @@ describe('UIExcel', () => {
 
   function setup(translations: Record<string, string> = {}): void {
     settings = new Settings();
+    // An installation from before the variety was in the form out of the box.
+    settings.bean_manage_parameters.bean_information = false;
     beanStorage = new FakeStorage<Bean>();
     greenBeanStorage = new FakeStorage<GreenBean>();
     brewStorage = new FakeStorage<Brew>();
@@ -214,6 +216,8 @@ describe('UIExcel', () => {
     excel = TestBed.inject(UIExcel);
   }
 
+  // Some tests build sheets directly, without the export that loads the library.
+  beforeAll(() => loadXlsx());
   beforeEach(() => setup());
 
   /** Imports the rows as the sheet "Beans" and returns the stored beans. */

@@ -5,19 +5,22 @@ import { seedFirstBrew } from './support/first-brew';
 import type { FirstBrewData } from './support/first-brew';
 import type { StoredSettings } from './support/settings';
 import {
+  expectLinkSymbolsAfterText,
   expectNoClippedText,
   expectNoHorizontalOverflow,
   expectNoHyphenation,
   expectOneLine,
   expectRowsInset,
+  expectSteppersApart,
   expectTapTargets,
+  expectUncut,
   frontPage,
   screenParts,
 } from './support/small-screen';
 
 /**
  * The main screens on the smallest supported phone (320×568, iPhone SE 1st gen.) at 200 % text
- * size, in German for the longest texts and in Arabic for right to left (layout projects in
+ * size, in German for the longest texts and in Persian for right to left (layout projects in
  * playwright.config.ts). Known findings are test.fixme with the finding as reason; remove the
  * fixme together with the fix.
  */
@@ -27,7 +30,16 @@ const MIN_TARGET = 44;
 // The padding of a row in a card (--bq-card-pad).
 const ROW_INSET = 12;
 
-type Check = 'overflow' | 'text' | 'targets' | 'rows' | 'oneLine' | 'hyphens';
+type Check =
+  | 'overflow'
+  | 'text'
+  | 'targets'
+  | 'rows'
+  | 'steppers'
+  | 'links'
+  | 'oneLine'
+  | 'hyphens'
+  | 'uncut';
 
 interface Screen {
   name: string;
@@ -36,12 +48,18 @@ interface Screen {
   known?: Partial<Record<Check, string>>;
   /** Shows rows in cards (ion-list.bq-rows), whose inset is checked. */
   rows?: boolean;
+  /** Shows steppers, whose buttons and value must not lie on each other. */
+  steppers?: boolean;
+  /** Shows links with a symbol after their text, which must follow the last word. */
+  links?: boolean;
   /** Adds to the stored data before the start. */
   seed?: (data: FirstBrewData) => void;
   /** Texts that stay on one line, e.g. device names without spaces. */
   oneLine?: string;
   /** Texts that are not hyphenated: sentences whose words fit, log lines. */
   unhyphenated?: string;
+  /** Labels Ionic would end in "…" when the row is narrow; they wrap instead. */
+  uncut?: string;
 }
 
 // A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
@@ -146,7 +164,7 @@ const SCREENS: Screen[] = [
       overflow:
         'field labels (e.g. ground coffee) are wider than the screen and cut by the field',
       targets:
-        'graph buttons 66×40, unit selects gr/ml 24–40 px wide, Cancel/Save 40 px high',
+        'graph buttons 66×40, unit selects g/ml 24–40 px wide, Cancel/Save 40 px high',
     },
   },
   {
@@ -197,8 +215,10 @@ const SCREENS: Screen[] = [
     name: 'hub with search hits',
     open: async (page) => {
       await tab('profile')(page);
+      // The English name, which the search reads in every language: a shortened word only hits
+      // texts of the app language.
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await page.locator('app-profile ion-searchbar input').fill('tara');
+      await page.locator('app-profile ion-searchbar input').fill('tare');
       await expect(
         // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
         page.locator('app-hub-search ion-toggle').first(),
@@ -215,6 +235,19 @@ const SCREENS: Screen[] = [
     open: fromDevices('waage'),
     rows: true,
     seed: withLongScaleName,
+  },
+  {
+    // Switched on, a stepper shows ✕ beside its value: four controls in one row.
+    name: 'scale with automatic start and stop',
+    open: fromDevices('waage'),
+    rows: true,
+    steppers: true,
+    links: true,
+    seed: (data) => {
+      const settings: StoredSettings = data.SETTINGS[0];
+      settings.bluetooth_scale_listening_threshold_active = true;
+      settings.bluetooth_scale_espresso_stop_on_no_weight_change = true;
+    },
   },
   {
     name: 'page of a scale',
@@ -240,6 +273,47 @@ const SCREENS: Screen[] = [
     rows: true,
   },
   {
+    // A name of the wheel without a break, an own aroma and the count beside
+    // the arrow of an opened group.
+    name: 'aroma sheet',
+    open: async (page) => {
+      await tab('brews')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the card by its tag, whatever its language
+      const card = page.locator('app-brew-card').first();
+      // Its head opens it and shows the "…".
+      await card.getByRole('button').first().click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the "…" of the card by its place, not its text
+      const more = card.locator('app-card-actions button.more');
+      // eslint-disable-next-line playwright/no-raw-locators -- the entry by its symbol, whatever its language
+      const cupping = page.locator(
+        '[role=menuitem]:has(ion-icon[name="beanconqueror-cupping"])',
+      );
+      // A tap while the card still opens can miss the sheet; tap again then.
+      for (let tries = 0; tries < 5 && !(await cupping.isVisible()); tries++) {
+        await more.click();
+        await cupping
+          .waitFor({ state: 'visible', timeout: 2000 })
+          .catch(() => undefined);
+      }
+      await cupping.click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the row to the aromas by its place, not its text
+      await page.locator('app-cupping-page section.aromas button.link').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      const sheet = page.locator('app-cupping-flavor-sheet');
+      await sheet.waitFor();
+      // eslint-disable-next-line playwright/no-raw-locators -- the arrow of the first group, whatever its language
+      await sheet.locator('.expand').first().click();
+    },
+    seed: (data) => {
+      Object.assign(data.BREWS[0], {
+        cupped_flavor: {
+          predefined_flavors: { '4': true },
+          custom_flavors: ['Schwarze Johannisbeere'],
+        },
+      });
+    },
+  },
+  {
     name: 'privacy with AI fields',
     open: fromProfile('settings/datenschutz', 'app-settings-group-page'),
     rows: true,
@@ -247,8 +321,14 @@ const SCREENS: Screen[] = [
       overflow:
         'the head title "Datenschutz & Verbindungen" reaches past the screen edge',
     },
+    uncut: 'ion-item.api-key [slot="label"]',
     seed: (data) => {
-      data.SETTINGS[0].ai_provider = 'OPENAI';
+      // A stored key, so its hidden end and "Show" share the row with its label.
+      Object.assign(data.SETTINGS[0], {
+        ai_provider: 'OPENAI',
+        cloud_ai_api_key: 'sk-test-7Qx2',
+        cloud_ai_model: 'gpt-4o-mini',
+      });
     },
   },
 ];
@@ -311,7 +391,28 @@ for (const screen of SCREENS) {
       );
     }
 
-    const { oneLine, unhyphenated } = screen;
+    if (screen.links) {
+      check(
+        'links',
+        'keeps the symbol of a link after its last word',
+        expectLinkSymbolsAfterText,
+      );
+    }
+
+    if (screen.steppers) {
+      check(
+        'steppers',
+        'keeps the buttons and the value of its steppers apart',
+        expectSteppersApart,
+      );
+    }
+
+    const { oneLine, unhyphenated, uncut } = screen;
+    if (uncut) {
+      check('uncut', 'shows its field labels whole', async (page) =>
+        expectUncut((await frontPage(page)).locator(uncut)),
+      );
+    }
     if (oneLine) {
       check('oneLine', 'keeps names on one line', async (page) =>
         expectOneLine((await frontPage(page)).locator(oneLine)),

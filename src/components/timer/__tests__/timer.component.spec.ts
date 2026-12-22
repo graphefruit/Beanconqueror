@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
+import { Device, type DeviceInfo } from '@capacitor/device';
+import { DeviceWeb } from '@capacitor/device/dist/esm/web';
 import { provideTranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
@@ -13,7 +15,10 @@ import {
   advance,
   installFakeClock,
   uninstallFakeClock,
+  withMockClock,
 } from '../../../test-utils/fake-clock';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
+import { recordTicks, timeDialog } from '../../../test-utils/timer-testing';
 import { TimerComponent } from '../timer.component';
 
 /**
@@ -25,8 +30,10 @@ describe('TimerComponent', () => {
   let fixture: ComponentFixture<TimerComponent>;
   let component: TimerComponent;
   let settings: Settings;
-  /** The events the timer has emitted, in their order. */
-  let emitted: string[];
+  /** The time the user picks in the time dialog. */
+  let picked: string;
+  /** How often the timer told the form its time. */
+  let told: jasmine.Spy;
 
   beforeEach(async () => {
     settings = new Settings();
@@ -39,10 +46,7 @@ describe('TimerComponent', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        {
-          provide: ModalController,
-          useValue: jasmine.createSpyObj('ModalController', ['create']),
-        },
+        { provide: ModalController, useValue: timeDialog(() => picked) },
         {
           provide: Platform,
           useValue: jasmine.createSpyObj('Platform', ['is']),
@@ -61,16 +65,8 @@ describe('TimerComponent', () => {
   }): void {
     fixture = TestBed.createComponent(TimerComponent);
     component = fixture.componentInstance;
-    emitted = [];
-    for (const event of [
-      'timerStarted',
-      'timerPaused',
-      'timerReset',
-      'timerResumed',
-      'timerTicked',
-    ] as const) {
-      component[event].subscribe(() => emitted.push(event));
-    }
+    told = jasmine.createSpy('timerTicked');
+    component.timerTicked.subscribe(told);
     if (_start) {
       fixture.componentRef.setInput('initialSeconds', _start.seconds);
       fixture.componentRef.setInput('initialMilliseconds', _start.milliseconds);
@@ -81,6 +77,13 @@ describe('TimerComponent', () => {
   /** The time of the timer as it is written into its field. */
   function shownTime(): string {
     return moment(component.displayingTime).format('mm:ss.SSS');
+  }
+
+  /** The names of the buttons; without loaded texts the pipe returns the keys. */
+  function buttonNames(): string[] {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button'),
+    ].map((button) => button.getAttribute('aria-label'));
   }
 
   /** The text of the field, once Ionic has rendered its input. */
@@ -101,17 +104,13 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(0);
     expect(component.getMilliseconds()).toBe(0);
     expect(shownTime()).toBe('00:00.000');
-    expect(emitted).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('names its icon buttons', () => {
     createTimer({ seconds: 30, milliseconds: 0 });
 
-    // Without loaded texts the pipe returns the keys.
-    const names = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button'),
-    ].map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
+    expect(buttonNames()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
   });
 
   it('adds its label to the names, to tell the timers of a page apart', () => {
@@ -120,10 +119,7 @@ describe('TimerComponent', () => {
     fixture.componentRef.setInput('initialSeconds', 30);
     fixture.detectChanges();
 
-    const names = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button'),
-    ].map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual([
+    expect(buttonNames()).toEqual([
       'A11Y.RESET_TIMER: Mill timer',
       'A11Y.START_TIMER: Mill timer',
     ]);
@@ -135,21 +131,21 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(30);
     expect(component.getMilliseconds()).toBe(250);
     expect(shownTime()).toBe('00:30.250');
-    expect(component.isTimerRunning()).toBeFalse();
+    expect(buttonNames()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
   });
 
   it('shows its start value in its field', async () => {
     settings.brew_milliseconds = true;
     createTimer({ seconds: 30, milliseconds: 250 });
 
-    expect(await fieldText()).toBe('00:30.250');
+    expect(await fieldText()).toBe('0:30.250');
   });
 
   it('does not report its start value as a tick', () => {
     createTimer({ seconds: 30, milliseconds: 250 });
 
     // A tick makes the brew form store the time of the timer.
-    expect(emitted).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('counts a missing start value as zero', () => {
@@ -180,7 +176,7 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(30);
     expect(component.getMilliseconds()).toBe(250);
     expect(shownTime()).toBe('00:30.250');
-    expect(emitted).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('is reset to zero, not to its start value', () => {
@@ -191,7 +187,7 @@ describe('TimerComponent', () => {
     expect(component.getSeconds()).toBe(0);
     expect(component.getMilliseconds()).toBe(0);
     expect(shownTime()).toBe('00:00.000');
-    expect(emitted).toEqual(['timerReset', 'timerTicked']);
+    expect(told).toHaveBeenCalledTimes(1);
   });
 
   it('runs on from its start value when it is started', async () => {
@@ -202,12 +198,124 @@ describe('TimerComponent', () => {
     component.startTimer();
     await advance(2300);
     component.pauseTimer();
-    // The tick that was waiting when the timer was paused.
-    await advance(10);
+    // Angular renders the pause; the fake clock fails the test if a tick waits.
+    await advance();
 
     expect(component.getSeconds()).toBe(32);
     expect(component.getMilliseconds()).toBe(550);
     expect(shownTime()).toBe('00:32.550');
+  });
+
+  it('tells the form every 10 ms while it runs', async () => {
+    installFakeClock();
+    createTimer({ seconds: 30, milliseconds: 980 });
+    const ticks = recordTicks(component);
+
+    component.startTimer();
+    await advance(30);
+    component.pauseTimer();
+    await advance(5000);
+    component.resumeTimer();
+    await advance(20);
+    component.pauseTimer();
+    await advance();
+
+    expect(ticks).toEqual([
+      [0, 30, 980],
+      [10, 30, 980],
+      [20, 31, 980],
+      [30, 31, 980],
+      [30, 31, 980],
+      [5030, 31, 980],
+      [5040, 31, 980],
+      [5050, 31, 980],
+      [5050, 31, 980],
+    ]);
+  });
+
+  it('tells the form only at the start and at a pause where milliseconds are shown', async () => {
+    installFakeClock();
+    settings.brew_milliseconds = true;
+    createTimer({ seconds: 30, milliseconds: 980 });
+    const ticks = recordTicks(component);
+
+    component.startTimer();
+    await advance(34);
+    expect(shownTime()).toBe('00:31.010');
+    component.pauseTimer();
+    await advance();
+
+    // A pause takes the exact time, also between two ticks.
+    expect(ticks).toEqual([
+      [0, 30, 980],
+      [34, 31, 14],
+    ]);
+    expect(shownTime()).toBe('00:31.014');
+  });
+
+  it('goes on from a time set in its dialog after a pause', async () => {
+    installFakeClock();
+    createTimer();
+    component.startTimer();
+    await advance(3400);
+    component.pauseTimer();
+    await advance(5000);
+
+    picked = moment().startOf('day').add(75, 'seconds').toISOString();
+    await component.showTimeOverlay(new MouseEvent('click'));
+    await advance(5000);
+    component.resumeTimer();
+    await advance(2000);
+    component.pauseTimer();
+    await advance();
+
+    expect(component.getSeconds()).toBe(77);
+  });
+
+  it('lets nothing run on once its form is closed', async () => {
+    installFakeClock();
+    createTimer();
+    component.startTimer();
+    await advance(100);
+
+    fixture.destroy();
+
+    expect(uninstallFakeClock).not.toThrow();
+  });
+
+  itKnownWrong(
+    'shows no time once the form has set it back to zero',
+    'it keeps the milliseconds it had',
+    () => {
+      createTimer({ seconds: 8, milliseconds: 250 });
+
+      // As the graph does with the bloom and first drip time at a reset.
+      component.setTime(0, 0);
+
+      expect(shownTime()).toBe('00:00.000');
+    },
+  );
+
+  it('keeps a tap from the elements around it on iOS 16', async () => {
+    spyOn(DeviceWeb.prototype, 'getInfo').and.resolveTo({
+      osVersion: '16.7',
+    } as DeviceInfo);
+    const platform = TestBed.inject(Platform) as jasmine.SpyObj<Platform>;
+    platform.is.and.returnValue(true);
+    createTimer();
+    await Device.getInfo();
+    const field = fixture.nativeElement as HTMLElement;
+    const around = jasmine.createSpy('around');
+    field.addEventListener('click', around);
+    const tap = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    field.querySelector('ion-button').dispatchEvent(tap);
+    component.pauseTimer();
+
+    // Started and paused.
+    expect(told).toHaveBeenCalledTimes(2);
+    expect(tap.defaultPrevented).toBeTrue();
+    expect(around).not.toHaveBeenCalled();
   });
 });
 
@@ -231,17 +339,7 @@ describe('TimerComponent without zone.js', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        {
-          provide: ModalController,
-          useValue: {
-            create: async () => ({
-              present: async () => undefined,
-              onWillDismiss: async () => ({
-                data: { displayingTime: picked },
-              }),
-            }),
-          },
-        },
+        { provide: ModalController, useValue: timeDialog(() => picked) },
         {
           provide: Platform,
           useValue: jasmine.createSpyObj('Platform', ['is']),
@@ -273,35 +371,41 @@ describe('TimerComponent without zone.js', () => {
     return (fixture.nativeElement as HTMLElement).querySelector('input')?.value;
   }
 
-  it('shows its buttons and time after a start and pause from a callback', async () => {
-    expect(buttons()).toEqual(['A11Y.START_TIMER']);
+  it(
+    'shows its buttons and time after a start and pause from a callback',
+    withMockClock(async () => {
+      expect(buttons()).toEqual(['A11Y.START_TIMER']);
 
-    // As a scale or a machine starts the timer from its own callback.
-    component.startTimer();
-    await fixture.whenStable();
-    expect(buttons()).toEqual(['A11Y.PAUSE_TIMER']);
+      // As a scale or a machine starts the timer from its own callback.
+      component.startTimer();
+      await fixture.whenStable();
+      expect(buttons()).toEqual(['A11Y.PAUSE_TIMER']);
 
-    await new Promise((resolve) => setTimeout(resolve, 1100));
-    await fixture.whenStable();
-    expect(fieldText()).toBe('00:01');
+      await advance(1100);
+      await fixture.whenStable();
+      expect(fieldText()).toBe('0:01');
 
-    component.pauseTimer();
-    await fixture.whenStable();
-    expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
-  });
+      component.pauseTimer();
+      await fixture.whenStable();
+      expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
+    }),
+  );
 
-  it('shows a time picked in the time dialog', async () => {
-    picked = moment().startOf('day').add(75, 'seconds').toISOString();
-    const ticks = jasmine.createSpy('timerTicked');
-    component.timerTicked.subscribe(ticks);
+  it(
+    'shows a time picked in the time dialog',
+    withMockClock(async () => {
+      picked = moment().startOf('day').add(75, 'seconds').toISOString();
+      const ticks = jasmine.createSpy('timerTicked');
+      component.timerTicked.subscribe(ticks);
 
-    await component.showTimeOverlay(new MouseEvent('click'));
-    await fixture.whenStable();
+      await component.showTimeOverlay(new MouseEvent('click'));
+      await fixture.whenStable();
 
-    expect(component.getSeconds()).toBe(75);
-    expect(ticks).toHaveBeenCalledTimes(1);
-    expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(fieldText()).toBe('01:15');
-  });
+      expect(component.getSeconds()).toBe(75);
+      expect(ticks).toHaveBeenCalledTimes(1);
+      expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
+      await advance(50);
+      expect(fieldText()).toBe('1:15');
+    }),
+  );
 });

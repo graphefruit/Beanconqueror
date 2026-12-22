@@ -4,6 +4,7 @@ import type { ListViewBrewParameter } from '../../classes/parameter/listViewBrew
 import type { Preparation } from '../../classes/preparation/preparation';
 import { brewQuantityTypeName } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { AppText } from '../../interfaces/i18n/appText';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
 import { vesselText } from '../vessels/vessel-rules';
 
@@ -130,7 +131,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_IN_OUT_BR',
     true,
-    `${source.formatNumber(brew.grind_weight)}gr / ${source.formatNumber(quantity)}${brewQuantityTypeName(unit)} (${texts.ratio})`,
+    `${source.formatNumber(brew.grind_weight)}g / ${source.formatNumber(quantity)}${brewQuantityTypeName(unit)} (${texts.ratio})`,
   );
   add('BREW_BEAN_PART_AMOUNTS', true, source.beans?.shares, true);
   add(
@@ -268,12 +269,10 @@ export function shareCardRating(
   return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating * 2) / 2) };
 }
 
-export type Translate = (key: string, params?: object) => string;
-
 /** The rating as a screen reader reads it; empty without a rating. */
 export function describeShareCardRating(
   rating: ShareCardRating | undefined,
-  t: Translate,
+  t: AppText,
 ): string {
   if (rating?.stars !== undefined) {
     return t('A11Y.STARS', {
@@ -292,7 +291,7 @@ export function describeShareCardRating(
 export function describeBrewShareCard(
   card: BrewShareCard,
   shown: { readonly note: boolean; readonly graph: boolean },
-  t: Translate,
+  t: AppText,
 ): string {
   const parts = [
     card.best ? t('POPOVER_BEST_BREW') : '',

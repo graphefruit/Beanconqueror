@@ -73,12 +73,12 @@ describe('confirmAndDelete', () => {
   it('asks a single text with its parameters', async () => {
     await run(
       flow('deleted', {
-        question: [{ key: 'DELETE_MILL_QUESTION_OTHER', params: { count: 3 } }],
+        question: [{ key: 'DELETE_BEAN_QUESTION_OTHER', params: { count: 3 } }],
       }),
     );
 
     expect(uiAlert.showConfirm.calls.allArgs()).toEqual([
-      ['DELETE_MILL_QUESTION_OTHER', 'SURE_QUESTION', true, { count: 3 }],
+      ['DELETE_BEAN_QUESTION_OTHER', 'SURE_QUESTION', true, { count: 3 }],
     ]);
     expect(uiAlert.showConfirmOfTexts.calls.count()).toBe(0);
   });
@@ -152,6 +152,49 @@ describe('confirmAndDelete', () => {
       ['ERROR_OCCURED', 'CARE', undefined, true],
     ]);
     expect(after).not.toHaveBeenCalled();
+  });
+
+  it('backs up under the spinner before it tracks and deletes', async () => {
+    await run(
+      flow('deleted', {
+        spinner: 'PLEASE_WAIT',
+        backup: () => {
+          steps.push('backup');
+          return Promise.resolve(true);
+        },
+      }),
+    );
+
+    expect(steps).toEqual([
+      'spinner PLEASE_WAIT',
+      'backup',
+      'track',
+      'run',
+      'toast',
+      'spinner hidden',
+    ]);
+  });
+
+  it('deletes nothing and says so when the backup failed', async () => {
+    await run(
+      flow('deleted', {
+        spinner: 'PLEASE_WAIT',
+        backup: () => {
+          steps.push('backup');
+          return Promise.resolve(false);
+        },
+      }),
+    );
+
+    expect(steps).toEqual([
+      'spinner PLEASE_WAIT',
+      'backup',
+      'spinner hidden',
+      'message',
+    ]);
+    expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+      ['DELETE_BACKUP_FAILED', 'CARE', undefined, true],
+    ]);
   });
 
   it('shows nothing more when a collection reported the failure', async () => {

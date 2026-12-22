@@ -13,15 +13,13 @@ app-lag-card {
   padding: var(--bq-space-1) var(--bq-card-pad) var(--bq-space-3);
 }
 
-// The grabber of a sheet gets its own 12 above the head (as the profile
-// sheets, sr-sheet.scss), so it never runs through the title; on the
-// surface of the sheet, which is one tone up to its edge.
-:host-context(ion-modal.modal-sheet) ion-header {
-  padding-top: var(--bq-space-3);
-  background: var(--bq-surface-sheet);
-}
-
 // The foot is part of the sheet, not a band of the page below it.
 .m-foot {
   background: var(--bq-surface-sheet);
+}
+
+// The tablet dialog has no page inset (_bq-blocks), which app.scss would put
+// in place of the foot's own edge.
+:host-context(.bq-tablet) .m-foot {
+  padding-inline: var(--bq-gutter);
 }

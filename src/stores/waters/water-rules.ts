@@ -1,5 +1,4 @@
 import { WATER_TYPES } from '../../enums/water/waterTypes';
-import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
 import { ListSegment } from '../core/archive-list';
 import { archiveLists } from '../core/archive-rules';
@@ -40,11 +39,4 @@ export function waterPicture(type: WATER_TYPES | undefined): TypePicture {
     icon,
     image: `assets/img/water-presets/${profile.toLowerCase().replaceAll('_', '-')}.png`,
   };
-}
-
-/** The unit of the TDS as the details show it, like "ppm". */
-export function tdsUnit(water: WaterFields<'tds_type'>): string | undefined {
-  return WATER_UNIT_TDS[
-    water.tds_type as unknown as keyof typeof WATER_UNIT_TDS
-  ];
 }

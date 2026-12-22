@@ -1,0 +1,151 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import de from '../../../assets/i18n/de.json';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { storedPreparation } from '../../../stores/preparations/__tests__/preparation-fixtures';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { CARD_VIEWS_LINK } from '../card-views-link';
+import { CardViewsPage } from '../card-views.page';
+
+describe('CardViewsPage', () => {
+  let entries: ReturnType<typeof signal<IPreparation[]>>;
+  let usage: ReturnType<typeof signal<Map<string, unknown>>>;
+  let editCustomParameters: jasmine.Spy;
+
+  const own = (uuid: string, name: string) =>
+    storedPreparation(uuid, { name, use_custom_parameters: true });
+  const template = (uuid: string, name: string) =>
+    storedPreparation(uuid, { name, use_custom_parameters: false });
+
+  beforeEach(() => {
+    entries = signal<IPreparation[]>([]);
+    usage = signal(new Map());
+    editCustomParameters = jasmine
+      .createSpy('editCustomParameters')
+      .and.resolveTo();
+    TestBed.configureTestingModule({
+      imports: [CardViewsPage],
+      providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: PreparationStore, useValue: { entries } },
+        { provide: BrewUsageStore, useValue: { byPreparation: usage } },
+        { provide: UIPreparationHelper, useValue: { editCustomParameters } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+  });
+
+  async function render() {
+    const fixture = TestBed.createComponent(CardViewsPage);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const rows = () =>
+      [...element.querySelectorAll('ion-item')].map((item) => ({
+        name: item.querySelector('ion-label')?.firstChild?.textContent?.trim(),
+        state: (
+          item.querySelector('.bq-state [aria-hidden]') ??
+          item.querySelector('.bq-state')
+        )?.textContent?.trim(),
+        said: item
+          .querySelector('.bq-state .visually-hidden')
+          ?.textContent?.trim(),
+      }));
+    return { fixture, element, rows };
+  }
+
+  it('is named "Views", lists the template first and every method with its fields', async () => {
+    entries.set([
+      own('e', 'Espresso'),
+      template('v', 'V60 02'),
+      template('k', 'Kalita Wave'),
+    ]);
+    usage.set(
+      new Map([
+        ['e', {}],
+        ['v', {}],
+      ]),
+    );
+    const { element, rows } = await render();
+
+    expect(
+      element
+        .querySelector('[role="heading"][aria-level="1"]')
+        ?.textContent?.trim(),
+    ).toBe(de.CARD_VIEWS_TITLE);
+    expect(element.querySelector('.bq-lead')?.textContent?.trim()).toBe(
+      de.CARD_VIEWS_INTRO,
+    );
+    expect(rows()).toEqual([
+      {
+        name: de.FIELDS_TEMPLATE,
+        state: 'Gilt für Kalita Wave und V60 02',
+        said: 'Gilt für Kalita Wave und V60 02',
+      },
+      { name: 'Espresso', state: 'Eigene Felder', said: undefined },
+      {
+        name: 'Kalita Wave',
+        state: 'Wie Vorlage · noch keine Brühung',
+        said: undefined,
+      },
+      { name: 'V60 02', state: 'Wie Vorlage', said: undefined },
+    ]);
+  });
+
+  it('counts the methods of the template from three on, and names them all to screen readers', async () => {
+    entries.set([
+      template('a', 'AeroPress'),
+      template('k', 'Kalita Wave'),
+      template('v', 'V60 02'),
+    ]);
+    const { rows } = await render();
+
+    expect(rows()[0]).toEqual({
+      name: de.FIELDS_TEMPLATE,
+      state: 'Gilt für 3 Zubereitungen',
+      said: 'Gilt für AeroPress, Kalita Wave und V60 02',
+    });
+  });
+
+  it('says when the template applies to no method', async () => {
+    entries.set([own('e', 'Espresso')]);
+    const { rows } = await render();
+
+    expect(rows()[0].state).toBe(de.CARD_VIEWS_TEMPLATE_FOR_NONE);
+  });
+
+  it('opens a method at the tab of the card, and the template in this stack', async () => {
+    const espresso = own('e', 'Espresso');
+    entries.set([espresso]);
+    const { element } = await render();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+    const items = element.querySelectorAll<HTMLElement>('ion-item');
+
+    items[1].click();
+    items[0].click();
+
+    expect(editCustomParameters).toHaveBeenCalledOnceWith(
+      espresso,
+      undefined,
+      'card',
+    );
+    expect(navigate).toHaveBeenCalledOnceWith(['template'], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+    });
+  });
+
+  it('is reached by its link in the stack of the brews', () => {
+    expect(CARD_VIEWS_LINK).toBe('/home/brews/card-views');
+  });
+});

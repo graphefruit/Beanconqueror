@@ -1,0 +1,165 @@
+<ion-header>
+  <ion-toolbar class="bq-head bq-head--sheet">
+    <ion-buttons slot="start">
+      @if (step() === 'shot') {
+        <ion-button class="back" [attr.aria-label]="'SHOT_IMPORT.BACK' | translate" (click)="back()">
+          <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+        </ion-button>
+      }
+    </ion-buttons>
+    <ion-title>
+      <span #heading class="heading" role="heading" aria-level="1" tabindex="-1">{{ title() | translate }}</span>
+      <span class="subtitle">{{ subtitle() }}</span>
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button class="close" [attr.aria-label]="'CLOSE' | translate" (click)="dismiss(undefined, 'cancel')">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (step() === 'list') {
+    @switch (listState()) {
+      @case ('loading') {
+        @let count = progress();
+        <div class="loading" role="status">
+          <p>
+            @if (count.total > 0) {
+              {{ 'SHOT_IMPORT.LOADING_COUNT' | translate: count }}
+            } @else {
+              {{ 'SHOT_IMPORT.LOADING' | translate }}
+            }
+          </p>
+          <ion-button fill="clear" color="accent" (click)="cancel()">{{ 'CANCEL' | translate }}</ion-button>
+        </div>
+        @if (count.total > 0) {
+          <ion-progress-bar [value]="count.current / count.total" aria-hidden="true" />
+        } @else {
+          <ion-progress-bar type="indeterminate" aria-hidden="true" />
+        }
+      }
+      @case ('error') {
+        @let text = problem();
+        <div class="message" role="alert">
+          <p>{{ text?.key | translate: text?.params }}</p>
+          <ion-button fill="outline" (click)="load()">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
+        </div>
+      }
+      @default {
+        @for (group of groups(); track group.key) {
+          @if (group.title) {
+            <h2 class="day">{{ group.title }}</h2>
+          }
+          <ion-list class="bq-rows" inset>
+            @for (row of group.rows; track row.entry.id; let last = $last) {
+              <ion-item button detail [lines]="last ? 'none' : 'full'" (click)="choose(row.entry)">
+                <ion-label>
+                  <span class="row-title">{{ row.title }}</span>
+                  @if (row.detail) {
+                    <span class="row-detail">{{ row.detail }}</span>
+                  }
+                  @if (row.importedBefore) {
+                    <span class="row-detail">{{ 'SHOT_IMPORT.IMPORTED_BEFORE' | translate }}</span>
+                  }
+                </ion-label>
+              </ion-item>
+            }
+          </ion-list>
+        } @empty {
+          <div class="message">
+            <ion-icon class="empty-icon" name="download-outline" aria-hidden="true" />
+            <p>{{ 'SHOT_IMPORT.EMPTY' | translate }}</p>
+            <ion-button fill="outline" (click)="load()">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
+          </div>
+        }
+        @if (more()) {
+          <div class="more">
+            <ion-button fill="outline" [disabled]="loadingMore()" (click)="loadMore()">{{ 'SHOT_IMPORT.LOAD_MORE' | translate }}</ion-button>
+          </div>
+        }
+      }
+    }
+  } @else {
+    @switch (shotState()) {
+      @case ('loading') {
+        <div class="loading" role="status">
+          <ion-spinner aria-hidden="true" />
+          <p>{{ 'SHOT_IMPORT.LOADING' | translate }}</p>
+        </div>
+      }
+      @case ('error') {
+        @let entry = chosen();
+        <div class="message" role="alert">
+          <p>{{ loader().unreachableKey | translate }}</p>
+          @if (entry) {
+            <ion-button fill="outline" (click)="choose(entry)">{{ 'SHOT_IMPORT.RETRY' | translate }}</ion-button>
+          }
+        </div>
+      }
+      @default {
+        @if (duplicate()) {
+          <p class="duplicate">{{ 'SHOT_IMPORT.IMPORTED_BEFORE' | translate }}</p>
+        }
+        @if (bean(); as bean) {
+          <div class="bean">
+            @if (bean.found) {
+              <span class="label">{{ 'BREW_DATA_BEAN_TYPE' | translate }}</span>
+              <span class="value">{{ bean.found.name }}</span>
+              @if (currentBean() && currentBean() !== bean.found.name) {
+                <span class="before">{{ 'SHOT_IMPORT.INSTEAD' | translate: { value: currentBean() } }}</span>
+              }
+            } @else {
+              <span class="label">{{ 'BREW_DATA_BEAN_TYPE' | translate }}</span>
+              <span class="value">{{ 'SHOT_IMPORT.BEAN_MISSING' | translate: { bean: bean.name } }}</span>
+              <span class="before" aria-live="polite">
+                @if (addBean()) {
+                  {{ bean.name }} {{ 'SHOT_IMPORT.BEAN_ADDED' | translate }}
+                } @else if (currentBean()) {
+                  {{ 'SHOT_IMPORT.BEAN_STAYS' | translate: { bean: currentBean() } }}
+                } @else {
+                  {{ 'SHOT_IMPORT.BEAN_NONE_STAYS' | translate }}
+                }
+              </span>
+              <div class="choice">
+                <ion-button fill="outline" [attr.aria-pressed]="!addBean()" [class.pressed]="!addBean()" (click)="addBean.set(false)">
+                  {{ 'SHOT_IMPORT.WITHOUT_BEAN' | translate }}
+                </ion-button>
+                <ion-button fill="outline" [attr.aria-pressed]="addBean()" [class.pressed]="addBean()" (click)="addBean.set(true)">
+                  {{ 'SHOT_IMPORT.BEAN_ADD' | translate }}
+                </ion-button>
+              </div>
+            }
+          </div>
+        }
+        @if (shot(); as shot) {
+          <div class="graph">
+            <graph-display-card [flowProfileData]="shot.flow" [chartHeight]="180" />
+          </div>
+        }
+        <dl class="values">
+          @for (row of rows(); track row.field) {
+            <div class="value-row">
+              <dt>{{ row.label | translate }}</dt>
+              <dd>
+                <span class="value">{{ row.value }}</span>
+                @if (row.before) {
+                  <span class="before">{{ 'SHOT_IMPORT.INSTEAD' | translate: { value: row.before } }}</span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      }
+    }
+  }
+</ion-content>
+@if (step() === 'shot') {
+  <ion-footer class="ion-no-border">
+    <div class="foot">
+      <ion-button expand="block" color="accent" [disabled]="!shot()" (click)="takeOver()">
+        {{ (duplicate() && askDuplicates() ? 'SHOT_IMPORT.IMPORT_ANYWAY' : 'SHOT_IMPORT.TAKE_OVER') | translate }}
+      </ion-button>
+    </div>
+  </ion-footer>
+}

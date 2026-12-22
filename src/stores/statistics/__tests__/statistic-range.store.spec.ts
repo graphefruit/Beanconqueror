@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import {
   entersStatistics,
   StatisticRangeStore,
@@ -16,19 +18,39 @@ describe('StatisticRangeStore', () => {
   });
 
   it('takes today anew with each period and each entering of a page', () => {
-    jasmine.clock().install().mockDate(new Date('2026-03-31T23:59:00'));
+    jasmine.clock().install().mockDate(new Date('2026-03-31T12:00:00'));
     try {
       const store = TestBed.inject(StatisticRangeStore);
-      const march = store.now();
+      const noon = store.now();
       jasmine.clock().tick(2 * 60 * 1000);
-      expect(store.now()).toBe(march);
+      expect(store.now()).toBe(noon);
 
       store.enter('/home/profile/statistic/brews');
-      expect(store.now()).toBe(march + 120);
+      expect(store.now()).toBe(noon + 120);
       jasmine.clock().tick(60 * 1000);
       store.set({ mode: 'ALL', start: null, end: null });
-      expect(store.now()).toBe(march + 180);
+      expect(store.now()).toBe(noon + 180);
     } finally {
+      TestBed.resetTestingModule();
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('takes today anew when the day changes, also over a return of the app', () => {
+    jasmine.clock().install().mockDate(new Date('2026-03-31T23:59:30'));
+    try {
+      const store = TestBed.inject(StatisticRangeStore);
+      const platform = TestBed.inject(Platform);
+      expect(store.now()).toBe(Date.parse('2026-03-31T23:59:30') / 1000);
+
+      platform.pause.next();
+      jasmine.clock().tick(8 * 60 * 60 * 1000);
+      expect(store.now()).toBe(Date.parse('2026-03-31T23:59:30') / 1000);
+
+      platform.resume.next();
+      expect(store.now()).toBe(Date.parse('2026-04-01T00:00:00') / 1000);
+    } finally {
+      TestBed.resetTestingModule();
       jasmine.clock().uninstall();
     }
   });

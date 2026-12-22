@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import { IWater } from '../../interfaces/water/iWater';
 import { finishedAs } from '../core/collection-store';
+import { withNewCover } from '../photo-rules';
 import { WaterStore } from './water.store';
 
 /**
@@ -27,6 +28,13 @@ export class WaterCommands {
     delete fields.config;
     return this.waters.update(water.config.uuid, (stored) => {
       Object.assign(stored, fields);
+    });
+  }
+
+  /** Puts the photos `paths` first, the first as the cover photo. */
+  public addPhotos(uuid: string, paths: readonly string[]): Promise<boolean> {
+    return this.waters.update(uuid, (stored) => {
+      stored.attachments = withNewCover(stored.attachments ?? [], paths);
     });
   }
 

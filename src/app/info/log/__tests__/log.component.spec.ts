@@ -28,6 +28,7 @@ import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   nameOf,
   SectionHarness,
+  until,
 } from '../../../../test-utils/settings-section-harness';
 import { LogContentComponent } from '../log-content.component';
 import { LogTextComponent } from '../log-text/log-text.component';
@@ -296,6 +297,28 @@ describe('LogContentComponent', () => {
 
     expect(harness.stored().bluetooth_log).toBeFalse();
     expect(disable).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the Bluetooth log switch as stored when switching could not be saved', async () => {
+    const harness = new SectionHarness(LogContentComponent, [
+      provideRouter([]),
+      { provide: ShareService, useValue: {} },
+    ]);
+    harness.configure();
+    harness.given({ bluetooth_log: true });
+    await harness.render();
+    const disable = spyOn(Logger, 'disableLog');
+    harness.db.failingWrites.add('SETTINGS');
+    harness.db.set.calls.reset();
+    const bluetoothLog = harness.switches()[0];
+
+    await harness.tap(bluetoothLog);
+    await until(() => harness.db.set.calls.count() > 0);
+    await harness.settle();
+
+    expect(harness.stored().bluetooth_log).toBeTrue();
+    expect(bluetoothLog.getAttribute('aria-checked')).toBe('true');
+    expect(disable).not.toHaveBeenCalled();
   });
 });
 

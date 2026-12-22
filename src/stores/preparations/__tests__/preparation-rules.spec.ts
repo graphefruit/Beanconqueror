@@ -8,7 +8,6 @@ import { IPreparationPageSort } from '../../../interfaces/preparation/iPreparati
 import {
   brewsWithoutTool,
   hasDeviceConnection,
-  isPreparationTypeOffered,
   isSortActive,
   preparationChoices,
   preparationCounts,
@@ -350,15 +349,6 @@ describe('toolUsesAcross', () => {
 
   it('is empty without methods', () => {
     expect(toolUsesAcross([], () => []).size).toBe(0);
-  });
-});
-
-describe('isPreparationTypeOffered', () => {
-  it('offers a type behind a feature switch only while it is on', () => {
-    expect(isPreparationTypeOffered('V60', {})).toBeTrue();
-    expect(isPreparationTypeOffered('SANREMO_YOU', {})).toBeFalse();
-    expect(isPreparationTypeOffered('MOVE2', { MOVE2: false })).toBeFalse();
-    expect(isPreparationTypeOffered('MOVE2', { MOVE2: true })).toBeTrue();
   });
 });
 

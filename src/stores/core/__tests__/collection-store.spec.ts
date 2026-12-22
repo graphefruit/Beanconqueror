@@ -94,6 +94,28 @@ describe('CollectionStore', () => {
     expect(ingested.length).toBe(3);
   });
 
+  it('writes a change made during a reload onto the data read anew', async () => {
+    await source.load([entry('a', 'before')]);
+    expect(store.entries()[0].name).toBe('before');
+    let change!: Promise<boolean>;
+
+    await hub.reload(async () => {
+      source.reread([entry('a', 'imported'), entry('b')]);
+      // A write in the background, e.g. after an upload, while the store
+      // still shows the entries from before the import.
+      change = store.update('a', (draft) => {
+        draft.name += ' and uploaded';
+      });
+      await Promise.resolve();
+    });
+
+    expect(await change).toBeTrue();
+    expect(source.entries).toEqual([
+      entry('a', 'imported and uploaded'),
+      entry('b'),
+    ]);
+  });
+
   it('shows the last entries read after a reload that failed', async () => {
     await source.load([entry('a')]);
     expect(store.entries().length).toBe(1);
@@ -382,6 +404,23 @@ function describeWrites(
 
       expect(w.stored().map((e) => e.name)).toEqual(['b']);
       expect(names()).toEqual(['b']);
+    });
+
+    it('writes nothing when there is nothing to put in place', async () => {
+      const stored = w.stored();
+
+      expect(await w.store.replace(() => [])).toBeTrue();
+
+      expect(w.stored()).toEqual(stored);
+    });
+
+    it('keeps an entry that is to stay, as checked right before the removal', async () => {
+      let checked = 0;
+
+      expect(await w.store.remove('a', () => ++checked > 0)).toBeFalse();
+
+      expect(checked).toBe(1);
+      expect(names()).toEqual(['a', 'b']);
     });
 
     it('saves nothing for an unknown uuid', async () => {

@@ -2,7 +2,7 @@ import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationS
 import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
-import { EquipmentUsage } from '../../brews/brew-usage.store';
+import { EquipmentUsage } from '../../brews/brew-usage-rules';
 import {
   activeChips,
   afterBack,
@@ -10,7 +10,6 @@ import {
   filterCount,
   firstOfList,
   inListOrder,
-  isDefaultList,
   listRows,
   listSortOf,
   orderKey,
@@ -48,8 +47,6 @@ function used(brews: number, at: number): EquipmentUsage {
     quantity: 0,
     beans: new Set(),
     lastBrew: { config: { unix_timestamp: at } },
-    speedUsed: false,
-    timerUsed: false,
   };
 }
 
@@ -78,7 +75,7 @@ describe('preparationList', () => {
 
     expect(uuids(list.items)).toEqual(['b', 'a', 'c']);
     expect(list.archiveHits).toEqual([]);
-    expect(list.counts).toEqual({ active: 3, archive: 2, all: 5 });
+    expect(list.counts).toEqual({ active: 3, archive: 2 });
     expect([list.shown, list.total]).toEqual([3, 5]);
   });
 
@@ -100,13 +97,10 @@ describe('preparationList', () => {
     ).toEqual(['b', 'a', 'c']);
   });
 
-  it('shows the archive or all methods', () => {
+  it('shows the archive', () => {
     expect(
       uuids(preparationList(PREPS, USAGE, state({ show: 'archive' })).items),
     ).toEqual(['d', 'e']);
-    expect(
-      preparationList(PREPS, USAGE, state({ show: 'all' })).items.length,
-    ).toBe(5);
   });
 
   it('finds archived methods too, below the current ones', () => {
@@ -121,10 +115,21 @@ describe('preparationList', () => {
     const list = preparationList(
       PREPS,
       USAGE,
-      state({ show: 'all', styles: [S.POUR_OVER] }),
+      state({ styles: [S.POUR_OVER] }),
     );
 
-    expect(uuids(list.items)).toEqual(['a', 'e']);
+    expect(uuids(list.items)).toEqual(['a']);
+  });
+
+  it('counts the archived methods that match the search and the filters', () => {
+    const archived = (fields: Partial<PreparationListState>) =>
+      preparationList(PREPS, USAGE, state(fields)).archived;
+
+    expect(archived({})).toBe(2);
+    expect(archived({ styles: [S.ESPRESSO] })).toBe(1);
+    expect(archived({ styles: [S.FULL_IMMERSION] })).toBe(0);
+    expect(archived({ query: 'chemex' })).toBe(1);
+    expect(archived({ query: 'siphon' })).toBe(0);
   });
 });
 
@@ -155,12 +160,6 @@ describe('the state of the list', () => {
   it('counts only the chosen styles as filters for the badge', () => {
     expect(filterCount(state({ show: 'archive', sort: 'name' }))).toBe(0);
     expect(filterCount(state({ styles: [S.ESPRESSO, S.POUR_OVER] }))).toBe(2);
-  });
-
-  it('can be reset once anything differs from the start', () => {
-    expect(isDefaultList(DEFAULT_LIST_STATE)).toBeTrue();
-    expect(isDefaultList(state({ reversed: true }))).toBeFalse();
-    expect(isDefaultList(state({ query: 'x' }))).toBeTrue();
   });
 
   it('shows the archive row under the current methods only without search', () => {
@@ -227,6 +226,25 @@ describe('the rows of the list', () => {
     ).toEqual(['card', 'card', 'card']);
   });
 
+  it('leaves out the archive row where the filters leave no current method', () => {
+    const filtered = state({ styles: [S.PERCOLATION] });
+    expect(
+      listRows(preparationList(PREPS, USAGE, filtered), filtered, true),
+    ).toEqual([]);
+
+    // Without a filter it is the way to methods that are all archived.
+    const archived = PREPS.filter((item) => item.finished);
+    expect(
+      kinds(
+        listRows(
+          preparationList(archived, USAGE, DEFAULT_LIST_STATE),
+          DEFAULT_LIST_STATE,
+          true,
+        ),
+      ),
+    ).toEqual(['archiveRow']);
+  });
+
   it('has no rows without methods', () => {
     expect(
       listRows(
@@ -275,31 +293,31 @@ describe('what the head of the list shows', () => {
   it('names the state shown and the chosen styles as chips', () => {
     expect(activeChips(DEFAULT_LIST_STATE)).toEqual([]);
     expect(activeChips(state({ show: 'archive' }))).toEqual([
-      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ARCHIVE'] },
+      { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
     ]);
     expect(
-      activeChips(state({ show: 'all', styles: [S.ESPRESSO, S.POUR_OVER] })),
+      activeChips(
+        state({ show: 'archive', styles: [S.ESPRESSO, S.POUR_OVER] }),
+      ),
     ).toEqual([
-      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ALL'] },
-      {
-        key: 'styles',
-        labels: ['PREPARATION_STYLE_ESPRESSO', 'PREPARATION_STYLE_POUR_OVER'],
-      },
+      { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
+      { key: `style:${S.ESPRESSO}`, label: 'PREPARATION_STYLE_ESPRESSO' },
+      { key: `style:${S.POUR_OVER}`, label: 'PREPARATION_STYLE_POUR_OVER' },
     ]);
   });
 
   it('removes what a chip names', () => {
     const narrowed = state({
       show: 'archive',
-      styles: [S.ESPRESSO],
+      styles: [S.ESPRESSO, S.POUR_OVER],
       sort: 'name',
     });
 
     expect(withoutChip(narrowed, 'show')).toEqual(
-      state({ styles: [S.ESPRESSO], sort: 'name' }),
+      state({ styles: [S.ESPRESSO, S.POUR_OVER], sort: 'name' }),
     );
-    expect(withoutChip(narrowed, 'styles')).toEqual(
-      state({ show: 'archive', sort: 'name' }),
+    expect(withoutChip(narrowed, `style:${S.ESPRESSO}`)).toEqual(
+      state({ show: 'archive', styles: [S.POUR_OVER], sort: 'name' }),
     );
   });
 

@@ -6,7 +6,7 @@
   },
   "e2e/a11y-forms.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     },
     "playwright/no-wait-for-timeout": {
       "count": 3
@@ -14,17 +14,17 @@
   },
   "e2e/a11y-headings.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 2
     }
   },
   "e2e/a11y-tabs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 17
+      "count": 13
     }
   },
   "e2e/a11y-texts.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 13
+      "count": 12
     },
     "playwright/no-wait-for-timeout": {
       "count": 1
@@ -48,11 +48,6 @@
       "count": 3
     }
   },
-  "e2e/bean-detail.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/bean-edit.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -63,19 +58,9 @@
       "count": 1
     }
   },
-  "e2e/bean-list.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
-  "e2e/bean-parameter.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/bean-photo.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/bean-select.spec.ts": {
@@ -86,11 +71,6 @@
       "count": 3
     }
   },
-  "e2e/bean-varieties.spec.ts": {
-    "playwright/no-force-option": {
-      "count": 1
-    }
-  },
   "e2e/brew-add-button.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 3
@@ -98,22 +78,22 @@
   },
   "e2e/brew-card-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 2
     }
   },
   "e2e/brew-cut.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 5
     }
   },
   "e2e/brew-detail-graph.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 15
+      "count": 11
     }
   },
   "e2e/brew-form-graph.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 5
     }
   },
   "e2e/brew-form-methods.spec.ts": {
@@ -129,11 +109,6 @@
       "count": 2
     }
   },
-  "e2e/brew-list-toolbar.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 4
-    }
-  },
   "e2e/brew-list.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -146,22 +121,7 @@
   },
   "e2e/brew-timer.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
-    }
-  },
-  "e2e/brews-with-missing-references.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
-  "e2e/cupping-flavors.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 8
-    }
-  },
-  "e2e/cupping-radar.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 12
+      "count": 4
     }
   },
   "e2e/dashboard.spec.ts": {
@@ -174,22 +134,12 @@
       "count": 5
     }
   },
-  "e2e/device/device.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/device/large-data.device.ts": {
     "playwright/no-raw-locators": {
       "count": 1
     }
   },
   "e2e/device/update.device.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
-  "e2e/first-run-dialogs.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
     }
@@ -211,12 +161,12 @@
   },
   "e2e/graph-card.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 3
     }
   },
   "e2e/graph-detail.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 8
+      "count": 6
     }
   },
   "e2e/graph-library.spec.ts": {
@@ -229,19 +179,9 @@
       "count": 4
     }
   },
-  "e2e/green-bean-actions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/green-bean-edit.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 8
-    }
-  },
-  "e2e/green-bean-list.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
+      "count": 2
     }
   },
   "e2e/import-backup.spec.ts": {
@@ -272,16 +212,6 @@
       "count": 3
     }
   },
-  "e2e/list-head-phone-landscape.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
-  "e2e/list-turn.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/mill-actions.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -294,7 +224,7 @@
   },
   "e2e/mill-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 2
     }
   },
   "e2e/navigation.spec.ts": {
@@ -309,7 +239,7 @@
   },
   "e2e/perf/large-data.perf.ts": {
     "playwright/no-raw-locators": {
-      "count": 9
+      "count": 6
     }
   },
   "e2e/preparation-actions.spec.ts": {
@@ -329,7 +259,7 @@
   },
   "e2e/preparation-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     }
   },
   "e2e/preparation-tools.spec.ts": {
@@ -337,7 +267,7 @@
       "count": 2
     },
     "playwright/no-raw-locators": {
-      "count": 13
+      "count": 8
     }
   },
   "e2e/profile.spec.ts": {
@@ -350,37 +280,12 @@
       "count": 3
     }
   },
-  "e2e/roasting-machine-edit.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 9
-    }
-  },
-  "e2e/roasting-machine-select.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 5
-    }
-  },
   "e2e/screens/baristamode.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 2
     }
   },
-  "e2e/screens/bean-parameter.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/screens/brew-list.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 4
-    }
-  },
-  "e2e/screens/brew-parameter.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
-    }
-  },
-  "e2e/screens/cupping.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 4
     }
@@ -390,14 +295,9 @@
       "count": 7
     }
   },
-  "e2e/screens/green-bean.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/screens/info.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/screens/mill.screens.ts": {
@@ -407,7 +307,7 @@
   },
   "e2e/screens/popover-settings.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     }
   },
   "e2e/screens/preparation.screens.ts": {
@@ -415,12 +315,7 @@
       "count": 1
     },
     "playwright/no-raw-locators": {
-      "count": 5
-    }
-  },
-  "e2e/screens/roasting-machine.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
+      "count": 4
     }
   },
   "e2e/screens/shared-overlays.screens.ts": {
@@ -491,16 +386,6 @@
       "count": 1
     }
   },
-  "e2e/support/brew-list.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
-  "e2e/support/cupping.ts": {
-    "playwright/no-raw-locators": {
-      "count": 5
-    }
-  },
   "e2e/support/dashboard.ts": {
     "playwright/no-raw-locators": {
       "count": 3
@@ -533,7 +418,7 @@
   },
   "e2e/support/roasting.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 1
     }
   },
   "e2e/support/settings.ts": {
@@ -561,11 +446,6 @@
       "count": 6
     }
   },
-  "e2e/update-from-8-8.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/water-actions.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -583,7 +463,7 @@
   },
   "e2e/water-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 2
     }
   },
   "e2e/webview-unsupported.spec.ts": {
@@ -602,22 +482,16 @@
       "count": 6
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 17
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    },
-    "complexity": {
-      "count": 1
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 5
-    },
-    "no-async-promise-executor": {
-      "count": 1
+      "count": 3
     },
     "no-empty": {
       "count": 8
@@ -757,20 +631,6 @@
       "count": 2
     }
   },
-  "src/app/beans/beans.page.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/app/brew/brew-add/__tests__/brew-add-coordinates.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -854,24 +714,6 @@
       "count": 1
     }
   },
-  "src/app/brew/brew-cupping/__tests__/brew-cupping.component.spec.ts": {
-    "@angular-eslint/prefer-signal-model": {
-      "count": 1
-    }
-  },
-  "src/app/brew/brew-cupping/brew-cupping.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    }
-  },
-  "src/app/brew/brew-detail/brew-detail.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "no-empty": {
-      "count": 2
-    }
-  },
   "src/app/brew/brew-edit/__tests__/brew-edit-flow-profile.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 7
@@ -902,16 +744,16 @@
   },
   "src/app/brew/brew-flow/brew-flow.component.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 21
+      "count": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 7
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts": {
@@ -920,25 +762,6 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
-  "src/app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/app/brew/brew-modal-import-shot-gaggiuino/brew-modal-import-shot-gaggiuino.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
     }
   },
   "src/app/brew/brew-rating/brew-rating.component.ts": {
@@ -974,21 +797,6 @@
       "count": 1
     }
   },
-  "src/app/preparation/preparation-custom-parameters/preparation-custom-parameters.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/roasting-section/roasting-machine/roasting-machine-add/roasting-machine-add.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/classes/__tests__/storageClass.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 15
@@ -1008,9 +816,6 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "prefer-const": {
       "count": 1
     }
   },
@@ -1035,7 +840,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 4
@@ -1214,9 +1019,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 7
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -1913,13 +1715,7 @@
   },
   "src/classes/preparation/preparation.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "prefer-const": {
       "count": 1
@@ -1978,11 +1774,6 @@
       "count": 2
     }
   },
-  "src/classes/preparationDevice/gaggimate/gaggimateShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/classes/preparationDevice/gaggiuino/gaggiuinoDevice.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -1994,11 +1785,6 @@
       "count": 1
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/classes/preparationDevice/gaggiuino/gaggiuinoShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
   },
@@ -2141,50 +1927,9 @@
       "count": 1
     }
   },
-  "src/components/ai-import-photo-gallery/__tests__/ai-import-photo-gallery.component.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    }
-  },
-  "src/components/ai-import-photo-gallery/ai-import-photo-gallery.component.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/baristamode-brew-information/baristamode-brew-information.component.ts": {
     "no-empty": {
       "count": 3
-    }
-  },
-  "src/components/bean-information/bean-information.component.ts": {
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 5
-    },
-    "complexity": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/components/beans/bean-sort-information/__tests__/bean-sort-information.component.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
     }
   },
   "src/components/brew-graph-reference-card/brew-graph-reference-card.component.html": {
@@ -2223,16 +1968,16 @@
       "count": 13
     },
     "@angular-eslint/prefer-signals": {
-      "count": 5
+      "count": 3
     },
     "@typescript-eslint/adjacent-overload-signatures": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 7
+      "count": 5
     },
     "no-empty": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-auto-start.spec.ts": {
@@ -2259,9 +2004,6 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
     "@angular-eslint/prefer-signals": {
       "count": 21
     },
@@ -2272,7 +2014,7 @@
       "count": 18
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 47
+      "count": 41
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
@@ -2281,7 +2023,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 11
+      "count": 10
     },
     "eqeqeq": {
       "count": 3
@@ -2300,16 +2042,10 @@
     },
     "no-unsafe-optional-chaining": {
       "count": 1
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-output-emitter-ref": {
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
@@ -2321,9 +2057,6 @@
     "@typescript-eslint/no-empty-function": {
       "count": 4
     },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 10
     },
@@ -2334,17 +2067,14 @@
       "count": 1
     },
     "complexity": {
-      "count": 4
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-field-order.spec.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-output-emitter-ref": {
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
@@ -2369,19 +2099,19 @@
       "count": 1
     },
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 2
+      "count": 1
     },
     "@angular-eslint/prefer-signals": {
       "count": 16
     },
     "@typescript-eslint/consistent-generic-constructors": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 4
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 14
@@ -2396,7 +2126,7 @@
       "count": 5
     },
     "no-empty": {
-      "count": 6
+      "count": 4
     },
     "no-var": {
       "count": 1
@@ -2428,16 +2158,6 @@
       "count": 1
     }
   },
-  "src/components/cupping-flavors/cupping-flavors.component.ts": {
-    "@angular-eslint/prefer-signal-model": {
-      "count": 1
-    }
-  },
-  "src/components/cupping-radar/cupping-radar.component.ts": {
-    "@angular-eslint/prefer-signal-model": {
-      "count": 1
-    }
-  },
   "src/components/graph-information-card/graph-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
@@ -2446,43 +2166,18 @@
       "count": 2
     }
   },
-  "src/components/green-bean-information/green-bean-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/components/header/header-button.component.ts": {
-    "@angular-eslint/prefer-signals": {
-      "count": 4
-    }
-  },
-  "src/components/parameter/repeat-custom-parameter/repeat-custom-parameter.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/components/suggestion-list/suggestion-list.component.ts": {
-    "@angular-eslint/prefer-signals": {
-      "count": 1
-    }
-  },
   "src/components/timer/timer.component.ts": {
     "@angular-eslint/no-input-rename": {
       "count": 1
     },
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 5
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "no-empty": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/virtual-list/virtual-list.component.ts": {
@@ -2501,22 +2196,13 @@
     }
   },
   "src/directive/long-press.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
       "count": 1
     },
     "@typescript-eslint/consistent-generic-constructors": {
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-var": {
       "count": 1
     }
   },
@@ -2571,16 +2257,6 @@
       "count": 1
     }
   },
-  "src/interfaces/preparationDevices/gaggimate/iGaggimateShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/interfaces/preparationDevices/gaggiuino/iGaggiuinoShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/interfaces/preparationDevices/iConnectedPreparationDevice.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -2603,11 +2279,6 @@
       "count": 2
     },
     "no-empty": {
-      "count": 1
-    }
-  },
-  "src/pipes/bean/beanFieldVisible.ts": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
   },
@@ -2706,7 +2377,7 @@
   },
   "src/popover/welcome-popover/welcome-popover.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
       "count": 2
@@ -2895,13 +2566,10 @@
       "count": 2
     },
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-empty": {
-      "count": 4
     }
   },
   "src/services/brewImport/__tests__/brew-import.service.spec.ts": {
@@ -2950,13 +2618,13 @@
       "count": 1
     },
     "@typescript-eslint/no-empty-function": {
-      "count": 18
+      "count": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 33
+      "count": 23
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 20
+      "count": 16
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 10
@@ -2974,7 +2642,7 @@
       "count": 4
     },
     "no-var": {
-      "count": 2
+      "count": 1
     },
     "prefer-const": {
       "count": 1
@@ -3094,7 +2762,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -3109,9 +2777,6 @@
   "src/services/uiBeanStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     }
   },
   "src/services/uiBrewHelper.ts": {
@@ -3122,9 +2787,6 @@
       "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "complexity": {
@@ -3176,7 +2838,7 @@
       "count": 1
     },
     "eqeqeq": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 2
@@ -3199,9 +2861,6 @@
   },
   "src/services/uiGreenBeanStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
       "count": 1
     }
   },
@@ -3232,9 +2891,6 @@
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 2
     },
-    "eqeqeq": {
-      "count": 2
-    },
     "no-async-promise-executor": {
       "count": 2
     },
@@ -3245,24 +2901,15 @@
   "src/services/uiMillStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     }
   },
   "src/services/uiPreparationStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     }
   },
   "src/services/uiRoastingMachineStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
       "count": 1
     }
   },
@@ -3432,7 +3079,7 @@
   },
   "src/test-utils/mock-services.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 5
     },
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1

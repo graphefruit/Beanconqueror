@@ -1,265 +1,546 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
-import { BEANS, type BeanTestSettings } from './support/bean-data';
+import { BEANS, ROASTER_NORTH } from './support/bean-data';
 import {
+  BEAN_TEST_NOW,
   beanAction,
   beanCard,
+  beanCardHead,
   beanCards,
-  beanCardValue,
-  beanField,
+  beanCardSigns,
+  beanFilterButton,
   beanNames,
-  beanSegment,
+  beanRestFills,
   dialogsClosed,
+  longPress,
+  openBeanFilter,
   openBeansTab,
-  saveBean,
+  searchBeans,
   showBeanSegment,
   startWithBeans,
-  storedBean,
-  tabName,
+  storedBeanFilters,
+  storedBeansNamed,
 } from './support/beans';
-import { readStoredValue } from './support/stored-values';
+import { sheetEntryNames } from './support/list-cards';
+import { createRoastingDataSet } from './support/roasting';
+import { seedDatabase } from './support/seed';
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
 
 /**
- * Characterization of the bean list as it works today: the three segments
- * and their counters, the order of the cards, what a card shows, groups of
- * frozen portions and collapsing. The list only renders the cards near the
- * screen, so the order is read from the collapsed list.
+ * The bean list of V5 (T1–T3): the beans in stock by name, frozen and
+ * archived beans by the boxes under "Show" and favourites under "Filter" in
+ * the sheet "Sort and filter", each state under its head while several
+ * show, one line while filters are set, a search over all states, and
+ * the card with its bar, its actions at the end and the sheet "More
+ * actions". The list only renders the cards near the screen.
  */
 
-// One toggle button: pressed while the cards are collapsed.
-const collapse = { name: 'Collapse bean list items', pressed: false };
-const expand = { name: 'Collapse bean list items', pressed: true };
+/** The heads over the cards of each state, while several show. */
+function stateHeads(page: Page) {
+  return page.getByRole('heading', {
+    level: 2,
+    name: /^(In stock|Frozen|Archived), \d+ beans?$/,
+  });
+}
 
-test('the collapsed list shows the beans by name and stays collapsed after a restart', async ({
+const STOCK = [
+  BEANS.alpha,
+  BEANS.ethiopia,
+  BEANS.overused,
+  BEANS.small,
+  BEANS.blend,
+  BEANS.thawed,
+  BEANS.portionSource,
+];
+
+/** Ionic slots the content of a sheet into its dialog: the page is its scope. */
+function sheet(page: Page) {
+  return page;
+}
+
+test('the list shows the beans in stock by name, compact with the age and the rest of the bag', async ({
   page,
 }) => {
   await startWithBeans(page);
 
-  await page.getByRole('button', collapse).click();
-  await expect(page.getByRole('button', expand)).toBeVisible();
   // Without a sort order the names are compared as the language does: "Ä"
   // follows "A".
   await expect
-    .poll(() => beanNames(page))
-    .toEqual([
-      BEANS.alpha,
-      BEANS.ethiopia,
-      BEANS.overused,
-      BEANS.small,
-      BEANS.blend,
-      BEANS.thawed,
-      BEANS.portionSource,
-    ]);
-  await expect(beanCard(page, BEANS.alpha)).not.toContainText('Roast date');
-  await expect
-    .poll(async () => {
-      const [settings] =
-        (await readStoredValue<{ bean_collapsed: unknown }[]>(
-          page,
-          'SETTINGS',
-        )) ?? [];
-      return settings?.bean_collapsed;
-    })
-    .toEqual({ OPEN: true, ARCHIVED: false, FROZEN: false });
-
-  await page.reload();
-  await openBeansTab(page);
-  await expect(beanCards(page)).toHaveCount(7);
-  await expect(beanCard(page, BEANS.alpha)).not.toContainText('Roast date');
-  await expect(page.getByRole('button', expand)).toBeVisible();
-  await expect(page.getByRole('button', collapse)).toHaveCount(0);
-
-  // Each segment is collapsed on its own.
-  await showBeanSegment(page, 'Frozen');
-  await expect(beanCard(page, BEANS.frozen)).toContainText('Roast date');
-  await showBeanSegment(page, 'Available');
-  await page.getByRole('button', expand).click();
-  await expect(beanCard(page, BEANS.alpha)).toContainText('Roast date');
+    .poll(async () => (await beanNames(page)).slice(0, 4))
+    .toEqual(STOCK.slice(0, 4));
+  // 213.5 g of 250 g left; the button is named short, the rest said.
+  const alpha = beanCard(page, BEANS.alpha);
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    // Chrome puts a space after the last word of the name.
+    new RegExp(
+      `^${BEANS.alpha} ?, 10 days old, Favourite, Remaining 213\\.5 of 250 grams$`,
+    ),
+  );
+  await expect(alpha).toContainText('213.5 g of 250 g');
+  // More used than the bag held: empty.
+  await expect(beanCardHead(page, BEANS.overused)).toHaveAccessibleName(
+    /, Remaining empty$/,
+  );
+  // Without a weight the card says so.
+  await expect(beanCardHead(page, BEANS.ethiopia)).toHaveAccessibleName(
+    /, Weight not recorded$/,
+  );
+  // Closed, a favourite is only said and marked; the heart to tap is in the opened card.
+  await expect(
+    alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
+  ).toHaveCount(0);
+  await beanCardHead(page, BEANS.alpha).click();
+  await expect(
+    alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab', { name: /^Available/ })).toHaveCount(0);
 });
 
-test('frozen portions of one bag share a card that opens to show them', async ({
+test('a heart tapped under "Only favourites" takes the focus along when its card leaves the list', async ({
   page,
 }) => {
-  // What the group card and its portions show is checked by unit tests.
+  await startWithBeans(page);
+  await openBeanFilter(page);
+  await sheet(page)
+    .getByRole('checkbox', { name: /^Only favourites,/ })
+    .click();
+  await sheet(page)
+    .getByRole('button', { name: /^Show / })
+    .click();
+  await dialogsClosed(page);
+  await expect.poll(() => beanNames(page)).toEqual([BEANS.alpha]);
+
+  await beanCardHead(page, BEANS.alpha).click();
+  const heart = beanCard(page, BEANS.alpha).getByRole('button', {
+    name: `Favourite, ${BEANS.alpha}`,
+  });
+  await heart.click();
+
+  await expect(beanCards(page)).toHaveCount(0);
+  // The only favourite is gone: the focus goes to "Sort and filter".
+  await expect(beanFilterButton(page)).toBeFocused();
+});
+
+test('the boxes under "Show" add frozen and archived beans, each state under its head; a chip for each, and "Reset all"', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await openBeanFilter(page);
+  const show = sheet(page).getByRole('group', { name: 'Show' });
+  // The last state ticked cannot be unticked, and says so.
+  const boxes = [
+    `In stock, ${STOCK.length}. At least one stays ticked.`,
+    // Counted as the head over the cards counts: a bag as one.
+    'Frozen, 2',
+    'Archived, 3',
+  ];
+  await expect(show.getByRole('checkbox')).toHaveCount(boxes.length);
+  for (const [index, name] of boxes.entries()) {
+    await expect(show.getByRole('checkbox').nth(index)).toHaveAccessibleName(
+      name,
+    );
+  }
+  await expect(show.getByRole('checkbox').first()).toBeChecked();
+  await expect(show.getByRole('checkbox').first()).toBeDisabled();
+  // Favourites narrow what shows, in a group of their own.
+  await expect(
+    sheet(page)
+      .getByRole('group', { name: 'Filter' })
+      .getByRole('checkbox', { name: 'Only favourites, 1' }),
+  ).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  await dialogsClosed(page);
+
+  await showBeanSegment(page, 'Frozen');
+  // The three portions of one bag share a card; one state has no head.
+  await expect(beanCards(page)).toHaveCount(2);
+  await expect(stateHeads(page)).toHaveCount(0);
+  const chips = page.getByRole('group', { name: 'Limits' }).getByRole('button');
+  await expect(chips).toHaveText(['Frozen']);
+  await expect(chips).toHaveAccessibleName('Frozen, remove filter');
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: /^\d+ of \d+ beans$/ }),
+  ).toBeVisible();
+  await expect(beanFilterButton(page)).toHaveAccessibleName(/, 1 filter set$/);
+
+  await showBeanSegment(page, 'Archive');
+  await expect
+    .poll(() => beanNames(page))
+    .toEqual([BEANS.archived, BEANS.archivedFrozen, BEANS.archivedLate]);
+  await expect(beanCardHead(page, BEANS.archived)).toHaveAccessibleName(
+    /, Archived$/,
+  );
+
+  // Frozen and archived together, each under its head; from two chips on
+  // "Reset all" ends the line, and the message brings them back.
+  await (
+    await openBeanFilter(page)
+  )
+    .getByRole('checkbox', { name: /^Frozen,/ })
+    .click();
+  await sheet(page)
+    .getByRole('button', { name: /^Show / })
+    .click();
+  await dialogsClosed(page);
+  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
+  await expect(stateHeads(page)).toHaveText(['Frozen · 2', 'Archived · 3']);
+  await expect(stateHeads(page).first()).toHaveAccessibleName(
+    'Frozen, 2 beans',
+  );
+  // The head names the state: no "Archived" beside the name, still said.
+  await expect(
+    beanCard(page, BEANS.archived).getByText('Archived', { exact: true }),
+  ).toHaveCount(0);
+  await expect(beanCardHead(page, BEANS.archived)).toHaveAccessibleName(
+    /, Archived$/,
+  );
+  await page.getByRole('button', { name: 'Reset all', exact: true }).click();
+  await expect
+    .poll(async () => (await beanNames(page)).slice(0, 2))
+    .toEqual(STOCK.slice(0, 2));
+  await expect(page.getByRole('group', { name: 'Limits' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset all']);
+});
+
+test('roast type Filter with only the beans in stock shows no frozen bean, but a thawed one, named thawed', async ({
+  page,
+}) => {
+  // Every bean of the test data is a filter roast, the frozen ones too.
+  await startWithBeans(page);
+  await openBeanFilter(page);
+  await sheet(page)
+    .getByRole('button', { name: 'Filter', exact: true })
+    .click();
+  await expect(
+    sheet(page).getByRole('checkbox', { name: /^In stock,/ }),
+  ).toBeChecked();
+  await expect(
+    sheet(page).getByRole('checkbox', { name: /^Frozen,/ }),
+  ).not.toBeChecked();
+  await sheet(page)
+    .getByRole('button', { name: `Show ${STOCK.length} beans` })
+    .click();
+  await dialogsClosed(page);
+
+  // The sheet counted the beans in stock alone ("Show 7 beans"); the list
+  // renders the cards near the screen only.
+  await expect
+    .poll(async () => (await beanNames(page)).slice(0, 6))
+    .toEqual(STOCK.slice(0, 6));
+  // The thawed bag is in stock again; it keeps its frozen id and says so,
+  // without the snowflake of a frozen one.
+  await expect(beanCardHead(page, BEANS.thawed)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.thawed} ?, Thawed, TA1,`),
+  );
+  await expect
+    .poll(() => beanCardSigns(beanCard(page, BEANS.thawed)))
+    .toEqual([]);
+});
+
+test('a frozen bean shows a snowflake in its head and the bar of its rest; several portions only their count', async ({
+  page,
+}) => {
   await startWithBeans(page);
   await showBeanSegment(page, 'Frozen');
 
-  await expect(beanCards(page)).toHaveCount(2);
-  const groupToggle = page.getByRole('button', {
-    name: /^Beans in the group /,
-  });
-  await groupToggle.click();
-  await expect(groupToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(beanCards(page)).toHaveCount(4);
-
-  // An action on a card loads the list again; the group stays open.
-  await beanAction(page, BEANS.frozen, 'Favourite');
-  await expect(
-    beanCard(page, BEANS.frozen).getByRole('img', { name: 'Favourite' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: /^Beans in the group / }),
-  ).toHaveAttribute('aria-expanded', 'true');
-  await expect(beanCards(page)).toHaveCount(4);
-
-  // So it does in another segment and back.
-  await showBeanSegment(page, 'Available');
-  await showBeanSegment(page, 'Frozen');
-  await expect(beanCards(page)).toHaveCount(4);
+  const frost = beanCard(page, BEANS.frozen);
+  await expect.poll(() => beanCardSigns(frost)).toEqual(['snow-outline']);
+  // 250 g untouched: four full segments.
+  await expect.poll(() => beanRestFills(frost)).toEqual([1, 1, 1, 1]);
+  expect(await beanRestFills(beanCard(page, BEANS.portion))).toEqual([]);
+  // Said once, with the line below the name.
+  await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.frozen} ?, Frozen, since .+, 1 portion, 250 grams$`),
+  );
 });
 
-test('the list stays where it is after a card action and returns to the top for a search', async ({
+test('"Only self-roasted" keeps the beans roasted from own green beans, each with a flame', async ({
   page,
 }) => {
-  await startWithBeans(page, { extraBeans: 30 });
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 37 )'),
-  );
-
-  // The last card; the list only renders the cards near the screen.
-  const last = beanCard(page, BEANS.portionSource);
-  await scrollToEnd(page.locator(VIRTUAL_LIST).filter({ visible: true }));
-  await expect(last).toBeInViewport();
-  await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
-
-  await beanAction(page, BEANS.portionSource, 'Favourite');
-  await expect
-    .poll(async () => (await storedBean(page, BEANS.portionSource)).favourite)
-    .toBe(true);
-  await expect(last).toBeInViewport();
-
-  await page.getByRole('searchbox').fill('a');
-  await expect(beanCard(page, BEANS.alpha)).toBeInViewport();
-});
-
-test('the list stays with the bean after it was edited, frozen or archived', async ({
-  page,
-}) => {
-  await startWithBeans(page, { extraBeans: 30 });
-  await scrollToEnd(page.locator(VIRTUAL_LIST).filter({ visible: true }));
-  // Third from the end, just above the screen.
-  const blend = beanCard(page, BEANS.blend);
-  await blend.scrollIntoViewIfNeeded();
-  await expect(blend).toBeInViewport();
-
-  await beanAction(page, BEANS.blend, 'Edit');
-  await beanField(page, 'Weight').fill('900');
-  await beanField(page, 'Weight').blur();
-  await saveBean(page);
-  await expect(beanCardValue(blend, 'Consumed')).toHaveText(/of 900g/);
-  await expect(blend).toBeInViewport();
-  // Clear of the add button, so that the next action can be tapped.
-  const blendOptions = blend
-    .getByRole('button', { name: /^More actions for / })
-    .first();
-  await expect.poll(() => isUncovered(blendOptions)).toBe(true);
-  await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
-
-  await beanAction(page, BEANS.blend, 'Freeze coffee bean');
-  await beanField(page, 'Edit freeze date').click();
-  await expect(beanField(page, 'Edit freeze date')).toHaveValue('01.03.2026');
-  await beanField(page, 'Freeze partial bag (g)').fill('100');
-  await beanField(page, 'Freeze partial bag (g)').blur();
-  await page.getByRole('button', { name: 'Add single frozen bag' }).click();
-  await page.getByRole('button', { name: 'Create beans' }).click();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialogsClosed(page);
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 3 / 5 )'),
-  );
-  await expect(blend).toBeInViewport();
-  await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
-
-  // A bean that leaves the list leaves its neighbours on the screen.
-  await beanAction(page, BEANS.thawed, 'Archive');
-  await page.getByRole('button', { name: 'Archive', exact: true }).click();
-  await dialogsClosed(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 36 )'),
-  );
-  await expect(beanCard(page, BEANS.thawed)).toHaveCount(0);
-  await expect(beanCard(page, BEANS.portionSource)).toBeInViewport();
-  await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
-});
-
-test('each segment is shown where it was left', async ({ page }) => {
-  await startWithBeans(page, { extraBeans: 30 });
-  await scrollToEnd(page.locator(VIRTUAL_LIST).filter({ visible: true }));
-  await expect(beanCard(page, BEANS.portionSource)).toBeInViewport();
-
-  // The archive collapsed: its cards have another height.
-  await showBeanSegment(page, 'Archive');
-  await expect(beanCard(page, BEANS.archived)).toBeInViewport();
-  await page.getByRole('button', collapse).click();
-  await showBeanSegment(page, 'Available');
-  await expect(beanCard(page, BEANS.portionSource)).toBeInViewport();
-  await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
-
-  // So is the list after another tab.
-  await page.getByRole('tab', { name: 'Home', exact: true }).click();
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, createRoastingDataSet());
+  await page.goto('/');
   await openBeansTab(page);
-  await expect(beanCard(page, BEANS.portionSource)).toBeInViewport();
+
+  const alpha = beanCard(page, BEANS.alpha);
+  await expect.poll(() => beanCardSigns(alpha)).toEqual(['flame-outline']);
+  // 213.5 g of 250 g: three segments and 42 % of the fourth.
+  expect(await beanRestFills(alpha)).toEqual([1, 1, 1, 0.42]);
+  expect(await beanCardSigns(beanCard(page, BEANS.ethiopia))).toEqual([]);
+  await openBeanFilter(page);
+  await sheet(page)
+    .getByRole('checkbox', { name: 'Only self-roasted, 3' })
+    .click();
+  await sheet(page).getByRole('button', { name: 'Show 3 beans' }).click();
+  await dialogsClosed(page);
+
+  await expect
+    .poll(() => beanNames(page))
+    .toEqual([BEANS.alpha, BEANS.blend, BEANS.portionSource]);
+  const chips = page.getByRole('group', { name: 'Limits' }).getByRole('button');
+  await expect(chips).toHaveText(['Self-roasted']);
+  await expect
+    .poll(async () => (await storedBeanFilters(page))?.OPEN)
+    .toMatchObject({ self_roasted: true });
+  await chips.first().click();
+  await expect
+    .poll(async () => (await beanNames(page)).length)
+    .toBe(STOCK.length);
 });
 
-test('with all fields on the cards the last bean can be reached and tapped, collapsed or not', async ({
+test('a search finds over all states and names the state of each card', async ({
   page,
 }) => {
-  const allFields = Object.fromEntries(
-    [
-      'buyDate',
-      'roast_range',
-      'url',
-      'ean_article_number',
-      'cupping_points',
-      'decaffeinated',
-      'bean_information',
-      'country',
-      'region',
-      'farm',
-      'farmer',
-      'elevation',
-      'harvest_time',
-      'variety',
-      'processing',
-      'certification',
-      'percentage',
-      'purchasing_price',
-      'fob_price',
-      'bestDate',
-      'openDate',
-      'co2e_kg',
-    ].map((field) => [field, true]),
-  ) as BeanTestSettings['bean_visible_list_view_parameters'];
-  await startWithBeans(page, {
-    extraBeans: 30,
-    settings: { bean_visible_list_view_parameters: allFields },
+  await startWithBeans(page);
+
+  // A comma means "or"; the frozen id is searched as well.
+  await searchBeans(page, 'iota, ef1');
+  await expect
+    .poll(() => beanNames(page))
+    .toEqual([BEANS.frozen, BEANS.archived]);
+  // Compact names since when it is frozen instead of its age.
+  await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.frozen} ?, Frozen, since `),
+  );
+  // The states found go apart, each under its head.
+  await expect(stateHeads(page)).toHaveText(['Frozen · 1', 'Archived · 1']);
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: /^2 of \d+ beans$/ }),
+  ).toBeVisible();
+
+  await searchBeans(page, 'nothing like it');
+  await expect(beanCards(page)).toHaveCount(0);
+  await expect(page.getByText('No hits for “nothing like it”.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(beanCard(page, BEANS.alpha)).toBeVisible();
+});
+
+test('the sheet sorts and filters by roaster and stores both for the beans in stock', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await openBeanFilter(page);
+  await sheet(page).getByRole('radio', { name: 'Bean name' }).click();
+  await sheet(page).getByRole('radio', { name: 'Descending' }).click();
+  await sheet(page).getByRole('button', { name: ROASTER_NORTH }).click();
+  await sheet(page)
+    .getByRole('button', { name: /^Show 1 bean$/ })
+    .click();
+  await dialogsClosed(page);
+
+  await expect.poll(() => beanNames(page)).toEqual([BEANS.alpha]);
+  await expect
+    .poll(async () => (await storedBeanFilters(page))?.OPEN)
+    .toMatchObject({ bean_roaster: [ROASTER_NORTH] });
+});
+
+test('the sheet opens 90 % high without Ionic laying the page out to measure it', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const measure = Element.prototype.getBoundingClientRect;
+    const win = window as unknown as { wrapperMeasured: number };
+    win.wrapperMeasured = 0;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.classList.contains('modal-wrapper')) {
+        win.wrapperMeasured++;
+      }
+      return measure.call(this);
+    };
   });
+  await startWithBeans(page);
+  await openBeanFilter(page);
+
+  const heights = await page.getByRole('dialog').evaluate((dialog: Element) => {
+    const modal =
+      dialog.closest('ion-modal') ??
+      ((dialog.getRootNode() as ShadowRoot).host as HTMLElement);
+    const wrapper = modal.shadowRoot?.querySelector('.modal-wrapper');
+    return { modal: modal.clientHeight, sheet: wrapper?.clientHeight ?? 0 };
+  });
+  expect(Math.abs(heights.sheet - heights.modal * 0.9)).toBeLessThan(1);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { wrapperMeasured: number }).wrapperMeasured,
+    ),
+  ).toBe(0);
+});
+
+test('many roasters are one row whose page finds and ticks them; the focus comes back to the row', async ({
+  page,
+}) => {
+  await startWithBeans(page, { extraBeans: 110, extraRoasters: true });
+  await openBeanFilter(page);
+  await expect(
+    sheet(page).getByRole('button', { name: ROASTER_NORTH }),
+  ).toHaveCount(0);
+  await sheet(page).getByRole('button', { name: 'Roaster, all 112' }).click();
+
+  await expect(
+    sheet(page).getByRole('heading', { level: 1, name: 'Roaster' }),
+  ).toBeVisible();
+  const back = sheet(page).getByRole('button', {
+    name: 'Back to Sort and filter',
+  });
+  await expect(back).toBeFocused();
+  await sheet(page)
+    .getByRole('searchbox', { name: 'Search values' })
+    .fill('roaster 105');
+  await expect(sheet(page).getByRole('checkbox')).toHaveCount(1);
+  await sheet(page).getByRole('checkbox', { name: 'Roaster 105, 1' }).click();
+
+  await back.click();
+  await expect(
+    sheet(page).getByRole('button', { name: 'Roaster, Roaster 105' }),
+  ).toBeFocused();
+  await sheet(page)
+    .getByRole('button', { name: /^Show 1 bean$/ })
+    .click();
+  await dialogsClosed(page);
+  await expect.poll(() => beanNames(page)).toEqual(['Extra 105']);
+});
+
+test('an opened card ends with Edit, Brew and "…"; a long press opens the same sheet', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  const alpha = beanCard(page, BEANS.alpha);
+  await beanCardHead(page, BEANS.alpha).click();
+
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  const bar = alpha
+    .getByRole('group', { name: `Actions for ${BEANS.alpha}` })
+    .getByRole('button');
+  const names = [
+    `Favourite, ${BEANS.alpha}`,
+    'Edit',
+    'Brew',
+    `More actions for ${BEANS.alpha}`,
+  ];
+  await expect(bar).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    await expect(bar.nth(index)).toHaveAccessibleName(name);
+  }
+  const more = alpha.getByRole('button', {
+    name: `More actions for ${BEANS.alpha}`,
+  });
+  await more.click();
+  const dialog = page.getByRole('dialog', { name: BEANS.alpha });
+  await expect(dialog).toBeVisible();
+  // Named with its roast day; details and editing first, then the main
+  // action and the rest by use, archiving and deleting last. The heart
+  // keeps the favourite, "Share …" the ways to share.
+  await expect(dialog).toHaveAccessibleDescription(/^Roasted on \d/);
+  expect(await sheetEntryNames(page)).toEqual([
+    'Details',
+    'Edit',
+    'Brew',
+    'Repeat last brew',
+    'Freeze',
+    'Buy again',
+    'Brews of this bean, 2',
+    'Cupping',
+    'Share …',
+    'Archive',
+    'Delete',
+  ]);
+  await page.keyboard.press('Escape');
+  await dialogsClosed(page);
+  await expect(more).toBeFocused();
+
+  await longPress(page, beanCard(page, BEANS.small));
+  await expect(page.getByRole('dialog', { name: BEANS.small })).toBeVisible();
+});
+
+test('the sheet of a bean shows Delete without scrolling at 390 and shares from a choice of its own', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startWithBeans(page);
+  await beanCardHead(page, BEANS.alpha).click();
+  const more = beanCard(page, BEANS.alpha).getByRole('button', {
+    name: `More actions for ${BEANS.alpha}`,
+  });
+  await more.click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('menuitem', { name: 'Share …', exact: true }).click();
+  const choice = page.getByRole('dialog', { name: 'Share' });
+  await expect(choice).toBeVisible();
+  await expect(choice).toHaveAccessibleDescription(BEANS.alpha);
+  expect(await sheetEntryNames(page)).toEqual([
+    'Share as URL',
+    'Share as image',
+    'Generate share code / nfc',
+  ]);
+  await page.keyboard.press('Escape');
+  await dialogsClosed(page);
+  await expect(more).toBeFocused();
+});
+
+test('the card of a frozen bag lists its portions, each with its own sheet', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await showBeanSegment(page, 'Frozen');
+
+  await beanAction(page, BEANS.portion, 'Favourite');
+  await dialogsClosed(page);
+  await expect
+    .poll(async () =>
+      (await storedBeansNamed(page, BEANS.portion)).map(
+        (bean) => bean.favourite,
+      ),
+    )
+    .toEqual([true, false, false]);
+  const bag = beanCard(page, BEANS.portion).first();
+  // Compact names the day of freezing below the name, the portions with
+  // their grams below the head.
+  await expect(beanCardHead(page, BEANS.portion)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.portion} ?, Frozen, since .+, 3 portions, 240 grams$`),
+  );
+  // Numbered in the order they were made; a row names its weight and id,
+  // and "Brew" after it brews with that portion.
+  const rows = bag.getByRole('list').getByRole('button');
+  await expect(rows).toHaveCount(6);
+  for (const [index, id] of ['ZP1', 'ZP2', 'ZP3'].entries()) {
+    await expect(rows.nth(2 * index)).toHaveAccessibleName(
+      `Portion ${index + 1}, 80 g, Frozen id ${id}`,
+    );
+    await expect(rows.nth(2 * index + 1)).toHaveAccessibleName(
+      `Brew, Portion ${index + 1}, ${id}`,
+    );
+  }
+});
+
+test('the last bean can be reached and tapped above the add button', async ({
+  page,
+}) => {
+  await startWithBeans(page, { extraBeans: 30 });
   const list = page.locator(VIRTUAL_LIST).filter({ visible: true });
   const last = beanCard(page, BEANS.portionSource);
-  const add = page.getByRole('button', { name: 'Add bean' }).filter({
-    visible: true,
-  });
-  const options = last
-    .getByRole('button', { name: /^More actions for / })
-    .first();
+  const add = page
+    .getByRole('button', { name: 'Add bean' })
+    .filter({ visible: true });
 
-  for (const toggle of [collapse, expand]) {
-    await scrollToEnd(list);
-    await expect(last).toBeInViewport();
-    await expect.poll(() => isUncovered(options)).toBe(true);
-    await expect(async () => {
-      const button = (await add.boundingBox())!;
-      const card = (await last.boundingBox())!;
-      expect(card.y + card.height).toBeLessThanOrEqual(button.y);
-    }).toPass();
-
-    await page.getByRole('button', toggle).click();
-    // Collapsing starts the list from the top.
-    await expect(beanCard(page, BEANS.alpha)).toBeInViewport();
-  }
   await scrollToEnd(list);
   await expect(last).toBeInViewport();
-  await expect.poll(() => isUncovered(options)).toBe(true);
+  await expect
+    .poll(() => isUncovered(beanCardHead(page, BEANS.portionSource)))
+    .toBe(true);
+  await expect(async () => {
+    const button = (await add.boundingBox())!;
+    const card = (await last.boundingBox())!;
+    expect(card.y + card.height).toBeLessThanOrEqual(button.y);
+  }).toPass();
 });
 
 test('a photo that loads late moves the cards below it', async ({
@@ -286,7 +567,9 @@ test('a photo that loads late moves the cards below it', async ({
       });
     await expect(blend).toHaveCount(1, { timeout: 200 });
   }).toPass();
-  await expect(blend.locator('async-image').getByRole('img')).toBeVisible();
+  await expect(
+    blend.getByRole('img', { includeHidden: true }).first(),
+  ).toBeVisible();
 
   // The card after it, in the order by name.
   const next = beanCard(page, BEANS.thawed);

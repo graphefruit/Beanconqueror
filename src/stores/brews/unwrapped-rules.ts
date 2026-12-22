@@ -1,5 +1,6 @@
-import { Brew } from '../../classes/brew/brew';
+import type { Brew } from '../../classes/brew/brew';
 import { IBean } from '../../interfaces/bean/iBean';
+import { localDay } from '../core/local-day';
 import { DeepReadonly } from '../core/read-only';
 import { beanUuidsOfBrew } from './brew-bean-rules';
 
@@ -317,13 +318,7 @@ export function unwrappedStats(
 
   for (const brew of brewsInYear) {
     const date = new Date(brew.config.unix_timestamp * 1000);
-    const dateStr = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-');
-
-    count(dayMap, dateStr);
+    count(dayMap, localDay(brew.config.unix_timestamp).day);
 
     const hour = date.getHours();
     count(hourMap, hour);

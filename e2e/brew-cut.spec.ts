@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { graphBrewAction } from './support/brew-list';
+import { detailBarButton } from './support/details';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -24,15 +26,10 @@ async function openCut(page: Page): Promise<Locator> {
   await page.goto('/');
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
 
-  const card = page
-    .locator('brew-information')
-    .filter({ visible: true })
-    .filter({ has: page.locator('graph-display-card') });
-  await card
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .click();
-  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
-  await page.getByRole('button', { name: 'Cut flow profile' }).click();
+  await graphBrewAction(page, 'Details');
+  // Cutting is in the sheet of "…" of the details.
+  await detailBarButton(page, 'More').click();
+  await page.getByRole('menuitem', { name: 'Cut graph …' }).click();
 
   const dialog = page.locator('app-brew-popover-cut');
   await expect(

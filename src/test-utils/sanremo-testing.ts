@@ -9,10 +9,10 @@ import { ModalController, NavController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { SanremoMachines } from '../app/sanremo/sanremo-machines.service';
 import en from '../assets/i18n/en.json';
 import { Announcer } from '../services/a11y/announcer.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../services/uiAlert';
 import { UILog } from '../services/uiLog';
 import { UIToast } from '../services/uiToast';
 import { sanremoTestProfile } from '../stores/sanremo/__tests__/sanremo-test-profiles';
@@ -21,6 +21,7 @@ import { sanremoLibrary } from '../stores/sanremo/profile-library';
 import { SANREMO_LIBRARY_ROWS } from '../stores/sanremo/profile-library-data';
 import { SanremoRecipe } from '../stores/sanremo/profile-share';
 import { SanremoLibraryStore } from '../stores/sanremo/sanremo-library.store';
+import { SanremoMachines } from '../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileCommands } from '../stores/sanremo/sanremo-profile-commands';
 import { SanremoProfileStorage } from '../stores/sanremo/sanremo-profile-storage';
 import { SanremoProfileStore } from '../stores/sanremo/sanremo-profile.store';
@@ -132,6 +133,12 @@ export interface SanremoTestBed {
   readonly upload: jasmine.Spy;
 }
 
+/** Says nothing; a spec spies on it to see what would be said. */
+const ALERT: Provider = {
+  provide: UIAlert,
+  useValue: { showMessage: () => Promise.resolve() },
+};
+
 /** The screens with fakes for storage, machine, navigation and sheets; texts in English. */
 export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
   const modals = new FakeModals();
@@ -155,6 +162,7 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
       { provide: ModalController, useValue: modals },
       { provide: NavController, useValue: nav },
       { provide: UIToast, useValue: toast },
+      ALERT,
       { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
       { provide: Announcer, useValue: { announce: () => undefined } },
       {

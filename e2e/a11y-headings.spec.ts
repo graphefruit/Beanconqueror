@@ -4,10 +4,13 @@ import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { BEANS } from './support/bean-data';
 import {
+  beanCard,
+  beanCardHead,
   dialogsClosed,
   showBeanSegment,
   startWithBeans,
 } from './support/beans';
+import { brewCardHead, brewCards } from './support/brew-list';
 import {
   headingOutline,
   headingsInButtons,
@@ -56,17 +59,15 @@ const SCREENS: {
     ],
   },
   {
-    part: 'the parameters and the settings',
+    part: 'the fields',
     routes: [
-      '/home/profile/brew-parameter',
-      '/home/profile/brew-parameter/manage',
-      '/home/profile/brew-parameter/sort',
-      '/home/profile/brew-parameter/default',
-      '/home/profile/brew-parameter/listview',
-      '/home/profile/brew-parameter/repeat',
-      '/home/profile/bean-parameter',
-      '/home/profile/bean-parameter/manage',
-      '/home/profile/bean-parameter/listview',
+      '/home/profile/fields',
+      '/home/profile/fields/template',
+      '/home/profile/fields/beans/form',
+      '/home/profile/fields/beans/card',
+      // The views of the brew card and the template at its tab "Card".
+      '/home/brews/card-views',
+      '/home/brews/card-views/template',
     ],
   },
   {
@@ -99,8 +100,8 @@ const SCREENS: {
   {
     part: 'roasting, the helpers and the barista mode',
     routes: [
-      '/roasting-section/dashboard',
-      '/roasting-section/roasting-machine',
+      '/home/profile/green-beans',
+      '/home/profile/roasting-machines',
       '/helper',
       '/helper/brew-ratio',
       '/helper/water-hardness',
@@ -110,28 +111,24 @@ const SCREENS: {
     ],
     // Lists without entries in the data set get one through their form.
     prepare: async (page, t) => {
-      await show(page, '/roasting-section/dashboard');
+      await show(page, '/home/profile/green-beans');
       await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
       await addNamed(page, t, 'Kenya AA');
-      await show(page, '/roasting-section/roasting-machine');
-      await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
+      await show(page, '/home/profile/roasting-machines');
+      await addBy(page, t('ROASTING_MACHINE_ADD'));
       await addNamed(page, t, 'Kaffeeröster 1');
     },
   },
 ];
 
 /**
- * The card components of the lists; a card in a bean group is level 3. The
- * redesigned cards (grinders, methods, waters) are one button each, without
+ * The card components of the lists. The redesigned cards (beans, brews,
+ * grinders, methods, waters, green coffee) are one button each, without
  * heading.
  */
 const LIST_CARDS: Record<string, string> = {
-  '/home/brews': 'brew-information',
-  '/home/beans': 'bean-information:not(bean-information bean-information)',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
-  '/roasting-section/dashboard': 'green-bean-information',
-  '/roasting-section/roasting-machine': 'roasting-machine-information-card',
 };
 
 async function start(page: Page, language: Language): Promise<void> {
@@ -226,7 +223,7 @@ for (const language of ['en', 'de'] as const) {
       });
     }
 
-    test('the detail page of a preparation method has its title as the one level-1 heading', async ({
+    test('the detail page of a preparation method has the kind in its bar as the one level-1 heading', async ({
       page,
     }) => {
       await start(page, language);
@@ -244,8 +241,16 @@ for (const language of ['en', 'de'] as const) {
       await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
       // The sheet slides out after its action started.
       await dialogsClosed(page);
+      // The bar names the kind, as on every detail; the name heads the page below it.
       await expect(
-        page.getByRole('heading', { level: 1, name, exact: true }),
+        page.getByRole('heading', { level: 2, name, exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', {
+          level: 1,
+          name: t('BREW_DATA_PREPARATION_METHOD'),
+          exact: true,
+        }),
       ).toBeVisible();
       await expectOutline(page, 'the preparation method detail page');
     });
@@ -255,6 +260,8 @@ for (const language of ['en', 'de'] as const) {
       route: string;
       open: (page: Page, t: Texts) => Promise<void>;
       sections?: string[];
+      /** Level-3 headings among those of the dialog: groups of values. */
+      groups?: string[];
     }[] = [
       {
         name: 'add bean',
@@ -264,13 +271,21 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'bean details',
         route: '/home/beans',
-        open: (page, t) =>
-          details(
+        open: async (page, t) => {
+          // "…" is at the end of an opened card.
+          await visible(page.getByRole('listitem'))
+            .first()
+            .getByRole('button')
+            .first()
+            .click();
+          await details(
             page,
             startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
             t('DETAIL'),
-          ),
-        sections: ['BEAN_SORT_MORE_INFORMATION'],
+          );
+        },
+        // The name of the bean heads its groups.
+        groups: ['BEAN_DETAIL_GROUP_ROAST', 'BEAN_DETAIL_GROUP_PURCHASE'],
       },
       {
         name: 'add brew',
@@ -280,33 +295,53 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'brew details',
         route: '/home/brews',
-        open: (page, t) =>
-          details(
+        open: async (page, t) => {
+          // "…" is at the end of an opened card (V5 T1).
+          await brewCardHead(brewCards(page).first()).click();
+          await details(
             page,
-            startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
-            t('POPOVER_BREWS_OPTION_DETAIL'),
+            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
+            t('DETAIL'),
+          );
+        },
+        groups: ['BREW_DETAIL_GROUP_RECIPE'],
+      },
+      {
+        // The sheets "Sort beans" and "Filter beans" are left to the bean
+        // chooser of a brew.
+        name: 'sort and filter beans',
+        route: '/home/beans',
+        open: async (page, t) => {
+          await visible(
+            page.getByRole('button', {
+              name: startsWith(t('LIST_FILTER_TITLE')),
+            }),
+          )
+            .first()
+            .click();
+        },
+      },
+      {
+        name: 'sort and filter brews',
+        route: '/home/brews',
+        open: (page, t) =>
+          addBy(
+            page,
+            t('LIST_FILTER_SAY', { order: t('BREW_LIST_ORDER_NEWEST') }),
           ),
       },
       {
-        name: 'sort beans',
-        route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.SORT_BEANS')),
-        sections: ['SORT_ORDER', 'SORT_AFTER', 'EXTEND_SORT_AFTER'],
-      },
-      {
-        name: 'sort brews',
-        route: '/home/brews',
-        open: (page, t) => addBy(page, t('A11Y.SORT_BREWS')),
-      },
-      {
-        name: 'filter beans',
-        route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.FILTER_BEANS')),
-      },
-      {
-        name: 'filter brews',
-        route: '/home/brews',
-        open: (page, t) => addBy(page, t('A11Y.FILTER_BREWS')),
+        name: 'fields of a method at its card',
+        route: '/home/brews/card-views',
+        open: async (page, t) => {
+          // The first row is the template, the methods follow.
+          await visible(page.getByRole('listitem').getByRole('button'))
+            .nth(1)
+            .click();
+          await expect(
+            page.getByRole('tab', { name: t('FIELDS_TAB_CARD'), exact: true }),
+          ).toHaveAttribute('aria-selected', 'true');
+        },
       },
       {
         name: 'add preparation',
@@ -361,6 +396,17 @@ for (const language of ['en', 'de'] as const) {
             outline.filter(({ level }) => level === 2).map(({ name }) => name),
           ).toEqual(dialog.sections.map((key) => t(key)));
         }
+        if (dialog.groups) {
+          // The details draw their groups once the dialog has opened.
+          await expect(
+            visible(page.getByRole('heading', { level: 3 })).first(),
+          ).toBeVisible();
+          const outline = await headingOutline(page);
+          expect(outline.filter(({ level }) => level === 2)).toHaveLength(1);
+          expect(
+            outline.filter(({ level }) => level === 3).map(({ name }) => name),
+          ).toEqual(expect.arrayContaining(dialog.groups.map((key) => t(key))));
+        }
       });
     }
   });
@@ -390,21 +436,20 @@ async function addNamed(
 }
 
 test.describe('bean groups', () => {
-  test('the beans of a group are level-3 headings below the group card', async ({
+  test('the card of a frozen bag opens its portions without adding headings', async ({
     page,
   }) => {
     await startWithBeans(page);
     await showBeanSegment(page, 'Frozen');
-    await visible(page.getByRole('button', { name: /^Beans in the group / }))
-      .first()
-      .click();
+    const bag = beanCard(page, BEANS.portion).first();
+    await beanCardHead(page, BEANS.portion).click();
 
-    const group = visible(
-      page.locator('bean-information:not(bean-information bean-information)'),
-    ).filter({ has: page.locator('bean-information') });
-    await expect(
-      group.getByRole('heading', { level: 3, name: new RegExp(BEANS.portion) }),
-    ).not.toHaveCount(0);
-    await expectOutline(page, 'frozen beans with an open group');
+    await expect(beanCardHead(page, BEANS.portion)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(bag.getByRole('list')).toBeVisible();
+    await expect(bag.getByRole('heading')).toHaveCount(0);
+    await expectOutline(page, 'frozen beans with an open bag');
   });
 });

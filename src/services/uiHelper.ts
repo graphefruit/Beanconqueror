@@ -20,6 +20,7 @@ import 'moment/locale/pt';
 import 'moment/locale/el';
 import 'moment/locale/cs';
 import 'moment/locale/ja';
+import 'moment/locale/fa';
 
 import { DomSanitizer } from '@angular/platform-browser';
 
@@ -32,6 +33,9 @@ import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
+
+// Latin digits, as in every other date and number of the app (`languageTag`).
+moment.updateLocale('fa', { postformat: (text: string) => text });
 
 /**
  * Handles every helping functionalities

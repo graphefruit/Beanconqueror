@@ -1,19 +1,24 @@
 package com.beanconqueror;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebSettings;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebViewCompat;
@@ -26,6 +31,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.google.mlkit.genai.common.DownloadCallback;
 import com.google.mlkit.genai.common.FeatureStatus;
 import com.google.mlkit.genai.common.GenAiException;
@@ -62,7 +69,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-@CapacitorPlugin(name = "BCAndroidNativeCalls")
+@CapacitorPlugin(
+  name = "BCAndroidNativeCalls",
+  permissions = {
+    @Permission(alias = "location", strings = {Manifest.permission.ACCESS_FINE_LOCATION}),
+    @Permission(
+      alias = "bluetooth",
+      strings = {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT})
+  })
 public class BCAndroidNativeCallsPlugin extends Plugin {
   private static final String TAG = BCAndroidNativeCallsPlugin.class.getSimpleName();
   private GenerativeModel geminiNanoModel;
@@ -197,6 +211,64 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
       ((View) getBridge().getWebView().getParent()).setBackgroundColor(parsedColor);
       call.resolve();
     });
+  }
+
+  /** The time of a long press, which the accessibility setting "Touch & hold delay" changes. */
+  @PluginMethod()
+  public void longPressTimeout(PluginCall call) {
+    JSObject result = new JSObject();
+    result.put("value", ViewConfiguration.getLongPressTimeout());
+    call.resolve(result);
+  }
+
+  @PluginMethod
+  public void checkBluetoothPermissions(PluginCall call) {
+    call.resolve(bluetoothPermissions());
+  }
+
+  /** Asks for "location" or "bluetooth" and answers like checkBluetoothPermissions. */
+  @PluginMethod
+  public void requestBluetoothPermissions(PluginCall call) {
+    String permission = call.getString("permission", "");
+    if (!"location".equals(permission) && !"bluetooth".equals(permission)) {
+      call.reject("permission must be location or bluetooth");
+      return;
+    }
+    // Up to Android 11 Bluetooth is granted on install, from 12 on the search needs no location;
+    // there is nothing to ask for then.
+    boolean needed = "bluetooth".equals(permission)
+      ? Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+      : BluetoothPermissionRules.searchNeedsLocation(Build.VERSION.SDK_INT);
+    if (!needed) {
+      call.resolve(bluetoothPermissions());
+      return;
+    }
+    requestPermissionForAlias(permission, call, "bluetoothPermissionsResult");
+  }
+
+  @PermissionCallback
+  private void bluetoothPermissionsResult(PluginCall call) {
+    if (call != null) {
+      call.resolve(bluetoothPermissions());
+    }
+  }
+
+  private JSObject bluetoothPermissions() {
+    JSObject result = new JSObject();
+    result.put("location", !BluetoothPermissionRules.searchNeedsLocation(Build.VERSION.SDK_INT)
+      || granted(Manifest.permission.ACCESS_FINE_LOCATION));
+    result.put("bluetooth", granted(BluetoothPermissionRules.bluetooth(Build.VERSION.SDK_INT)));
+    return result;
+  }
+
+  private boolean granted(String... permissions) {
+    for (String permission : permissions) {
+      if (ContextCompat.checkSelfPermission(getContext(), permission)
+        != PackageManager.PERMISSION_GRANTED) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @PluginMethod()

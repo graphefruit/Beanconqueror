@@ -1,0 +1,385 @@
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { inNumbers, least, weighed } from './brew-in-numbers';
+import {
+  BrewSessionDriver,
+  brewSessionDriver,
+  BrewSetup,
+  ENDS_WHEN_DRY,
+} from './brew-session-driver';
+import {
+  SanremoStub,
+  SHOT_ENDED,
+  SHOT_STARTED,
+  STOP_P1,
+} from './machine-stubs';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
+import cupRemoved from './recordings/cup-removed.json';
+import fastShot from './recordings/fast-shot.json';
+import lateStop from './recordings/late-stop.json';
+import stopAtWeight from './recordings/stop-at-weight.json';
+
+const { ESPRESSO } = PREPARATION_STYLE_TYPE;
+
+/**
+ * Whole shots in the barista mode, which start and end at the machine. Read
+ * them as those of the form in brew-session.characterization.spec.ts.
+ */
+describe('Brew session', () => {
+  let driver: BrewSessionDriver;
+
+  beforeEach(() => {
+    driver = brewSessionDriver();
+  });
+
+  afterEach(async () => {
+    expect(await driver.close())
+      .withContext('gone wrong unseen')
+      .toEqual([]);
+  });
+
+  describe('a shot in the barista mode', () => {
+    let scale: RecordedScale;
+
+    /** Opens the page on a scale; a shot ends once it is dry unless the settings say otherwise. */
+    const open = async ({
+      settings = ENDS_WHEN_DRY,
+      scale: used = new RecordedScale(),
+      ...setup
+    }: Omit<BrewSetup, 'mode' | 'style'>) => {
+      scale = used;
+      await driver.open({
+        mode: 'barista',
+        style: ESPRESSO,
+        scale,
+        // Saving by itself is for the form: a shot is always recorded.
+        settings: { ...settings, brew_save_automatic_active: true },
+        ...setup,
+      });
+    };
+
+    it('is recorded with its graph, stops at the weight of its program and teaches its lag', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      scale.put({ vessel: 84 });
+      await driver.wait(500);
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight);
+      expect(driver.result().toMachine).toEqual([[33060, STOP_P1]]);
+
+      await driver.wait(3000);
+      expect(driver.result().machine).toEqual({
+        stopAtWeightP1: 36,
+        residualLagTimeP1: 0.85,
+      });
+
+      // The next cup, and a shot that uses the new lag.
+      scale.put({ vessel: 91, brew: 0 });
+      await driver.wait(2000);
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      expect(driver.result().toMachine[1]).toEqual([8369, STOP_P1]);
+
+      await driver.wait(3000);
+      const { shots, toScale, messages, machine: stored } = driver.result();
+      expect(stored).toEqual({ stopAtWeightP1: 36, residualLagTimeP1: 0.8 });
+      expect(shots.map(({ brew }) => brew)).toEqual([
+        jasmine.objectContaining({
+          pressure_profile: 'P1',
+          method_of_preparation: 'method',
+          brew_time: 37,
+          brew_beverage_quantity: 35.9,
+          desired_beverage_quantity: 36,
+          water_volume_intake: 78.8,
+          stopped_by_weight: true,
+        }),
+        jasmine.objectContaining({
+          pressure_profile: 'P1',
+          method_of_preparation: 'method',
+          brew_time: 10,
+          brew_beverage_quantity: 35.7,
+          desired_beverage_quantity: 36,
+          water_volume_intake: 17,
+          stopped_by_weight: true,
+        }),
+      ]);
+      const ofTheShotBefore = wrongToday(
+        'leaves nothing of the shot before in the next one',
+      );
+      const lateSecond = wrongToday(
+        'starts the next shot with the first second',
+      );
+      expect(shots.map(({ flow }) => inNumbers(flow))).toEqual([
+        {
+          readAt: [376, 1764653564],
+          weightTime: [376, 1731840.69],
+          weight: [376, 1526990.4],
+          weightBefore: [376, 1518821.1],
+          smoothed: [376, 1507699.1],
+          raw: [376, 1526990.4],
+          flow: [376, 84394.281],
+          flowPerSecond: [371, 81027.505],
+          pressureTime: [375, 1722900.1],
+          pressure: [375, 517362],
+          temperatureTime: [375, 1722900.1],
+          temperature: [375, 6556500],
+          water: [375, 3946155],
+          waterPerSecond: [375, 143065.8],
+          predictedFlow: [306, 58289.11],
+        },
+        {
+          readAt: [108, 41773756],
+          weightTime: [108, lateSecond],
+          weight: [108, 157665.7],
+          weightBefore: [108, 155914],
+          smoothed: [108, 153372.5],
+          raw: [108, 157665.7],
+          flow: [108, ofTheShotBefore],
+          flowPerSecond: ofTheShotBefore,
+          pressureTime: [107, lateSecond],
+          pressure: [107, 37938],
+          temperatureTime: [107, lateSecond],
+          temperature: [107, 537354],
+          water: [107, 67065.3],
+          waterPerSecond: [107, 9855.9],
+          predictedFlow: [37, 1282.8],
+        },
+      ]);
+      // Each cup is tared when its shot starts; after it the scale is set back.
+      const shot = ['TARE', 'START', 'STOP', ...SET_BACK];
+      expect(toScale).toEqual([...SET_BACK, ...shot, ...shot]);
+      expect(messages).toEqual([
+        SHOT_STARTED,
+        SHOT_ENDED,
+        SHOT_STARTED,
+        SHOT_ENDED,
+      ]);
+    });
+
+    it('is stopped by no weight in its first six seconds', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      machine.pressProgram(1);
+      await driver.play(
+        weighed(30, (second) =>
+          second >= 2 && second < 5
+            ? 60
+            : Math.min(38, Math.max(0, (second - 7) * 2)),
+        ),
+      );
+      expect(driver.result().toMachine).toEqual([[24000, STOP_P1]]);
+    });
+
+    it('takes no jump of more than five grams after them', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      machine.pressProgram(1);
+      const coffee = (second: number) => Math.max(0, second - 7);
+      await driver.play(
+        weighed(15, (second) =>
+          second >= 10 && second < 12 ? coffee(second) + 7 : coffee(second),
+        ),
+      );
+      const recorded = driver
+        .result()
+        .flow.weight.map(({ actual_weight, not_mutated_weight }) => [
+          actual_weight,
+          not_mutated_weight,
+        ]);
+      expect(
+        recorded.filter(([weight, reading]) => weight !== reading),
+      ).toEqual(Array.from({ length: 20 }, (_, i) => [2.9, 10 + i / 10]));
+    });
+
+    it('tares again when the cup is exchanged in the first six seconds, at most once a second', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      scale.put({ vessel: 84 });
+      await driver.wait(500);
+      machine.pressProgram(1);
+      await driver.wait(1000);
+      const tares = () =>
+        driver.result().toScale.filter((command) => command === 'TARE').length -
+        1;
+      const taresPerReading = async (readings: number) => {
+        const counts: number[] = [];
+        for (let reading = 0; reading < readings; reading++) {
+          await driver.wait(100);
+          counts.push(tares());
+        }
+        return counts;
+      };
+      expect(tares()).withContext('for the cup at the start').toBe(1);
+
+      scale.put({ vessel: 0 });
+      expect(await taresPerReading(6)).toEqual([1, 1, 1, 2, 2, 2]);
+      scale.put({ vessel: 120 });
+      expect(await taresPerReading(10)).toEqual([2, 2, 2, 2, 2, 2, 2, 3, 3, 3]);
+      expect(driver.result().flow.weight.at(-1).actual_weight).toBe(0);
+    });
+
+    it('is over once the page is left in the middle of it', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine, pressure: new RecordedPressure() });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.leave();
+      const left = driver.result();
+      expect(left.toSensor.at(-1)).toBe('DISABLE');
+
+      // The coffee flows on, past the weight the app would have stopped it at.
+      await driver.play(stopAtWeight, { from: 20_000 });
+      await driver.wait(5000);
+      expect(driver.result()).toEqual(left);
+      expect(driver.running()).toEqual([]);
+    });
+
+    it('is recorded in a browser too, where there is no scale', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await driver.open({
+        mode: 'barista',
+        style: ESPRESSO,
+        machine,
+        settings: ENDS_WHEN_DRY,
+        inBrowser: true,
+      });
+      machine.pressProgram(1);
+      await driver.wait(8000);
+      machine.endShot();
+      await driver.wait(3000);
+
+      expect(
+        driver
+          .result()
+          .shots.map(({ brew }) => [brew.pressure_profile, brew.brew_time]),
+      ).toEqual([['P1', 8]]);
+    });
+
+    /** The graph of the second of two shots in a row. */
+    const nextShot = async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      for (let shot = 0; shot < 2; shot++) {
+        scale.put({ brew: 0 });
+        machine.pressProgram(1);
+        await driver.play(fastShot);
+        await driver.wait(3000);
+      }
+      return driver.result().shots[1].flow;
+    };
+
+    itKnownWrong(
+      'leaves nothing of the shot before in the next one',
+      'its graph begins with the flow of the last second before',
+      async () => {
+        const { waterFlow } = await nextShot();
+        expect(waterFlow[0].brew_time).toBe('0');
+      },
+    );
+
+    itKnownWrong(
+      'starts the next shot with the first second',
+      'its first reading still has the last second of the shot before',
+      async () => {
+        const { weight } = await nextShot();
+        expect(weight[0].brew_time).toBe('0.0');
+      },
+    );
+
+    itKnownWrong(
+      'has no flow below zero when the scale takes a moment to tare the cup',
+      'what it still reports of the cup flows in and then out again',
+      async () => {
+        const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+        await open({
+          machine,
+          scale: new RecordedScale('scale', { tareTakes: 300 }),
+        });
+        scale.put({ vessel: 84 });
+        await driver.wait(500);
+        machine.pressProgram(1);
+        await driver.wait(3000);
+        const { realtimeFlow } = driver.result().flow;
+        expect(least(realtimeFlow.map(({ flow_value }) => flow_value))).toBe(0);
+      },
+    );
+
+    itKnownWrong(
+      'leaves the lag of a program without a target as it is',
+      'every weight is enough for 0 g, so its lag goes up to two seconds',
+      async () => {
+        const machine = new SanremoStub();
+        await open({ machine });
+        machine.pressProgram(4);
+        await driver.play(fastShot, { to: 8300 });
+        machine.endShot();
+        await driver.play(fastShot, { from: 8300 });
+        await driver.wait(3000);
+        expect(driver.result().machine).toEqual({});
+      },
+    );
+
+    itKnownWrong(
+      'learns nothing from a cup that was lifted',
+      'takes what the scale shows without the cup as the end of the shot',
+      async () => {
+        const machine = new SanremoStub({ stored: { stopAtWeightP1: 60 } });
+        await open({ machine });
+        machine.pressProgram(1);
+        await driver.play(cupRemoved);
+        await driver.wait(3000);
+        expect(driver.result().machine).toEqual({ stopAtWeightP1: 60 });
+      },
+    );
+
+    itKnownWrong(
+      'learns nothing from a stop the machine did not take',
+      'the coffee that ran on counts as its lag',
+      async () => {
+        const machine = new SanremoStub({ stored: { stopAtWeightP1: 40 } });
+        machine.ignoresStops = true;
+        await open({ machine });
+        machine.pressProgram(1);
+        await driver.play(lateStop);
+        machine.endShot();
+        await driver.wait(8000);
+        expect(driver.result().machine).toEqual({ stopAtWeightP1: 40 });
+      },
+    );
+
+    itKnownWrong(
+      'is one shot with all its coffee when the setting is off',
+      'ends with the stop, and the machine still running then counts as another shot',
+      async () => {
+        const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+        await open({ machine, settings: {} });
+        machine.pressProgram(1);
+        await driver.play(fastShot);
+        await driver.wait(3000);
+        expect(
+          driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
+        ).toEqual([35.7]);
+      },
+    );
+
+    itKnownWrong(
+      'weighs nothing without a scale',
+      'keeps the weight of the shot before',
+      async () => {
+        const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+        await open({ machine });
+        machine.pressProgram(1);
+        await driver.play(fastShot);
+        await driver.wait(3000);
+        await driver.disconnectScale();
+        machine.pressProgram(1);
+        await driver.wait(20_000);
+        machine.endShot();
+        await driver.wait(3000);
+        expect(
+          driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
+        ).toEqual([35.7, 0]);
+      },
+    );
+  });
+});

@@ -6,7 +6,9 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -73,7 +75,7 @@ describe('BrewFieldListComponent', () => {
   }
 
   async function render(
-    data: Preparation,
+    data: Preparation | Settings,
   ): Promise<ComponentFixture<BrewFieldListComponent>> {
     const fixture = TestBed.createComponent(BrewFieldListComponent);
     fixture.componentRef.setInput('data', data);
@@ -120,6 +122,24 @@ describe('BrewFieldListComponent', () => {
     ).toBe(head?.id);
   });
 
+  it('names the rows and the head anew when the language of the app changes', async () => {
+    const fixture = await render(method());
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+
+    translate.use('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(items(fixture)[1].querySelector('.name')?.textContent).toBe(
+      en.BREW_DATA_GRIND_SIZE,
+    );
+    expect(element.querySelector('.list-head')?.textContent).toContain(
+      'in the form',
+    );
+  });
+
   it('shows "always" for the bean and a named switch for the others, the handle hidden', async () => {
     const rows = items(await render(method()));
     const [bean, grind] = rows;
@@ -134,17 +154,18 @@ describe('BrewFieldListComponent', () => {
     ).toBe('true');
   });
 
-  it('tells in the row what is preset and on the card, and in its name', async () => {
+  it('tells in the row what is preset, on the card and repeated, and in its name', async () => {
     const preparation = method();
     preparation.manage_parameters.set_last_coffee_brew = true;
+    preparation.repeat_coffee_parameters.repeat_coffee_active = true;
     const grind = items(await render(preparation))[1];
 
     expect(grind.querySelector('.hint')?.textContent?.trim()).toBe(
-      'vorbelegt · auf der Karte',
+      'vorbelegt · auf der Karte · beim Wiederholen',
     );
     const open = grind.querySelector('button.open');
     expect(open?.getAttribute('aria-label')).toBe(
-      'Mahlgrad, vorbelegt, auf der Karte',
+      'Mahlgrad, vorbelegt, auf der Karte, beim Wiederholen',
     );
     expect(open?.getAttribute('aria-haspopup')).toBe('dialog');
   });
@@ -161,7 +182,11 @@ describe('BrewFieldListComponent', () => {
     await fixture.whenStable();
 
     expect(preparation.manage_parameters.grind_size).toBeFalse();
-    expect(saveCustomParameters).toHaveBeenCalledOnceWith(preparation);
+    // Only the switch that changed is written.
+    expect(saveCustomParameters).toHaveBeenCalledOnceWith(
+      preparation.config.uuid,
+      { manage_parameters: { grind_size: false } },
+    );
     expect(changes).toBe(1);
     expect(
       fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
@@ -189,7 +214,51 @@ describe('BrewFieldListComponent', () => {
     expect(
       preparation.visible_list_view_parameters.bean_age_by_brew_date,
     ).toBeTrue();
-    expect(list.rows()[1].preset).toEqual({ on: true, locked: false });
+    expect(list.rows()[1].preset).toEqual({ on: true });
+  });
+
+  it('greys a field out of the form at its place in the list', async () => {
+    const preparation = method();
+    preparation.manage_parameters.grind_size = false;
+    const rows = items(await render(preparation));
+
+    expect(rows[1].querySelector('.name')?.textContent).toBe(
+      de.BREW_DATA_GRIND_SIZE,
+    );
+    expect(rows[1].classList).toContain('off');
+    expect(rows[0].classList).not.toContain('off');
+    expect(rows[2].classList).not.toContain('off');
+  });
+
+  it('leaves the bean age by brew date to the tab of the card', async () => {
+    const fixture = await render(method());
+    const all = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        'ion-list.all ion-toggle',
+      ),
+    ].map((toggle) => toggle.textContent?.trim());
+
+    expect(all).toEqual([
+      de.PAGE_SETTINGS_PRESET_LAST_BREW,
+      de.CUSTOM_REPEAT_PARAMETERS_DESCRIPTION,
+    ]);
+  });
+
+  it('leaves out the switch for all to repeat in the template, which repeats whenever a method has no fields', async () => {
+    const settings = new Settings();
+    settings.repeat_coffee_parameters.repeat_coffee_active = false;
+    const fixture = await render(settings);
+    const all = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        'ion-list.all ion-toggle',
+      ),
+    ].map((toggle) => toggle.textContent?.trim());
+
+    expect(all).toEqual([de.PAGE_SETTINGS_PRESET_LAST_BREW]);
+    expect(
+      fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
+        ?.repeat,
+    ).toEqual({ on: true });
   });
 
   it('moves a field across the whole list and stores the order', async () => {

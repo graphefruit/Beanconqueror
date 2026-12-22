@@ -58,21 +58,37 @@ interface ProviderModelConfig {
   mapModel: (raw: unknown) => CloudModel;
 }
 
+/** Ends after the timeout, or earlier when `signal` aborts (the sheet closed). */
 function fetchWithTimeout(
   url: string,
-  options: RequestInit = {},
+  options: RequestInit,
+  signal?: AbortSignal,
 ): Promise<Response> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  return fetch(url, { ...options, signal: controller.signal }).finally(() =>
-    clearTimeout(timeout),
-  );
+  const stop = () => controller.abort();
+  const timeout = setTimeout(stop, TIMEOUT_MS);
+  if (signal?.aborted) {
+    stop();
+  }
+  signal?.addEventListener('abort', stop);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', stop);
+  });
 }
 
-async function fetchModels(config: ProviderModelConfig): Promise<CloudModel[]> {
-  const response = await fetchWithTimeout(config.url, {
-    headers: config.headers,
-  });
+async function fetchModels(
+  config: ProviderModelConfig,
+  signal?: AbortSignal,
+): Promise<CloudModel[]> {
+  const response = await fetchWithTimeout(
+    config.url,
+    { headers: config.headers },
+    signal,
+  );
+  if (!response.ok) {
+    throw new Error(`Listing the models failed with ${response.status}`);
+  }
   const body = await response.json();
   const rawModels: unknown[] = body[config.responseKey] ?? [];
   const models = config.filter
@@ -189,18 +205,17 @@ function buildProviderConfig(
   }
 }
 
+/**
+ * The models the provider offers with the key. Rejects when they cannot be
+ * listed (no network, a refused key, an answer that is no list), so the
+ * model name can be typed instead.
+ */
 export async function fetchAvailableModels(
   provider: AI_PROVIDER_ENUM,
   apiKey: string,
   baseUrl?: string,
+  signal?: AbortSignal,
 ): Promise<CloudModel[]> {
-  try {
-    const config = buildProviderConfig(provider, apiKey, baseUrl);
-    if (!config) {
-      return [];
-    }
-    return await fetchModels(config);
-  } catch {
-    return [];
-  }
+  const config = buildProviderConfig(provider, apiKey, baseUrl);
+  return config ? fetchModels(config, signal) : [];
 }

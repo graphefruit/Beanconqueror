@@ -9,6 +9,7 @@ import {
   brewFieldSummary,
   BrewFieldSummary,
 } from '../brews/brew-field-summary-rules';
+import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { isVessel, presetStyleOf, styleOf } from './preparation-type-rules';
 
@@ -18,6 +19,9 @@ import { isVessel, presetStyleOf, styleOf } from './preparation-type-rules';
  * stores. Nothing here writes; the form saves the result through
  * `PreparationCommands`.
  */
+
+/** A text of the app language with its values (`appText()`). */
+type Text = (key: string, params?: Record<string, unknown>) => string;
 
 /** "What do you record?": asked once when adding, never a lasting label. */
 export type CapturePreset = 'minimal' | 'repeat' | 'all' | 'template';
@@ -198,14 +202,6 @@ export function withType(
   };
 }
 
-/** Whether closing the form would lose input: it then asks first. */
-export function draftChanged(
-  draft: PreparationDraft,
-  initial: PreparationDraft,
-): boolean {
-  return JSON.stringify(draft) !== JSON.stringify(initial);
-}
-
 function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
@@ -317,6 +313,28 @@ export function toolChips(
 }
 
 /** A tool in the sheet of tools, with its brews; a suggestion has none. */
+/** The suggested tools as chips, each with what a screen reader says. */
+export function suggestionChips(
+  names: readonly string[],
+  t: Text,
+): { name: string; say: string }[] {
+  return names.map((name) => ({
+    name,
+    say: t('PREPARATION_FORM_TOOLS_SUGGESTION_SAY', { name }),
+  }));
+}
+
+/** The label of the suggestions, for the method by its name or else its type. */
+export function suggestionsLabel(
+  name: string,
+  typeName: string,
+  t: Text,
+): string {
+  return t('PREPARATION_FORM_TOOLS_SUGGESTED', {
+    name: name.trim() || typeName,
+  });
+}
+
 export interface SheetTool {
   readonly name: string;
   readonly brews: number | undefined;
@@ -351,6 +369,48 @@ export function toolSheetSections(
     others: [
       ...notChosen,
       ...suggestions.map((name) => ({ name, brews: undefined })),
+    ],
+  };
+}
+
+/**
+ * What the sheet of all tools (`ChoiceMultiSheetComponent`) shows: the
+ * sections of `toolSheetSections`, each tool with its brews.
+ */
+export function toolSheet(
+  tools: readonly Pick<IPreparationTool, 'name' | 'archived' | 'config'>[],
+  suggestions: readonly string[],
+  uses: ReadonlyMap<string, number>,
+  t: Text,
+) {
+  const sections = toolSheetSections(tools, suggestions, uses);
+  const options = (list: readonly SheetTool[]) =>
+    list.map((tool) => ({
+      value: tool.name,
+      label: tool.name,
+      count: tool.brews,
+    }));
+  return {
+    title: t('PREPARATION_FORM_TOOLS'),
+    doneLabel: t('PREPARATION_FORM_TOOLS_DONE'),
+    addLabel: t('PREPARATION_FORM_TOOLS_NEW'),
+    searchLabel: t('PREPARATION_FORM_TOOLS_SEARCH'),
+    searchName: t('A11Y.SEARCH_PREPARATION_TOOLS'),
+    none: (query: string) => t('PREPARATION_FORM_TOOLS_SEARCH_NONE', { query }),
+    chosen: sections.chosen.map((tool) => tool.name),
+    sections: [
+      {
+        title: (count: number) => t('PREPARATION_FORM_TOOLS_CHOSEN', { count }),
+        options: options(sections.chosen),
+      },
+      {
+        title: t('PREPARATION_FORM_TOOLS_RECENT'),
+        options: options(sections.recent),
+      },
+      {
+        title: t('PREPARATION_FORM_TOOLS_ALL'),
+        options: options(sections.others),
+      },
     ],
   };
 }
@@ -404,8 +464,100 @@ export function withStoredTools(
       archived: changedHere ? own.archived : stored.archived,
     };
   });
-  const added = draft.tools.filter((tool) => !wasStored.has(tool.config.uuid));
-  return { ...draft, tools: [...tools, ...added] };
+  return { ...draft, tools: [...tools, ...unstoredTools(draft.tools, before)] };
+}
+
+/**
+ * The tools added in the form that the stored method (`stored`) does not
+ * have yet. The page of accessories shows only stored ones, so the form
+ * stores these before it opens the page.
+ */
+export function unstoredTools(
+  tools: readonly IPreparationTool[],
+  stored: readonly DeepReadonly<IPreparationTool>[],
+): IPreparationTool[] {
+  const ids = new Set(stored.map((tool) => tool.config.uuid));
+  return tools.filter((tool) => !ids.has(tool.config.uuid));
+}
+
+/**
+ * The tools of the form that differ from the stored method (`stored`): the
+ * ones added in the form, and stored ones taken off or chosen again, as
+ * stored with the form's choice. The page of accessories shows the stored
+ * state, so the form stores these before it opens the page.
+ */
+export function changedTools(
+  tools: readonly IPreparationTool[],
+  stored: readonly DeepReadonly<IPreparationTool>[],
+): IPreparationTool[] {
+  const byId = new Map(stored.map((tool) => [tool.config.uuid, tool]));
+  return tools.flatMap((tool) => {
+    const old = byId.get(tool.config.uuid);
+    if (!old) {
+      return [tool];
+    }
+    return old.archived === tool.archived
+      ? []
+      : [
+          {
+            ...(structuredClone(old) as IPreparationTool),
+            archived: tool.archived,
+          },
+        ];
+  });
+}
+
+/**
+ * The tools current in `before` and archived in `after`, by uuid: the stored
+ * tools a change of the form archives on "Save". A tool added in the form and
+ * taken off again is gone, not archived (`toggledTool`).
+ */
+export function archivedTools(
+  before: readonly IPreparationTool[],
+  after: readonly IPreparationTool[],
+): IPreparationTool[] {
+  const current = new Set(
+    before.filter((tool) => !tool.archived).map((tool) => tool.config.uuid),
+  );
+  return after.filter((tool) => tool.archived && current.has(tool.config.uuid));
+}
+
+/**
+ * The hint when a change of the form (`before` to `after`) archives stored
+ * tools on "Save", so that they are not taken for lost: one tool by name,
+ * with the brews that keep it (`uses` from `toolUses`, read only then, as
+ * counting goes through all brews); several by their number. Undefined when
+ * the change archives none.
+ */
+export function archiveHint(
+  before: readonly IPreparationTool[],
+  after: readonly IPreparationTool[],
+  uses: () => ReadonlyMap<string, number>,
+  language: string,
+  t: Text,
+): string | undefined {
+  const archived = archivedTools(before, after);
+  const [tool] = archived;
+  if (!tool) {
+    return undefined;
+  }
+  if (archived.length > 1) {
+    return t(
+      pluralKey(
+        'PREPARATION_FORM_TOOLS_ARCHIVE_SEVERAL',
+        archived.length,
+        language,
+      ),
+      { count: archived.length },
+    );
+  }
+  const count = uses().get(tool.config.uuid) ?? 0;
+  return count === 0
+    ? t('PREPARATION_FORM_TOOL_ARCHIVES', { name: tool.name })
+    : t(pluralKey('PREPARATION_FORM_TOOL_ARCHIVES_KEPT', count, language), {
+        name: tool.name,
+        count,
+      });
 }
 
 /** Up to this many tools of a method show as chips; more as one row with a sheet. */
@@ -429,6 +581,24 @@ export function toolSummary(
   };
 }
 
+/** Names of the row of many tools before "…". */
+const SUMMARY_NAMES = 3;
+
+/** The value of the row of many tools: "4 of 10: Paper, Cloth, Kettle …". */
+export function toolSummaryText(
+  tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[],
+  suggestions: readonly string[],
+  t: Text,
+): string {
+  const summary = toolSummary(tools, suggestions);
+  const names = summary.names.slice(0, SUMMARY_NAMES).join(', ');
+  return t('PREPARATION_FORM_TOOLS_SUMMARY', {
+    chosen: summary.chosen,
+    offered: summary.offered,
+    names: summary.names.length > SUMMARY_NAMES ? `${names} …` : names,
+  });
+}
+
 /** The field sets of the template that own fields start from. */
 export type FieldTemplate = DeepReadonly<
   Pick<
@@ -436,10 +606,29 @@ export type FieldTemplate = DeepReadonly<
     | 'manage_parameters'
     | 'default_last_coffee_parameters'
     | 'visible_list_view_parameters'
+    | 'card_view'
     | 'repeat_coffee_parameters'
     | 'brew_order'
   >
 >;
+
+/**
+ * A copy of the sets of the template, as own fields of a method start with.
+ * Only the sets: the template may be the whole settings.
+ */
+export function templateFields(
+  template: FieldTemplate,
+): Pick<IPreparation, keyof FieldTemplate> {
+  return structuredClone({
+    manage_parameters: template.manage_parameters,
+    default_last_coffee_parameters: template.default_last_coffee_parameters,
+    visible_list_view_parameters: template.visible_list_view_parameters,
+    // Written even as delivered, so no own views of before stay behind.
+    card_view: template.card_view ?? {},
+    repeat_coffee_parameters: template.repeat_coffee_parameters,
+    brew_order: template.brew_order,
+  }) as unknown as Pick<IPreparation, keyof FieldTemplate>;
+}
 
 /**
  * The fields of a preset as own fields: all sets of the template, with the
@@ -454,14 +643,7 @@ function presetParameters(
   if (preset === 'template') {
     return { use_custom_parameters: false };
   }
-  // Only the sets: the template may be the whole settings.
-  const sets = structuredClone({
-    manage_parameters: template.manage_parameters,
-    default_last_coffee_parameters: template.default_last_coffee_parameters,
-    visible_list_view_parameters: template.visible_list_view_parameters,
-    repeat_coffee_parameters: template.repeat_coffee_parameters,
-    brew_order: template.brew_order,
-  }) as unknown as Pick<IPreparation, keyof FieldTemplate>;
+  const sets = templateFields(template);
   const manage = sets.manage_parameters as unknown as Record<string, boolean>;
   const on = presetSet(preset, style);
   for (const key of [...FORM_FIELDS, ...ALWAYS]) {
@@ -483,6 +665,7 @@ const OWN_FIELDS: readonly (keyof OwnFields)[] = [
   'manage_parameters',
   'default_last_coffee_parameters',
   'visible_list_view_parameters',
+  'card_view',
   'repeat_coffee_parameters',
   'brew_order',
 ];
@@ -500,7 +683,25 @@ export function ownFieldsOf(preparation: DeepReadonly<OwnFields>): OwnFields {
   const fields = Object.fromEntries(
     OWN_FIELDS.map((key) => [key, preparation[key]]),
   );
-  return structuredClone(fields) as OwnFields;
+  // As delivered is stored as such, so taking these back clears views since.
+  return structuredClone({
+    ...fields,
+    card_view: preparation.card_view ?? {},
+  }) as OwnFields;
+}
+
+/**
+ * The fields the dialog of a method shows and changes, as a copy: its own,
+ * or the template's while it follows the template ("As template"). Its first
+ * change stores them as its own; until then its hidden own fields stay.
+ */
+export function shownOwnFields(
+  preparation: DeepReadonly<OwnFields>,
+  template: FieldTemplate,
+): OwnFields {
+  return preparation.use_custom_parameters
+    ? ownFieldsOf(preparation)
+    : { ...templateFields(template), use_custom_parameters: false };
 }
 
 /**

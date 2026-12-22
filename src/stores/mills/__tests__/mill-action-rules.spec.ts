@@ -129,3 +129,31 @@ describe('millMenu', () => {
     ).toEqual([[A.DETAIL, A.EDIT], [A.SPLIT], [A.DELETE]]);
   });
 });
+
+describe('millMenu order', () => {
+  const groups = (entries: { role: MILL_ACTION }[][]) => entries.map(roles);
+
+  it('keeps every entry in its group and place', () => {
+    expect(
+      groups(
+        millMenu({ finished: false }, { brews: 2, merge: true, split: true }),
+      ),
+    ).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS, A.SPLIT, A.MERGE],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(
+      groups(
+        millMenu(
+          { finished: true },
+          { brews: 2, split: true, merged: true, inDetail: true },
+        ),
+      ),
+    ).toEqual([[A.EDIT], [A.SHOW_BREWS, A.SPLIT], [A.DELETE]]);
+    expect(groups(millMenu({ finished: true }, { brews: 0 }))).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.UNARCHIVE, A.DELETE],
+    ]);
+  });
+});

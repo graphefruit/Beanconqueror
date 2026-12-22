@@ -5,6 +5,7 @@ import {
   baristaTabs,
   connectMachine,
   createShotDataSet,
+  machineShot,
   openBaristaMode,
   openShotMenu,
   shotCard,
@@ -114,6 +115,50 @@ test.describe('the machine screen', () => {
     await expect(page.getByText('Reconnect needed')).toHaveCount(0);
   });
 
+  test.describe('a shot', () => {
+    // A browser has no folder for the graph, which the app logs and says.
+    test.use({
+      allowedConsoleErrors: [/flow profile of the shot not written/],
+    });
+
+    test('pulled at the machine is recorded and listed', async ({ page }) => {
+      const machine = await connectMachine(page);
+      const data = createShotDataSet([]);
+      Object.assign(data.SETTINGS[0], {
+        bluetooth_scale_espresso_stop_on_no_weight_change: true,
+      });
+      await startWithShots(page, data);
+      await openBaristaMode(page);
+      await expect(
+        page.getByRole('button', { name: 'Device connection: Connected' }),
+      ).toBeVisible();
+
+      // Not a whole number of seconds, where the last one may count or not.
+      await machine.play(machineShot(1, 8.5));
+
+      const message = page.getByRole('alertdialog');
+      await expect(message).toContainText(
+        'The shot was saved, but its graph could not be saved.',
+      );
+      await message.getByRole('button', { name: 'OK' }).click();
+      await dialogsClosed(page);
+      const shots = await storedShots(page);
+      // The browser makes the weight up, so only what the machine tells is known.
+      expect(
+        shots.map((shot) => [shot.pressure_profile, shot.water_volume_intake]),
+      ).toEqual([['P1', 17]]);
+      // A slow computer sends the last status late.
+      expect(shots[0].brew_time).toBeGreaterThanOrEqual(8);
+      expect(shots[0].brew_time).toBeLessThanOrEqual(10);
+
+      await baristaTabs(page).getByRole('tab', { name: 'Brews' }).click();
+      await expect(shotCards(page)).toHaveCount(1);
+      await expect(beanCardValue(shotCards(page), 'Brew profile')).toHaveText(
+        'P1',
+      );
+    });
+  });
+
   test.describe('without the machine', () => {
     // The app logs the failed connection check, as on a device without the machine nearby.
     test.use({
@@ -216,19 +261,19 @@ test.describe('the shot list', () => {
     ).toHaveCount(0);
 
     expect(await cardValues(page, TIMES.latest)).toEqual([
-      ['Beverage quantity', '36.1 gr'],
-      ['Desired beverage quantity', '36 gr'],
-      ['Time', '00:27'],
+      ['Beverage quantity', '36.1 g'],
+      ['Desired beverage quantity', '36 g'],
+      ['Brew time', '00:27'],
       ['Brew Temperature', '93.5'],
-      ['Profile', 'P1'],
+      ['Brew profile', 'P1'],
       ['Water volume intake', '41.2 ml'],
     ]);
     // A value of 0 is left out.
     expect(await cardValues(page, TIMES.today)).toEqual([
-      ['Beverage quantity', '40.4 gr'],
-      ['Desired beverage quantity', '40 gr'],
-      ['Time', '00:30'],
-      ['Profile', 'P2'],
+      ['Beverage quantity', '40.4 g'],
+      ['Desired beverage quantity', '40 g'],
+      ['Brew time', '00:30'],
+      ['Brew profile', 'P2'],
       ['Water volume intake', '47 ml'],
     ]);
   });
@@ -239,9 +284,9 @@ test.describe('the shot list', () => {
 
     await expect(shotCards(page)).toHaveCount(1);
     expect(await cardValues(page, TIMES.manual)).toEqual([
-      ['Beverage quantity', '30.2 gr'],
-      ['Time', '00:28'],
-      ['Profile', 'M'],
+      ['Beverage quantity', '30.2 g'],
+      ['Brew time', '00:28'],
+      ['Brew profile', 'M'],
       ['Water volume intake', '33 ml'],
     ]);
   });
@@ -362,7 +407,7 @@ test.describe('the statistics', () => {
       [1, 'Barista Mode Statistics'],
       [2, 'General'],
       [2, 'Accuracy Breakdown'],
-      [2, 'Brews by Pressure Profile'],
+      [2, 'Brews by brew profile'],
       [2, 'Average Water vs Liquid Output'],
     ]);
 

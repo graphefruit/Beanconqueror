@@ -41,10 +41,6 @@ import {
 import type { PluginListenerHandle } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import {
-  ActionsPopoverComponent,
-  popoverAction,
-} from '../../../components/actions-popover/actions-popover.component';
 import { ServerBean } from '../../../models/bean/serverBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
@@ -70,6 +66,8 @@ import {
   tagOutcome,
 } from '../../../stores/beans/bean-scan-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { AiImportFlow } from '../ai-import/ai-import-flow';
+import type { AiImportOutcome } from '../ai-import/ai-import.page';
 import { BeanScanCodeSheetComponent } from './bean-scan-code-sheet.component';
 import { SCAN_PLUGINS } from './scan-plugins';
 
@@ -81,7 +79,8 @@ export type BeanScanResult =
       /** The roaster's bean, loaded already. */
       readonly bean?: ServerBean;
     }
-  | { readonly kind: 'ai' | 'aiMulti' | 'manual' };
+  | { readonly kind: 'ai'; readonly outcome: AiImportOutcome }
+  | { readonly kind: 'manual' };
 
 type RecognisedCode = Extract<BeanScanResult, { link: string }>;
 
@@ -147,10 +146,11 @@ export class BeanScanComponent {
   private readonly beans = inject(BeanStore);
   private readonly intents = inject(IntentHandlerService);
   private readonly uiHelper = inject(UIHelper);
+  private readonly aiImportFlow = inject(AiImportFlow);
 
   public static readonly COMPONENT_ID = 'bean-scan';
 
-  /** Shows "AI-based import" beside "Enter code" (only with a provider). */
+  /** Shows "AI import" beside "Enter code" (only with a provider). */
   public readonly aiImport = input(false);
 
   protected readonly nfcPlatform: NfcPlatform = this.platform.is('ios')
@@ -296,37 +296,48 @@ export class BeanScanComponent {
     void this.finish(undefined);
   }
 
-  /** "AI-based import": one photo or several; the camera of the page ends first. */
-  protected async chooseAi(event: Event): Promise<void> {
-    this.sheetOpen = true;
-    // Called at once: the menu takes its name from the button of the event.
-    const picked = ActionsPopoverComponent.pick(this.modalController, {
-      id: 'bean-scan-ai-import',
-      openedBy: event,
-      items: [
-        popoverAction({
-          role: 'ai',
-          translationKey: 'AI_BEAN_IMPORT',
-          icon: 'camera-outline',
-        }),
-        popoverAction({
-          role: 'aiMulti',
-          translationKey: 'AI_BEAN_IMPORT_MULTI',
-          subtitleTranslationKey: 'AI_BEAN_IMPORT_MULTI_HINT',
-          icon: 'images-outline',
-        }),
-      ],
-      breakpoints: [0, 0.45],
-      initialBreakpoint: 0.45,
-    });
-    await this.pauseReading();
-    const role = await picked;
-    this.sheetOpen = false;
-    if (role === 'ai' || role === 'aiMulti') {
-      void this.finish({ kind: role });
+  /**
+   * "AI import": camera, light and NFC of the page end before the system
+   * camera opens, so neither holds the camera nor reads a tag meanwhile.
+   * The page closes with the result; cancelled, it reads again.
+   */
+  protected async startAiImport(): Promise<void> {
+    if (this.away() || this.finished) {
       return;
     }
-    await this.resumeReading();
+    this.sheetOpen = true;
+    await this.lightOff();
+    await this.pauseReading();
+    await this.cameraStart;
+    await this.stopCamera();
+    if (this.finished) {
+      // Closed while the camera stopped: the import does not start.
+      return;
+    }
+    const outcome = await this.aiImportFlow.run().catch((error: unknown) => {
+      this.uiLog.error('AI import could not be run', error);
+      return undefined;
+    });
+    this.sheetOpen = false;
+    if (this.finished) {
+      // Nobody takes the result any more; its photos go.
+      if (outcome !== undefined) {
+        await this.aiImportFlow.discard(outcome);
+      }
+      return;
+    }
+    if (outcome !== undefined) {
+      await this.finish({ kind: 'ai', outcome });
+      return;
+    }
+    this.focusAfterRender(() =>
+      this.host.nativeElement.querySelector('#bean-scan-title'),
+    );
+    // Starting the camera starts reading codes with it.
+    await this.startCamera();
+    if (this.nfcPlatform === 'android' && this.nfcState() === 'on') {
+      await this.startReading();
+    }
   }
 
   protected async enterCode(): Promise<void> {
@@ -422,7 +433,7 @@ export class BeanScanComponent {
 
   /** iPhone: "Read NFC" opens the system sheet; the camera and its hint pause meanwhile. */
   protected async readNfc(): Promise<void> {
-    if (this.nfcEvent() === 'reading') {
+    if (this.nfcEvent() === 'reading' || this.away()) {
       return;
     }
     clearTimeout(this.noCodeTimer);
@@ -519,7 +530,8 @@ export class BeanScanComponent {
   }
 
   private async cameraAllowedSince(): Promise<void> {
-    if (this.camera() !== 'denied') {
+    // Back from the system camera of the AI import, which may have asked.
+    if (this.camera() !== 'denied' || this.away()) {
       return;
     }
     const { camera } = await this.plugins.camera
@@ -631,6 +643,10 @@ export class BeanScanComponent {
 
   /** iPhone: the system sheet closed; camera, hint and focus come back. */
   private backFromSystemSheet(): void {
+    if (this.away()) {
+      // The AI import ended the reading; it starts the camera itself.
+      return;
+    }
     void this.startBarcodes();
     this.armNoCodeHint();
     this.focusAfterRender(() => this.nfcButton());
@@ -731,11 +747,17 @@ export class BeanScanComponent {
       .find((bean) => bean.internal_share_code === code)?.name;
   }
 
+  /**
+   * Codes and tags pause. The iPhone's system sheet ends with its reading, so
+   * it does not stay open over a problem or the import; the adapter ends it
+   * without telling, so its row reads as idle again here.
+   */
   private async pauseReading(): Promise<void> {
     clearTimeout(this.noCodeTimer);
     await this.stopBarcodes();
-    if (this.nfcPlatform === 'android') {
-      await this.stopNfc();
+    await this.stopNfc();
+    if (this.nfcEvent() === 'reading') {
+      this.nfcEvent.set('idle');
     }
   }
 

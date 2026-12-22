@@ -1,7 +1,8 @@
 import moment from 'moment';
 
+import { AppText } from '../../interfaces/i18n/appText';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
@@ -93,8 +94,6 @@ const KIND_KEYS: Readonly<Record<MillKind, string>> = {
   electric: 'MILL_KIND_ELECTRIC',
 };
 
-type Translate = (key: string, params?: Record<string, unknown>) => string;
-
 /**
  * What a grinder is: where a merged one went (`mergedName`), else its
  * installed burrs from two active burrs on, else its kind; undefined when
@@ -103,7 +102,7 @@ type Translate = (key: string, params?: Record<string, unknown>) => string;
 export function millLead(
   facts: Pick<MillCardFacts, 'kind' | 'installed'>,
   mergedName: string,
-  t: Translate,
+  t: AppText,
 ): string | undefined {
   if (mergedName) {
     return t('MILL_CARD_MERGED', { name: mergedName });
@@ -122,7 +121,7 @@ export function millLead(
 export function millSubline(
   facts: Pick<MillCardFacts, 'kind' | 'installed' | 'brews'>,
   mergedName: string,
-  t: Translate,
+  t: AppText,
   count: (brews: number) => string,
 ): string[] {
   return [
@@ -138,7 +137,7 @@ export function millSubline(
 export function millPickSubline(
   mill: Pick<Mill, 'model' | 'grind_scale'>,
   brews: number,
-  t: Translate,
+  t: AppText,
   count: (brews: number) => string,
 ): string {
   const kind = MILL_MODELS.find((model) => model.id === mill.model)?.kind;
@@ -164,7 +163,7 @@ export function lastUsedText(
   at: number | undefined,
   dateFormat: string,
   t: (key: string) => string,
-  now: moment.Moment = moment(),
+  now: moment.Moment,
 ): string | undefined {
   if (at === undefined || at < 0) {
     return undefined;

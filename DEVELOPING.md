@@ -413,18 +413,24 @@ statistics, start-up or backups.
   info, so the start includes the migration check but no migration. The import writes entries
   that already have their change info as well. The import test goes through Settings > Import with the generated ZIP.
 - Measured: start until the home screen is interactive, opening the brew list and scrolling it
-  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
-  (also sorted by last use),
+  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list,
+  opening the brew form from Home (until its fields show and the main thread is quiet, and the
+  longest frame from the tap), opening the bean list
+  (also sorted by last use), opening its sheet "Sort and filter" (also its longest frame),
   deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, the bean page of the statistics (in the period and the available beans) and the table of the brews per day over all time, export (from the tap until the app hands the ZIP to the
   browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
 - Saving a new and an edited brew (from the tap on Save until the toast and a quiet main thread)
   is measured with every tier but has no budget yet; its `PERF` lines (`brew save`, `brew edit`)
   set it once there are runs on an idle machine. `work` of `brew save` leaves out the form's fixed
   50 ms before it stores.
+- Changing the preparation or the grinder in the open brew form, which starts with the values of
+  the last brew, is measured with every tier as well (from the tap that takes the choice until its
+  chooser is gone and the form is quiet; `preparation change`, `grinder change`). No budget yet.
 - `e2e/perf/transitions.perf.ts` measures transitions between screens with 30,000 brews: from the
   tap until the next screen is shown and quiet, and the frames in between (longest frame, frames
-  over 50 ms; `recordFrames` in `perf.ts`). Today one case, switching between the tabs after each
-  was built once. No budgets yet; they follow from the first runs on an idle machine.
+  over 50 ms; `measureTap` in `perf.ts`; the first frame runs from the tap itself). Today: switching
+  between the tabs after each was built once, the grinder form and the grinder detail. No budgets
+  yet; they follow from the first runs on an idle machine.
 - The production build fails when the initial bundle (main script and styles) grows more than
   20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
   `angular.json`). Set both again from a new measurement when the bundle shrinks.
@@ -432,6 +438,16 @@ statistics, start-up or backups.
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
   30 s windows record frame times, long tasks and how long the graph showed old values
   (`LIVE_GRAPH_BUDGETS`). Run it alone with `pnpm e2e:perf e2e/perf/live-graph.perf.ts`.
+- The same spec measures the start that opens the live view by itself, also with milliseconds, and
+  the way back into the form after "Done" (`live view …`, `-g "live view"` runs them alone): from the
+  tap until the view draws the first reading, the longest frame, the long tasks and the longest time
+  the view then shows old readings. No budgets yet, but a run fails when a reading of the simulation
+  is missing in the saved brew.
+- The longest frame and the frames over 50 ms are those from the tap until it has settled. The start
+  into the live view, the way back and a changed field also count the frames of the quiet second
+  after it: there the drawing begins only once the content is shown, and holds up frames with work
+  too short for a long task. `e2e/perf/measure-tap.perf.ts` checks the measuring itself on a page
+  whose frames are known.
 - The brew charts count as drawn when every chart canvas of the segment has been painted on and
   nothing has painted on them for one second: the empty canvases are in the document long before
   their charts. The run records the painting calls on canvases for this (`brewChartsFirstDraw`,
@@ -511,7 +527,8 @@ Measure the same flows there:
      splash screen); stop when the home screen shows the brew count. For the native cold start,
      `adb shell am force-stop com.beanconqueror.app` followed by
      `adb shell am start -W -n com.beanconqueror.app/com.beanconqueror.MainActivity` prints
-     `TotalTime`.
+     `TotalTime`. It ends with the app's first frame, which the splash screen holds back until
+     the app hides it, so the value includes the web start up to then.
    - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
    - Beans tab; Profile > Statistics, then the page Brews.
@@ -557,7 +574,10 @@ run deletes the app's data.
 `e2e/perf/live-graph.perf.ts` on the phone: the live graph in the brew form and maximized while
 the browser's simulation feeds it (the test hides Capacitor from Ionic's platform detection for
 this, so no scale is needed), two 30 s windows each, `DEVICE_RUNS` runs (default 3) after a
-warm-up run. It measures only; the `DEVICE` lines are the baseline for changes to the graph.
+warm-up run. It also takes the start that opens the live view by itself, without and with
+milliseconds, and the way back into the form after a brew of 30 s; `-g "live view"` runs these
+alone. Their brews are saved to count the readings, and a lost reading fails the run. No budget is
+checked: the `DEVICE` lines are the baseline for changes to the graph.
 
 Two more specs check what only a phone shows; they pass or fail instead of measuring:
 
@@ -600,9 +620,10 @@ How it works:
   the local port `DEVICE_CDP_PORT` (default 9333). Playwright's experimental `_android` API is
   not used: it installs driver apps of its own on the phone.
 - Per data set (`DEVICE_TIERS`, default 0, 7,000 and 15,000 synthetic brews, each with 1,000
-  beans) the app's data is deleted, the data set is written into the running app's IndexedDB as
-  in `e2e/support/seed.ts`, and the app is stopped. The generated backup ZIP is copied into the
-  app's external files directory for the import.
+  beans) the app's data is deleted and the app started once. A plain file of the app then takes its
+  place in the WebView, so that the app cannot store anything over the data; the data set is written
+  into the app's IndexedDB as in `e2e/support/seed.ts`, and the app is stopped. The generated backup
+  ZIP is copied into the app's external files directory for the import.
 - Each run (`DEVICE_RUNS`, default 5) starts the app cold twice (`am force-stop`, caches kept):
   start, memory, brew list and saving a new brew; then start, bean list, export and import. The
   import puts the data set back for the next run.
@@ -721,8 +742,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
   passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
   have no listener at all.
-- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
-  queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
+- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders and in
+  `src/brew-session/**`, ESLint against the queue service, `AppEvent` and `new EventEmitter`
+  (see R2). Planned: the same for `src/stores/**`;
   `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
   `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
   frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`
@@ -748,8 +770,11 @@ description. Lint suppressions follow [Running tests](#running-tests).
   in tests and an undefined base class; 34 spec files patch `instance` or `getInstance`. A storage
   error is reported through `UIAlert.getInstance()?.` and is lost silently while `UIAlert` does not
   exist yet (`src/classes/storageClass.ts`, `src/services/uiStorage.ts`).
-- Enforced by: planned, without a new package: `no-restricted-imports` with `patterns` per `files`
-  block, `no-restricted-syntax` for `getInstance` and `static instance`, and
+- Enforced by: ESLint for `src/brew-session/**` (`eslint.config.mjs`, tested in
+  `e2e/layers.check.ts`): its imports, no `import()`, no `getInstance()`, no static `instance`; its
+  rules besides read no clock and no storage, start no timer and have no `let` outside a function.
+  Planned for the other layers, without a new package: `no-restricted-imports` with `patterns` per
+  `files` block, `no-restricted-syntax` for `getInstance` and `static instance`, and
   `@typescript-eslint/consistent-type-imports`, so edges made of types alone disappear; the existing
   uses frozen as suppressions. A ratchet on the number of cycles in `pnpm lint` (madge, 113 today,
   may only fall).
@@ -765,10 +790,11 @@ description. Lint suppressions follow [Running tests](#running-tests).
   - When a domain rule moves into a `*-rules.ts`, the old method delegates to it in the same commit
     or is deleted.
   - Known wrong behaviour gets a spec with one mechanism: `itKnownWrong(expectation, today, …)`
-    from `src/test-utils/known-wrong.ts` in a unit test. It fails as soon as the bug is fixed, and
-    on every exception. Playwright gets no pattern of its own and no `test.fail()`, which stays green
-    on any other failure too; end-to-end tests only check what is right. Ticket numbers do not belong
-    in the code.
+    from `src/test-utils/known-wrong.ts` in a unit test. It makes one claim, and fails as soon as
+    the bug is fixed and on every exception. A value that the same bug spoils in another test of the
+    file is `wrongToday(expectation)`, which asks for the right one once the bug is fixed.
+    Playwright gets no pattern of its own and no `test.fail()`, which stays green on any other
+    failure too; end-to-end tests only check what is right. Ticket numbers do not belong in the code.
 - Why: The overall unit test coverage is 60.6 %. The protection logic of the scale (outlier filter,
   barista mode, tare) sits in methods of 152 and 283 lines.
 - Enforced by: review; the failing run is part of the change's description.
@@ -780,8 +806,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   new. A rejected review is fixed in the branch; the branch is merged only after approval. Exception:
   live brewing is cut inside, step by step, with a test that the old and the new part do not
   overwrite the same brew.
-- Why: A switch doubles the test surface. The largest clones today (brew timer and timer, 227 lines)
-  are old parallel variants.
+- Why: A switch doubles the test surface. Old parallel variants are the largest clones: the brew timer
+  and the timer shared 227 lines until one clock counted for both.
 - Enforced by: review; the sign-off of each screen lists what was deleted.
 
 **R7. Size and clones are limited.**
@@ -949,7 +975,10 @@ change that rebuilds one of them, in addition to the rules above.
   brew graph are pinned with recorded scale sessions as fixtures.
 - Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
   fields; they cannot survive a rebuild and would hide what changed.
-- Enforced by: review; the rebuild change shows the pinning specs green before and after.
+- Enforced by: review; the rebuild change shows the pinning specs green before and after. For brewing
+  they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver. Its
+  contract is `brew-session-driver.ts`; `rendered-brew-driver.ts` is the driver of the rendered form
+  and page. A rebuild brings a driver of its own and changes neither the contract nor the tests.
 
 **R17. What happens after saving a brew lives in the runner.**
 
@@ -974,7 +1003,8 @@ change that rebuilds one of them, in addition to the rules above.
   `new Bean()`. Rules import neither stores nor classes from `src/classes`.
 - Why: Building a legacy instance pulls storages and UI services into the rules and closes import
   cycles.
-- Enforced by: review. Planned: a lint block for `src/stores/**/*-rules.ts`.
+- Enforced by: ESLint for `src/brew-session/rules/**`, otherwise review. Planned: a lint block for
+  `src/stores/**/*-rules.ts`.
 
 **R20. Settings and texts follow their signals.**
 
@@ -988,7 +1018,8 @@ change that rebuilds one of them, in addition to the rules above.
 **R21. One clock.**
 
 - Rule: Ages, "today" and other values that depend on the current time come from one shared clock
-  that ticks and is refreshed when the app resumes, never from `Date.now()` inside a `computed()`.
+  (`AppClock`) that ticks and is refreshed when the app resumes, never from `Date.now()` inside a
+  `computed()`.
 - Why: A `computed()` caches its first `Date.now()`; the bean age stays old after the app resumes.
   Several ways of reading "now" exist today.
 - Enforced by: review; a spec that advances the clock.
@@ -1015,28 +1046,79 @@ Before writing a helper, type, sheet opener, list or detail template or menu, lo
 review; a third one is merged in the same change. Extracting shared code into these places and
 switching a sibling screen to it is part of the change, not a separate one.
 
-| Need                                                       | Use                                        | Where                                                    |
-| ---------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- |
-| Format a number in the app language                        | `numberText()`, `stepDecimals()`           | `src/stores/core/number-text.ts`                         |
-| Plural translation key                                     | `pluralKey()`                              | `src/stores/core/plural-key.ts`                          |
-| Name key of a method type or style (unknown type included) | `typeNameKey()`, `styleKey()`              | `preparation-type-rules.ts`, `preparation-list-rules.ts` |
-| Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts`       |
-| Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                        |
-| Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`                    |
-| Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                        |
-| Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`               |
-| Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`                  |
-| Shared actions of an equipment menu; can it merge          | `runCommonAction()`, `canMerge()`          | `common-action.ts`, `archive-rules.ts`                   |
-| Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`             |
-| Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`                    |
-| Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                          |
-| Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                                     |
-| Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`               |
-| Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`                   |
-| Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                                     |
+| Need                                                                   | Use                                                                    | Where                                                         |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Format a number in the app language                                    | `numberText()`, `stepDecimals()`                                       | `src/stores/core/number-text.ts`                              |
+| A time as a clock, "0:42", "62:05", "1:02:03"                          | `clockText()`                                                          | `src/stores/core/clock-text.ts`                               |
+| Read a typed number (comma or point, grouping of the app)              | `typedDecimal()`, `positiveDecimal()`                                  | `src/stores/core/number-text.ts`                              |
+| A value of a brew or bean as shown and said (ratio, amount, time …)    | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …         | `src/stores/core/value-text.ts`                               |
+| Plural translation key                                                 | `pluralKey()`                                                          | `src/stores/core/plural-key.ts`                               |
+| Names as a list ("V60, Chemex and Kalita")                             | `listText()`                                                           | `src/stores/core/list-text.ts`                                |
+| Paragraphs of a translated text that breaks them with `<br>`           | `textParagraphs()`                                                     | `src/stores/core/text-paragraphs.ts`                          |
+| Views of a list card: list, sheet of a value, actions                  | `app-card-level-list`, `app-card-level-sheet`, `cardLevelActions()`    | `src/components/ui/`, `src/stores/core/card-level-actions.ts` |
+| Preview of a list card in a chosen view                                | `app-card-preview`                                                     | `src/components/ui/card-preview/`                             |
+| A list and its preview: segment on a phone, side by side on a tablet   | `app-fields-preview-split`                                             | `src/components/ui/fields-preview-split/`                     |
+| The text of a value of the brew card                                   | `brewCardText()`, `brewCardWords()`                                    | `src/app/brew/brew-card/brew-card-texts.ts`                   |
+| A brew card in a view: rating in the head, compact line, recipe pairs  | `brewCardView()`                                                       | `src/app/brew/brew-card/brew-card-texts.ts`                   |
+| The values of a card as a grid (columns by the card's width)           | `app-card-values` (pairs, `hiddenIn`), `fullAmong()`, `valuesAsList()` | `src/components/ui/card-values/`                              |
+| A brew card in a list with the heads of its day, opening and actions   | `app-brew-card-row`, `BrewCards`                                       | `src/app/brew/brew-card-row/`                                 |
+| Heads of days and months of the brew list sorted by date               | `withDayHeads()` (in the first card row of a day), `app-brew-day-head` | `brew-list-view-rules.ts`, `src/app/brew/brew-day-head/`      |
+| Day and month of a time on this device; a stored time made safe        | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
+| Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
+| The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
+| Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
+| Rating, heart (a toggle), snowflake and flame in the head of a card    | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
+| Compact line of a brew card                                            | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
+| A bean card in a view; the rest of a bag as shown and said             | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |
+| Four segments of a bag filled in proportion, red from a quarter        | `beanRemaining()`, `portionsRest()`                                    | `src/stores/beans/bean-card-rules.ts`                         |
+| Line below a bean name (what yields, age or since); origin as one text | `beanLine()`, `beanOrigin()`                                           | `src/stores/beans/bean-card-rules.ts`                         |
+| A number stored as text ("250", "12,50") read as a number              | `storedNumber()`, `numberField()`                                      | `src/classes/storedFields.ts`, `stored-entry-fields.ts`       |
+| A missing value at its place ("–"); a note as a cell                   | `heldEmpty()`, `noteCells()`                                           | `src/stores/core/value-text.ts`                               |
+| Line below the title in two lines, short forms, parts that yield       | `app-list-row fitSubline`, `sublineFit()`                              | `src/components/ui/list-row/`                                 |
+| A count that changes with the size of the window                       | `windowSizes()`                                                        | `src/classes/angular/window-size.ts`                          |
+| A number and its unit for a card (not parsed back from text)           | `figureText()`, `amountValue()`, `countFigure()`                       | `src/stores/core/value-text.ts`                               |
+| The user's text size as a signal                                       | `appTextScale()`, `measureTextScale()`                                 | `src/classes/angular/text-scale.ts`                           |
+| Head, marks (rating, heart), arrow and line of a brew or bean card     | `app-list-row objectCard`, `[bqMarks]`, `[bqBelow]`                    | `src/components/ui/list-row/`                                 |
+| Name key of a method type or style (unknown type included)             | `typeNameKey()`, `styleKey()`                                          | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
+| Search by name (case, accents, "ae" for "ä")                           | `nameMatches()`, `nameMatching()`                                      | `src/stores/core/name-match.ts`, `archive-list.ts`            |
+| List title in the bar once it has scrolled away                        | `app-bar-title` next to `app-list-head`                                | `src/components/ui/bar-title/`                                |
+| Open / archive list with archive row                                   | `archiveListRows()`, `ListShow`, `ListRow`                             | `src/stores/core/archive-list.ts`                             |
+| Store for a collection                                                 | `CollectionStore`                                                      | `src/stores/core/collection-store.ts`                         |
+| Copy JSON data so nothing is shared                                    | `jsonCopy()`                                                           | `src/stores/core/read-only.ts`                                |
+| Writes one after the other, held while an import reloads               | `writesInTurn()`                                                       | `src/stores/core/store-hub.ts`                                |
+| Save and report a failure to the user                                  | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
+| Read a stored entry into its model (legacy null, numbers)              | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
+| Equipment list page (grinders, water, vessels)                         | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
+| Archive, delete, undo for equipment                                    | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
+| Shared actions of an equipment menu; can it merge                      | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |
+| Ask before discarding unsaved input                                    | `DiscardGuard`                                                         | `src/services/discardGuard/discard-guard.ts`                  |
+| Close a full-screen view with Android back                             | `dismissOnHardwareBack()`                                              | `src/services/discardGuard/`                                  |
+| Equipment form in a modal or beside the list                           | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
+| Sheet title and hiding the drag handle from screen readers             | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
+| Open a sheet (phone height, tablet dialog) and close it                | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
+| Order of a sheet "More actions": head, main action and by use, end     | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
+| Full-width Save in a form footer, off while it saves                   | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
+| Choose one or several values in a sheet                                | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |
+| A row that opens a choice or sheet, one button at its end ("Brew")     | `app-choice-row` (`action`, `actionName`, `act`)                       | `src/components/ui/choice-row/`                               |
+| Pick a bean, grinder, preparation … in a form                          | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
+| Ticks, chosen row and result of an equipment chooser                   | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
+| Rows, chips, empty state, list head, split view                        | the building blocks                                                    | `src/components/ui/`                                          |
+| A form value as a cell; cells in columns by width                      | `app-cell`, `app-cell-grid`                                            | `src/components/ui/cell/`, `cell-grid/`                       |
+| Symbol of the currency of the settings                                 | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
+| A single value of a form as a row, label and value                     | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
+| One of a few short words (segment), "More fields · n"                  | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
+| Roast degree as five colour fields                                     | `app-roast-swatches`                                                   | `src/components/ui/roast-swatches/`                           |
+| Arrow keys, Home/End and Tab stop of a radio group                     | `radioKeyTarget()`, `chooseByKey()`                                    | `src/components/ui/radio-keys/`                               |
+| An empty origin of a bean                                              | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
+| Focus an element Ionic has not rendered or shown yet                   | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
+| Focus an element after the render that shows it                        | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
+| A sentence under or above a button, said with the button               | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
+| Suggestions while typing in a field (combobox, keys, ARIA)             | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
+| Say how many suggestions a field shows                                 | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
+| Count values across entries, without blanks                            | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 
-The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
-there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to
+The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
+`src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
 `Intl` or `toLocale*String`: it is not a valid language tag and throws.
 
 ## Building and Running Beanconqueror

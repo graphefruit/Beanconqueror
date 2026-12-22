@@ -3,6 +3,8 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTypes';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import type { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 type Switches = Settings['default_last_coffee_parameters'];
@@ -28,6 +30,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
   let beans: Record<string, { finished: boolean; config: { uuid: string } }>;
   let mills: Record<string, { finished: boolean; config: { uuid: string } }>;
   let brews: Brew[];
+  let markForCheck: jasmine.Spy;
 
   beforeEach(() => {
     settings = new Settings();
@@ -42,6 +45,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
     beans = {};
     mills = {};
     brews = [];
+    markForCheck = jasmine.createSpy('markForCheck');
 
     const data = new Brew();
     spyOn(data, 'getPreparation').and.returnValue(preparation);
@@ -53,6 +57,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       millStore: { entries: () => Object.values(mills) },
       uiBrewStorage: { getAllEntries: () => brews },
       uiPreparationStorage: { getByUUID: () => undefined },
+      changeDetectorRef: { markForCheck },
     });
   });
 
@@ -183,6 +188,22 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       expect(component.data.grind_size).toBe('14');
     });
 
+    it('presets with the newest brew also when an old one was stored in milliseconds', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+      switchOn(settings.default_last_coffee_parameters, 'grind_size');
+      // November 2023 in milliseconds, as old app versions stored it.
+      const old = source({ grind_size: '10' });
+      old.config.unix_timestamp = 1_700_000_000_000;
+      // June 2025 in seconds.
+      const newest = source({ grind_size: '14' });
+      newest.config.unix_timestamp = 1_750_000_000;
+      brews = [old, newest];
+
+      await component['__loadLastBrew']();
+
+      expect(component.data.grind_size).toBe('14');
+    });
+
     it('presets nothing when presetting is switched off', async () => {
       switchOn(settings.default_last_coffee_parameters, 'grind_size');
       brews = [source({ grind_size: '14' })];
@@ -190,6 +211,92 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       await component['__loadLastBrew']();
 
       expect(component.data.grind_size).toBe('');
+    });
+  });
+
+  describe('a field switched out of the form', () => {
+    it('is not preset, and is again once it is back in the form', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'grind_size', 'note');
+      settings.manage_parameters.grind_size = false;
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('');
+      expect(component.data.note).toBe('Sweet');
+      expect(settings.default_last_coffee_parameters.grind_size).toBeTrue();
+
+      settings.manage_parameters.grind_size = true;
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('12');
+    });
+
+    it('is not repeated', async () => {
+      switchOn(settings.repeat_coffee_parameters, 'grind_weight', 'note');
+      settings.manage_parameters.grind_weight = false;
+
+      await repeat(source({}));
+
+      expect(component.data.grind_weight).toBe(0);
+      expect(component.data.note).toBe('Sweet');
+    });
+
+    it('takes no bean when the bean is out of the form', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'bean_type');
+      settings.manage_parameters.bean_type = false;
+      beans['bean-a'] = { finished: false, config: { uuid: 'bean-a' } };
+      component.data.bean = 'bean-new';
+
+      await presetFromLastBrew(source({ bean: 'bean-a' }));
+
+      expect(component.data.bean).toBe('bean-new');
+    });
+
+    it('follows the form of a preparation with its own parameters', async () => {
+      preparation.use_custom_parameters = true;
+      preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+      switchOn(preparation.repeat_coffee_parameters, 'note', 'grind_size');
+      preparation.manage_parameters.note = false;
+      settings.manage_parameters.grind_size = false;
+
+      await repeat(source({}));
+
+      expect(component.data.note).toBe('');
+      expect(component.data.grind_size).toBe('12');
+    });
+
+    it('follows the switches stored by an old preparation', async () => {
+      const old = new Preparation();
+      old.initializeByObject({
+        use_custom_parameters: true,
+        style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
+        // Stored before the vessel and the note could be switched.
+        manage_parameters: { grind_size: true, set_last_coffee_brew: true },
+        default_last_coffee_parameters: { grind_size: true, note: true },
+        repeat_coffee_parameters: { repeat_coffee_active: false },
+      } as unknown as IPreparation);
+      component.choosenPreparation = old;
+      (component.data.getPreparation as jasmine.Spy).and.returnValue(old);
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('12');
+      expect(component.data.note).toBe('');
+    });
+
+    it('keeps the water of an espresso, which its form hides but whose switch is on', async () => {
+      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+      switchOn(settings.repeat_coffee_parameters, 'brew_quantity');
+
+      await repeat(source({}));
+
+      expect(component.data.brew_quantity).toBe(250);
+
+      settings.manage_parameters.brew_quantity = false;
+      component.data.brew_quantity = 0;
+      await repeat(source({}));
+
+      expect(component.data.brew_quantity).toBe(0);
     });
   });
 
@@ -248,6 +355,24 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
 
       expect(component.data.grind_size).toBe('14');
     });
+    it('presets with the newest brew of that method also when an old one was stored in milliseconds', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+      const old = source({
+        grind_size: '10',
+        method_of_preparation: 'prep-v60',
+      });
+      old.config.unix_timestamp = 1_700_000_000_000;
+      const newest = source({
+        grind_size: '14',
+        method_of_preparation: 'prep-v60',
+      });
+      newest.config.unix_timestamp = 1_750_000_000;
+      brews = [old, newest];
+
+      await brewAt(v60);
+
+      expect(component.data.grind_size).toBe('14');
+    });
   });
 
   describe('repeating a brew', () => {
@@ -287,6 +412,11 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
 
     it('sets no timer whose field the repeated brew has taken away meanwhile', async () => {
       switchOn(
+        settings.manage_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+      );
+      switchOn(
         settings.repeat_coffee_parameters,
         'mill_timer',
         'brew_temperature_time',
@@ -318,6 +448,61 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       } finally {
         jasmine.clock().uninstall();
       }
+    });
+
+    it('takes the times into the brew while their fields are not built yet', async () => {
+      // The fields below the blocks are built a few frames after the form
+      // opens; a field built then starts with the time in the brew.
+      settings.brew_milliseconds = true;
+      switchOn(
+        settings.manage_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+      );
+      switchOn(
+        settings.repeat_coffee_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+        'brew_time',
+      );
+
+      await repeat(
+        source({
+          mill_timer: 5,
+          mill_timer_milliseconds: 100,
+          brew_temperature_time: 30,
+          brew_temperature_time_milliseconds: 200,
+          brew_time: 28,
+          brew_time_milliseconds: 300,
+        }),
+      );
+
+      expect(component.data.mill_timer).toBe(5);
+      expect(component.data.mill_timer_milliseconds).toBe(100);
+      expect(component.data.brew_temperature_time).toBe(30);
+      expect(component.data.brew_temperature_time_milliseconds).toBe(200);
+      expect(component.data.brew_time).toBe(28);
+      expect(component.data.brew_time_milliseconds).toBe(300);
+    });
+
+    it('refreshes the form with the values before the preparation device loads', async () => {
+      // The method stays the same, so no signal tells the form; a tick
+      // during the device's await found it stale (NG0100).
+      switchOn(settings.repeat_coffee_parameters, 'grind_weight');
+      let markedWhenDeviceLoads = false;
+      Object.assign(component, {
+        brewBrewingPreparationDeviceEl: {
+          instancePreparationDevice: async () => {
+            markedWhenDeviceLoads =
+              markForCheck.calls.count() > 0 &&
+              component.data.grind_weight === 18;
+          },
+        },
+      });
+
+      await repeat(source({}));
+
+      expect(markedWhenDeviceLoads).toBeTrue();
     });
   });
 });

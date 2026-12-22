@@ -4,12 +4,17 @@ import { expect, test } from './fixtures';
 import { axe, doubleTextSize, expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
+import { addSanremo } from './support/brew-methods';
+import { startWithFirstBrew } from './support/first-brew';
 import { logPage } from './support/info';
 import { measureLayout } from './support/layout';
-import { profileHub, showProfileHub } from './support/profile';
+import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
+  cardWith,
   devicePage,
+  devicePageLayout,
+  deviceRowNameStarts,
   holdSlidersLocked,
   moveSlider,
   openDevicePage,
@@ -21,6 +26,10 @@ import {
   switchOn,
   type StoredSettings,
 } from './support/settings';
+import {
+  expectRowsRoundedLikeCard,
+  rowPictureSizes,
+} from './support/small-screen';
 import { mainTabName } from './support/texts';
 
 /**
@@ -264,6 +273,79 @@ for (const name of ['Scale', 'Live graph'] as const) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('a device page centres its title, starts its rows at one edge in one size, folds the expert values into one card and shows its sliders in the accent', async ({
+  page,
+}) => {
+  await startOnSettings(page, undefined, 'Devices');
+  await openDevicePage(page, 'Scale');
+  await devicePage(page)
+    .getByRole('button', { name: /^Troubleshooting & expert/ })
+    .click();
+  await expectRowsRoundedLikeCard(
+    cardWith(devicePage(page), /Troubleshooting & expert/),
+  );
+  const scale = await devicePageLayout(page);
+  expect(Math.abs(scale.titleOffset)).toBeLessThanOrEqual(1);
+  expect(scale.foldIsOneCard).toBe(true);
+  // 12 below the card above, a line under the open head (concept frame).
+  expect(scale.foldGap).toBeCloseTo(12, 0);
+  expect(scale.foldDivider).toBe(1);
+  // The knob takes the accent after its colour transition; poll until it settled.
+  await expect
+    .poll(async () => (await devicePageLayout(page)).slidersInAccent)
+    .toBe(true);
+  const [edge] = Object.values(scale.labelStarts);
+  expect(edge).toBeGreaterThanOrEqual(12);
+  for (const [row, start] of Object.entries(scale.labelStarts)) {
+    expect(Math.abs(start - edge), row).toBeLessThanOrEqual(1);
+  }
+  const [size] = Object.values(scale.labelSizes);
+  for (const [row, each] of Object.entries(scale.labelSizes)) {
+    expect(each, row).toBe(size);
+  }
+
+  await backToDevices(page);
+  await openDevicePage(page, 'Live graph');
+  const graph = await devicePageLayout(page);
+  expect(Math.abs(graph.titleOffset)).toBeLessThanOrEqual(1);
+  await expect
+    .poll(async () => (await devicePageLayout(page)).slidersInAccent)
+    .toBe(true);
+  for (const [row, each] of Object.entries(graph.labelSizes)) {
+    expect(each, row).toBe(size);
+  }
+});
+
+test('the devices group starts the names of devices and machines at one edge, the method tiles of Fields stay 40', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BREW_TEST_START });
+  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+    addSanremo(data);
+  });
+  await openSettings(page, 'Devices');
+  await expect(
+    settingsPage(page).getByRole('button', { name: /^Sanremo YOU/ }),
+  ).toBeVisible();
+  const starts = await deviceRowNameStarts(page);
+  expect(Object.keys(starts)).toContain('Sanremo YOU');
+  expect(Object.keys(starts)).toContain('Scale');
+  for (const [row, start] of Object.entries(starts)) {
+    expect(start, row).toBeCloseTo(starts['Scale'], 0);
+  }
+  // The column of the device symbols is the devices group's own: list tiles keep 40.
+  expect(await rowPictureSizes(page)).toContain(34);
+
+  await openFromProfile(page, 'Fields');
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  const tiles = await rowPictureSizes(page);
+  expect(tiles.length).toBeGreaterThan(0);
+  expect(
+    tiles.every((size) => size === 40),
+    tiles.join(', '),
+  ).toBe(true);
+});
 
 test('a graph colour is stored and reset after the question', async ({
   page,

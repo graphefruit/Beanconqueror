@@ -46,6 +46,7 @@ import { Mill } from '../../../classes/mill/mill';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
@@ -128,6 +129,7 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
   ],
   imports: [
     TranslatePipe,
+    SaveLineComponent,
     FormField,
     PhotoAddComponent,
     StepperComponent,
@@ -275,6 +277,7 @@ export class MillFormComponent implements OnInit {
     photos: () => this.photos(),
   });
   protected readonly headingLevel = this.equipment.headingLevel;
+  protected readonly saving = this.equipment.saving;
 
   protected readonly openedBurr = computed(() => {
     const focus = this.focus();
@@ -413,7 +416,11 @@ export class MillFormComponent implements OnInit {
       ?.focus();
   }
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.equipment.run(() => this.store());
+  }
+
+  private async store(): Promise<void> {
     if (
       this.millForm.name().invalid() ||
       this.draft().burrs.some((burr) => isBlank(burr.name))

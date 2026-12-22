@@ -1,3 +1,5 @@
+import type { AiImportStage } from '../../stores/beans/bean-ai-import-rules';
+
 /**
  * Steps in the AI bean import process.
  * Used for error tracking and debugging.
@@ -39,3 +41,6 @@ export function createAIBeanImportError(
   error.originalError = originalError;
   return error;
 }
+
+/** Told each step of an import as it starts, for the waiting page. */
+export type AiImportProgress = (stage: AiImportStage) => void;

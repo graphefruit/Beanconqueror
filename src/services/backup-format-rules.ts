@@ -2,7 +2,9 @@ import { CHANGE_TRACKED_COLLECTIONS } from '../classes/changeTracking/changeTrac
 import {
   DELETION_JOURNAL_STORAGE_KEY,
   LAST_RESTORE_STORAGE_KEY,
+  LOCAL_ONLY_STORAGE_KEYS,
 } from '../classes/changeTracking/localStorageKeys';
+import { withoutSettingsSecrets } from '../classes/settings/settingsSecrets';
 import { IRestoreNote } from '../interfaces/changeTracking/iRestoreNote';
 import { canBeImportedAgain } from './preImportBackup/pre-import-backup.service';
 
@@ -33,6 +35,99 @@ export const EXPORT_CHUNKING_CONFIG = [
     chunkSize: 250,
   },
 ];
+
+/** The name of part `index` of the list `fileName` names in a split export. */
+export function chunkFileName(fileName: string, index: number): string {
+  return `Beanconqueror_${fileName}_${index}.json`;
+}
+
+/**
+ * The files of an export of `_data`, the values of UIStorage.export(): the
+ * content of Beanconqueror.json and the further parts of the split lists.
+ * `_data` itself is not changed.
+ */
+export function exportFiles(_data: Record<string, unknown>): {
+  main: Record<string, unknown>;
+  parts: { fileName: string; content: unknown[] }[];
+} {
+  // A shallow copy is enough: keys are only removed from it and values
+  // only replaced, so the values read are never changed.
+  const main = { ..._data };
+  // Values that belong to this installation never leave it.
+  for (const key of LOCAL_ONLY_STORAGE_KEYS) {
+    delete main[key];
+  }
+  if (Array.isArray(main.SETTINGS)) {
+    // Backup files leave the device, so credentials are never written into them.
+    main.SETTINGS = main.SETTINGS.map((_settings: unknown) =>
+      withoutSettingsSecrets(_settings),
+    );
+  }
+  const parts: { fileName: string; content: unknown[] }[] = [];
+  for (const c of EXPORT_CHUNKING_CONFIG) {
+    const entry = _data?.[c.propertyName];
+    if (!Array.isArray(entry) || entry.length === 0) {
+      continue;
+    }
+    for (let i = 0; i < entry.length; i += c.chunkSize) {
+      const chunk = entry.slice(i, i + c.chunkSize);
+      if (i === 0) {
+        // The first part stays in the main file.
+        main[c.propertyName] = chunk;
+      } else {
+        parts.push({
+          fileName: chunkFileName(c.fileName, i / c.chunkSize),
+          content: chunk,
+        });
+      }
+    }
+  }
+  return { main, parts };
+}
+
+/**
+ * Why the further parts of a split export cannot be joined to `_main`, the
+ * content of its Beanconqueror.json, or null. `_fileNames` are the files in
+ * the zip. A missing part would leave out every part after it, so all data
+ * would be replaced with a part of the backup.
+ */
+export function splitExportJoinProblem(
+  _main: unknown,
+  _fileNames: readonly string[],
+): string | null {
+  const record = (_main ?? {}) as Record<string, unknown>;
+  for (const c of EXPORT_CHUNKING_CONFIG) {
+    const partName = new RegExp(
+      `^Beanconqueror_${c.fileName}_([1-9]\\d*)\\.json$`,
+    );
+    const parts = new Set(
+      _fileNames
+        .map((name) => partName.exec(name)?.[1])
+        .filter((index) => index !== undefined)
+        .map(Number),
+    );
+    if (parts.size === 0) {
+      continue;
+    }
+    if (!Array.isArray(record[c.propertyName])) {
+      return `The main file holds no list ${c.propertyName}, which further files of the export continue`;
+    }
+    for (let i = 1; i < Math.max(...parts); i++) {
+      if (!parts.has(i)) {
+        return `The part ${chunkFileName(c.fileName, i)} of the export is missing`;
+      }
+    }
+  }
+  return null;
+}
+
+/** A split export of which a part is missing; the message says which. */
+export class IncompleteExportError extends Error {
+  constructor(_problem: string) {
+    super(_problem);
+    this.name = 'IncompleteExportError';
+  }
+}
 
 /** A chosen file that is no backup of Beanconqueror; the message says why. */
 export class NotABackupError extends Error {

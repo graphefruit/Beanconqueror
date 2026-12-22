@@ -4,6 +4,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../classes/preparation/preparationTool';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
@@ -30,7 +31,7 @@ describe('PreparationCommands', () => {
   let storage: UIPreparationStorage;
   let commands: PreparationCommands;
 
-  const stored = () => db.values.get('PREPARATION') as IPreparation[];
+  const stored = () => db.entries<IPreparation>('PREPARATION');
   const storedOne = (uuid: string) =>
     stored().find((preparation) => preparation.config.uuid === uuid);
   const form = (uuid: string) => {
@@ -193,51 +194,137 @@ describe('PreparationCommands', () => {
     expect(TestBed.inject(PreparationStore).entries()[0].name).toBe('V60');
   });
 
-  it('stores the custom parameters and nothing else the dialog holds', async () => {
-    const dialog = form('a');
-    dialog.use_custom_parameters = true;
-    dialog.manage_parameters.grind_size = false;
-    dialog.default_last_coffee_parameters.brew_temperature = false;
-    dialog.visible_list_view_parameters.brew_time = false;
-    dialog.repeat_coffee_parameters.coffee_type = false;
-    dialog.brew_order.before.grind_size = 7;
-    dialog.name = 'Not stored';
-    dialog.tools = [];
-    const writes = db.writes('PREPARATION');
+  describe('custom parameters', () => {
+    it('merges the switches that change into what is stored, in one write', async () => {
+      const writes = db.writes('PREPARATION');
 
-    expect(await commands.saveCustomParameters(dialog)).toBeTrue();
+      expect(
+        await commands.saveCustomParameters('a', {
+          use_custom_parameters: true,
+          manage_parameters: { grind_size: false },
+          default_last_coffee_parameters: { brew_temperature: false },
+          brew_order: { before: { grind_size: 7 } },
+        }),
+      ).toBeTrue();
 
-    expect(db.writes('PREPARATION')).toBe(writes + 1);
-    const preparation = storedOne('a');
-    expect(preparation.use_custom_parameters).toBeTrue();
-    expect(preparation.manage_parameters.grind_size).toBeFalse();
-    expect(preparation.manage_parameters.brew_time).toBeTrue();
-    expect(
-      preparation.default_last_coffee_parameters.brew_temperature,
-    ).toBeFalse();
-    expect(preparation.visible_list_view_parameters.brew_time).toBeFalse();
-    expect(preparation.repeat_coffee_parameters.coffee_type).toBeFalse();
-    expect(preparation.brew_order.before.grind_size).toBe(7);
-    expect(preparation.name).toBe('V60');
-    expect(preparation.tools.map((tool) => tool.name)).toEqual(['Kettle']);
-    expect(preparation.config.rev).toBe(4);
-    // The legacy storage, which the brew form reads, has them too.
-    expect(storage.getByUUID('a').manage_parameters.grind_size).toBeFalse();
-    expect(storage.getByUUID('a').use_custom_parameters).toBeTrue();
+      expect(db.writes('PREPARATION')).toBe(writes + 1);
+      const preparation = storedOne('a');
+      expect(preparation.use_custom_parameters).toBeTrue();
+      expect(preparation.manage_parameters.grind_size).toBeFalse();
+      // The switches it does not name stay as stored.
+      expect(preparation.manage_parameters.brew_time).toBeTrue();
+      expect(
+        preparation.default_last_coffee_parameters.brew_temperature,
+      ).toBeFalse();
+      expect(preparation.brew_order.before.grind_size).toBe(7);
+      expect(preparation.name).toBe('V60');
+      expect(preparation.tools.map((tool) => tool.name)).toEqual(['Kettle']);
+      expect(preparation.config.rev).toBe(4);
+      // The legacy storage, which the brew form reads, has them too.
+      expect(storage.getByUUID('a').manage_parameters.grind_size).toBeFalse();
+      expect(storage.getByUUID('a').use_custom_parameters).toBeTrue();
+    });
+
+    it('keeps the views of the card when a switch of the form changes after them', async () => {
+      await commands.saveCardView('a', {
+        visible_list_view_parameters: { water: true },
+        card_view: { compact: ['rating'] },
+      });
+
+      await commands.saveCustomParameters('a', {
+        manage_parameters: { grind_size: false },
+      });
+
+      expect(storedOne('a').card_view).toEqual({ compact: ['rating'] });
+      expect(storedOne('a').visible_list_view_parameters.water).toBeTrue();
+      expect(storedOne('a').manage_parameters.grind_size).toBeFalse();
+    });
+
+    it('takes the views over whole with the own fields and back', async () => {
+      await commands.saveCardView('a', { card_view: { detailed: ['water'] } });
+
+      await commands.saveCustomParameters('a', {
+        use_custom_parameters: true,
+        card_view: { compact: [] },
+      });
+      expect(storedOne('a').card_view).toEqual({ compact: [] });
+
+      await commands.saveCustomParameters('a', {
+        use_custom_parameters: false,
+        card_view: { detailed: ['water'] },
+      });
+      expect(storedOne('a').card_view).toEqual({ detailed: ['water'] });
+    });
+
+    it('reads data of older versions: no views, foreign keys in the order, missing switches', async () => {
+      const old = storedPreparation('o', { name: 'Old' });
+      delete old.card_view;
+      (old as unknown as Record<string, unknown>).manage_parameters = {
+        grind_size: true,
+      };
+      db.values.set('PREPARATION', [...stored(), old]);
+      await storage.reinitializeStorage();
+      await commands.saveCardView('o', {
+        card_view: { order: ['zz_newer' as never, 'tds'] },
+      });
+
+      expect(
+        await commands.saveCustomParameters('o', {
+          manage_parameters: { tds: false },
+        }),
+      ).toBeTrue();
+
+      const preparation = storedOne('o');
+      expect(preparation.manage_parameters).toEqual(
+        jasmine.objectContaining({ grind_size: true, tds: false }),
+      );
+      expect(preparation.card_view?.order as string[]).toEqual([
+        'zz_newer',
+        'tds',
+      ]);
+    });
+
+    it('keeps the custom parameters as stored when they could not be saved', async () => {
+      db.failingWrites.add('PREPARATION');
+
+      expect(
+        await commands.saveCustomParameters('a', {
+          use_custom_parameters: true,
+        }),
+      ).toBeFalse();
+
+      expect(storedOne('a').use_custom_parameters).toBeFalse();
+      expect(storage.getByUUID('a').use_custom_parameters).toBeFalse();
+      db.failingWrites.delete('PREPARATION');
+      expect(
+        await commands.saveCustomParameters('x', {
+          use_custom_parameters: true,
+        }),
+      ).toBeFalse();
+    });
   });
 
-  it('keeps the custom parameters as stored when they could not be saved', async () => {
-    const dialog = form('a');
-    dialog.use_custom_parameters = true;
-    db.failingWrites.add('PREPARATION');
+  describe('views of the card', () => {
+    it('merges a change into what is stored, keeping a change made in between', async () => {
+      const writes = db.writes('PREPARATION');
+      expect(
+        await commands.saveCardView('a', {
+          visible_list_view_parameters: { water: true },
+          card_view: { compact: ['brew_time'] },
+        }),
+      ).toBeTrue();
+      expect(
+        await commands.saveCardView('a', { card_view: { order: ['tds'] } }),
+      ).toBeTrue();
 
-    expect(await commands.saveCustomParameters(dialog)).toBeFalse();
-
-    expect(storedOne('a').use_custom_parameters).toBeFalse();
-    expect(storage.getByUUID('a').use_custom_parameters).toBeFalse();
-    const missing = new Preparation();
-    missing.config.uuid = 'x';
-    expect(await commands.saveCustomParameters(missing)).toBeFalse();
+      expect(db.writes('PREPARATION')).toBe(writes + 2);
+      const preparation = storedOne('a');
+      expect(preparation.card_view).toEqual({
+        compact: ['brew_time'],
+        order: ['tds'],
+      });
+      expect(preparation.visible_list_view_parameters.water).toBeTrue();
+    });
   });
 
   describe('showing TDS everywhere', () => {
@@ -287,20 +374,24 @@ describe('PreparationCommands', () => {
   });
 
   describe('with the connected device', () => {
-    function withDevice(uuid: string) {
-      const dialog = form(uuid);
-      dialog.name = 'Not from the dialog';
-      dialog.connectedPreparationDevice.type = PreparationDeviceType.XENIA;
-      dialog.connectedPreparationDevice.url = 'http://192.168.1.20';
-      dialog.connectedPreparationDevice.customParams = { apiVersion: 'V2' };
-      return dialog;
-    }
+    const xenia = (device: IConnectedPreparationDevice) => ({
+      ...device,
+      type: PreparationDeviceType.XENIA,
+      url: 'http://192.168.1.20',
+      customParams: { apiVersion: 'V2' },
+    });
 
-    it('stores only the device, as a copy', async () => {
+    it('stores only the device the change makes of the stored one, as a copy', async () => {
       const writes = db.writes('PREPARATION');
-      const dialog = withDevice('a');
+      let handedOut = {} as IConnectedPreparationDevice;
 
-      expect(await commands.saveConnectedDevice(dialog)).toBeTrue();
+      expect(
+        await commands.saveConnectedDevice('a', (device) => {
+          expect(device.type).toBe(PreparationDeviceType.NONE);
+          handedOut = xenia(device);
+          return handedOut;
+        }),
+      ).toBeTrue();
 
       expect(db.writes('PREPARATION')).toBe(writes + 1);
       const preparation = storedOne('a');
@@ -313,7 +404,7 @@ describe('PreparationCommands', () => {
       });
       expect(preparation.name).toBe('V60');
       expect(preparation.config.rev).toBe(4);
-      dialog.connectedPreparationDevice.url = 'changed';
+      handedOut.url = 'changed';
       expect(
         TestBed.inject(PreparationStore).entries()[0].connectedPreparationDevice
           .url,
@@ -324,17 +415,35 @@ describe('PreparationCommands', () => {
       );
     });
 
+    it('starts each change from the device the one before stored', async () => {
+      const param =
+        (key: string, value: unknown) =>
+        (device: IConnectedPreparationDevice) => ({
+          ...device,
+          customParams: { ...device.customParams, [key]: value },
+        });
+
+      expect(
+        await Promise.all([
+          commands.saveConnectedDevice('a', param('deckLight', 40)),
+          commands.saveConnectedDevice('a', param('purgeSeconds', 3)),
+        ]),
+      ).toEqual([true, true]);
+
+      expect(storedOne('a').connectedPreparationDevice.customParams).toEqual(
+        jasmine.objectContaining({ deckLight: 40, purgeSeconds: 3 }),
+      );
+    });
+
     it('keeps the device as stored when it could not be saved', async () => {
       db.failingWrites.add('PREPARATION');
 
-      expect(await commands.saveConnectedDevice(withDevice('a'))).toBeFalse();
+      expect(await commands.saveConnectedDevice('a', xenia)).toBeFalse();
 
       expect(storedOne('a').connectedPreparationDevice.type).toBe(
         PreparationDeviceType.NONE,
       );
-      const missing = withDevice('a');
-      missing.config.uuid = 'x';
-      expect(await commands.saveConnectedDevice(missing)).toBeFalse();
+      expect(await commands.saveConnectedDevice('x', xenia)).toBeFalse();
     });
   });
 
@@ -392,6 +501,47 @@ describe('PreparationCommands', () => {
       expect(storedOne('a').tools.map((tool) => tool.name)).toEqual([
         'Kettle',
         'Scale',
+      ]);
+    });
+
+    it('adds several tools with one save', async () => {
+      const tool = (name: string) => ({
+        name,
+        archived: false,
+        config: { uuid: name, unix_timestamp: 1 },
+      });
+
+      expect(
+        await commands.saveTool('a', tool('Scale'), tool('Timer')),
+      ).toBeTrue();
+
+      const preparation = storedOne('a');
+      expect(preparation.tools.map((t) => t.name)).toEqual([
+        'Kettle',
+        'Scale',
+        'Timer',
+      ]);
+      expect(preparation.config.rev).toBe(4);
+    });
+
+    it('replaces a tool the method has and adds a new one, without doubling', async () => {
+      const kettle = storedOne('a').tools[0];
+
+      expect(
+        await commands.saveTool(
+          'a',
+          { ...kettle, name: 'Kettle 02' },
+          {
+            name: 'Scale',
+            archived: false,
+            config: { uuid: 'scale', unix_timestamp: 1 },
+          },
+        ),
+      ).toBeTrue();
+
+      expect(storedOne('a').tools.map((t) => [t.config.uuid, t.name])).toEqual([
+        [kettle.config.uuid, 'Kettle 02'],
+        ['scale', 'Scale'],
       ]);
     });
 

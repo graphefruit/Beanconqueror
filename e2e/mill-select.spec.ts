@@ -3,6 +3,11 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { BEAN_TEST_NOW, dialogsClosed } from './support/beans';
 import { chooseInBrewSelect, openAddBrew, saveBrew } from './support/brew-form';
+import {
+  brewPropertyRow,
+  brewPropertySheet,
+  openBrewProperty,
+} from './support/brew-list';
 import { createMillDataSet, MILLS } from './support/mills';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
@@ -149,43 +154,38 @@ test('the brew filter chooses several grinders', async ({ page }) => {
   await seedDatabase(page, data);
   await page.goto('/');
   await page.getByRole('tab', { name: /^Brews/ }).click();
-  await page
-    .getByRole('button', { name: 'Filter brews' })
-    .filter({ visible: true })
-    .click();
+  await openBrewProperty(page, 'Grinder');
+  const chooser = brewPropertySheet(page, 'Grinder');
+  // The archived grinders too, under their own head: their brews are filtered as well.
+  await expect(chooser.getByRole('checkbox')).toHaveCount(4);
   await expect(
-    page.locator('ion-select[appentitypicker="mill"]'),
+    chooser.getByRole('heading', { name: 'Archived' }),
   ).toBeVisible();
-
-  await page.locator('ion-select[appentitypicker="mill"]').click();
-  await expect(
-    page.getByRole('dialog', { name: 'Select grinders' }),
-  ).toBeVisible();
-  const chooser = page.locator('mill-modal-select');
-  // The filter of the current brews leaves the archived grinders out as well.
-  await expect(chooser.getByRole('tab')).toHaveCount(0);
-  await expect(chooser.getByRole('checkbox')).toHaveCount(3);
+  await expect(chooser.getByRole('checkbox').last()).toHaveAccessibleName(
+    new RegExp(`^${MILLS.archived}`),
+  );
   await chooser
     .getByRole('checkbox', { name: new RegExp(`^${MILLS.hand}`) })
     .click();
   await chooser
     .getByRole('checkbox', { name: new RegExp(`^${MILLS.electric}`) })
     .click();
-  await chooser.getByRole('button', { name: 'Choose', exact: true }).click();
+  await chooser.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(chooser).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  await expect(
-    page.locator('ion-select[appentitypicker="mill"]'),
-  ).toContainText(`${MILLS.electric}, ${MILLS.hand}`);
-  await page.locator('ion-select[appentitypicker="mill"]').click();
+  // The row is the native button of an Ionic item: its name holds the words.
+  await expect(brewPropertyRow(page, 'Grinder')).toHaveAccessibleName(
+    `Grinder, ${MILLS.electric}, ${MILLS.hand}`,
+  );
+  await openBrewProperty(page, 'Grinder');
   await expect(
     chooser.getByRole('checkbox', { name: new RegExp(`^${MILLS.hand}`) }),
   ).toBeChecked();
   await expect(
     chooser.getByRole('checkbox', { name: new RegExp(`^${MILLS.unused}`) }),
   ).not.toBeChecked();
-  await chooser.getByRole('button', { name: 'Cancel' }).click();
+  await chooser.getByRole('button', { name: 'Close' }).click();
   await expect(chooser).toHaveCount(0);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);

@@ -1,7 +1,7 @@
 import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { ListSegment } from '../core/archive-list';
-import { archiveLists, nameOrder } from '../core/archive-rules';
+import { archiveLists, isArchived, nameOrder } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
@@ -16,12 +16,12 @@ function place(vessel: VesselFields<'sort_index'>): number {
 
 /**
  * The current and the archived vessels, each by name in the order of the
- * language. A vessel counts as archived whenever `finished` is truthy.
+ * language.
  */
 export function vesselLists<V extends VesselFields<'name' | 'finished'>>(
   vessels: readonly V[],
 ): Record<ListSegment, V[]> {
-  return archiveLists(vessels, (vessel) => !!vessel.finished);
+  return archiveLists(vessels, isArchived);
 }
 
 /** A copy in the own order of the list ("Custom sort"); equal places by name. */
@@ -261,7 +261,7 @@ export function vesselNamed<
   }
   return vessels.find(
     (vessel) =>
-      !vessel.finished &&
+      !isArchived(vessel) &&
       vessel.config.uuid !== except &&
       vessel.name.trim().localeCompare(wanted, undefined, {
         sensitivity: 'accent',

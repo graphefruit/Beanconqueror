@@ -18,8 +18,8 @@ const PROFILE_PAGE = 'app-profile';
 const GROUP_PAGE = 'app-settings-group-page:not(.ion-page-hidden)';
 
 /**
- * The Profile tab's page. The tabs left behind stay in the page, and the gears
- * of the Beans and Brews tabs share their names with hub entries.
+ * The Profile tab's page. The tabs left behind stay in the page and may share
+ * names with hub entries.
  */
 export function profileHub(page: Page): Locator {
   return page.locator(PROFILE_PAGE);

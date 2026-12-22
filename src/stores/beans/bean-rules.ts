@@ -25,9 +25,9 @@ export function hasFrozenInformation(
   return !!(bean.frozenDate || bean.unfrozenDate);
 }
 
-export function isSelfRoasted(
-  bean: BeanFields<'bean_roast_information'>,
-): boolean {
+export function isSelfRoasted(bean: {
+  readonly bean_roast_information?: { readonly bean_uuid?: string };
+}): boolean {
   return !!bean.bean_roast_information?.bean_uuid;
 }
 
@@ -97,25 +97,6 @@ export function beanAgeInDays(
   return days;
 }
 
-/**
- * The name of a bean in the buttons of its card. Beans can share a name, so
- * the roaster and the roasting date follow while the card shows them, and the
- * id of a frozen bag; `roastingDate` is the date as the card writes it.
- */
-export function beanEntryName(
-  bean: BeanFields<'name' | 'roaster' | 'frozenId'>,
-  shown: { roaster: boolean; roastingDate: string | false },
-): string {
-  return [
-    bean.name,
-    shown.roaster && bean.roaster,
-    shown.roastingDate,
-    bean.frozenId,
-  ]
-    .filter(Boolean)
-    .join(', ');
-}
-
 export function isBlend(bean: { readonly beanMix?: BEAN_MIX_ENUM }): boolean {
   return (
     BEAN_MIX_ENUM[bean.beanMix as unknown as keyof typeof BEAN_MIX_ENUM] ===
@@ -134,45 +115,26 @@ export function roastShownAs(
   return roast === 'CUSTOM_ROAST' ? 'custom' : 'named';
 }
 
-/**
- * Seconds of a roast as `HH:mm:ss`; the hours wrap at 24 as on a clock. No
- * value gives `-`, as a missing crack time does.
- */
-export function roastTime(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined) {
-    return '-';
-  }
-  const whole = Math.floor(seconds);
-  return [
-    Math.floor(whole / 3600) % 24,
-    Math.floor(whole / 60) % 60,
-    whole % 60,
-  ]
-    .map((part) => String(part).padStart(2, '0'))
-    .join(':');
-}
-
-/** The time of a crack; none or 0 gives `-`. */
-export function crackTime(seconds: number | null | undefined): string {
-  return seconds ? roastTime(seconds) : '-';
+/** The weight lost in roasting in percent; null unless both weights are known and it lost. */
+export function weightLoss(green: number, roasted: number): number | null {
+  return green > 0 && roasted > 0 && roasted <= green
+    ? ((green - roasted) / green) * 100
+    : null;
 }
 
 /**
- * What a roast lost of the green beans, as `16.67% (200.0g)`; `-` unless
- * both weights are known and the roasted beans weigh no more.
+ * What a roast lost of the green beans: its share in percent and its grams;
+ * undefined unless both weights are known and the roasted beans weigh no
+ * more.
  */
 export function roastWeightLoss(
   greenBeanWeight: unknown,
   roastedWeight: unknown,
-): string {
+): { percent: number; grams: number } | undefined {
   const green = Number(greenBeanWeight);
   const roasted = Number(roastedWeight);
-  if (green > 0 && roasted > 0 && green >= roasted) {
-    const loss = green - roasted;
-    const pct = (loss / green) * 100;
-    return `${pct.toFixed(2)}% (${loss.toFixed(1)}g)`;
-  }
-  return '-';
+  const percent = weightLoss(green, roasted);
+  return percent === null ? undefined : { percent, grams: green - roasted };
 }
 
 /** What the roaster's code describes; a value from the code replaces the own one. */

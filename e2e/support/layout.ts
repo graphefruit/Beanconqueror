@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { openFirstBeanCard } from './beans';
 import { tabKey } from './keyboard';
 import { openTab } from './navigation';
 
@@ -166,10 +167,13 @@ export interface SheetPanel {
   sheetMaxWidth: number;
 }
 
-/** Position of the open sheet's panel. */
+/**
+ * Position of the open sheet's panel. On a tablet the sheet opens as a centred dialog without
+ * breakpoints, so it is a .bq-sheet but no .modal-sheet.
+ */
 export async function measureSheet(page: Page): Promise<SheetPanel> {
   await waitForAnimations(page);
-  return page.locator('ion-modal.modal-sheet').evaluate((modal) => {
+  return page.locator('ion-modal.bq-sheet').evaluate((modal) => {
     const wrapper = modal.shadowRoot!.querySelector('.modal-wrapper')!;
     const rect = wrapper.getBoundingClientRect();
     return {
@@ -190,13 +194,10 @@ export async function measureSheet(page: Page): Promise<SheetPanel> {
 export async function openBeanMenuSheet(page: Page): Promise<void> {
   await openTab(page, 'Beans');
   // From the keyboard: on a phone turned sideways the tab bar covers the button.
-  await page
-    .getByRole('button', { name: /^More actions for / })
-    .first()
-    .focus();
+  await (await openFirstBeanCard(page)).focus();
   await page.keyboard.press('Enter');
   await expect(
-    page.locator('ion-modal.modal-sheet').getByRole('menuitem').first(),
+    page.locator('ion-modal.bq-sheet').getByRole('menuitem').first(),
   ).toBeVisible();
 }
 

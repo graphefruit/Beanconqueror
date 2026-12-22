@@ -1,10 +1,49 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { Settings } from '../../classes/settings/settings';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import {
+  IncompleteExportError,
+  NotABackupError,
+} from '../../services/backup-format-rules';
 import { toPlainData } from '../core/read-only';
 
 /** The content of a backup file: a list for each stored collection. */
 export type BackupContent = Record<string, unknown>;
+
+/** A chosen file read for an import, or why it is not imported. */
+export type BackupReading =
+  | { readonly kind: 'backup'; readonly content: BackupContent }
+  | {
+      readonly kind: 'refused';
+      readonly messageKey:
+        | 'IMPORT_NOT_A_BACKUP'
+        | 'IMPORT_ONLY_PART_OF_BACKUP'
+        | 'INVALID_FILE_DATA';
+      readonly problem: string | Error;
+    };
+
+/** The reading of a file that is not imported, with the text to show. */
+export function refused(
+  messageKey: Extract<BackupReading, { kind: 'refused' }>['messageKey'],
+  problem: string | Error,
+): BackupReading {
+  return { kind: 'refused', messageKey, problem };
+}
+
+/**
+ * Why a zip whose reading failed with `error` is not imported: it holds no
+ * backup, or only a part of a split one. Undefined for any other error,
+ * such as one of the file system, which is no answer about the file.
+ */
+export function zipRefusal(error: unknown): BackupReading | undefined {
+  if (error instanceof NotABackupError) {
+    return refused('IMPORT_NOT_A_BACKUP', error.message);
+  }
+  if (error instanceof IncompleteExportError) {
+    return refused('IMPORT_ONLY_PART_OF_BACKUP', error.message);
+  }
+  return undefined;
+}
 
 type Fields = Record<string, unknown>;
 

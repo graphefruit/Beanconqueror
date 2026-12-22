@@ -74,11 +74,11 @@ describe('BeanDetailSortInformationComponent', () => {
       expect(text(fixture)).toContain('BEAN_SORT_INFORMATION');
     });
 
-    it('should hide percentage field when bean is BLEND but percentage setting is disabled', async () => {
+    it('should show a stored share of a BLEND also with the percentage setting disabled', async () => {
       settings.bean_manage_parameters.percentage = false;
       const fixture = await show(storedBean('BLEND' as BEAN_MIX_ENUM));
 
-      expect(text(fixture)).not.toContain('BEAN_DATA_PERCENTAGE');
+      expect(text(fixture)).toContain('BEAN_DATA_PERCENTAGE');
     });
 
     it('should hide percentage field for GreenBean regardless of settings', async () => {
@@ -92,12 +92,16 @@ describe('BeanDetailSortInformationComponent', () => {
     });
   });
 
-  it('shows only the fields switched on in the bean parameters', async () => {
+  it('shows the fields switched on in the bean parameters, and those switched off with a value', async () => {
     settings.bean_manage_parameters.country = true;
     settings.bean_manage_parameters.region = false;
-    const fixture = await show(storedBean('SINGLE_ORIGIN' as BEAN_MIX_ENUM));
+    settings.bean_manage_parameters.farm = false;
+    const bean = storedBean('SINGLE_ORIGIN' as BEAN_MIX_ENUM);
+    bean.bean_information[0].farm = 'Gatomboya';
+    const fixture = await show(bean);
 
     expect(text(fixture)).toContain('BEAN_DATA_COUNTRY');
     expect(text(fixture)).not.toContain('BEAN_DATA_REGION');
+    expect(text(fixture)).toContain('Gatomboya');
   });
 });

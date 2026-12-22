@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, Type } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  Type,
+} from '@angular/core';
 
 import {
   IonContent,
@@ -12,17 +18,40 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  hideSheetHandle,
-  SheetHeadComponent,
-} from '../sheet-head/sheet-head.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { closeSheet, openSheet } from '../sheet/open-sheet';
 
-/** One value of a choice; `label` and `hint` are translated text keys or text. */
+/**
+ * One value of a choice; `label` and `hint` are translated text keys or text.
+ * `head` starts a group of values in a card of its own below that heading.
+ */
 export interface ChoiceOption<T> {
   readonly value: T;
   readonly label: string;
   readonly hint?: string;
+  readonly head?: string;
 }
+
+/** Values of a choice in one card, below a heading or not. */
+interface ChoiceSection<T> {
+  readonly head?: string;
+  readonly options: readonly ChoiceOption<T>[];
+}
+
+function sectioned<T>(
+  options: readonly ChoiceOption<T>[],
+): readonly ChoiceSection<T>[] {
+  const sections: { head?: string; options: ChoiceOption<T>[] }[] = [];
+  for (const option of options) {
+    if (option.head || sections.length === 0) {
+      sections.push({ head: option.head, options: [] });
+    }
+    sections[sections.length - 1].options.push(option);
+  }
+  return sections;
+}
+
+let sheets = 0;
 
 /**
  * Whether a change of a radio group chooses: Ionic checks the next radio on
@@ -50,6 +79,15 @@ export function radioChosenByKey(
 /** Role the sheet closes with when a value was chosen. */
 export const CHOSEN_ROLE = 'choose';
 
+/** Role the sheet closes with when its link row was tapped. */
+export const LINK_ROLE = 'link';
+
+/** A row below the values that leads elsewhere; text keys or text. */
+export interface ChoiceLink {
+  readonly label: string;
+  readonly hint?: string;
+}
+
 /**
  * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
  * phone, a centred dialog on a tablet. `label` names the dialog when its
@@ -63,16 +101,12 @@ export async function openChosen<T>(
   componentProps: Record<string, unknown>,
   label?: string,
 ): Promise<T | undefined> {
-  const modal = await modalController.create({
+  const { data, role } = await openSheet<T>(modalController, {
     component,
-    cssClass: 'bq-sheet',
-    ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-    componentProps,
-    ...(label ? { htmlAttributes: { 'aria-label': label } } : {}),
+    props: componentProps,
+    tablet,
+    label,
   });
-  await modal.present();
-  hideSheetHandle(modal);
-  const { data, role } = await modal.onWillDismiss<T>();
   return role === CHOSEN_ROLE ? data : undefined;
 }
 
@@ -100,40 +134,96 @@ export async function openChosen<T>(
       (closed)="close($event, undefined, 'cancel')"
     />
     <ion-content>
-      <ion-list class="bq-rows" inset>
-        <ion-radio-group
-          [value]="value()"
-          (ionChange)="choose($event)"
-          (keydown)="chooseByKey($event)"
-        >
-          @for (option of options(); track $index) {
-            <ion-item>
-              <ion-radio [value]="option.value" justify="space-between">
-                <span class="label">{{ option.label | translate }}</span>
-                @if (option.hint) {
-                  <span class="hint">{{ option.hint | translate }}</span>
-                }
-              </ion-radio>
-            </ion-item>
+      <ion-radio-group
+        [value]="value()"
+        [attr.aria-label]="title()"
+        (ionChange)="choose($event)"
+        (keydown)="chooseByKey($event)"
+      >
+        @for (section of sections(); track $index) {
+          @let headId = section.head ? headIds + $index : null;
+          @if (section.head) {
+            <h2 class="bq-section-title" [id]="headId">
+              {{ section.head | translate }}
+            </h2>
           }
-        </ion-radio-group>
-      </ion-list>
+          <div
+            [attr.role]="headId ? 'group' : null"
+            [attr.aria-labelledby]="headId"
+          >
+            <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+              @for (option of section.options; track $index) {
+                <ion-item lines="none">
+                  <ion-radio
+                    [value]="option.value"
+                    justify="start"
+                    labelPlacement="end"
+                  >
+                    <span class="label">{{ option.label | translate }}</span>
+                    @if (option.hint) {
+                      <span class="hint">{{ option.hint | translate }}</span>
+                    }
+                  </ion-radio>
+                </ion-item>
+              }
+            </ion-list>
+          </div>
+        }
+      </ion-radio-group>
+      @if (link(); as link) {
+        @let label = link.label | translate;
+        @let hint = link.hint ? (link.hint | translate) : '';
+        <ion-list class="bq-rows bq-choice bq-choice-rows link" inset>
+          <ion-item
+            button
+            detail
+            lines="none"
+            [attr.aria-label]="hint ? label + ', ' + hint : label"
+            (click)="close($event.target, undefined, linkRole)"
+          >
+            <span aria-hidden="true">
+              <span class="label">{{ label }}</span>
+              @if (hint) {
+                <span class="hint">{{ hint }}</span>
+              }
+            </span>
+          </ion-item>
+        </ion-list>
+      }
     </ion-content>
   `,
   styles: `
-    ion-radio::part(label) {
-      white-space: normal;
+    /* Room at the end of the sheet, above the home bar. */
+    ion-content {
+      --padding-bottom: calc(
+        var(--bq-space-4) + env(safe-area-inset-bottom, 0px)
+      );
     }
 
-    .label,
-    .hint {
+    ion-radio-group {
       display: block;
     }
 
-    .hint {
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
+    /* A sheet keeps its rows 12 below its head, a page 16. */
+    ion-radio-group > div:first-child > ion-list.bq-rows {
+      margin-top: var(--bq-space-3);
+    }
+
+    /* The values in a card of their own after a head, the link card after them. */
+    ion-radio-group + ion-list.bq-rows {
+      margin-top: var(--bq-space-3);
+    }
+
+    /*
+     * The row that leads elsewhere: 8 above and below its two lines, 62 in
+     * all as the navigation row of the concept, so the name and the line
+     * below it sit as on the other rows. Ionic adds the padding to the
+     * least height.
+     */
+    ion-list.bq-rows.link ion-item {
+      --min-height: calc(62px - 2 * var(--bq-space-2));
+      --padding-top: var(--bq-space-2);
+      --padding-bottom: var(--bq-space-2);
     }
   `,
 })
@@ -143,6 +233,12 @@ export class ChoiceSheetComponent<T> {
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** The chosen value. */
   public readonly value = input<T>();
+  /** A row below the values that closes the sheet with `LINK_ROLE`. */
+  public readonly link = input<ChoiceLink>();
+
+  protected readonly linkRole = LINK_ROLE;
+  protected readonly sections = computed(() => sectioned(this.options()));
+  protected readonly headIds = `choice-sheet-${++sheets}-head-`;
 
   protected choose(event: RadioGroupCustomEvent<T>): void {
     if (chosenByPointer(event)) {
@@ -158,13 +254,12 @@ export class ChoiceSheetComponent<T> {
   }
 
   /** Closes the sheet the element sits in. */
-  protected async close(
+  protected close(
     from: EventTarget | null,
     value: T | undefined,
     role: string,
   ): Promise<void> {
-    const modal = (from as HTMLElement | null)?.closest('ion-modal');
-    await modal?.dismiss(value, role);
+    return closeSheet(from, value, role);
   }
 }
 

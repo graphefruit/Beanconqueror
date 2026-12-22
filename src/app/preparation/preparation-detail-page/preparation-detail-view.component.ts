@@ -27,8 +27,10 @@ import { UIImage } from '../../../services/uiImage';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
+import { clockText } from '../../../stores/core/clock-text';
 import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
+import { languageTag, numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
@@ -44,11 +46,15 @@ import {
   usageParts,
 } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
+import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import {
   preparationPicture,
   toolUses,
 } from '../../../stores/preparations/preparation-rules';
-import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import {
+  styleOf,
+  typeNameKey,
+} from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
@@ -109,13 +115,9 @@ interface UseText {
         }
       </span>
       <div class="titles">
-        @if (level() === 1) {
-          <h1 class="title" tabindex="-1">{{ preparation().name }}</h1>
-        } @else {
-          <h2 class="title" tabindex="-1" [id]="titleId()">
-            {{ preparation().name }}
-          </h2>
-        }
+        <h2 class="title" tabindex="-1" [attr.id]="titleId() ?? null">
+          {{ preparation().name }}
+        </h2>
         <p class="type">
           <span aria-hidden="true">{{ typeLine() }}</span>
           <span class="visually-hidden">{{ typeSaid() }}</span>
@@ -302,6 +304,7 @@ interface UseText {
 })
 export class PreparationDetailViewComponent {
   private readonly usage = inject(BrewUsageStore);
+  private readonly today = inject(AppClock).today;
   private readonly beans = inject(BeanStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly t = appText();
@@ -311,8 +314,6 @@ export class PreparationDetailViewComponent {
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** What the app learned of the machine; "checking" until it answered. */
   public readonly power = input<MachinePower>('checking');
-  /** The title is the heading of a page (1) or of a column beside a list (2). */
-  public readonly level = input<1 | 2>(1);
   /** Id of the title in a column, which names the region of the column. */
   public readonly titleId = input<string | undefined>(undefined);
 
@@ -358,10 +359,8 @@ export class PreparationDetailViewComponent {
   private readonly typeParts = computed(() => {
     const preparation = this.preparation();
     return {
-      type: this.t(`PREPARATION_TYPE_${preparation.type}`),
-      style: this.t(
-        `PREPARATION_STYLE_${styleOf(preparation).replace(' ', '_')}`,
-      ),
+      type: this.t(typeNameKey(preparation.type)),
+      style: this.t(styleKey(styleOf(preparation))),
     };
   });
   protected readonly typeLine = computed(() =>
@@ -443,7 +442,7 @@ export class PreparationDetailViewComponent {
         value:
           facts.seconds > 0
             ? this.t('PREPARATION_DETAIL_MINUTES', {
-                time: moment.utc(facts.seconds * 1000).format('m:ss'),
+                time: clockText(facts.seconds),
               })
             : '–',
       },
@@ -548,8 +547,15 @@ export class PreparationDetailViewComponent {
    */
   private when(at: number, inSentence = false): string {
     const day =
-      lastUsedText(at, this.settings().date_format, (key) => this.t(key)) ?? '';
-    const word = inSentence ? day.toLocaleLowerCase(this.language()) : day;
+      lastUsedText(
+        at,
+        this.settings().date_format,
+        (key) => this.t(key),
+        moment(this.today()),
+      ) ?? '';
+    const word = inSentence
+      ? day.toLocaleLowerCase(languageTag(this.language()))
+      : day;
     return `${word} ${moment.unix(at).format('H:mm')}`.trim();
   }
 

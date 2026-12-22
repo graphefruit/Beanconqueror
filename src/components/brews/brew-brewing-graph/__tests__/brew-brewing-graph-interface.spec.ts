@@ -29,6 +29,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import type { Viewport } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
@@ -115,6 +116,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   let timerRunning: boolean;
   let readInternalJSONFile: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
+  let logError: jasmine.Spy;
   let modalResult: unknown;
   let storedBrews: Record<string, Brew>;
   /** The stored brews of the preparation method of the form. */
@@ -143,6 +145,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     timerRunning = false;
     readInternalJSONFile = jasmine.createSpy('readInternalJSONFile');
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    logError = jasmine.createSpy('error');
     modalResult = undefined;
     storedBrews = {};
     methodBrews = [];
@@ -201,7 +204,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           provide: UIHelper,
           useValue: { getActualTimeWithMilliseconds: () => '08:00:00.000' },
         },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+        { provide: UILog, useValue: { error: logError } },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
@@ -279,7 +282,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         color: '#00aa00',
         name: 'Boiler',
       });
-      expect(component.uiCustomMetricsKeys).toEqual(['boiler']);
       expect(port.setVisible).toHaveBeenCalledWith('flowPerSecond', false);
       expect(port.setVisible).toHaveBeenCalledWith('custom:boiler', false);
     });
@@ -767,6 +769,27 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     component.destroy();
 
     expect(disconnectSocket).not.toHaveBeenCalled();
+  });
+
+  it('logs a pressure sensor that refuses to stop sending when the form closes', async () => {
+    const sensor = new FakePressure();
+    const stop = spyOn(sensor, 'disableValueTransmission').and.rejectWith(
+      new Error('write failed'),
+    );
+    spyOn(
+      TestBed.inject(CoffeeBluetoothDevicesService),
+      'getPressureDevice',
+    ).and.returnValue(sensor);
+
+    component.ngOnDestroy();
+    // By then the browser has reported what nobody caught.
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(stop).toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith(
+      'Pressure device - disable transmission failed',
+      new Error('write failed'),
+    );
   });
 
   it('mounts the chart once and lets go of it when destroyed', async () => {

@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -47,6 +46,7 @@ import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { Announcer } from '../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -189,14 +189,6 @@ function isKnownKind(
     type === BluetoothTypes.TEMPERATURE ||
     type === BluetoothTypes.TDS
   );
-}
-
-/** Ionic keeps a new card hidden until it has rendered it, and a hidden element takes no focus. */
-function focusWhenShown(element: HTMLElement | undefined, frames = 30) {
-  element?.focus();
-  if (element && document.activeElement !== element && frames > 0) {
-    requestAnimationFrame(() => focusWhenShown(element, frames - 1));
-  }
 }
 
 @Component({
@@ -633,9 +625,7 @@ export class BluetoothDeviceChooserPopoverComponent
     this.problem.set({ reason, device, previous });
     this.announce(PROBLEM_KEYS[reason], { name: device.title });
     // The message first, so that a screen reader reads it before the buttons; Tab goes on to "Try again".
-    afterNextRender(() => focusWhenShown(this.problemText()?.nativeElement), {
-      injector: this.injector,
-    });
+    focusAfterRender(this.injector, () => this.problemText()?.nativeElement);
   }
 
   /** Ends the search or connecting of the current pick; nothing is connected after it. */

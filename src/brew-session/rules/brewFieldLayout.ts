@@ -22,14 +22,12 @@ import {
 export type BrewParameterKey = BrewOrderField;
 
 /**
- * An entry of the layout: a brew parameter, a block without an order of its
+ * An entry of the layout: a brew parameter, a value without an order of its
  * own that is placed with one of them, or the blocks of machine and devices.
  */
 export type BrewFieldKey =
   | BrewParameterKey
-  | 'bean_age'
   | 'brew_ratio'
-  | 'graph'
   | 'calculated_coffee_brew_time'
   | 'calculated_extraction_yield'
   | 'blocks';
@@ -96,15 +94,6 @@ function parameter(_key: BrewParameterKey): BrewFieldEntry {
     visible: (_input) => _input.parameters[_key],
   };
 }
-
-/**
- * The graph of the brew details is placed with the brew time, but stays when
- * the brew time is hidden: it is shown whenever the brew has one.
- */
-const GRAPH: BrewFieldEntry = {
-  key: 'graph',
-  sortedAs: 'brew_time',
-};
 
 /** The brew time from the first drip on, placed with the brew time. */
 const CALCULATED_COFFEE_BREW_TIME: BrewFieldEntry = {
@@ -184,8 +173,8 @@ export const BREW_FORM_FIELDS: BrewFieldTable = [
 ];
 
 /**
- * The fields of the brew details. They always end with the creation date,
- * which has no sort order of its own.
+ * The fields of the brew details: only which of them are shown counts, the
+ * details group them by topic (`brewDetailGroups`).
  */
 export const BREW_DETAIL_FIELDS: BrewFieldTable = [
   parameter('grind_size'),
@@ -193,9 +182,6 @@ export const BREW_DETAIL_FIELDS: BrewFieldTable = [
   parameter('brew_temperature'),
   parameter('method_of_preparation'),
   parameter('bean_type'),
-  // Placed with the bean, but shown without it as well.
-  { key: 'bean_age', sortedAs: 'bean_type' },
-  { key: 'brew_ratio', sortedAs: 'bean_type' },
   parameter('mill'),
   parameter('mill_speed'),
   parameter('mill_timer'),
@@ -204,9 +190,7 @@ export const BREW_DETAIL_FIELDS: BrewFieldTable = [
   parameter('bean_weight_in'),
   parameter('vessel'),
   parameter('water'),
-  BLOCKS,
   parameter('brew_temperature_time'),
-  GRAPH,
   parameter('brew_time'),
   CALCULATED_COFFEE_BREW_TIME,
   parameter('coffee_blooming_time'),
@@ -263,16 +247,118 @@ export function brewFieldLayout(
   return shown.map((entry) => entry.key);
 }
 
+/** Values that stand side by side when they follow each other (V5 T6). */
+const GRID_FIELDS: ReadonlySet<BrewFieldKey> = new Set<BrewFieldKey>([
+  'grind_weight',
+  'brew_quantity',
+  'brew_temperature',
+]);
+
 /**
- * The shown fields before and after the blocks. The views render the blocks
- * once between them, so a new layout never creates them anew.
+ * A card of a brew view: fields as rows, values side by side in a grid, or
+ * the blocks of machine and devices.
  */
-export function aroundBlocks(_layout: BrewFieldLayout): {
-  before: readonly BrewFieldKey[];
-  after: readonly BrewFieldKey[];
+export interface BrewFieldGroup {
+  readonly kind: 'rows' | 'grid' | 'blocks';
+  readonly keys: readonly BrewFieldKey[];
+}
+
+/**
+ * The cards of a layout (V5 T6 point 4). At least two of ground coffee,
+ * water and brew temperature right after each other stand as a grid; with
+ * ground coffee and water in it, the brew ratio follows the later of them
+ * and stands nowhere else. All other fields are rows; a new card begins only
+ * with a grid and with the blocks.
+ */
+export function brewFieldGroups(
+  _layout: readonly BrewFieldKey[],
+): BrewFieldGroup[] {
+  const groups: BrewFieldGroup[] = [];
+  let rows: BrewFieldKey[] = [];
+  const endRows = () => {
+    if (rows.length > 0) {
+      groups.push({ kind: 'rows', keys: rows });
+      rows = [];
+    }
+  };
+  for (let start = 0; start < _layout.length;) {
+    let end = start;
+    while (end < _layout.length && GRID_FIELDS.has(_layout[end])) {
+      end++;
+    }
+    if (end - start >= 2) {
+      endRows();
+      groups.push({ kind: 'grid', keys: withRatio(_layout.slice(start, end)) });
+      start = end;
+    } else if (_layout[start] === 'blocks') {
+      endRows();
+      groups.push({ kind: 'blocks', keys: ['blocks'] });
+      start++;
+    } else {
+      rows.push(_layout[start]);
+      start++;
+    }
+  }
+  endRows();
+  const ratioInGrid = groups.some(
+    (group) => group.kind === 'grid' && group.keys.includes('brew_ratio'),
+  );
+  return ratioInGrid
+    ? groups
+        .map((group) =>
+          group.kind === 'rows'
+            ? {
+                ...group,
+                keys: group.keys.filter((key) => key !== 'brew_ratio'),
+              }
+            : group,
+        )
+        .filter((group) => group.keys.length > 0)
+    : groups;
+}
+
+function withRatio(_keys: BrewFieldKey[]): BrewFieldKey[] {
+  const dose = _keys.indexOf('grind_weight');
+  const water = _keys.indexOf('brew_quantity');
+  if (dose < 0 || water < 0) {
+    return _keys;
+  }
+  const after = Math.max(dose, water) + 1;
+  return [..._keys.slice(0, after), 'brew_ratio', ..._keys.slice(after)];
+}
+
+/** The groups before and after the blocks, which the views render once. */
+export function aroundBlockGroups(_groups: readonly BrewFieldGroup[]): {
+  before: readonly BrewFieldGroup[];
+  after: readonly BrewFieldGroup[];
 } {
-  const blocks = _layout.indexOf('blocks');
+  const blocks = _groups.findIndex((group) => group.kind === 'blocks');
   return blocks < 0
-    ? { before: _layout, after: [] }
-    : { before: _layout.slice(0, blocks), after: _layout.slice(blocks + 1) };
+    ? { before: _groups, after: [] }
+    : { before: _groups.slice(0, blocks), after: _groups.slice(blocks + 1) };
+}
+
+/**
+ * The first `_count` fields of `_groups` in their cards; a card comes with
+ * its first field, and a whole card stays the same object. The form builds
+ * the fields below its first screen this way, a few per frame.
+ */
+export function firstFields(
+  _groups: readonly BrewFieldGroup[],
+  _count: number,
+): readonly BrewFieldGroup[] {
+  const shown: BrewFieldGroup[] = [];
+  let left = _count;
+  for (const group of _groups) {
+    if (left <= 0) {
+      break;
+    }
+    shown.push(
+      left >= group.keys.length
+        ? group
+        : { ...group, keys: group.keys.slice(0, left) },
+    );
+    left -= group.keys.length;
+  }
+  return shown;
 }

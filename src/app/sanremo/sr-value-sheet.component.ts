@@ -9,21 +9,16 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
-  IonIcon,
   IonInput,
   IonItem,
   IonList,
-  IonToolbar,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../components/ui/stepper/stepper.component';
 import { EditBounds } from '../../stores/sanremo/profile-edit-rules';
 import { announceStep } from '../settings/group/open-choice';
@@ -55,38 +50,19 @@ export type SrValue =
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
-    IonIcon,
     IonInput,
     IonItem,
     IonList,
-    IonToolbar,
   ],
   styleUrl: './sr-sheet.scss',
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="sr-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <h1 class="sr-sheet-title">{{ title() }}</h1>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head [title]="title()" (closed)="close($event)" />
     <ion-content>
       <div class="sr-body">
         <ion-list class="bq-rows" inset>
@@ -190,10 +166,6 @@ export class SrValueSheetComponent {
   protected readonly blank = computed(
     () => this.field().kind === 'text' && this.text().trim() === '',
   );
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   protected setNumber(value: number | null): void {
     this.picked.set(value);

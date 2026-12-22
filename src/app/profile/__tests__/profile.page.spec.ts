@@ -35,8 +35,10 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsGroup } from '../../../stores/settings/settings-registry';
@@ -110,6 +112,7 @@ function entries(page: HTMLElement): HTMLElement[] {
 /** Names of the entries of a fresh install, title then state or description. */
 const ENTRY_NAMES = [
   'Preparations None added yet',
+  'Fields What a brew and a bean record',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
   'Calculations Brew ratio, water hardness',
@@ -144,6 +147,8 @@ describe('ProfilePage', () => {
     mills: signal<readonly DeepReadonly<IMill>[]>([]),
     waters: signal<readonly DeepReadonly<IWater>[]>([]),
     vessels: signal<readonly { finished: boolean }[]>([]),
+    greenBeans: signal<readonly { finished: boolean }[]>([]),
+    roastingMachines: signal<readonly { finished: boolean }[]>([]),
   };
 
   /** What the stores hold after the entries above were saved. */
@@ -167,6 +172,8 @@ describe('ProfilePage', () => {
       .and.callFake(() => of(en));
     split.set(false);
     backupAt = undefined;
+    stored.greenBeans.set([]);
+    stored.roastingMachines.set([]);
 
     TestBed.configureTestingModule({
       providers: [
@@ -182,6 +189,11 @@ describe('ProfilePage', () => {
         { provide: MillStore, useValue: { entries: stored.mills } },
         { provide: WaterStore, useValue: { entries: stored.waters } },
         { provide: VesselStore, useValue: { entries: stored.vessels } },
+        { provide: GreenBeanStore, useValue: { entries: stored.greenBeans } },
+        {
+          provide: RoastingMachineStore,
+          useValue: { entries: stored.roastingMachines },
+        },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: { attachOnEvent: () => NEVER, getScale: () => undefined },
@@ -200,7 +212,10 @@ describe('ProfilePage', () => {
           provide: UIHealthKit,
           useValue: { isAvailable: () => Promise.reject(new Error('none')) },
         },
-        { provide: Platform, useValue: { is: () => false } },
+        {
+          provide: Platform,
+          useValue: { is: () => false, pause: NEVER, resume: NEVER },
+        },
         { provide: Announcer, useValue: { announce } },
         { provide: UIAlert, useValue: {} },
         { provide: ShareService, useValue: {} },
@@ -272,7 +287,7 @@ describe('ProfilePage', () => {
     }
   });
 
-  it('lists water as third entry of the equipment once switched on', () => {
+  it('lists water after the grinders once switched on', () => {
     settings.show_water_section = true;
     const page = render();
 
@@ -281,9 +296,9 @@ describe('ProfilePage', () => {
         .map(accessibleName)
         .slice(0, ENTRY_NAMES.length + 1),
     ).toEqual([
-      ...ENTRY_NAMES.slice(0, 2),
+      ...ENTRY_NAMES.slice(0, 3),
       'Water None added yet',
-      ...ENTRY_NAMES.slice(2),
+      ...ENTRY_NAMES.slice(3),
     ]);
   });
 
@@ -294,10 +309,11 @@ describe('ProfilePage', () => {
     const names = entries(page).map(accessibleName);
     for (const [index, term] of [
       [0, 'Zubereitungen'],
-      [1, 'Mühlen'],
-      [2, 'Statistiken'],
-      [4, 'Geräte'],
-      [11, 'Info'],
+      [1, 'Felder'],
+      [2, 'Mühlen'],
+      [3, 'Statistiken'],
+      [5, 'Geräte'],
+      [12, 'Info'],
     ] as const) {
       expect(names[index]).toMatch(new RegExp(`^${term} `));
     }
@@ -468,24 +484,44 @@ describe('ProfilePage', () => {
     expect(page.baristaMode()).toBeUndefined();
   });
 
-  it('lists roasting and reference graphs only while they are switched on', () => {
+  it('lists the reference graphs only while they are switched on', () => {
     const page = open().componentInstance;
     const links = (entries: readonly { link: string }[]) =>
       entries.map((entry) => entry.link);
-    expect(links(page.roasting())).toEqual([]);
     expect(links(page.insights())).toEqual([
       '/home/profile/statistic',
       '/helper',
     ]);
 
     settings.show_graph_section = true;
+    saved();
+    expect(links(page.insights())).toContain('/home/profile/graph');
+  });
+
+  it('lists green coffee and roasting machines with their counts while roasting is switched on', () => {
+    stored.greenBeans.set([
+      { finished: false },
+      { finished: false },
+      { finished: true },
+    ]);
+    stored.roastingMachines.set([{ finished: false }]);
+    const page = open().componentInstance;
+    expect(page.roastingVisible()).toBeFalse();
+
     settings.show_roasting_section = true;
     saved();
-    expect(links(page.roasting())).toEqual([
-      '/roasting-section/dashboard',
-      '/roasting-section/roasting-machine',
-    ]);
-    expect(links(page.insights())).toContain('/home/profile/graph');
+    expect(page.roastingVisible()).toBeTrue();
+    expect(page.greenBeans()).toEqual({
+      key: 'PROFILE_GREEN_BEANS_COUNT_OTHER',
+      params: { count: 2 },
+    });
+    expect(page.roastingMachines()).toEqual({
+      key: 'PROFILE_ROASTING_MACHINES_COUNT_ONE',
+      params: { count: 1 },
+    });
+    const texts: Record<string, unknown> = en;
+    expect(typeof texts[page.greenBeans()?.key ?? '']).toBe('string');
+    expect(typeof texts[page.roastingMachines()?.key ?? '']).toBe('string');
   });
 
   it('only uses entry texts that exist in English', () => {
@@ -495,11 +531,7 @@ describe('ProfilePage', () => {
     const page = open().componentInstance;
 
     const texts = en as Translations;
-    for (const entry of [
-      page.baristaMode(),
-      ...page.roasting(),
-      ...page.insights(),
-    ]) {
+    for (const entry of [page.fields, page.baristaMode(), ...page.insights()]) {
       for (const key of [entry.title, entry.description]) {
         expect(translated(texts, key)).withContext(key).toBeDefined();
       }
@@ -509,6 +541,22 @@ describe('ProfilePage', () => {
         expect(translated(texts, key)).withContext(key).toBeDefined();
       }
     }
+  });
+
+  it('takes the time when the hub shows, before the minute of the clock has come', async () => {
+    const now = spyOn(Date, 'now').and.returnValue(
+      new Date(2026, 2, 1, 23, 59, 50).getTime(),
+    );
+    const fixture = open();
+    now.and.returnValue(new Date(2026, 2, 2, 0, 0, 40).getTime());
+    backupAt = new Date(2026, 2, 1, 10, 0, 0).getTime();
+
+    await fixture.componentInstance.ionViewWillEnter();
+
+    const data = fixture.componentInstance
+      .groupRows()
+      .find((row) => row.group === 'daten');
+    expect(data?.state).toEqual([{ key: 'PROFILE_HUB.BACKUP_YESTERDAY' }]);
   });
 
   it('says the state of each group as a sentence', async () => {
@@ -538,6 +586,22 @@ describe('ProfilePage', () => {
     );
     expect(rows.length).toBe(1);
     expect(page.querySelector('app-settings-group')).toBeNull();
+  });
+
+  it('opens the fields of brews and beans from an entry of their own', () => {
+    const page = render();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+
+    entries(page)
+      .find((item) => accessibleName(item).startsWith('Fields '))
+      ?.click();
+
+    expect(navigate).toHaveBeenCalledOnceWith(
+      ['/home/profile/fields'],
+      undefined,
+    );
   });
 
   it('shows the chosen group beside the hub on a wide tablet', () => {
@@ -862,6 +926,6 @@ describe('ProfilePage', () => {
     saved();
     fixture.detectChanges();
 
-    expect(entries(page).map(accessibleName)[2]).toBe('Water 1 water');
+    expect(entries(page).map(accessibleName)[3]).toBe('Water 1 water');
   });
 });

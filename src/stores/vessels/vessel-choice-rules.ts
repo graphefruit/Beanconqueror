@@ -1,7 +1,8 @@
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { IVessel } from '../../interfaces/vessel/iVessel';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { sortedByUse } from '../brews/usage-sort';
+import { isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -16,22 +17,29 @@ type ChoosableVessel = Pick<
 
 /** What decides the prefill of a brew: the own fields of a method, else the general ones. */
 interface PrefillFields {
-  readonly manage_parameters: { readonly set_last_coffee_brew: boolean };
+  readonly manage_parameters: {
+    readonly set_last_coffee_brew: boolean;
+    readonly vessel: boolean;
+  };
   readonly default_last_coffee_parameters: { readonly vessel: boolean };
 }
 
 /**
  * Whether a new brew takes its vessel from the last brews: the method's own
  * prefill when it uses its own fields and prefills, else the general one.
+ * Never while the vessel is out of the form.
  */
 export function prefillsVessel(
   preparation:
     (PrefillFields & { readonly use_custom_parameters: boolean }) | undefined,
   settings: PrefillFields,
 ): boolean {
+  const ownFields = preparation?.use_custom_parameters === true;
+  if (!(ownFields ? preparation : settings).manage_parameters.vessel) {
+    return false;
+  }
   const own =
-    preparation?.use_custom_parameters === true &&
-    preparation.manage_parameters.set_last_coffee_brew === true;
+    ownFields && preparation.manage_parameters.set_last_coffee_brew === true;
   if (!own && !settings.manage_parameters.set_last_coffee_brew) {
     return false;
   }
@@ -115,7 +123,7 @@ export function vesselChoices<V extends ChoosableVessel>(
   const inRecent = new Set(recent.map((vessel) => vessel.config.uuid));
   const all = listed.filter((vessel) => !inRecent.has(vessel.config.uuid));
   const archived = vessels.find(
-    (vessel) => vessel.finished && vessel.config.uuid === chosen,
+    (vessel) => isArchived(vessel) && vessel.config.uuid === chosen,
   );
   return { recent, all: archived ? [...all, archived] : all };
 }
@@ -130,7 +138,7 @@ export function vesselOfMethod(
 ): string {
   const current = new Set(
     vessels
-      .filter((vessel) => !vessel.finished)
+      .filter((vessel) => !isArchived(vessel))
       .map((vessel) => vessel.config.uuid),
   );
   return recentUuids.find((uuid) => current.has(uuid)) ?? '';

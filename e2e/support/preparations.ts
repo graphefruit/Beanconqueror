@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { BEANS, createBeanDataSet, type BeanDataSet } from './bean-data';
 import { BEAN_TEST_NOW, dialogsClosed } from './beans';
+import { detailBarButton } from './details';
 import { sheetEntryNames } from './list-cards';
 import { openFromProfile } from './profile';
 import { seedDatabase } from './seed';
@@ -325,9 +326,15 @@ export async function openPreparationDetail(
   await dialogsClosed(page);
 }
 
+/** The detail page of a method, as a page or as a modal over a brew. */
+export function preparationDetailPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-preparation-detail-page');
+}
+
 /** Back from the detail page to the list of the methods. */
 export async function leavePreparationDetail(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to preparations' }).click();
+  await detailBarButton(page, 'Back', preparationDetailPage(page)).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
 }
 
@@ -338,7 +345,10 @@ export async function openPreparationDetailRow(
   row: RegExp,
 ): Promise<void> {
   await openPreparationDetail(page, name);
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  // The bar names the kind (level 1); the name of the method heads the page below it.
+  await expect(
+    preparationDetailPage(page).getByRole('heading', { level: 2, name }),
+  ).toBeVisible();
   await page.getByRole('button', { name: row }).click();
 }
 

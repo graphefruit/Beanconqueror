@@ -1,64 +1,44 @@
-:host {
-  // A note keeps its own line breaks, but a line longer than the card still
-  // has to wrap: the browser default of `pre` would run it off the right edge
-  // with no way to scroll to the rest. `break-word` rather than `anywhere`,
-  // because `anywhere` also shrinks the element's min-content width and can
-  // pull the surrounding card layout in with it.
-  pre {
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-  }
+@use '../../../components/ui/detail/detail-page';
 
-  // Fix repeat icon sizing in header
-  ::ng-deep app-header-button ion-icon[name='beanconqueror-repeat'] {
-    width: 32px;
-    margin-top: 5px;
-  }
+@include detail-page.page;
 
-  ion-item {
-    --border-width: 0px;
-    margin-left: 16px;
-    margin-right: 16px;
-  }
+// The graph over the width of its group, "Enlarge" at its top end.
+.graph {
+  position: relative;
+}
 
-  ion-card {
-    div.last-item {
-      margin-bottom: 16px;
-      /*Last one*/
-      order: 10000;
-    }
-  }
+.curve {
+  display: block;
+  min-height: calc(var(--bq-space-12) * 3);
+}
 
-  ion-card.flow-profile {
-    margin: 0px;
+app-brew-graph-view {
+  display: block;
+}
 
-    ion-card-header {
-      color: var(--ion-color-accent-contrast);
-      background-color: var(--ion-color-accent) !important;
-      font-size: var(--bq-type-lead);
-      min-height: 60px;
-      padding: 8px;
-      display: flex;
-      justify-content: space-evenly;
-      flex-direction: column;
-    }
+.enlarge {
+  --padding-start: 0;
+  --padding-end: 0;
+  --color: var(--bq-text-secondary);
+  position: absolute;
+  inset-block-start: calc(-1 * var(--bq-space-2));
+  inset-inline-end: calc(-1 * var(--bq-space-2));
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin: 0;
+}
 
-    ion-card-content {
-      padding-top: 8px;
-      color: var(--ion-color-text);
-      padding-bottom: 4px;
-    }
-  }
+.flows {
+  margin-block-start: var(--bq-space-2);
+}
 
-  app-brew-graph-view {
-    height: auto;
-    margin: 16px 16px 0;
-  }
+// The trophy of the best brew, as on its card.
+.best {
+  display: inline-grid;
+  place-items: center;
+  color: var(--bq-text-secondary);
 
-  .brew-information-panel {
-    ion-icon {
-      /* stylelint-disable-next-line declaration-property-unit-disallowed-list -- Icon size, not text. */
-      font-size: 30px;
-    }
+  ion-icon {
+    font-size: var(--bq-type-lead);
   }
 }

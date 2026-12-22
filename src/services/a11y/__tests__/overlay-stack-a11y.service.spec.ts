@@ -691,6 +691,41 @@ describe('OverlayStackA11yService', () => {
     expect(focusDialog).toHaveBeenCalledTimes(2);
   });
 
+  describe("with Ionic's focus trap while an overlay closes", () => {
+    const NO_TRAP = 'ion-disable-focus-trap';
+
+    it('lets go of the focus of a closing overlay until it is gone', async () => {
+      const sheet = await present();
+      const calendar = create('ion-popover', {}, sheet);
+      startPresenting(calendar);
+      finishPresenting(calendar);
+      expect(calendar.classList).not.toContain(NO_TRAP);
+
+      // Focus that lands in the sheet now must stay there, not be pulled
+      // into the calendar that is fading out.
+      fire(calendar, 'WillDismiss');
+      expect(calendar.classList).toContain(NO_TRAP);
+      expect(sheet.classList).not.toContain(NO_TRAP);
+
+      // An inline overlay stays in the DOM and traps focus again next time.
+      fire(calendar, 'DidDismiss');
+      calendar.classList.add('overlay-hidden');
+      expect(calendar.classList).not.toContain(NO_TRAP);
+      fire(calendar, 'WillDismiss');
+      startPresenting(calendar);
+      expect(calendar.classList).not.toContain(NO_TRAP);
+    });
+
+    it('keeps the opt-out Ionic set itself', async () => {
+      // Ionic sets it on a sheet whose backdrop leaves the page usable.
+      const sheet = await present('ion-modal', { backdropBreakpoint: 0.5 });
+      sheet.classList.add(NO_TRAP);
+      fire(sheet, 'WillDismiss');
+      fire(sheet, 'DidDismiss');
+      expect(sheet.classList).toContain(NO_TRAP);
+    });
+  });
+
   describe('with the view container Ionic hides behind an overlay', () => {
     let outlet: HTMLElement;
 

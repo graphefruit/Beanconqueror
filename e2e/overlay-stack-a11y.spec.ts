@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { openFirstBeanCard } from './support/beans';
 import {
   BREW_TEST_START,
   brewAction,
@@ -185,17 +186,18 @@ test('Tab and Shift+Tab go round in a dialog above the page', async ({
   const addBean = page.getByRole('button', { name: 'Add bean' });
   await addBean.focus();
   await page.keyboard.press('Enter');
-  const back = page.getByRole('button', { name: 'Back', exact: true });
-  await waitUntilOpen(back);
+  // The bean page closes with "×" in its head.
+  const close = page.getByRole('button', { name: 'Close', exact: true });
+  await waitUntilOpen(close);
 
   await expectTabGoesRound(
     page,
-    back,
+    close,
     page.getByRole('button', { name: 'Save' }),
   );
 
   await page.keyboard.press('Escape');
-  await expect(back).toHaveCount(0);
+  await expect(close).toHaveCount(0);
   await expect(addBean).toBeFocused();
 });
 
@@ -210,7 +212,13 @@ test('Tab and Shift+Tab go round in a popover above a dialog', async ({
     disabled: false,
   });
   await waitUntilOpen(beanName);
+  // The page puts the focus on its title as it opens, and nothing takes it
+  // from the name afterwards.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Add bean' }),
+  ).toBeFocused();
   await beanName.focus();
+  await expect(beanName).toBeFocused();
 
   // The app's popovers, such as the download menu of a brew's flow profile,
   // need a recorded flow profile; a menu of the same kind stands in for them.
@@ -250,9 +258,7 @@ test('a sheet menu keeps the page and its tab bar out of reach', async ({
 }) => {
   await startWithFirstBrew(page);
   await openTab(page, 'Beans');
-  const opener = page
-    .getByRole('button', { name: /^More actions for / })
-    .first();
+  const opener = await openFirstBeanCard(page);
   const name = (await opener.getAttribute('aria-label')) ?? '';
   await opener.focus();
   await page.keyboard.press('Enter');
@@ -289,7 +295,7 @@ test('a sheet menu keeps the page and its tab bar out of reach', async ({
   await expect(page.getByRole('tab', { name: 'Beans' })).toBeVisible();
 });
 
-test('the aroma picker hides the tasting dialog until it closes', async ({
+test('the aroma sheet hides the cupping page until it closes', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -301,39 +307,37 @@ test('the aroma picker hides the tasting dialog until it closes', async ({
   // Opened from the keyboard, so Ionic knows where focus has to return.
   await addAromas.focus();
   await page.keyboard.press('Enter');
-  const lime = page.getByRole('checkbox', { name: 'Lime', exact: true });
-  await expect(lime).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Search flavors' });
+  await expect(search).toBeVisible();
 
-  // Only the picker is left in the accessibility tree …
+  // Only the sheet is left in the accessibility tree …
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(addAromas).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Aroma' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Brews' })).toHaveCount(0);
   const tree = await accessibilityTree(page);
   expect(tree).toContain('Aromas / Flavors');
-  expect(tree).not.toContain('Tasting');
+  expect(tree).not.toContain('Systematic cupping');
   expect(tree.match(/- dialog\b/g)).toHaveLength(1);
 
-  // … while the tasting dialog is still open behind it, out of reach.
+  // … while the cupping page is still open behind it, out of reach.
   const hiddenAddAromas = behind(page, 'button', 'Add aromas/flavors');
   await expect(hiddenAddAromas).toHaveCount(1);
   await expectFocusStaysOn(
-    page.getByRole('button', { name: 'Cancel' }),
+    page.getByRole('button', { name: 'Close' }),
     hiddenAddAromas,
   );
-  // Tab and Shift+Tab at both ends of the picker stay out of it as well and
-  // go round inside the picker.
+  // Tab and Shift+Tab at both ends of the sheet stay out of it as well and
+  // go round inside the sheet.
   await expectTabGoesRound(
     page,
-    page.getByRole('button', { name: 'Back', exact: true }),
-    page.getByRole('button', { name: 'Save' }),
+    page.getByRole('button', { name: 'Close', exact: true }),
+    page.getByRole('button', { name: 'Add aroma', exact: true }),
   );
   expect(await focusIsInOverlayOf(hiddenAddAromas)).toBe(false);
 
   await page.keyboard.press('Escape');
-  await expect(lime).toHaveCount(0);
+  await expect(search).toHaveCount(0);
   await expect(addAromas).toBeFocused();
-  await expect(page.getByRole('tab', { name: 'Aroma' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });
 
@@ -343,7 +347,7 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START);
   await openAddBrew(page);
-  const groundCoffee = brewField(page, 'Ground Coffee (gr)');
+  const groundCoffee = brewField(page, 'Dose (g)');
   await expect(groundCoffee).toBeVisible();
 
   const options = page.getByRole('button', { name: 'Brew options' });
@@ -360,10 +364,10 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
   await expect(groundCoffee).toHaveCount(0);
   const tree = await accessibilityTree(page);
   expect(tree).toContain('Connect scale');
-  expect(tree).not.toContain('Ground Coffee');
+  expect(tree).not.toContain('Dose');
   await expectFocusStaysOn(
     connectPressure,
-    behind(page, 'textbox', 'Ground Coffee (gr)'),
+    behind(page, 'textbox', 'Dose (g)'),
   );
   // With one sheet size the drag handle cannot change anything: it is no
   // control and hidden from screen readers.
@@ -406,18 +410,19 @@ test('three dialogs stacked at first start are peeled off one by one', async ({
   await expect(welcome).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
 
-  const roastType = page.getByRole('button', { name: /^Roast type/ });
+  // The roast style opens a sheet above the bean page.
+  const roastType = page.getByRole('button', { name: /^Roast style/ });
   await roastType.focus();
   await page.keyboard.press('Enter');
-  const choices = page.getByRole('alertdialog', { name: 'Roast type' });
+  const choices = page.getByRole('dialog', { name: 'Roast style' });
   await expect(choices).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(beanName).toHaveCount(0);
   await expect(welcome).toHaveCount(0);
-  const cancel = choices.getByRole('button', { name: 'Cancel' });
-  await expectFocusStaysOn(cancel, behind(page, 'textbox', /^Name/));
+  const unknown = page.getByRole('radio', { name: 'Unknown' });
+  await expectFocusStaysOn(unknown, behind(page, 'textbox', /^Name/));
 
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await expect(choices).toHaveCount(0);
   await expect(roastType).toBeFocused();
   await expect(beanName).toBeVisible();

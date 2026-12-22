@@ -1,0 +1,139 @@
+@use '../../../theme/hairline';
+
+// Words break between each other only, as the frames draw them; a word wider
+// than its line may still break, without a hyphen. With the class of the
+// page, so it wins over the automatic hyphens of every page (_bq-blocks).
+:host(.bq-page) {
+  hyphens: manual;
+}
+
+// The cards of the page hold cells and rows edge to edge; the cells and rows
+// keep the text edge themselves. Cards stand 10 apart, 6 below their title.
+.group {
+  margin-block-start: calc(var(--bq-space-1) * 2.5);
+  padding: 0;
+  overflow: visible;
+}
+
+.bq-form-group-title + .group {
+  margin-block-start: calc(var(--bq-space-1) * 1.5);
+}
+
+// A switch row: a control of 44 and the room of the cells above and below
+// it, so its label stands off the hairline as theirs do. A row that opens a
+// choice brings its own layout.
+.row:not(.bq-pick) {
+  display: block;
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+}
+
+.toggle {
+  min-height: var(--bq-touch-target);
+}
+
+app-cell-grid,
+app-bean-origins {
+  display: block;
+}
+
+// Rows of a card apart by a hairline from the text edge on.
+.group > :not(:first-child),
+#bean-form-more > :not(:first-child),
+#bean-form-frozen > :not(:first-child) {
+  @include hairline.from-text-edge;
+}
+
+// Text buttons named by what they do, in the accent.
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bq-space-1);
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-1);
+    border: 0;
+    border-radius: var(--bq-radius-pill);
+    background: transparent;
+    color: var(--bq-text-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    ion-icon {
+      color: currentColor;
+    }
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: var(--bq-focus-ring-offset);
+    }
+  }
+}
+
+.recognised {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-1) var(--bq-space-3);
+  min-height: var(--bq-touch-target);
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+}
+
+.stock-label {
+  flex: 1 1 auto;
+  color: var(--bq-text-primary);
+}
+
+.stock-value {
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-note {
+  flex: 1 1 100%;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.more-group {
+  margin: 0;
+  padding: calc(var(--bq-space-1) * 2.5) var(--bq-space-4) var(--bq-space-1);
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-placeholder);
+}
+
+// The edge of a card drawn inside it, as the frames do: a border would take
+// 2 pt from the cells, and a label like "Second-Crack-Minute" would wrap.
+.group {
+  border: 0;
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
+}
+
+// In dark mode the cards stand off the page by an edge, as there is no shadow.
+:host-context(.ion-palette-dark) .group {
+  box-shadow: inset 0 0 0 1px var(--bq-border-card);
+}
+
+.stock-value.empty {
+  font-weight: 400;
+  color: var(--bq-text-placeholder);
+}

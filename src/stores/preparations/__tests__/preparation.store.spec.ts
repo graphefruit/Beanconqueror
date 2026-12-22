@@ -4,6 +4,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
+import { fieldsOverview } from '../fields-overview-rules';
 import {
   ingestPreparation,
   PreparationStore,
@@ -29,6 +30,29 @@ describe('ingestPreparation', () => {
     expect(preparation.tools).toEqual([]);
     expect(preparation.connectedPreparationDevice.type).toBe('NONE');
     expect(preparation.connectedPreparationDevice.customParams).toEqual({});
+  });
+  it('reads a name an older version stored as a number or not at all as text, without changing what is stored', () => {
+    const stored = [
+      { name: 2, type: 'V60', config: { uuid: 'n', unix_timestamp: 1 } },
+      { name: null, type: 'V60', config: { uuid: 'u', unix_timestamp: 1 } },
+      { type: 'V60', config: { uuid: 'm', unix_timestamp: 1 } },
+      {
+        name: 'Aeropress',
+        type: 'V60',
+        config: { uuid: 'a', unix_timestamp: 1 },
+      },
+    ].map((entry) => JSON.stringify(entry));
+
+    const preparations = stored.map(ingestPreparation);
+
+    expect(preparations.map((preparation) => preparation.name)).toEqual([
+      '2',
+      '',
+      '',
+      'Aeropress',
+    ]);
+    expect(() => fieldsOverview(preparations, 'de')).not.toThrow();
+    expect(JSON.parse(stored[0]).name).toBe(2);
   });
 });
 

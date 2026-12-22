@@ -1,0 +1,35 @@
+@if (follows(); as name) {
+  <p class="follows" tabindex="-1">{{ 'FIELDS_FOLLOWS_TEMPLATE' | translate: { name } }}</p>
+}
+<div class="page-tabs">
+  <ion-segment [attr.aria-label]="'FIELDS_TABS' | translate" [ngModel]="page()" (ngModelChange)="choosePage($event)">
+    <ion-segment-button value="form">
+      <span class="tab-label">{{ 'FIELDS_TAB_FORM' | translate }}</span>
+    </ion-segment-button>
+    <ion-segment-button value="card">
+      <span class="tab-label">{{ 'FIELDS_TAB_CARD' | translate }}</span>
+    </ion-segment-button>
+  </ion-segment>
+</div>
+<div appTabPanel>
+  <app-fields-preview-split listLabel="PREPARATION_FORM_FIELDS" [split]="split()" [(view)]="segment">
+    <ng-template #list>
+      @if (page() === 'form') {
+        <app-brew-field-list [data]="data()" [version]="version()" (changed)="listChanged()" />
+      } @else {
+        <app-brew-card-levels [data]="data()" [version]="version()" (changed)="listChanged()" />
+      }
+    </ng-template>
+    <ng-template #preview>
+      @if (page() === 'form') {
+        <section aria-labelledby="brew-field-preview-title">
+          <app-brew-field-preview [data]="data()" [version]="previewVersion()" />
+        </section>
+      } @else {
+        <app-brew-card-preview [data]="data()" [version]="previewVersion()" />
+      }
+    </ng-template>
+  </app-fields-preview-split>
+  <!-- What the host adds ends both tabs, below the fields and the preview. -->
+  <ng-content />
+</div>

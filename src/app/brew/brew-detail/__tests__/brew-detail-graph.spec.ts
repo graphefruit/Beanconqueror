@@ -17,7 +17,9 @@ import {
   FlowProfileReader,
   ReferenceFlow,
 } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { BREW_ACTION } from '../../../../enums/brews/brewAction';
 import { ShareService } from '../../../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -30,10 +32,16 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { UIToast } from '../../../../services/uiToast';
+import { BaristamodeBrewCommands } from '../../../../stores/baristamode/baristamode-brew-commands';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { BrewListStore } from '../../../../stores/brews/brew-list.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { createMockTranslateService } from '../../../../test-utils/mock-services';
+import { VesselWording } from '../../../vessel/vessel-wording';
+import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const PATH = 'brews/abc_flow_profile.json';
@@ -52,8 +60,11 @@ describe('BrewDetailComponent graph', () => {
   let exportBrewFlowProfile: jasmine.Spy;
   let exportJSON: jasmine.Spy;
   let detailBrewGraph: jasmine.Spy;
+  let logError: jasmine.Spy;
+  let showMessageWithDetails: jasmine.Spy;
   let editBrew: jasmine.Spy;
   let repeatBrew: jasmine.Spy;
+  let runAction: jasmine.Spy;
   let file: BrewFlow | null;
   let reference: ReferenceFlow;
 
@@ -94,8 +105,13 @@ describe('BrewDetailComponent graph', () => {
       .and.resolveTo();
     exportJSON = jasmine.createSpy('exportJSON').and.resolveTo();
     detailBrewGraph = jasmine.createSpy('detailBrewGraph').and.resolveTo();
+    logError = jasmine.createSpy('error');
+    showMessageWithDetails = jasmine
+      .createSpy('showMessageWithDetails')
+      .and.resolveTo();
     editBrew = jasmine.createSpy('editBrew').and.resolveTo(undefined);
     repeatBrew = jasmine.createSpy('repeatBrew').and.resolveTo();
+    runAction = jasmine.createSpy('run').and.resolveTo();
     spyOn(Brew.prototype, 'getBean').and.returnValue(new Bean());
     spyOn(Brew.prototype, 'getPreparation').and.returnValue(new Preparation());
     spyOn(Brew.prototype, 'getMill').and.returnValue(new Mill());
@@ -107,6 +123,10 @@ describe('BrewDetailComponent graph', () => {
         BrewDetailComponent,
         { provide: FlowProfileReader, useValue: { read, readReference } },
         { provide: UIGraphHelper, useValue: { detailBrewGraph } },
+        { provide: BrewMenu, useValue: { run: runAction } },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: VesselWording, useValue: {} },
+        { provide: BrewListStore, useValue: { rows: signal([]) } },
         { provide: UIExcel, useValue: { exportBrewFlowProfile } },
         {
           provide: UIHelper,
@@ -120,7 +140,6 @@ describe('BrewDetailComponent graph', () => {
           useValue: {
             editBrew,
             repeatBrew,
-            showCupping: () => false,
           },
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
@@ -129,14 +148,16 @@ describe('BrewDetailComponent graph', () => {
         { provide: PreparationStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: {} },
         { provide: Platform, useValue: { is: () => true } },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+        { provide: UILog, useValue: { error: logError } },
         { provide: UIFileHelper, useValue: {} },
         { provide: BrewCommands, useValue: {} },
-        { provide: UIAlert, useValue: {} },
+        { provide: UIAlert, useValue: { showMessageWithDetails } },
+        { provide: UIToast, useValue: {} },
+        { provide: BaristamodeBrewCommands, useValue: {} },
         { provide: UIBeanHelper, useValue: {} },
         { provide: UIPreparationHelper, useValue: {} },
         { provide: UIMillHelper, useValue: {} },
-        { provide: TranslateService, useValue: {} },
+        { provide: TranslateService, useValue: createMockTranslateService() },
         { provide: AlertController, useValue: {} },
         { provide: ShareService, useValue: {} },
       ],
@@ -228,6 +249,55 @@ describe('BrewDetailComponent graph', () => {
     );
   });
 
+  it('downloads the burrs of the brew with the grinder when the grinder has several', async () => {
+    const mill = new Mill();
+    mill.config.uuid = 'mill-1';
+    mill.name = 'Mill';
+    mill.burrs = [
+      { config: { uuid: 'mill-1' }, name: 'Stock', archived: false },
+      { config: { uuid: 'burr-2' }, name: 'SSP', archived: false },
+    ] as Mill['burrs'];
+    (Brew.prototype.getMill as jasmine.Spy).and.returnValue(mill);
+    const entry = brew();
+    entry.mill_burr = 'burr-2';
+    fixture.componentRef.setInput('brew', entry);
+    await component.ionViewDidEnter();
+
+    await component.downloadVisualizerProfile();
+
+    const written = JSON.parse(
+      exportJSON.calls.mostRecent().args[1] as string,
+    ) as Visualizer;
+    expect(written.mill.name).toBe('Mill (SSP)');
+  });
+
+  it('logs and reports a download that cannot be written', async () => {
+    const error = new Error('No space left');
+    exportJSON.and.rejectWith(error);
+    await component.ionViewDidEnter();
+
+    await component.downloadVisualizerProfile();
+
+    expect(logError).toHaveBeenCalledWith(
+      'Visualizer profile export failed',
+      error,
+    );
+    expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'EXPORT_FAILED',
+      error,
+    );
+  });
+
+  it('stays silent when sharing the download is cancelled', async () => {
+    exportJSON.and.rejectWith(new Error('Share canceled'));
+    await component.ionViewDidEnter();
+
+    await component.downloadVisualizerProfile();
+
+    expect(showMessageWithDetails).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
+  });
+
   it('shows and downloads the graph of the edited brew right after editing', async () => {
     await component.ionViewDidEnter();
     const edited = brew();
@@ -254,7 +324,11 @@ describe('BrewDetailComponent graph', () => {
     await component.edit();
     await component.repeat();
 
-    expect(repeatBrew).toHaveBeenCalledOnceWith(component.data());
+    // Repeated as from the card, with its check and tracking.
+    expect(runAction).toHaveBeenCalledOnceWith(
+      component.data(),
+      BREW_ACTION.REPEAT,
+    );
     expect(read).toHaveBeenCalledTimes(1);
     expect(shown().flow).toBe(before);
   });

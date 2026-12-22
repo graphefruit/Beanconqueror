@@ -10,28 +10,10 @@ import {
   numberField,
 } from '../core/stored-entry-fields';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
+import type { EquipmentUsage } from './brew-usage-rules';
 
-/**
- * What the brews made with one grinder, one preparation method or one water
- * add up to.
- */
-export interface EquipmentUsage {
-  readonly brews: number;
-  /** Sum of `grind_weight`, in grams. */
-  readonly grindWeight: number;
-  /** Sum of the beverage quantity, of the brew quantity where there is none. */
-  readonly quantity: number;
-  /** The different beans of the brews: `bean`, or each of several. */
-  readonly beans: ReadonlySet<unknown>;
-  /**
-   * The stored brew with the latest `config.unix_timestamp`; of several
-   * with that time the one stored first, as a stable sort leaves it in front.
-   */
-  readonly lastBrew: Record<string, unknown>;
-  /** Whether a brew has a grinder speed, or a grinding time, above 0. */
-  readonly speedUsed: boolean;
-  readonly timerUsed: boolean;
-}
+// The type of what the store's signals hold, for the pages that read them.
+export type { EquipmentUsage } from './brew-usage-rules';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -77,8 +59,6 @@ export function buildEquipmentUsage(
         beans: new Set(),
         lastBrew: brew,
         lastAt: at,
-        speedUsed: false,
-        timerUsed: false,
       };
       usage.set(uuid, sum);
     } else if ((at as number) > (sum.lastAt as number)) {
@@ -86,10 +66,6 @@ export function buildEquipmentUsage(
       sum.lastAt = at;
     }
     sum.brews++;
-    sum.speedUsed ||= numberField(brew, 'mill_speed') > 0;
-    sum.timerUsed ||=
-      numberField(brew, 'mill_timer') > 0 ||
-      numberField(brew, 'mill_timer_milliseconds') > 0;
     sum.grindWeight += numberField(brew, 'grind_weight');
     const beverage = numberField(brew, 'brew_beverage_quantity');
     sum.quantity +=
@@ -103,20 +79,6 @@ export function buildEquipmentUsage(
     }
   }
   return usage;
-}
-
-/**
- * When a grinder, method or water was used last: the time of its last brew,
- * -1 when that brew has none (damaged import), undefined without brews.
- */
-export function lastUseOf(
-  usage: EquipmentUsage | undefined,
-): number | undefined {
-  if (!usage) {
-    return undefined;
-  }
-  const config = usage.lastBrew.config as { unix_timestamp?: number } | null;
-  return config?.unix_timestamp ?? -1;
 }
 
 function addTo(

@@ -45,4 +45,12 @@ describe('DocumentLanguageService', () => {
     switchTo('en');
     expect(root.dir).toBe('ltr');
   });
+
+  it('lays out Persian right to left under its plain language tag', () => {
+    switchTo('fa');
+    expect(root.dir).toBe('rtl');
+    expect(root.lang).toBe('fa');
+    switchTo('en');
+    expect(root.dir).toBe('ltr');
+  });
 });

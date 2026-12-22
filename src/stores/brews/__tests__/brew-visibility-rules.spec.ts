@@ -3,7 +3,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import type { IManageBrewParameter } from '../../../interfaces/parameter/iManageBrewParameter';
 import {
   bloomTimerShown,
-  brewFieldOrder,
   brewFieldVisible,
   clearsHiddenValue,
   dripTimerShown,
@@ -14,6 +13,7 @@ import {
   managedBrewParameters,
   MEASURED_BREW_FIELDS,
   preparationDeviceConnected,
+  takenFromBrew,
 } from '../brew-visibility-rules';
 
 type Parameter = keyof IManageBrewParameter;
@@ -75,6 +75,35 @@ describe('brew visibility rules', () => {
     });
   });
 
+  describe('takenFromBrew', () => {
+    it('takes a field switched on that is in the form', () => {
+      const takes = takenFromBrew({ grind_size: true }, { grind_size: true });
+
+      expect(takes('grind_size')).toBeTrue();
+    });
+
+    it('takes nothing of a field out of the form, whatever its switch', () => {
+      const takes = takenFromBrew(
+        { grind_size: true, note: true },
+        { grind_size: false },
+      );
+
+      expect(takes('grind_size')).toBeFalse();
+      // A switch an old preparation never stored counts as out of the form.
+      expect(takes('note')).toBeFalse();
+    });
+
+    it('takes nothing of a field in the form that is not switched on', () => {
+      const takes = takenFromBrew(
+        { vessel: false },
+        { vessel: true, note: true },
+      );
+
+      expect(takes('vessel')).toBeFalse();
+      expect(takes('note')).toBeFalse();
+    });
+  });
+
   describe('managedBrewParameters', () => {
     const settings = { manage_parameters: only('grind_size') };
     const own = only('brew_time');
@@ -96,7 +125,7 @@ describe('brew visibility rules', () => {
     }
   });
 
-  describe('brewFieldVisible and brewFieldOrder', () => {
+  describe('brewFieldVisible', () => {
     const cases: [boolean, boolean, boolean, boolean][] = [
       [true, false, false, true],
       [false, true, false, false],
@@ -110,11 +139,6 @@ describe('brew visibility rules', () => {
         );
       });
     }
-
-    it('takes the order of the preparation only with custom parameters', () => {
-      expect(brewFieldOrder(1, 2, false)).toBe(1);
-      expect(brewFieldOrder(1, 2, true)).toBe(2);
-    });
   });
 
   describe('brew timer buttons', () => {

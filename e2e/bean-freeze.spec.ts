@@ -1,12 +1,17 @@
 import { expect, test } from './fixtures';
-import { BEANS, PORTION_GROUP_ID } from './support/bean-data';
+import {
+  BEANS,
+  createBeanDataSet,
+  PORTION_GROUP_ID,
+} from './support/bean-data';
 import {
   BEAN_TEST_NOW,
   beanAction,
   beanCard,
+  beanCardHead,
   beanCards,
   beanField,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
   findBean,
   NO_BEAN_FILTER,
@@ -19,8 +24,10 @@ import {
   storedBeanFilters,
   storedBeans,
   storedBeansNamed,
-  tabName,
 } from './support/beans';
+import { brewField, saveBrew } from './support/brew-form';
+import { storedBrews } from './support/brew-list';
+import { seedDatabase } from './support/seed';
 import { toast } from './support/toast';
 
 /**
@@ -40,7 +47,7 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   const data = await startWithBeans(page);
   const before = seededBean(data, BEANS.alpha);
 
-  await beanAction(page, BEANS.alpha, 'Freeze coffee bean');
+  await beanAction(page, BEANS.alpha, 'Freeze');
   // 250 g less the 36.5 g that were brewed can be frozen; nothing is yet.
   await expect(page.getByText('Left unfrozen: 213.5g / 0g')).toBeVisible();
   const create = page.getByRole('button', { name: 'Freeze bean' });
@@ -97,19 +104,16 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   expect(sinceTestStart(frozen.frozenDate)).toBeGreaterThanOrEqual(0);
   expect(sinceTestStart(frozen.frozenDate)).toBeLessThan(60_000);
 
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 7 )'),
-  );
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 3 / 5 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(7);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
   await page.reload();
   await openBeansTab(page);
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 3 / 5 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
   await showBeanSegment(page, 'Frozen');
-  await expect(beanCard(page, BEANS.alpha)).toContainText(frozen.frozenId);
+  // Compact names the frozen portion and since when, its id in the detail.
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.alpha} ?, Frozen, since .+, 1 portion, \\d+ grams$`),
+  );
 });
 
 test('freezing a whole bag keeps the bean and marks it as frozen', async ({
@@ -117,10 +121,9 @@ test('freezing a whole bag keeps the bean and marks it as frozen', async ({
 }) => {
   const data = await startWithBeans(page);
   const before = seededBean(data, BEANS.small);
-  const card = await findBean(page, BEANS.small);
+  await findBean(page, BEANS.small);
 
-  await card.getByRole('button', { name: /^More actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Freeze coffee bean' }).click();
+  await beanAction(page, BEANS.small, 'Freeze');
   await expect(page.getByText('Left unfrozen: 20g / 0g')).toBeVisible();
   await beanField(page, 'Edit freeze date').click();
   await page.getByRole('button', { name: 'Freeze bean' }).click();
@@ -144,12 +147,8 @@ test('freezing a whole bag keeps the bean and marks it as frozen', async ({
   expect(await storedBeans(page)).toHaveLength(14);
 
   // The search for the bean is still active: none of the six beans left.
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 0 / 6 )'),
-  );
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 3 / 5 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
 });
 
 test('thawing a whole frozen bean makes it available again', async ({
@@ -193,12 +192,8 @@ test('thawing a whole frozen bean makes it available again', async ({
   expect(sinceTestStart(thawed.unfrozenDate)).toBeGreaterThanOrEqual(0);
   expect(sinceTestStart(thawed.unfrozenDate)).toBeLessThan(60_000);
 
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 8 )'),
-  );
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 1 / 3 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(3);
   // Known defect: thawing resets the filters of all segments.
   await expect
     .poll(() => storedBeanFilters(page))
@@ -248,18 +243,81 @@ test('thawing a part of a frozen bean splits it', async ({ page }) => {
   expect(thawed.config.uuid).not.toBe(before.config.uuid);
   expect(sinceTestStart(thawed.unfrozenDate)).toBeGreaterThanOrEqual(0);
 
-  // The thawed part joins what was left of the original bag in one group:
-  // seven entries for eight available beans.
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 7 / 8 )'),
-  );
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 2 / 4 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
+  // A search finds over all states: what was left of the bag, the thawed
+  // part, and the card of the frozen portions (V5 T3).
   await showBeanSegment(page, 'Available');
   await searchBeans(page, 'Zeta');
-  await expect(beanCards(page)).toHaveCount(1);
+  await expect(beanCards(page)).toHaveCount(3);
+});
+
+test('a frozen portion is brewed from its row and stays frozen', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await showBeanSegment(page, 'Frozen');
+  const head = beanCardHead(page, BEANS.portion);
+  await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  const card = beanCard(page, BEANS.portion).first();
+
+  // The row first, then its button, which names the portion it brews with.
+  await card.getByRole('button', { name: /^Portion 2, / }).focus();
+  await page.keyboard.press('Tab');
+  const brew = card.getByRole('button', { name: 'Brew, Portion 2, ZP2' });
+  await expect(brew).toBeFocused();
+  const target = (await brew.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(40);
+  await page.keyboard.press('Enter');
+  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await saveBrew(page);
+
+  const portion = (await storedBeansNamed(page, BEANS.portion)).find(
+    (bean) => bean.frozenId === 'ZP2',
+  )!;
+  expect(portion.unfrozenDate).toBeFalsy();
+  await expect
+    .poll(async () =>
+      (await storedBrews(page)).filter(
+        (one) => one.bean === portion.config.uuid,
+      ),
+    )
+    .toHaveLength(1);
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
+});
+
+test('thawed portions of one bag share a card in stock, beside the bag they came from', async ({
+  page,
+}) => {
+  const data = createBeanDataSet({ now: BEAN_TEST_NOW });
+  const portions = data.BEANS.filter((bean) => bean.name === BEANS.portion);
+  // Two of the three portions thawed, one still frozen.
+  for (const portion of portions.slice(0, 2)) {
+    portion.unfrozenDate = portion.frozenDate;
+  }
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+  await openBeansTab(page);
+  await searchBeans(page, 'Zeta');
+
+  // The bag they came from, the thawed pair and the frozen one.
+  await expect(beanCards(page)).toHaveCount(3);
+  const head = beanCardHead(page, BEANS.portion).first();
+  await expect(head).toHaveAccessibleName(
+    // The card stands for both portions: it names neither id.
+    new RegExp(`^${BEANS.portion} ?, Thawed, (?!.*ZP).*2 portions, 160 grams`),
+  );
+  await head.click();
+  const card = beanCard(page, BEANS.portion).first();
+  // Compact names the state below the name only; the portions keep the
+  // numbers of their whole bag.
   await expect(
-    page.getByRole('button', { name: /^Beans in the group / }),
-  ).toHaveAttribute('aria-expanded', 'false');
+    card.getByRole('button', { name: /^Brew, Portion \d, ZP\d$/ }),
+  ).toHaveCount(2);
+  // Number and unit are joined by a non-breaking space.
+  await expect(
+    card.getByRole('button', { name: /^Portion \d, 80 g, Frozen id ZP\d$/ }),
+  ).toHaveText([/^Portion 1\s·\s80\sg/, /^Portion 2\s·\s80\sg/]);
 });

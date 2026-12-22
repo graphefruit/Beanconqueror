@@ -1,13 +1,21 @@
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
+import { sheetGroups, SheetOrder } from '../core/sheet-order';
 import { isFrozen, isScannedBean } from './bean-rules';
 
-/** An entry of the menu of a bean card. */
+/** Brewing with a bean and the choice "Share …" have no role of the old menu. */
+export type BeanRole = BEAN_ACTION | 'BREW' | 'SHARE_CHOICE';
+
+/** An action of a bean card or of its sheet "More actions". */
 export interface BeanActionEntry {
-  role: BEAN_ACTION;
-  translationKey: string;
-  icon: string;
+  readonly role: BeanRole;
+  readonly translationKey: string;
+  readonly icon: string;
+  /** Shown at the end of the row: the brews. */
+  readonly count?: number;
+  /** Drawn as a destructive action. */
+  readonly danger?: true;
 }
 
 type MenuBean = Pick<
@@ -21,88 +29,183 @@ type MenuBean = Pick<
   | 'unfrozenDate'
 >;
 
+/** What the sheet of a bean depends on besides the bean. */
+export interface BeanMenuContext {
+  readonly freezeEnabled: boolean;
+  /** Whether the bean has a brew that can be repeated. */
+  readonly hasActiveBrews: boolean;
+  readonly brews: number;
+  /** Opened for a portion of a bag, whose row has no heart of its own. */
+  readonly portion?: boolean;
+  /** Opened in the details, whose head edits. */
+  readonly inDetail?: boolean;
+}
+
+const A = BEAN_ACTION;
+
+function entry(
+  role: BeanRole,
+  translationKey: string,
+  icon: string,
+): BeanActionEntry {
+  return { role, translationKey, icon };
+}
+
+const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
+const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'cafe-outline');
+const FREEZE = entry(A.FREEZE, 'BEAN_ACTION_FREEZE', 'snow-outline');
+const UNFREEZE = entry(
+  A.UNFREEZE,
+  'POPOVER_UNFREEZE_COFFEE_BEAN',
+  'thermometer-outline',
+);
+const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
+
+/** Whether a bean is brewed with: any not archived, a frozen one too. */
+export function brewable(bean: Pick<MenuBean, 'finished'>): boolean {
+  // Straight from the freezer as well, which the bean age allows for.
+  return bean.finished !== true;
+}
+
 /**
- * The menu of a bean card: the entries it offers for `bean`, in the order
- * they are shown. `hasActiveBrews` says whether the bean has a brew that can
- * be repeated.
+ * The main action of a bean: taking an archived one back, thawing a frozen
+ * one where freezing is on, else brewing with it.
  */
-export function beanActions(
+export function mainAction(
   bean: MenuBean,
-  context: { freezeEnabled: boolean; hasActiveBrews: boolean },
+  freezeEnabled: boolean,
+): BeanActionEntry {
+  if (bean.finished === true) {
+    return UNARCHIVE;
+  }
+  return freezeEnabled && isFrozen(bean) ? UNFREEZE : BREW;
+}
+
+/**
+ * The bar of an opened card before its "…": edit and the main action, the
+ * same places on every card. Deleting never has a place of its own.
+ */
+export function beanBar(
+  bean: MenuBean,
+  freezeEnabled: boolean,
 ): BeanActionEntry[] {
-  const A = BEAN_ACTION;
+  return [EDIT, mainAction(bean, freezeEnabled)];
+}
+
+/** The main action of each state first, the rest by use. */
+const BEAN_SHEET: SheetOrder<BeanRole> = {
+  head: [A.DETAIL, A.EDIT],
+  byUse: [
+    A.UNARCHIVE,
+    A.UNFREEZE,
+    'BREW',
+    A.REPEAT_LAST_OR_BEST_BREW,
+    A.FREEZE,
+    A.REPEAT,
+    A.SHOW_BREWS,
+    A.PHOTO_GALLERY,
+    A.CUPPING,
+    A.REFRESH_DATA_FROM_QR_CODE,
+    A.TOGGLE_FAVOURITE,
+    'SHARE_CHOICE',
+  ],
+  end: [A.BEANS_CONSUMED, A.DELETE],
+};
+
+/**
+ * The sheet "More actions" of "…" and of a long press on a bean card, in the
+ * order every sheet of an object follows (`sheetGroups`). The favourite is
+ * the heart of the card, except on a portion of a bag; sharing is one entry
+ * that opens `beanShareMenu`. Nothing else of the former menu falls away;
+ * "Repeat" is "Buy again" now. In the details (`inDetail`) their head edits,
+ * so details and editing fall away.
+ */
+export function beanMenu(
+  bean: MenuBean,
+  context: BeanMenuContext,
+): BeanActionEntry[][] {
   const frozen = isFrozen(bean);
-  const entries: [BEAN_ACTION, string, string, boolean?][] = [
-    [A.DETAIL, 'DETAIL', 'beanconqueror-detail'],
-    [A.REPEAT, 'REPEAT', 'beanconqueror-repeat'],
-    [A.EDIT, 'EDIT', 'beanconqueror-edit'],
+  const freezing = context.freezeEnabled;
+  const rows: [BeanActionEntry, boolean][] = [
+    [entry(A.DETAIL, 'DETAIL', 'list-outline'), context.inDetail !== true],
+    [EDIT, context.inDetail !== true],
+    [BREW, brewable(bean)],
+    [entry(A.REPEAT, 'BEAN_ACTION_REBUY', 'bag-add-outline'), true],
     [
-      A.REPEAT_LAST_OR_BEST_BREW,
-      'POPOVER_BEANS_OPTION_REPEAT',
-      'beanconqueror-repeat',
+      entry(A.REPEAT_LAST_OR_BEST_BREW, 'REPEAT_LAST_BREW', 'repeat-outline'),
       context.hasActiveBrews,
     ],
-    [A.SHOW_BREWS, 'POPOVER_SHOW_BREWS', 'beanconqueror-brew'],
-    [A.CUPPING, 'POPOVER_BREWS_OPTION_CUPPING', 'beanconqueror-cupping'],
     [
-      A.FREEZE,
-      'POPOVER_FREEZE_COFFEE_BEAN',
-      'snow-outline',
-      context.freezeEnabled && !frozen,
+      {
+        // Named as in the details of the bean.
+        ...entry(A.SHOW_BREWS, 'BEAN_DETAIL_BREWS', 'reorder-three-outline'),
+        count: context.brews,
+      },
+      context.brews > 0,
     ],
     [
-      A.UNFREEZE,
-      'POPOVER_UNFREEZE_COFFEE_BEAN',
-      'thermometer-outline',
-      context.freezeEnabled && frozen,
+      entry(A.CUPPING, 'POPOVER_BREWS_OPTION_CUPPING', 'beanconqueror-cupping'),
+      true,
     ],
+    [FREEZE, freezing && !frozen],
+    [UNFREEZE, freezing && frozen],
     [
-      A.COPY_FROZEN_ID,
-      'POPOVER_COPY_FROZEN_ID',
-      'copy-outline',
-      !!bean.frozenId,
-    ],
-    [
-      A.REFRESH_DATA_FROM_QR_CODE,
-      'POPOVER_QR_CODE_REFRESH',
-      'beanconqueror-refresh-barcode',
+      entry(
+        A.REFRESH_DATA_FROM_QR_CODE,
+        'POPOVER_QR_CODE_REFRESH',
+        'refresh-outline',
+      ),
       isScannedBean(bean),
     ],
     [
-      A.TOGGLE_FAVOURITE,
-      'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
-      bean.favourite ? 'heart' : 'heart-outline',
-    ],
-    [A.SHARE, 'SHARE_BEAN_URL', 'share-social-outline'],
-    [A.SHARE_IMAGE, 'SHARE_CARD.MENU', 'images-outline'],
-    [
-      A.BEANS_CONSUMED,
-      'BEANS_CONSUMED',
-      'beanconqueror-finished',
-      bean.finished === false,
+      entry(
+        A.TOGGLE_FAVOURITE,
+        'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
+        bean.favourite ? 'heart' : 'heart-outline',
+      ),
+      context.portion === true,
     ],
     [
-      A.UNARCHIVE,
-      'BEANS_UNARCHIVE',
-      'beanconqueror-unfinish',
-      bean.finished === true,
-    ],
-    [
-      A.PHOTO_GALLERY,
-      'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
-      'beanconqueror-photo-gallery',
+      entry(
+        A.PHOTO_GALLERY,
+        'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
+        'images-outline',
+      ),
       bean.attachments.length > 0,
     ],
+    [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', 'share-social-outline'), true],
+    [UNARCHIVE, bean.finished === true],
     [
+      entry(A.BEANS_CONSUMED, 'BEANS_CONSUMED', 'archive-outline'),
+      bean.finished === false,
+    ],
+    [{ ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true }, true],
+  ];
+  return sheetGroups(
+    rows.filter(([, shown]) => shown).map(([action]) => action),
+    BEAN_SHEET,
+  );
+}
+
+/**
+ * The choice of "Share …" on a bean: as a link, as a picture, as a code
+ * for a QR code or an NFC tag, and its frozen id where it has one.
+ */
+export function beanShareMenu(
+  bean: Pick<MenuBean, 'frozenId'>,
+): BeanActionEntry[] {
+  return [
+    entry(A.SHARE, 'SHARE_BEAN_URL', 'share-social-outline'),
+    entry(A.SHARE_IMAGE, 'SHARE_CARD.MENU', 'image-outline'),
+    entry(
       A.GENERATE_INTERNAL_SHARE_CODE,
       'POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE',
       'qr-code-outline',
-    ],
-    [A.DELETE, 'DELETE', 'beanconqueror-delete'],
+    ),
+    ...(bean.frozenId
+      ? [entry(A.COPY_FROZEN_ID, 'POPOVER_COPY_FROZEN_ID', 'copy-outline')]
+      : []),
   ];
-  return entries
-    .filter(([, , , visible]) => visible !== false)
-    .map(([role, translationKey, icon]) => ({ role, translationKey, icon }));
 }
 
 interface RepeatableBrew {

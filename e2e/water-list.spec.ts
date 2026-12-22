@@ -33,13 +33,12 @@ test('the water page lists the current waters used last first with hardness, alk
   await startWithWaters(page);
 
   // Used last first (V4 K3); the unused one last.
-  expect(await waterNames(page)).toEqual([
-    WATERS.tap,
-    WATERS.bottled,
-    WATERS.spring,
-  ]);
+  await expect
+    .poll(() => waterNames(page))
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
+  // In the bar, not beside the search.
   await expect(
-    page.getByRole('button', {
+    page.getByRole('banner').filter({ visible: true }).getByRole('button', {
       name: 'Sort and filter, sorted by Used last first',
     }),
   ).toBeVisible();
@@ -149,7 +148,13 @@ test('the archive row counts the archived waters, shows them and Back leaves the
 }) => {
   await startWithWaters(page);
 
-  await expect(waterArchiveRow(page)).toHaveText('Archive · 1 water');
+  // Its pieces, the dot between them.
+  await expect(
+    waterArchiveRow(page).getByText('Archive', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    waterArchiveRow(page).getByText('1 water', { exact: true }),
+  ).toBeVisible();
   await waterArchiveRow(page).click();
 
   await expect.poll(() => waterNames(page)).toEqual([WATERS.archived]);
@@ -231,11 +236,9 @@ test('without archived waters shown the list has no archive row', async ({
     createWaterDataSet({ show_archived_waters: false }),
   );
 
-  expect(await waterNames(page)).toEqual([
-    WATERS.tap,
-    WATERS.bottled,
-    WATERS.spring,
-  ]);
+  await expect
+    .poll(() => waterNames(page))
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
   await expect(waterArchiveRow(page)).toHaveCount(0);
 });
 

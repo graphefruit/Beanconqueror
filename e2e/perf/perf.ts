@@ -46,6 +46,8 @@ export interface PerfWindow {
     /** Start times of the frames since `recordFrames`, until `recordedFrames` stops it. */
     frames: number[] | undefined;
     recordFrames: () => void;
+    /** Since `watchSpinner`: when the first spinner shown after it was gone again. */
+    spinnerGone?: Promise<number>;
   };
 }
 
@@ -75,9 +77,10 @@ export function observePerf(): void {
     recordFrames: () => {
       const frames: number[] = [];
       perf.frames = frames;
-      const record = (time: number) => {
+      const record = () => {
         if (perf.frames === frames) {
-          frames.push(time);
+          // Not the time given to the callback: a frame that was held up gets the one it was due at.
+          frames.push(performance.now());
           requestFrame(record);
         }
       };
@@ -299,6 +302,57 @@ export async function markFileChange(
   }, name);
 }
 
+/** The app's spinner: a modal (`UIAlert.createLoadingModal`), not an `ion-loading`. */
+const SPINNER = 'ion-modal.loading-modal';
+
+/**
+ * Watches for the app's spinner from now on, for `spinnerGoneAfterInput`. Called before the input
+ * that starts the work: the spinner only appears once the app has begun, so looking for no
+ * spinner right after the input passes before anything happened.
+ */
+export async function watchSpinner(page: Page): Promise<void> {
+  await page.evaluate((spinner) => {
+    const perf = (window as unknown as PerfWindow).__perf;
+    // A spinner of an earlier step (the backup before Undo is offered) may still be closing.
+    const earlier = new Set(document.querySelectorAll(spinner));
+    perf.spinnerGone = new Promise((resolve) => {
+      let shown: Element | undefined;
+      const observer = new MutationObserver(() => {
+        shown ??= [...document.querySelectorAll(spinner)].find(
+          (element) => !earlier.has(element),
+        );
+        if (shown && !shown.isConnected) {
+          observer.disconnect();
+          resolve(performance.now());
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+  }, SPINNER);
+}
+
+/** Waits until the spinner seen by `watchSpinner` is gone; the time from the last input. */
+export async function spinnerGoneAfterInput(
+  page: Page,
+): Promise<{ settled: number }> {
+  return page.evaluate(async (timeout) => {
+    const perf = (window as unknown as PerfWindow).__perf;
+    if (!perf.spinnerGone) {
+      throw new Error('watchSpinner was not called');
+    }
+    const gone = await Promise.race([
+      perf.spinnerGone,
+      perf.sleep(timeout).then(() => {
+        throw new Error('no spinner came and went');
+      }),
+    ]);
+    if (gone < perf.lastInput) {
+      throw new Error('the spinner was gone before the last input');
+    }
+    return { settled: Math.round(gone - perf.lastInput) };
+  }, WAIT_TIMEOUT_MS);
+}
+
 /**
  * Milliseconds from the last input until the app started a download, from the page's clock. Call
  * it after Playwright reported the download.
@@ -323,30 +377,62 @@ export interface FrameStats {
   slowFrames: number;
 }
 
+/** A tap until its result has settled, and how smooth the screen stayed (see `measureTap`). */
+export type TapTiming = Timing &
+  Pick<FrameStats, 'longestFrame' | 'slowFrames'>;
+
+/**
+ * Taps and waits until `expected` is shown and the main thread is quiet (`waitUntilSettled`). The
+ * frames count until then: how long the tap stayed unanswered. With `'quiet'` they also count
+ * through the second without a long task that follows, for content that starts to move only once it
+ * is shown: a graph that draws holds up frames with work too short for a long task, which no other
+ * value shows.
+ */
+export async function measureTap(
+  page: Page,
+  tap: () => Promise<void>,
+  expected: Expected,
+  framesUntil: 'settled' | 'quiet' = 'settled',
+): Promise<TapTiming> {
+  await recordFrames(page);
+  await tap();
+  const shown = await waitUntilSettled(page, expected, 'input');
+  const { longestFrame, slowFrames } = await recordedFrames(
+    page,
+    shown.settled + (framesUntil === 'quiet' ? QUIET_WINDOW_MS : 0),
+  );
+  return { ...shown, longestFrame, slowFrames };
+}
+
 /**
  * Records the start of every frame from now on, e.g. before a tap that starts a transition, for
  * `recordedFrames`. Only while recording, so the other measurements do not pay for it.
  */
-export async function recordFrames(page: Page): Promise<void> {
+async function recordFrames(page: Page): Promise<void> {
   await page.evaluate(() =>
     (window as unknown as PerfWindow).__perf.recordFrames(),
   );
 }
 
 /**
- * Stops the recording of `recordFrames` and returns the frames from the last input until `until`
- * of `waitUntilSettled(…, 'input')`: how smooth the screen stayed while the app did that work.
+ * Stops the recording of `recordFrames` and returns the frames of the `duration` milliseconds
+ * after the last input: how smooth the screen stayed while the app did that work. The first frame
+ * runs from the input itself, so work that starts with the tap counts too.
  */
-export async function recordedFrames(
+async function recordedFrames(
   page: Page,
-  until: Timing,
+  duration: number,
 ): Promise<FrameStats> {
-  return page.evaluate((settled) => {
+  return page.evaluate((duration) => {
     const perf = (window as unknown as PerfWindow).__perf;
     const start = perf.lastInput;
-    const times = (perf.frames ?? []).filter(
-      (time) => time >= start && time <= start + settled,
-    );
+    const times = [
+      start,
+      // `duration` is rounded, and the frame it ends with belongs to it.
+      ...(perf.frames ?? []).filter(
+        (time) => time > start && time < start + duration + 1,
+      ),
+    ];
     perf.frames = undefined;
     const frames = times.slice(1).map((time, i) => time - times[i]);
     const sorted = [...frames].sort((a, b) => a - b);
@@ -356,7 +442,7 @@ export async function recordedFrames(
       longestFrame: Math.round(Math.max(0, ...frames)),
       slowFrames: frames.filter((f) => f > 50).length,
     };
-  }, until.settled);
+  }, duration);
 }
 
 let machineLoad: { testId: string; busy: number } | undefined;
@@ -429,26 +515,26 @@ export interface ScrollResult {
 }
 
 /**
- * Scrolls the virtual list that contains `firstItemId` down by `stepScreens` screen heights per
+ * Scrolls the virtual list that contains `firstItem` (a selector) down by `stepScreens` screen heights per
  * frame until `screens` screen heights are scrolled, like a fast fling. The list is the building
  * block `app-virtual-list`, whose `ion-content` scrolls. Fails if the list ends before.
  */
 export async function scrollListBy(
   page: Page,
-  firstItemId: string,
+  firstItem: string,
   screens: number,
   stepScreens = 3,
 ): Promise<ScrollResult> {
   return page.evaluate(
-    async ({ firstItemId, screens, stepScreens }) => {
+    async ({ firstItem, screens, stepScreens }) => {
       const perf = (window as unknown as PerfWindow).__perf;
       const scroller = document
-        .getElementById(firstItemId)
+        .querySelector(firstItem)
         ?.closest('[data-virtual-list]')
         ?.closest('ion-content')
         ?.shadowRoot?.querySelector<HTMLElement>('.inner-scroll');
       if (!scroller) {
-        throw new Error(`No virtual list around #${firstItemId}`);
+        throw new Error(`No virtual list around ${firstItem}`);
       }
       const nextFrame = perf.nextFrame;
       await nextFrame();
@@ -486,7 +572,7 @@ export async function scrollListBy(
         longestTask: Math.round(Math.max(0, ...tasks)),
       };
     },
-    { firstItemId, screens, stepScreens },
+    { firstItem, screens, stepScreens },
   );
 }
 

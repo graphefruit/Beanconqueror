@@ -2,10 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { suggestionField } from './support/beans';
-import { setParameter } from './support/brew-form';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { openFromProfile, settingsGroupPage } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 
 interface StoredBean {
@@ -25,43 +23,6 @@ function textField(page: Page, name: string | RegExp) {
   });
 }
 
-/**
- * Ionic layers the segment button over its inner tab, so the tap is forced
- * through to where a finger would land; during a page transition it can get
- * lost, so tap until the tab is selected.
- */
-async function showTab(page: Page, name: string): Promise<void> {
-  const tab = page.getByRole('tab', { name });
-  await expect(async () => {
-    await tab.click({ force: true });
-    await expect(tab).toHaveAttribute('aria-selected', 'true', {
-      timeout: 1000,
-    });
-  }).toPass();
-}
-
-/** The variety information is switched off in a fresh install. */
-async function enableVarietyInformation(page: Page): Promise<void> {
-  await openFromProfile(page, 'Bean fields');
-  await page.getByText('Manage parameters', { exact: true }).click();
-  await showTab(page, 'Variety information');
-  await setParameter(page, 'Enable variety information', true);
-
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page
-    .getByRole('banner')
-    .filter({ hasText: 'Bean parameters' })
-    .getByRole('button', { name: 'Back', exact: true })
-    .click();
-  // The parameters open from the settings group Beans; back to the hub.
-  await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
-  await settingsGroupPage(page)
-    .getByRole('banner')
-    .getByRole('button', { name: 'Back', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/home\/profile$/);
-}
-
 async function openAddBean(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page
@@ -71,13 +32,12 @@ async function openAddBean(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
-/**
- * Opened from the keyboard: Ionic layers the select's visible wrapper over
- * its button, so a pointer click on the button itself never lands.
- */
-async function openMix(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Blend/ }).focus();
-  await page.keyboard.press('Enter');
+/** Makes the bean a blend in the segment "Blend" of the origin. */
+async function chooseBlend(page: Page): Promise<void> {
+  await page
+    .getByRole('radiogroup', { name: 'Blend' })
+    .getByRole('radio', { name: 'Blend', exact: true })
+    .click();
 }
 
 async function saveBean(page: Page): Promise<void> {
@@ -85,43 +45,36 @@ async function saveBean(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-test('a suggestion picked in the second variety of a blend fills that variety', async ({
+test('a suggestion picked in the second origin of a blend fills that origin', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
-  await enableVarietyInformation(page);
 
   // The country suggestions come from the stored beans.
   await openAddBean(page);
   await textField(page, /^Name/).fill('Guji Natural');
-  await showTab(page, 'Variety information');
   await suggestionField(page, 'Country').fill('Ethiopia');
   await saveBean(page);
 
   await openAddBean(page);
   await textField(page, /^Name/).fill('House Blend');
-  await openMix(page);
-  const mix = page.getByRole('alertdialog', { name: 'Blend' });
-  await mix.getByRole('radio', { name: 'Blend' }).click();
-  await mix.getByRole('button', { name: 'Choose' }).click();
-  await expect(mix).toHaveCount(0);
-  await showTab(page, 'Variety information');
-  await page.getByRole('button', { name: 'Add another bean type' }).click();
+  await chooseBlend(page);
+  await page.getByRole('button', { name: 'Add another origin' }).click();
+  await expect(
+    page.getByRole('button', { name: /^Origin 2/, expanded: true }),
+  ).toBeVisible();
 
-  const countries = suggestionField(page, 'Country');
-  await expect(countries).toHaveCount(2);
-  await countries.nth(1).fill('Eth');
+  // The new origin is open alone.
+  const country = suggestionField(page, 'Country');
+  await expect(country).toHaveCount(1);
+  await country.fill('Eth');
 
-  const suggestion = page.getByRole('option', {
-    name: 'Ethiopia',
-    exact: true,
-  });
-  await expect(suggestion).toHaveCount(1);
+  const suggestion = page.getByRole('option', { name: /^Ethiopia/ });
+  await expect(suggestion.first()).toBeVisible();
   // The list closes shortly after the field is left; a tap delivers the
   // press and the release at once, as a finger does.
-  await suggestion.tap();
-  await expect(countries.nth(1)).toHaveValue('Ethiopia');
-  await expect(countries.nth(0)).toHaveValue('');
+  await suggestion.first().tap();
+  await expect(country).toHaveValue('Ethiopia');
 
   await saveBean(page);
   await expect
@@ -136,32 +89,23 @@ test('a suggestion picked in the second variety of a blend fills that variety', 
 
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';
-  test(`the icon of "Add another bean type" takes the label colour (${theme})`, async ({
+  test(`"Add another origin" and its icon stand out from the card (${theme})`, async ({
     page,
   }) => {
     await startWithSkippedFirstRun(page);
-    await enableVarietyInformation(page);
     await openAddBean(page);
-    await openMix(page);
-    const mix = page.getByRole('alertdialog', { name: 'Blend' });
-    await mix.getByRole('radio', { name: 'Blend' }).click();
-    await mix.getByRole('button', { name: 'Choose' }).click();
-    await expect(mix).toHaveCount(0);
-    await showTab(page, 'Variety information');
+    await chooseBlend(page);
     await page.evaluate(
       (on) => document.documentElement.classList.toggle('ion-palette-dark', on),
       dark,
     );
 
     const colours = await page
-      .getByRole('button', { name: 'Add another bean type' })
-      .evaluate((native) => {
-        const host = (native.getRootNode() as ShadowRoot).host;
-        return {
-          icon: getComputedStyle(host.querySelector('ion-icon')!).color,
-          fill: getComputedStyle(native).backgroundColor,
-        };
-      });
+      .getByRole('button', { name: 'Add another origin' })
+      .evaluate((button) => ({
+        icon: getComputedStyle(button.querySelector('svg')!).stroke,
+        fill: getComputedStyle(button.closest('.bq-card')!).backgroundColor,
+      }));
     expect(
       contrast(firstColour(colours.icon), firstColour(colours.fill)),
     ).toBeGreaterThanOrEqual(4.5);

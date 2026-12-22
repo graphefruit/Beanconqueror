@@ -4,7 +4,10 @@ import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
-  beanActions,
+  beanBar,
+  beanMenu,
+  BeanRole,
+  beanShareMenu,
   newShareCode,
   pickRepeatBrew,
   randomShareCode,
@@ -25,67 +28,95 @@ function bean(fields: Partial<IBean> = {}): Bean {
   return result;
 }
 
-const EVERYTHING = { freezeEnabled: true, hasActiveBrews: true };
+const EVERYTHING = { freezeEnabled: true, hasActiveBrews: true, brews: 3 };
 
+/** The roles of the sheet, then of its choice "Share …". */
 function roles(
   fields: Partial<IBean>,
   context: Partial<typeof EVERYTHING> = {},
-): BEAN_ACTION[] {
-  return beanActions(bean(fields), { ...EVERYTHING, ...context }).map(
-    (entry) => entry.role,
-  );
+  portion = false,
+): BeanRole[] {
+  const shown = bean(fields);
+  return [
+    ...beanMenu(shown, { ...EVERYTHING, ...context, portion }).flat(),
+    ...beanShareMenu(shown),
+  ].map((entry) => entry.role);
 }
 
 describe('bean action rules', () => {
   describe('beanActions', () => {
-    it('lists the actions of a bean in stock in the order of the menu', () => {
-      expect(beanActions(bean(), EVERYTHING)).toEqual([
-        {
-          role: A.DETAIL,
-          translationKey: 'DETAIL',
-          icon: 'beanconqueror-detail',
-        },
-        {
-          role: A.REPEAT,
-          translationKey: 'REPEAT',
-          icon: 'beanconqueror-repeat',
-        },
-        { role: A.EDIT, translationKey: 'EDIT', icon: 'beanconqueror-edit' },
-        {
-          role: A.REPEAT_LAST_OR_BEST_BREW,
-          translationKey: 'POPOVER_BEANS_OPTION_REPEAT',
-          icon: 'beanconqueror-repeat',
-        },
-        {
-          role: A.SHOW_BREWS,
-          translationKey: 'POPOVER_SHOW_BREWS',
-          icon: 'beanconqueror-brew',
-        },
-        {
-          role: A.CUPPING,
-          translationKey: 'POPOVER_BREWS_OPTION_CUPPING',
-          icon: 'beanconqueror-cupping',
-        },
-        {
-          role: A.FREEZE,
-          translationKey: 'POPOVER_FREEZE_COFFEE_BEAN',
-          icon: 'snow-outline',
-        },
-        {
-          role: A.COPY_FROZEN_ID,
-          translationKey: 'POPOVER_COPY_FROZEN_ID',
-          icon: 'copy-outline',
-        },
-        {
-          role: A.REFRESH_DATA_FROM_QR_CODE,
-          translationKey: 'POPOVER_QR_CODE_REFRESH',
-          icon: 'beanconqueror-refresh-barcode',
-        },
-        {
-          role: A.TOGGLE_FAVOURITE,
-          translationKey: 'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
-          icon: 'heart-outline',
-        },
+    it('groups the actions of a bean in stock as the sheet shows them', () => {
+      expect(beanMenu(bean(), EVERYTHING)).toEqual([
+        [
+          { role: A.DETAIL, translationKey: 'DETAIL', icon: 'list-outline' },
+          { role: A.EDIT, translationKey: 'EDIT', icon: 'pencil-outline' },
+        ],
+        [
+          {
+            role: 'BREW',
+            translationKey: 'BEAN_ACTION_BREW',
+            icon: 'cafe-outline',
+          },
+          {
+            role: A.REPEAT_LAST_OR_BEST_BREW,
+            translationKey: 'REPEAT_LAST_BREW',
+            icon: 'repeat-outline',
+          },
+          {
+            role: A.FREEZE,
+            translationKey: 'BEAN_ACTION_FREEZE',
+            icon: 'snow-outline',
+          },
+          {
+            role: A.REPEAT,
+            translationKey: 'BEAN_ACTION_REBUY',
+            icon: 'bag-add-outline',
+          },
+          {
+            role: A.SHOW_BREWS,
+            translationKey: 'BEAN_DETAIL_BREWS',
+            icon: 'reorder-three-outline',
+            count: 3,
+          },
+          {
+            role: A.PHOTO_GALLERY,
+            translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
+            icon: 'images-outline',
+          },
+          {
+            role: A.CUPPING,
+            translationKey: 'POPOVER_BREWS_OPTION_CUPPING',
+            icon: 'beanconqueror-cupping',
+          },
+          {
+            role: A.REFRESH_DATA_FROM_QR_CODE,
+            translationKey: 'POPOVER_QR_CODE_REFRESH',
+            icon: 'refresh-outline',
+          },
+          {
+            role: 'SHARE_CHOICE',
+            translationKey: 'BEAN_ACTION_SHARE',
+            icon: 'share-social-outline',
+          },
+        ],
+        [
+          {
+            role: A.BEANS_CONSUMED,
+            translationKey: 'BEANS_CONSUMED',
+            icon: 'archive-outline',
+          },
+          {
+            role: A.DELETE,
+            translationKey: 'DELETE',
+            icon: 'trash-outline',
+            danger: true,
+          },
+        ],
+      ]);
+    });
+
+    it('offers sharing as a link, a picture, a code and the frozen id in one choice', () => {
+      expect(beanShareMenu(bean())).toEqual([
         {
           role: A.SHARE,
           translationKey: 'SHARE_BEAN_URL',
@@ -94,17 +125,7 @@ describe('bean action rules', () => {
         {
           role: A.SHARE_IMAGE,
           translationKey: 'SHARE_CARD.MENU',
-          icon: 'images-outline',
-        },
-        {
-          role: A.BEANS_CONSUMED,
-          translationKey: 'BEANS_CONSUMED',
-          icon: 'beanconqueror-finished',
-        },
-        {
-          role: A.PHOTO_GALLERY,
-          translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
-          icon: 'beanconqueror-photo-gallery',
+          icon: 'image-outline',
         },
         {
           role: A.GENERATE_INTERNAL_SHARE_CODE,
@@ -112,46 +133,90 @@ describe('bean action rules', () => {
           icon: 'qr-code-outline',
         },
         {
-          role: A.DELETE,
-          translationKey: 'DELETE',
-          icon: 'beanconqueror-delete',
+          role: A.COPY_FROZEN_ID,
+          translationKey: 'POPOVER_COPY_FROZEN_ID',
+          icon: 'copy-outline',
         },
       ]);
     });
 
-    it('puts thawing and taking back where freezing and archiving were', () => {
-      const frozenArchive = beanActions(
+    it('has eleven entries for a usual bean, ten without freezing, at most fourteen', () => {
+      const count = (
+        fields: Partial<IBean>,
+        context: Partial<typeof EVERYTHING> = {},
+        portion = false,
+      ) =>
+        beanMenu(bean(fields), { ...EVERYTHING, ...context, portion }).flat()
+          .length;
+      const usual = { frozenId: '', qr_code: '', attachments: [] };
+      expect(count(usual)).toBe(11);
+      expect(count(usual, { freezeEnabled: false })).toBe(10);
+      expect(count({})).toBe(13);
+      // A frozen portion offers thawing and brewing, and its favourite.
+      expect(count({ frozenDate: FROZEN_AT }, {}, true)).toBe(14);
+    });
+
+    it('leaves the favourite to the heart, but not on a portion of a bag', () => {
+      expect(roles({})).not.toContain(A.TOGGLE_FAVOURITE);
+      const portion = beanMenu(bean({ frozenDate: FROZEN_AT }), {
+        ...EVERYTHING,
+        portion: true,
+      });
+      expect(portion[1]).toContain({
+        role: A.TOGGLE_FAVOURITE,
+        translationKey: 'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
+        icon: 'heart-outline',
+      });
+    });
+
+    it('starts the middle with the main action of the bar', () => {
+      for (const fields of [
+        {},
+        { frozenDate: FROZEN_AT },
+        { finished: true },
+        { frozenDate: FROZEN_AT, finished: true },
+        { finished: null },
+      ]) {
+        for (const freezeEnabled of [true, false]) {
+          expect(
+            beanMenu(bean(fields), { ...EVERYTHING, freezeEnabled })[1][0].role,
+          ).toBe(beanBar(bean(fields), freezeEnabled)[1].role);
+        }
+      }
+    });
+
+    it('takes an archived bean back first and thaws it in the middle, and brews no archived bean', () => {
+      const frozenArchive = beanMenu(
         bean({ frozenDate: FROZEN_AT, finished: true }),
         EVERYTHING,
       );
 
-      expect(frozenArchive.map((entry) => entry.role)).toEqual([
-        A.DETAIL,
-        A.REPEAT,
-        A.EDIT,
-        A.REPEAT_LAST_OR_BEST_BREW,
-        A.SHOW_BREWS,
-        A.CUPPING,
-        A.UNFREEZE,
-        A.COPY_FROZEN_ID,
-        A.REFRESH_DATA_FROM_QR_CODE,
-        A.TOGGLE_FAVOURITE,
-        A.SHARE,
-        A.SHARE_IMAGE,
-        A.UNARCHIVE,
-        A.PHOTO_GALLERY,
-        A.GENERATE_INTERNAL_SHARE_CODE,
-        A.DELETE,
+      expect(
+        frozenArchive.map((group) => group.map((entry) => entry.role)),
+      ).toEqual([
+        [A.DETAIL, A.EDIT],
+        [
+          A.UNARCHIVE,
+          A.UNFREEZE,
+          A.REPEAT_LAST_OR_BEST_BREW,
+          A.REPEAT,
+          A.SHOW_BREWS,
+          A.PHOTO_GALLERY,
+          A.CUPPING,
+          A.REFRESH_DATA_FROM_QR_CODE,
+          'SHARE_CHOICE',
+        ],
+        [A.DELETE],
       ]);
-      expect(frozenArchive[6]).toEqual({
+      expect(frozenArchive[1][1]).toEqual({
         role: A.UNFREEZE,
         translationKey: 'POPOVER_UNFREEZE_COFFEE_BEAN',
         icon: 'thermometer-outline',
       });
-      expect(frozenArchive[12]).toEqual({
+      expect(frozenArchive[1][0]).toEqual({
         role: A.UNARCHIVE,
         translationKey: 'BEANS_UNARCHIVE',
-        icon: 'beanconqueror-unfinish',
+        icon: 'arrow-undo-outline',
       });
     });
 
@@ -164,19 +229,19 @@ describe('bean action rules', () => {
             attachments: [],
             finished: undefined,
           },
-          { freezeEnabled: false, hasActiveBrews: false },
+          { freezeEnabled: false, hasActiveBrews: false, brews: 0 },
         ),
       ).toEqual([
         A.DETAIL,
-        A.REPEAT,
         A.EDIT,
-        A.SHOW_BREWS,
+        'BREW',
+        A.REPEAT,
         A.CUPPING,
-        A.TOGGLE_FAVOURITE,
+        'SHARE_CHOICE',
+        A.DELETE,
         A.SHARE,
         A.SHARE_IMAGE,
         A.GENERATE_INTERNAL_SHARE_CODE,
-        A.DELETE,
       ]);
     });
 
@@ -184,8 +249,8 @@ describe('bean action rules', () => {
       name: string;
       bean?: Partial<IBean>;
       context?: Partial<typeof EVERYTHING>;
-      shown?: BEAN_ACTION[];
-      hidden?: BEAN_ACTION[];
+      shown?: BeanRole[];
+      hidden?: BeanRole[];
     }
     const offers: Offer[] = [
       {
@@ -205,10 +270,16 @@ describe('bean action rules', () => {
         hidden: [A.UNARCHIVE, A.BEANS_CONSUMED],
       },
       {
+        // Brewed straight from the freezer, as the bean age allows for.
         name: 'a frozen bean',
         bean: { frozenDate: FROZEN_AT },
-        shown: [A.UNFREEZE],
+        shown: [A.UNFREEZE, 'BREW'],
         hidden: [A.FREEZE],
+      },
+      {
+        name: 'an archived bean, also a frozen one',
+        bean: { frozenDate: FROZEN_AT, finished: true },
+        hidden: ['BREW'],
       },
       {
         name: 'a frozen bean with an empty thaw date',
@@ -285,6 +356,11 @@ describe('bean action rules', () => {
         context: { hasActiveBrews: false },
         hidden: [A.REPEAT_LAST_OR_BEST_BREW],
       },
+      {
+        name: 'a bean without brews',
+        context: { brews: 0 },
+        hidden: [A.SHOW_BREWS],
+      },
     ];
     for (const { name, bean: fields, context, shown, hidden } of offers) {
       it(`offers what fits ${name}`, () => {
@@ -316,13 +392,46 @@ describe('bean action rules', () => {
 
     it('fills the heart of a favourite', () => {
       const icon = (favourite: boolean) =>
-        beanActions(bean({ favourite }), EVERYTHING).find(
-          (entry) => entry.role === A.TOGGLE_FAVOURITE,
-        ).icon;
+        beanMenu(bean({ favourite }), { ...EVERYTHING, portion: true })
+          .flat()
+          .find((entry) => entry.role === A.TOGGLE_FAVOURITE).icon;
 
       expect(icon(true)).toBe('heart');
       expect(icon(false)).toBe('heart-outline');
       expect(icon(undefined)).toBe('heart-outline');
+    });
+  });
+
+  describe('beanMenu in the details', () => {
+    it('leaves details and editing to the head of the details', () => {
+      const groups = beanMenu(bean(), { ...EVERYTHING, inDetail: true });
+      const shown = groups.flat().map((entry) => entry.role);
+      expect(shown).not.toContain(A.DETAIL);
+      expect(shown).not.toContain(A.EDIT);
+      expect(groups[0][0].role).toBe('BREW');
+      expect(groups.at(-1)?.at(-1)?.role).toBe(A.DELETE);
+    });
+  });
+
+  describe('beanBar', () => {
+    const main = (fields: Partial<IBean>, freezeEnabled = true) =>
+      beanBar(bean(fields), freezeEnabled).map((entry) => entry.role);
+
+    it('offers editing and brewing on a bean in stock', () => {
+      expect(main({})).toEqual([A.EDIT, 'BREW']);
+    });
+
+    it('offers taking back an archived bean, also a frozen one', () => {
+      expect(main({ finished: true })).toEqual([A.EDIT, A.UNARCHIVE]);
+      expect(main({ finished: true, frozenDate: FROZEN_AT })).toEqual([
+        A.EDIT,
+        A.UNARCHIVE,
+      ]);
+    });
+
+    it('offers thawing a frozen bean, and brewing when freezing is off', () => {
+      expect(main({ frozenDate: FROZEN_AT })).toEqual([A.EDIT, A.UNFREEZE]);
+      expect(main({ frozenDate: FROZEN_AT }, false)).toEqual([A.EDIT, 'BREW']);
     });
   });
 

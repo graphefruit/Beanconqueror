@@ -1,30 +1,27 @@
 <ion-header>
-  <app-header [title]="title() | translate">
+  <app-header singleLine [title]="'ADD_BREW' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="confirmDismiss()" />
-    <brew-device-chip header-slot="end" [device]="brewBrewing?.brewBrewingPreparationDeviceEl" />
-    @if(brewBrewing?.graph()?.uiSmartScaleConnected && brewBrewing?.graph()?.uiSmartScaleSupportsTaring) {
-      <app-header-button header-slot="end" icon="beanconqueror-scale-tare" buttonClass="big-icon-only" [ariaLabel]="'A11Y.TARE_SCALE' | translate" (clicked)="tareScale()" />
+    <!-- From the signals of the form: it is built a frame after the head. -->
+    <brew-device-chip header-slot="end" [device]="brewForm()?.preparationDeviceSection()" />
+    <!-- Before the brew "Save" stands here; once the timer ran, the bar saves. -->
+    @if(headSave()) {
+      <ion-button header-slot="end" fill="clear" class="head-save" disable-double-click (click)="finish()">{{"SAVE" | translate}}</ion-button>
     }
     <app-header-button header-slot="end" icon="beanconqueror-dots" buttonClass="" [ariaLabel]="'A11Y.BREW_OPTIONS' | translate" (clicked)="popoverActionsBrew()" />
   </app-header>
 </ion-header>
 <ion-content>
+  @if(formShown()) {
   <brew-brewing #brewBrewing [loadSpecificLastPreparation]="loadSpecificLastPreparation" [brewTemplate]="brew_template"
                 [brewFlowPreset]='brew_flow_preset'
                 [beanPreset]='bean_preset'
-    [(data)]="data" (loaded)="brewLoaded()" />
+    [data]="data" (loaded)="brewLoaded()" />
+  }
 </ion-content>
-@if(showFooter()) {
+<!-- From the signal of the form, a frame after it (barShown). -->
+@if(barShown() && showFooter() && brewForm(); as form) {
 <ion-footer class="ion-no-border">
-  <ion-row>
-    <ion-col>
-      <ion-button (click)="confirmDismiss()" color="accent" expand="block" fill="outline" tappable>{{"CANCEL" |
-        translate}}</ion-button>
-    </ion-col>
-    <ion-col>
-      <ion-button (click)="finish()" color="accent" disable-double-click expand="block" tappable type="submit">{{"SAVE"
-        | translate}}</ion-button>
-    </ion-col>
-  </ion-row>
+  <app-brew-bar [buttons]="form.barButtons()" [clock]="form.barClock()" [ignored]="form.barIgnored()"
+                [startLabel]="form.preparationDeviceSection()?.sanremoStart()" (pressed)="barPressed($event)" />
 </ion-footer>
 }

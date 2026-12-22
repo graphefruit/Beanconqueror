@@ -20,8 +20,8 @@ import {
   ToggleCustomEvent,
 } from '@ionic/angular';
 
-import { Geolocation } from '@capacitor/geolocation';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
@@ -36,14 +36,19 @@ import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { STARTUP_VIEW_ENUM } from '../../../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../../../enums/settings/themeMode';
-import { AnalyticsPopoverComponent } from '../../../popover/analytics-popover/analytics-popover.component';
+import { analyticsConsent } from '../../../popover/analytics-popover/analytics-consent';
+import { AnalyticsConsentSheetComponent } from '../../../popover/analytics-popover/analytics-consent-sheet.component';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { CurrencyService } from '../../../services/currencyService/currency.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
+import { UIToast } from '../../../services/uiToast';
 import { startupViewOptions } from '../../../stores/baristamode/barista-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { LANGUAGES } from '../../../stores/profile-hub-rules';
@@ -153,11 +158,16 @@ export class SettingsGeneralComponent {
   private readonly uiLog = inject(UILog);
   private readonly uiHealthKit = inject(UIHealthKit);
   private readonly modalCtrl = inject(ModalController);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly uiToast = inject(UIToast);
+  private readonly announcer = inject(Announcer);
   private readonly themeService = inject(ThemeService);
   private readonly openChoice = openChoice();
-  // A field, because the plugin proxy cannot be spied on and unit tests
-  // replace it here.
-  private readonly geolocation = Geolocation;
+  // Loaded on demand, because on import the plugin watches every change of the
+  // page. Resolves to the module: the plugin proxy answers `then` like any
+  // method, so a promise of the proxy never settles. A field, because the proxy
+  // cannot be spied on and unit tests replace it here.
+  private readonly geolocation = () => import('@capacitor/geolocation');
 
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
@@ -165,6 +175,10 @@ export class SettingsGeneralComponent {
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
+  /** The switch shows a change at once, and the stored value if it fails. */
+  private readonly analyticsConsent = analyticsConsent((answer) =>
+    this.editor.change(answer),
+  );
   protected readonly isHealthSectionAvailable = signal(false);
   protected readonly announce = announceStep();
   protected readonly offPatch = offStepperPatch;
@@ -307,15 +321,28 @@ export class SettingsGeneralComponent {
     }
   }
 
-  /** Consent is given in the question, so a tap leaves the switch as stored. */
-  protected async askAboutAnalytics(event: ToggleCustomEvent): Promise<void> {
-    event.target.checked = this.settings().matomo_analytics === true;
-    const modal = await this.modalCtrl.create({
-      component: AnalyticsPopoverComponent,
-      id: AnalyticsPopoverComponent.POPOVER_ID,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+  /**
+   * Turning analytics on asks first, and the switch shows the stored value
+   * until the answer is saved; turning it off stops tracking at once.
+   */
+  protected async changeAnalytics(event: ToggleCustomEvent): Promise<void> {
+    if (!event.detail.checked) {
+      if (await this.analyticsConsent(false, moment().unix())) {
+        await this.uiToast.showInfoToast('ANALYTICS.OFF');
+      }
+      return;
+    }
+    const toggle = event.target;
+    toggle.checked = this.settings().matomo_analytics === true;
+    const consented = await AnalyticsConsentSheetComponent.ask(
+      this.modalCtrl,
+      this.tabletLayout.tablet(),
+    );
+    // Ionic does not hand the focus back to the switch; it would be lost.
+    focusWhenShown(toggle);
+    if (consented && (await this.analyticsConsent(true, moment().unix()))) {
+      this.announcer.announce(this.translate.instant('ANALYTICS.ON'));
+    }
   }
 
   /** Saved once the field is left; an unchanged name is not written again. */
@@ -341,12 +368,13 @@ export class SettingsGeneralComponent {
       return;
     }
     try {
-      const current = await this.geolocation.checkPermissions();
+      const { Geolocation } = await this.geolocation();
+      const current = await Geolocation.checkPermissions();
       if (current.location === 'granted') {
         this.uiLog.info('Location permission is already granted.');
         return;
       }
-      const requested = await this.geolocation.requestPermissions({
+      const requested = await Geolocation.requestPermissions({
         permissions: ['location'],
       });
       if (requested.location !== 'granted') {

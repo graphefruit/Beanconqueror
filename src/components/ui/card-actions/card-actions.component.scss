@@ -1,4 +1,4 @@
-// The buttons of an opened card (V5 T1): outlined pills 40 high, 15/500,
+// The buttons of an opened card: outlined pills 40 high, 15/500,
 // then the round "…" of 40 at the end of the line; 8 apart, no lines. Each
 // keeps a touch target of 44.
 .actions {
@@ -9,59 +9,45 @@
   gap: var(--bq-space-2);
 }
 
+// The last action and "…" as one piece: it grows to the end of the line,
+// moves to the next one as a whole and, wider than the bar, wraps the words
+// of the action (with hyphens) instead of leaving "…" alone.
+.end {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: var(--bq-space-2);
+  min-width: 0;
+  max-width: 100%;
+
+  .pill {
+    min-width: 0;
+    hyphens: auto;
+  }
+}
+
+// Outlined pills (`bq-outline-pill`), 40 high.
 .pill,
-.more {
-  position: relative;
+.more,
+.heart {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  // 40 that grows with the text only, not twice through rem (V5 T1: 46 at
+  // 40 that grows with the text only, not twice through rem (46 at
   // the largest text).
   min-height: 40px;
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  background: transparent;
-  color: var(--bq-text-primary);
-  font: inherit;
-  cursor: pointer;
-
-  // The touch target reaches 44 where the button is lower.
-  &::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    top: 50%;
-    height: max(var(--bq-touch-target), 100%);
-    transform: translateY(-50%);
-  }
 
   &:active {
     background: var(--bq-surface-mid);
   }
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
-  }
-}
-
-.pill {
-  padding: var(--bq-space-1) var(--bq-space-4);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.25;
-  text-align: center;
-  overflow-wrap: break-word;
 }
 
 .more {
   flex: none;
-  // Round at every text size (V5 T1, T13): 40 × 40, the dots at most 1.5
-  // times their 22 (O10).
+  // Round at every text size: 40 × 40, the dots at most 1.5 times their 22.
   width: 40px;
   height: 40px;
-  margin-inline-start: auto;
   padding: 0;
 
   --more-icon: min(1.375rem, 33px);
@@ -72,14 +58,43 @@
   }
 }
 
+.more {
+  margin-inline-start: auto;
+}
+
+// The heart as it stood in the head: coral, no ring, 28 wide; its touch
+// target reaches 44 into the gaps beside it.
+.heart {
+  flex: none;
+  width: 28px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  color: var(--bq-text-accent);
+
+  &::after {
+    inset-inline: calc(-1 * var(--bq-space-2));
+  }
+
+  ion-icon {
+    font-size: 1.375rem;
+    color: inherit;
+  }
+}
+
 // Large text (from about 150 % at 320 pt): "Edit" over the full width, the
 // main action and "…" below it.
 @container (max-width: 12.5em) {
-  .pill:first-child {
+  .actions > .pill:first-child {
     flex-basis: 100%;
   }
 
-  .pill:nth-child(2) {
+  // With the heart, "Edit" fills the rest of the first line beside it.
+  .actions > .heart + .pill {
+    flex: 1 0 calc(100% - 28px - var(--bq-space-2));
+  }
+
+  .end .pill {
     flex: 1;
   }
 }

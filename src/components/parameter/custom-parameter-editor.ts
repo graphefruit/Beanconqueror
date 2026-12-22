@@ -16,17 +16,33 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import {
+  BrewCardPatch,
+  BrewCardSets,
+  CardParam,
+} from '../../stores/brews/brew-card-rules';
+import {
   BrewOrderField,
   writtenBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
-import { DeepReadonly } from '../../stores/core/read-only';
-import { PreparationCommands } from '../../stores/preparations/preparation-commands';
+import { DeepReadonly, jsonCopy } from '../../stores/core/read-only';
+import {
+  CustomParametersPatch,
+  PreparationCommands,
+} from '../../stores/preparations/preparation-commands';
+import { ownFieldsOf } from '../../stores/preparations/preparation-form-rules';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../stores/settings/backup-commands';
+
+/** Switches of several sets, stored together. */
+export type BrewParametersChange = Partial<
+  Record<BrewParameterSection, Record<string, boolean>>
+>;
 
 /** The brew parameters, as the settings and a method hold them. */
 export interface BrewParameters {
@@ -35,6 +51,8 @@ export interface BrewParameters {
   readonly visible_list_view_parameters: ListViewBrewParameter;
   readonly repeat_coffee_parameters: RepeatBrewParameter;
   readonly brew_order: IOrderBrewParameter;
+  /** The views of the brew card; missing as delivered. */
+  readonly card_view?: ICardView<CardParam>;
 }
 
 /**
@@ -44,13 +62,25 @@ export interface BrewParameters {
 export type CustomParameters = DeepReadonly<BrewParameters> | Preparation;
 
 /** The parameters that are switched on and off. */
-export type BrewParameterSection = Exclude<keyof BrewParameters, 'brew_order'>;
+export type BrewParameterSection = Exclude<
+  keyof BrewParameters,
+  'brew_order' | 'card_view'
+>;
 
 /** The settings hold the fields of the parameter classes, which `ISettings` leaves out. */
 export function brewParametersOf(
   settings: DeepReadonly<ISettings>,
 ): DeepReadonly<BrewParameters> {
   return settings as unknown as DeepReadonly<BrewParameters>;
+}
+
+/** The sets of the brew card of a method or of the template. */
+export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
+  return {
+    manage_parameters: data.manage_parameters,
+    visible_list_view_parameters: data.visible_list_view_parameters,
+    card_view: data.card_view,
+  };
 }
 
 /** An espresso has no brew quantity of its own, only the beverage's. */
@@ -65,6 +95,12 @@ export function isBrewQuantityFixed(data: CustomParameters): boolean {
 export interface MethodFieldsDialog {
   /** A method being added: changed in place, stored by its form on "Save". */
   readonly adding: Signal<Preparation | undefined>;
+  /**
+   * Before a change of the method is stored: a method that follows the
+   * template takes the shown fields as its own. The function returned takes
+   * that back when storing failed.
+   */
+  adopt(): () => void;
 }
 
 export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
@@ -107,13 +143,84 @@ export class CustomParameterEditor {
     key: keyof BrewParameters[S] & string,
     value: boolean,
   ): Promise<boolean> {
+    return this.change(data, { [section]: { [key]: value } });
+  }
+
+  /** Resolves whether all switches of `change` were stored, as one write. */
+  public change(
+    data: CustomParameters,
+    change: BrewParametersChange,
+  ): Promise<boolean> {
     if (data instanceof Preparation) {
-      (data[section] as unknown as Record<string, boolean>)[key] = value;
-      return this.store(data);
+      for (const [section, values] of Object.entries(change)) {
+        Object.assign(data[section as BrewParameterSection], values);
+      }
+      return this.store(data, change);
     }
-    return this.settingsEditor().change({
-      [section]: { [key]: value },
-    });
+    return this.settingsEditor().change(change);
+  }
+
+  /**
+   * Resolves whether a change of the views of the card was stored. A method
+   * shows it in its copy at once, so a next change builds on it; with own
+   * fields only the views are written, into what is stored then. When that
+   * fails, the copy shows the stored views again. A method that follows the
+   * template takes the shown fields as its own with it, in one write.
+   */
+  public async changeCardView(
+    data: CustomParameters,
+    make: (sets: BrewCardSets) => BrewCardPatch | undefined,
+  ): Promise<boolean> {
+    if (!(data instanceof Preparation)) {
+      // Worked out again from the stored settings when they are written; a
+      // change that comes to nothing there counts as not stored.
+      if (!make(brewCardSetsOf(data))) {
+        return false;
+      }
+      let empty = false;
+      const stored = await this.settingsEditor().change((settings) => {
+        const patch = make(brewCardSetsOf(brewParametersOf(settings)));
+        empty = !patch;
+        return patch ?? {};
+      });
+      return stored && !empty;
+    }
+    const patch = make(brewCardSetsOf(data));
+    if (!patch) {
+      return false;
+    }
+    const own = data.use_custom_parameters;
+    Object.assign(
+      data.visible_list_view_parameters,
+      patch.visible_list_view_parameters,
+    );
+    data.card_view = { ...data.card_view, ...jsonCopy(patch.card_view) };
+    if (!own || this.dialog?.adding()) {
+      return this.store(data, {});
+    }
+    const stored = await storedOrReported(this.uiAlert, () =>
+      this.preparationCommands.saveCardView(data.config.uuid, patch),
+    );
+    if (!stored) {
+      this.readCardViewBack(data);
+    }
+    return stored;
+  }
+
+  /** The views of the card of `data` as stored. */
+  private readCardViewBack(data: Preparation): void {
+    // Read late: only a failed write needs the store, with all it depends on.
+    const stored = this.injector
+      .get(PreparationStore)
+      .entries()
+      .find((entry) => entry.config.uuid === data.config.uuid);
+    if (stored) {
+      data.visible_list_view_parameters = Object.assign(
+        new ListViewBrewParameter(),
+        jsonCopy(stored.visible_list_view_parameters),
+      );
+      data.card_view = jsonCopy(stored.card_view) as Preparation['card_view'];
+    }
   }
 
   /**
@@ -161,7 +268,7 @@ export class CustomParameterEditor {
     const order = writtenBrewOrder(fields);
     if (data instanceof Preparation) {
       Object.assign(data.brew_order, order);
-      return this.store(data);
+      return this.store(data, { brew_order: order });
     }
     return this.settingsEditor().change({ brew_order: order });
   }
@@ -181,13 +288,33 @@ export class CustomParameterEditor {
     return this.backedUp;
   }
 
-  private store(preparation: Preparation): Promise<boolean> {
+  /**
+   * Stores `patch`, what changed. A method that follows the template takes
+   * the shown fields as its own first, so then all of them are written.
+   */
+  private async store(
+    preparation: Preparation,
+    patch: CustomParametersPatch,
+  ): Promise<boolean> {
+    const following = !preparation.use_custom_parameters;
+    const takeBack = this.dialog?.adopt();
     if (this.dialog?.adding()) {
-      return Promise.resolve(true);
+      return true;
     }
-    return storedOrReported(this.uiAlert, () =>
-      this.preparationCommands.saveCustomParameters(preparation),
+    const written =
+      following && preparation.use_custom_parameters
+        ? ownFieldsOf(preparation)
+        : patch;
+    const stored = await storedOrReported(this.uiAlert, () =>
+      this.preparationCommands.saveCustomParameters(
+        preparation.config.uuid,
+        written,
+      ),
     );
+    if (!stored) {
+      takeBack?.();
+    }
+    return stored;
   }
 
   private settingsEditor(): SettingsEditor {

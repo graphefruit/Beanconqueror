@@ -29,6 +29,14 @@ export function toPlainData<T>(value: T): T {
 }
 
 /**
+ * A copy of JSON data that shares no object with `value`, through its JSON
+ * text: values JSON does not know are dropped. `undefined` stays `undefined`.
+ */
+export function jsonCopy<T>(value: T): T {
+  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+/**
  * Store entries are read-only by type. In dev mode (unit tests, `ng serve`
  * and every build without the production configuration) they are frozen as
  * well, so that a write that got past the types throws instead of changing an

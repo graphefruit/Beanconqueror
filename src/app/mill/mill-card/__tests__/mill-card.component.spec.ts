@@ -136,6 +136,25 @@ describe('MillCardComponent', () => {
     }
   });
 
+  it('says the card anew when the language of the app changes', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      MILL_KIND_ELECTRIC: 'Electric grinder',
+      PREPARATION_LIST_BREWS_ONE: '{{count}} brew',
+      PREPARATION_LIST_BREWS_OTHER: '{{count}} brews',
+    });
+    usage.set(new Map([['m1', { brews: 1234 }]]));
+    await show(niche({ model: 'niche-zero' }));
+    expect(sub()).toBe('Elektrische Mühle · 1.234 Brühungen');
+
+    translate.use('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(sub()).toBe('Electric grinder · 1,234 brews');
+    expect(said()).toBe('Niche Zero, Electric grinder, 1,234 brews');
+  });
+
   it('shows the kind and the brews below the name, no values while closed (V5 T10, 3.2)', async () => {
     usage.set(
       new Map([
@@ -168,7 +187,7 @@ describe('MillCardComponent', () => {
     expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
-  it('opens to kind of scale, last grind size and last use below its actions, the brews only once', async () => {
+  it('opens to kind of scale, last grind size and last use, its actions last, the brews only once', async () => {
     usage.set(
       new Map([
         [
@@ -196,7 +215,7 @@ describe('MillCardComponent', () => {
     const actions = element().querySelector('app-card-actions');
     const list = element().querySelector('.bq-facts');
     expect(
-      actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+      actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
     expect(list.closest('[aria-hidden]')).toBeNull();
   });
@@ -282,7 +301,7 @@ describe('MillCardComponent', () => {
 
     fixture.debugElement
       .query((node) => node.name === 'app-list-row')
-      .triggerEventHandler('long-press', new Event('touchstart'));
+      .triggerEventHandler('held');
 
     expect(more).toBe(1);
   });

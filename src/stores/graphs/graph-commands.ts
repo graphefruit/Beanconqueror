@@ -7,7 +7,6 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { IGraph } from '../../interfaces/graph/iGraph';
 import type { UIAlert } from '../../services/uiAlert';
 import { UIFileHelper } from '../../services/uiFileHelper';
-import { UIGraphHelper } from '../../services/uiGraphHelper';
 import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
 import { GraphStore, toLegacyGraph } from './graph.store';
@@ -56,7 +55,6 @@ export async function graphSavedOrReported(
 @Service()
 export class GraphCommands {
   private readonly graphs = inject(GraphStore);
-  private readonly uiGraphHelper = inject(UIGraphHelper);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
@@ -78,9 +76,10 @@ export class GraphCommands {
     if (!this.platform.is('capacitor')) {
       return 'saved';
     }
-    let path: string;
+    entry.config.uuid = uuid;
+    const path = entry.getGraphPath();
     try {
-      path = await this.uiGraphHelper.saveGraph(uuid, flow);
+      await this.writeProfile(path, flow);
     } catch (ex) {
       this.uiLog.error('Graph - Add - flow profile not saved', ex);
       await this.takeBack(uuid);
@@ -127,7 +126,7 @@ export class GraphCommands {
           copyPath,
         );
       } else {
-        await this.uiGraphHelper.saveGraph(uuid, flow);
+        await this.writeProfile(path, flow);
       }
     } catch (ex) {
       this.uiLog.error('Graph - Edit - flow profile not saved', ex);
@@ -180,6 +179,14 @@ export class GraphCommands {
     }
     await this.deleteProfile(graph.flow_profile);
     return true;
+  }
+
+  /** Replaces the file whole, so a crash keeps the one from before. */
+  private writeProfile(path: string, flow: BrewFlow): Promise<void> {
+    return this.uiFileHelper.replaceInternalFileFromText(
+      JSON.stringify(flow),
+      path,
+    );
   }
 
   /** Removes a graph just added; resolves whether it is gone. */

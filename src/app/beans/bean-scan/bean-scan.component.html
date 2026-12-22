@@ -106,7 +106,7 @@
       <div class="foot">
         <ion-button class="bq-secondary" fill="outline" (click)="enterCode()">{{ 'SCAN_ENTER_CODE' | translate }}</ion-button>
         @if (aiImport()) {
-          <ion-button class="bq-text" fill="clear" (click)="chooseAi($event)">{{ 'AI_BEAN_IMPORT' | translate }}</ion-button>
+          <ion-button class="bq-text" fill="clear" (click)="startAiImport()">{{ 'BEAN_PAGE_AI_IMPORT' | translate }}</ion-button>
         }
       </div>
     }

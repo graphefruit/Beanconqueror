@@ -15,11 +15,11 @@ import {
   LIVE_REGION,
   LiveRegion,
 } from '../../../services/a11y/live-region';
-import { withMockClock } from '../../../test-utils/fake-clock';
+import { drainMicrotasks, withMockClock } from '../../../test-utils/fake-clock';
+import { SUGGESTION_LIMIT } from '../../ui/typeahead/combobox';
 import {
   matchSuggestions,
   splitAtMatch,
-  SUGGESTION_LIMIT,
   SuggestionListComponent,
 } from '../suggestion-list.component';
 
@@ -530,6 +530,20 @@ describe('SuggestionListComponent around an Ionic text field', () => {
     expect(native.hasAttribute('aria-controls')).toBeFalse();
     expect(native.hasAttribute('aria-activedescendant')).toBeFalse();
     expect(native.value).toBe('Rösterei Süd');
+  });
+
+  it('leaves the native field alone when it is gone before ion-input is ready', async () => {
+    const closed = TestBed.createComponent(IonicHostComponent);
+    closed.detectChanges();
+    const closedField = (closed.nativeElement as HTMLElement).querySelector(
+      'ion-input',
+    );
+    closed.destroy();
+    const closedNative = await closedField.getInputElement();
+    await drainMicrotasks();
+
+    expect(closedNative.hasAttribute('role')).toBeFalse();
+    expect(closedNative.hasAttribute('aria-expanded')).toBeFalse();
   });
 
   it('leaves the typed text in the field when Escape closes the list', async () => {

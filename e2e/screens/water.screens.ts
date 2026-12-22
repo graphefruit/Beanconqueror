@@ -11,6 +11,7 @@ import {
   waterAction,
   waterArchiveRow,
   waterBarAction,
+  waterDetailPage,
   WATERS,
 } from '../support/waters';
 
@@ -40,7 +41,7 @@ test('water page and dialogs', async ({ page }) => {
 
   await waterBarAction(page, WATERS.tap, 'Details');
   await expect(
-    page.getByRole('heading', { level: 1, name: WATERS.tap }),
+    waterDetailPage(page).getByRole('heading', { level: 2, name: WATERS.tap }),
   ).toBeVisible();
   await shot(page, 'detail');
   await page

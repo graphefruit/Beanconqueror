@@ -1,66 +1,56 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { cloneDeep } from 'lodash';
-import { Subject } from 'rxjs';
 
-import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
 import { Settings } from '../../../classes/settings/settings';
-import { BeanInformationComponent } from '../../../components/bean-information/bean-information.component';
+import {
+  FilterSheetComponent,
+  FilterSheetModel,
+  FilterState,
+} from '../../../components/ui/filter-sheet/filter-sheet.component';
+import { BEAN_ACTION } from '../../../enums/beans/beanAction';
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
-import { BeanGroup } from '../../../interfaces/bean/beanGroup';
 import { IBean } from '../../../interfaces/bean/iBean';
-import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
-import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
+import { ISettings } from '../../../interfaces/settings/iSettings';
 import type { ServerBean } from '../../../models/bean/serverBean';
-import { CloudAIBeanImportService } from '../../../services/aiBeanImport/cloud-ai-bean-import.service';
-import { OnDeviceAIBeanImportService } from '../../../services/aiBeanImport/on-device-ai-bean-import.service';
-import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { IntentHandlerService } from '../../../services/intentHandler/intent-handler.service';
 import { NFC_PORT } from '../../../services/ports/nfc-port';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
+import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIToast } from '../../../services/uiToast';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import {
+  DeepReadonly,
+  freezeInDev,
+  toPlainData,
+} from '../../../stores/core/read-only';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FakeNfcPort } from '../../../test-utils/fake-nfc-port';
+import { AiImportFlow } from '../ai-import/ai-import-flow';
+import { BeanMenu } from '../bean-menu';
 import {
   BeanScanComponent,
   BeanScanResult,
 } from '../bean-scan/bean-scan.component';
 import { BeansPage } from '../beans.page';
 
-/** The list only needs to know which bean a row is. */
-@Component({
-  selector: 'bean-information',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '{{ bean().name }}',
-})
-class FakeBeanCardComponent {
-  public readonly bean = input.required<Bean>();
-  public readonly beanGroup = input<BeanGroup>();
-  public readonly collapsed = input(false);
-  public readonly groupExpanded = input(false);
-  public readonly beanAction = output<unknown>();
-  public readonly groupToggled = output<void>();
-}
+const FROZEN = '2025-08-13T08:00:00.000Z';
 
 function storedBean(name: string, fields: Partial<IBean> = {}): IBean {
   const bean = new Bean();
@@ -69,52 +59,33 @@ function storedBean(name: string, fields: Partial<IBean> = {}): IBean {
   return JSON.parse(JSON.stringify(bean)) as IBean;
 }
 
-const FROZEN = '2025-08-13T08:00:00.000Z';
-
-/** The beans of the E2E data set, in every state the list knows. */
 const BEANS: IBean[] = [
-  storedBean('Alpha Filter', { favourite: true }),
-  storedBean('Äthiopien Natural'),
-  storedBean('Gamma Blend'),
-  storedBean('Delta Minus'),
-  storedBean('Epsilon Rest'),
-  // What is left of a bag that was frozen in three portions.
-  storedBean('Zeta Original', { frozenGroupId: 'zeta' }),
-  ...['ZP1', 'ZP2', 'ZP3'].map((frozenId) =>
-    storedBean(`Zeta Portion ${frozenId}`, {
+  storedBean('Alpha', { favourite: true, roaster: 'The Barn' }),
+  storedBean('Beta', {
+    roaster: 'Coffee Collective',
+    bean_roast_information: { bean_uuid: 'green' } as never,
+  }),
+  storedBean('Gamma Frozen', { frozenDate: FROZEN, frozenId: 'G1' }),
+  ...['P1', 'P2'].map((frozenId) =>
+    storedBean(`Bag ${frozenId}`, {
       frozenDate: FROZEN,
       frozenId,
-      frozenGroupId: 'zeta',
+      frozenGroupId: 'bag',
     }),
   ),
-  storedBean('Eta Frost', { frozenDate: FROZEN, frozenId: 'EF1' }),
-  storedBean('Theta Aufgetaut', {
-    frozenDate: FROZEN,
-    unfrozenDate: '2026-02-24T08:00:00.000Z',
-    frozenId: 'TA1',
-  }),
-  storedBean('Iota Archiv', { finished: true }),
-  storedBean('Kappa Archiv Frost', {
-    finished: true,
-    frozenDate: FROZEN,
-    frozenId: 'KA1',
-  }),
-  storedBean('Lambda Archiv', {
-    finished: true,
-    frozenDate: FROZEN,
-    frozenId: 'LA1',
-  }),
+  storedBean('Delta Archive', { finished: true, roaster: 'The Barn' }),
 ];
 
-/** Text as a reader gets it: whitespace collapsed. */
-function readable(element: Element | null): string {
-  return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
-
 describe('BeansPage', () => {
-  let settings: Settings;
-  let entries: ReturnType<typeof signal<IBean[]>>;
-  let saveSettings: jasmine.Spy;
+  const entries = signal<readonly DeepReadonly<IBean>[]>([]);
+  const settings = signal<DeepReadonly<ISettings>>(
+    toPlainData<ISettings>(new Settings()),
+  );
+  let update: jasmine.Spy;
+  let menu: jasmine.SpyObj<BeanMenu>;
+  let toast: jasmine.SpyObj<UIToast>;
+  let helper: jasmine.SpyObj<UIBeanHelper>;
+  let announce: jasmine.Spy;
   let nfc: FakeNfcPort;
   let trackEvent: jasmine.Spy;
   let intentHandler: {
@@ -122,8 +93,43 @@ describe('BeansPage', () => {
     openLink: jasmine.Spy;
     addRoasterBean: jasmine.Spy;
   };
+  let fixture: ComponentFixture<BeansPage>;
 
   beforeEach(() => {
+    entries.set(BEANS);
+    settings.set({
+      ...toPlainData<ISettings>(new Settings()),
+      freeze_coffee_beans: true,
+      show_roasting_section: true,
+      show_archived_beans: true,
+    });
+    update = jasmine
+      .createSpy('update')
+      .and.callFake((change: (draft: ISettings) => void) => {
+        const draft = JSON.parse(JSON.stringify(settings())) as ISettings;
+        change(draft);
+        settings.set(draft);
+        return Promise.resolve(true);
+      });
+    menu = jasmine.createSpyObj<BeanMenu>('BeanMenu', ['pick', 'run']);
+    menu.pick.and.resolveTo(BEAN_ACTION.BEANS_CONSUMED);
+    menu.run.and.callFake((_bean, _role, gone) => {
+      gone?.();
+      return Promise.resolve();
+    });
+    toast = jasmine.createSpyObj<UIToast>('UIToast', [
+      'showUndoToast',
+      'announceUndone',
+    ]);
+    toast.showUndoToast.and.resolveTo(false);
+    helper = jasmine.createSpyObj<UIBeanHelper>('UIBeanHelper', [
+      'addBean',
+      'openBeanForm',
+      'getUsedWeightPerBean',
+    ]);
+    helper.addBean.and.resolveTo();
+    helper.openBeanForm.and.resolveTo(undefined);
+    announce = jasmine.createSpy('announce');
     nfc = new FakeNfcPort();
     nfc.current = 'none';
     trackEvent = jasmine.createSpy('trackEvent');
@@ -132,28 +138,30 @@ describe('BeansPage', () => {
       openLink: jasmine.createSpy('openLink'),
       addRoasterBean: jasmine.createSpy('addRoasterBean').and.resolveTo(),
     };
-    settings = new Settings();
-    entries = signal<IBean[]>([]);
-    saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
+    const byUuid = computed(
+      () => new Map(entries().map((bean) => [bean.config.uuid, bean])),
+    );
     TestBed.configureTestingModule({
-      imports: [BeansPage],
       providers: [
         provideTranslateService(),
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        {
-          provide: BeanStore,
-          useValue: { entries, changes: new Subject<void>() },
-        },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings, saveSettings },
-        },
+        { provide: BeanStore, useValue: { entries, byUuid } },
+        { provide: SettingsStore, useValue: { settings, update } },
+        { provide: BeanMenu, useValue: menu },
+        { provide: UIToast, useValue: toast },
+        { provide: UIBeanHelper, useValue: helper },
         {
           provide: UIHelper,
           useValue: { cloneData: <T>(value: T): T => cloneDeep(value) },
         },
+        { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
         { provide: Platform, useValue: { is: () => false } },
+        {
+          provide: TabletLayoutService,
+          useValue: { tablet: signal(false), split: signal(false) },
+        },
+        { provide: ReducedMotion, useValue: { on: signal(false) } },
+        { provide: Announcer, useValue: { announce } },
         { provide: NFC_PORT, useValue: nfc },
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: IntentHandlerService, useValue: intentHandler },
@@ -165,467 +173,744 @@ describe('BeansPage', () => {
             error: () => undefined,
           },
         },
-        ...[
-          UIBeanHelper,
-          ModalController,
-          OnDeviceAIBeanImportService,
-          CloudAIBeanImportService,
-          UIAlert,
-          UIFileHelper,
-          BeanUsageStore,
-        ].map((provide) => ({ provide, useValue: {} })),
+        ...[ModalController, AiImportFlow, UIAlert, UIImage].map((provide) => ({
+          provide,
+          useValue: {},
+        })),
       ],
     });
-    TestBed.overrideComponent(BeansPage, {
-      remove: { imports: [BeanInformationComponent] },
-      add: { imports: [FakeBeanCardComponent] },
-    });
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('en', en);
-    translate.use('en');
+    fixture = TestBed.createComponent(BeansPage);
   });
 
-  async function enter(): Promise<ComponentFixture<BeansPage>> {
-    const fixture = TestBed.createComponent(BeansPage);
-    fixture.componentInstance.ionViewWillEnter();
-    fixture.autoDetectChanges();
-    await fixture.whenStable();
-    return fixture;
+  function page(): BeansPage {
+    return fixture.componentInstance;
   }
 
-  async function show(
-    fixture: ComponentFixture<BeansPage>,
-    segment: 'open' | 'frozen' | 'archive',
-  ): Promise<void> {
-    fixture.componentInstance.segment.set(segment);
-    fixture.componentInstance.segmentChanged();
-    await fixture.whenStable();
-  }
+  const keys = () =>
+    page()
+      .rows()
+      .rows.map((row) => row.key);
 
-  /** The name each segment tab is read with, by its value. */
-  function tabs(fixture: ComponentFixture<BeansPage>): Record<string, string> {
-    const element = fixture.nativeElement as HTMLElement;
-    return Object.fromEntries(
-      [...element.querySelectorAll('ion-segment-button')].map((tab) => [
-        tab.getAttribute('value'),
-        readable(tab.querySelector('.visually-hidden')),
-      ]),
+  /** Opens the sheet, keeps its model and closes it with `chosen`. */
+  function sheet(
+    chosen: (state: FilterState) => FilterState | undefined,
+  ): () => { model: FilterSheetModel; state: FilterState } {
+    let opened: { model: FilterSheetModel; state: FilterState };
+    spyOn(FilterSheetComponent, 'open').and.callFake(
+      async (_modals, _tablet, model, state) => {
+        opened = { model, state };
+        return chosen(state);
+      },
     );
+    return () => opened;
   }
 
-  /** The names of the beans in the list shown, a group by its first bean. */
-  function listed(fixture: ComponentFixture<BeansPage>): string[] {
-    return fixture.componentInstance
-      .shownRows()
-      .map((row) => ('beans' in row ? row.beans[0] : row).name);
-  }
+  it('lists the beans in stock by name, without a filter line', () => {
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    expect(page().narrowed()).toBeFalse();
+    expect(page().filters()).toBe(0);
+    expect(page().empty()).toBeUndefined();
+  });
 
-  /** The search field and the names of the buttons next to it. */
-  async function toolbar(fixture: ComponentFixture<BeansPage>) {
-    const element = fixture.nativeElement as HTMLElement;
-    // Ionic moves the name of ion-button to the button in its shadow root.
-    await new Promise((resolve) => setTimeout(resolve));
-    return {
-      search: element.querySelector('ion-searchbar') !== null,
-      buttons: [...element.querySelectorAll('.list-head ion-button')].map(
-        (button) =>
-          button.shadowRoot
-            ?.querySelector('button')
-            ?.getAttribute('aria-label') ?? button.getAttribute('aria-label'),
-      ),
-    };
-  }
+  it('finds over all states while searching and says the count once typing pauses', () => {
+    jasmine.clock().install();
+    try {
+      page().search('a');
+      fixture.detectChanges();
 
-  describe('with beans in every state', () => {
-    beforeEach(() => {
-      settings.freeze_coffee_beans = true;
-      entries.set(BEANS);
-    });
-
-    it('counts the available, frozen and archived beans in the segments', async () => {
-      const fixture = await enter();
-
-      // Known defect: the three frozen portions are one entry, so the counter
-      // reads "shown / all" as if a filter hid two of four beans.
-      expect(tabs(fixture)).toEqual({
-        open: 'Available, 7 in total',
-        frozen: 'Frozen, 2 of 4 shown',
-        archive: 'Archive, 3 in total',
+      expect(keys()).toEqual([
+        'Alpha',
+        'Beta',
+        'group-bag-frozen',
+        'Gamma Frozen',
+        'Delta Archive',
+      ]);
+      expect(
+        page()
+          .rows()
+          .rows.filter((row) => row.head)
+          .map((row) => [row.key, row.head]),
+      ).toEqual([
+        ['Alpha', { state: 'open', count: 2 }],
+        ['group-bag-frozen', { state: 'frozen', count: 2 }],
+        ['Delta Archive', { state: 'archive', count: 1 }],
+      ]);
+      expect(page().stateHeads().frozen).toEqual({
+        label: 'FROZEN_BEANS',
+        say: 'FROZEN_BEANS, BEAN_LIST_COUNT_OTHER',
       });
-    });
+      expect(page().narrowed()).toBeTrue();
+      expect(page().chips()).toEqual([]);
+      expect(page().status()).toBe('BEAN_LIST_STATUS_OTHER');
 
-    it('lists the frozen portions of one bag as one group', async () => {
-      const fixture = await enter();
-      await show(fixture, 'frozen');
-
-      const rows = fixture.componentInstance.shownRows();
-      expect(rows.length).toBe(2);
-      const group = rows.find((row): row is BeanGroup => 'beans' in row);
-      expect(group.frozenGroupId).toBe('zeta');
-      expect(group.beans.map((bean) => bean.frozenId)).toEqual([
-        'ZP1',
-        'ZP2',
-        'ZP3',
-      ]);
-      // The bag it came from is available, not part of the group.
-      await show(fixture, 'open');
-      expect(listed(fixture)).toContain('Zeta Original');
-    });
-
-    it('lists archived beans in the archive only, frozen or not', async () => {
-      const fixture = await enter();
-
-      await show(fixture, 'archive');
-      expect(listed(fixture)).toEqual([
-        'Iota Archiv',
-        'Kappa Archiv Frost',
-        'Lambda Archiv',
-      ]);
-
-      await show(fixture, 'frozen');
-      expect(listed(fixture)).not.toContain('Kappa Archiv Frost');
-      await show(fixture, 'open');
-      expect(listed(fixture)).not.toContain('Kappa Archiv Frost');
-    });
-
-    it('hides the archive when archived beans are switched off', async () => {
-      settings.show_archived_beans = false;
-      const fixture = await enter();
-
-      expect(Object.keys(tabs(fixture))).toEqual(['open', 'frozen']);
-      await show(fixture, 'frozen');
-      expect(fixture.componentInstance.shownRows().length).toBe(2);
-      expect(listed(fixture)).not.toContain('Kappa Archiv Frost');
-    });
+      jasmine.clock().tick(600);
+      expect(announce).toHaveBeenCalledWith(
+        'BEAN_LIST_STATUS_OTHER',
+        'polite',
+        'bean-list-status',
+      );
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
-  it('shows no frozen segment and empty lists without a toolbar after a fresh install', async () => {
-    const fixture = await enter();
-    const element = fixture.nativeElement as HTMLElement;
+  it('leaves out the states the settings hide, also from a search', () => {
+    settings.update((value) => ({
+      ...value,
+      freeze_coffee_beans: false,
+      show_archived_beans: false,
+    }));
+    page().search('a');
 
-    expect(tabs(fixture)).toEqual({
-      open: 'Available, 0 in total',
-      archive: 'Archive, 0 in total',
-    });
-    expect(readable(element.querySelector('ion-content'))).toBe(
-      "You're out of fresh beans!",
-    );
-    expect(await toolbar(fixture)).toEqual({ search: false, buttons: [] });
-
-    await show(fixture, 'archive');
-
-    expect(readable(element.querySelector('ion-content'))).toBe(
-      "You've got no archived beans.",
-    );
-    expect((await toolbar(fixture)).search).toBeFalse();
+    expect(keys()).toEqual(['Alpha', 'Beta']);
   });
 
-  it('shows the search field and the filter once there is a bean', async () => {
-    entries.set([storedBean('Alpha Filter')]);
-    const fixture = await enter();
+  it('offers the states under "Show" and favourites under "Filter", with their counts, and the properties', async () => {
+    const opened = sheet(() => undefined);
 
-    expect(await toolbar(fixture)).toEqual({
-      search: true,
-      buttons: ['Filter beans', 'Sort beans', 'Collapse bean list items'],
+    await page().openFilter();
+
+    const { model, state } = opened();
+    expect(model.only).toEqual([
+      { value: 'favourite', label: 'LIST_ONLY_FAVOURITES', count: 1 },
+      { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED', count: 1 },
+    ]);
+    expect(model.show).toEqual({
+      options: [
+        { value: 'open', label: 'PAGE_BEANS_LIST_OBTAINABLE', count: 2 },
+        // As the head over the cards counts: the bag as one.
+        { value: 'frozen', label: 'FROZEN_BEANS', count: 2 },
+        { value: 'archive', label: 'ARCHIVED', count: 1 },
+      ],
+      start: ['open'],
     });
+    expect(model.groups.map((group) => group.title)).toEqual([
+      'BEAN_DATA_ROASTING_TYPE',
+      'BEAN_DATA_ROASTER',
+    ]);
+    expect(model.groups[1].options.map((option) => option.label)).toEqual([
+      'Coffee Collective',
+      'The Barn',
+    ]);
+    expect(model.sorts[0]).toEqual({
+      value: BEAN_SORT_AFTER.NAME,
+      label: 'BEAN_SORT_NAME_OF_BEAN',
+    });
+    expect(state).toEqual({
+      sort: BEAN_SORT_AFTER.NAME,
+      reversed: false,
+      only: [],
+      show: ['open'],
+      picked: [],
+    });
+    expect(update).not.toHaveBeenCalled();
   });
-  describe('sort, filter and collapsed state of each segment', () => {
-    const byNameDescending: IBeanPageSort = {
+
+  it('offers no choice of states while the settings show only the stock', async () => {
+    settings.update((value) => ({
+      ...value,
+      freeze_coffee_beans: false,
+      show_archived_beans: false,
+    }));
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    expect(opened().model.show).toBeUndefined();
+  });
+
+  it('shows the stock again once the settings hide the only state chosen', async () => {
+    sheet((state) => ({ ...state, show: ['frozen'] }));
+    await page().openFilter();
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
+
+    settings.update((value) => ({ ...value, freeze_coffee_beans: false }));
+
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    expect(page().chips()).toEqual([]);
+  });
+
+  it('shows the stock and the frozen beans together, each under its head', async () => {
+    sheet((state) => ({ ...state, show: ['open', 'frozen'] }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual([
+      'Alpha',
+      'Beta',
+      'group-bag-frozen',
+      'Gamma Frozen',
+    ]);
+    expect(page().rows().rows[0].head).toEqual({ state: 'open', count: 2 });
+    expect(page().rows().rows[2].head).toEqual({ state: 'frozen', count: 2 });
+    expect(page().chips()).toEqual([
+      { key: 'state:open', label: 'PAGE_BEANS_LIST_OBTAINABLE' },
+      { key: 'state:frozen', label: 'FROZEN_BEANS' },
+    ]);
+
+    await page().removeChip('state:open');
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
+    await page().removeChip('state:frozen');
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    expect(page().filters()).toBe(0);
+  });
+
+  it('shows the states ticked, stores the filter and the sort, and counts the filters', async () => {
+    sheet((state) => ({
+      ...state,
+      sort: BEAN_SORT_AFTER.NAME,
+      reversed: true,
+      show: ['frozen', 'archive'],
+      picked: ['roaster:The Barn'],
+    }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual(['Delta Archive']);
+    expect(page().filters()).toBe(3);
+    expect(page().chips()).toEqual([
+      { key: 'state:frozen', label: 'FROZEN_BEANS' },
+      { key: 'state:archive', label: 'ARCHIVED' },
+      { key: 'roaster:The Barn', label: 'The Barn' },
+    ]);
+    expect(settings().bean_filter.OPEN.bean_roaster).toEqual(['The Barn']);
+    expect(settings().bean_sort.OPEN).toEqual({
       sort_after: BEAN_SORT_AFTER.NAME,
       sort_order: BEAN_SORT_ORDER.DESCENDING,
-    };
-
-    function favouritesOnly(): IBeanPageFilter {
-      return { ...settings.GET_BEAN_FILTER(), favourite: true };
-    }
-
-    beforeEach(() => {
-      settings.freeze_coffee_beans = true;
-      entries.set(BEANS);
-    });
-
-    it('restores the sort, filter and collapsed state each segment was left with', async () => {
-      settings.bean_sort.OPEN = byNameDescending;
-      settings.bean_filter.ARCHIVED = {
-        ...settings.GET_BEAN_FILTER(),
-        favourite: true,
-      };
-      entries.set([
-        ...BEANS,
-        storedBean('Mu Archiv', { finished: true, favourite: true }),
-      ]);
-      settings.bean_collapsed.FROZEN = true;
-
-      const fixture = await enter();
-      const page = fixture.componentInstance;
-
-      // Without the umlaut, whose place the sort spec covers.
-      expect(listed(fixture).filter((name) => !name.startsWith('Ä'))).toEqual([
-        'Zeta Original',
-        'Theta Aufgetaut',
-        'Gamma Blend',
-        'Epsilon Rest',
-        'Delta Minus',
-        'Alpha Filter',
-      ]);
-      expect(page.isSortActive()).toBeTrue();
-      expect(page.isFilterActive()).toBeFalse();
-      expect(page.isCollapseActive()).toBeFalse();
-
-      await show(fixture, 'archive');
-      expect(listed(fixture)).toEqual(['Mu Archiv']);
-      expect(page.isFilterActive()).toBeTrue();
-      expect(page.isSortActive()).toBeFalse();
-
-      await show(fixture, 'frozen');
-      expect(page.isCollapseActive()).toBeTrue();
-      expect(page.isFilterActive()).toBeFalse();
-    });
-
-    it('stores a new sort for the segment shown and keeps it for the next visit', async () => {
-      const fixture = await enter();
-      await show(fixture, 'archive');
-      spyOn(
-        TestBed.inject(BeanSortFilterHelperService),
-        'showSort',
-      ).and.resolveTo(byNameDescending);
-
-      await fixture.componentInstance.showSort();
-
-      expect(saveSettings).toHaveBeenCalledWith(settings);
-      expect(settings.bean_sort.ARCHIVED).toEqual(byNameDescending);
-      expect(settings.bean_sort.OPEN.sort_after).toBe(BEAN_SORT_AFTER.UNKOWN);
-      expect(settings.bean_sort.FROZEN.sort_after).toBe(BEAN_SORT_AFTER.UNKOWN);
-      expect(listed(fixture)).toEqual([
-        'Lambda Archiv',
-        'Kappa Archiv Frost',
-        'Iota Archiv',
-      ]);
-
-      const next = await enter();
-      await show(next, 'archive');
-      expect(next.componentInstance.isSortActive()).toBeTrue();
-      await show(next, 'open');
-      expect(next.componentInstance.isSortActive()).toBeFalse();
-    });
-
-    it('keeps the stored sort when the sort dialog is closed without a choice', async () => {
-      settings.bean_sort.OPEN = byNameDescending;
-      const fixture = await enter();
-      spyOn(
-        TestBed.inject(BeanSortFilterHelperService),
-        'showSort',
-      ).and.resolveTo(undefined);
-
-      await fixture.componentInstance.showSort();
-
-      expect(saveSettings).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.isSortActive()).toBeTrue();
-    });
-
-    it('stores a new filter for the segment shown only', async () => {
-      const fixture = await enter();
-      spyOn(
-        TestBed.inject(BeanSortFilterHelperService),
-        'showFilter',
-      ).and.resolveTo(favouritesOnly());
-
-      await fixture.componentInstance.showFilter();
-
-      expect(saveSettings).toHaveBeenCalledWith(settings);
-      expect(settings.bean_filter.OPEN.favourite).toBeTrue();
-      expect(settings.bean_filter.ARCHIVED).toEqual(settings.GET_BEAN_FILTER());
-      expect(settings.bean_filter.FROZEN).toEqual(settings.GET_BEAN_FILTER());
-      expect(listed(fixture)).toEqual(['Alpha Filter']);
-      expect(fixture.componentInstance.isFilterActive()).toBeTrue();
-
-      await show(fixture, 'archive');
-      expect(fixture.componentInstance.isFilterActive()).toBeFalse();
-    });
-
-    it('stores the collapsed state of the segment shown only', async () => {
-      settings.bean_collapsed.ARCHIVED = true;
-      const fixture = await enter();
-      await show(fixture, 'frozen');
-
-      fixture.componentInstance.toggleCollapseBeans();
-
-      expect(saveSettings).toHaveBeenCalledWith(settings);
-      expect(settings.bean_collapsed).toEqual(
-        jasmine.objectContaining({
-          OPEN: false,
-          ARCHIVED: true,
-          FROZEN: true,
-        }),
-      );
-      expect(fixture.componentInstance.isCollapseActive()).toBeTrue();
-      await show(fixture, 'open');
-      expect(fixture.componentInstance.isCollapseActive()).toBeFalse();
-    });
-
-    it('keeps the search of each segment apart until the page is closed', async () => {
-      const fixture = await enter();
-      const page = fixture.componentInstance;
-
-      page.uiSearchText.set('alpha');
-      page.research();
-      await fixture.whenStable();
-      expect(listed(fixture)).toEqual(['Alpha Filter']);
-
-      await show(fixture, 'archive');
-      expect(page.uiSearchText()).toBe('');
-      expect(listed(fixture).length).toBe(3);
-
-      await show(fixture, 'open');
-      expect(page.uiSearchText()).toBe('alpha');
-      expect(listed(fixture)).toEqual(['Alpha Filter']);
-      expect(page.isTextSearchActive()).toBeTrue();
-
-      const reopened = await enter();
-      expect(reopened.componentInstance.uiSearchText()).toBe('');
-      expect(listed(reopened).length).toBe(7);
     });
   });
 
-  describe('whether a filter or sort is active', () => {
-    beforeEach(() => entries.set([storedBean('Alpha Filter')]));
+  it('offers the roasting types by their stored keys, so they are translated and match', async () => {
+    // A bean stores the key ("ESPRESSO"), not the value of the enum ("Espresso").
+    entries.set([
+      ...BEANS,
+      storedBean('Espresso Roast', {
+        bean_roasting_type: 'ESPRESSO' as BEAN_ROASTING_TYPE_ENUM,
+      }),
+    ]);
+    const opened = sheet((state) => ({ ...state, picked: ['type:ESPRESSO'] }));
 
-    it('counts a filter as active only when it differs from the default of the rating scale', async () => {
-      settings.bean_filter.OPEN = settings.GET_BEAN_FILTER();
-      expect((await enter()).componentInstance.isFilterActive()).toBeFalse();
+    await page().openFilter();
 
-      // A filter stored for a 1-5 scale hides the beans rated above 5 once
-      // the scale goes up to 10.
-      settings.bean_rating = 10;
-      expect((await enter()).componentInstance.isFilterActive()).toBeTrue();
-    });
+    expect(opened().model.groups[0].options).toEqual([
+      { value: 'type:FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
+      { value: 'type:ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
+      { value: 'type:OMNI', label: 'BEAN_ROASTING_TYPE_OMNI' },
+    ]);
+    expect(keys()).toEqual(['Espresso Roast']);
+  });
 
-    it('counts a sort as active only with both a criterion and a direction', async () => {
-      settings.bean_sort.OPEN = {
-        sort_after: BEAN_SORT_AFTER.NAME,
-        sort_order: BEAN_SORT_ORDER.UNKOWN,
-      };
-      expect((await enter()).componentInstance.isSortActive()).toBeFalse();
+  it('counts the beans of each roaster in the states the result counts, old beans without one left out', async () => {
+    entries.set([...BEANS, storedBean('No Roaster', { roaster: '' })]);
+    const opened = sheet(() => undefined);
 
-      settings.bean_sort.OPEN = {
-        sort_after: BEAN_SORT_AFTER.UNKOWN,
-        sort_order: BEAN_SORT_ORDER.ASCENDING,
-      };
-      expect((await enter()).componentInstance.isSortActive()).toBeFalse();
-    });
+    await page().openFilter();
 
-    it('keeps the search field while a filter hides every bean', async () => {
-      settings.bean_filter.OPEN = {
-        ...settings.GET_BEAN_FILTER(),
-        favourite: true,
-      };
-      const fixture = await enter();
-
-      expect(fixture.componentInstance.shownRows()).toEqual([]);
-      expect((await toolbar(fixture)).search).toBeTrue();
-    });
-
-    it('shows the search field in an empty segment while its filter or sort is active', async () => {
-      settings.bean_filter.ARCHIVED = {
-        ...settings.GET_BEAN_FILTER(),
-        favourite: true,
-      };
-      const fixture = await enter();
-      await show(fixture, 'archive');
-
-      expect((await toolbar(fixture)).search).toBeTrue();
-    });
-
-    it('shows the search field in an empty segment while only its sort is active', async () => {
-      settings.bean_sort.ARCHIVED = {
-        sort_after: BEAN_SORT_AFTER.NAME,
-        sort_order: BEAN_SORT_ORDER.ASCENDING,
-      };
-      const fixture = await enter();
-      await show(fixture, 'archive');
-
-      expect(fixture.componentInstance.isFilterActive()).toBeFalse();
-      expect((await toolbar(fixture)).search).toBeTrue();
-    });
-
-    it('keeps the search field while the default filter hides every bean of the segment', async () => {
-      // A rating above the scale, e.g. after the scale was made smaller.
-      entries.set([storedBean('Alpha Filter', { rating: 8 })]);
-      const fixture = await enter();
-
-      expect(fixture.componentInstance.shownRows()).toEqual([]);
-      expect(fixture.componentInstance.isFilterActive()).toBeFalse();
-      expect(fixture.componentInstance.isSortActive()).toBeFalse();
-      expect((await toolbar(fixture)).search).toBeTrue();
+    const { model, state } = opened();
+    expect(model.groups[1].options).toEqual([
+      { value: 'roaster:Coffee Collective', label: 'Coffee Collective' },
+      { value: 'roaster:The Barn', label: 'The Barn' },
+    ]);
+    const counts = (show: string[]) =>
+      Object.fromEntries(model.counts?.({ ...state, show }) ?? []);
+    expect(counts(['open'])).toEqual(
+      jasmine.objectContaining({
+        'roaster:Coffee Collective': 1,
+        'roaster:The Barn': 1,
+      }),
+    );
+    expect(counts(['archive'])).toEqual({
+      'roaster:The Barn': 1,
+      favourite: 0,
+      self_roasted: 0,
     });
   });
 
-  describe('frozen portions with a filter or search', () => {
-    beforeEach(() => {
-      settings.freeze_coffee_beans = true;
+  it('says below the result that the beans picked are in the archive', async () => {
+    entries.set([
+      ...BEANS,
+      storedBean('Epsilon Archive', { finished: true, roaster: 'Bonanza' }),
+    ]);
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    const { model, state } = opened();
+    const picked = { ...state, picked: ['roaster:Bonanza'] };
+    expect(model.result(picked)).toBe('BEAN_LIST_COUNT_OTHER');
+    expect(model.note?.(picked)).toBe('BEAN_LIST_ARCHIVE_MATCHES_ONE');
+    expect(model.note?.({ ...picked, show: ['open', 'archive'] })).toBe('');
+    expect(model.note?.({ ...state, picked: ['roaster:The Barn'] })).toBe('');
+  });
+
+  it('keeps the sort by the language when only a box was ticked', async () => {
+    sheet((state) => ({ ...state, show: ['frozen'] }));
+
+    await page().openFilter();
+
+    // The sheet shows "Bean name, ascending" for the start; storing that
+    // would sort "Ä" after "Z".
+    expect(settings().bean_sort.OPEN).toEqual({
+      sort_after: BEAN_SORT_AFTER.UNKOWN,
+      sort_order: BEAN_SORT_ORDER.UNKOWN,
+    });
+  });
+
+  it('puts the portions of a frozen bag on one card', async () => {
+    sheet((state) => ({ ...state, show: ['frozen'] }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
+    expect(page().rows().rows[0].portions.length).toBe(2);
+  });
+
+  it('keeps to the favourites, and the sheet counts what it would show', async () => {
+    const opened = sheet((state) => ({ ...state, only: ['favourite'] }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual(['Alpha']);
+    expect(settings().bean_filter.OPEN.favourite).toBeTrue();
+    expect(
+      opened().model.result({
+        ...opened().state,
+        only: [],
+        show: ['archive'],
+      }),
+    ).toBe('BEAN_LIST_COUNT_ONE');
+  });
+
+  it('offers "Only self-roasted" only while roasting is switched on', async () => {
+    settings.update((value) => ({ ...value, show_roasting_section: false }));
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    expect(opened().model.only.map((one) => one.value)).toEqual(['favourite']);
+  });
+
+  it('keeps to the self-roasted beans, with a chip that takes the filter away', async () => {
+    const opened = sheet((state) => ({ ...state, only: ['self_roasted'] }));
+
+    await page().openFilter();
+
+    expect(keys()).toEqual(['Beta']);
+    expect(settings().bean_filter.OPEN.self_roasted).toBeTrue();
+    expect(settings().bean_filter.OPEN.favourite).toBeFalse();
+    expect(
+      page()
+        .chips()
+        .map((chip) => chip.key),
+    ).toEqual(['self_roasted']);
+    expect(page().chips()[0].label).toBe('A11Y.SELF_ROASTED');
+    expect(
+      opened()
+        .model.counts?.({ ...opened().state, show: ['open'] })
+        .get('self_roasted'),
+    ).toBe(1);
+
+    await page().removeChip('self_roasted');
+    expect(settings().bean_filter.OPEN.self_roasted).toBeFalse();
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('counts in the sheet from the beans the list built, and a cancelled sheet changes no bean or setting', async () => {
+    // Frozen as the stores freeze their entries in dev: a write would throw.
+    entries.set(freezeInDev(structuredClone(BEANS)));
+    settings.set(freezeInDev(structuredClone(settings())));
+    const stored = { beans: entries(), settings: settings() };
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    const built = spyOn(Bean.prototype, 'initializeByObject').and.callThrough();
+    const opened = sheet((state) => {
+      const { model } = opened();
+      const edited: FilterState = {
+        ...state,
+        sort: BEAN_SORT_AFTER.ROASTER,
+        reversed: true,
+        only: ['favourite'],
+        show: ['open', 'frozen', 'archive'],
+        picked: ['roaster:The Barn'],
+      };
+      model.result(edited);
+      model.counts?.(edited);
+      model.note?.(edited);
+      return undefined;
     });
 
-    function portions(favourites: string[]): IBean[] {
-      return ['ZP1', 'ZP2', 'ZP3'].map((frozenId) =>
-        storedBean(`Zeta Portion ${frozenId}`, {
-          frozenDate: FROZEN,
-          frozenId,
-          frozenGroupId: 'zeta',
-          favourite: favourites.includes(frozenId),
-        }),
+    await page().openFilter();
+
+    expect(built).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(entries()).toBe(stored.beans);
+    expect(settings()).toBe(stored.settings);
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('counts the favourites within the states ticked, as the result', async () => {
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    const { model, state } = opened();
+    const favourites = (show: string[]) =>
+      model.counts?.({ ...state, show }).get('favourite');
+    expect(favourites(['open'])).toBe(1);
+    expect(favourites(['archive'])).toBe(0);
+    expect(favourites(['frozen', 'archive'])).toBe(0);
+  });
+
+  it('names the state of an archived card only while no head above it does', () => {
+    page().search('delta');
+    expect(page().grouped()).toBeFalse();
+
+    page().search('a');
+    expect(page().grouped()).toBeTrue();
+  });
+
+  it('resets search and filters with the line, and undoes it from the message', async () => {
+    sheet((state) => ({
+      ...state,
+      show: ['archive'],
+      picked: ['roaster:The Barn'],
+    }));
+    await page().openFilter();
+    page().search('delta');
+    let undo!: (undone: boolean) => void;
+    toast.showUndoToast.and.returnValue(
+      new Promise<boolean>((resolve) => (undo = resolve)),
+    );
+
+    await page().resetFilters();
+
+    expect(keys()).toEqual(['Alpha', 'Beta']);
+    expect(page().query()).toBe('');
+    expect(settings().bean_filter.OPEN.bean_roaster).toBeUndefined();
+
+    undo(true);
+    await fixture.whenStable();
+
+    expect(settings().bean_filter.OPEN.bean_roaster).toEqual(['The Barn']);
+    expect(page().query()).toBe('delta');
+    expect(keys()).toEqual(['Delta Archive']);
+    expect(toast.announceUndone.calls.count()).toBe(1);
+  });
+
+  it('removes only the value of a chip, and the last one moves the focus to the head', async () => {
+    sheet((state) => ({
+      ...state,
+      show: ['archive'],
+      picked: ['roaster:The Barn', 'roaster:Coffee Collective'],
+    }));
+    await page().openFilter();
+    expect(page().filters()).toBe(3);
+
+    await page().removeChip('roaster:The Barn');
+    expect(settings().bean_filter.OPEN.bean_roaster).toEqual([
+      'Coffee Collective',
+    ]);
+    await page().removeChip('state:archive');
+    expect(page().chips()).toEqual([
+      { key: 'roaster:Coffee Collective', label: 'Coffee Collective' },
+    ]);
+
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+    try {
+      await page().removeChip('roaster:Coffee Collective');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(settings().bean_filter.OPEN.bean_roaster).toBeUndefined();
+      expect(page().filters()).toBe(0);
+      expect(
+        document.activeElement?.matches('ion-header ion-button.filter'),
+      ).toBeTrue();
+    } finally {
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('names ranges and dates of a filter stored before in chips of their own', () => {
+    settings.update((value) => ({
+      ...value,
+      bean_filter: {
+        ...value.bean_filter,
+        OPEN: {
+          ...value.bean_filter.OPEN,
+          favourite: true,
+          rating: { lower: 2, upper: 5 },
+          roast_range: { lower: 1, upper: 3 },
+          // Stored by its key, as the sheet picks it.
+          bean_roasting_type: ['ESPRESSO' as BEAN_ROASTING_TYPE_ENUM],
+          roastingDateStart: '2026-11-01T00:00:00.000Z',
+          roastingDateEnd: '2026-12-01T00:00:00.000Z',
+        },
+      },
+    }));
+    expect(
+      page()
+        .chips()
+        .map((chip) => chip.label),
+    ).toEqual([
+      'LIST_CHIP_FAVOURITES',
+      'BEAN_ROASTING_TYPE_ESPRESSO',
+      'LIST_CHIP_RATING_FROM',
+      'LIST_CHIP_ROAST_RANGE',
+      'LIST_CHIP_ROASTED_FROM',
+      'LIST_CHIP_ROASTED_TO',
+    ]);
+  });
+
+  it('says there is no hit and resets the search with its main button', async () => {
+    page().search('nothing like it');
+
+    expect(page().empty()).toEqual({
+      text: 'BEAN_LIST_NO_HITS',
+      note: '',
+      action: 'LIST_FILTER_RESET_ALL',
+      main: true,
+      live: true,
+    });
+
+    await page().emptyAction();
+    expect(page().query()).toBe('');
+  });
+
+  it('names the archived beans when only they match the filters', async () => {
+    sheet((state) => ({ ...state, picked: ['roaster:The Barn'] }));
+    await page().openFilter();
+    entries.set(BEANS.filter((bean) => bean.name !== 'Alpha'));
+
+    expect(page().empty()?.text).toBe('BEAN_LIST_NONE_SHOWN');
+    expect(page().empty()?.note).toBe('BEAN_LIST_ARCHIVE_MATCHES_ONE');
+  });
+
+  it('offers to add the first bean without any', async () => {
+    entries.set([]);
+
+    expect(page().searchable()).toBeFalse();
+    expect(page().empty()).toEqual({
+      text: 'BEAN_LIST_EMPTY',
+      note: '',
+      action: 'BEAN_LIST_ADD_FIRST',
+      main: false,
+      live: false,
+    });
+    await page().emptyAction();
+    expect(helper.openBeanForm.calls.count()).toBe(1);
+  });
+
+  describe('the button "View"', () => {
+    afterEach(() => localStorage.removeItem('CARD_LEVEL_BEANS'));
+
+    function answer(result: { data?: string; role: string }): {
+      props: Record<string, unknown>;
+    } {
+      const opened = { props: {} as Record<string, unknown> };
+      Object.assign(TestBed.inject(ModalController), {
+        create: (options: { componentProps: Record<string, unknown> }) => {
+          opened.props = options.componentProps;
+          return Promise.resolve({
+            present: () => Promise.resolve(),
+            onWillDismiss: () => Promise.resolve(result),
+          });
+        },
+      });
+      return opened;
+    }
+
+    it('offers the three views and keeps the chosen one', async () => {
+      const opened = answer({ data: 'detailed', role: 'choose' });
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector(
+        'ion-button.card-level',
       );
-    }
+      expect(button?.getAttribute('aria-label')).toBe('CARD_LEVEL_BUTTON');
 
-    async function frozenRows() {
-      const fixture = await enter();
-      await show(fixture, 'frozen');
-      return fixture.componentInstance
-        .shownRows()
-        .map((row) =>
-          'beans' in row
-            ? row.beans.map((bean) => bean.frozenId)
-            : row.frozenId,
-        );
-    }
+      (button as HTMLElement).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
 
-    it('groups only the portions the filter lets through', async () => {
-      entries.set(portions(['ZP1', 'ZP3']));
-      settings.bean_filter.FROZEN = {
-        ...settings.GET_BEAN_FILTER(),
-        favourite: true,
-      };
-
-      expect(await frozenRows()).toEqual([['ZP1', 'ZP3']]);
+      expect(
+        (opened.props.options as { value: string }[]).map(
+          (option) => option.value,
+        ),
+      ).toEqual(['compact', 'standard', 'detailed']);
+      expect(page().cardLevel.level()).toBe('detailed');
     });
 
-    it('shows a single portion the filter lets through as a bean, not a group', async () => {
-      entries.set(portions(['ZP2']));
-      settings.bean_filter.FROZEN = {
-        ...settings.GET_BEAN_FILTER(),
-        favourite: true,
-      };
-
-      expect(await frozenRows()).toEqual(['ZP2']);
-    });
-
-    it('groups only the portions the search finds', async () => {
-      entries.set(portions([]));
-      const fixture = await enter();
-      await show(fixture, 'frozen');
-      fixture.componentInstance.uiSearchText.set('zp1, zp3');
-      fixture.componentInstance.research();
+    it('leads to Beans › On the card from "Edit views"', async () => {
+      answer({ role: 'link' });
+      const navigate = spyOn(
+        TestBed.inject(Router),
+        'navigateByUrl',
+      ).and.resolveTo(true);
+      fixture.detectChanges();
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLElement>('ion-button.card-level')
+        .click();
       await fixture.whenStable();
 
-      const [group] = fixture.componentInstance.shownRows();
-      expect('beans' in group && group.beans.map((b) => b.frozenId)).toEqual([
-        'ZP1',
-        'ZP3',
-      ]);
+      expect(navigate).toHaveBeenCalledOnceWith('/home/beans/card');
     });
+  });
+
+  it('opens one card at a time', () => {
+    const [alpha, beta] = page().rows().rows;
+    page().toggle(alpha);
+    expect(page().open()).toBe('Alpha');
+    page().toggle(beta);
+    expect(page().open()).toBe('Beta');
+    page().toggle(beta);
+    expect(page().open()).toBeNull();
+  });
+
+  it('opens the sheet of a bean, marks its card meanwhile and carries out what was picked', async () => {
+    const alpha = entries()[0];
+    let marked: string | null = null;
+    menu.pick.and.callFake(async () => {
+      marked = page().menuFor();
+      return BEAN_ACTION.BEANS_CONSUMED;
+    });
+    page().toggle(page().rows().rows[0]);
+
+    await page().more(alpha);
+
+    expect(marked).toBe('Alpha');
+    expect(page().menuFor()).toBeNull();
+    expect(menu.pick.calls.mostRecent().args).toEqual([
+      alpha,
+      { portion: false },
+    ]);
+    expect(menu.run.calls.allArgs()).toEqual([
+      [alpha, BEAN_ACTION.BEANS_CONSUMED, jasmine.any(Function)],
+    ]);
+    // Gone from the list: the card closes.
+    expect(page().open()).toBeNull();
+  });
+
+  it('keeps the card marked while the choice "Share …" is open', async () => {
+    const alpha = entries()[0];
+    let marked: string | null = null;
+    menu.pick.and.resolveTo('SHARE_CHOICE');
+    menu.run.and.callFake(() => {
+      marked = page().menuFor();
+      return Promise.resolve();
+    });
+
+    await page().more(alpha);
+
+    expect(marked).toBe('Alpha');
+    expect(page().menuFor()).toBeNull();
+  });
+
+  it('opens the sheet of a portion of a bag as one', async () => {
+    const alpha = entries()[0];
+    menu.pick.and.resolveTo(undefined);
+
+    await page().more(alpha, true);
+
+    expect(menu.pick.calls.mostRecent().args).toEqual([
+      alpha,
+      { portion: true },
+    ]);
+  });
+
+  it('carries out a button of an opened card', async () => {
+    const beta = entries()[1];
+
+    await page().act(beta, 'BREW');
+
+    expect(menu.run.calls.allArgs()).toEqual([
+      [beta, 'BREW', jasmine.any(Function)],
+    ]);
+  });
+
+  it('moves the focus on when a card leaves the list by a filter, as a heart tapped under "Only favourites"', async () => {
+    sheet((state) => ({ ...state, only: ['favourite'] }));
+    await page().openFilter();
+    const [alpha] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.callFake((bean) => {
+      entries.update((all) =>
+        all.map((one) => (one === bean ? { ...one, favourite: false } : one)),
+      );
+      return Promise.resolve();
+    });
+
+    await page().act(alpha, 'TOGGLE_FAVOURITE');
+
+    expect(keys()).toEqual([]);
+    // The card is gone: no card stays open, the focus moves on.
+    expect(page().open()).toBeNull();
+  });
+
+  it('leaves the focus on a card that stays', async () => {
+    const [alpha] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.resolveTo();
+
+    await page().act(alpha, 'TOGGLE_FAVOURITE');
+
+    expect(page().open()).toBe(keys()[0]);
+  });
+
+  it('names the button of the sheet with the sort and the filters set', async () => {
+    expect(page().filterSay()).toBe('LIST_FILTER_SAY');
+    sheet((state) => ({ ...state, only: ['favourite'] }));
+    await page().openFilter();
+    expect(page().filterSay()).toBe('LIST_FILTER_SAY, LIST_FILTER_SAY_SET_ONE');
+  });
+
+  it('names the button of the sheet anew when the language of the app changes', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      BEAN_SORT_NAME_OF_BEAN: 'Name',
+      ASCENDING: 'aufsteigend',
+      LIST_FILTER_SAY: 'Sortieren und filtern, {{order}}',
+    });
+    translate.setTranslation('en', {
+      BEAN_SORT_NAME_OF_BEAN: 'Name',
+      ASCENDING: 'ascending',
+      LIST_FILTER_SAY: 'Sort and filter, {{order}}',
+    });
+    translate.use('de');
+    expect(page().filterSay()).toBe('Sortieren und filtern, Name, aufsteigend');
+
+    translate.use('en');
+
+    expect(page().filterSay()).toBe('Sort and filter, Name, ascending');
+  });
+
+  it('adds a bean with the "+"', async () => {
+    await page().add();
+    expect(helper.openBeanForm.calls.allArgs()).toEqual([
+      [{ quickStart: true, aiImport: false }],
+    ]);
+  });
+
+  it('hands over from the new bean to the scan or the import from photos', async () => {
+    const scan = spyOn(BeansPage.prototype, 'scan').and.resolveTo();
+    const ai = spyOn(BeansPage.prototype, 'aiImport').and.resolveTo();
+
+    helper.openBeanForm.and.resolveTo('scan');
+    await page().add();
+    helper.openBeanForm.and.resolveTo('ai');
+    await page().add();
+
+    expect(scan).toHaveBeenCalledTimes(1);
+    expect(ai).toHaveBeenCalledTimes(1);
   });
 
   describe('"Scan pack"', () => {
     const LINK = 'https://beanconqueror.com/?qr=e7ada0a6';
+
+    async function enter(): Promise<ComponentFixture<BeansPage>> {
+      const entered = TestBed.createComponent(BeansPage);
+      entered.autoDetectChanges();
+      await entered.whenStable();
+      return entered;
+    }
 
     async function scanEnding(result: BeanScanResult | undefined) {
       const open = spyOn(BeanScanComponent, 'open').and.resolveTo(result);
@@ -705,23 +990,24 @@ describe('BeansPage', () => {
       expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
     });
 
-    it('starts the AI import with one photo', async () => {
-      const single = spyOn(BeansPage.prototype, 'aiImportBean').and.resolveTo();
+    it('opens the form with the bean the AI import read', async () => {
+      const bean = new Bean();
 
-      await scanEnding({ kind: 'ai' });
+      await scanEnding({
+        kind: 'ai',
+        outcome: { kind: 'bean', bean, photos: [], photoCount: 2 },
+      });
 
-      expect(single).toHaveBeenCalledTimes(1);
-    });
-
-    it('starts the AI import with several photos', async () => {
-      const multi = spyOn(
-        BeansPage.prototype,
-        'aiImportBeanMulti',
-      ).and.resolveTo();
-
-      await scanEnding({ kind: 'aiMulti' });
-
-      expect(multi).toHaveBeenCalledTimes(1);
+      expect(helper.openBeanForm.calls.allArgs()).toEqual([
+        [
+          {
+            template: bean,
+            reuseAttachments: false,
+            recognised: true,
+            photoCount: 2,
+          },
+        ],
+      ]);
     });
 
     it('does nothing after Close', async () => {

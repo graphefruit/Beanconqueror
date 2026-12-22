@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
@@ -14,16 +15,13 @@ import {
 
 import {
   IonButton,
-  IonCol,
   IonContent,
   IonFooter,
   IonHeader,
-  IonRow,
   ModalController,
 } from '@ionic/angular';
 
 import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { Subscription } from 'rxjs';
@@ -48,12 +46,14 @@ import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-c
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
 import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes'; // Added import
+import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
@@ -69,7 +69,6 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
@@ -79,8 +78,9 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
-  addBrewTitle,
   brewFormChanged,
   BrewFormState,
   brewFormState,
@@ -91,6 +91,7 @@ import {
   magicTapAction,
   spokenStopTime,
 } from '../../../stores/brews/magic-tap-rules';
+import { savedBrewUnix } from '../../../stores/brews/shot-import-rules';
 import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
@@ -118,18 +119,18 @@ interface IEventPayload {
     IonButton,
     IonContent,
     IonFooter,
-    IonRow,
-    IonCol,
     HeaderComponent,
     HeaderDismissButtonComponent,
     HeaderButtonComponent,
+    BrewBarComponent,
   ],
 })
 export class BrewAddComponent implements OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly beanCommands = inject(BeanCommands);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly millStore = inject(MillStore);
   private readonly brewUsage = inject(BrewUsageStore);
@@ -168,11 +169,22 @@ export class BrewAddComponent implements OnDestroy {
   public brewBrewing: BrewBrewingComponent;
   // A signal: the form sets its method while it is checked, e.g. for "Brew"
   // at a method, and a plain binding would then be out of date.
-  private readonly brewing = viewChild(BrewBrewingComponent);
-  /** "Add shot" for espresso, otherwise "Add brew". */
-  protected readonly title = computed(() =>
-    addBrewTitle(this.brewing()?.style()),
-  );
+  protected readonly brewForm = viewChild('brewBrewing', {
+    read: BrewBrewingComponent,
+  });
+  /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
+  protected readonly headSave = computed(() => {
+    const phase = this.brewForm()?.barButtons().phase ?? 'before';
+    return phase === 'before' || phase === 'waiting';
+  });
+
+  protected barPressed(_action: BrewBarAction): void {
+    if (_action === 'save') {
+      void this.finish();
+      return;
+    }
+    this.brewBrewing?.barPressed(_action);
+  }
 
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
@@ -187,6 +199,16 @@ export class BrewAddComponent implements OnDestroy {
     close: () => this.dismiss(),
     discarded: () => this.uiImage.deleteAddedPhotos(this.data),
   });
+  /**
+   * The form is built a frame after the modal, so choosing the beans and
+   * the method above and building the fields do not fall into one frame.
+   */
+  protected readonly formShown = signal(false);
+  /**
+   * The bar follows a frame after the form: measuring whether its line fits
+   * would otherwise lay out the whole new form within the form's frame.
+   */
+  protected readonly barShown = signal(false);
   public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;
 
@@ -204,6 +226,22 @@ export class BrewAddComponent implements OnDestroy {
     )?.config.uuid;
     this.data.mill = millLists(this.millStore.entries()).open[0]?.config.uuid;
 
+    // A task after the frame: a timeout alone may run before it is painted.
+    let frame: number;
+    let task: ReturnType<typeof setTimeout>;
+    const afterFrame = (_then: () => void) => {
+      frame = requestAnimationFrame(() => {
+        task = setTimeout(_then);
+      });
+    };
+    afterFrame(() => {
+      this.formShown.set(true);
+      afterFrame(() => this.barShown.set(true));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      cancelAnimationFrame(frame);
+      clearTimeout(task);
+    });
     const eventSubs = this.eventQueue.on(AppEventType.BREW_AUTOMATIC_SAVE);
     this.automaticSaveSubscription = eventSubs.subscribe((event) => {
       this.finish(true);
@@ -365,32 +403,13 @@ export class BrewAddComponent implements OnDestroy {
     );
   }
 
-  public smartScaleConnected() {
-    try {
-      return this.bleManager.getScale() !== null;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  /** Through the form, so the beans weighed next count from 0. */
-  public async tareScale() {
-    await this.brewBrewing?.tareScale(undefined);
-  }
-
   private async setCoordinates(_highAccuracy: boolean): Promise<void> {
     if (!this.settings.track_brew_coordinates) {
       return;
     }
     try {
+      // Loaded only here: on import the plugin watches every change of the page.
+      const { Geolocation } = await import('@capacitor/geolocation');
       const resp = await Geolocation.getCurrentPosition({
         maximumAge: 3000,
         timeout: 5000,
@@ -476,7 +495,7 @@ export class BrewAddComponent implements OnDestroy {
       let addedBrewObj: Brew;
       if (
         !(await storedOrReported(this.uiAlert, async () => {
-          const added = await this.uiBrewStorage.addAndConfirm(this.data, {
+          const added = await this.brewCommands.add(this.data, {
             uuid,
             unix_timestamp: this.getCustomBrewTime(),
           });
@@ -629,7 +648,7 @@ export class BrewAddComponent implements OnDestroy {
             const logs = await prepDeviceCall.getLogs();
             addedBrewObj.note =
               addedBrewObj.note + '\r\n' + JSON.stringify(logs);
-            await this.uiBrewStorage.update(addedBrewObj);
+            await this.brewCommands.update(addedBrewObj);
           } catch (ex) {
             this.uiLog.log('We could not get the logs from xenia', ex);
             this.uiToast.showInfoToast(
@@ -666,12 +685,11 @@ export class BrewAddComponent implements OnDestroy {
       for (const bean of this.data.getBeans()) {
         if (bean && !bean.openDate) {
           if (this.settings.bean_manage_parameters.openDate === true) {
-            if (this.brewBrewing.customCreationDate) {
-              bean.openDate = this.brewBrewing.customCreationDate;
-            } else {
-              bean.openDate = moment(new Date()).toISOString();
-            }
-            await this.uiBeanStorage.update(bean);
+            await this.beanCommands.setOpenDate(
+              bean.config.uuid,
+              this.brewBrewing.customCreationDate ||
+                moment(new Date()).toISOString(),
+            );
           }
         }
       }
@@ -694,15 +712,21 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  /** Undefined stores the brew with the time it is saved. */
+  /**
+   * Undefined stores the brew with the time it is saved. An imported shot
+   * keeps its own time, also when the field "Time of the brew" is off.
+   */
   private getCustomBrewTime(): number | undefined {
     const checkData = this.getSettingsOrPreparation();
-
-    if (checkData.manage_parameters.set_custom_brew_time) {
+    const unix = savedBrewUnix({
+      fieldShown: checkData.manage_parameters.set_custom_brew_time === true,
+      imported: !!this.brewBrewing.shotImport(),
+      custom: this.brewBrewing.customCreationDate,
+    });
+    if (unix !== undefined) {
       this.uiLog.log('Brew add - Step 6');
-      return moment(this.brewBrewing.customCreationDate).unix();
     }
-    return undefined;
+    return unix;
   }
 
   private getSettingsOrPreparation(): Settings | Preparation {

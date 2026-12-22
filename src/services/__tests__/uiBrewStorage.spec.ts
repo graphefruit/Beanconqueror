@@ -55,7 +55,9 @@ describe('UIBrewStorage.getAllEntries', () => {
       return brew;
     });
     const legacy = UIBrewHelper.sortBrews(
-      UIBrewHelper.sortBrewsASC(inStoredOrder),
+      inStoredOrder.sort(
+        (a, b) => a.config.unix_timestamp - b.config.unix_timestamp,
+      ),
     ).map((brew) => brew.config.uuid);
 
     expect(uuids()).toEqual(legacy);

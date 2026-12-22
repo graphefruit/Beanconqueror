@@ -1,4 +1,6 @@
+import { makePressureDevice, PressureType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { FakeBle } from '../../../../test-utils/fake-ble';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 
@@ -14,7 +16,7 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
   function pressureDevice(): jasmine.SpyObj<any> {
     return jasmine.createSpyObj('PressureDevice', {
       disableValueTransmission: Promise.resolve(),
-      enableValueTransmission: undefined,
+      enableValueTransmission: Promise.resolve(),
       updateZero: undefined,
     });
   }
@@ -81,6 +83,18 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
     expect(setUIParams).toHaveBeenCalled();
   });
 
+  it('switches although the device rejects starting the transmission', async () => {
+    const device = pressureDevice();
+    device.enableValueTransmission.and.rejectWith(new Error('write failed'));
+    bleManager.getPressureDevice.and.returnValue(device);
+
+    await expectAsync(component.preparationChanged()).toBeResolved();
+    await Promise.resolve();
+
+    expect(setUIParams).toHaveBeenCalled();
+    expect(logError).toHaveBeenCalled();
+  });
+
   it('attaches for the pressure start when switching from filter to espresso', async () => {
     const device = pressureDevice();
     bleManager.getPressureDevice.and.returnValue(device);
@@ -116,6 +130,37 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
     await Promise.resolve();
 
     expect(logError).toHaveBeenCalled();
+  });
+
+  describe('with the driver of the sensor', () => {
+    const peripheral = { id: 'AA:BB', name: 'Sensor', rssi: -50 } as never;
+    const ble = new FakeBle();
+
+    beforeEach(() => {
+      // Some sensors set themselves to zero a second after they connected.
+      jasmine.clock().install();
+      ble.install();
+      styleType = PREPARATION_STYLE_TYPE.POUR_OVER;
+    });
+
+    afterEach(() => {
+      ble.uninstall();
+      jasmine.clock().uninstall();
+    });
+
+    for (const type of Object.values(PressureType)) {
+      it(`switches from espresso to filter (${type})`, async () => {
+        bleManager.getPressureDevice.and.returnValue(
+          makePressureDevice(type, peripheral),
+        );
+
+        await expectAsync(component.preparationChanged()).toBeResolved();
+
+        expect(redrawGraph).toHaveBeenCalled();
+        expect(setUIParams).toHaveBeenCalled();
+        expect(logError).not.toHaveBeenCalled();
+      });
+    }
   });
 
   it('keeps drawing a running brew as it is', async () => {

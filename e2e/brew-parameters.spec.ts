@@ -11,15 +11,22 @@ import {
   chooseInBrewSelect,
   dragParameterAbove,
   fillBrewField,
+  leaveBrewForm,
   openAddBrew,
-  openBrewParameterPage,
+  openFieldSheet,
+  openFieldsTemplate,
   saveBrew,
+  setFieldSwitch,
+  setInForm,
   setParameter,
   vesselField,
   WATER,
 } from './support/brew-form';
+import { detailGroup, detailTerms } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
+import { showScreen } from './support/navigation';
 import { openPreparationDetailRow } from './support/preparations';
+import { toast } from './support/toast';
 
 /**
  * Characterization of the brew parameter customizing as it works today:
@@ -64,7 +71,7 @@ const HIDDEN_BY_DEFAULT = [
   'Bean weight (g)',
   'Grind Time',
   'Grind Speed (rpm)',
-  'Profile',
+  'Brew profile',
   'Temperature Time',
   'First drip time',
   'Coffee Type',
@@ -79,9 +86,9 @@ test('a filter method shows the default fields, sorted by the default order', as
 
   for (const name of [
     'Grind Setting',
-    'Ground Coffee (gr)',
+    'Dose (g)',
     'Brew Temperature',
-    'Time',
+    'Brew time',
     'Bloom Time / Pre-infusion',
     'Notes',
     'Creation Date',
@@ -105,7 +112,7 @@ test('a filter method shows the default fields, sorted by the default order', as
   // follow.
   await expectVisualOrder([
     beanSelect(page),
-    brewField(page, 'Ground Coffee (gr)'),
+    brewField(page, 'Dose (g)'),
     grinderSelect(page),
     brewField(page, 'Grind Setting'),
     methodSelect(page),
@@ -126,21 +133,25 @@ test('an espresso method replaces the amount of water by first drip and coffee b
   await addPreparationMethod(page, 'Espresso Machine');
   await openAddBrew(page);
   // A new brew starts with the method used last, the V60.
-  await expect(page.getByText('Add brew', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'New brew', exact: true }),
+  ).toBeVisible();
   await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
   await expect(methodSelect(page)).toHaveAccessibleName(
     'Preparation, Espresso Machine',
   );
-  // An espresso is a shot.
-  await expect(page.getByText('Add shot', { exact: true })).toBeVisible();
+  // An espresso is a new brew too.
+  await expect(
+    page.getByRole('heading', { name: 'New brew', exact: true }),
+  ).toBeVisible();
 
   // Which fields an espresso method shows is a component test of the brew
   // field layout; the brew ratio moves to the beverage quantity.
   await expect(brewField(page, WATER)).toHaveCount(0);
-  await fillBrewField(page, 'Ground Coffee (gr)', '18');
+  await fillBrewField(page, 'Dose (g)', '18');
   await fillBrewField(page, BEVERAGE, '36');
   await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
-    'Beverage quantity (1 / 2.00 , 500 g/l)',
+    /^Beverage quantity \(1\s:\s2\.00 , 500 g\/l\)$/,
   );
 
   // Switching the method in the open form switches the field set.
@@ -149,25 +160,25 @@ test('an espresso method replaces the amount of water by first drip and coffee b
   await expect(brewField(page, 'First drip time')).toHaveCount(0);
 });
 
-test('managed parameters hide and show fields in the brew form', async ({
+test('the fields of the template hide and show fields in the brew form', async ({
   page,
 }) => {
-  await openBrewParameterPage(page, 'Manage parameters');
-  // Bean, grinder and method cannot be switched off.
-  for (const name of ['Bean Type', 'Grinder', 'Preparation']) {
+  await openFieldsTemplate(page);
+  // Bean and method are always in the form: no switch.
+  for (const name of ['Bean Type', 'Preparation']) {
     await expect(
-      page.getByRole('checkbox', { name, exact: true }),
-    ).toBeDisabled();
+      page.getByRole('switch', { name: `${name} in the form` }),
+    ).toHaveCount(0);
   }
-  await setParameter(page, 'Grind Setting', false);
-  await setParameter(page, 'Brew Temperature', false);
-  await setParameter(page, 'Bloom Time / Pre-infusion', false);
-  await setParameter(page, 'Coffee Type', true);
-  await setParameter(page, 'Profile', true);
-  await setParameter(page, 'Vessel', true);
-  await setParameter(page, 'Total dissolved solids %', true);
-  await setParameter(page, 'Grind Time', true);
-  await setParameter(page, 'Attachments / Photos', true);
+  await setInForm(page, 'Grind Setting', false);
+  await setInForm(page, 'Brew Temperature', false);
+  await setInForm(page, 'Bloom Time / Pre-infusion', false);
+  await setInForm(page, 'Coffee Type', true);
+  await setInForm(page, 'Brew profile', true);
+  await setInForm(page, 'Vessel', true);
+  await setInForm(page, 'Total dissolved solids %', true);
+  await setInForm(page, 'Grind Time', true);
+  await setInForm(page, 'Attachments / Photos', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -185,7 +196,7 @@ test('managed parameters hide and show fields in the brew form', async ({
   }
   await expectVisualOrder([
     vesselField(page),
-    brewField(page, 'Profile'),
+    brewField(page, 'Brew profile'),
     brewField(page, 'Coffee Type'),
   ]);
   await expect(brewField(page, 'Total dissolved solids %')).toBeVisible();
@@ -195,41 +206,50 @@ test('managed parameters hide and show fields in the brew form', async ({
   // Extraction yield needs ground coffee, beverage quantity and TDS.
   await expect(page.getByText(/Extraction Yield %:/)).toBeVisible();
 
-  // Hidden fields are hidden in the details too.
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  // The details show the fields switched on that the brew has, and never
+  // one switched off, even where the brew still has a value for it.
+  await brewField(page, 'Coffee Type').fill('Espresso');
+  await fillBrewField(page, 'Total dissolved solids %', '1,35');
+  await saveBrew(page);
   await brewAction(page, 'Details');
-  await expect(page.getByText('Coffee Type:', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText('Total dissolved solids %:', { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('Grind Setting:', { exact: true })).toHaveCount(
-    0,
+  const result = detailGroup(page, 'Result');
+  expect(await detailTerms(result)).toEqual(
+    expect.arrayContaining(['Coffee Type', 'Total dissolved solids (TDS)']),
+  );
+  expect(await detailTerms(detailGroup(page, 'Grinding'))).not.toContain(
+    'Grind Setting',
   );
 });
 
-test('sorted parameters change the order of the brew form', async ({
+test('the order of the fields of the template is the order of the brew form', async ({
   page,
 }) => {
-  await openBrewParameterPage(page, 'Sort parameters');
+  await openFieldsTemplate(page);
   // All fields in one list, without sections.
-  const list = page.getByRole('main').filter({ hasText: 'Bean Type' });
-  await expect(list).toContainText(/Bean Type\s*Bean weight/);
+  const list = page.getByRole('list', { name: /^Fields/ });
+  const row = (name: string) =>
+    list.getByRole('listitem').filter({
+      has: page.getByText(name, { exact: true }),
+    });
+  await expectVisualOrder([row('Bean Type'), row('Bean weight (g)')]);
   await expect(list.getByRole('heading')).toHaveCount(0);
 
   await dragParameterAbove(page, 'Brew Temperature', 'Bean Type');
   // The dropped row is moved in the markup once the drop has completed.
-  await expect(list).toContainText(/Brew Temperature\s*Bean Type/);
+  await expect(list.getByRole('listitem').first()).toContainText(
+    'Brew Temperature',
+  );
   await backToBrews(page);
 
   await openAddBrew(page);
   await expectVisualOrder([
     brewField(page, 'Brew Temperature'),
     beanSelect(page),
-    brewField(page, 'Ground Coffee (gr)'),
+    brewField(page, 'Dose (g)'),
   ]);
 });
 
-// The fields of a method open from "Fields and hints" of its detail (K9).
+// The fields of a method open from "Fields and hints" of its detail.
 test('custom parameters of a method replace the global ones for that method only', async ({
   page,
 }) => {
@@ -238,9 +258,12 @@ test('custom parameters of a method replace the global ones for that method only
   await openPreparationDetailRow(page, 'V60', /^Fields/);
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
-  await setParameter(page, 'Use custom parameters', true, 'switch');
-  // One list of all fields, each with its switch "in the form". A method
-  // added "As template" starts with the global set.
+  // A method added "As template" shows the template's fields and says so;
+  // its first change stores them as its own.
+  await expect(
+    page.getByText('As the template. A change creates own fields for V60.'),
+  ).toBeVisible();
+  // One list of all fields, each with its switch "in the form".
   const inForm = (name: string) =>
     page.getByRole('switch', { name: `${name} in the form` });
   await expect(inForm('First drip time')).toBeChecked();
@@ -257,8 +280,9 @@ test('custom parameters of a method replace the global ones for that method only
   // The switches for all fields keep the end of their row, as every other
   // switch row: the rule of the field rows had moved them into the middle
   // and pushed the one of two lines over the edge.
+  // The bean age by brew date is a value of the tab "Card" only.
   const all = page.getByRole('group', { name: 'For all fields' });
-  await expect(all.getByRole('switch')).toHaveCount(3);
+  await expect(all.getByRole('switch')).toHaveCount(2);
   const listBox = await all.boundingBox();
   const listEnd = listBox!.x + listBox!.width;
   // eslint-disable-next-line playwright/no-raw-locators -- the track of a switch has no role
@@ -270,6 +294,8 @@ test('custom parameters of a method replace the global ones for that method only
   }
   await inForm('Brew Temperature').click();
   await expect(inForm('Brew Temperature')).not.toBeChecked();
+  await expect(toast(page, 'Own fields created for V60')).toBeVisible();
+  await expect(page.getByText(/^As the template\. A change/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await addPreparationMethod(page, 'Espresso Machine');
@@ -289,13 +315,50 @@ test('custom parameters of a method replace the global ones for that method only
   await expect(page.getByText(/Coffee Brew Time:/)).toBeVisible();
 });
 
+// Profile › Fields: the template is changed in the same editor as a method.
+test('the template has the editor of a method', async ({ page }) => {
+  await showScreen(page, '/home/profile/fields');
+  await page.getByRole('button', { name: /^Template/ }).click();
+  await expect(page).toHaveURL(/\/home\/profile\/fields\/template$/);
+  for (const tab of ['Fields', 'Preview']) {
+    await expect(
+      page.getByRole('tab', { name: tab, exact: true }),
+    ).toBeVisible();
+  }
+  // The template repeats with its fields: no switch for all to repeat; the
+  // bean age by brew date is a value of the tab "Card" only.
+  const all = page.getByRole('group', { name: 'For all fields' });
+  await expect(all.getByRole('switch')).toHaveCount(1);
+
+  // A field out of the form stays at its place, its name grey.
+  const temperature = page.getByRole('switch', {
+    name: 'Brew Temperature in the form',
+  });
+  await temperature.click();
+  await expect(temperature).not.toBeChecked();
+  await expect(
+    page.getByRole('listitem').filter({ has: temperature }),
+  ).toHaveClass(/\boff\b/);
+  // Out of the form its sheet offers only to switch it on; the card is
+  // chosen in the tab "Card", not here.
+  await openFieldSheet(page, 'Brew Temperature');
+  const inForm = page.getByRole('switch', { name: /^In the form/ });
+  await expect(inForm).not.toBeChecked();
+  await inForm.click();
+  await expect(inForm).toBeChecked();
+  await expect(
+    page.getByRole('switch', { name: /^Show on the card/ }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close' }).click();
+});
+
 test('without preset values a new brew starts empty', async ({ page }) => {
   await openAddBrew(page);
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('0');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('0');
   await expect(brewField(page, WATER)).toHaveValue('0');
   await expect(brewField(page, 'Grind Setting')).toHaveValue('');
-  // The timer shows nothing at first and 00:00 shortly after.
-  await expect(brewField(page, 'Time')).toHaveValue(/^(00:00)?$/);
+  // The timer shows nothing at first and 0:00 shortly after.
+  await expect(brewField(page, 'Brew time')).toHaveValue(/^(0:00)?$/);
 });
 
 test('preset values copy the chosen fields of the last brew into a new brew', async ({
@@ -303,21 +366,29 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
 }) => {
   // Add a second method that sorts first by name, to see the last brew's method win.
   await addPreparationMethod(page, 'Espresso Machine');
-  await openBrewParameterPage(page, 'Define default parameters');
-  const preset = page.getByRole('checkbox', { name: 'Preset Values?' });
+  await openFieldsTemplate(page);
+  const preset = page.getByRole('switch', { name: 'Preset Values?' });
   await expect(preset).not.toBeChecked();
-  await expect(
-    page.getByRole('checkbox', { name: 'Grind Setting' }),
-  ).toBeHidden();
+  // Without presetting, the sheet of a field offers no preset.
+  const sheetPreset = page.getByRole('switch', { name: /^Preset/ });
+  const closeSheet = async () => {
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  await openFieldSheet(page, 'Grind Setting');
+  await expect(sheetPreset).toHaveCount(0);
+  await closeSheet();
   await setParameter(page, 'Preset Values?', true);
   // Defaults: notes and rating are not carried over.
-  await expect(page.getByRole('checkbox', { name: 'Notes' })).not.toBeChecked();
-  await expect(
-    page.getByRole('checkbox', { name: 'Rating' }),
-  ).not.toBeChecked();
-  await expect(
-    page.getByRole('checkbox', { name: /^Ground Coffee/ }),
-  ).toBeChecked();
+  for (const [field, checked] of [
+    ['Notes', false],
+    ['Rating', false],
+    ['Dose', true],
+  ] as const) {
+    await openFieldSheet(page, field);
+    await expect(sheetPreset, field).toBeChecked({ checked });
+    await closeSheet();
+  }
   await backToBrews(page);
 
   // Last brew: V60, 18 g / 300 g. Give it notes, a rating and a grind setting.
@@ -331,7 +402,7 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
 
   await openAddBrew(page);
   await expect(methodSelect(page)).toHaveAccessibleName('Preparation, V60');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('18');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
   await expect(brewField(page, WATER)).toHaveValue('300');
   await expect(brewField(page, 'Grind Setting')).toHaveValue('22');
   await expect(brewField(page, 'Brew Temperature')).toHaveValue('92.5');
@@ -340,31 +411,38 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
     'aria-valuenow',
     '0',
   );
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
 
   // Switching a field off stops copying it.
-  await openBrewParameterPage(page, 'Define default parameters');
-  await setParameter(page, 'Ground Coffee', false);
+  await openFieldsTemplate(page);
+  await setFieldSwitch(page, 'Dose', 'Preset', false);
   await backToBrews(page);
   await openAddBrew(page);
   await expect(brewField(page, WATER)).toHaveValue('300');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('0');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('0');
 });
 
 test('repeat parameters decide what a repeated brew copies', async ({
   page,
 }) => {
-  await openBrewParameterPage(page, 'Define repeat parameters');
-  // Everything is copied by default; the method cannot be switched off.
-  await expect(page.getByRole('checkbox', { name: 'Notes' })).toBeChecked();
-  await expect(
-    page.getByRole('checkbox', { name: /^Preparation\b/ }),
-  ).toBeDisabled();
-  await setParameter(page, 'Ground Coffee', false);
+  await openFieldsTemplate(page);
+  // Everything is copied by default; the method is always in the form and
+  // offers nothing to copy.
+  const repeat = page.getByRole('switch', { name: 'Take over when repeating' });
+  await openFieldSheet(page, 'Notes');
+  await expect(repeat).toBeChecked();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await openFieldSheet(page, 'Preparation');
+  // Ionic slots the sheet into its dialog: its texts are found on the page.
+  await expect(repeat).toHaveCount(0);
+  await expect(page.getByText('Take over when repeating')).toHaveCount(0);
+  await expect(page.getByText('In the form', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await setFieldSwitch(page, 'Dose', 'Take over when repeating', false);
   await backToBrews(page);
 
   await brewAction(page, 'Repeat');
   await expect(brewField(page, WATER)).toHaveValue('300');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('0');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('0');
   await saveBrew(page);
 });

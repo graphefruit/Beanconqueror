@@ -63,7 +63,6 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
     <app-preparation-detail-view
       [preparation]="preparation()"
       [power]="power()"
-      [level]="2"
       [titleId]="titleId"
       (switchOn)="switchOn()"
       (machineSettings)="machine.emit()"

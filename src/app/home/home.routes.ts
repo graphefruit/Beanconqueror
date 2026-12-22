@@ -17,8 +17,24 @@ const statisticPage = () =>
   import('../statistic/section/statistic-section.page');
 const statisticCustomize = () =>
   import('../statistic/customize/statistic-customize.page');
-const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
-const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
+const fields = () => import('../fields/fields.routes');
+const cardViews = () => import('../fields/card-views.routes');
+
+/** The former parameter pages and list gears lead to Profile › Fields. */
+const formerFields: Routes = [
+  'brews/brew-parameter',
+  'beans/bean-parameter',
+  'brews/fields',
+  'beans/fields',
+  'profile/brew-parameter',
+  'profile/bean-parameter',
+].flatMap((path) =>
+  [path, `${path}/:page`].map((from) => ({
+    path: from,
+    redirectTo: '/home/profile/fields',
+    pathMatch: 'full' as const,
+  })),
+);
 
 /**
  * The guard of a list whose Back leaves its archive first: the page hears
@@ -84,9 +100,20 @@ export const routes: Routes = [
     path: 'brews',
     loadComponent: () => import('../brew/brew.page'),
   },
+  // The views of the brew card, opened from the list of the brews.
+  {
+    path: 'brews/card-views',
+    loadChildren: cardViews,
+  },
   {
     path: 'beans',
     loadComponent: () => import('../beans/beans.page'),
+  },
+  // The views of the bean card, opened from the list of the beans.
+  {
+    path: 'beans/card',
+    loadComponent: () => import('../fields/fields-bean-card.page'),
+    data: { back: '/home/beans' },
   },
   {
     path: 'profile',
@@ -95,14 +122,6 @@ export const routes: Routes = [
   // A page lives in the stack of the tab it is opened from, so the tab bar
   // stays, that tab stays selected and back returns to where it was opened.
   ...statisticRoutes('dashboard'),
-  {
-    path: 'brews/brew-parameter',
-    loadChildren: brewParameters,
-  },
-  {
-    path: 'beans/bean-parameter',
-    loadChildren: beanParameters,
-  },
   {
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),
@@ -134,6 +153,41 @@ export const routes: Routes = [
     path: 'profile/mills/:uuid',
     loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
   },
+  {
+    path: 'profile/green-beans',
+    loadComponent: () => import('../green-beans/green-beans.page'),
+    // A form beside the list on a wide tablet asks before its input is lost.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/green-beans/:uuid',
+    loadComponent: () => import('../green-beans/green-bean-detail.page'),
+  },
+  {
+    path: 'profile/green-beans/:uuid/roasts',
+    loadComponent: () =>
+      import('../../components/roast-history/roast-history.page'),
+    data: { at: 'green', list: '/home/profile/green-beans' },
+  },
+  {
+    path: 'profile/roasting-machines',
+    loadComponent: () =>
+      import('../roasting-section/roasting-machine/roasting-machine.page'),
+    // As the grinders: a form beside the list asks first, Back leaves the
+    // archive first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/roasting-machines/:uuid',
+    loadComponent: () =>
+      import('../roasting-section/roasting-machine/roasting-machine-detail/roasting-machine-detail.page'),
+  },
+  {
+    path: 'profile/roasting-machines/:uuid/roasts',
+    loadComponent: () =>
+      import('../../components/roast-history/roast-history.page'),
+    data: { at: 'machine', list: '/home/profile/roasting-machines' },
+  },
   // The profiles of a Sanremo YOU; the machine page of the method leads here.
   {
     path: 'profile/preparations/:uuid/sanremo/profiles',
@@ -155,13 +209,10 @@ export const routes: Routes = [
   },
   ...statisticRoutes('profile'),
   {
-    path: 'profile/brew-parameter',
-    loadChildren: brewParameters,
+    path: 'profile/fields',
+    loadChildren: fields,
   },
-  {
-    path: 'profile/bean-parameter',
-    loadChildren: beanParameters,
-  },
+  ...formerFields,
   // The settings are groups in the hub itself.
   {
     path: 'profile/settings',

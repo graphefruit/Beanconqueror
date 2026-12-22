@@ -1,4 +1,6 @@
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { PreparationDeviceBrew } from '../../classes/brew/preparationDeviceBrew';
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
 
 /**
  * Whether a brew form holds input of the user. The form fills itself while
@@ -56,11 +58,31 @@ export function brewFormChanged(
   );
 }
 
-/** The title of a new brew: a shot for espresso, otherwise a brew. */
-export function addBrewTitle(
-  style: PREPARATION_STYLE_TYPE | undefined,
-): string {
-  return style === PREPARATION_STYLE_TYPE.ESPRESSO
-    ? 'BREW_ADD_TITLE_SHOT'
-    : 'BREW_ADD_TITLE_BREW';
+/** The machine data of a brew form and the data it set aside. */
+export interface FormMachine {
+  readonly data: IPreparationDeviceBrew;
+  readonly aside: IPreparationDeviceBrew | undefined;
+}
+
+/**
+ * The machine data once the user chose a method with the machine `type`.
+ * Data of another machine would be saved as if the brew had been made with
+ * it, so it leaves the brew; it is set aside and comes back when a method
+ * with that machine is chosen again, because in an edit it is what the brew
+ * was made with.
+ */
+export function machineForMethod(
+  current: IPreparationDeviceBrew | undefined,
+  aside: IPreparationDeviceBrew | undefined,
+  type: PreparationDeviceType | undefined,
+): FormMachine {
+  const machine = type ?? PreparationDeviceType.NONE;
+  const own = current?.type ?? PreparationDeviceType.NONE;
+  if (current && own === machine) {
+    return { data: current, aside };
+  }
+  const kept = own === PreparationDeviceType.NONE ? aside : current;
+  const data =
+    aside && aside.type === machine ? aside : new PreparationDeviceBrew();
+  return { data, aside: kept === data ? undefined : kept };
 }

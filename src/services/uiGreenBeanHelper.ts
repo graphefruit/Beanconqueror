@@ -2,9 +2,8 @@ import { inject, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { GreenBeanAddComponent } from '../app/roasting-section/green-beans/green-bean-add/green-bean-add.component';
-import { GreenBeanDetailComponent } from '../app/roasting-section/green-beans/green-bean-detail/green-bean-detail.component';
-import { GreenBeanEditComponent } from '../app/roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
+import { BeanFormComponent } from '../app/beans/bean-form/bean-form.component';
+import { openFormModal } from '../app/equipment/equipment-form';
 import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
 import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
@@ -19,41 +18,22 @@ export class UIGreenBeanHelper {
   private readonly modalController = inject(ModalController);
 
   public async addGreenBean() {
-    const modal = await this.modalController.create({
-      component: GreenBeanAddComponent,
-      id: GreenBeanAddComponent.COMPONENT_ID,
+    await openFormModal(this.modalController, BeanFormComponent, {
+      kind: 'green',
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public async repeatGreenBean(_greenBean: DeepReadonly<IGreenBean>) {
-    const modal = await this.modalController.create({
-      component: GreenBeanAddComponent,
-      id: GreenBeanAddComponent.COMPONENT_ID,
-      componentProps: { green_bean_template: _greenBean },
+    await openFormModal(this.modalController, BeanFormComponent, {
+      kind: 'green',
+      greenTemplate: _greenBean,
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   public async editGreenBean(_greenBean: DeepReadonly<IGreenBean>) {
-    const modal = await this.modalController.create({
-      component: GreenBeanEditComponent,
-      id: GreenBeanEditComponent.COMPONENT_ID,
-      componentProps: { greenBean: _greenBean },
+    await openFormModal(this.modalController, BeanFormComponent, {
+      kind: 'green',
+      greenBean: _greenBean,
     });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
-
-  public async detailGreenBean(_greenBean: DeepReadonly<IGreenBean>) {
-    const modal = await this.modalController.create({
-      component: GreenBeanDetailComponent,
-      id: GreenBeanDetailComponent.COMPONENT_ID,
-      componentProps: { greenBean: _greenBean },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 }

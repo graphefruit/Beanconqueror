@@ -6,7 +6,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore, EquipmentUsage } from '../../brews/brew-usage.store';
 import { DeleteCommands } from '../../delete-commands';
-import { BackupCommands } from '../../settings/backup-commands';
+import { ChangeBackup } from '../../settings/change-backup';
 import { SettingsCommands } from '../../settings/settings-commands';
 import { WaterActionRunner } from '../water-action-runner';
 import { WaterCommands } from '../water-commands';
@@ -71,7 +71,7 @@ describe('WaterActionRunner', () => {
         { provide: DeleteCommands, useValue: deletes },
         { provide: BrewUsageStore, useValue: { byWater: usage } },
         {
-          provide: BackupCommands,
+          provide: ChangeBackup,
           useValue: { backupBeforeChange: step('backup') },
         },
         {

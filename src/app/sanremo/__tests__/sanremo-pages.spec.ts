@@ -8,6 +8,7 @@ import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
 
 import { ActionsPopoverComponent } from '../../../components/actions-popover/actions-popover.component';
 import { ChoiceSheetComponent } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { UIAlert } from '../../../services/uiAlert';
 import {
   encodeYmr1,
   sanremoProfileLink,
@@ -162,7 +163,9 @@ describe('Sanremo profile pages', () => {
       await fixture.whenStable();
 
       bed.modals.results.push({ data: 'name', role: 'choose' });
-      element.querySelector<HTMLElement>('app-list-head button.filter').click();
+      element
+        .querySelector<HTMLElement>('ion-header ion-button.filter')
+        .click();
       await settle();
       expect(bed.modals.propsOf(ChoiceSheetComponent).value).toBe('group');
       // Ionic moves the name from the host into its button.
@@ -322,6 +325,29 @@ describe('Sanremo profile pages', () => {
         'BeanConqueror loads profiles up to 9 bar.',
       );
       expect(bed.commands.saveRecipe).toHaveBeenCalledTimes(2);
+    });
+
+    it('says once when a change could not be saved, and opens no new stage then', async () => {
+      const { item, settle } = await open('own');
+      const showMessage = spyOn(
+        TestBed.inject(UIAlert),
+        'showMessage',
+      ).and.resolveTo();
+      bed.commands.saveRecipe.and.resolveTo(false);
+
+      bed.modals.results.push({ data: 60, role: SR_APPLY });
+      item('Maximum time').click();
+      await settle();
+      expect(showMessage).toHaveBeenCalledTimes(1);
+      expect(showMessage.calls.mostRecent().args[0]).toBe(
+        'STORAGE_SAVE_FAILED',
+      );
+
+      item('Add stage').click();
+      await settle();
+      await settle();
+      expect(showMessage).toHaveBeenCalledTimes(2);
+      expect(bed.modals.propsOf(SrStageSheetComponent)).toBeUndefined();
     });
 
     it('edits, deletes and adds stages', async () => {

@@ -1,8 +1,6 @@
 import { inject, Service } from '@angular/core';
 
-import { TranslateService } from '@ngx-translate/core';
-
-import { Bean } from '../../classes/bean/bean';
+import { Bean, createEmptyBeanInformation } from '../../classes/bean/bean';
 import {
   BEAN_IMPORT_SYSTEM_INSTRUCTIONS,
   BLEND_ORIGINS_PROMPT_TEMPLATE,
@@ -17,17 +15,13 @@ import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
-import { UIAlert } from '../uiAlert';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import {
   AIImportExamplesService,
   MergedExamples,
 } from './ai-import-examples.service';
-import {
-  constructBeanFromExtractedData,
-  createEmptyBeanInformation,
-} from './bean-construction.service';
+import { constructBeanFromExtractedData } from './bean-construction.service';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,
@@ -48,9 +42,7 @@ import {
  */
 @Service()
 export class FieldExtractionService {
-  private readonly translate = inject(TranslateService);
   private readonly uiLog = inject(UILog);
-  private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly aiImportExamples = inject(AIImportExamplesService);
   private readonly textNorm = inject(TextNormalizationService);
@@ -96,7 +88,6 @@ export class FieldExtractionService {
       );
 
       // Construct and return final bean
-      this.updateProgress('VALIDATING');
       return constructBeanFromExtractedData(topLevelFields, originFields);
     } catch (error: any) {
       // Unexpected error in extraction pipeline - log and return fallback bean
@@ -128,7 +119,6 @@ export class FieldExtractionService {
     };
 
     // Name and Roaster - extract together for better disambiguation
-    this.updateProgress('NAME_AND_ROASTER');
     const nameAndRoaster = await this.extractNameAndRoaster(
       text,
       examples,
@@ -139,7 +129,6 @@ export class FieldExtractionService {
       result.roaster = nameAndRoaster.roaster;
     }
 
-    this.updateFieldProgress('TOP_LEVEL', 'weight');
     const weightStr = await this.extractField(
       'weight',
       text,
@@ -152,7 +141,6 @@ export class FieldExtractionService {
 
     // Bean roasting type
     if (params.bean_roasting_type) {
-      this.updateFieldProgress('TOP_LEVEL', 'bean_roasting_type');
       result.bean_roasting_type =
         (await this.extractField(
           'bean_roasting_type',
@@ -164,14 +152,12 @@ export class FieldExtractionService {
 
     // Aromatics
     if (params.aromatics) {
-      this.updateFieldProgress('TOP_LEVEL', 'aromatics');
       result.aromatics =
         (await this.extractField('aromatics', text, examples, languages)) || '';
     }
 
     // Decaffeinated
     if (params.decaffeinated) {
-      this.updateFieldProgress('TOP_LEVEL', 'decaffeinated');
       const decafResult = await this.extractField(
         'decaffeinated',
         text,
@@ -185,7 +171,6 @@ export class FieldExtractionService {
 
     // Cupping points
     if (params.cupping_points) {
-      this.updateFieldProgress('TOP_LEVEL', 'cupping_points');
       result.cupping_points = await this.extractField(
         'cupping_points',
         text,
@@ -196,7 +181,6 @@ export class FieldExtractionService {
 
     // Roasting date
     if (params.roastingDate) {
-      this.updateFieldProgress('TOP_LEVEL', 'roastingDate');
       result.roastingDate = await this.extractField(
         'roastingDate',
         text,
@@ -229,7 +213,6 @@ export class FieldExtractionService {
     }
 
     // Detect structure (single origin vs blend)
-    this.updateProgress('STRUCTURE');
     result.beanMix =
       (await this.extractField('beanMix', text, examples, languages)) ??
       BEAN_MIX_ENUM.UNKNOWN;
@@ -237,7 +220,6 @@ export class FieldExtractionService {
 
     if (result.beanMix === BEAN_MIX_ENUM.BLEND) {
       // BLEND: Extract all blend origins, then keep only fields enabled in user settings
-      this.updateProgress('BLEND_ORIGINS');
       result.bean_information = await this.extractBlendOriginsFiltered(
         text,
         examples,
@@ -477,27 +459,23 @@ export class FieldExtractionService {
     const info = createEmptyBeanInformation();
 
     // Country - always extract (essential for origin tracking)
-    this.updateFieldProgress('ORIGIN', 'country');
     info.country =
       (await this.extractField('country', text, examples, languages)) || '';
 
     // Region
     if (params.region) {
-      this.updateFieldProgress('ORIGIN', 'region');
       info.region =
         (await this.extractField('region', text, examples, languages)) || '';
     }
 
     // Variety
     if (params.variety) {
-      this.updateFieldProgress('ORIGIN', 'variety');
       info.variety =
         (await this.extractField('variety', text, examples, languages)) || '';
     }
 
     // Processing
     if (params.processing) {
-      this.updateFieldProgress('ORIGIN', 'processing');
       info.processing =
         (await this.extractField('processing', text, examples, languages)) ||
         '';
@@ -505,21 +483,18 @@ export class FieldExtractionService {
 
     // Elevation
     if (params.elevation) {
-      this.updateFieldProgress('ORIGIN', 'elevation');
       info.elevation =
         (await this.extractField('elevation', text, examples, languages)) || '';
     }
 
     // Farm
     if (params.farm) {
-      this.updateFieldProgress('ORIGIN', 'farm');
       info.farm =
         (await this.extractField('farm', text, examples, languages)) || '';
     }
 
     // Farmer
     if (params.farmer) {
-      this.updateFieldProgress('ORIGIN', 'farmer');
       info.farmer =
         (await this.extractField('farmer', text, examples, languages)) || '';
     }
@@ -685,64 +660,5 @@ export class FieldExtractionService {
       return '';
     }
     return trimmed;
-  }
-
-  /**
-   * Update progress message in loading spinner.
-   *
-   * Error handling: Logs a warning if translation is missing. This is a
-   * cosmetic issue that doesn't interrupt extraction but helps catch
-   * missing translation keys during development.
-   */
-  private updateProgress(stepKey: string): void {
-    try {
-      const baseMessage = this.translate.instant('AI_IMPORT_STEP_ANALYZING');
-      let stepName = this.translate.instant(`AI_IMPORT_STEP_${stepKey}`);
-      if (stepName === `AI_IMPORT_STEP_${stepKey}`) {
-        // Translation not found, log warning and format the step key nicely
-        this.uiLog.warn(
-          `[AI Import] Translation missing for AI_IMPORT_STEP_${stepKey}`,
-        );
-        stepName = stepKey
-          .replace(/_/g, ' ')
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-      }
-      this.uiAlert.setLoadingSpinnerMessage(`${baseMessage} - ${stepName}`);
-    } catch (e) {
-      // Log cosmetic failure but don't interrupt extraction
-      this.uiLog.warn(`[AI Import] updateProgress failed for ${stepKey}: ${e}`);
-    }
-  }
-
-  /**
-   * Update progress message with current field being extracted.
-   *
-   * Error handling: Logs a warning if translation is missing. This is a
-   * cosmetic issue that doesn't interrupt extraction but helps catch
-   * missing translation keys during development.
-   */
-  private updateFieldProgress(prefix: string, fieldName: string): void {
-    try {
-      const baseMessage = this.translate.instant('AI_IMPORT_STEP_ANALYZING');
-      // Try to get translated field name, fallback to formatted field name
-      let fieldLabel = this.translate.instant(
-        `AI_IMPORT_FIELD_${fieldName.toUpperCase()}`,
-      );
-      if (fieldLabel === `AI_IMPORT_FIELD_${fieldName.toUpperCase()}`) {
-        // Translation not found, log warning and format the field name nicely
-        this.uiLog.warn(
-          `[AI Import] Translation missing for AI_IMPORT_FIELD_${fieldName.toUpperCase()}`,
-        );
-        fieldLabel = fieldName
-          .replace(/_/g, ' ')
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-      }
-      this.uiAlert.setLoadingSpinnerMessage(`${baseMessage} - ${fieldLabel}`);
-    } catch (e) {
-      // Log cosmetic failure but don't interrupt extraction
-      this.uiLog.warn(
-        `[AI Import] updateFieldProgress failed for ${fieldName}: ${e}`,
-      );
-    }
   }
 }

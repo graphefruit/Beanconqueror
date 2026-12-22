@@ -26,11 +26,15 @@ function weight(value: unknown): number {
 }
 
 /**
- * The grams typed into a field, with a decimal comma or point; 0 for an
- * empty field or anything else than a positive number.
+ * The grams typed into a field, with a decimal comma or point and the
+ * grouping of `language`; 0 for an empty field or anything else than a
+ * positive number. Stored text is read without a language.
  */
-export function gramsOfText(text: string | number | null | undefined): number {
-  return roundGrams(positiveDecimal(text));
+export function gramsOfText(
+  text: string | number | null | undefined,
+  language?: string,
+): number {
+  return roundGrams(positiveDecimal(text, language));
 }
 
 /**

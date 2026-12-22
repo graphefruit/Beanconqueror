@@ -71,6 +71,13 @@ describe('PreventCharacterDirective', () => {
     expect(fixture.componentInstance.value).toBe(0.5);
   });
 
+  it('reads the English grouping when the field is left', async () => {
+    await typeAndLeave('1,234.5');
+
+    expect(field.value).toBe('1234.5');
+    expect(fixture.componentInstance.value).toBe(1234.5);
+  });
+
   it('turns an empty field into 0', async () => {
     await typeAndLeave('');
 
@@ -101,6 +108,30 @@ describe('PreventCharacterDirective', () => {
       field.dispatchEvent(new Event('input'));
 
       expect(fixture.componentInstance.value).toBe('37.5');
+    });
+
+    it('reads the German grouping while typing and when the field is left', async () => {
+      field.value = '1.234,5';
+      field.dispatchEvent(new Event('input'));
+      expect(fixture.componentInstance.value).toBe('1234.5');
+
+      await typeAndLeave('1.234,5');
+      expect(field.value).toBe('1234,5');
+      expect(fixture.componentInstance.value).toBe(1234.5);
+    });
+
+    it('keeps a decimal comma before three digits when the field is left', async () => {
+      await typeAndLeave('1,234');
+
+      expect(field.value).toBe('1,234');
+      expect(fixture.componentInstance.value).toBe(1.234);
+    });
+
+    it('empties a field whose signs fit no German number', async () => {
+      await typeAndLeave('1,234.5');
+
+      expect(field.value).toBe('');
+      expect(fixture.componentInstance.value).toBe('');
     });
 
     it('shows the number with a comma again when the field is left', async () => {

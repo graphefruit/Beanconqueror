@@ -1,7 +1,9 @@
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { ActionEntry } from '../core/action-entry';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
+import { sheetGroups, SheetOrder } from '../core/sheet-order';
 
 const EDIT: ActionEntry<MILL_ACTION> = {
   role: MILL_ACTION.EDIT,
@@ -63,7 +65,7 @@ export function millCardBar(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
   merged: boolean,
 ): ActionEntry<MILL_ACTION>[] {
-  return [EDIT, mill.finished === true && !merged ? UNARCHIVE : DETAIL];
+  return [EDIT, isArchived(mill) && !merged ? UNARCHIVE : DETAIL];
 }
 
 const DELETE: ActionEntry<MILL_ACTION> = {
@@ -73,11 +75,16 @@ const DELETE: ActionEntry<MILL_ACTION> = {
   danger: true,
 };
 
+const MILL_SHEET: SheetOrder<MILL_ACTION> = {
+  head: [A.DETAIL, A.EDIT],
+  byUse: [A.SHOW_BREWS, A.SPLIT, A.MERGE],
+  end: [A.ARCHIVE, A.UNARCHIVE, A.DELETE],
+};
+
 /**
  * The sheet "More actions" of a grinder card or of the grinder detail, in
  * groups (V5 T2): details and editing on top, then the brews, splitting and
- * merging, then archiving or restoring and deleting last. Empty groups are
- * left out.
+ * merging, then archiving or restoring and deleting last (`sheetGroups`).
  */
 export function millMenu(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
@@ -89,20 +96,17 @@ export function millMenu(
     icon: 'reorder-three-outline',
     count: context.brews,
   };
-  return [
+  return sheetGroups(
     shown([
       [DETAIL, context.inDetail !== true],
       [EDIT, true],
-    ]),
-    shown([
       [brews, context.brews > 0],
       [SPLIT, context.split === true],
-      [MERGE, mill.finished !== true && context.merge === true],
-    ]),
-    shown([
-      [ARCHIVE, mill.finished !== true],
-      [UNARCHIVE, mill.finished === true && context.merged !== true],
+      [MERGE, !isArchived(mill) && context.merge === true],
+      [ARCHIVE, !isArchived(mill)],
+      [UNARCHIVE, isArchived(mill) && context.merged !== true],
       [DELETE, true],
     ]),
-  ].filter((group) => group.length > 0);
+    MILL_SHEET,
+  );
 }

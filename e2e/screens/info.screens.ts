@@ -67,16 +67,14 @@ test('calculations', async ({ page }) => {
   await startWith(page);
   await startDone(page);
   await openFromProfile(page, 'Calculations');
-  await expect(page.getByRole('button', { name: /^Brew Ratio/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Brew ratio/ })).toBeVisible();
   await shot(page, 'calculations');
 
-  await page.getByRole('button', { name: /^Brew Ratio/ }).click();
+  await page.getByRole('button', { name: /^Brew ratio/ }).click();
   const ratio = page.getByRole('status');
   await expect(ratio).toContainText('–');
   await shot(page, 'brew-ratio-empty');
-  await page
-    .getByRole('textbox', { name: 'Ground coffee weight, grams' })
-    .fill('15');
+  await page.getByRole('textbox', { name: 'Dose, grams' }).fill('15');
   const water = page.getByRole('textbox', {
     name: 'Water / espresso weight, grams',
   });
@@ -139,20 +137,12 @@ test('analytics question', async ({ page }) => {
 test('reminder to share analytics', async ({ page }) => {
   await startWith(page, {
     beans: 20,
+    brews: 140,
     settings: { matomo_analytics_last_question: 0 },
   });
-  const decline = page.getByRole('button', { name: /^Don't activate/ });
-  await expect(decline).toBeVisible();
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
-  const label = page.locator('ion-button', { hasText: /^Don't activate/ });
-  const text = await label.textContent();
-  const left = Number(/-\s*(\d+)/.exec(text ?? '')?.[1] ?? 0);
-  // The picture shows the last second of the countdown, whatever second the clock stopped at.
-  await page.clock.runFor((left - 1) * 1000);
-  await expect(label).toHaveText(/-\s*1$/);
-  await shot(page, 'reminder-counting');
-  await page.clock.runFor(1000);
-  await expect(decline).toBeEnabled();
+  await expect(
+    page.getByRole('dialog', { name: 'Your coffee journey' }),
+  ).toBeVisible();
   await shot(page, 'reminder');
 });
 

@@ -1,7 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { BREW_TEST_START, brewAction, brewField } from '../support/brew-form';
+import {
+  BREW_TEST_START,
+  brewAction,
+  brewField,
+  leaveBrewForm,
+} from '../support/brew-form';
 import {
   addCustomMethod,
   addEspresso,
@@ -29,10 +34,10 @@ type ScrollableContent = HTMLElement & {
  * at its end. The form is one list without sections, so these places exist for every method.
  */
 async function shootForm(page: Page, name: string): Promise<void> {
-  // The brew time shows nothing at first and 00:00 shortly after.
-  const time = brewField(page, 'Time');
+  // The brew time shows nothing at first and 0:00 shortly after.
+  const time = brewField(page, 'Brew time');
   if ((await time.count()) > 0) {
-    await expect(time).toHaveValue('00:00');
+    await expect(time).toHaveValue('0:00');
   }
   const blocks = page.getByRole('group', { name: 'Devices' });
   await blocks.evaluate((element) =>
@@ -49,7 +54,7 @@ async function shootForm(page: Page, name: string): Promise<void> {
 
 async function openAdd(page: Page): Promise<void> {
   await page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .click();
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
@@ -103,7 +108,7 @@ test('brew form per method', async ({ page }) => {
   await shootForm(page, 'add-sanremo');
   await chooseMethod(page, 'V60');
   await shootForm(page, 'add-filter');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await page
     .getByRole('alertdialog', { name: /^Are you sure\?/ })
     .getByRole('button', { name: 'Yes' })

@@ -1,6 +1,6 @@
 import { inject, Service } from '@angular/core';
 
-import { Bean } from '../../classes/bean/bean';
+import { Bean, createEmptyBeanInformation } from '../../classes/bean/bean';
 import { textSummary } from '../../classes/log/logSummary';
 import {
   buildCloudExtractionPrompt,
@@ -13,10 +13,7 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { UIAnalytics } from '../uiAnalytics';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import {
-  constructBeanFromExtractedData,
-  createEmptyBeanInformation,
-} from './bean-construction.service';
+import { constructBeanFromExtractedData } from './bean-construction.service';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,
@@ -49,11 +46,13 @@ export class CloudFieldExtractionService {
    * @param ocrText Layout-enriched OCR text from the label
    * @param config  Optional cloud LLM config; defaults to current settings
    * @param logger  Optional logger; defaults to injected UILog
+   * @param signal  Cancels the request to the provider
    */
   public async extractAllFields(
     ocrText: string,
     config?: CloudLLMConfig,
     logger?: { log(msg: string): void },
+    signal?: AbortSignal,
   ): Promise<Bean> {
     const log = logger ?? this.uiLog ?? { log: () => {} };
     const settings = this.uiSettingsStorage?.getSettings();
@@ -88,6 +87,7 @@ export class CloudFieldExtractionService {
         { role: 'user', content: userPrompt },
       ],
       this.createDiagnosticHandler(log),
+      signal,
     );
 
     log.log('[Cloud LLM] response: ' + textSummary(response.content));

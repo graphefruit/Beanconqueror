@@ -4,12 +4,12 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { AppText } from '../../../interfaces/i18n/appText';
 import {
   brewShareCard,
   BrewShareSource,
   BrewShareTexts,
   describeBrewShareCard,
-  Translate,
 } from '../brew-share-card-rules';
 
 const TEXTS: BrewShareTexts = {
@@ -122,7 +122,7 @@ describe('brew share card rules', () => {
     expect(rows(card)).toEqual([
       ['BREW_DATA_PREPARATION_METHOD', 'V60'],
       ['BREW_DATA_MILL', 'Comandante'],
-      ['BREW_DATA_IN_OUT_BR', '18gr / 300gr (1 / 16.67)'],
+      ['BREW_DATA_IN_OUT_BR', '18g / 300g (1 / 16.67)'],
       ['BREW_DATA_TIME', '02:47'],
     ]);
   });
@@ -149,7 +149,7 @@ describe('brew share card rules', () => {
     expect(rows(card)).toEqual([
       ['BREW_DATA_PREPARATION_METHOD', 'V60'],
       ['BREW_DATA_MILL', 'Comandante'],
-      ['BREW_DATA_IN_OUT_BR', '18gr / 300gr (1 / 16.67)'],
+      ['BREW_DATA_IN_OUT_BR', '18g / 300g (1 / 16.67)'],
       ['BREW_BEAN_PART_AMOUNTS', 'Yirgacheffe 9 g, Brazil 9 g'],
       ['BREW_DATA_TIME', '02:47'],
     ]);
@@ -163,7 +163,7 @@ describe('brew share card rules', () => {
 
     expect(rows()[2]).toEqual([
       'BREW_DATA_IN_OUT_BR',
-      '18gr / 36.5ml (1 / 16.67)',
+      '18g / 36.5ml (1 / 16.67)',
     ]);
   });
 
@@ -280,7 +280,7 @@ describe('brew share card rules', () => {
 
     expect(rows()).toEqual([
       ['BREW_DATA_PREPARATION_METHOD', 'V60'],
-      ['BREW_DATA_IN_OUT_BR', '18gr / 300gr (1 / 16.67)'],
+      ['BREW_DATA_IN_OUT_BR', '18g / 300g (1 / 16.67)'],
       ['BREW_DATA_COFFEE_FIRST_DRIP_TIME', '00:08'],
     ]);
   });
@@ -371,10 +371,11 @@ describe('brew share card rules', () => {
       },
     };
     const translate =
-      (language: string): Translate =>
+      (language: string): AppText =>
       (key, params = {}) =>
         Object.entries(params).reduce(
-          (text, [name, value]) => text.replace(`{{${name}}}`, String(value)),
+          (text, [name, value]) =>
+            text.replace(`{{${name}}}`, String(value as string | number)),
           translations[language][key] ?? key,
         );
 
@@ -393,7 +394,7 @@ describe('brew share card rules', () => {
       ).toBe(
         'Image of the brew: 15.01.2027 09:20. Yirgacheffe (Tonino). ' +
           'Rating: 4 of 5 stars. Preparation method: V60. Grinder: Comandante. ' +
-          'In/Out (BR): 18gr / 300gr (1 / 16.67). Time: 02:47. Notes: Sweet. ' +
+          'In/Out (BR): 18g / 300g (1 / 16.67). Time: 02:47. Notes: Sweet. ' +
           'With graph. BeanConqueror',
       );
     });
@@ -433,7 +434,7 @@ describe('brew share card rules', () => {
       ).toBe(
         'Bild der Brühung: 15.01.2027 09:20. Yirgacheffe. Bewertung: 7.5. ' +
           'Zubereitungsmethode: V60. Mühle: Comandante. ' +
-          'In/Out (BR): 18gr / 300gr (1 / 16.67). Zeit: 02:47. BeanConqueror',
+          'In/Out (BR): 18g / 300g (1 / 16.67). Zeit: 02:47. BeanConqueror',
       );
     });
   });

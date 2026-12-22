@@ -12,6 +12,8 @@ import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTyp
 import { STARTUP_VIEW_ENUM } from '../../../../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../../../../enums/settings/themeMode';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { AnalyticsConsentSheetComponent } from '../../../../popover/analytics-popover/analytics-consent-sheet.component';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { CurrencyService } from '../../../../services/currencyService/currency.service';
 import { HEALTH_PORT } from '../../../../services/ports/health-port';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -21,6 +23,7 @@ import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UIToast } from '../../../../services/uiToast';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { FakeHealthPort } from '../../../../test-utils/fake-health-port';
@@ -33,9 +36,13 @@ import { SettingsGeneralComponent } from '../settings-general.component';
 describe('SettingsGeneralComponent', () => {
   let harness: SectionHarness<SettingsGeneralComponent>;
   let health: FakeHealthPort;
-  const analytics = jasmine.createSpyObj<UIAnalytics>('UIAnalytics', [
-    'trackEvent',
-  ]);
+  const analytics = {
+    trackEvent: jasmine.createSpy('trackEvent'),
+    enableTracking: jasmine.createSpy('enableTracking'),
+    disableTracking: jasmine.createSpy('disableTracking'),
+  };
+  const showInfoToast = jasmine.createSpy('showInfoToast');
+  const announce = jasmine.createSpy('announce');
   const uiHelper = jasmine.createSpyObj<UIHelper>('UIHelper', [
     'setMomentLocale',
   ]);
@@ -46,6 +53,15 @@ describe('SettingsGeneralComponent', () => {
   const preparations = signal<readonly DeepReadonly<IPreparation>[]>([]);
 
   beforeEach(() => {
+    for (const spy of [
+      analytics.enableTracking,
+      analytics.disableTracking,
+      showInfoToast,
+      announce,
+    ]) {
+      spy.calls.reset();
+    }
+    analytics.enableTracking.and.resolveTo();
     preparations.set([]);
     health = new FakeHealthPort();
     health.available = false;
@@ -56,6 +72,8 @@ describe('SettingsGeneralComponent', () => {
         useValue: { getCurrencies: () => ({ EUR: '€', USD: '$' }) },
       },
       { provide: UIAnalytics, useValue: analytics },
+      { provide: UIToast, useValue: { showInfoToast } },
+      { provide: Announcer, useValue: { announce } },
       { provide: UIHelper, useValue: uiHelper },
       { provide: ThemeService, useValue: theme },
       // Privacy shows Visualizer, AI and webhook, which read the brews.
@@ -265,7 +283,7 @@ describe('SettingsGeneralComponent', () => {
 
   for (const language of ['en', 'de'] as const) {
     describe(language, () => {
-      it('makes analytics one switch that says what it sends and that it opens a question', async () => {
+      it('makes analytics one switch that says what it sends and, while off, that it opens a question', async () => {
         await harness.render(language);
 
         const analytics = harness.switch(harness.t('SETTINGS_ROW.ANALYTICS'));
@@ -275,6 +293,17 @@ describe('SettingsGeneralComponent', () => {
         );
         expect(analytics.hasAttribute('aria-haspopup')).toBeFalse();
         expect(analytics.getAttribute('aria-checked')).toBe('false');
+      });
+
+      it('does not say that the switch opens a question while it is on', async () => {
+        harness.given({ matomo_analytics: true });
+        await harness.render(language);
+
+        const analytics = harness.switch(harness.t('SETTINGS_ROW.ANALYTICS'));
+        expect(description(analytics)).toBe(
+          harness.t('SETTINGS_ROW.ANALYTICS_HINT'),
+        );
+        expect(analytics.getAttribute('aria-checked')).toBe('true');
       });
 
       it('names switches by their title and describes them by their explanation', async () => {
@@ -384,17 +413,92 @@ describe('SettingsGeneralComponent', () => {
     );
   });
 
-  it('only asks about analytics and keeps the switch as stored', async () => {
-    await harness.render();
-    const target = { checked: true };
+  describe('analytics', () => {
+    /** The event of the switch when it is tapped to `checked`. */
+    function tapped(checked: boolean) {
+      const target = { checked, focus: jasmine.createSpy('focus') };
+      return { target, event: { detail: { checked }, target } };
+    }
 
-    await harness.call('askAboutAnalytics', { target });
+    it('asks before turning it on and keeps it off when the question is closed', async () => {
+      await harness.render();
+      const { target, event } = tapped(true);
 
-    expect(target.checked).toBeFalse();
-    expect(harness.modalCtrl.create.calls.count()).toBe(1);
-    expect(harness.stored().matomo_analytics).toBe(
-      harness.initial.matomo_analytics,
-    );
+      await harness.call('changeAnalytics', event);
+
+      expect(target.checked).toBeFalse();
+      expect(target.focus).toHaveBeenCalled();
+      expect(harness.modalCtrl.create).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ component: AnalyticsConsentSheetComponent }),
+      );
+      expect(harness.stored().matomo_analytics).toBe(
+        harness.initial.matomo_analytics,
+      );
+      expect(analytics.enableTracking).not.toHaveBeenCalled();
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('turns it on once the consent is stored, then tracks and says so', async () => {
+      await harness.render();
+      harness.modal.onWillDismiss.and.resolveTo({ role: 'consented' });
+      analytics.enableTracking.and.callFake(() => {
+        expect(harness.stored().matomo_analytics).toBeTrue();
+        return Promise.resolve();
+      });
+
+      const { target, event } = tapped(true);
+
+      await harness.call('changeAnalytics', event);
+
+      expect(target.focus).toHaveBeenCalled();
+      expect(harness.stored().matomo_analytics).toBeTrue();
+      expect(harness.stored().matomo_analytics_last_question).toBeGreaterThan(
+        0,
+      );
+      expect(analytics.enableTracking).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledOnceWith(harness.t('ANALYTICS.ON'));
+    });
+
+    it('does not track a consent that could not be stored', async () => {
+      await harness.render();
+      harness.modal.onWillDismiss.and.resolveTo({ role: 'consented' });
+      harness.db.failingWrites.add('SETTINGS');
+
+      await harness.call('changeAnalytics', tapped(true).event);
+
+      expect(analytics.enableTracking).not.toHaveBeenCalled();
+      expect(announce).not.toHaveBeenCalled();
+      expect(harness.stored().matomo_analytics).toBe(
+        harness.initial.matomo_analytics,
+      );
+    });
+
+    it('turns it off at once without a question and confirms it', async () => {
+      harness.given({ matomo_analytics: true });
+      await harness.render();
+
+      await harness.call('changeAnalytics', tapped(false).event);
+
+      expect(harness.modalCtrl.create).not.toHaveBeenCalled();
+      expect(analytics.disableTracking).toHaveBeenCalledTimes(1);
+      expect(harness.stored().matomo_analytics).toBeFalse();
+      expect(harness.stored().matomo_analytics_last_question).toBeGreaterThan(
+        0,
+      );
+      expect(showInfoToast).toHaveBeenCalledOnceWith('ANALYTICS.OFF');
+    });
+
+    it('stops tracking even when turning it off could not be stored', async () => {
+      harness.given({ matomo_analytics: true });
+      await harness.render();
+      harness.db.failingWrites.add('SETTINGS');
+
+      await harness.call('changeAnalytics', tapped(false).event);
+
+      expect(analytics.disableTracking).toHaveBeenCalledTimes(1);
+      expect(showInfoToast).not.toHaveBeenCalled();
+      expect(harness.stored().matomo_analytics).toBeTrue();
+    });
   });
 
   it('uses, tracks and stores another language', async () => {
@@ -473,6 +577,33 @@ describe('SettingsGeneralComponent', () => {
     });
   });
 
+  it('opens the fields at the beans from Beans and at the top from Brewing', async () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+    for (const [group, key, extras] of [
+      [
+        'bohnen',
+        'SETTINGS_ROW.BEAN_FIELDS',
+        { queryParams: { focus: 'fields.beans' } },
+      ],
+      ['bruehen', 'SETTINGS_ROW.BREW_FIELDS', undefined],
+    ] as const) {
+      harness.inputs = { group };
+      await harness.render();
+      navigate.calls.reset();
+
+      [...harness.element.querySelectorAll<HTMLElement>('ion-item')]
+        .find((each) => each.textContent.includes(harness.t(key)))
+        ?.click();
+
+      expect(navigate)
+        .withContext(group)
+        .toHaveBeenCalledOnceWith(['/home/profile/fields'], extras);
+      harness.fixture.destroy();
+    }
+  });
+
   describe('brew by weight webhook', () => {
     const row = () =>
       [...harness.element.querySelectorAll('ion-item')].find((each) =>
@@ -519,10 +650,21 @@ describe('SettingsGeneralComponent', () => {
         .createSpy('checkPermissions')
         .and.resolveTo(permission);
       Object.assign(harness.component, {
-        geolocation: { checkPermissions, requestPermissions },
+        geolocation: () =>
+          Promise.resolve({
+            Geolocation: { checkPermissions, requestPermissions },
+          }),
       });
       return checkPermissions;
     }
+
+    it('loads the plugin the permission is asked through', async () => {
+      await harness.render();
+
+      const { Geolocation } = await harness.component['geolocation']();
+
+      expect(Geolocation).toBeDefined();
+    });
 
     it('asks Android for the location once it is turned on', async () => {
       harness.platforms = ['android'];

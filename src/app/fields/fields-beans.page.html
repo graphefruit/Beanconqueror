@@ -1,0 +1,64 @@
+<ion-header>
+  <app-header singleLine [title]="page.title | translate">
+    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/fields" />
+  </app-header>
+</ion-header>
+<ion-content>
+  <section aria-labelledby="bean-fields-on">
+    <h2 class="bq-section-title" id="bean-fields-on">{{ page.title | translate }} · <span class="count">{{ rows().count }}</span></h2>
+    <ion-list class="bq-rows" inset>
+      @for (row of rows().on; track row.key; let last = $last) {
+        <ion-item [lines]="last ? 'none' : 'full'">
+          @if (row.always) {
+            <!-- Fixed on: said in words, not as a switch that cannot move. -->
+            <ion-label class="ion-text-wrap">
+              {{ row.label | translate }}
+              <p class="bq-state">{{ row.hint | translate }}</p>
+            </ion-label>&ngsp;<span slot="end" class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+          } @else {
+            <ion-toggle justify="space-between" [id]="'bean-field-' + row.key" [checked]="true" (ionChange)="toggle(row.key, $event.detail.checked)">
+              <span class="field-label">{{ row.label | translate }}</span>
+              @if (row.hint) {
+                <p class="bq-state">{{ row.hint | translate }}</p>
+              }
+            </ion-toggle>
+          }
+        </ion-item>
+      }
+    </ion-list>
+  </section>
+
+  <ion-list class="bq-rows collapse" inset>
+    <ion-item id="bean-fields-off-head" lines="none" itemButton tappable [itemExpanded]="open()" aria-controls="bean-fields-off" (click)="open.set(!open())">
+      <ion-label>{{ 'FIELDS_NOT_IN_FORM' | translate }} · <span class="count">{{ rows().off.length }}</span></ion-label>
+      <ion-icon slot="end" aria-hidden="true" [name]="open() ? 'chevron-up-outline' : 'chevron-down-outline'" />
+    </ion-item>
+  </ion-list>
+  <div id="bean-fields-off">
+    @if (open()) {
+      <ion-searchbar
+        class="search bq-field"
+        [placeholder]="'FIELDS_SEARCH' | translate"
+        [attr.aria-label]="'FIELDS_SEARCH' | translate"
+        [value]="query()"
+        (ionInput)="query.set($event.detail.value ?? '')"
+      />
+      @if (off().length > 0) {
+        <ion-list class="bq-rows" inset>
+          @for (row of off(); track row.key; let last = $last) {
+            <ion-item [lines]="last ? 'none' : 'full'">
+              <ion-toggle justify="space-between" [id]="'bean-field-' + row.key" [checked]="false" (ionChange)="toggle(row.key, $event.detail.checked)">
+                <span class="field-label">{{ row.label | translate }}</span>
+                @if (row.hint) {
+                  <p class="bq-state">{{ row.hint | translate }}</p>
+                }
+              </ion-toggle>
+            </ion-item>
+          }
+        </ion-list>
+      } @else if (query().trim()) {
+        <p class="note" role="status">{{ 'FIELDS_NO_HITS' | translate: { query: query().trim() } }}</p>
+      }
+    }
+  </div>
+</ion-content>

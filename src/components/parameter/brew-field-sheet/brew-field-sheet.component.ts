@@ -29,13 +29,14 @@ import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
+import type { BrewParameterSection } from '../custom-parameter-editor';
 
 /**
- * The sheet of a field of the one list (V5 T9): whether a new brew takes it
- * over from the last brew, shows it on the card and repeats it, and its
- * place with "Up" and "Down", the way to sort for keyboards and screen
- * readers. It changes the field through the list right away and follows the
- * field to its new place.
+ * The sheet of a field of the one list: whether it is in the form, and only
+ * then whether a new brew takes it over from the last brew and repeats it
+ * (the card has a tab of its own); and its place with "Up" and "Down", the way to sort
+ * for keyboards and screen readers. It changes the field through the list
+ * right away and follows the field to its new place.
  */
 @Component({
   selector: 'app-brew-field-sheet',
@@ -72,7 +73,6 @@ export class BrewFieldSheetComponent {
   );
   protected readonly row = computed(() => this.list().rows()[this.index()]);
   protected readonly count = computed(() => this.list().rows().length);
-
   public constructor() {
     addIcons({ closeOutline });
     // Ionic shows its modal after the content is rendered; a focus before
@@ -93,13 +93,7 @@ export class BrewFieldSheetComponent {
     this.host.querySelector<HTMLElement>('#brew-field-sheet-title')?.focus();
   }
 
-  protected toggle(
-    section:
-      | 'default_last_coffee_parameters'
-      | 'visible_list_view_parameters'
-      | 'repeat_coffee_parameters',
-    value: boolean,
-  ): void {
+  protected toggle(section: BrewParameterSection, value: boolean): void {
     void this.list().toggle(this.key(), section, value);
   }
 

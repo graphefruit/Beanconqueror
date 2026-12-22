@@ -22,6 +22,8 @@ export function createMockTranslateService(
   spy.instant.and.callFake((key: string) => translations[key] || key);
   spy.getLangs.and.returnValue([]);
   spy.getCurrentLang.and.returnValue('en');
+  // `appLanguage()` follows it; the language never changes here.
+  Object.assign(spy, { onLangChange: EMPTY });
 
   return spy;
 }
@@ -65,16 +67,6 @@ export function createMockUIAlert(): jasmine.SpyObj<any> {
 }
 
 /**
- * Create a mock UIImage for testing.
- */
-export function createMockUIImage(): jasmine.SpyObj<any> {
-  return jasmine.createSpyObj('UIImage', [
-    'checkCameraPermission',
-    'showOptionChooser',
-  ]);
-}
-
-/**
  * Create a mock UIFileHelper for testing.
  */
 export function createMockUIFileHelper(): jasmine.SpyObj<any> {
@@ -84,13 +76,6 @@ export function createMockUIFileHelper(): jasmine.SpyObj<any> {
     'readInternalFileAsBase64',
     'deleteInternalFile',
   ]);
-}
-
-/**
- * Create a mock ModalController for testing.
- */
-export function createMockModalController(): jasmine.SpyObj<any> {
-  return jasmine.createSpyObj('ModalController', ['dismiss']);
 }
 
 /**
@@ -104,15 +89,5 @@ export function createMockUISettingsStorage(): jasmine.SpyObj<any> {
     'attachOnEvent',
   ]);
   spy.attachOnEvent.and.returnValue(EMPTY);
-  return spy;
-}
-
-/**
- * Create a mock UIBeanHelper for testing.
- * fieldVisible() mirrors the real implementation: returns true if the flag is true.
- */
-export function createMockUIBeanHelper(): jasmine.SpyObj<any> {
-  const spy = jasmine.createSpyObj('UIBeanHelper', ['fieldVisible']);
-  spy.fieldVisible.and.callFake((flag: boolean) => flag === true);
   return spy;
 }

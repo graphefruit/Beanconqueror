@@ -1,3 +1,5 @@
+import { clockText } from '../core/clock-text';
+
 /**
  * What the VoiceOver Magic Tap does on a new brew: it starts the brew and
  * stops it again. A brew that already ran is reset without asking, so the
@@ -24,6 +26,5 @@ export function magicTapAction(timer: MagicTapTimer): MagicTapAction {
 
 /** The brew time as the timer shows it, e.g. "0:42". */
 export function spokenStopTime(seconds: number): string {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  return clockText(seconds);
 }

@@ -33,8 +33,8 @@ type StoredWater = Pick<
 >;
 
 /**
- * A number as a field shows it, with the decimal sign of `language` and no
- * grouping, which `parseAmount` would read as a decimal sign.
+ * A number as a field shows it to be typed on, with the decimal sign of
+ * `language` and no grouping.
  */
 export function amountTyped(value: number, language: string): string {
   return numberText(value, language, { max: 10, grouping: false });
@@ -96,7 +96,7 @@ export function savedWater(
     fields[field] =
       stored && draft[field] === before[field]
         ? stored[field]
-        : parseAmount(draft[field]);
+        : parseAmount(draft[field], language);
   }
   for (const field of UNIT_FIELDS) {
     const key = `${field}_type` as const;

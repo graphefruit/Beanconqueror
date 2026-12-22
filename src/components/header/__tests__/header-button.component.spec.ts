@@ -26,4 +26,36 @@ describe('HeaderButtonComponent', () => {
       expect(clicks.length).toBe(1);
     });
   }
+
+  it('says that it opens a dialog only where it does', () => {
+    const fixture = TestBed.createComponent(HeaderButtonComponent);
+    fixture.componentRef.setInput('icon', 'beanconqueror-view');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-button',
+    );
+    expect(button.getAttribute('aria-haspopup')).toBeNull();
+
+    fixture.componentRef.setInput('hasPopup', 'dialog');
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('shows a count on the symbol only above 0, hidden from screen readers', () => {
+    const fixture = TestBed.createComponent(HeaderButtonComponent);
+    fixture.componentRef.setInput('icon', 'options-outline');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.badge')).toBeNull();
+
+    fixture.componentRef.setInput('count', 2);
+    fixture.detectChanges();
+    const badge = element.querySelector('.badge');
+    expect(badge.textContent.trim()).toBe('2');
+    expect(badge.getAttribute('aria-hidden')).toBe('true');
+
+    fixture.componentRef.setInput('count', 0);
+    fixture.detectChanges();
+    expect(element.querySelector('.badge')).toBeNull();
+  });
 });

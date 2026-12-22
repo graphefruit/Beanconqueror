@@ -10,6 +10,7 @@ import {
 import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import {
@@ -20,6 +21,8 @@ import { IMill } from '../../../interfaces/mill/iMill';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIImage } from '../../../services/uiImage';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
+import { isArchived } from '../../../stores/core/archive-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -94,10 +97,10 @@ interface FieldRow {
         ><ion-icon [name]="illustration()"
       /></span>
     }
-    @if (titleId()) {
-      <h2 class="title" tabindex="-1" [id]="titleId()">{{ heading() }}</h2>
-    } @else if (heading()) {
-      <h1 class="title">{{ heading() }}</h1>
+    @if (heading()) {
+      <h2 class="title" tabindex="-1" [attr.id]="titleId() || null">
+        {{ heading() }}
+      </h2>
     }
     @if (meta()) {
       <p class="meta">{{ meta() }}</p>
@@ -159,15 +162,16 @@ interface FieldRow {
 })
 export class MillDetailComponent {
   private readonly usage = inject(BrewUsageStore);
+  private readonly today = inject(AppClock).today;
   private readonly millStore = inject(MillStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly t = appText();
   private readonly uiImage = inject(UIImage);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
-  /** The name as the page title below the photo, where the head has none. */
+  /** The name below the photo; the bar above names the kind (h1). */
   public readonly heading = input('');
-  /** Beside the list: the name is the title of the column (h2) by this id. */
+  /** Beside the list: the name is the title of the column by this id. */
   public readonly titleId = input('');
   /** A value asks to open the form at its field. */
   public readonly edit = output<MillFormFocus>();
@@ -205,7 +209,7 @@ export class MillDetailComponent {
   /** What the grinder is (V5 T10): its kind, the installed burrs or where it went. */
   protected readonly meta = computed(() => {
     const mill = this.mill();
-    const into = mill.finished
+    const into = isArchived(mill)
       ? mergedInto(this.millStore.entries(), mill.config.uuid)
       : undefined;
     return (
@@ -226,8 +230,12 @@ export class MillDetailComponent {
       {
         label: 'LAST_USE',
         value:
-          lastUsedText(at, this.settings().date_format, (key) => this.t(key)) ??
-          '–',
+          lastUsedText(
+            at,
+            this.settings().date_format,
+            (key) => this.t(key),
+            moment(this.today()),
+          ) ?? '–',
       },
       { label: 'LAST_USED_GRIND_SIZE_SETTING', value: facts.lastGrind ?? '–' },
     ];

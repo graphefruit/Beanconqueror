@@ -1,3 +1,5 @@
+import { Signal, signal, WritableSignal } from '@angular/core';
+
 /** The user's text size as a share of 16px: what 1rem measures. */
 export function measureTextScale(document: Document): number {
   const probe = document.createElement('div');
@@ -9,6 +11,22 @@ export function measureTextScale(document: Document): number {
   return width / 16;
 }
 
+let scale: WritableSignal<number> | undefined;
+
+/**
+ * The user's text size as a signal, measured once on first use and again
+ * whenever the app applies a new system text size.
+ */
+export function appTextScale(): Signal<number> {
+  scale ??= signal(measureTextScale(document));
+  return scale.asReadonly();
+}
+
+/** Measures the text size anew, after the root font size changed. */
+export function refreshTextScale(document: Document): void {
+  scale?.set(measureTextScale(document));
+}
+
 /**
  * Android's WebView text zoom grows glyphs but not rem, em or container
  * queries, so the app turns it off natively and hands the system value over
@@ -18,6 +36,7 @@ export function measureTextScale(document: Document): number {
 export function applyAndroidTextZoom(document: Document, zoom: unknown): void {
   if (typeof zoom === 'number' && zoom > 0) {
     document.documentElement.style.fontSize = zoom === 100 ? '' : `${zoom}%`;
+    refreshTextScale(document);
   }
 }
 

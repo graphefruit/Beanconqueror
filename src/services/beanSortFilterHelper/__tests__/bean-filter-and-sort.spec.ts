@@ -9,7 +9,9 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
+import { beanListRows } from '../../../stores/beans/bean-list-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
+import { freezeInDev } from '../../../stores/core/read-only';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { UIBeanHelper } from '../../uiBeanHelper';
 import { UIHelper } from '../../uiHelper';
@@ -69,6 +71,30 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       )
       .map((entry) => entry.name);
   }
+
+  it('hands back the beans given in a new list, so a stored bean is neither copied nor changed', () => {
+    // Frozen as the store freezes its entries in dev: a write would throw.
+    const beans = freezeInDev([
+      bean('Alpha', { roaster: 'Nord', rating: 3 }),
+      bean('Beta', { roaster: 'Süd', rating: 1 }),
+    ]) as Bean[];
+
+    const sorted = service.initializeBeansView(
+      'all',
+      beans,
+      '',
+      {
+        sort_after: BEAN_SORT_AFTER.ROASTER,
+        sort_order: BEAN_SORT_ORDER.DESCENDING,
+      },
+      noFilter(),
+    );
+
+    expect(sorted).toEqual([beans[1], beans[0]]);
+    expect(sorted[0]).toBe(beans[1]);
+    expect(sorted[1]).toBe(beans[0]);
+    expect(beans.map((entry) => entry.name)).toEqual(['Alpha', 'Beta']);
+  });
 
   describe('filter', () => {
     it('leaves out no bean with the filter of a new user', () => {
@@ -150,6 +176,35 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       expect(shown(beans, { favourite: false })).toEqual(['Loved', 'Plain']);
     });
 
+    it('keeps only the self-roasted beans when asked to', () => {
+      const roasted = bean('Roasted');
+      roasted.bean_roast_information.bean_uuid = 'green';
+      const beans = [roasted, bean('Bought')];
+
+      expect(shown(beans, { self_roasted: true })).toEqual(['Roasted']);
+      expect(shown(beans, { self_roasted: false })).toEqual([
+        'Roasted',
+        'Bought',
+      ]);
+      // A filter stored before the field existed lets every bean pass.
+      const stored = { ...noFilter() };
+      delete stored.self_roasted;
+      expect(
+        service
+          .initializeBeansView(
+            'open',
+            beans,
+            '',
+            {
+              sort_after: BEAN_SORT_AFTER.UNKOWN,
+              sort_order: BEAN_SORT_ORDER.UNKOWN,
+            },
+            stored,
+          )
+          .map((entry) => entry.name),
+      ).toEqual(['Roasted', 'Bought']);
+    });
+
     it('keeps the beans roasted from the start day on, whatever the time of day', () => {
       const beans = [
         bean('Before', { roastingDate: '2026-03-09T12:00:00' }),
@@ -221,6 +276,55 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       ];
 
       expect(shown(beans)).toEqual(['Open', 'Thawed']);
+    });
+
+    it('shows no frozen filter bean under roast type Filter with only the beans in stock, but a thawed one', () => {
+      const filter = (name: string, fields: Partial<Bean> = {}) =>
+        bean(name, { bean_roasting_type: 'FILTER' as never, ...fields });
+      const beans = [
+        filter('Open filter'),
+        filter('Frozen filter', {
+          frozenDate: '2026-03-01T12:00:00',
+          frozenId: 'K1',
+          frozenGroupId: 'bag',
+        }),
+        filter('Frozen portion', {
+          frozenDate: '2026-03-01T12:00:00',
+          frozenId: 'K2',
+          frozenGroupId: 'bag',
+        }),
+        filter('Thawed filter', {
+          frozenDate: '2026-03-01T12:00:00',
+          unfrozenDate: '2026-03-05T12:00:00',
+          frozenId: 'K3',
+          frozenGroupId: 'bag',
+        }),
+        bean('Open espresso', { bean_roasting_type: 'ESPRESSO' as never }),
+      ];
+      // As the bean page asks: all states from the service, the states
+      // ticked by the rows.
+      const passed = service.initializeBeansView(
+        'all',
+        beans,
+        '',
+        {
+          sort_after: BEAN_SORT_AFTER.UNKOWN,
+          sort_order: BEAN_SORT_ORDER.UNKOWN,
+        },
+        { ...noFilter(), bean_roasting_type: ['FILTER'] as never },
+      );
+      const rows = beanListRows(passed, { query: '', states: ['open'] }).rows;
+
+      expect(rows.map((row) => row.bean.name)).toEqual([
+        'Open filter',
+        'Thawed filter',
+      ]);
+      // A search finds over all states, the frozen bag among them.
+      expect(
+        beanListRows(passed, { query: 'filter', states: ['open'] }).rows.map(
+          (row) => row.bean.name,
+        ),
+      ).toContain('Frozen filter');
     });
   });
 
@@ -370,52 +474,78 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
     ];
 
     for (const [name, after, field] of missingTextFields) {
-      itKnownWrong(
-        `keeps a bean without ${name} from an old backup in the list sorted by ${name}`,
-        'the sort fails and the list stays empty',
-        () => {
-          const withField = (label: string, value: string) => {
-            const entry = bean(label);
-            (entry as unknown as Record<string, unknown>)[field] = value;
-            return entry;
-          };
-          const withoutField = bean('Old backup');
-          (withoutField as unknown as Record<string, unknown>)[field] = null;
+      it(`keeps a bean without ${name} from an old backup in the list sorted by ${name}`, () => {
+        const withField = (label: string, value: string) => {
+          const entry = bean(label);
+          (entry as unknown as Record<string, unknown>)[field] = value;
+          return entry;
+        };
+        const withoutField = bean('Old backup');
+        (withoutField as unknown as Record<string, unknown>)[field] = null;
 
-          let result: ReturnType<typeof sorted> = [];
-          expect(() => {
-            result = sorted(
-              [withField('B', 'b'), withoutField, withField('A', 'a')],
-              after,
-            );
-          }).not.toThrow();
+        let result: ReturnType<typeof sorted> = [];
+        expect(() => {
+          result = sorted(
+            [withField('B', 'b'), withoutField, withField('A', 'a')],
+            after,
+          );
+        }).not.toThrow();
 
-          expect(result.length).toBe(3);
-          // Without a name, the old bean shows as null in the sort by name.
-          expect(
-            result.filter((entry) => entry !== 'Old backup' && entry !== null),
-          ).toEqual(name === 'name' ? ['a', 'b'] : ['A', 'B']);
-        },
-      );
+        expect(result.length).toBe(3);
+        // Without a name, the old bean shows as null in the sort by name.
+        expect(
+          result.filter((entry) => entry !== 'Old backup' && entry !== null),
+        ).toEqual(name === 'name' ? ['a', 'b'] : ['A', 'B']);
+      });
     }
 
-    itKnownWrong(
-      'sorts by the country of the first variety although a bean has no origin',
-      'a bean without origin stops the sort, the order stays mixed',
-      () => {
-        const beans = [
-          bean('Kenya', { bean_information: origin({ country: 'Kenya' }) }),
-          bean('No origin', { bean_information: [] }),
-          bean('Brazil', { bean_information: origin({ country: 'Brazil' }) }),
-        ];
+    const originTexts: [string, BEAN_SORT_AFTER, keyof IBeanInformation][] = [
+      ['country', BEAN_SORT_AFTER.INFORMATION_COUNTRY, 'country'],
+      ['region', BEAN_SORT_AFTER.INFORMATION_REGION, 'region'],
+      ['variety', BEAN_SORT_AFTER.INFORMATION_VARIETY, 'variety'],
+      ['processing', BEAN_SORT_AFTER.INFORMATION_PROCESSING, 'processing'],
+    ];
+
+    for (const [name, after, field] of originTexts) {
+      it(`sorts by ${name} a stored bean whose origin has it as null or a number`, () => {
+        const stored = (label: string, value: unknown) => {
+          const entry = new Bean();
+          entry.initializeByObject({
+            ...JSON.parse(JSON.stringify(new Bean())),
+            name: label,
+            config: { uuid: label },
+            bean_information: [{ [field]: value }],
+          });
+          return entry;
+        };
 
         expect(
-          sorted(beans, BEAN_SORT_AFTER.INFORMATION_COUNTRY).filter(
-            (entry) => entry !== 'No origin',
+          sorted(
+            [
+              stored('B', 'b'),
+              stored('Null', null),
+              stored('A', 'a'),
+              stored('Number', 1904),
+            ],
+            after,
           ),
-        ).toEqual(['Brazil', 'Kenya']);
-      },
-    );
+        ).toEqual(['Null', 'Number', 'A', 'B']);
+      });
+    }
+
+    it('sorts by the country of the first variety although a bean has no origin', () => {
+      const beans = [
+        bean('Kenya', { bean_information: origin({ country: 'Kenya' }) }),
+        bean('No origin', { bean_information: [] }),
+        bean('Brazil', { bean_information: origin({ country: 'Brazil' }) }),
+      ];
+
+      expect(
+        sorted(beans, BEAN_SORT_AFTER.INFORMATION_COUNTRY).filter(
+          (entry) => entry !== 'No origin',
+        ),
+      ).toEqual(['Brazil', 'Kenya']);
+    });
 
     itKnownWrong(
       'sorts names as the language does, an umlaut with its letter',

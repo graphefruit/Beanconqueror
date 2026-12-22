@@ -8,23 +8,12 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonToolbar,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { IonContent, IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import QRCode from 'qrcode';
 
+import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { UIHelper } from '../../services/uiHelper';
 import { UILog } from '../../services/uiLog';
@@ -49,38 +38,19 @@ import { srText } from './sr-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
-    IonButton,
-    IonButtons,
     IonContent,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonLabel,
     IonList,
-    IonToolbar,
   ],
   styleUrl: './sr-sheet.scss',
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="sr-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <h1 class="sr-sheet-title">
-          {{ 'SANREMO_PROFILE_SHARE_TITLE' | translate }}
-        </h1>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'SANREMO_PROFILE_SHARE_TITLE' | translate"
+      (closed)="close($event)"
+    />
     <ion-content>
       <div class="sr-body">
         <p class="sr-text">
@@ -140,7 +110,7 @@ import { srText } from './sr-text';
       display: block;
       width: 160px;
       height: 160px;
-      margin: var(--bq-space-3) auto;
+      margin-block: var(--bq-space-3);
       border-radius: var(--bq-radius-field);
       background: var(--bq-palette-white);
       image-rendering: pixelated;
@@ -175,7 +145,6 @@ export class SrShareSheetComponent {
   protected readonly qr = signal<string | undefined>(undefined);
 
   public constructor() {
-    addIcons({ closeOutline });
     afterNextRender(() => void this.drawQr());
   }
 

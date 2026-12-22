@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   OnInit,
@@ -27,6 +26,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
 import { appText } from '../../../services/i18n/app-language';
@@ -189,14 +189,10 @@ export class MachinePage implements OnInit {
   public constructor() {
     addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
     // Disconnected or deleted, here or elsewhere: no machine is left to show.
-    let shown = false;
-    effect(() => {
-      if (this.type() !== PreparationDeviceType.NONE) {
-        shown = true;
-      } else if (shown) {
-        void this.leave();
-      }
-    });
+    closeWhenGone(
+      () => this.type() !== PreparationDeviceType.NONE,
+      () => this.leave(),
+    );
   }
 
   public ngOnInit(): void {
@@ -246,10 +242,10 @@ export class MachinePage implements OnInit {
       this.text('PREPARATION_MACHINE_ADDRESS'),
     );
     if (url !== undefined) {
-      await this.writes.connection(preparation, {
-        ...preparation.connectedPreparationDevice,
+      await this.writes.connection(preparation, (device) => ({
+        ...device,
         url,
-      });
+      }));
       await this.readPower();
     }
   }
@@ -268,10 +264,10 @@ export class MachinePage implements OnInit {
       this.text('SANREMO_MACHINE_FIND'),
     );
     if (url !== undefined) {
-      await this.writes.connection(preparation, {
-        ...preparation.connectedPreparationDevice,
+      await this.writes.connection(preparation, (device) => ({
+        ...device,
         url,
-      });
+      }));
       await this.readPower();
     }
   }

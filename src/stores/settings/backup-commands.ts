@@ -27,7 +27,6 @@ import {
 import { UNFINISHED_EXPORT_MARKER } from '../../services/attachmentManifest/folder-export-plan';
 import {
   backupFormatProblem,
-  NotABackupError,
   splitExportPartProblem,
 } from '../../services/backup-format-rules';
 import { BrewReferencesService } from '../../services/brewReferences/brew-references.service';
@@ -62,9 +61,12 @@ import { StoreHub } from '../core/store-hub';
 import { SanremoProfileStorage } from '../sanremo/sanremo-profile-storage';
 import {
   BackupContent,
+  BackupReading,
   backupToImport,
   BrewByWeightMachine,
   brewsStoppedByWeight,
+  refused,
+  zipRefusal,
 } from './backup-rules';
 import {
   folderImportItems,
@@ -80,18 +82,6 @@ import { SettingsStore } from './settings.store';
 /** The backup the app writes after every change (UIExportImportHelper). */
 const INTERNAL_BACKUP_FILE = 'Beanconqueror.zip';
 
-/** A chosen file read for an import, or why it is not imported. */
-export type BackupReading =
-  | { readonly kind: 'backup'; readonly content: BackupContent }
-  | {
-      readonly kind: 'refused';
-      readonly messageKey:
-        | 'IMPORT_NOT_A_BACKUP'
-        | 'IMPORT_ONLY_PART_OF_BACKUP'
-        | 'INVALID_FILE_DATA';
-      readonly problem: string | Error;
-    };
-
 /**
  * A photo or flow profile of an imported entry that is neither in the
  * backup nor in the app. `name` is the name of the entry, when it has one.
@@ -101,6 +91,12 @@ export interface MissingFile {
   readonly name: string | undefined;
   readonly unixTimestamp: number;
   readonly path: string;
+}
+
+/** A stored entry as read raw: old data may lack its config. */
+interface StoredAttachmentOwner {
+  readonly name?: unknown;
+  readonly config?: { readonly unix_timestamp?: number };
 }
 
 /**
@@ -210,15 +206,6 @@ export class BackupCommands {
   }
 
   /**
-   * Saves all data into a backup file before a change of many brews
-   * (deleting with brews, merging, splitting); false when that failed, and
-   * nothing may be changed.
-   */
-  public backupBeforeChange(): Promise<boolean> {
-    return this.uiExportImportHelper.writeBackupBeforeChange();
-  }
-
-  /**
    * Saves all data into a backup file before the order of the brew fields is
    * stored as one list for the first time on this installation; false when
    * that failed. Later lists need none, so sorting a 30,000-brew installation
@@ -233,7 +220,7 @@ export class BackupCommands {
     ];
     return flatBrewOrderStored(stored)
       ? Promise.resolve(true)
-      : this.backupBeforeChange();
+      : this.uiExportImportHelper.writeBackupBeforeChange();
   }
 
   /** What the device holds, compared with a file before an import. */
@@ -303,10 +290,11 @@ export class BackupCommands {
           bytes as Uint8Array<ArrayBuffer>,
         );
     } catch (error) {
-      if (error instanceof NotABackupError) {
-        return refused('IMPORT_NOT_A_BACKUP', error.message);
+      const refusal = zipRefusal(error);
+      if (refusal === undefined) {
+        throw error;
       }
-      throw error;
+      return refusal;
     }
     return this.prepare(content);
   }
@@ -704,13 +692,15 @@ export class BackupCommands {
     }
     const files: {
       collection: string;
-      entry: { name?: unknown; config: { unix_timestamp: number } };
+      entry: StoredAttachmentOwner;
       file: BackupAttachment;
     }[] = [];
     for (const storage of this.attachmentStorages()) {
       const collection = storage.getDBPath();
-      const entries: { name?: unknown; config: { unix_timestamp: number } }[] =
-        storage.getAllEntries();
+      // Raw entries avoid hydrating every legacy class instance into memory
+      // right after a large import.
+      const entries =
+        storage.getRawEntries() as readonly StoredAttachmentOwner[];
       for (const entry of entries) {
         for (const file of backupAttachments(collection, entry)) {
           files.push({ collection, entry, file });
@@ -739,7 +729,7 @@ export class BackupCommands {
             typeof entry.name === 'string' && entry.name !== ''
               ? entry.name
               : undefined,
-          unixTimestamp: entry.config.unix_timestamp,
+          unixTimestamp: entry.config?.unix_timestamp,
           path: file.path,
         });
       }
@@ -898,13 +888,6 @@ export class BackupCommands {
     await Promise.all(storages.map((storage) => storage.storageReady()));
     await this.uiUpdate.checkUpdate(true);
   }
-}
-
-function refused(
-  messageKey: Extract<BackupReading, { kind: 'refused' }>['messageKey'],
-  problem: string | Error,
-): BackupReading {
-  return { kind: 'refused', messageKey, problem };
 }
 
 function failed(messageKey: string, cause: unknown): ImportOutcome {

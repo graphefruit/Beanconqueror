@@ -1,7 +1,9 @@
 import { VESSEL_ACTION } from '../../enums/vessel/vesselActions';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { ActionEntry } from '../core/action-entry';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
+import { sheetGroups, SheetOrder } from '../core/sheet-order';
 
 const A = VESSEL_ACTION;
 const entry = (
@@ -28,42 +30,42 @@ export interface VesselMenuContext {
   readonly inDetail?: boolean;
 }
 
+const VESSEL_SHEET: SheetOrder<VESSEL_ACTION> = {
+  head: [A.DETAIL, A.EDIT],
+  byUse: [A.SHOW_BREWS, A.MERGE],
+  end: [A.ARCHIVE, A.UNARCHIVE, A.DELETE],
+};
+
 /**
  * The sheet "More actions" of a vessel card or of the vessel detail, in
  * groups (V5 T2): details and editing on top, then its brews and merging,
- * then archiving or restoring and deleting last. Empty groups are left out.
+ * then archiving or restoring and deleting last (`sheetGroups`).
  */
 export function vesselMenu(
   vessel: Pick<DeepReadonly<IVessel>, 'finished'>,
   context: VesselMenuContext,
 ): ActionEntry<VESSEL_ACTION>[][] {
-  const middle: ActionEntry<VESSEL_ACTION>[] = [
-    ...(context.brews > 0
-      ? [
-          {
-            ...entry(
-              A.SHOW_BREWS,
-              'POPOVER_SHOW_BREWS',
-              'reorder-three-outline',
-            ),
-            count: context.brews,
-          },
-        ]
-      : []),
-    ...(!vessel.finished && context.merge
-      ? [entry(A.MERGE, 'VESSEL.MERGE', 'git-merge-outline')]
-      : []),
+  const archived = isArchived(vessel);
+  const shown: [ActionEntry<VESSEL_ACTION>, boolean][] = [
+    [DETAIL, context.inDetail !== true],
+    [EDIT, true],
+    [
+      {
+        ...entry(A.SHOW_BREWS, 'POPOVER_SHOW_BREWS', 'reorder-three-outline'),
+        count: context.brews,
+      },
+      context.brews > 0,
+    ],
+    [
+      entry(A.MERGE, 'VESSEL.MERGE', 'git-merge-outline'),
+      !archived && context.merge,
+    ],
+    [entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline'), !archived],
+    [entry(A.UNARCHIVE, 'VESSEL.UNARCHIVE', 'arrow-undo-outline'), archived],
+    [{ ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true }, true],
   ];
-  const keep = vessel.finished
-    ? entry(A.UNARCHIVE, 'VESSEL.UNARCHIVE', 'arrow-undo-outline')
-    : entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline');
-  const remove: ActionEntry<VESSEL_ACTION> = {
-    ...entry(A.DELETE, 'DELETE', 'trash-outline'),
-    danger: true,
-  };
-  return [
-    context.inDetail === true ? [EDIT] : [DETAIL, EDIT],
-    middle,
-    [keep, remove],
-  ].filter((group) => group.length > 0);
+  return sheetGroups(
+    shown.filter(([, show]) => show).map(([action]) => action),
+    VESSEL_SHEET,
+  );
 }

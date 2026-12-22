@@ -43,12 +43,12 @@ describe('Saving graphs', () => {
   let showMessage: jasmine.Spy;
   let dismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
-  let saveGraph: jasmine.Spy;
+  let replaceInternalFileFromText: jasmine.Spy;
   let replaceInternalFileKeepingCopy: jasmine.Spy;
   let chooseFlowProfile: jasmine.Spy;
   let readInternalJSONFile: jasmine.Spy;
 
-  const stored = () => db.values.get('GRAPH') as IGraph[];
+  const stored = () => db.entries<IGraph>('GRAPH');
   /** Messages the user got: from the storage and from the caller. */
   const messages = () =>
     (UIAlert.getInstance().showMessage as jasmine.Spy).calls.count() +
@@ -64,11 +64,9 @@ describe('Saving graphs', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     dismiss = jasmine.createSpy('dismiss');
     trackEvent = jasmine.createSpy('trackEvent');
-    saveGraph = jasmine
-      .createSpy('saveGraph')
-      .and.callFake((id: string) =>
-        Promise.resolve('graphs/' + id + '_flow_profile.json'),
-      );
+    replaceInternalFileFromText = jasmine
+      .createSpy('replaceInternalFileFromText')
+      .and.resolveTo();
     replaceInternalFileKeepingCopy = jasmine
       .createSpy('replaceInternalFileKeepingCopy')
       .and.resolveTo();
@@ -86,13 +84,14 @@ describe('Saving graphs', () => {
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: Platform, useValue: { is: () => true } },
-        { provide: UIGraphHelper, useValue: { saveGraph, chooseFlowProfile } },
+        { provide: UIGraphHelper, useValue: { chooseFlowProfile } },
         {
           provide: UIFileHelper,
           useValue: {
             readInternalJSONFile,
             deleteInternalFile: () => Promise.resolve(),
             statInternalFile: () => Promise.resolve({}),
+            replaceInternalFileFromText,
             replaceInternalFileKeepingCopy,
           },
         },
@@ -157,7 +156,7 @@ describe('Saving graphs', () => {
     });
 
     it('stores nothing, tells once and stays open when the profile is not written', async () => {
-      saveGraph.and.rejectWith(new Error('disk full'));
+      replaceInternalFileFromText.and.rejectWith(new Error('disk full'));
       const add = await form();
 
       await add.addGraph(valid);
@@ -233,7 +232,7 @@ describe('Saving graphs', () => {
           flow_profile: 'graphs/a_flow_profile.json',
         }),
       );
-      expect(saveGraph).not.toHaveBeenCalled();
+      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
       expect(showInfoToast).toHaveBeenCalledOnceWith(
         'TOAST_GRAPH_EDITED_SUCCESSFULLY',
       );

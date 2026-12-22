@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { beanAction, openBeansTab, showTab } from './beans';
+import { beanAction, openBeansTab } from './beans';
 import { BREW_TEST_START, brewAction } from './brew-form';
 import { startWithFirstBrew, type FirstBrewData } from './first-brew';
 import { readStoredValue } from './stored-values';
 
 /**
- * Helpers for the tasting dialog ("Cupping" in the menu of a brew or a bean card) and its aroma
- * picker. Both start from the data of the first brew: one bean, a V60, one grinder and one brew.
+ * Helpers for the cupping page ("Cupping" in the menu of a brew or a bean card), its aroma sheet
+ * and the sheet that shows a cupping. They start from the data of the first brew: one bean, a V60,
+ * one grinder and one brew.
  */
 
 export const CUPPING_BEAN = 'Ethiopia Yirgacheffe Natural';
@@ -91,13 +92,19 @@ export async function startForCupping(
   });
 }
 
-/** Opens the tasting dialog of the brew and waits until it has slid in. */
+/** The cupping page of a brew or a bean. */
+export function cuppingPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-cupping-page');
+}
+
+/** Opens the cupping page of the brew and waits until it has slid in. */
 export async function openBrewCupping(page: Page): Promise<void> {
   await brewAction(page, 'Cupping');
   await cuppingShown(page);
 }
 
-/** Opens the tasting dialog of the bean from its card on the Beans tab. */
+/** Opens the cupping page of the bean from its card on the Beans tab. */
 export async function openBeanCupping(page: Page): Promise<void> {
   await openBeansTab(page);
   await beanAction(page, CUPPING_BEAN, 'Cupping');
@@ -106,45 +113,65 @@ export async function openBeanCupping(page: Page): Promise<void> {
 
 async function cuppingShown(page: Page): Promise<void> {
   // A trial click waits until the modal has finished sliding in.
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
+  await cuppingPage(page)
+    .getByRole('button', { name: 'Save' })
+    .click({ trial: true });
 }
 
-/** One of the tabs "Aroma" and "Systematic cupping" of the tasting dialog. */
-export function cuppingTab(
+/** The field of a value, by the name of the value. */
+export function cuppingField(page: Page, label: string): Locator {
+  return cuppingPage(page).getByRole('textbox', { name: label, exact: true });
+}
+
+/** − or + of a value; its name carries the value ("Body 6.0, increase"). */
+export function cuppingStep(
   page: Page,
-  name: 'Aroma' | 'Systematic cupping',
+  label: string,
+  direction: 'decrease' | 'increase',
 ): Locator {
-  return page.locator('brew-cupping').getByRole('tab', { name, exact: true });
+  return cuppingPage(page).getByRole('button', {
+    name: new RegExp(`^${label} .*, ${direction}$`),
+  });
 }
 
-/** Shows the cupping tab and waits until its radar is drawn. */
-export async function showCuppingRadar(page: Page): Promise<void> {
-  await showTab(cuppingTab(page, 'Systematic cupping'));
-  await expect(page.locator('cupping-radar canvas')).toBeVisible();
-}
-
-export function cuppingSlider(page: Page, label: string): Locator {
-  return page
-    .locator('cupping-radar')
-    .getByRole('slider', { name: label, exact: true });
-}
-
-/** The line under the radar with the sum of all values. */
+/** The score at the head of the sheet of values: the number shown. */
 export function cuppingScore(page: Page): Locator {
-  return page.locator('cupping-radar').getByText(/^Score: /);
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return cuppingPage(page).locator('.score .number');
 }
 
-/** Opens the aroma picker from the aroma tab and waits until it has its stored aromas. */
-export async function openFlavorPicker(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add aromas/flavors' }).click();
-  await expect(
-    page.getByRole('checkbox', { name: 'Lime', exact: true }),
-  ).toBeVisible();
+/** The dots of the set features in the small net beside the score. */
+export function cuppingNetDots(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return cuppingPage(page).locator('app-cupping-net .dot');
 }
 
-/** The aroma picker, the dialog on top of the tasting dialog. */
-export function flavorPicker(page: Page): Locator {
-  return page.locator('app-brew-flavor-picker');
+/** An aroma row of the aroma sheet, by the start of its name. */
+export function flavorRow(page: Page, name: string): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return flavorSheet(page)
+    .locator('.row')
+    .filter({
+      has: page.getByRole('checkbox', { name: new RegExp(`^${name}\\b`) }),
+    });
+}
+
+/** The aromas listed on the cupping page. */
+export function cuppingAromas(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return cuppingPage(page).locator('app-flavor-list');
+}
+
+/** The aroma sheet, over the cupping page. */
+export function flavorSheet(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-cupping-flavor-sheet');
+}
+
+/** The sheet that shows a cupping to read, with its net. */
+export function cuppingSheet(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-cupping-view-sheet');
 }
 
 async function storedCupped(page: Page, key: 'BREWS' | 'BEANS') {

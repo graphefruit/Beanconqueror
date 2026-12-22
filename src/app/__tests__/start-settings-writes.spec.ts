@@ -1,11 +1,8 @@
-import { of } from 'rxjs';
-
 import { Settings } from '../../classes/settings/settings';
 import { FakeSettingsStore } from '../../test-utils/fake-settings-store';
 import { AppComponent } from '../app.component';
 
 interface Start {
-  __setDeviceLanguage: () => Promise<void>;
   initialDataTrackings: () => Promise<void>;
 }
 
@@ -24,15 +21,7 @@ function start(
   const component = Object.assign(Object.create(AppComponent.prototype), {
     settingsStore: store,
     uiSettingsStorage: { getSettings: () => settings },
-    platform: { is: () => false },
     uiLog: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),
-    _translate: {
-      use: (language: string) => {
-        steps.push(`use ${language}`);
-        return of(undefined);
-      },
-    },
-    uiHelper: { setMomentLocale: () => undefined },
     uiAlert: {
       showMessage,
       showLoadingSpinner: () => steps.push('spinner'),
@@ -58,36 +47,6 @@ function withFields(fields: Partial<Settings>): Settings {
 }
 
 describe('AppComponent settings written at the start', () => {
-  it('saves the default language after it is in use', async () => {
-    const { component, store, steps, showMessage } = start(
-      withFields({ language: '' }),
-    );
-
-    await component.__setDeviceLanguage();
-
-    expect(store.writes).toEqual([{ language: 'en' }]);
-    expect(steps).toEqual(['use en']);
-    expect(showMessage).not.toHaveBeenCalled();
-  });
-
-  it('tells in the language in use when the language was not saved', async () => {
-    const { component, store, steps } = start(withFields({ language: '' }));
-    store.fail = true;
-
-    await component.__setDeviceLanguage();
-
-    expect(steps).toEqual(['use en', 'message']);
-  });
-
-  it('writes nothing when a language is stored', async () => {
-    const { component, store, steps } = start(withFields({ language: 'de' }));
-
-    await component.__setDeviceLanguage();
-
-    expect(store.writes).toEqual([]);
-    expect(steps).toEqual(['use de']);
-  });
-
   const toTrack = () =>
     withFields({
       matomo_analytics: true,

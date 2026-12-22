@@ -17,6 +17,21 @@ class HostComponent {
   public readonly photo = signal<string | undefined>(undefined);
 }
 
+/** WCAG contrast of two `rgb(…)` colours. */
+function contrast(one: string, other: string): number {
+  const luminance = (colour: string) => {
+    const [r, g, b] = (colour.match(/\d+/g) ?? []).slice(0, 3).map((part) => {
+      const c = Number(part) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [dark, light] = [luminance(one), luminance(other)].sort(
+    (a, b) => a - b,
+  );
+  return (light + 0.05) / (dark + 0.05);
+}
+
 describe('ThumbComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
 
@@ -63,6 +78,22 @@ describe('ThumbComponent', () => {
     } finally {
       document.documentElement.style.removeProperty('--il-kachel');
       document.documentElement.style.removeProperty('--il-holz');
+    }
+  });
+
+  it('edges every drawing 3:1 off the sand, in either mode, as its light parts vanish on it', () => {
+    // The dark tokens of the app, which the tile must not take.
+    document.documentElement.style.setProperty('--il-kante', '#c2af9c');
+    try {
+      const icon = getComputedStyle(thumb().querySelector('ion-icon'));
+      const edges = [...icon.filter.matchAll(/drop-shadow\((rgb\([^)]*\))/g)];
+      expect(edges.length).toBe(4);
+      const tile = getComputedStyle(thumb()).backgroundColor;
+      for (const [, edge] of edges) {
+        expect(contrast(edge, tile)).toBeGreaterThanOrEqual(3);
+      }
+    } finally {
+      document.documentElement.style.removeProperty('--il-kante');
     }
   });
 

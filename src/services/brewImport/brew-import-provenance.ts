@@ -20,7 +20,8 @@ export function buildBrewImportProvenanceChip(
     return undefined;
   }
 
-  const device = typeof imported.device === 'string' ? imported.device : undefined;
+  const device =
+    typeof imported.device === 'string' ? imported.device : undefined;
   const sourceUrl =
     typeof imported.sourceUrl === 'string' &&
     imported.sourceUrl.startsWith('https://')

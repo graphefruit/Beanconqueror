@@ -1,95 +1,55 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { dialogsClosed } from '../support/beans';
 import { brewAction } from '../support/brew-form';
 import {
-  cuppingScore,
-  flavorPicker,
+  cuppingPage,
+  cuppingSheet,
+  flavorSheet,
   openBeanCupping,
   openBrewCupping,
-  openFlavorPicker,
   SEEDED_CUPPING,
   SEEDED_FLAVOR,
-  showCuppingRadar,
   startForCupping,
 } from '../support/cupping';
+import { detailDefinition, detailGroup } from '../support/details';
 
-/** The screens of the tasting dialog and its aroma picker, for `pnpm e2e:screens`. */
+/** The screens of the cupping page, its aroma sheet and the sheet that shows it, for `pnpm e2e:screens`. */
 
 const shot = (page: Page, name: string) =>
   expect(page).toHaveScreenshot(`${name}.png`);
 
-/** Lets the radar take its values (a second's debounce) and finish drawing them. */
-async function radarDrawn(page: Page): Promise<void> {
-  await showCuppingRadar(page);
-  await page.clock.runFor(2_000);
-}
-
 const CUPPED = { cupping: SEEDED_CUPPING, cupped_flavor: SEEDED_FLAVOR };
 
-test('tasting dialog of a brew', async ({ page }) => {
+test('cupping page of a brew', async ({ page }) => {
   await startForCupping(page, { brew: CUPPED });
   await openBrewCupping(page);
-  await shot(page, 'brew-aroma');
-
-  await openFlavorPicker(page);
-  await shot(page, 'picker');
-  const search = flavorPicker(page).getByRole('searchbox', {
-    name: 'Search flavors',
-  });
-  await search.fill('apple');
-  await expect(
-    flavorPicker(page).getByRole('checkbox', { name: 'Lime', exact: true }),
-  ).toHaveCount(0);
-  // The clear button's cross is drawn a pixel differently from one run to the next.
-  await expect(page).toHaveScreenshot('picker-search.png', {
-    mask: [flavorPicker(page).locator('.searchbar-clear-button')],
-  });
-  await flavorPicker(page).getByRole('button', { name: 'Cancel' }).click();
-  await expect(flavorPicker(page)).toHaveCount(0);
-
-  await radarDrawn(page);
-  await expect(cuppingScore(page)).toHaveText('Score: 75.5');
-  await shot(page, 'brew-radar');
-  await page.locator('brew-cupping ion-content').evaluate(async (content) => {
-    await (
-      content as HTMLElement & { scrollToBottom: () => Promise<void> }
-    ).scrollToBottom();
-  });
-  await shot(page, 'brew-radar-notes');
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await dialogsClosed(page);
+  await shot(page, 'brew-page');
+  await cuppingPage(page)
+    .getByRole('button', { name: /^Add aromas/ })
+    .click();
+  await expect(flavorSheet(page)).toBeVisible();
+  await shot(page, 'aroma-sheet');
 });
 
-test('tasting dialog of a brew that was never tasted', async ({ page }) => {
+test('cupping page of a brew never cupped', async ({ page }) => {
   await startForCupping(page);
   await openBrewCupping(page);
-  await shot(page, 'empty-aroma');
-  await radarDrawn(page);
-  await shot(page, 'empty-radar');
+  await shot(page, 'empty-page');
 });
 
-test('tasting dialog of a bean', async ({ page }) => {
+test('cupping page of a bean', async ({ page }) => {
   await startForCupping(page, { bean: CUPPED });
   await openBeanCupping(page);
-  await shot(page, 'bean-aroma');
-  await radarDrawn(page);
-  await shot(page, 'bean-radar');
+  await shot(page, 'bean-page');
 });
 
-test('details of a tasted brew', async ({ page }) => {
+test('cupping of a brew in its details', async ({ page }) => {
   await startForCupping(page, { brew: CUPPED });
   await brewAction(page, 'Details');
-  await expect(
-    page.locator('brew-detail').getByRole('heading', { name: 'Tasting' }),
-  ).toBeAttached();
-  await page.clock.runFor(2_000);
-  await page.locator('brew-detail ion-content').evaluate(async (content) => {
-    await (
-      content as HTMLElement & { scrollToBottom: () => Promise<void> }
-    ).scrollToBottom();
-  });
-  await page.clock.runFor(2_000);
-  await shot(page, 'detail-cupping');
+  await detailDefinition(page, 'Tasting', detailGroup(page, 'Result'))
+    .getByRole('button')
+    .click();
+  await expect(cuppingSheet(page)).toBeVisible();
+  await shot(page, 'view-sheet');
 });

@@ -50,6 +50,36 @@ describe('waterMenu', () => {
     ).toEqual([[A.EDIT], [A.DUPLICATE], [A.ARCHIVE, A.DELETE]]);
   });
 
+  it('offers changing the photo next to editing in the detail of a water with a photo (V5-12)', () => {
+    const entries = waterMenu(
+      { finished: false, attachments: ['a.jpg'] },
+      { brews: 0, inDetail: true },
+    );
+
+    expect(groups(entries)[0]).toEqual([A.EDIT, A.PHOTO_CHANGE]);
+    expect(entries[0][1]).toEqual({
+      role: A.PHOTO_CHANGE,
+      translationKey: 'WATER_PHOTO_CHANGE',
+      icon: 'camera-outline',
+    });
+  });
+
+  it('offers changing the photo neither without a photo nor on the card, where the detail adds one', () => {
+    expect(
+      groups(
+        waterMenu(
+          { finished: false, attachments: [] },
+          { brews: 0, inDetail: true },
+        ),
+      )[0],
+    ).toEqual([A.EDIT]);
+    expect(
+      groups(
+        waterMenu({ finished: false, attachments: ['a.jpg'] }, { brews: 0 }),
+      )[0],
+    ).toEqual([A.DETAIL, A.EDIT]);
+  });
+
   it('offers restoring instead of archiving for an archived water, a truthy mark counting as archived', () => {
     expect(groups(waterMenu({ finished: true }, { brews: 3 }))).toEqual([
       [A.DETAIL, A.EDIT],
@@ -71,5 +101,27 @@ describe('waterMenu', () => {
       .flat()
       .map((entry) => entry.icon);
     expect(icons.every((icon) => icon.endsWith('-outline'))).toBeTrue();
+  });
+});
+
+describe('waterMenu order', () => {
+  it('keeps every entry in its group and place', () => {
+    expect(groups(waterMenu({ finished: false }, { brews: 4 }))).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS, A.DUPLICATE],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(
+      groups(
+        waterMenu(
+          { finished: true, attachments: ['a.jpg'] },
+          { brews: 0, inDetail: true },
+        ),
+      ),
+    ).toEqual([
+      [A.EDIT, A.PHOTO_CHANGE],
+      [A.DUPLICATE],
+      [A.UNARCHIVE, A.DELETE],
+    ]);
   });
 });

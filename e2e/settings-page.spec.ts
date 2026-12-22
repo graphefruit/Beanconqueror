@@ -3,11 +3,13 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { headingOutline } from './support/headings';
 import {
+  cardWith,
   choose,
   moveSlider,
   openSettings,
   openWebhookPage,
   SETTINGS_GROUPS,
+  settingsPage,
   settingSwitch,
   startOnSettings,
   storedSettings,
@@ -16,6 +18,7 @@ import {
   type SettingsGroup,
   type StoredSettings,
 } from './support/settings';
+import { expectRowsRoundedLikeCard } from './support/small-screen';
 import { mainTabName } from './support/texts';
 import { toast } from './support/toast';
 
@@ -51,7 +54,7 @@ const SECTIONS: Record<SettingsGroup, string[]> = {
   'Privacy & connections': [
     'What leaves the device',
     'Visualizer',
-    'AI Bean Import',
+    'AI bean import',
     'Stays on the device',
   ],
   'Info & help': ['Help', 'App', 'Legal'],
@@ -393,31 +396,61 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
   page,
 }) => {
   await startOnSettings(page, undefined, 'Privacy & connections');
-  await expect(textField(page, 'API Key')).toHaveCount(0);
+  await expect(textField(page, /^API key/)).toHaveCount(0);
   await choose(page, 'Provider', 'OpenAI');
-  await textField(page, 'API Key').fill('sk-test');
-  // Saved once the field is left.
-  await textField(page, 'API Key').blur();
-  await expect(textField(page, 'Model')).toHaveAttribute(
-    'placeholder',
-    'gpt-4o-mini',
+  const key = textField(page, /^API key/);
+  await key.fill('sk-test-7Qx2');
+  // Saved once the field is left; hidden, it is said by its last characters.
+  await page.keyboard.press('Tab');
+  const show = page.getByRole('button', { name: 'Show API key', exact: true });
+  await expect(show).toBeFocused();
+  await expect(show).toHaveText('Show');
+  await expect(show).not.toHaveAttribute('aria-pressed');
+  await expect(key).toHaveAttribute('type', 'password');
+  // The browser may set a space before the comma of the hidden words.
+  await expect(key).toHaveAccessibleName(
+    /^API key ?, hidden, ends in 7 Q x 2$/,
   );
-  await expect(
-    page.getByRole('button', { name: 'Select Model' }),
-  ).toBeVisible();
-
   await expect
     .poll(() => stored(page, ['cloud_ai_api_key']))
-    .toEqual({ cloud_ai_api_key: 'sk-test' });
+    .toEqual({ cloud_ai_api_key: 'sk-test-7Qx2' });
+
+  await show.click();
+  const hide = page.getByRole('button', { name: 'Hide API key', exact: true });
+  await expect(hide).toHaveText('Hide');
+  await expect(key).toHaveAttribute('type', 'text');
+  await expect(key).toHaveValue('sk-test-7Qx2');
+  await hide.click();
+  await expect(key).toHaveAttribute('type', 'password');
+
+  // Typing on in the hidden field keeps the key: it is not emptied.
+  await key.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('9');
+  await page.keyboard.press('Tab');
+  await expect
+    .poll(() => stored(page, ['cloud_ai_api_key']))
+    .toEqual({ cloud_ai_api_key: 'sk-test-7Qx29' });
+
+  await expect(
+    page.getByRole('button', { name: 'Model, Not chosen', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Advanced', level: 2 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Prompt appendix, Empty', exact: true }),
+  ).toBeVisible();
 
   await restart(page, 'Privacy & connections');
   await expect(
     page.getByRole('button', { name: 'Provider, OpenAI', exact: true }),
   ).toBeVisible();
-  await expect(textField(page, 'API Key')).toHaveValue('sk-test');
+  await expect(textField(page, /^API key/)).toHaveValue('sk-test-7Qx29');
 
   await choose(page, 'Provider', 'Disabled');
-  await expect(textField(page, 'API Key')).toHaveCount(0);
+  await expect(textField(page, /^API key/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Advanced' })).toHaveCount(0);
   // The key of a provider is not kept once no provider is used.
   await expect
     .poll(() =>
@@ -428,4 +461,79 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
       cloud_ai_model: '',
       cloud_ai_base_url: '',
     });
+});
+
+test('the providers are grouped by where they run, and focus returns to the row', async ({
+  page,
+}) => {
+  await startOnSettings(page, undefined, 'Privacy & connections');
+  const row = page.getByRole('button', {
+    name: 'Provider, Disabled',
+    exact: true,
+  });
+  await row.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Provider' });
+  await expect(sheet).toBeVisible();
+  // The browser runs no model on the device, so that group is not offered.
+  await expect(
+    page.getByRole('heading', { name: 'On this device' }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('group', { name: 'With your own API key' })
+      .getByRole('radio'),
+  ).toHaveCount(6);
+  await expect(page.getByRole('radio', { name: /^OpenRouter/ })).toContainText(
+    'Many models through one key',
+  );
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(row).toBeFocused();
+});
+
+test('the prompt appendix is typed in its sheet and shown by its start', async ({
+  page,
+}) => {
+  await startOnSettings(page, undefined, 'Privacy & connections');
+  await choose(page, 'Provider', 'Mistral AI');
+  await page
+    .getByRole('button', { name: 'Prompt appendix, Empty', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Prompt appendix' });
+  const field = page.getByRole('textbox', { name: 'Instructions' });
+  await expect(field).toHaveAccessibleDescription(
+    'Added to every request that reads a bean label.',
+  );
+  await field.fill('The roast date is written as day, month and year');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+
+  const row = page.getByRole('button', {
+    name: 'Prompt appendix, The roast date is written as d…',
+    exact: true,
+  });
+  await expect(row).toBeFocused();
+  await expect
+    .poll(() => stored(page, ['cloud_ai_prompt_appendix']))
+    .toEqual({
+      cloud_ai_prompt_appendix:
+        'The roast date is written as day, month and year',
+    });
+});
+
+test('a rating scale of its own rounds only the outer rows of its card', async ({
+  page,
+}) => {
+  // 7 points in steps of 1 is no scale to choose, so maximum and step show as rows of their own.
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.bean_rating = 7;
+      settings.bean_rating_steps = 1;
+    },
+    'Beans',
+  );
+  const card = cardWith(settingsPage(page), 'Highest rating');
+  await expect(card).toHaveCount(1);
+  await expectRowsRoundedLikeCard(card);
 });

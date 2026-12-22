@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -37,7 +36,9 @@ import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   readSetups,
@@ -56,10 +57,9 @@ import {
   SectionHeadingsDirective,
   SectionTitleComponent,
 } from '../../settings/group/section-title.component';
-import { focusWhenShown } from '../../settings/sections/known-devices.component';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
+import { CompatibleDevicesLinkComponent } from './compatible-devices-link.component';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
@@ -83,6 +83,7 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CompatibleDevicesLinkComponent,
     SaveOnReleaseDirective,
     SectionTitleComponent,
     SectionHeadingsDirective,
@@ -122,7 +123,7 @@ export class ScaleDeviceComponent {
 
   protected readonly kind = BluetoothTypes.SCALE;
   protected readonly editor = new SettingsEditor();
-  private readonly devices = new SettingsDevices(this.editor);
+  private readonly devices = inject(DeviceCommands);
   private readonly deviceState = inject(DeviceState);
   private readonly modalCtrl = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
@@ -227,21 +228,16 @@ export class ScaleDeviceComponent {
 
   /** The row of the new scale in the list; Ionic gives it a moment. */
   private focusScale(id: string): void {
-    afterNextRender(
-      () => {
-        const row = this.scaleRows().find(
-          (scale) => scale.id.toLowerCase() === id.toLowerCase(),
-        );
-        focusWhenShown(
-          row
-            ? this.host.nativeElement.querySelector<HTMLElement>(
-                `[data-pane-page="${row.page}"]`,
-              )
-            : null,
-        );
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => {
+      const row = this.scaleRows().find(
+        (scale) => scale.id.toLowerCase() === id.toLowerCase(),
+      );
+      return row
+        ? this.host.nativeElement.querySelector<HTMLElement>(
+            `[data-pane-page="${row.page}"]`,
+          )
+        : null;
+    });
   }
 
   protected async chooseAcaiaMode(): Promise<void> {

@@ -18,10 +18,12 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import { AddButtonComponent } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { BarTitleComponent } from '../../components/ui/bar-title/bar-title.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
@@ -80,7 +82,9 @@ type VesselEntry = DeepReadonly<IVessel>;
     IonButton,
     IonContent,
     IonIcon,
+    BarTitleComponent,
     ListHeadComponent,
+    HeaderButtonComponent,
     AddButtonComponent,
     EmptyStateComponent,
     ArchiveRowComponent,

@@ -77,7 +77,7 @@ function liveRegion(page: Page): Locator {
   return page.locator('.cdk-live-announcer-element');
 }
 
-/** Names that are only a value or a unit, e.g. "100 100%" or "gr". */
+/** Names that are only a value or a unit, e.g. "100 100%" or "g". */
 const VALUE_ONLY = /^[-\d\s.,%]*$|^(gr?|ml|s|ms|bar)$/;
 
 for (const language of ['en', 'de'] as const) {
@@ -227,35 +227,6 @@ for (const language of ['en', 'de'] as const) {
       for (const slider of await visible(settings.getByRole('slider')).all()) {
         await expect(slider).not.toHaveAccessibleName(VALUE_ONLY);
       }
-
-      await show(page, '/home/beans');
-      await click(page, t('A11Y.FILTER_BEANS'));
-      const filter = openModal(page);
-      for (const [key, unit] of [
-        ['BEAN_DATA_ROAST_NAME', ''],
-        ['BREW_DATA_RATING', ''],
-      ]) {
-        const label = t(key);
-        await expect(
-          filter.getByRole('slider', {
-            name: t('A11Y.RANGE_FROM', { name: label }),
-          }),
-        ).toHaveAttribute('aria-valuetext', new RegExp(`^[\\d.,]+${unit}$`));
-        await expect(
-          filter.getByRole('slider', {
-            name: t('A11Y.RANGE_TO', { name: label }),
-          }),
-        ).toBeVisible();
-      }
-      // The roast date range is chosen in two named date fields.
-      for (const key of ['A11Y.ROAST_DATE_FROM', 'A11Y.ROAST_DATE_TO']) {
-        await expect(
-          filter.getByRole('textbox', { name: t(key) }),
-        ).toHaveAttribute('aria-haspopup', 'dialog');
-      }
-      for (const textbox of await visible(filter.getByRole('textbox')).all()) {
-        await expect(textbox).not.toHaveAccessibleName('');
-      }
     });
 
     test('unit choices, date fields and time fields say what they set', async ({
@@ -312,25 +283,23 @@ for (const language of ['en', 'de'] as const) {
       await click(page, t('CANCEL'));
       await expect(time).toBeFocused();
 
-      await click(page, t('CANCEL'));
+      // The form has no "Cancel" at its foot; its head leaves it.
+      await click(page, t('BACK'));
       await show(page, '/home/beans');
       await click(page, t('ADD_BEAN'));
       const bean = openModal(page);
       // On iOS Ionic briefly shows a copy of a focused field while it scrolls
       // it above the keyboard.
-      const roastDate = bean
-        .getByRole('textbox', {
-          name: startsWith(t('BEAN_DATA_ROASTING_DATE')),
-        })
-        .and(page.locator(':not(.cloned-input)'));
-      await expect(roastDate).toHaveAttribute('readonly', '');
-      await expect(roastDate).toHaveAttribute('aria-haspopup', 'dialog');
-      await expect(roastDate).toHaveValue('');
-      await roastDate.focus();
+      // An empty date offers today, yesterday and the date picker as a
+      // named group; the chosen date replaces them and takes the focus.
+      const quick = bean.getByRole('group', {
+        name: t('BEAN_DATA_ROASTING_DATE'),
+      });
+      await quick.getByRole('button', { name: t('TODAY') }).focus();
       await page.keyboard.press('Enter');
-      // In the browser the date is set to today at once; the app opens the
-      // date picker of the system there.
-      await expect(roastDate).not.toHaveValue('');
+      const roastDate = bean.getByRole('button', {
+        name: startsWith(`${t('BEAN_DATA_ROASTING_DATE')}: `),
+      });
       await expect(roastDate).toBeFocused();
     });
 
@@ -344,21 +313,9 @@ for (const language of ['en', 'de'] as const) {
       const name = form.getByRole('textbox', {
         name: startsWith(t('BEAN_DATA_NAME')),
       });
-      await expect(name).toHaveAttribute('required', '');
-      // Saved from another tab, the form goes back to the tab with the name.
-      const general = form.getByRole('tab', {
-        name: startsWith(t('BEAN_TAB_GENERAL_INFORMATION')),
-      });
-      const frozen = form.getByRole('tab', {
-        name: startsWith(t('BEAN_TAB_FROZEN_INFORMATION')),
-      });
-      await frozen.focus();
-      await page.keyboard.press('Enter');
-      await expect(frozen).toHaveAttribute('aria-selected', 'true');
-      await expect(name).toHaveCount(0);
+      await expect(name).toHaveAttribute('aria-required', 'true');
       await click(page, t('SAVE'));
 
-      await expect(general).toHaveAttribute('aria-selected', 'true');
       await expect(name).toHaveAttribute('aria-invalid', 'true');
       await expect(name).toBeFocused();
       await expect(name).toHaveAccessibleDescription(
@@ -367,8 +324,8 @@ for (const language of ['en', 'de'] as const) {
       await expect(liveRegion(page)).toHaveText(
         t('BEAN.VALIDATION.NAME_REQUIRED'),
       );
-      // Ionic's error text is no second live region.
-      await expect(form.locator('.error-text[role="alert"]')).toHaveCount(0);
+      // The error at the field is no second live region.
+      await expect(form.getByRole('alert')).toHaveCount(0);
       await expect(page.getByRole('dialog')).toHaveCount(1);
 
       await name.fill('Kenia');
@@ -427,18 +384,26 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await show(page, '/home/profile/brew-parameter');
-      await click(page, t('NAV_SORT_PARAMETERS'));
-      const section = page.locator('sort-custom-parameter ion-card').first();
-      const moveDown = section.getByRole('button', {
+      // The template of the fields: the sheet of a field moves it.
+      await show(page, '/home/profile/fields/template');
+      const list = page.getByRole('list', {
+        name: new RegExp(`^${t('PREPARATION_FORM_FIELDS')}`),
+      });
+      const count = await list.getByRole('listitem').count();
+      await list.getByRole('listitem').first().getByRole('button').click();
+      // Ionic projects the sheet into its dialog through a slot; the page
+      // behind it is hidden, so its buttons are found on the page.
+      const moveDown = page.getByRole('button', {
         name: pattern(t, 'A11Y.MOVE_DOWN'),
       });
-      await expect(moveDown).not.toHaveCount(0);
-      const count = await moveDown.count();
-      const first = moveDown.first();
+      await expect(moveDown).toHaveCount(1);
       const entry = pattern(t, 'A11Y.MOVE_DOWN').exec(
-        (await first.getAttribute('aria-label')) ?? '',
+        (await moveDown.getAttribute('aria-label')) ?? '',
       )![1];
+      // The sheet takes the focus to its title once it is shown.
+      await expect(
+        page.getByRole('heading', { level: 1, name: entry, exact: true }),
+      ).toBeFocused();
       const stored = async () =>
         JSON.stringify(
           (await readStoredValue<{ brew_order: unknown }[]>(
@@ -448,7 +413,7 @@ for (const language of ['en', 'de'] as const) {
         );
       const before = await stored();
 
-      await first.focus();
+      await moveDown.focus();
       await page.keyboard.press('Enter');
 
       await expect(liveRegion(page)).toHaveText(
@@ -459,15 +424,13 @@ for (const language of ['en', 'de'] as const) {
         }),
       );
       await expect(
-        section.getByRole('button', {
+        page.getByRole('button', {
           name: t('A11Y.MOVE_DOWN', { name: entry }),
         }),
       ).toBeFocused();
       await expect(
-        section
-          .getByRole('button', { name: pattern(t, 'A11Y.MOVE_UP') })
-          .nth(1),
-      ).toHaveAttribute('aria-label', t('A11Y.MOVE_UP', { name: entry }));
+        page.getByRole('button', { name: pattern(t, 'A11Y.MOVE_UP') }),
+      ).toBeEnabled();
       await expect.poll(stored).not.toBe(before);
     });
 

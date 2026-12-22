@@ -5,7 +5,7 @@ import { Move2Params } from '../../classes/preparationDevice/move2/move2Device';
 import { SanremoYOUParams } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaParams } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 
 /** Rules about the device connected to a preparation method, as pure functions. */
 
@@ -64,9 +64,7 @@ function unset(value: unknown): boolean {
 export function completedConnection(
   device: DeepReadonly<IConnectedPreparationDevice>,
 ): IConnectedPreparationDevice {
-  const copy = JSON.parse(
-    JSON.stringify(device),
-  ) as IConnectedPreparationDevice;
+  const copy = jsonCopy(device as IConnectedPreparationDevice);
   const params = (copy.customParams ?? {}) as Params;
   copy.customParams = params;
   if (copy.url) {
@@ -103,6 +101,44 @@ export function completedConnection(
       break;
   }
   return copy;
+}
+
+type Connection = DeepReadonly<IConnectedPreparationDevice>;
+
+/**
+ * The change that takes back what turned `before` into `after`, for the
+ * device as it is stored when it runs: only the fields and settings that
+ * differ go back, so what was changed meanwhile stays.
+ */
+export function revertedConnection(
+  before: Connection,
+  after: Connection,
+): (device: Connection) => IConnectedPreparationDevice {
+  // Taken now: the devices may be changed after this.
+  const { customParams: wasParams, ...was } = jsonCopy(before) as Params;
+  const { customParams: nowParams, ...now } = jsonCopy(after) as Params;
+  const revert = (target: Params, from: unknown, to: unknown): void => {
+    const old = (from ?? {}) as Params;
+    const changed = (to ?? {}) as Params;
+    for (const key of new Set([...Object.keys(old), ...Object.keys(changed)])) {
+      if (JSON.stringify(old[key]) === JSON.stringify(changed[key])) {
+        continue;
+      }
+      if (key in old) {
+        target[key] = jsonCopy(old[key]);
+      } else {
+        delete target[key];
+      }
+    }
+  };
+  return (device) => {
+    const reverted = jsonCopy(device) as unknown as Params;
+    const params = { ...((reverted.customParams ?? {}) as Params) };
+    revert(reverted, was, now);
+    revert(params, wasParams, nowParams);
+    reverted.customParams = params;
+    return reverted as unknown as IConnectedPreparationDevice;
+  };
 }
 
 /** Whether the menu of a method has a section to switch its machine on and off. */

@@ -5,8 +5,18 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
-import { tabName } from '../support/beans';
-import { brewField, brewList, fillBrewField } from '../support/brew-form';
+import { beanAction, beanFilterButton } from '../support/beans';
+import {
+  BREW_FORM,
+  brewField,
+  brewList,
+  brewSelect,
+  fillBrewField,
+  openBrewSelect,
+  tapAddBrew,
+  uncovered,
+} from '../support/brew-form';
+import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
 import { importSheet } from '../support/import-sheet';
 import { openFromProfile } from '../support/profile';
@@ -18,6 +28,7 @@ import {
   withBrewsLeftWithoutStandardMill,
   withBusyBean,
   type SyntheticDataSet,
+  type SyntheticSettings,
 } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
 import { BUDGETS, FIXED_DELAYS, type Budget, type PerfTier } from './budgets';
@@ -28,10 +39,14 @@ import {
   installPerfObserver,
   markFileChange,
   measureMachineLoad,
+  measureTap,
   report,
   scrollListBy,
+  spinnerGoneAfterInput,
   throttleCpu,
   waitUntilSettled,
+  watchSpinner,
+  type TapTiming,
 } from './perf';
 import { dataSet, END_DATE, startWithData, tabBar } from './start';
 
@@ -104,6 +119,22 @@ async function chooseWholeStock(
   await sheet.getByRole('button', { name: 'Close' }).click();
 }
 
+/**
+ * The data set of `tier` with other `settings`. Built per call, so the data of the other tests
+ * stays as it is.
+ */
+function dataSetWithSettings(
+  tier: PerfTier,
+  settings: Partial<SyntheticSettings>,
+) {
+  const base = dataSet(tier).data;
+  const data: SyntheticDataSet = {
+    ...base,
+    SETTINGS: [{ ...base.SETTINGS[0], ...settings }],
+  };
+  return { data, json: JSON.stringify(data) };
+}
+
 /** Brews of the bean that the deletion test removes. */
 const BREWS_OF_DELETED_BEAN = 200;
 const DELETED_BEAN_NAME = 'Bean with many brews';
@@ -134,6 +165,94 @@ const SCROLL_SCREENS = 300;
 const EXPORT_TIMEOUT_RESERVE = 10_000;
 
 const delays: Partial<Record<keyof Budget, number>> = FIXED_DELAYS;
+
+/** Green beans of a home roaster with a large stock, a fifth of them archived. */
+const GREEN_BEAN_COUNT = 500;
+const ROASTING_MACHINE_COUNT = 5;
+
+/**
+ * `data` with the roasting section switched on, `GREEN_BEAN_COUNT` green beans on five roasting
+ * machines, and every bean roasted from one of them: two roasts per green bean. The green beans
+ * and machines are only in `stored`, as the synthetic data set has no type for them.
+ */
+function greenCoffeeStock(data: SyntheticDataSet) {
+  const config = (kind: string, index: number) => ({
+    ...data.SETTINGS[0].config,
+    uuid: `${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`,
+  });
+  const machines = Array.from({ length: ROASTING_MACHINE_COUNT }, (_, i) => ({
+    name: `Roaster ${i + 1}`,
+    note: '',
+    finished: false,
+    attachments: [],
+    config: config('roaster', i),
+  }));
+  const greenBeans = Array.from({ length: GREEN_BEAN_COUNT }, (_, i) => ({
+    name: `Green ${i + 1}`,
+    note: '',
+    date: data.BEANS[i % data.BEANS.length].buyDate,
+    config: config('green', i),
+    aromatics: '',
+    weight: 5_000,
+    finished: i % 5 === 4,
+    cost: 60,
+    attachments: [],
+    cupping_points: '',
+    decaffeinated: false,
+    url: '',
+    ean_article_number: '',
+    rating: i % 6,
+    bean_information: data.BEANS[i % data.BEANS.length].bean_information,
+  }));
+  const beans = data.BEANS.map((bean, i) => ({
+    ...bean,
+    bean_roast_information: {
+      ...bean.bean_roast_information,
+      bean_uuid: greenBeans[i % GREEN_BEAN_COUNT].config.uuid,
+      roaster_machine: machines[i % ROASTING_MACHINE_COUNT].config.uuid,
+      green_bean_weight: 280,
+    },
+  }));
+  const roasted: SyntheticDataSet = { ...data, BEANS: beans };
+  return {
+    data: roasted,
+    stored: {
+      ...roasted,
+      SETTINGS: [{ ...data.SETTINGS[0], show_roasting_section: true }],
+      GREEN_BEANS: greenBeans,
+      ROASTING_MACHINES: machines,
+    },
+  };
+}
+
+/** What the fields of the brew form are changed to: choices with more than 1,000 brews each. */
+const CHANGED_TO = {
+  Preparation: 'V60',
+  Grinder: 'Conical hand grinder',
+} as const;
+
+/**
+ * Changes a field of the open brew form and measures from the tap that takes `option` until its
+ * chooser has left the page and the form has settled. The frames count until the page is quiet,
+ * because the form may go on with the fields that follow the change.
+ */
+async function changeInForm(
+  page: Page,
+  field: string,
+  option: string,
+): Promise<TapTiming> {
+  const select = brewSelect(page, field);
+  await expect(select).not.toHaveAccessibleName(`${field}, ${option}`);
+  const take = await openBrewSelect(page, field, option);
+  const changed = await measureTap(
+    page,
+    () => take.click(),
+    { selector: uncovered(BREW_FORM.fields) },
+    'quiet',
+  );
+  await expect(select).toHaveAccessibleName(`${field}, ${option}`);
+  return changed;
+}
 
 /** `sleep(50)` in `BrewAddComponent` after the spinner shows, before the brew is stored. */
 const BREW_SAVE_DELAY = 50;
@@ -232,19 +351,10 @@ for (const tier of TIERS) {
       const newest = open[open.length - 1];
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      const list = await waitUntilSettled(
-        page,
-        { selector: `${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]` },
-        'input',
-      );
-      await expect(
-        page.getByRole('tab', { name: tabName(`Current ( ${open.length} )`) }),
-      ).toBeVisible();
-      const scroll = await scrollListBy(
-        page,
-        `brew-${newest.config.uuid}`,
-        SCROLL_SCREENS,
-      );
+      // The newest current brew is the first card of the one list.
+      const first = `${VIRTUAL_LIST} app-brew-card[data-brew="${newest.config.uuid}"]`;
+      const list = await waitUntilSettled(page, { selector: first }, 'input');
+      const scroll = await scrollListBy(page, first, SCROLL_SCREENS);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'brew list', {
         open: list.settled,
@@ -276,34 +386,111 @@ for (const tier of TIERS) {
       );
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      await expect(
-        page.getByRole('tab', { name: tabName(`Current ( ${open.length} )`) }),
-      ).toBeVisible();
-      const searchField = page.getByRole('searchbox', { name: 'Search' });
+      await expect(brewList(page).getByRole('listitem').first()).toBeVisible();
+      const searchField = brewList(page).getByRole('searchbox');
       // The budget starts after the field's debounce, so FIXED_DELAYS has to match it.
       expect(
-        await page
-          .locator('ion-searchbar', { has: searchField })
-          .evaluate((field) => (field as { debounce?: number }).debounce),
+        await searchField.evaluate(
+          (field) =>
+            (field.closest('ion-searchbar') as { debounce?: number } | null)
+              ?.debounce ?? 0,
+        ),
       ).toBe(FIXED_DELAYS.search);
       await searchField.fill(NOTE_SEARCH_TERM);
+      // The line below the search shows up with the hits; before, nothing narrowed the list.
       const search = await waitUntilSettled(
         page,
-        {
-          selector: 'ion-segment-button',
-          text: `${matches.length} / ${open.length}`,
-        },
+        { selector: 'brew app-active-chips' },
         'input',
       );
+      // The archived hits count too where the settings show the archive.
+      const hits = [
+        matches,
+        data.BREWS.filter((b) =>
+          b.note.toLowerCase().includes(NOTE_SEARCH_TERM),
+        ),
+      ]
+        .map((list) => list.length.toLocaleString('en-US'))
+        .join('|');
+      await expect(
+        brewList(page).getByText(new RegExp(`^(${hits}) of `)),
+      ).toBeVisible();
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'search', {
         ...search,
         work: search.settled - FIXED_DELAYS.search,
       });
+
+      // Cleared, the list shows all current brews again from the top: the newest one without the
+      // term was not among the hits.
+      const plain = [...open]
+        .reverse()
+        .find((b) => !b.note.toLowerCase().includes(NOTE_SEARCH_TERM));
+      await searchField.fill('');
+      const clear = await waitUntilSettled(
+        page,
+        {
+          selector: `${VIRTUAL_LIST} app-brew-card[data-brew="${plain?.config.uuid}"]`,
+        },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'search clear', {
+        ...clear,
+        work: clear.settled - FIXED_DELAYS.searchClear,
+      });
       if (checkBudgets) {
         checkBudget('search', search.settled, budget, testInfo);
+        checkBudget('searchClear', clear.settled, budget, testInfo);
       }
     });
+
+    // The first form after the start also reads the beans, methods and grinders for its first
+    // choice; the longest frame is how long the tap stays unanswered.
+    test('brew form opens', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      const form = await measureTap(page, () => tapAddBrew(page), {
+        selector: BREW_FORM.fields,
+      });
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew form open', { ...form });
+      if (checkBudgets) {
+        checkBudget('brewFormOpen', form.settled, budget, testInfo);
+        checkBudget(
+          'brewFormOpenLongestFrame',
+          form.longestFrame,
+          budget,
+          testInfo,
+        );
+      }
+    });
+
+    // The form starts with the values of the last brew and may look through all brews for those of
+    // the new choice. One form per field: another preparation can bring its grinder along. No
+    // budgets yet (budgets.ts).
+    for (const [field, option] of Object.entries(CHANGED_TO)) {
+      test(`changing the ${field.toLowerCase()} in the open brew form`, async ({
+        page,
+      }, testInfo) => {
+        await startWithData(
+          page,
+          tier,
+          testInfo,
+          dataSetWithSettings(tier, {
+            manage_parameters: { set_last_coffee_brew: true },
+          }),
+        );
+        await tapAddBrew(page);
+        await waitUntilSettled(page, { selector: BREW_FORM.fields }, 'input');
+        // The grinder of the last brew; without its values the form starts with another one.
+        await expect(brewSelect(page, 'Grinder')).toHaveAccessibleName(
+          'Grinder, Flat burr grinder',
+        );
+        const changed = await changeInForm(page, field, option);
+        await measureMachineLoad(testInfo, 'after');
+        report(testInfo, tier, `${field.toLowerCase()} change`, { ...changed });
+      });
+    }
 
     // Saving writes the brew collection, and adding checks whether the bean's package is used
     // up, over all brews. No budget yet: it is set from the first runs on an idle machine.
@@ -312,7 +499,7 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
       // The floating button of the Brews page: while the tab change still runs, the add button
       // in the header of Home is the visible one, and it is hidden a moment later.
-      await brewList(page).getByRole('button', { name: 'Add brew' }).click();
+      await brewList(page).getByRole('button', { name: 'New brew' }).click();
       await expect(brewField(page, 'Creation Date')).toBeVisible();
       const save = page.getByRole('button', { name: 'Save' });
       // A trial click waits until the form has finished sliding in.
@@ -340,13 +527,11 @@ for (const tier of TIERS) {
       const newest = open[open.length - 1];
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      await page
-        .locator(`${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]`)
-        .getByRole('button', { name: /^More actions for the brew of / })
-        .click();
-      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      const card = brewCardOf(page, newest.config.uuid);
+      await brewCardHead(card).click();
+      await card.getByRole('button', { name: 'Edit', exact: true }).click();
       const grams = Math.round(newest.grind_weight) + 1;
-      await fillBrewField(page, /^Ground Coffee/, String(grams));
+      await fillBrewField(page, /^Dose/, String(grams));
       await page.getByRole('button', { name: 'Save' }).click();
       const saved = await waitUntilSettled(
         page,
@@ -370,12 +555,10 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
       const beans = await waitUntilSettled(
         page,
-        { selector: `${VIRTUAL_LIST} bean-information` },
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
         'input',
       );
-      await expect(
-        page.getByRole('tab', { name: new RegExp(`, ${available} in total$`) }),
-      ).toBeVisible();
+      expect(available).toBeGreaterThan(0);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'bean list', { ...beans });
       if (checkBudgets) {
@@ -383,25 +566,46 @@ for (const tier of TIERS) {
       }
     });
 
+    test('bean filter sheet opens', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
+      await waitUntilSettled(
+        page,
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
+        'input',
+      );
+
+      const sheet = await measureTap(
+        page,
+        () => beanFilterButton(page).click(),
+        { selector: 'app-filter-sheet h1.title', text: 'Sort and filter' },
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'bean filter sheet', { ...sheet });
+      if (checkBudgets) {
+        checkBudget('beanFilterOpen', sheet.settled, budget, testInfo);
+        checkBudget(
+          'beanFilterOpenLongestFrame',
+          sheet.longestFrame,
+          budget,
+          testInfo,
+        );
+      }
+    });
+
     test('bean list opens sorted by last use', async ({ page }, testInfo) => {
-      const base = dataSet(tier).data;
-      const sorted: SyntheticDataSet = {
-        ...base,
-        SETTINGS: [
-          {
-            ...base.SETTINGS[0],
-            bean_sort: {
-              OPEN: { sort_after: 'RECENTLY_USED', sort_order: 'DESCENDING' },
-              ARCHIVED: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
-              FROZEN: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
-            },
+      const { data } = await startWithData(
+        page,
+        tier,
+        testInfo,
+        dataSetWithSettings(tier, {
+          bean_sort: {
+            OPEN: { sort_after: 'RECENTLY_USED', sort_order: 'DESCENDING' },
+            ARCHIVED: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
+            FROZEN: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
           },
-        ],
-      };
-      const { data } = await startWithData(page, tier, testInfo, {
-        data: sorted,
-        json: JSON.stringify(sorted),
-      });
+        }),
+      );
       const lastUse = new Map<string, number>();
       for (const brew of data.BREWS) {
         lastUse.set(
@@ -418,16 +622,47 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
       const beans = await waitUntilSettled(
         page,
-        { selector: `${VIRTUAL_LIST} bean-information` },
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
         'input',
       );
       await expect(
-        page.locator(`${VIRTUAL_LIST} bean-information`).first(),
-      ).toHaveId(`bean-${byLastUse[0].uuid}`);
+        page.locator(`${VIRTUAL_LIST} app-bean-card`).first(),
+      ).toHaveAttribute('data-bean', byLastUse[0].uuid);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'bean list by last use', { ...beans });
       if (checkBudgets) {
         checkBudget('beanListOpenByLastUse', beans.settled, budget, testInfo);
+      }
+    });
+
+    test('green coffee list opens with a large stock', async ({
+      page,
+    }, testInfo) => {
+      const base = dataSet(tier).data;
+      const stock = greenCoffeeStock(base);
+      const { data } = await startWithData(page, tier, testInfo, {
+        data: stock.data,
+        json: JSON.stringify(stock.stored),
+      });
+      expect(data.BEANS.every((b) => b.bean_roast_information.bean_uuid)).toBe(
+        true,
+      );
+
+      await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
+      await page.getByRole('button', { name: /^Green beans/ }).click();
+      const greenBeans = await waitUntilSettled(
+        page,
+        { selector: `${VIRTUAL_LIST} app-green-bean-card` },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'green coffee list', {
+        greenBeans: stock.stored.GREEN_BEANS.length,
+        roasts: data.BEANS.length,
+        ...greenBeans,
+      });
+      if (checkBudgets) {
+        checkBudget('greenBeanListOpen', greenBeans.settled, budget, testInfo);
       }
     });
 
@@ -445,18 +680,20 @@ for (const tier of TIERS) {
       const searchField = page.getByRole('searchbox').filter({ visible: true });
       await searchField.fill(DELETED_BEAN_NAME);
       await searchField.blur();
-      const card = page.locator('bean-information').filter({ visible: true });
+      const card = page.locator('app-bean-card').filter({ visible: true });
       await expect(card).toHaveCount(1);
-      await card.getByRole('button', { name: /^More actions for / }).click();
-      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+      await beanAction(page, DELETED_BEAN_NAME, 'Delete');
+      // The delete sheet; in the browser the backup before the deletion is skipped.
       await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Yes' })
+        .getByRole('button', {
+          name: `Delete bean and ${BREWS_OF_DELETED_BEAN} brews`,
+        })
         .click();
-      // From the answer until the list has lost the bean and the main thread is quiet.
+      // From the answer until the list has lost the bean and the main thread is quiet: the line
+      // below the search counts no hit any more.
       const deleted = await waitUntilSettled(
         page,
-        { selector: 'ion-segment-button', text: `0 / ${available - 1}` },
+        { selector: 'beans app-active-chips', text: '0 of ' },
         'input',
       );
       await expect(card).toHaveCount(0);
@@ -498,12 +735,9 @@ for (const tier of TIERS) {
       await expect(card).toHaveCount(0);
       // Undo is offered first; closing the message deletes at once. From then until the spinner
       // over the deletion is gone.
-      const started = Date.now();
+      await watchSpinner(page);
       await page.getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(page.locator('ion-loading')).toHaveCount(0, {
-        timeout: 120_000,
-      });
-      const deleted = { settled: Date.now() - started };
+      const deleted = await spinnerGoneAfterInput(page);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'grinder delete', {
         deletedBrews: brews,
@@ -523,16 +757,13 @@ for (const tier of TIERS) {
     test('deleting the water with the most brews', async ({
       page,
     }, testInfo) => {
-      const base = dataSet(tier).data;
-      // The profile lists the waters only when they are switched on.
-      const withWaters: SyntheticDataSet = {
-        ...base,
-        SETTINGS: [{ ...base.SETTINGS[0], show_water_section: true }],
-      };
-      const { data } = await startWithData(page, tier, testInfo, {
-        data: withWaters,
-        json: JSON.stringify(withWaters),
-      });
+      const { data } = await startWithData(
+        page,
+        tier,
+        testInfo,
+        // The profile lists the waters only when they are switched on.
+        dataSetWithSettings(tier, { show_water_section: true }),
+      );
       const brewsOf = (uuid: string) =>
         data.BREWS.filter((b) => b.water === uuid).length;
       const water = data.WATER.filter((w) => !w.finished).reduce((most, w) =>
@@ -551,12 +782,9 @@ for (const tier of TIERS) {
       await expect(card).toHaveCount(0);
       // Undo is offered first; closing the message deletes at once. From then until the spinner
       // over the deletion is gone.
-      const started = Date.now();
+      await watchSpinner(page);
       await page.getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(page.locator('ion-loading')).toHaveCount(0, {
-        timeout: 120_000,
-      });
-      const deleted = { settled: Date.now() - started };
+      const deleted = await spinnerGoneAfterInput(page);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'water delete', {
         changedBrews: brews,
@@ -629,7 +857,7 @@ for (const tier of TIERS) {
         { selector: 'statistic-section app-statistic-card .bars' },
         'input',
       );
-      await page.getByRole('radio', { name: 'Available' }).click();
+      await page.getByRole('radio', { name: 'In stock' }).click();
       const activeCharts = await waitUntilSettled(
         page,
         { selector: 'statistic-section .stock-value' },

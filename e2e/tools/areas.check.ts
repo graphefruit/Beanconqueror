@@ -84,8 +84,10 @@ describe('areasOf', () => {
     assert.deepEqual(areasOf('src/app/brew/brew-add/brew-add.component.ts'), [
       '@brew',
     ]);
-    assert.deepEqual(areasOf('src/app/brew-parameter/brew-parameter.page.ts'), [
+    assert.deepEqual(areasOf('src/app/fields/fields.page.ts'), [
+      '@bean',
       '@brew',
+      '@profile',
     ]);
     assert.deepEqual(areasOf('src/stores/beans/bean.store.ts'), ['@bean']);
   });
@@ -134,6 +136,19 @@ describe('selectSpecs', () => {
         (spec) => spec === SMOKE_SPEC || SPEC_AREAS[spec]?.includes('@brew'),
       ),
     );
+  });
+
+  test('a change of what runs a brew runs the barista specs as well', () => {
+    for (const path of [
+      'src/brew-session/rules/brewFieldLayout.ts',
+      'src/components/brew-timer/brew-timer.component.ts',
+      'src/components/brews/brew-brewing/brew-brewing.component.ts',
+      'src/stores/sanremo/sanremo-machines.service.ts',
+    ]) {
+      const specs = specsFor(path);
+      assert.ok(specs.includes('e2e/baristamode.spec.ts'), path);
+      assert.ok(specs.includes('e2e/brew-journey.spec.ts'), path);
+    }
   });
 
   test('a changed spec runs itself', () => {

@@ -29,13 +29,13 @@ import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
+import { timerDisplayFormat } from '../../../brew-session/rules/timer-status';
 import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
-import { timerDisplayFormat } from '../../../components/timer/timer-status';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
 import { UIHelper } from '../../../services/uiHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 
@@ -74,7 +74,12 @@ export class BrewMaximizeControlsComponent implements OnInit {
   public settings: Settings;
 
   protected readonly PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  private backButton: Subscription | undefined;
+  private readonly releaseBack = dismissOnHardwareBack(
+    this.platform,
+    this.destroyRef,
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    () => this.dismiss(),
+  );
 
   @ViewChild('timerElement', { static: false })
   public timerElement: ElementRef;
@@ -84,41 +89,33 @@ export class BrewMaximizeControlsComponent implements OnInit {
   }
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
-
-    try {
-      this.backButton = this.platform.backButton.subscribeWithPriority(
-        9999,
-        () => this.dismiss(),
-      );
-      this.destroyRef.onDestroy(() => this.backButton?.unsubscribe());
-    } catch (ex) {}
   }
 
   public ionViewDidEnter() {
-    const wantedDisplayFormat = timerDisplayFormat(
-      this.brew.brew_time >= 3600,
-      this.settings,
-    );
-    this.__writeTimeNative(wantedDisplayFormat);
+    this.__writeTimeNative();
     // The time changes with every tick of the timer; it is written into the
     // element directly so that the ticks need no change detection.
     this.brewTimerTickedEvent
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.__writeTimeNative(wantedDisplayFormat));
+      .subscribe(() => this.__writeTimeNative());
   }
 
-  private __writeTimeNative(_wantedDisplayFormat: string) {
+  private __writeTimeNative() {
+    const format = timerDisplayFormat(
+      this.brew.brew_time >= 3600,
+      this.settings,
+    );
     let writingVal = '';
     if (this.settings.brew_milliseconds === false) {
       writingVal = String(
-        this.uiHelper.formatSeconds(this.brew.brew_time, 'mm:ss'),
+        this.uiHelper.formatSeconds(this.brew.brew_time, format),
       );
     } else {
       writingVal = String(
         this.uiHelper.formatSecondsAndMilliseconds(
           this.brew.brew_time,
           this.brew.brew_time_milliseconds,
-          _wantedDisplayFormat,
+          format,
         ),
       );
     }
@@ -144,7 +141,7 @@ export class BrewMaximizeControlsComponent implements OnInit {
   }
 
   public dismiss() {
-    this.backButton?.unsubscribe();
+    this.releaseBack();
     this.modalController.dismiss(
       {
         dismissed: true,

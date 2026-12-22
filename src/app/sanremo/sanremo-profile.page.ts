@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -33,12 +32,15 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { closeWhenGone } from '../../classes/angular/close-when-gone';
+import { storedOrReported } from '../../classes/storedOrReported';
 import {
   ActionsPopoverComponent,
   popoverAction,
 } from '../../components/actions-popover/actions-popover.component';
 import { appLanguage } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../services/uiAlert';
 import { UIToast } from '../../services/uiToast';
 import { numberText } from '../../stores/core/number-text';
 import { ownProfileRecipe } from '../../stores/sanremo/own-profile-rules';
@@ -69,6 +71,10 @@ import {
   stageTitle,
 } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
+import {
+  SanremoMachine,
+  SanremoMachines,
+} from '../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileCommands } from '../../stores/sanremo/sanremo-profile-commands';
 import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import {
@@ -76,7 +82,6 @@ import {
   profilePlacements,
   SanremoSlotRecord,
 } from '../../stores/sanremo/slot-journal-rules';
-import { SanremoMachine, SanremoMachines } from './sanremo-machines.service';
 import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { SrConfirmSheetComponent } from './sr-confirm-sheet.component';
 import { SrPageHeadComponent } from './sr-page-head.component';
@@ -179,6 +184,7 @@ export class SanremoProfilePage {
   private readonly library = inject(SanremoLibraryStore);
   private readonly commands = inject(SanremoProfileCommands);
   private readonly toast = inject(UIToast);
+  private readonly alert = inject(UIAlert);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute).snapshot.paramMap;
 
@@ -340,8 +346,6 @@ export class SanremoProfilePage {
       }) as string,
   );
 
-  private seen = false;
-
   public constructor() {
     addIcons({
       addOutline,
@@ -352,13 +356,10 @@ export class SanremoProfilePage {
       trashOutline,
     });
     // Deleted, here or by Undo elsewhere: nothing is left to show.
-    effect(() => {
-      if (this.shown() || this.damaged()) {
-        this.seen = true;
-      } else if (this.seen) {
-        this.back();
-      }
-    });
+    closeWhenGone(
+      () => this.shown() || this.damaged(),
+      () => this.back(),
+    );
   }
 
   /** To the list of profiles, also when the page was opened from elsewhere. */
@@ -367,7 +368,9 @@ export class SanremoProfilePage {
   }
 
   private save(recipe: SanremoRecipe): Promise<boolean> {
-    return this.commands.saveRecipe(this.id, recipe);
+    return storedOrReported(this.alert, () =>
+      this.commands.saveRecipe(this.id, recipe),
+    );
   }
 
   protected async editField(

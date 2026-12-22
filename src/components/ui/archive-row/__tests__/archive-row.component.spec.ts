@@ -17,7 +17,10 @@ describe('ArchiveRowComponent', () => {
     const button = (fixture.nativeElement as HTMLElement).querySelector(
       'button',
     );
-    expect(button.textContent.trim()).toBe('Archiv · 4 Zubereitungen');
+    // In pieces, so the dot never ends a line.
+    expect(
+      [...button.querySelectorAll('.piece')].map((piece) => piece.textContent),
+    ).toEqual(['Archiv', '4 Zubereitungen']);
     expect(button.getAttribute('aria-label')).toBe('Archiv, 4 Zubereitungen');
     expect(
       [...button.querySelectorAll('ion-icon')].every(

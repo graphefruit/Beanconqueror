@@ -43,6 +43,13 @@ export class BeanCommands {
     });
   }
 
+  /** The day the package was opened, as the first brew of the bean sets it. */
+  public setOpenDate(uuid: string, openDate: string): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.openDate = openDate;
+    });
+  }
+
   /** The tasting and aromas of the cupping dialog; the rest stays as stored. */
   public setCupping(
     uuid: string,
@@ -89,16 +96,27 @@ export class BeanCommands {
   }
 
   /**
-   * Stores the bean of the edit form in place of the stored one, with one
-   * save that also takes the bean it leaves alone out of its frozen group;
-   * `bean` stays as it is.
+   * Writes the fields the edit form changed onto the bean as it is stored
+   * now, so a change made elsewhere since the form opened stays (R18). One
+   * save also takes the bean it leaves alone out of its frozen group.
+   * Resolves false for a bean that is not stored.
    */
-  public saveEdit(bean: IBean): Promise<boolean> {
-    const edited: IBean = {
-      ...bean,
-      ...frozenFieldsOnEdit(bean, newFrozenId),
-    };
-    return this.beans.replace((stored) => {
+  public async saveEdit(
+    uuid: string,
+    fields: Partial<IBean>,
+  ): Promise<boolean> {
+    const changed = structuredClone(fields);
+    delete changed.config;
+    let found = false;
+    const saved = await this.beans.replace((stored) => {
+      const current = stored.find((bean) => bean.config.uuid === uuid);
+      if (!current) {
+        return [];
+      }
+      found = true;
+      const edited = toLegacyBean(current);
+      Object.assign(edited, changed);
+      Object.assign(edited, frozenFieldsOnEdit(edited, newFrozenId));
       const alone = leftAloneInFrozenGroup(edited, stored);
       if (!alone) {
         return [edited];
@@ -107,5 +125,6 @@ export class BeanCommands {
       ungrouped.frozenGroupId = '';
       return [edited, ungrouped];
     });
+    return found && saved;
   }
 }

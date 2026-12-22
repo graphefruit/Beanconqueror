@@ -100,6 +100,11 @@ $bq-on-action-primary: #ffffff;
   // keeps a list of shadows valid.
   --bq-shadow-card: 0 1px 2px rgba(33, 25, 20, 0.08);
   --bq-card-edge: transparent;
+  // A brew or bean card: an edge in dark mode only, where its surface
+  // alone is too close to the page.
+  --bq-list-card-edge: transparent;
+  // The one line between the head and the values of a brew or bean card.
+  --bq-card-line: rgba(33, 25, 20, 0.16);
   // An opened card, and a lifted one; in dark mode only by its lighter
   // surface, without an edge (V5 T1).
   --bq-surface-card-open: var(--bq-surface-card);
@@ -128,7 +133,8 @@ $bq-on-action-primary: #ffffff;
   --bq-control-border: var(--bq-text-secondary);
   --bq-control-border-width: 2px;
   --bq-control-surface: var(--bq-palette-white);
-  --bq-control-size: 22px;
+  // Grows with the text, so a box keeps its line at a large text size.
+  --bq-control-size: calc(1.25 * var(--bq-type-body));
   // Placeholder text at full opacity: 6.76:1, 4.90:1 on the page (dark 7.44:1).
   --bq-text-placeholder: #6a5849;
   // Error border and message, the text accent: 7.20:1 (dark 6.30:1).
@@ -156,6 +162,19 @@ $bq-on-action-primary: #ffffff;
   --bq-shadow-segment: 0 1px 3px rgba(33, 25, 20, 0.15);
   // Minimum touch target for controls that stand on their own.
   --bq-touch-target: 44px;
+  // The five fields of the roast degree, light to dark, the same in both
+  // modes; the tick on the two light ones is ink (5.1:1 at the second), on
+  // the dark ones white (5.9:1 at the third).
+  --bq-roast-1: #d9b48a;
+  --bq-roast-2: #b5814f;
+  --bq-roast-3: #8a5a33;
+  --bq-roast-4: #5e3a20;
+  --bq-roast-5: #35200f;
+  --bq-on-roast-light: var(--bq-palette-espresso-900);
+  --bq-on-roast-dark: var(--bq-palette-white);
+  // The symbol or picture at the start of a row, so the names of all rows
+  // start at one edge.
+  --bq-row-symbol: 34px;
 
   // Spacing (8-pt grid)
   --bq-space-1: 4px;
@@ -178,6 +197,9 @@ $bq-on-action-primary: #ffffff;
   --bq-card-gap: var(--bq-space-2);
   // Between the parts of a card: head, action bar, values.
   --bq-stack: var(--bq-space-2);
+  // Below the last card of a list and as its scroll padding: the "+" (56,
+  // Ionic's floating button) with 16 on either side, so nothing lies under it.
+  --bq-clear-of-add: calc(56px + 2 * var(--bq-space-4));
   // Title to the line below it, label to value.
   --bq-text-gap: 0.25em;
   // Before a section title, and from it to its card.
@@ -217,12 +239,16 @@ $bq-on-action-primary: #ffffff;
   // Same hairline as cards, so an overlay keeps its edge where the scrim and
   // the overlay surface are close (dark mode).
   --bq-overlay-border: var(--bq-border-card);
+  // The top edge of a sheet: none on cream, a light hairline in dark mode.
+  --bq-sheet-edge: 0 0 transparent;
   // Scrim behind dialogs: espresso, as in the handoff (rgba(33,25,20,.45)).
   // Colour and opacity are separate because Ionic's backdrop takes them apart;
   // --bq-overlay-scrim is the same value for surfaces that need one colour.
   --bq-overlay-scrim-color: var(--bq-palette-espresso-900);
   --bq-overlay-scrim-opacity: 0.45;
   --bq-overlay-scrim: rgba(33, 25, 20, 0.45);
+  // Blur behind sheets and dialogs on fast devices (data-overlay-blur below).
+  --bq-overlay-blur: 8px;
   // Toast: espresso with white text in light mode (17.7:1), so it stands out
   // from cream and white cards alike.
   --bq-toast-surface: var(--bq-palette-espresso-900);
@@ -306,13 +332,22 @@ $bq-font-stack-base:
 // existing screen-title and segment sizes on the scale.
 :root {
   --bq-type-display: 2.25rem;
+  // The live view weight and time, the values below them, and the
+  // outlined buttons of its bar.
+  --bq-type-live: 2.125rem;
+  --bq-type-live-value: var(--bq-type-value);
+  --bq-type-bar-side: 0.9375rem;
   --bq-type-title: 1.75rem;
   --bq-type-headline: 1.5rem;
   --bq-type-subhead: 1.25rem;
   --bq-type-lead: 1.125rem;
+  // A number of a card or of the live view, a step above running text.
+  --bq-type-value: 1.0625rem;
   --bq-type-body: 1rem;
   --bq-type-ui-label: 1rem;
   --bq-type-caption: 0.875rem;
+  // A heading of a group of values in a detail, and its action: 15.
+  --bq-type-group: 0.9375rem;
   --bq-type-micro: 0.75rem;
   // Fields stay readable at 16px, even when the root size is lowered.
   --bq-type-input: max(1rem, 16px);
@@ -324,6 +359,8 @@ $bq-font-stack-base:
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
   // Title of a sub page head (.bq-head), between a back button and actions.
   --bq-type-head-title: min(var(--bq-type-lead), 18px);
+  // Its line below ("Own fields"), capped as the title, so it stays smaller.
+  --bq-type-head-subtitle: min(var(--bq-type-caption), 14px);
   // Back of a list, "‹ Profile" (V5 3.2): 17 that grows, below the title.
   --bq-type-backlink: min(1.0625rem, 22px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
@@ -338,6 +375,12 @@ $bq-font-stack-base:
   --bq-type-detail-title: max(
     var(--bq-type-body),
     min(var(--bq-type-headline), 30px)
+  );
+  // The name of a brew or bean in its details: 24, at most 36, so the name
+  // stays above its groups at 200 %; never less than 18.
+  --bq-type-detail-name: max(
+    var(--bq-type-lead),
+    min(var(--bq-type-headline), 36px)
   );
   // A value a step above the text (20), e.g. a calculated result, grows the
   // same way: at 200 % it is as large as the text (V5 T14).
@@ -356,6 +399,8 @@ $bq-font-stack-base:
 
 :root {
   --bq-font-family-brand: #{$bq-font-stack-base};
+  // Model names, keys and other text that is typed exactly as shown.
+  --bq-font-family-code: ui-monospace, Menlo, Consolas, monospace;
   // Disambiguation set: I with serifs, l with a tail, so I/l/1 never look
   // alike in codes, grind settings and bean names.
   font-feature-settings: 'ss04';
@@ -428,6 +473,8 @@ brew-timer,
   --bq-shadow-card: 0 0 transparent;
   // Dark cards are a lighter surface without an outline (V5 T1 point 6).
   --bq-card-edge: transparent;
+  --bq-list-card-edge: var(--bq-border-card);
+  --bq-card-line: rgba(234, 217, 196, 0.18);
   --bq-surface-card-open: #33291f;
   --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
   --bq-shadow-fab: 0 0 transparent;
@@ -446,6 +493,7 @@ brew-timer,
   --bq-shadow-segment: 0 0 0 transparent;
 
   --bq-shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --bq-sheet-edge: 0 -1px 0 rgba(234, 217, 196, 0.35);
   // An espresso scrim would vanish on the espresso page; black still dims it.
   --bq-overlay-scrim-color: #000000;
   --bq-overlay-scrim-opacity: 0.6;
@@ -545,6 +593,39 @@ brew-timer,
     mode.$espresso-1000,
     rgba(255, 255, 255, 0.1)
   );
+}
+
+// ── Backdrop by device class (OverlayBackdrop) ─────────────────────────────
+// Slow devices and "reduce motion" get no blur, so the scrim is darker to
+// keep the focus on the sheet.
+:root[data-overlay-blur='false'] {
+  --bq-overlay-scrim-opacity: 0.55;
+  --bq-overlay-scrim: rgba(33, 25, 20, 0.55);
+}
+
+:root.ion-palette-dark.md[data-overlay-blur='false'],
+:root.ion-palette-dark.ios[data-overlay-blur='false'] {
+  --bq-overlay-scrim-opacity: 0.7;
+  --bq-overlay-scrim: rgba(0, 0, 0, 0.7);
+}
+
+// Fast devices blur behind the scrim (below). Ionic fades the backdrop
+// through its opacity, which would also fade a solid colour over the blur; an
+// opaque backdrop in the translucent scrim colour keeps the dimming as today.
+// Matches the dark palette's specificity and follows it, so both modes switch.
+:root.md[data-overlay-blur='true'],
+:root.ios[data-overlay-blur='true'] {
+  --bq-overlay-scrim-color: var(--bq-overlay-scrim);
+  --bq-overlay-scrim-opacity: 1;
+}
+
+// The blur itself: sheets, centred dialogs and alerts. Full-screen modals are
+// left out: their backdrop lies hidden behind them and would only cost frames.
+:root[data-overlay-blur='true'] {
+  ion-modal:is(.modal-sheet, .bq-sheet)::part(backdrop),
+  :is(ion-alert, ion-action-sheet) ion-backdrop {
+    backdrop-filter: blur(var(--bq-overlay-blur));
+  }
 }
 
 // ── Ionic colours ───────────────────────────────────────────────────────────

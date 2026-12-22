@@ -3,10 +3,22 @@ import { expectNoAxeViolations } from './support/axe';
 import { connectMachine } from './support/baristamode';
 import { brewField } from './support/brew-form';
 import {
+  BREW_PREPARATIONS,
+  brewCardAction,
+  startWithBrews,
+} from './support/brew-list';
+import {
+  detailBarButton,
+  detailBarEditWord,
+  detailDefinition,
+  detailTitle,
+} from './support/details';
+import {
   createPreparationDataSet,
   ESPRESSO_NOTE,
   leavePreparationDetail,
   openPreparationDetail,
+  preparationDetailPage,
   PREPARATIONS,
   seededPreparation,
   startAppWith,
@@ -29,7 +41,7 @@ test('"Details" of the sheet of a card shows the detail of the method', async ({
 
   await openPreparationDetail(page, PREPARATIONS.v60);
   await expect(
-    page.getByRole('heading', { level: 1, name: PREPARATIONS.v60 }),
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.v60 }),
   ).toBeVisible();
   await expect(page.getByText('Type: V60, Pourover')).toBeAttached();
   // The current accessories, the archived one left out, each with its brews.
@@ -46,7 +58,7 @@ test('"Details" of the sheet of a card shows the detail of the method', async ({
 
   await openPreparationDetail(page, PREPARATIONS.espresso);
   await expect(
-    page.getByRole('heading', { level: 1, name: PREPARATIONS.espresso }),
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.espresso }),
   ).toBeVisible();
   await expect(page.getByRole('list', { name: 'Accessories' })).toHaveCount(0);
   // The line breaks of the note stay.
@@ -64,7 +76,7 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
   const v60 = seededPreparation(data, PREPARATIONS.v60);
   await startAppWith(page, data);
   await expect(
-    page.getByRole('button', { name: 'Add brew' }).filter({ visible: true }),
+    page.getByRole('button', { name: 'New brew' }).filter({ visible: true }),
   ).toBeVisible();
   // The app starts on its first tab; the route is followed as a link would be.
   await page.evaluate((path) => {
@@ -73,18 +85,44 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
   }, `/home/profile/preparations/${v60.config.uuid}`);
 
   await expect(
-    page.getByRole('heading', { level: 1, name: PREPARATIONS.v60 }),
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.v60 }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Back to preparations' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: `Edit: ${PREPARATIONS.v60}` }),
-  ).toBeVisible();
+  // The bar of all details: Back, the kind, Edit as a word and "…".
+  const detail = preparationDetailPage(page);
+  await expect(detailTitle(page, detail)).toHaveText('Preparation');
+  await expect(detailBarButton(page, 'Back', detail)).toBeVisible();
+  await expect(detailBarButton(page, 'Edit', detail)).toHaveAccessibleName(
+    'Edit preparation',
+  );
+  await expect(detailBarEditWord(detail)).toBeVisible();
+  await expect(detailBarButton(page, 'More', detail)).toHaveAccessibleName(
+    `More actions for ${PREPARATIONS.v60}`,
+  );
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'Brew', exact: true }).click();
   await expect(brewField(page, 'Creation Date')).toBeVisible();
+});
+
+test('opened from the details of a brew, the method is a dialog that Back closes', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await brewCardAction(page, 'favourite', 'Details');
+  await detailDefinition(page, 'Preparation').getByRole('button').click();
+
+  const detail = preparationDetailPage(page);
+  await expect(
+    detail.getByRole('heading', { level: 2, name: BREW_PREPARATIONS.v60 }),
+  ).toBeVisible();
+  await expect(detailTitle(page, detail)).toHaveText('Preparation');
+  await expect(detailBarButton(page, 'Edit', detail)).toHaveAccessibleName(
+    'Edit preparation',
+  );
+
+  await detailBarButton(page, 'Back', detail).click();
+  await expect(detail).toHaveCount(0);
+  await expect(detailTitle(page)).toHaveText('Brew');
 });
 
 test('the machine of a method shows its state, and is switched on from its row', async ({
@@ -154,7 +192,7 @@ test('the start view Sanremo YOU opens the machine page after a restart', async 
     .getByRole('button', { name: `Back to ${PREPARATIONS.espresso}` })
     .click();
   await expect(
-    page.getByRole('heading', { level: 1, name: PREPARATIONS.espresso }),
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.espresso }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
 });

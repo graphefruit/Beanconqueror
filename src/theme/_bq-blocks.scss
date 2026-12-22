@@ -1,3 +1,6 @@
+@use 'field-label';
+@use 'bq-mode-colours' as mode;
+
 // Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
 // look. Values come from bq-tokens.scss only.
@@ -86,10 +89,33 @@ $bq-page: ':where(.bq-page):is(html *)';
       margin: 0;
       font-weight: 600;
       letter-spacing: normal;
+    }
 
-      // Its symbol in the colour of its word, e.g. the bin of "Delete" (T2).
-      ion-icon {
-        color: inherit;
+    // A symbol in the colour of its word, e.g. the bin of "Delete" (T2) or
+    // the arrow of a red outline button.
+    ion-button:is(.bq-text, .bq-secondary[color]) ion-icon {
+      color: inherit;
+    }
+
+    // A text action or link in coral without a frame, as ion-button.bq-text
+    // where a plain button or link reads better: "Take the calculated value",
+    // the compatible devices on the website. Its words are not hyphenated.
+    .bq-textlink {
+      min-height: var(--bq-touch-target);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--bq-text-link);
+      font: inherit;
+      font-weight: 600;
+      text-align: start;
+      text-decoration: none;
+      hyphens: manual;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+        outline-offset: var(--bq-focus-ring-offset);
       }
     }
 
@@ -177,9 +203,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     --min-height: var(--bq-touch-target);
   }
 
-  // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44
-  // (V4 2.1); a symbol alone grows with the text, at most to 36.
-  app-header.bq-list-bar ion-toolbar.bq-head ion-button {
+  // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44;
+  // a symbol alone grows with the text, at most to 36. The head of the
+  // Sanremo pages has the same symbols.
+  app-header.bq-list-bar ion-toolbar.bq-head ion-button,
+  app-sr-page-head ion-button {
     --padding-start: 0;
     --padding-end: 0;
     --padding-top: 0;
@@ -191,6 +219,22 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-icon {
       width: min(1.5rem, 36px);
       height: min(1.5rem, 36px);
+    }
+  }
+
+  // The head of the live view on the page, Back and View 44 × 44
+  // beside the preparation in 17/600.
+  app-header.bq-live-head ion-toolbar.bq-head {
+    --background: var(--bq-surface-page);
+
+    ion-buttons ion-button.button-has-icon-only {
+      width: var(--bq-touch-target);
+      height: var(--bq-touch-target);
+    }
+
+    ion-title {
+      font-size: var(--bq-type-backlink);
+      font-weight: 600;
     }
   }
 
@@ -208,6 +252,28 @@ $bq-page: ':where(.bq-page):is(html *)';
       text-align: center;
       white-space: nowrap;
     }
+
+    // What the title stands for ("Own fields"): quiet below it.
+    ion-title .subtitle {
+      font-size: var(--bq-type-head-subtitle);
+      font-weight: 400;
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+  }
+
+  // Ionic's md mode lays the title out after the buttons, so beside Back
+  // alone it sat right of the middle. Beside Back alone it is centred over the
+  // whole bar, as far from both edges as Back reaches (48 and the 4 + 4 of bar
+  // and buttons), so a long title ends before Back. Taps go through to Back.
+  ion-toolbar.bq-head:has(
+      ion-buttons[slot='start'] > ion-back-button:only-child
+    ):not(.bq-head--main):not(:has(ion-buttons[slot='end'] > *, .bq-backlink))
+    ion-title {
+    position: absolute;
+    inset: 0;
+    padding-inline: calc(var(--bq-space-12) + var(--bq-space-2));
+    pointer-events: none;
   }
 
   // The title of a form grows with the text and wraps instead of ending in
@@ -245,27 +311,17 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-size: var(--bq-type-backlink);
   }
 
-  // The title of a list in its bar once it has scrolled away (V5 T3 point
-  // 1): 17/600 after Back, one line; it leads to the top.
-  ion-toolbar.bq-head .bq-bar-title {
-    min-width: 0;
-    min-height: var(--bq-touch-target);
-    padding: 0 var(--bq-space-2);
-    overflow: hidden;
-    border: 0;
-    border-radius: var(--bq-radius-tile);
-    background: transparent;
-    color: var(--bq-text-primary);
-    font-size: var(--bq-type-backlink);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: calc(-1 * var(--bq-focus-ring-width));
-    }
+  // Once the title of a list sits in its bar, a hairline parts the bar from
+  // the list scrolling below it. Drawn as a line below the header, as
+  // app.scss takes every shadow off the header.
+  ion-header:has(app-bar-title > button:not([hidden]))::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    display: block;
+    height: 1px;
+    background: var(--bq-border-card);
   }
 
   ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {
@@ -331,6 +387,18 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-weight: 600;
   }
 
+  // A card reached by keyboard or screen reader scrolls clear of the "+".
+  ion-content:has(app-virtual-list.clear-of-add-button)::part(scroll) {
+    scroll-padding-block-end: var(--bq-clear-of-add);
+  }
+
+  // A card of example values in a preview: no entry, so its edge is dashed.
+  .bq-sample-card {
+    outline: 1px dashed var(--bq-border-strong);
+    outline-offset: -1px;
+    border-radius: var(--bq-radius-card);
+  }
+
   // ── Section title above a card of rows ────────────────────────────────────
   // Its text lines up with the edge of the card below.
   .bq-section-title {
@@ -342,6 +410,193 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-secondary);
   }
 
+  // A row of a form that opens a sheet or a page: its label (14) over the
+  // value (17/600), or the value alone, and › at the end.
+  .bq-pick {
+    display: flex;
+    align-items: center;
+    gap: var(--bq-space-2);
+    width: 100%;
+    min-height: var(--bq-touch-target);
+    padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-4);
+    border: 0;
+    background: transparent;
+    color: var(--bq-text-primary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    > ion-icon {
+      flex: none;
+      color: var(--bq-text-secondary);
+    }
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+      border-radius: var(--bq-radius-tile);
+    }
+  }
+
+  .bq-pick-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  .bq-pick-label,
+  .bq-pick-note {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .bq-pick-value {
+    font-size: var(--bq-type-live-value);
+    font-weight: 600;
+    line-height: var(--bq-leading-subhead);
+  }
+
+  // Nothing chosen: "–" like an empty field.
+  .bq-pick-value.empty {
+    font-weight: 400;
+    color: var(--bq-text-placeholder);
+  }
+
+  // A row of 48 that opens a choice: its name, the value in the text colour
+  // at the end (below the name where both do not fit), and ›.
+  .bq-pick.row {
+    gap: var(--bq-space-3);
+    min-height: var(--bq-space-12);
+  }
+
+  .bq-pick-line {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--bq-space-3);
+    min-width: 0;
+  }
+
+  // In the size of the labels of the cells, as every label of a form.
+  .bq-pick-name {
+    flex: 1 0 auto;
+    max-width: 100%;
+    @include field-label.field-label;
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+
+  .bq-pick-shown {
+    margin-inline-start: auto;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-primary);
+    text-align: end;
+    overflow-wrap: break-word;
+
+    &.empty {
+      color: var(--bq-text-placeholder);
+    }
+  }
+
+  // An action rather than a choice, e.g. "Edit roast ›".
+  .bq-pick-action {
+    font-weight: 600;
+  }
+
+  // A row cell at large text: the value below its label at the text edge
+  // (the page knows the size).
+  .bq-large app-cell.beside {
+    .label {
+      flex-basis: 100%;
+    }
+
+    .line {
+      margin-inline-start: 0;
+    }
+
+    .value {
+      text-align: start;
+    }
+  }
+
+  // At large text the value stands below its name, as in the field rows.
+  .bq-large .bq-pick-name {
+    flex-basis: 100%;
+  }
+
+  .bq-large .bq-pick-shown {
+    margin-inline-start: 0;
+    text-align: start;
+  }
+
+  // The title of a form centred in its head, beside the × at the start.
+  ion-toolbar.bq-head .bq-form-title.centred {
+    padding-inline-end: var(--bq-space-12);
+    text-align: center;
+    hyphens: manual;
+  }
+
+  // A switch of a form page off as an outline on the card, on in the accent.
+  ion-toggle.bq-form-toggle {
+    --track-background: var(--bq-surface-card);
+    --handle-background: var(--bq-border-strong);
+  }
+
+  ion-toggle.bq-form-toggle::part(track) {
+    box-shadow: inset 0 0 0 var(--bq-toggle-border-width)
+      var(--bq-border-strong);
+  }
+
+  ion-toggle.bq-form-toggle.toggle-checked::part(track) {
+    box-shadow: none;
+  }
+
+  // A label as every label of a form; words break between each other only.
+  ion-toggle.bq-form-toggle::part(label) {
+    @include field-label.field-label;
+    hyphens: manual;
+    overflow-wrap: normal;
+  }
+
+  // At large text the switch grows with it, as the rows around it do.
+  .bq-large ion-toggle.bq-form-toggle {
+    --handle-width: calc(
+      var(--bq-toggle-handle-size) + var(--bq-space-1) * 1.5
+    );
+    --handle-height: calc(
+      var(--bq-toggle-handle-size) + var(--bq-space-1) * 1.5
+    );
+  }
+
+  .bq-large ion-toggle.bq-form-toggle::part(track) {
+    width: calc(var(--bq-toggle-width) + var(--bq-space-3));
+    height: calc(var(--bq-toggle-height) + var(--bq-space-2));
+  }
+
+  // Stacked at large text: the label keeps its size, Ionic would shrink it.
+  ion-toggle.bq-form-toggle.toggle-label-placement-stacked::part(label) {
+    max-width: 100%;
+    margin-bottom: var(--bq-space-1);
+    transform: none;
+    text-align: start;
+  }
+
+  // The head of a group of a form page (bean, green bean, roast): 18/700,
+  // 20 below the card above it.
+  .bq-form-group-title {
+    margin: 0;
+    padding: calc(var(--bq-space-1) * 5)
+      calc(var(--bq-gutter) + var(--bq-space-1)) 0;
+    font-size: var(--bq-type-lead);
+    font-weight: 700;
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-primary);
+  }
+
   // A sentence that leads into a page, above its first card. Its words fit a
   // line; hyphenated they only read worse ("usu-ally").
   .bq-lead {
@@ -351,6 +606,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-size: var(--bq-type-caption);
     line-height: var(--bq-leading-caption);
     color: var(--bq-text-secondary);
+  }
+
+  // The fixed foot of a sheet: its actions apart from the content by a
+  // hairline, on the colour of the sheet (filter sheet, AI import problems).
+  .bq-sheet-foot {
+    padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+    border-block-start: 1px solid var(--bq-border-card);
+    background: var(--bq-surface-sheet);
   }
 
   // ── A card of content that is no rows, e.g. a chart or a choice ─────────
@@ -411,8 +674,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
-      width: var(--bq-space-8);
-      height: var(--bq-space-8);
+      width: var(--bq-row-symbol);
+      height: var(--bq-row-symbol);
       margin-inline-end: var(--bq-space-3);
       border-radius: var(--bq-radius-pill);
       background: var(--bq-surface-icon);
@@ -423,6 +686,12 @@ $bq-page: ':where(.bq-page):is(html *)';
         font-size: var(--bq-space-4);
         color: inherit;
       }
+    }
+
+    // The picture of an entry at the start of a row keeps the gap of the
+    // symbols to its name.
+    app-thumb[slot='start'] {
+      margin-inline-end: var(--bq-space-3);
     }
 
     // The row of what is shown beside the list (tablet): area and an ink
@@ -500,18 +769,30 @@ $bq-page: ':where(.bq-page):is(html *)';
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    > ion-item:first-of-type::part(native),
-    > ion-item:first-of-type
+    // Rows may come from a component of their own that wraps their
+    // ion-items (the log link and the reset of a device, a rating scale, a
+    // group of radios): its first and last row count as the outer rows, and a
+    // row next to it does not. Folded rows (.bq-fold) lie below their head, so
+    // they never start the card.
+    &:not([slot='content'])
+      > ion-item:first-of-type:not(:not(ion-item):has(> ion-item) ~ *),
+    &:not([slot='content'])
+      > :not(ion-item):has(> ion-item):first-child
+      > ion-item:first-of-type {
+      &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-      border-start-start-radius: var(--bq-radius-card);
-      border-start-end-radius: var(--bq-radius-card);
+        border-start-start-radius: var(--bq-radius-card);
+        border-start-end-radius: var(--bq-radius-card);
+      }
     }
 
-    > ion-item:last-of-type::part(native),
-    > ion-item:last-of-type
+    > ion-item:last-of-type:not(:has(~ :not(ion-item) > ion-item)),
+    > :not(ion-item):has(> ion-item):last-child > ion-item:last-of-type {
+      &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-      border-end-start-radius: var(--bq-radius-card);
-      border-end-end-radius: var(--bq-radius-card);
+        border-end-start-radius: var(--bq-radius-card);
+        border-end-end-radius: var(--bq-radius-card);
+      }
     }
 
     // A choice sheet: rows with ion-radio, the chosen one in ink; boxes, too.
@@ -519,10 +800,57 @@ $bq-page: ':where(.bq-page):is(html *)';
       --color-checked: var(--bq-text-primary);
     }
 
-    // A slider on its own row under its label, in ink.
+    // A choice in a sheet: name and hint of each value wrap, the hint quiet
+    // below the name (choice, view, model, grinder and place sheets).
+    &.bq-choice {
+      ion-radio::part(label) {
+        white-space: normal;
+      }
+
+      .label,
+      .hint {
+        display: block;
+      }
+
+      .hint {
+        font-size: var(--bq-type-caption);
+        line-height: var(--bq-leading-caption);
+        color: var(--bq-text-secondary);
+      }
+    }
+
+    // The rows of a choice sheet: the circle first, 12 before the name, the
+    // name 17, a line across the card between rows, 4 above and below the
+    // text. Ionic adds the padding to the least height: 40 and 8 make the 48
+    // of a row of one line.
+    &.bq-choice-rows {
+      ion-item {
+        --min-height: calc(48px - 2 * var(--bq-space-1));
+        --padding-top: var(--bq-space-1);
+        --padding-bottom: var(--bq-space-1);
+      }
+
+      ion-item + ion-item {
+        border-top: 1px solid var(--bq-border-subtle);
+      }
+
+      // Ionic's label keeps 10 above and below and 16 off the circle.
+      ion-radio::part(label) {
+        margin-block: 0;
+        margin-inline-start: var(--bq-space-3);
+      }
+
+      // 17 as the names of the sheet rows of the concept; the scale has no
+      // step for it.
+      .label {
+        font-size: 1.0625rem;
+        line-height: var(--bq-leading-caption);
+      }
+    }
+
+    // A slider on its own row under its label, in the accent of every
+    // slider of the app (app.scss).
     ion-range {
-      --bar-background-active: var(--bq-text-primary);
-      --knob-background: var(--bq-text-primary);
       width: 100%;
     }
 
@@ -538,8 +866,30 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // Ionic draws the label above a slider at 75 % and its value at 12, and
+    // insets a slider in a row by 18 against a cut-off knob, which moved its
+    // label off the start of the other rows. Label and value take the size of
+    // the other labels, the label starts where they do and wraps instead of
+    // ending in "…"; the knob at its smallest value ends there.
     ion-range::part(label) {
+      max-width: 100%;
+      transform: none;
       color: var(--bq-text-primary);
+      font-size: var(--bq-type-body);
+      line-height: var(--bq-leading-body);
+      white-space: normal;
+    }
+
+    ion-range > [slot] {
+      font-size: var(--bq-type-body);
+    }
+
+    ion-range.range-item-start-adjustment {
+      padding-inline-start: calc(var(--knob-size) / 2);
+
+      &::part(label) {
+        margin-inline-start: calc(var(--knob-size) / -2);
+      }
     }
 
     // A field ends in its underline, which keeps off the card edge like the
@@ -553,6 +903,69 @@ $bq-page: ':where(.bq-page):is(html *)';
       --checkbox-background-checked: var(--bq-text-primary);
       --border-color-checked: var(--bq-text-primary);
       --checkmark-color: var(--bq-surface-card);
+    }
+  }
+
+  // ── Rows folded under a head: ion-accordion-group.bq-fold ────────────────
+  // Head and rows are one card that opens as a whole, as in the concept: the
+  // head is its first row, the rows of the content belong to it.
+  ion-accordion-group.bq-fold {
+    display: block;
+    margin-inline: var(--bq-gutter);
+    overflow: hidden;
+    border: 1px solid var(--bq-card-edge);
+    border-radius: var(--bq-radius-card);
+    background: var(--bq-surface-card);
+    box-shadow: var(--bq-shadow-card);
+
+    ion-accordion {
+      background: none;
+    }
+
+    ion-item[slot='header'] {
+      --background: var(--bq-surface-card);
+      --min-height: 48px;
+      --padding-start: var(--bq-card-pad);
+      --inner-padding-end: var(--bq-card-pad);
+    }
+
+    // The first head starts the card, a closed last head ends it: they round
+    // like the card, so does the focus ring on the row, and no line ends it.
+    ion-accordion:first-of-type > ion-item[slot='header'] {
+      &,
+      &::part(native) {
+        border-start-start-radius: var(--bq-radius-card);
+        border-start-end-radius: var(--bq-radius-card);
+      }
+    }
+
+    // Open, a line divides the head from its rows like the rows of a card;
+    // Ionic takes it away.
+    ion-accordion:is(.accordion-expanding, .accordion-expanded)
+      > ion-item[slot='header'] {
+      --border-width: 0 0 1px 0;
+    }
+
+    ion-accordion.accordion-collapsed:last-of-type > ion-item[slot='header'] {
+      --border-width: 0;
+      --inner-border-width: 0;
+
+      &,
+      &::part(native) {
+        border-end-start-radius: var(--bq-radius-card);
+        border-end-end-radius: var(--bq-radius-card);
+      }
+    }
+
+    .ion-accordion-toggle-icon {
+      color: var(--bq-text-secondary);
+    }
+
+    ion-list.bq-rows {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
     }
   }
 
@@ -602,22 +1015,32 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
-  // As high as its content, at most the screen; an ion-content inside sizes to
-  // its content because --height is auto.
+  // As high as its content, at most 90 % of the screen, so the page above
+  // stays in sight on a small phone; an ion-content inside sizes to its
+  // content because --height is auto. In dark mode a hairline marks its top
+  // edge against the dimmed page.
   ion-modal.bq-sheet {
     --height: auto;
-    --max-height: calc(100% - var(--bq-space-8));
+    --max-height: 90%;
     --background: var(--bq-surface-sheet);
 
     :is(ion-content, ion-toolbar) {
       --background: var(--bq-surface-sheet);
     }
+
+    // Drawn above the edge: an inset shadow would lie under the head, a
+    // border would add to the height.
+    &::part(content) {
+      box-shadow: var(--bq-sheet-edge);
+    }
   }
 
   // A sheet that scrolls, e.g. "Sort and filter": 90 % of the screen, with
-  // its fixed foot in view.
+  // its fixed foot in view. The 90 % comes from --max-height: with a height
+  // of 100 % Ionic takes the sheet as full screen and does not lay the page
+  // out once more to measure it while it opens.
   ion-modal.bq-sheet.bq-sheet--tall {
-    --height: 90%;
+    --height: 100%;
   }
 
   // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
@@ -626,24 +1049,43 @@ $bq-page: ':where(.bq-page):is(html *)';
     --max-height: 90%;
   }
 
-  // Tablets: an input sheet is a centred dialog (W14). It opens without
-  // breakpoints there, so it is no .modal-sheet.
-  // Over another modal (e.g. "Enter code" over "Scan pack") Ionic takes the
-  // dimming away; a dialog always dims what lies behind it. Its hairline keeps
-  // its edge where the scrim and the dialog are close (dark mode).
+  // Tablets: an input sheet is a centred dialog. It opens without breakpoints
+  // there, so it is no .modal-sheet. It keeps 32 above and below on a short
+  // screen. Over another modal (e.g. "Enter code" over "Scan pack") Ionic
+  // takes the dimming away; a dialog always dims what lies behind it.
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
-    --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
-    --max-height: 80%;
+    --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
+    --max-height: min(90%, calc(100% - 2 * var(--bq-space-8)));
     --backdrop-opacity: var(--ion-backdrop-opacity);
 
-    &.bq-action-sheet {
-      --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
+    // A sheet keeps the 16 of a phone, not the edge of a tablet page (the
+    // reading column of app.scss leaves sheets out), so its title and content
+    // start at the same edge.
+    .ion-page {
+      --bq-gutter: var(--bq-space-4);
+      --bq-content-inset: 0px;
     }
 
     // app.scss squares every modal on wide screens (--border-radius with
     // !important), so the dialog is rounded on its part.
     &::part(content) {
-      border: 1px solid var(--bq-overlay-border);
+      border-radius: var(--bq-radius-card);
+    }
+  }
+
+  // The details of a brew or bean: the whole screen of a phone, a window of
+  // 680 over the list on a tablet, 24 from its edges.
+  ion-modal.bq-detail-modal {
+    --width: 100%;
+    --height: 100%;
+  }
+
+  &.bq-tablet ion-modal.bq-detail-modal {
+    --width: min(680px, calc(100% - 2 * var(--bq-space-6)));
+    --height: calc(100% - 2 * var(--bq-space-6));
+    --backdrop-opacity: var(--ion-backdrop-opacity);
+
+    &::part(content) {
       border-radius: var(--bq-radius-card);
     }
   }
@@ -721,10 +1163,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-icon {
       width: 80%;
       height: 80%;
-      filter: drop-shadow(1px 0 0 var(--il-kante))
-        drop-shadow(-1px 0 0 var(--il-kante))
-        drop-shadow(0 1px 0 var(--il-kante))
-        drop-shadow(0 -1px 0 var(--il-kante));
+      @include mode.illustration-edge;
     }
 
     // The photo of a machine, whole on its tile.
@@ -793,7 +1232,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
   // A list of terms: label at the start, value at the end of each line, at
-  // the edge of the buttons above; at large text sizes the value moves below.
+  // the edge of the buttons below; at large text sizes the value moves below.
   .bq-facts {
     display: flex;
     flex-direction: column;
@@ -865,6 +1304,17 @@ $bq-page: ':where(.bq-page):is(html *)';
     --padding-top: var(--bq-space-2);
     --padding-bottom: var(--bq-space-2);
     margin: 0;
+  }
+
+  // A field whose hint is shown above it: Ionic's helper text below it only
+  // describes the field to screen readers (aria-describedby).
+  ion-textarea.bq-hint-said .textarea-bottom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   // The focused field: its frame turns into a 2px coral one.

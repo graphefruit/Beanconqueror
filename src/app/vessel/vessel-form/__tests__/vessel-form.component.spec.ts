@@ -13,6 +13,7 @@ import { RequiredFields } from '../../../../services/a11y/required-fields.servic
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { VesselCommands } from '../../../../stores/vessels/vessel-commands';
@@ -122,6 +123,9 @@ describe('VesselFormComponent', () => {
     TestBed.overrideComponent(VesselFormComponent, {
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
+    // The minute timer of the app clock runs as long as the app; started
+    // before a fake clock, it is not a timer the test leaves behind.
+    TestBed.inject(AppClock);
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       VESSEL: {
@@ -291,6 +295,31 @@ describe('VesselFormComponent', () => {
     await form().save();
 
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('adds the vessel once when Save is tapped twice, and disables Save meanwhile', async () => {
+    let added!: (uuid: string) => void;
+    commands.add.and.returnValue(
+      new Promise<string | undefined>((resolve) => (added = resolve)),
+    );
+    show();
+    form().draft.set({ name: 'Glass', weight: '' });
+    const button = () =>
+      element().querySelector<HTMLIonButtonElement>('ion-button.bq-primary');
+
+    const first = form().save();
+    const second = form().save();
+    await second;
+    fixture.detectChanges();
+
+    expect(commands.add.calls.count()).toBe(1);
+    expect(button().disabled).toBeTrue();
+
+    added('new');
+    await first;
+    fixture.detectChanges();
+    expect(closed).toHaveBeenCalledOnceWith(true);
+    expect(button().disabled).toBeFalse();
   });
 
   it('offers no weighing without a connected scale', () => {

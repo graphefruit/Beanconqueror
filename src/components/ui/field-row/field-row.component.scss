@@ -1,0 +1,39 @@
+@use '../../../theme/amount-row';
+@use '../../../theme/field-label';
+
+// A row of 60 to the eye (a control of 44 and 8 above and below it), the
+// label at the text edge of the cells above it, in the size of their labels:
+// every label of a form has one size.
+:host {
+  display: block;
+  padding: var(--bq-space-1) var(--bq-space-4);
+}
+
+.amount {
+  min-height: var(--bq-space-12);
+  font-size: var(--bq-type-body);
+  padding-block: var(--bq-space-1);
+}
+
+.amount-label {
+  flex: 1 0 auto;
+  max-width: 100%;
+  @include field-label.field-label;
+}
+
+// The control's parts take part in the row themselves: a segment sits
+// beside the label while both fit, else below it at its edge, and its hint
+// takes a line of its own at the text edge.
+.amount-in {
+  display: contents;
+}
+
+// At large text the value stands below its label, at its edge.
+.stacked .amount-label {
+  flex-basis: 100%;
+}
+
+// A word about the value, e.g. "not given", quiet after the label.
+.note {
+  color: var(--bq-text-placeholder);
+}

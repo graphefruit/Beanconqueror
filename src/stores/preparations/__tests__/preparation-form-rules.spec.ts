@@ -4,7 +4,9 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { brewFieldSummary } from '../../brews/brew-field-summary-rules';
 import {
-  draftChanged,
+  archivedTools,
+  archiveHint,
+  changedTools,
   draftFieldSummary,
   newPreparationDraft,
   ownFieldsOf,
@@ -13,13 +15,20 @@ import {
   presetFields,
   presetFieldSummary,
   savedPreparation,
+  shownOwnFields,
+  suggestionChips,
+  suggestionsLabel,
+  templateFields,
   toggledTool,
   TOOL_CHIPS_MAX,
   toolChips,
   toolLayout,
+  toolSheet,
   toolSheetSections,
   toolSuggestions,
   toolSummary,
+  toolSummaryText,
+  unstoredTools,
   withChosenTools,
   withOwnFields,
   withPreset,
@@ -30,6 +39,11 @@ import { storedPreparation } from './preparation-fixtures';
 
 const T = PREPARATION_TYPES;
 const S = PREPARATION_STYLE_TYPE;
+
+/** The key with its values, as the texts of these tests. */
+function t(key: string, params?: Record<string, unknown>): string {
+  return params ? `${key} ${JSON.stringify(params)}` : key;
+}
 
 function tool(name: string, uuid: string, archived = false) {
   return { name, archived, config: { uuid, unix_timestamp: 1 } };
@@ -169,21 +183,6 @@ describe('withType', () => {
     expect(changed.name).toBe('Mine');
     expect(changed.note).toBe('kept');
     expect(changed.tools).toEqual([tool('Paper', 't1')]);
-  });
-});
-
-describe('draftChanged', () => {
-  it('is false for the draft as it started, so closing asks nothing', () => {
-    const draft = newPreparationDraft(T.V60, 'V60');
-
-    expect(draftChanged(draft, { ...draft, tools: [] })).toBeFalse();
-  });
-
-  it('is true once a field changed', () => {
-    const draft = newPreparationDraft(T.V60, 'V60');
-
-    expect(draftChanged({ ...draft, note: 'x' }, draft)).toBeTrue();
-    expect(draftChanged({ ...draft, preset: 'all' }, draft)).toBeTrue();
   });
 });
 
@@ -352,6 +351,48 @@ describe('toolLayout and toolSummary', () => {
       offered: 4,
       names: ['Basket', 'WDT'],
     });
+  });
+});
+
+describe('toolSummaryText', () => {
+  it('names up to three chosen tools of the row', () => {
+    const tools = [
+      tool('Basket', 'a'),
+      tool('Leveler', 'b', true),
+      tool('WDT', 'c'),
+    ];
+
+    expect(toolSummaryText(tools, ['Dosing cup'], t)).toBe(
+      'PREPARATION_FORM_TOOLS_SUMMARY {"chosen":2,"offered":4,"names":"Basket, WDT"}',
+    );
+  });
+
+  it('ends with "…" after three names', () => {
+    const tools = ['A', 'B', 'C', 'D'].map((name) => tool(name, name));
+
+    expect(toolSummaryText(tools, [], t)).toBe(
+      'PREPARATION_FORM_TOOLS_SUMMARY {"chosen":4,"offered":4,"names":"A, B, C …"}',
+    );
+  });
+});
+
+describe('suggestionChips and suggestionsLabel', () => {
+  it('says each suggestion as one to add', () => {
+    expect(suggestionChips(['WDT'], t)).toEqual([
+      {
+        name: 'WDT',
+        say: 'PREPARATION_FORM_TOOLS_SUGGESTION_SAY {"name":"WDT"}',
+      },
+    ]);
+  });
+
+  it('names the method, or its type while it has no name', () => {
+    expect(suggestionsLabel(' My V60 ', 'V60', t)).toBe(
+      'PREPARATION_FORM_TOOLS_SUGGESTED {"name":"My V60"}',
+    );
+    expect(suggestionsLabel('  ', 'V60', t)).toBe(
+      'PREPARATION_FORM_TOOLS_SUGGESTED {"name":"V60"}',
+    );
   });
 });
 
@@ -556,6 +597,7 @@ describe('the fields a new method records', () => {
     expect(Object.keys(draft.fields).sort()).toEqual(
       [
         'brew_order',
+        'card_view',
         'default_last_coffee_parameters',
         'manage_parameters',
         'repeat_coffee_parameters',
@@ -615,6 +657,52 @@ describe('toolSheetSections', () => {
       { name: 'Spare ring', brews: 3 },
       { name: 'Old basket', brews: 0 },
       { name: 'WDT', brews: undefined },
+    ]);
+  });
+});
+
+describe('toolSheet', () => {
+  it('shows the sections with their brews and the chosen tools ticked', () => {
+    const tools = [
+      tool('Basket', 'a'),
+      tool('Leveler', 'b', true),
+      tool('Tamper', 'c', true),
+    ];
+    const sheet = toolSheet(
+      tools,
+      ['WDT'],
+      new Map([
+        ['a', 4],
+        ['b', 2],
+      ]),
+      t,
+    );
+
+    expect(sheet.title).toBe('PREPARATION_FORM_TOOLS');
+    expect(sheet.doneLabel).toBe('PREPARATION_FORM_TOOLS_DONE');
+    expect(sheet.addLabel).toBe('PREPARATION_FORM_TOOLS_NEW');
+    expect(sheet.searchLabel).toBe('PREPARATION_FORM_TOOLS_SEARCH');
+    expect(sheet.searchName).toBe('A11Y.SEARCH_PREPARATION_TOOLS');
+    expect(sheet.none('x')).toBe(
+      'PREPARATION_FORM_TOOLS_SEARCH_NONE {"query":"x"}',
+    );
+    expect(sheet.chosen).toEqual(['Basket']);
+    const [chosen, recent, all] = sheet.sections;
+    expect((chosen.title as (count: number) => string)(1)).toBe(
+      'PREPARATION_FORM_TOOLS_CHOSEN {"count":1}',
+    );
+    expect(chosen.options).toEqual([
+      { value: 'Basket', label: 'Basket', count: 4 },
+    ]);
+    expect(recent.title).toBe('PREPARATION_FORM_TOOLS_RECENT');
+    expect(recent.options).toEqual([
+      { value: 'Leveler', label: 'Leveler', count: 2 },
+    ]);
+    expect(all.title).toBe('PREPARATION_FORM_TOOLS_ALL');
+    expect(all.options).toEqual([
+      { value: 'Leveler', label: 'Leveler', count: 2 },
+      { value: 'Tamper', label: 'Tamper', count: 0 },
+      { value: 'WDT', label: 'WDT', count: undefined },
     ]);
   });
 });
@@ -679,5 +767,181 @@ describe('withStoredTools', () => {
       tool('Leveler', 'd'),
       tool('Melodrip', 'new-1'),
     ]);
+  });
+});
+
+describe('the fields of a method as its dialog shows them', () => {
+  let template: Settings;
+
+  beforeEach(() => {
+    template = new Settings();
+    template.manage_parameters.tds = true;
+    template.visible_list_view_parameters.water = true;
+  });
+
+  it('copies all sets of the template, which later changes do not reach', () => {
+    const fields = templateFields(template);
+
+    expect(fields.manage_parameters.tds).toBeTrue();
+    expect(fields.visible_list_view_parameters.water).toBeTrue();
+    expect(JSON.stringify(fields.brew_order)).toBe(
+      JSON.stringify(template.brew_order),
+    );
+    fields.manage_parameters.tds = false;
+    expect(template.manage_parameters.tds).toBeTrue();
+    // Only the sets: the template may be the whole settings.
+    expect(Object.keys(fields).sort()).toEqual([
+      'brew_order',
+      'card_view',
+      'default_last_coffee_parameters',
+      'manage_parameters',
+      'repeat_coffee_parameters',
+      'visible_list_view_parameters',
+    ]);
+  });
+
+  it('copies the views of the card of the template, those as delivered as such', () => {
+    template.card_view = { compact: ['brew_time'], order: ['tds'] };
+
+    const fields = templateFields(template);
+
+    expect(fields.card_view).toEqual({
+      compact: ['brew_time'],
+      order: ['tds'],
+    });
+    fields.card_view?.compact?.push('water');
+    expect(template.card_view.compact).toEqual(['brew_time']);
+    // Without views of its own the template still gives them, so that a
+    // method taking its fields keeps no views of before.
+    expect(templateFields(new Settings()).card_view).toEqual({});
+  });
+
+  it('keeps the views of the card with the own fields of a method', () => {
+    const method = storedPreparation('');
+    expect(ownFieldsOf(method).card_view).toEqual({});
+    method.card_view = { detailed: ['water'] };
+
+    const own = ownFieldsOf(method);
+
+    expect(own.card_view).toEqual({ detailed: ['water'] });
+    own.card_view?.detailed?.push('tds');
+    expect(method.card_view.detailed).toEqual(['water']);
+  });
+
+  it('shows the fields of the template for a method that follows it, not its hidden own ones', () => {
+    const method = storedPreparation('');
+    method.use_custom_parameters = false;
+    method.manage_parameters.tds = false;
+
+    const shown = shownOwnFields(method, template);
+
+    expect(shown.use_custom_parameters).toBeFalse();
+    expect(shown.manage_parameters.tds).toBeTrue();
+    expect(shown.visible_list_view_parameters.water).toBeTrue();
+    // The method itself keeps its own until a change is stored.
+    expect(method.manage_parameters.tds).toBeFalse();
+  });
+
+  it('shows a copy of the own fields of a method that has them', () => {
+    const method = storedPreparation('');
+    method.use_custom_parameters = true;
+    method.manage_parameters.tds = false;
+
+    const shown = shownOwnFields(method, template);
+
+    expect(shown).toEqual(ownFieldsOf(method));
+    shown.manage_parameters.tds = true;
+    expect(method.manage_parameters.tds).toBeFalse();
+  });
+});
+
+describe('changedTools', () => {
+  it('finds the tools added, taken off or chosen again in the form, as stored', () => {
+    const stored = [
+      tool('Paper', 'a'),
+      tool('Cloth', 'b', true),
+      tool('Kettle', 'c'),
+    ];
+    const tools = [
+      tool('Paper', 'a', true),
+      tool('Cloth', 'b'),
+      tool('Kettle', 'c'),
+      tool('Melodrip', 'new-1'),
+    ];
+
+    expect(changedTools(tools, stored)).toEqual([
+      tool('Paper', 'a', true),
+      tool('Cloth', 'b'),
+      tool('Melodrip', 'new-1'),
+    ]);
+    expect(changedTools(stored, stored)).toEqual([]);
+  });
+});
+
+describe('archivedTools', () => {
+  it('finds the tools current before and archived now, in their order', () => {
+    const before = [
+      tool('Paper', 'a'),
+      tool('Cloth', 'b', true),
+      tool('Kettle', 'c'),
+      tool('Melodrip', 'new-1'),
+    ];
+    const after = [
+      tool('Paper', 'a', true),
+      tool('Cloth', 'b', true),
+      tool('Kettle', 'c', true),
+      tool('Scale', 'new-2', true),
+    ];
+
+    expect(archivedTools(before, after)).toEqual([
+      tool('Paper', 'a', true),
+      tool('Kettle', 'c', true),
+    ]);
+    expect(archivedTools(before, before)).toEqual([]);
+  });
+});
+
+describe('archiveHint', () => {
+  const before = [tool('Paper', 'a'), tool('Cloth', 'b'), tool('Kettle', 'c')];
+  const uses = new Map([
+    ['a', 2],
+    ['b', 1],
+  ]);
+  const hint = (after: typeof before) =>
+    archiveHint(before, after, () => uses, 'en', t);
+
+  it('says nothing when no stored tool is archived', () => {
+    expect(hint(before)).toBeUndefined();
+  });
+
+  it('counts the brews only for one archived tool', () => {
+    const read = jasmine.createSpy('uses').and.returnValue(uses);
+    const several = [tool('Paper', 'a', true), tool('Cloth', 'b', true)];
+
+    archiveHint(before, before, read, 'en', t);
+    archiveHint(before, several, read, 'en', t);
+
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('names one tool and the brews that keep it', () => {
+    expect(hint([tool('Paper', 'a', true), ...before.slice(1)])).toBe(
+      'PREPARATION_FORM_TOOL_ARCHIVES_KEPT_OTHER {"name":"Paper","count":2}',
+    );
+    expect(hint([before[0], tool('Cloth', 'b', true), before[2]])).toBe(
+      'PREPARATION_FORM_TOOL_ARCHIVES_KEPT_ONE {"name":"Cloth","count":1}',
+    );
+  });
+
+  it('names one tool without brews alone', () => {
+    expect(hint([...before.slice(0, 2), tool('Kettle', 'c', true)])).toBe(
+      'PREPARATION_FORM_TOOL_ARCHIVES {"name":"Kettle"}',
+    );
+  });
+
+  it('counts several tools', () => {
+    expect(
+      hint([tool('Paper', 'a', true), tool('Cloth', 'b', true), before[2]]),
+    ).toBe('PREPARATION_FORM_TOOLS_ARCHIVE_SEVERAL_OTHER {"count":2}');
   });
 });

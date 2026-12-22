@@ -2,7 +2,7 @@ import moment from 'moment';
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
+import { EquipmentUsage, lastUseOf } from '../brews/brew-usage-rules';
 import { ListPicture, listPicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 import { lastUsedText } from '../mills/mill-card-rules';
@@ -82,6 +82,17 @@ export interface DateFormats {
   readonly withYear: string;
 }
 
+/** The format of the day of unix seconds `at`: with the year only outside the year of `now`. */
+export function formatOfYear(
+  at: number | undefined,
+  formats: DateFormats,
+  now: moment.Moment,
+): string {
+  return at !== undefined && moment.unix(at).isSame(now, 'year')
+    ? formats.date
+    : formats.withYear;
+}
+
 /** Today and yesterday as words within the sentence "412 brews · today". */
 const SENTENCE_WORDS: Readonly<Record<string, string>> = {
   TODAY: 'PREPARATION_LIST_TODAY',
@@ -97,12 +108,11 @@ export function preparationLastUsed(
   at: number | undefined,
   t: (key: string) => string,
   formats: DateFormats,
-  now: moment.Moment = moment(),
+  now: moment.Moment,
 ): string | undefined {
-  const thisYear = at !== undefined && moment.unix(at).isSame(now, 'year');
   return lastUsedText(
     at,
-    thisYear ? formats.date : formats.withYear,
+    formatOfYear(at, formats, now),
     (key) => t(SENTENCE_WORDS[key] ?? key),
     now,
   );

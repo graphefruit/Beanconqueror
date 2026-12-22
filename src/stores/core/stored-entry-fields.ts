@@ -1,3 +1,5 @@
+import { storedNumber } from '../../classes/storedFields';
+
 /**
  * Whether a stored entry is an object. A damaged entry that is none, such as
  * null from a broken backup, belongs to nothing and is skipped.
@@ -27,10 +29,22 @@ export function numberField(
   entry: Record<string, unknown>,
   key: string,
 ): number {
-  const value = field(entry, key, 0);
-  const number =
-    typeof value === 'string' && value.trim() !== ''
-      ? Number(value.trim().replace(',', '.'))
-      : value;
-  return typeof number === 'number' && Number.isFinite(number) ? number : 0;
+  return storedNumber(field(entry, key, 0));
+}
+
+/**
+ * A text field of a stored entry as text. Older data and imports keep some
+ * texts as a number (a grind size 15) or null; text methods throw on those.
+ * A number becomes its text; anything else that is no text is empty.
+ */
+export function textField(entry: Record<string, unknown>, key: string): string {
+  return asText(field(entry, key, ''));
+}
+
+/** A stored value as text, as `textField` reads a field. */
+export function asText(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return typeof value === 'string' ? value : '';
 }

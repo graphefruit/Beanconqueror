@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed } from './support/beans';
+import { closeBeanPage, dialogsClosed } from './support/beans';
 import {
   answerAnalyticsRequests,
   DAY_SECONDS,
@@ -175,7 +175,7 @@ test.describe('welcome dialog', () => {
         includeHidden: true,
       }),
     ).toBeAttached();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await closeBeanPage(page);
 
     await expectWelcomeStep(page, 3, 'Add preparation', 'Preparation');
   });
@@ -228,54 +228,44 @@ test.describe('analytics question', () => {
 
 test.describe('reminder to share analytics', () => {
   const ASKED_LONG_AGO = { matomo_analytics_last_question: 0 };
+  const REMINDER = 'Your coffee journey';
 
-  /** The button to decline, named with the seconds left until it can be tapped. */
-  function decline(page: Page) {
-    return page.getByRole('button', { name: /^Don't activate/ });
+  /**
+   * The unix seconds `months` calendar months before now, in the time zone of the browser, which
+   * counts them.
+   */
+  async function monthsAgo(page: Page, months: number): Promise<number> {
+    return page.evaluate(
+      ([now, back]) => {
+        const date = new Date(now);
+        date.setMonth(date.getMonth() - back);
+        return Math.floor(date.getTime() / 1000);
+      },
+      [FIRST_RUN_NOW.getTime(), months],
+    );
   }
 
-  /** Its text, which is in the light DOM of the Ionic button, around the native button. */
-  function declineLabel(page: Page) {
-    return page.locator('ion-button', { hasText: /^Don't activate/ });
-  }
-
-  async function secondsLeft(page: Page): Promise<number> {
-    const name = await declineLabel(page).textContent();
-    // \s also matches the no-break spaces around the dash.
-    const match = /-\s*(\d+)/.exec(name ?? '');
-    return match ? Number(match[1]) : 0;
-  }
-
-  test('counts down ten seconds before no can be tapped', async ({ page }) => {
+  test('offers both answers alike and at once, and stores no', async ({
+    page,
+  }) => {
     await startWith(page, { beans: 20, settings: ASKED_LONG_AGO });
 
-    const dialog = page.getByRole('dialog', { name: 'Analytics & Tracking' });
-    await expect(dialog).toBeVisible();
-    // Stop the clock to step through the countdown. The margin keeps the pause in the future
-    // on a busy machine; the test reads the seconds left after pausing.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
-    await expect(decline(page)).toBeDisabled();
-    const left = await secondsLeft(page);
-    expect(left).toBeGreaterThan(0);
-    expect(left).toBeLessThanOrEqual(10);
-    if (left > 1) {
-      await page.clock.runFor(1000);
-      await expect(declineLabel(page)).toHaveText(
-        new RegExp(`^Don't activate\\s*-\\s*${left - 1}$`),
-      );
-      await expect(decline(page)).toBeDisabled();
-    }
+    await expect(page.getByRole('dialog', { name: REMINDER })).toBeVisible();
+    const decline = page.getByRole('button', {
+      name: "Don't activate",
+      exact: true,
+    });
+    await expect(decline).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: 'Activate', exact: true }),
+    ).toBeEnabled();
+    await expect(
+      page.getByText(
+        'Change it any time under Profile › Privacy & connections.',
+      ),
+    ).toBeVisible();
 
-    await page.clock.runFor(left * 1000);
-    await expect(decline(page)).toBeEnabled();
-    await expect(declineLabel(page)).toHaveText(/^Don't activate$/);
-    // The countdown has ended: further seconds change nothing.
-    await page.clock.runFor(5000);
-    await expect(declineLabel(page)).toHaveText(/^Don't activate$/);
-
-    // Closing the dialog runs on the clock.
-    await page.clock.resume();
-    await decline(page).click();
+    await decline.click();
     await dialogsClosed(page);
     const settings = await storedAnalytics(page);
     expect(settings?.matomo_analytics).toBe(false);
@@ -284,26 +274,28 @@ test.describe('reminder to share analytics', () => {
     );
   });
 
-  test('names the beans and brews of the installation', async ({ page }) => {
+  test('names the beans and brews of the installation as a list', async ({
+    page,
+  }) => {
     await startWith(page, { brews: 100, settings: ASKED_LONG_AGO });
 
+    await expect(page.getByRole('dialog', { name: REMINDER })).toBeVisible();
+    // The content is slotted, outside the element with the role. Each tile is said as one text.
+    const tiles = page.getByRole('listitem');
+    await expect(tiles).toHaveCount(2);
     await expect(
-      page.getByRole('dialog', { name: 'Analytics & Tracking' }),
-    ).toBeVisible();
+      tiles.nth(0).getByText('1 Bean', { exact: true }),
+    ).toBeAttached();
     await expect(
-      page.getByText(
-        'Wow! You have already discovered 1 beans and brewed 100 delicious cups of coffee from them.',
-      ),
-    ).toBeVisible();
+      tiles.nth(1).getByText('100 Brews', { exact: true }),
+    ).toBeAttached();
   });
 
   test('switches analytics on right away', async ({ page }) => {
     await answerAnalyticsRequests(page);
     await startWith(page, { beans: 20, settings: ASKED_LONG_AGO });
 
-    await expect(
-      page.getByRole('dialog', { name: 'Analytics & Tracking' }),
-    ).toBeVisible();
+    await expect(page.getByRole('dialog', { name: REMINDER })).toBeVisible();
     await page.getByRole('button', { name: 'Activate', exact: true }).click();
     await dialogsClosed(page);
 
@@ -318,44 +310,50 @@ test.describe('reminder to share analytics', () => {
   for (const { name, data, shown } of [
     {
       name: 'fewer than 20 beans and 100 brews',
-      data: { beans: 19, brews: 99, settings: ASKED_LONG_AGO },
-      shown: false,
-    },
-    {
-      name: 'the last question 29 days ago',
-      data: {
-        beans: 20,
-        settings: {
-          matomo_analytics_last_question: DAYS_AGO(29),
-        },
-      },
+      data: async () => ({ beans: 19, brews: 99, settings: ASKED_LONG_AGO }),
       shown: false,
     },
     {
       name: 'the last question 30 days ago',
-      data: {
+      data: async () => ({
+        beans: 20,
+        settings: { matomo_analytics_last_question: DAYS_AGO(30) },
+      }),
+      shown: false,
+    },
+    {
+      name: 'the last question a minute less than two months ago',
+      data: async (page: Page) => ({
         beans: 20,
         settings: {
-          matomo_analytics_last_question: DAYS_AGO(30),
+          matomo_analytics_last_question: (await monthsAgo(page, 2)) + 60,
         },
-      },
+      }),
+      shown: false,
+    },
+    {
+      name: 'the last question two months ago',
+      data: async (page: Page) => ({
+        beans: 20,
+        settings: { matomo_analytics_last_question: await monthsAgo(page, 2) },
+      }),
       shown: true,
     },
     {
       name: 'analytics switched on',
-      data: {
+      data: async () => ({
         beans: 20,
         settings: { ...ASKED_LONG_AGO, matomo_analytics: true },
-      },
+      }),
       shown: false,
     },
   ]) {
     test(`is ${shown ? '' : 'not '}shown with ${name}`, async ({ page }) => {
       await answerAnalyticsRequests(page);
-      await startWith(page, data);
+      await startWith(page, await data(page));
       if (shown) {
         await expect(
-          page.getByRole('dialog', { name: 'Analytics & Tracking' }),
+          page.getByRole('dialog', { name: REMINDER }),
         ).toBeVisible();
       } else {
         await startDone(page);

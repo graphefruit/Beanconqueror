@@ -2,9 +2,13 @@ import { inject, Service } from '@angular/core';
 
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool';
+import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
+import { BrewCardPatch } from '../brews/brew-card-rules';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
+import { Patch, withPatch } from '../settings/settings-rules';
 import {
   brewsWithoutTool,
   preparationsShowingTds,
@@ -19,8 +23,23 @@ const CUSTOM_PARAMETER_FIELDS = [
   'default_last_coffee_parameters',
   'brew_order',
   'visible_list_view_parameters',
+  'card_view',
   'repeat_coffee_parameters',
 ] as const satisfies readonly (keyof IPreparation)[];
+
+type CustomParameterFields = Pick<
+  IPreparation,
+  (typeof CUSTOM_PARAMETER_FIELDS)[number]
+>;
+
+/**
+ * A change of the own fields of a method: each set holds only the switches
+ * that change. The views of the card come only whole, when the method takes
+ * the fields of the template or gets its own back.
+ */
+export type CustomParametersPatch = Patch<
+  Omit<CustomParameterFields, 'card_view'>
+> & { card_view?: IPreparation['card_view'] };
 
 /**
  * The writes of the preparation area. Each resolves whether it was saved;
@@ -49,9 +68,7 @@ export class PreparationCommands {
    * is counted up by the storage.
    */
   public edit(preparation: IPreparation): Promise<boolean> {
-    const fields: Partial<IPreparation> = JSON.parse(
-      JSON.stringify(preparation),
-    ) as IPreparation;
+    const fields: Partial<IPreparation> = jsonCopy(preparation);
     delete fields.config;
     return this.preparations.update(preparation.config.uuid, (stored) => {
       Object.assign(stored, fields);
@@ -59,36 +76,61 @@ export class PreparationCommands {
   }
 
   /**
-   * Stores the custom parameters of the method, without anything else the
-   * caller holds of it.
+   * Stores a change of the custom parameters of the method into what is
+   * stored then: only the switches it names change, so a change made
+   * elsewhere in between, as of the views of the card, stays.
    */
   public saveCustomParameters(
-    preparation: Readonly<IPreparation>,
+    uuid: string,
+    patch: CustomParametersPatch,
   ): Promise<boolean> {
-    const fields = JSON.parse(
-      JSON.stringify(
-        Object.fromEntries(
-          CUSTOM_PARAMETER_FIELDS.map((key) => [key, preparation[key]]),
-        ),
-      ),
-    ) as Partial<IPreparation>;
-    return this.preparations.update(preparation.config.uuid, (stored) => {
-      Object.assign(stored, fields);
+    const { card_view, ...sets } = jsonCopy(patch);
+    return this.preparations.update(uuid, (stored) => {
+      const merged = withPatch(
+        stored as DeepReadonly<CustomParameterFields>,
+        sets,
+      );
+      for (const key of Object.keys(sets) as (keyof typeof sets)[]) {
+        Object.assign(stored, { [key]: merged[key] });
+      }
+      if (card_view !== undefined) {
+        stored.card_view = card_view;
+      }
     });
   }
 
   /**
-   * Stores the connected device of the method, without anything else the
-   * caller holds of it.
+   * Stores a change of the views of the card of the method into what is
+   * stored then, so a change made elsewhere in between stays.
+   */
+  public saveCardView(uuid: string, patch: BrewCardPatch): Promise<boolean> {
+    return this.preparations.update(uuid, (stored) => {
+      const merged = withPatch(
+        {
+          visible_list_view_parameters: stored.visible_list_view_parameters,
+          card_view: stored.card_view ?? {},
+        },
+        jsonCopy(patch),
+      );
+      Object.assign(stored, merged);
+    });
+  }
+
+  /**
+   * Stores the connected device that `change` makes of a copy of the stored
+   * one, in turn with the other writes: two quick changes of the machine page both
+   * stay, as each starts from what the one before saved.
    */
   public saveConnectedDevice(
-    preparation: Readonly<IPreparation>,
+    uuid: string,
+    change: (
+      device: IConnectedPreparationDevice,
+    ) => IConnectedPreparationDevice,
   ): Promise<boolean> {
-    const device = JSON.parse(
-      JSON.stringify(preparation.connectedPreparationDevice),
-    ) as IPreparation['connectedPreparationDevice'];
-    return this.preparations.update(preparation.config.uuid, (stored) => {
-      stored.connectedPreparationDevice = device;
+    return this.preparations.update(uuid, (stored) => {
+      stored.connectedPreparationDevice = jsonCopy(
+        change(stored.connectedPreparationDevice),
+      );
     });
   }
 
@@ -127,23 +169,26 @@ export class PreparationCommands {
   }
 
   /**
-   * Stores the tool in the method as it is stored, without what the form
-   * changed: replaces the tool with its uuid, or adds it when the method
-   * does not have it yet, as a tool added in the form and not saved yet.
+   * Stores the tools in the method as it is stored, without what the form
+   * changed, with one save: replaces each tool with its uuid, or adds it when
+   * the method does not have it yet, as a tool added in the form and not
+   * saved yet.
    */
   public saveTool(
     preparationUuid: string,
-    tool: Readonly<IPreparationTool>,
+    ...tools: Readonly<IPreparationTool>[]
   ): Promise<boolean> {
-    const copy = JSON.parse(JSON.stringify(tool)) as IPreparationTool;
+    const copies = jsonCopy(tools as IPreparationTool[]);
     return this.preparations.update(preparationUuid, (preparation) => {
-      const index = preparation.tools.findIndex(
-        (stored) => stored.config.uuid === copy.config.uuid,
-      );
-      if (index < 0) {
-        preparation.tools.push(copy);
-      } else {
-        preparation.tools[index] = copy;
+      for (const copy of copies) {
+        const index = preparation.tools.findIndex(
+          (stored) => stored.config.uuid === copy.config.uuid,
+        );
+        if (index < 0) {
+          preparation.tools.push(copy);
+        } else {
+          preparation.tools[index] = copy;
+        }
       }
     });
   }

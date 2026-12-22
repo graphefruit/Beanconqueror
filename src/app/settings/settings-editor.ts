@@ -4,7 +4,10 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { SettingsCommands } from '../../stores/settings/settings-commands';
+import {
+  SettingsChange,
+  SettingsCommands,
+} from '../../stores/settings/settings-commands';
 import { SettingsPatch, withPatch } from '../../stores/settings/settings-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 
@@ -33,8 +36,13 @@ export class SettingsEditor {
     );
   }
 
-  /** Resolves whether `patch` was saved. */
-  public async change(patch: SettingsPatch): Promise<boolean> {
+  /**
+   * Resolves whether `change` was saved. A function shows its patch from the
+   * settings as shown and stores it from the settings as they are then.
+   */
+  public async change(change: SettingsChange): Promise<boolean> {
+    const patch =
+      typeof change === 'function' ? change(this.settings()) : change;
     const entry = { patch };
     this.pending.update((pending) => [...pending, entry]);
     // Before a message on a failure, so that it shows the stored value.
@@ -43,7 +51,7 @@ export class SettingsEditor {
         pending.filter((each) => each !== entry),
       );
     return storedOrReported(this.uiAlert, () =>
-      this.commands.change(patch).finally(shown),
+      this.commands.change(change).finally(shown),
     );
   }
 }

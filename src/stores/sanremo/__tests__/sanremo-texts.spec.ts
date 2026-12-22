@@ -1,7 +1,6 @@
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import {
-  SANREMO_PROFILE_NOTE_KEY,
   SanremoProfileProblem,
   sanremoProfileProblemKey,
 } from '../profile-rules';
@@ -40,7 +39,6 @@ describe('Sanremo profile texts', () => {
       ...problems.map((code) =>
         sanremoProfileProblemKey({ code } as SanremoProfileProblem),
       ),
-      ...Object.values(SANREMO_PROFILE_NOTE_KEY),
       ...linkErrors.map(sanremoLinkErrorKey),
     ];
 

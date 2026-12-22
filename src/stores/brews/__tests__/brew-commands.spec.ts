@@ -5,6 +5,7 @@ import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { StoreHub } from '../../core/store-hub';
 import { BrewCommands } from '../brew-commands';
 import { BrewOverviewStore } from '../brew-overview.store';
 
@@ -24,7 +25,7 @@ describe('BrewCommands', () => {
   let storage: UIBrewStorage;
   let commands: BrewCommands;
 
-  const stored = () => db.values.get('BREWS') as IBrew[];
+  const stored = () => db.entries<IBrew>('BREWS');
   const storedOne = (uuid: string) =>
     stored().find((brew) => brew.config.uuid === uuid);
 
@@ -61,13 +62,13 @@ describe('BrewCommands', () => {
         .overview()
         .recent.find(
           (brew) =>
-            brew['config'] && (brew['config'] as { uuid: string }).uuid === 'a',
+            brew.config && (brew.config as { uuid: string }).uuid === 'a',
         );
-    expect(shown()?.['favourite']).toBeFalse();
+    expect(shown()?.favourite).toBeFalse();
 
     await commands.setFavourite('a', true);
 
-    expect(shown()?.['favourite']).toBeTrue();
+    expect(shown()?.favourite).toBeTrue();
   });
 
   it('runs quick writes one after the other, each from what the one before saved', async () => {
@@ -82,6 +83,37 @@ describe('BrewCommands', () => {
     expect(db.writes('BREWS')).toBe(writes + 2);
     expect(storedOne('a').favourite).toBeTrue();
     expect([storedOne('a').rating, storedOne('a').note]).toEqual([4, 'nice']);
+  });
+
+  it('stores a new brew and a change right after it, one after the other', async () => {
+    const brew = new Brew();
+    brew.note = 'new';
+
+    const [added, favourite] = await Promise.all([
+      commands.add(brew, { uuid: 'new', unix_timestamp: 1_700_000_100 }),
+      commands.setFavourite('new', true),
+    ]);
+
+    expect(added.saved).toBeTrue();
+    expect(added.entry.config.uuid).toBe('new');
+    expect(favourite).toBeTrue();
+    expect(storedOne('new').note).toBe('new');
+    expect(storedOne('new').favourite).toBeTrue();
+    expect(storedOne('new').config.unix_timestamp).toBe(1_700_000_100);
+  });
+
+  it('stores an edited brew and a change right after it, one after the other', async () => {
+    const edited = storage.getEntryByUUID('a');
+    edited.note = 'edited';
+
+    const both = await Promise.all([
+      commands.update(edited),
+      commands.setFavourite('a', true),
+    ]);
+
+    expect(both).toEqual([true, true]);
+    expect(storedOne('a').note).toBe('edited');
+    expect(storedOne('a').favourite).toBeTrue();
   });
 
   it('marks the best brew and takes the mark off the former one of its bean with one save', async () => {
@@ -162,6 +194,57 @@ describe('BrewCommands', () => {
     expect(stored()[3].config.uuid).toMatch(/.+/);
   });
 
+  /**
+   * An import whose data is stored and that reads it anew only once the
+   * returned function is called, as BackupCommands runs it. Until then the
+   * brews in memory are the ones from before.
+   */
+  function startImport(imported: IBrew[]): {
+    done: Promise<void>;
+    finish: () => void;
+  } {
+    let finish!: () => void;
+    const done = TestBed.inject(StoreHub).reload(async () => {
+      db.values.set('BREWS', imported);
+      await new Promise<void>((resolve) => (finish = resolve));
+      await storage.reinitializeStorage();
+    });
+    return { done, finish: () => finish() };
+  }
+
+  it('waits for a running import and stores the visualizer id in the imported brews', async () => {
+    const running = startImport([
+      storedBrew('a', { note: 'imported' }),
+      storedBrew('imported'),
+    ]);
+
+    const uploaded = commands.setVisualizerId('a', 'shot-1');
+    await new Promise((resolve) => setTimeout(resolve));
+    running.finish();
+    await running.done;
+
+    expect(await uploaded).toBeTrue();
+    expect(stored().map((brew) => brew.config.uuid)).toEqual(['a', 'imported']);
+    expect(storedOne('a').note).toBe('imported');
+    expect(storedOne('a').customInformation.visualizer_id).toBe('shot-1');
+  });
+
+  it('adds a repeated brew to the imported brews when an import runs', async () => {
+    const running = startImport([storedBrew('imported')]);
+    const copy = new Brew();
+    copy.bean = 'bean';
+
+    const repeated = commands.repeat(copy);
+    await new Promise((resolve) => setTimeout(resolve));
+    running.finish();
+    await running.done;
+
+    expect(await repeated).toBeTrue();
+    expect(stored().length).toBe(2);
+    expect(stored()[0].config.uuid).toBe('imported');
+    expect(stored()[1].bean).toBe('bean');
+  });
+
   it('stores nothing for a brew that is not stored', async () => {
     const writes = db.writes('BREWS');
 
@@ -187,6 +270,10 @@ describe('BrewCommands', () => {
       ),
     ).toBeFalse();
     expect(await commands.repeat(new Brew())).toBeFalse();
+    expect((await commands.add(new Brew())).saved).toBeFalse();
+    const edited = storage.getEntryByUUID('a');
+    edited.note = 'lost';
+    expect(await commands.update(edited)).toBeFalse();
 
     const a = storage.getByUUID('a') as IBrew;
     expect([a.favourite, a.best_brew, a.rating, a.note]).toEqual([

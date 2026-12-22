@@ -6,14 +6,15 @@ import {
   dialogsClosed,
   NO_BEAN_FILTER,
 } from './support/beans';
+import { associatedBrewDays, dayHeadName } from './support/brew-list';
 import { sheetEntryNames } from './support/list-cards';
-import { localDateTime } from './support/local-time';
 import {
   archiveRow,
   createMillDataSet,
   millAction,
   millBarAction,
   millCardButton,
+  millDetailPage,
   millNames,
   MILLS,
   openMillMenu,
@@ -131,7 +132,10 @@ test('"Details" in the bar opens the page of the grinder, and Back returns', asy
   await millBarAction(page, MILLS.electric, 'Details');
 
   await expect(
-    page.getByRole('heading', { level: 1, name: MILLS.electric }),
+    millDetailPage(page).getByRole('heading', {
+      level: 2,
+      name: MILLS.electric,
+    }),
   ).toBeVisible();
   // The list stays in the stack below the detail, with its own Back.
   await page
@@ -305,16 +309,16 @@ test('"Show brews" lists the brews of the grinder, newest first', async ({
   await millAction(page, MILLS.hand, /^Show brews ?, 5$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
-  // The grinder page behind the dialog is hidden, so these are the brews of the dialog.
-  const dates = page.getByRole('listitem').getByRole('heading', { level: 2 });
+  // Each brew was made on a day of its own: one head of the day per card.
+  const dates = associatedBrewDays(page);
   await expect(dates).toHaveCount(5);
   for (const [i, date] of [
-    localDateTime('2026-02-26T09:00:00+01:00'),
-    localDateTime('2026-02-25T09:00:00+01:00'),
-    localDateTime('2026-02-24T09:00:00+01:00'),
-    localDateTime('2026-02-23T09:00:00+01:00'),
-    localDateTime('2026-01-15T09:00:00+01:00'),
+    '2026-02-26T09:00:00+01:00',
+    '2026-02-25T09:00:00+01:00',
+    '2026-02-24T09:00:00+01:00',
+    '2026-02-23T09:00:00+01:00',
+    '2026-01-15T09:00:00+01:00',
   ].entries()) {
-    await expect(dates.nth(i)).toHaveAccessibleName(date);
+    await expect(dates.nth(i)).toHaveAccessibleName(dayHeadName(date));
   }
 });

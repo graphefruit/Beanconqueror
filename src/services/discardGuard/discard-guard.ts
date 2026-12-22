@@ -14,6 +14,8 @@ export interface DiscardGuardOptions {
   readonly close: () => unknown;
   /** The input is given up: the form closes without saving. */
   readonly discarded?: () => unknown;
+  /** While true the form is saving: it is neither closed nor left. */
+  readonly saving?: () => boolean;
 }
 
 /**
@@ -55,7 +57,8 @@ export class DiscardGuard {
 
   public async confirmDismiss(): Promise<void> {
     // A second back or tap while asking or closing must not ask or close twice.
-    if (this.busy) {
+    // Closed while saving, the form would give up photos the save stores.
+    if (this.busy || this.options.saving?.()) {
       return;
     }
     this.busy = true;
@@ -83,7 +86,7 @@ export class DiscardGuard {
    * asked replaces it, or keeps it, as a tab change keeps its page.
    */
   public async confirmLeave(): Promise<boolean> {
-    if (this.busy) {
+    if (this.busy || this.options.saving?.()) {
       return false;
     }
     if (!this.options.changed()) {

@@ -48,3 +48,25 @@ describe('vesselMenu', () => {
     ]);
   });
 });
+
+describe('vesselMenu order', () => {
+  const A = VESSEL_ACTION;
+
+  it('keeps every entry in its group and place', () => {
+    expect(
+      roles(vesselMenu({ finished: false }, { brews: 3, merge: true })),
+    ).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS, A.MERGE],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(
+      roles(
+        vesselMenu(
+          { finished: true },
+          { brews: 0, merge: true, inDetail: true },
+        ),
+      ),
+    ).toEqual([[A.EDIT], [A.UNARCHIVE, A.DELETE]]);
+  });
+});

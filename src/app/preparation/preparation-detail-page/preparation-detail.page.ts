@@ -12,7 +12,6 @@ import {
 import { ActivatedRoute } from '@angular/router';
 
 import {
-  IonBackButton,
   IonButton,
   IonContent,
   IonFooter,
@@ -22,11 +21,12 @@ import {
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, ellipsisHorizontal, flashOutline } from 'ionicons/icons';
+import { flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { HeaderComponent } from '../../../components/header/header.component';
+import { closeWhenGone } from '../../../classes/angular/close-when-gone';
+import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -40,10 +40,10 @@ import { PreparationDetailViewComponent } from './preparation-detail-view.compon
 
 /**
  * The detail of a method as a page of its own: on a phone a page in the
- * stack of the profile tab (`preparationDetailLink`), over a brew a modal.
- * The head has Back (× in a modal), Edit and "…"; the foot the main action,
- * Brew or Barista, none for an archived method. Once the method is gone, it
- * closes.
+ * stack of the profile tab (`preparationDetailLink`), over a brew a modal,
+ * both with the bar of the details (Back closes the modal). The foot has the
+ * main action, Brew or Barista, none for an archived method. Once the method
+ * is gone, it closes.
  */
 @Component({
   selector: 'app-preparation-detail-page',
@@ -51,9 +51,8 @@ import { PreparationDetailViewComponent } from './preparation-detail-view.compon
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
-    HeaderComponent,
+    DetailBarComponent,
     PreparationDetailViewComponent,
-    IonBackButton,
     IonButton,
     IonContent,
     IonFooter,
@@ -63,59 +62,17 @@ import { PreparationDetailViewComponent } from './preparation-detail-view.compon
   styleUrl: './preparation-detail.page.scss',
   template: `
     <ion-header>
-      <app-header singleLine title="">
-        @if (inModal) {
-          <ion-button
-            header-slot="start"
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="leave()"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        } @else {
-          <ion-back-button
-            header-slot="start"
-            icon="chevron-back-outline"
-            text=""
-            [attr.aria-label]="'PREPARATION_DETAIL_BACK' | translate"
-            [defaultHref]="listPath"
-          />
-        }
-        @if (preparation(); as shown) {
-          <ng-container ngProjectAs="[header-slot=end]">
-            <ion-button
-              [attr.aria-label]="
-                'PREPARATION_DETAIL_EDIT' | translate: { name: shown.name }
-              "
-              (click)="act('EDIT')"
-            >
-              <ion-icon
-                slot="icon-only"
-                name="beanconqueror-edit"
-                aria-hidden="true"
-              />
-            </ion-button>
-            <ion-button
-              aria-haspopup="dialog"
-              [attr.aria-expanded]="menuOpen()"
-              [attr.aria-label]="
-                'A11Y.OPTIONS_FOR' | translate: { name: shown.name }
-              "
-              (click)="more()"
-            >
-              <ion-icon
-                slot="icon-only"
-                name="ellipsis-horizontal"
-                aria-hidden="true"
-              />
-            </ion-button>
-          </ng-container>
-        }
-      </app-header>
+      @if (preparation(); as shown) {
+        <app-detail-bar
+          [title]="'BREW_DATA_PREPARATION_METHOD' | translate"
+          [name]="shown.name"
+          [menuOpen]="menuOpen()"
+          editLabel="PREPARATION_FORM_EDIT_TITLE"
+          (back)="leave()"
+          (edit)="act('EDIT')"
+          (more)="more()"
+        />
+      }
     </ion-header>
     <ion-content>
       @if (preparation(); as shown) {
@@ -162,7 +119,6 @@ export class PreparationDetailPage {
   /** The method shown; a page takes it from its route. */
   public readonly uuid = input<string | undefined>(undefined);
 
-  protected readonly listPath = PREPARATIONS_PATH;
   protected readonly inModal = !!this.hostModal;
   protected readonly menuOpen = signal(false);
   protected readonly power = signal<MachinePower>('checking');
@@ -185,22 +141,14 @@ export class PreparationDetailPage {
     const preparation = this.preparation();
     return preparation ? machineAsked(preparation) : undefined;
   });
-  private shown = false;
   private leaving = false;
   /** Only the answer to the newest question is shown. */
   private question = 0;
 
   public constructor() {
-    addIcons({ closeOutline, ellipsisHorizontal, flashOutline });
+    addIcons({ flashOutline });
     inject(DestroyRef).onDestroy(() => this.destroyed.set(true));
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.preparation()) {
-        this.shown = true;
-      } else if (this.shown) {
-        void untracked(() => this.leave());
-      }
-    });
+    closeWhenGone(this.preparation, () => this.leave());
     // The state of the machine is asked once the method is known, and
     // again when its machine changes.
     effect(() => {

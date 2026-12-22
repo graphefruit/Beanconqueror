@@ -22,6 +22,9 @@ import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { IBrewGraphs } from '../../interfaces/brew/iBrewGraphs';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
+import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
+import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { IGraphColors } from '../../interfaces/settings/iGraphColors';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
@@ -31,6 +34,7 @@ import {
   ISettings,
 } from '../../interfaces/settings/iSettings';
 import { IUserProfile } from '../../interfaces/settings/iUserProfile';
+import { noBeanFilter } from '../../stores/beans/bean-sheet-rules';
 import { storedBluetoothLog } from '../../stores/settings/bluetooth-log-rules';
 import { storedKnownDevices } from '../../stores/settings/known-device-rules';
 import {
@@ -88,10 +92,14 @@ export class Settings implements ISettings {
   public default_last_coffee_parameters: DefaultBrewParameter;
   public repeat_coffee_parameters: RepeatBrewParameter;
   public visible_list_view_parameters: ListViewBrewParameter;
+  /** Only stored once the views of the brew card were changed. */
+  declare public card_view?: ICardView<keyof IListViewBrewParameter>;
   public brew_order: OrderBrewParameter;
 
   public bean_manage_parameters: BeanManageParameter;
   public bean_visible_list_view_parameters: BeanListViewParameter;
+  /** Only stored once the views of the bean card were changed. */
+  declare public bean_card_view?: ICardView<keyof IBeanParameter>;
   public config: Config;
   public language: string;
   public track_brew_coordinates: boolean;
@@ -109,6 +117,7 @@ export class Settings implements ISettings {
   public show_archived_mills: boolean;
   public show_archived_preparations: boolean;
   public show_archived_green_beans: boolean;
+  public show_archived_roasting_machines: boolean;
   public show_archived_waters: boolean;
   public vessel_list_order: ISettings['vessel_list_order'];
   public show_archived_brews_on_dashboard: boolean;
@@ -222,7 +231,6 @@ export class Settings implements ISettings {
 
   public show_roasting_section: boolean;
   public show_water_section: boolean;
-  public show_cupping_section: boolean;
   public show_graph_section: boolean;
 
   public freeze_coffee_beans: boolean;
@@ -319,21 +327,7 @@ export class Settings implements ISettings {
   public bluetooth_devices_show_connection_messages: boolean;
   public bluetooth_log: boolean;
   public GET_BEAN_FILTER(): IBeanPageFilter {
-    const upperRating: number = this.bean_rating;
-    return {
-      favourite: false,
-      rating: {
-        upper: upperRating,
-        lower: 0,
-      },
-      roast_range: {
-        upper: 5,
-        lower: 0,
-      },
-      bean_roasting_type: [],
-      roastingDateStart: '',
-      roastingDateEnd: '',
-    } as IBeanPageFilter;
+    return noBeanFilter(this.bean_rating);
   }
 
   public GET_BREW_FILTER(): IBrewPageFilter {
@@ -409,6 +403,7 @@ export class Settings implements ISettings {
     this.show_archived_mills = true;
     this.show_archived_preparations = true;
     this.show_archived_green_beans = true;
+    this.show_archived_roasting_machines = true;
     this.show_archived_waters = true;
     this.vessel_list_order = { sort: 'name', reversed: false };
     this.show_archived_brews_on_dashboard = true;
@@ -423,7 +418,6 @@ export class Settings implements ISettings {
 
     this.show_roasting_section = false;
     this.show_water_section = false;
-    this.show_cupping_section = false;
     this.show_graph_section = false;
 
     this.freeze_coffee_beans = false;
@@ -604,7 +598,7 @@ export class Settings implements ISettings {
     this.bluetooth_scale_tare_on_start_timer = true;
     this.bluetooth_scale_stop_timer_on_brew = true;
     this.bluetooth_scale_reset_timer_on_brew = true;
-    this.bluetooth_scale_maximize_on_start_timer = false;
+    this.bluetooth_scale_maximize_on_start_timer = true;
     this.bluetooth_ignore_negative_values = false;
     this.bluetooth_ignore_anomaly_values = false;
     this.bluetooth_command_delay = 50;
@@ -764,6 +758,11 @@ export class Settings implements ISettings {
     }
     if (this.statistics.show_archived_mills === undefined) {
       this.statistics.show_archived_mills = true;
+    }
+    // Roasting machines followed the setting of the grinders before they had
+    // their own: nobody sees their archive change.
+    if (typeof settingsObj.show_archived_roasting_machines !== 'boolean') {
+      this.show_archived_roasting_machines = this.show_archived_mills !== false;
     }
 
     this.user = Settings.normalizeUserProfile(settingsObj.user);

@@ -1,4 +1,6 @@
 import { expect, test } from './fixtures';
+import { brewCards, openCardSheet } from './support/brew-list';
+import { detailBarButton } from './support/details';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 
@@ -38,12 +40,10 @@ for (const { what, reference, collection } of MISSING) {
     await page.goto('/');
     await page.getByRole('tab', { name: 'Brews', exact: true }).click();
 
-    await expect(
-      page.getByRole('tab', { name: /^Current, [1-9]\d* in total$/ }),
-    ).toBeVisible();
-    const newest = page.locator('brew-information:visible').first();
+    const newest = brewCards(page).first();
     await expect(newest).toBeVisible();
-    await newest.locator('ion-card').first().click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await openCardSheet(newest);
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+    await expect(detailBarButton(page, 'Edit')).toBeVisible();
   });
 }

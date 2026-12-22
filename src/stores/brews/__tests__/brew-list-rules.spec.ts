@@ -3,13 +3,13 @@ import { Settings } from '../../../classes/settings/settings';
 import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
+import { jsonCopy } from '../../core/read-only';
 import {
+  BREW_FIELD_DEFAULTS,
   BrewListRow,
   brewReferences,
   BrewReferences,
   bySegment,
-  chooseSortAfter,
-  chooseSortOrder,
   filterAndSort,
   filterPressureProfiles,
   filterRatingMax,
@@ -70,6 +70,25 @@ function noFilter(): IBrewPageFilter {
 }
 
 describe('toListRows', () => {
+  it('has the field defaults of a new brew', () => {
+    const brew = new Brew() as unknown as Record<string, unknown>;
+
+    for (const [key, value] of Object.entries(BREW_FIELD_DEFAULTS)) {
+      expect(jsonCopy(brew[key])).withContext(key).toEqual(value);
+    }
+  });
+
+  it('gives an entry without fields the defaults', () => {
+    const [row] = toListRows([{}]);
+
+    expect(row.uuid).toBe('');
+    expect(row.at).toBe(0);
+    expect(row.bean).toBe('');
+    expect(row.rating).toBe(0);
+    expect(row.best_brew).toBeFalse();
+    expect(row.method_of_preparation_tools).toEqual([]);
+  });
+
   it('takes what the list needs, with the defaults of a new brew', () => {
     const [first] = toListRows([
       { config: { uuid: 'a', unix_timestamp: 5 }, note: 'Fruity NOTE' },
@@ -97,6 +116,31 @@ describe('toListRows', () => {
     expect(rows[0].hasFlow).toBeTrue();
   });
 
+  it('keeps a field the brew has, also as undefined or null, and gives a missing one its default', () => {
+    const [row] = toListRows([
+      {
+        config: { uuid: 'a', unix_timestamp: 5 },
+        bean: undefined,
+        mill: null,
+        rating: 0,
+        favourite: true,
+      },
+    ]);
+
+    expect(row.bean).toBeUndefined();
+    expect(row.mill).toBeNull();
+    expect(row.rating).toBe(0);
+    expect(row.favourite).toBeTrue();
+    expect(row.best_brew).toBe(BREW_FIELD_DEFAULTS.best_brew);
+    expect(row.water).toBe(BREW_FIELD_DEFAULTS.water);
+  });
+
+  it('reads a graph stored as null as none', () => {
+    const [row] = toListRows([stored('a', { flow_profile: null })]);
+
+    expect(row.hasFlow).toBeFalse();
+  });
+
   it('gives every stored brew its own key, also brews of one uuid', () => {
     const rows = toListRows([stored('a'), stored('b'), stored('a')]);
 
@@ -104,7 +148,7 @@ describe('toListRows', () => {
     expect(uuids(rows)).toEqual(['a', 'b', 'a']);
   });
 
-  it('reads brews without config or with texts that are none', () => {
+  it('reads brews without config, with texts as numbers or that are none', () => {
     const [first] = toListRows([
       {
         config: null,
@@ -116,7 +160,8 @@ describe('toListRows', () => {
 
     expect(first.uuid).toBe('');
     expect(first.at).toBeUndefined();
-    expect(first.note).toBe('');
+    // As the brew class reads it.
+    expect(first.note).toBe('5');
     expect(first.coffeeType).toBe('');
     expect(first.method_of_preparation_tools).toEqual([]);
   });
@@ -294,6 +339,45 @@ describe('filterAndSort', () => {
     ).toEqual(['c', 'a', 'b']);
   });
 
+  it('puts brews without a time last in either order and reads a time stored as text', () => {
+    const odd = toListRows([
+      stored('a1', { at: 1_765_700_000 }),
+      { ...stored('none'), config: { uuid: 'none' } },
+      stored('b', { at: 1_765_600_000 }),
+      {
+        ...stored('text'),
+        config: { uuid: 'text', unix_timestamp: 'gestern' },
+      },
+      { ...stored('c'), config: { uuid: 'c', unix_timestamp: '1765650000' } },
+    ]);
+    const byDate = (order: BREW_SORT_ORDER) =>
+      uuids(
+        filterAndSort(
+          odd,
+          noFilter(),
+          { sort_after: BREW_SORT_AFTER.BREW_DATE, sort_order: order },
+          references,
+        ),
+      );
+    expect(byDate(BREW_SORT_ORDER.DESCENDING)).toEqual([
+      'a1',
+      'c',
+      'b',
+      'none',
+      'text',
+    ]);
+    expect(byDate(BREW_SORT_ORDER.ASCENDING)).toEqual([
+      'b',
+      'c',
+      'a1',
+      'none',
+      'text',
+    ]);
+    expect(odd[4].time).toBe(1_765_650_000);
+    expect(odd[1].time).toBeUndefined();
+    expect(odd[1].local).toBeUndefined();
+  });
+
   it('keeps the stored order for the same value and reverses it descending', () => {
     expect(sorted(BREW_SORT_AFTER.RATING, BREW_SORT_ORDER.ASCENDING)).toEqual([
       'b',
@@ -372,6 +456,80 @@ describe('search', () => {
 
   it('lists all rows without a text', () => {
     expect(search(rows, '', references)).toBe(rows);
+  });
+
+  it('finds the same brews as a look at each brew and its references', () => {
+    const many = toListRows(
+      Array.from({ length: 300 }, (_, index) =>
+        stored(`b${index}`, {
+          note: ['Very JUICY', 'café crème', '', 'kenya-like'][index % 4],
+          coffee_type: index % 5 === 0 ? 'Espresso' : '',
+          bean: ['bean', 'other', 'done', 'gone', '', 7][index % 6],
+          bean_parts:
+            index % 7 === 0
+              ? [{ bean: 'other' }, { bean: index % 2 ? 'bean' : 'gone' }]
+              : undefined,
+          method_of_preparation: ['prep', 'prep2', 'gone', null][index % 4],
+        }),
+      ),
+    );
+    const oneByOne = (text: string) =>
+      many.filter((entry) => {
+        const texts = (
+          byUuid: ReadonlyMap<string, { search: readonly string[] }>,
+          uuid: unknown,
+        ) =>
+          byUuid
+            .get(uuid as string)
+            ?.search.some((value) => value.includes(text)) ?? false;
+        return (
+          entry.note.includes(text) ||
+          entry.coffeeType.includes(text) ||
+          texts(references.preparations, entry.method_of_preparation) ||
+          (entry.beans ?? [entry.bean]).some((bean) =>
+            texts(references.beans, bean),
+          )
+        );
+      });
+    for (const text of [
+      'e',
+      'ke',
+      'kenya',
+      'café',
+      'aero',
+      'v60',
+      'done',
+      'x',
+    ]) {
+      expect(uuids(search(many, text, references)))
+        .withContext(text)
+        .toEqual(uuids(oneByOne(text)));
+    }
+  });
+
+  it('reads the texts of each bean once per search, not once per brew', () => {
+    let reads = 0;
+    const counted = {
+      ...references,
+      beans: new Map(
+        [...references.beans].map(([uuid, reference]) => [
+          uuid,
+          {
+            ...reference,
+            get search() {
+              reads++;
+              return reference.search;
+            },
+          },
+        ]),
+      ),
+    };
+    search(
+      toListRows(Array.from({ length: 50 }, (_, index) => stored(`b${index}`))),
+      'kenia',
+      counted,
+    );
+    expect(reads).toBe(references.beans.size);
   });
 });
 
@@ -456,42 +614,6 @@ describe('brew filter options', () => {
     // A method that is gone has no tools.
     expect(hasPreparationTools(['gone'], preparations)).toBeFalse();
     expect(hasPreparationTools([], preparations)).toBeFalse();
-  });
-});
-
-describe('sort sheet of the brew list', () => {
-  const unset = {
-    sort_after: BREW_SORT_AFTER.UNKOWN,
-    sort_order: BREW_SORT_ORDER.UNKOWN,
-  };
-
-  it('sorts the newest first when only a criterion is chosen', () => {
-    expect(chooseSortAfter(unset, BREW_SORT_AFTER.RATING)).toEqual({
-      sort_after: BREW_SORT_AFTER.RATING,
-      sort_order: BREW_SORT_ORDER.DESCENDING,
-    });
-  });
-
-  it('sorts by time when only a direction is chosen', () => {
-    expect(chooseSortOrder(unset, BREW_SORT_ORDER.ASCENDING)).toEqual({
-      sort_after: BREW_SORT_AFTER.BREW_DATE,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    });
-  });
-
-  it('keeps the other half of a chosen sort', () => {
-    const sort = {
-      sort_after: BREW_SORT_AFTER.GRINDER,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    };
-    expect(chooseSortAfter(sort, BREW_SORT_AFTER.BEAN_NAME)).toEqual({
-      sort_after: BREW_SORT_AFTER.BEAN_NAME,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    });
-    expect(chooseSortOrder(sort, BREW_SORT_ORDER.DESCENDING)).toEqual({
-      sort_after: BREW_SORT_AFTER.GRINDER,
-      sort_order: BREW_SORT_ORDER.DESCENDING,
-    });
   });
 });
 

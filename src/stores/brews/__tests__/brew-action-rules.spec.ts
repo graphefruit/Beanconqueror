@@ -2,6 +2,8 @@ import { BREW_ACTION } from '../../../enums/brews/brewAction';
 import {
   brewActions,
   BrewActionSettings,
+  brewBar,
+  brewMenu,
   MenuBrew,
   shotActions,
 } from '../brew-action-rules';
@@ -194,6 +196,143 @@ describe('brew action rules', () => {
 
     it('shows the graph only for a brew with a graph', () => {
       expect(roles({ flow_profile: '' })).not.toContain(A.SHOW_GRAPH);
+    });
+  });
+
+  describe('brewMenu', () => {
+    const menu = (
+      fields: Partial<MenuBrew> = {},
+      context: { ratingVisible?: boolean; archived?: boolean } = {},
+    ) =>
+      brewMenu(brew(fields), {
+        settings: EVERYTHING,
+        ratingVisible: context.ratingVisible ?? true,
+        archived: context.archived ?? false,
+      }).map((group) => group.map((entry) => entry.role));
+
+    it('puts details and editing first, then repeating and the rest by use, deleting last', () => {
+      expect(menu()).toEqual([
+        [A.DETAIL, A.EDIT],
+        [
+          A.REPEAT,
+          A.FAST_REPEAT,
+          A.RATING,
+          A.TOGGLE_BEST_BREW,
+          A.CUPPING,
+          A.SHOW_GRAPH,
+          A.PHOTO_GALLERY,
+          A.SHOW_MAP_COORDINATES,
+          A.SHARE,
+          A.VISUALIZER,
+        ],
+        [A.DELETE],
+      ]);
+    });
+
+    it('has seven entries for a brew without extras, eight with a graph', () => {
+      const plain = brewMenu(brew({ flow_profile: '', attachments: [] }), {
+        settings: NOTHING,
+        ratingVisible: true,
+        archived: false,
+      });
+      expect(plain.map((group) => group.map((entry) => entry.role))).toEqual([
+        [A.DETAIL, A.EDIT],
+        [A.REPEAT, A.RATING, A.CUPPING, A.SHARE],
+        [A.DELETE],
+      ]);
+      expect(
+        brewMenu(brew({ attachments: [] }), {
+          settings: NOTHING,
+          ratingVisible: true,
+          archived: false,
+        }).flat(),
+      ).toHaveSize(8);
+    });
+
+    it('starts the middle with the main action of the bar', () => {
+      expect(menu({}, { archived: true })[1][0]).toBe(brewBar()[1].role);
+      expect(menu()[1][0]).toBe(brewBar()[1].role);
+    });
+
+    it('offers at most thirteen entries, an uploaded brew shown instead of uploaded', () => {
+      const uploaded = menu({ customInformation: { visualizer_id: 'v1' } });
+      expect(uploaded.flat()).toHaveSize(13);
+      expect(uploaded[1].at(-1)).toBe(A.SHOW_VISUALIZER);
+      expect(menu().flat()).toHaveSize(13);
+    });
+
+    it('keeps every entry of the former menu but the favourite, which the card toggles', () => {
+      const former = roles().filter((role) => role !== A.TOGGLE_FAVOURITE);
+      expect(menu().flat().sort()).toEqual([...former].sort());
+    });
+
+    it('draws deleting as destructive and keeps the rules of the former menu', () => {
+      const groups = brewMenu(brew(), {
+        settings: EVERYTHING,
+        ratingVisible: false,
+        archived: true,
+      });
+      expect(groups[2]).toEqual([
+        jasmine.objectContaining({ role: A.DELETE, danger: true }),
+      ]);
+      const shown = groups.flat().map((entry) => entry.role);
+      expect(shown).not.toContain(A.RATING);
+      expect(shown).not.toContain(A.FAST_REPEAT);
+    });
+
+    it('leaves details and editing to the head of the details and offers the graph there', () => {
+      const inDetail = (fields: Partial<MenuBrew> = {}) =>
+        brewMenu(brew(fields), {
+          settings: EVERYTHING,
+          ratingVisible: true,
+          archived: false,
+          inDetail: true,
+        }).map((group) => group.map((entry) => entry.role));
+      expect(inDetail()).toEqual([
+        [
+          A.REPEAT,
+          A.FAST_REPEAT,
+          A.RATING,
+          A.TOGGLE_BEST_BREW,
+          A.CUPPING,
+          A.CUT_GRAPH,
+          A.SHARE_GRAPH,
+          A.EXPORT_GRAPH,
+          A.PHOTO_GALLERY,
+          A.SHOW_MAP_COORDINATES,
+          A.SHARE,
+          A.VISUALIZER,
+        ],
+        [A.DELETE],
+      ]);
+      const plain = inDetail({ flow_profile: '' }).flat();
+      expect(plain).not.toContain(A.CUT_GRAPH);
+      expect(plain).not.toContain(A.SHARE_GRAPH);
+      expect(plain).not.toContain(A.EXPORT_GRAPH);
+    });
+
+    it('opens the export of the graph with "…", as its choices follow', () => {
+      const entries = brewMenu(brew(), {
+        settings: EVERYTHING,
+        ratingVisible: true,
+        archived: false,
+        inDetail: true,
+      }).flat();
+      expect(
+        entries
+          .filter((entry) =>
+            [A.CUT_GRAPH, A.SHARE_GRAPH, A.EXPORT_GRAPH].includes(entry.role),
+          )
+          .map((entry) => entry.translationKey),
+      ).toEqual([
+        'BREW_DETAIL_CUT_GRAPH',
+        'BREW_DETAIL_SHARE_GRAPH',
+        'BREW_DETAIL_EXPORT_GRAPH',
+      ]);
+    });
+
+    it('puts edit and repeat on the bar of an opened card', () => {
+      expect(brewBar().map((entry) => entry.role)).toEqual([A.EDIT, A.REPEAT]);
     });
   });
 

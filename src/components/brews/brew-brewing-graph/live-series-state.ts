@@ -5,12 +5,14 @@ import type { ISettings } from '../../../interfaces/settings/iSettings';
 import type { Viewport } from '../graph/brew-chart-port';
 import {
   customSeriesId,
+  fixedSeriesLabelKey,
   initiallyVisible,
   isCustomId,
   seriesColour,
   type FixedSeriesId,
   type SeriesDef,
   type SeriesId,
+  type Translate,
 } from '../graph/series-def';
 
 /** What a chip of the live graph shows for one series. */
@@ -79,6 +81,59 @@ export function liveSeriesState(
   return { ...state, custom };
 }
 
+/** A curve of the live graph as the sheet "View" lists it. */
+export interface LiveCurve {
+  /** The key `toggleChartLines` takes. */
+  readonly key: string;
+  readonly name: string;
+  readonly color: string | undefined;
+  readonly visible: boolean;
+  /** A custom metric, which may share its key with a fixed series. */
+  readonly custom: boolean;
+}
+
+/** The fixed series the connected devices deliver, for the chips of the brew form. */
+export interface DeliveredCurves {
+  readonly ids: ReadonlySet<SeriesId>;
+  /** Names them in the language of the app, also before their series are set up. */
+  readonly text: Translate;
+}
+
+/**
+ * The curves the graph has chips for, the fixed series before the custom
+ * metrics. With `delivered`, the fixed series in it, even before they are set
+ * up (then without colour and not shown); else those set up.
+ */
+export function liveCurves(
+  state: LiveSeriesState,
+  delivered?: DeliveredCurves,
+): LiveCurve[] {
+  const fixed = Object.entries(LIVE_SERIES_IDS)
+    .filter(([key, id]) =>
+      delivered ? delivered.ids.has(id) : !!state[key as ToggleKey]?.name,
+    )
+    .map(([key, id]): LiveCurve => {
+      const chip = state[key as ToggleKey];
+      return {
+        key,
+        name: delivered ? delivered.text(fixedSeriesLabelKey(id)) : chip.name,
+        color: chip?.color,
+        visible: chip?.visible ?? false,
+        custom: false,
+      };
+    });
+  const custom = Object.entries(state.custom)
+    .filter(([, chip]) => !!chip.name)
+    .map(([key, chip]): LiveCurve => ({
+      key,
+      name: chip.name,
+      color: chip.color,
+      visible: chip.visible,
+      custom: true,
+    }));
+  return [...fixed, ...custom];
+}
+
 /** Series the brew form starts with hidden, per settings.graph of its preparation style. */
 export function initiallyHidden(
   defs: readonly SeriesDef[],
@@ -137,6 +192,35 @@ export function awaitedLiveSeries(devices: ConnectedDevices): Set<SeriesId> {
     ids.push('weightSecond', 'realtimeFlowSecond');
   }
   return new Set(ids);
+}
+
+/**
+ * Width of each live value tile in the 12-column grid: the scale fills two
+ * tiles, pressure (espresso only) and temperature one each.
+ */
+export function liveTileColumns(
+  devices: Omit<ConnectedDevices, 'scaleTwoWeights'>,
+): number {
+  const { machine } = devices;
+  if (machine === PreparationDeviceType.METICULOUS) {
+    return 4;
+  }
+  const pressure =
+    (devices.pressure || machine !== undefined) &&
+    devices.style === PREPARATION_STYLE_TYPE.ESPRESSO;
+  const temperature = devices.temperature || machine !== undefined;
+  const tiles =
+    (devices.scale ? 2 : 0) + (pressure ? 1 : 0) + (temperature ? 1 : 0);
+  if (tiles >= 4) {
+    return 3;
+  }
+  if (tiles === 3) {
+    return 4;
+  }
+  if (tiles === 2) {
+    return 6;
+  }
+  return 12;
 }
 
 /** Which kinds of sensor the brew form shows a reference line for. */

@@ -59,6 +59,7 @@
             }
           </ion-label>
         </ion-item>
+        <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: fields }" />
         <ion-item rowLink="/home/profile/mills" detail="true">
           <span class="bq-iconcircle" slot="start" aria-hidden="true">
             <ion-icon aria-hidden="true" name="beanconqueror-mill" />
@@ -104,8 +105,33 @@
             </ion-label>
           </ion-item>
         }
-        @for (entry of roasting(); track entry.link) {
-          <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />
+        @if (roastingVisible()) {
+          <ion-item rowLink="/home/profile/green-beans" detail="true">
+            <span class="bq-iconcircle" slot="start" aria-hidden="true">
+              <ion-icon aria-hidden="true" name="beanconqueror-bean" />
+            </span>
+            <ion-label>
+              {{ "PROFILE_HUB.GREEN_BEANS" | translate }}
+              @if (greenBeans(); as line) {
+                <p>{{ line.key | translate: line.params }}</p>
+              } @else {
+                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
+              }
+            </ion-label>
+          </ion-item>
+          <ion-item rowLink="/home/profile/roasting-machines" detail="true">
+            <span class="bq-iconcircle" slot="start" aria-hidden="true">
+              <ion-icon aria-hidden="true" name="beanconqueror-coffee-roaster" />
+            </span>
+            <ion-label>
+              {{ "NAV_ROASTING_MACHINE" | translate }}
+              @if (roastingMachines(); as line) {
+                <p>{{ line.key | translate: line.params }}</p>
+              } @else {
+                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
+              }
+            </ion-label>
+          </ion-item>
         }
         @if (baristaMode(); as entry) {
           <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />

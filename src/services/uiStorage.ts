@@ -316,15 +316,6 @@ export class UIStorage {
     return { values, writeCount };
   }
 
-  public async clearStorage() {
-    this.__countWrite();
-    try {
-      await this._storage.clear();
-    } finally {
-      this.__countWrite();
-    }
-  }
-
   /**
    * Whether the database holds data of a used installation: a VERSION entry
    * with at least one finished data update, or else brews, beans,

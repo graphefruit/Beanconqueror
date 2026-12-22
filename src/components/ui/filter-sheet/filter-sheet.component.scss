@@ -97,6 +97,11 @@ fieldset {
 
 .apart {
   margin-block-start: var(--bq-section-gap);
+
+  // The sort leads where there is nothing to show or narrow to.
+  &:first-child {
+    margin-block-start: 0;
+  }
 }
 
 .legend {
@@ -133,63 +138,85 @@ ion-radio::part(label) {
   white-space: normal;
 }
 
-// Show: a track of the field colour inside an edge, the chosen option a
-// white pill; 32 high, a touch target of 44 around each option.
-ion-segment {
-  gap: calc(var(--bq-space-1) / 2);
-  padding: calc(var(--bq-space-1) / 2);
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  background: var(--bq-surface-icon);
-}
+// A state: its box 20 at the edge of the card, 12 before its word, the
+// count at the end of the row.
+ion-checkbox {
+  --border-color: var(--bq-border-strong);
+  width: 100%;
 
-ion-segment-button {
-  --background: transparent;
-  --background-checked: transparent;
-  --color: var(--bq-text-primary);
-  --color-checked: var(--bq-text-primary);
-  --indicator-box-shadow:
-    inset 0 0 0 1px var(--bq-border-strong), var(--bq-shadow-segment);
-  --padding-start: var(--bq-space-3);
-  --padding-end: var(--bq-space-3);
-  min-height: var(--bq-space-8);
-  border-radius: var(--bq-radius-pill);
-  box-shadow: none;
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  letter-spacing: normal;
-  text-transform: none;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: calc(-1.5 * var(--bq-space-1)) 0;
-  }
-
-  &::part(indicator) {
-    inset: 0;
-  }
-
-  &::part(indicator-background) {
-    border-radius: var(--bq-radius-pill);
+  &::part(label) {
+    display: flex;
+    flex: 1;
+    gap: var(--bq-space-3);
+    margin-inline-start: var(--bq-space-3);
+    white-space: normal;
   }
 }
 
-.option {
-  line-height: var(--bq-leading-caption);
+.label {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
-.counts {
-  margin: var(--bq-space-1) 0 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+.count {
   color: var(--bq-text-secondary);
-  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.group {
+// Why the last state ticked is dimmed, 8 below the rows.
+.keep {
+  margin: 0;
+  padding-block-start: var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// A kept state shows ticked as any other, not faded as Ionic dims it. The
+// box fades inside the checkbox, out of reach: it is drawn again over it,
+// size, corner and tick as Ionic draws them.
+ion-checkbox.kept {
+  opacity: 1;
+
+  &::part(label) {
+    opacity: 1;
+  }
+
+  &::part(container) {
+    visibility: hidden;
+  }
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 18px;
+    block-size: 18px;
+    margin-block: auto;
+  }
+
+  &::before {
+    border-radius: 2.25px;
+    background: var(--checkbox-background-checked);
+  }
+
+  &::after {
+    background: var(--checkmark-color);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3.43 -3.43 30.86 30.86'%3E%3Cpath d='M1.73,12.91 8.1,19.28 22.79,4.59' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E")
+      center / 100% no-repeat;
+  }
+}
+
+// The groups 12 apart, the first at the top of the section; the rows of a
+// group are a list, which would lose its margin to the rule above.
+.properties > * + * {
   margin-block-start: var(--bq-space-3);
+}
+
+.properties > h2 + * {
+  margin-block-start: 0;
 }
 
 .chips {
@@ -232,6 +259,21 @@ ion-segment-button {
   }
 }
 
+// As wide as the rows below it and 8 above them; the search of the blocks
+// would take the gutter a second time and no room below.
+:host ion-searchbar.bq-field.search {
+  padding: 0 0 var(--bq-space-2);
+}
+
+.none {
+  margin: 0;
+  color: var(--bq-text-secondary);
+
+  &:not(:empty) {
+    padding-block: var(--bq-space-3);
+  }
+}
+
 // The foot stands off the content by its hairline only; its button is 48.
 ion-footer {
   box-shadow: none;
@@ -246,14 +288,57 @@ ion-footer {
   font-variant-numeric: tabular-nums;
 }
 
-.foot {
-  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
-  border-block-start: 1px solid var(--bq-border-card);
-  background: var(--bq-surface-sheet);
+// The note keeps 4 below the result it belongs to.
+.note {
+  margin-block-start: calc(var(--bq-space-1) - var(--bq-space-2));
+}
 
+// The foot itself is the sheet foot of _bq-blocks.
+.foot {
   ion-button {
     --border-radius: var(--bq-radius-pill);
     height: var(--bq-space-12);
     margin: 0;
   }
+}
+
+// A property or a group of many values: its name over what is chosen.
+.facet-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-block: var(--bq-space-2);
+}
+
+.facet-title {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.facet-chosen {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+
+  &.set {
+    color: var(--bq-text-primary);
+  }
+}
+
+// The range as a property row: its name and the range chosen above the
+// slider, which spans the row.
+.range-row {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-block-start: var(--bq-space-2);
+}
+
+.range-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  margin: 0;
 }

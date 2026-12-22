@@ -9,7 +9,6 @@ import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { IGraph } from '../../../interfaces/graph/iGraph';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../services/uiFileHelper';
-import { UIGraphHelper } from '../../../services/uiGraphHelper';
 import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
 import { UILog } from '../../../services/uiLog';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
@@ -56,14 +55,14 @@ describe('GraphCommands', () => {
   let native: boolean;
   /** Paths of the profile files there are, with their text. */
   let files: Map<string, string>;
-  let saveGraph: jasmine.Spy;
+  let replaceInternalFileFromText: jasmine.Spy;
   let deleteInternalFile: jasmine.Spy;
   let replaceInternalFileKeepingCopy: jasmine.Spy;
   let renameInternalFile: jasmine.Spy;
   let logError: jasmine.Spy;
   let logWarn: jasmine.Spy;
 
-  const stored = () => db.values.get('GRAPH') as IGraph[];
+  const stored = () => db.entries<IGraph>('GRAPH');
   const storedOne = (uuid: string) =>
     stored().find((graph) => graph.config.uuid === uuid);
 
@@ -71,12 +70,11 @@ describe('GraphCommands', () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     native = true;
     files = new Map([['graphs/a_flow_profile.json', 'old']]);
-    saveGraph = jasmine
-      .createSpy('saveGraph')
-      .and.callFake((id: string, data: BrewFlow) => {
-        const path = 'graphs/' + id + '_flow_profile.json';
-        files.set(path, JSON.stringify(data));
-        return Promise.resolve(path);
+    replaceInternalFileFromText = jasmine
+      .createSpy('replaceInternalFileFromText')
+      .and.callFake((text: string, path: string) => {
+        files.set(path, text);
+        return Promise.resolve();
       });
     deleteInternalFile = jasmine
       .createSpy('deleteInternalFile')
@@ -109,11 +107,11 @@ describe('GraphCommands', () => {
       providers: [
         ...db.providers(),
         { provide: Platform, useValue: { is: () => native } },
-        { provide: UIGraphHelper, useValue: { saveGraph } },
         {
           provide: UIFileHelper,
           useValue: {
             deleteInternalFile,
+            replaceInternalFileFromText,
             replaceInternalFileKeepingCopy,
             renameInternalFile,
             statInternalFile: (path: string) =>
@@ -187,7 +185,7 @@ describe('GraphCommands', () => {
     });
 
     it('takes the graph back and says so when the profile is not written', async () => {
-      saveGraph.and.rejectWith(new Error('disk full'));
+      replaceInternalFileFromText.and.rejectWith(new Error('disk full'));
 
       expect(await commands.add(new Graph(), flow())).toBe('profileNotSaved');
 
@@ -227,7 +225,7 @@ describe('GraphCommands', () => {
 
       expect(await commands.add(new Graph(), flow())).toBe('notSaved');
 
-      expect(saveGraph).not.toHaveBeenCalled();
+      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
       expect([...files.keys()]).toEqual(['graphs/a_flow_profile.json']);
       expect(storage.getAllEntries().length).toBe(2);
     });
@@ -237,7 +235,7 @@ describe('GraphCommands', () => {
 
       expect(await commands.add(new Graph(), flow())).toBe('saved');
 
-      expect(saveGraph).not.toHaveBeenCalled();
+      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
       expect(stored()[2].flow_profile).toBe('');
     });
   });
@@ -264,7 +262,7 @@ describe('GraphCommands', () => {
       expect(edited.config.rev).toBe(4);
       expect(edited.config.updated_at).toBe(NOW);
       expect(edited.config.created_at).toBe(1_700_000_000_000);
-      expect(saveGraph).not.toHaveBeenCalled();
+      expect(replaceInternalFileFromText).not.toHaveBeenCalled();
       expect(files.get('graphs/a_flow_profile.json')).toBe('old');
     });
 
