@@ -9,18 +9,19 @@ const FOOT_SHARE_BACK = 0.35;
 
 /**
  * Whether the fixed foot of a page goes to the end of its content and
- * scrolls with it: at large text, or when the foot would take more than
- * about 40 % of the screen. Otherwise the page above it could not be read.
+ * scrolls with it: when it would take more than about 40 % of the screen,
+ * and with `byText` also from 200 % text size on any screen. Otherwise the
+ * page above it could not be read.
  */
 export function footFlows(
-  screenWidth: number,
   screenHeight: number,
   fontSize: number,
   footHeight: number,
   flowing: boolean,
+  byText: boolean,
 ): boolean {
   return (
-    largeText(screenWidth, fontSize) ||
+    (byText && largeText(Number.POSITIVE_INFINITY, fontSize)) ||
     footHeight > screenHeight * (flowing ? FOOT_SHARE_BACK : FOOT_SHARE)
   );
 }
@@ -33,6 +34,7 @@ export function footFlows(
  */
 export function footFlowsOf(
   foot: () => HTMLElement | undefined,
+  byText: boolean,
 ): Signal<boolean> {
   const flows = signal(false);
   afterRenderEffect((onCleanup) => {
@@ -45,11 +47,11 @@ export function footFlowsOf(
     const measure = (now: boolean) =>
       flows.set(
         footFlows(
-          window.innerWidth,
           window.innerHeight,
           parseFloat(getComputedStyle(shown).fontSize),
           shown.getBoundingClientRect().height,
           now,
+          byText,
         ),
       );
     measure(flowing);

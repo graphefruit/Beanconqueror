@@ -17,7 +17,7 @@ const WIDE_GRID = 600;
 const LARGE_TEXT = 32;
 
 /** On a screen narrower than this (a 320 pt phone), everything stacks from 130 %. */
-const NARROW_SCREEN = 360;
+export const NARROW_SCREEN = 360;
 const NARROW_LARGE_TEXT = 1.3 * 16;
 
 /**

@@ -82,8 +82,11 @@ export class WhatsNewPopoverComponent {
   public readonly backedUp = input(false);
 
   private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
-  /** "Understood" in a fixed foot, at large text after the list. */
-  protected readonly footFlows = footFlowsOf(() => this.foot()?.nativeElement);
+  /** "Understood" in a fixed foot; after the list only when it would not fit. */
+  protected readonly footFlows = footFlowsOf(
+    () => this.foot()?.nativeElement,
+    false,
+  );
 
   /** "Version 9.0" for one version, "After version 8.7" for several. */
   protected readonly sub = computed(() => {

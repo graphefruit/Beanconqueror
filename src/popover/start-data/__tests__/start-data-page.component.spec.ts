@@ -199,33 +199,74 @@ for (const language of ['en', 'de'] as const) {
       expect(give.calls.allArgs()).toEqual([['import'], ['keep']]);
     });
 
-    it('puts import and keep after the comparison at large text, before the contact', async () => {
-      // The foot grows with the text and is measured again after a frame.
-      const settle = async () => {
+    describe('on a 320 pt phone', () => {
+      /** The foot is measured again a frame after the window or the text changed. */
+      async function settle(): Promise<void> {
+        window.dispatchEvent(new Event('resize'));
         for (let frame = 0; frame < 2; frame++) {
           await new Promise((resolve) => requestAnimationFrame(resolve));
         }
         await fixture.whenStable();
-      };
-      host().style.fontSize = '32px';
-      await settle();
+      }
 
-      expect(host().querySelector('ion-footer')).toBeNull();
-      const order = [
-        ...host().querySelectorAll('ion-content table, ion-content ion-button'),
-      ].map((element) =>
-        element.tagName === 'TABLE' ? 'table' : readable(element),
-      );
-      expect(order).toEqual([
-        'table',
-        t('DATA_CORRUPTION_FOUND.IMPORT'),
-        t('START_DATA.KEEP'),
-        t('START_DATA.UNSURE'),
-      ]);
+      /** Table, sentences, buttons and the foot in reading order. */
+      function order(): string[] {
+        return [
+          ...host().querySelectorAll(
+            'table, .follow .hint, ion-button, ion-footer',
+          ),
+        ].map((element) =>
+          element.tagName === 'TABLE'
+            ? 'table'
+            : element.tagName === 'ION-FOOTER'
+              ? 'foot'
+              : readable(element),
+        );
+      }
 
-      host().style.fontSize = '';
-      await settle();
-      expect(host().querySelectorAll('ion-footer ion-button').length).toBe(2);
+      const sentences = () => [
+        `${t('START_DATA.IMPORT_LABEL')} ${t('START_DATA.IMPORT_HINT')}`,
+        `${t('START_DATA.KEEP_LABEL')} ${t('START_DATA.KEEP_HINT')}`,
+      ];
+
+      beforeEach(async () => {
+        spyOnProperty(window, 'innerWidth').and.returnValue(320);
+        spyOnProperty(window, 'innerHeight').and.returnValue(502);
+        await settle();
+      });
+
+      afterEach(async () => {
+        host().style.fontSize = '';
+        await settle();
+      });
+
+      it('keeps import and keep in the fixed foot at 100 %, what they do above it', () => {
+        expect(order()).toEqual([
+          'table',
+          ...sentences(),
+          t('START_DATA.UNSURE'),
+          'foot',
+          t('DATA_CORRUPTION_FOUND.IMPORT'),
+          t('START_DATA.KEEP'),
+        ]);
+        expect(host().querySelector('ion-footer .hint')).toBeNull();
+        expect(
+          host().querySelector('.follow').getAttribute('aria-hidden'),
+        ).toBe('true');
+      });
+
+      it('puts import and keep after what they do at 200 %, before the contact', async () => {
+        host().style.fontSize = '32px';
+        await settle();
+
+        expect(order()).toEqual([
+          'table',
+          ...sentences(),
+          t('DATA_CORRUPTION_FOUND.IMPORT'),
+          t('START_DATA.KEEP'),
+          t('START_DATA.UNSURE'),
+        ]);
+      });
     });
 
     it('shows the contact text and writes to the support only when asked', async () => {

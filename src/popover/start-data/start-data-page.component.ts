@@ -32,7 +32,10 @@ import {
   STATE_KEYS,
   STEP_KEYS,
 } from '../../app/profile/data/import-sheet.component';
+import { windowSizes } from '../../classes/angular/window-size';
 import { ButtonHintComponent } from '../../components/ui/button-hint/button-hint.component';
+import { NARROW_SCREEN } from '../../components/ui/cell-grid/cell-grid-layout';
+import { largeTextOf } from '../../components/ui/cell-grid/large-text';
 import { footFlowsOf } from '../../components/ui/page-foot/page-foot';
 import {
   StepListComponent,
@@ -99,8 +102,18 @@ export class StartDataPageComponent {
   public readonly flow = input.required<StartPageFlow>();
   protected readonly view = computed(() => this.flow().view());
   private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
-  /** Import and keep in a fixed foot, at large text after the comparison. */
-  protected readonly footFlows = footFlowsOf(() => this.foot()?.nativeElement);
+  /** Import and keep in a fixed foot, from 200 % after the comparison. */
+  protected readonly footFlows = footFlowsOf(
+    () => this.foot()?.nativeElement,
+    true,
+  );
+  private readonly large = largeTextOf(() => this.host);
+  private readonly windowSize = windowSizes();
+  /** What import and keep do, above the foot on a 320 pt phone or at large text. */
+  protected readonly hintsAbove = computed(() => {
+    this.windowSize();
+    return window.innerWidth < NARROW_SCREEN || this.large();
+  });
 
   /** The line below the title of the comparison. */
   protected readonly backupDate = computed(() => {
