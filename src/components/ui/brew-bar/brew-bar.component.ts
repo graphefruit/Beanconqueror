@@ -180,7 +180,7 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
             <span class="short">{{ shown.short | translate }}</span>
           }
           @if (action === 'finish') {
-            <span class="clock"
+            &ngsp;<span class="clock"
               ><span aria-hidden="true">&nbsp;·&#32;</span>{{ clock() }}</span
             >
           }

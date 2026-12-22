@@ -207,9 +207,11 @@ describe('BrewBarComponent', () => {
     expect(finish.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Fertig · 0:24',
     );
-    expect(
-      finish.querySelector('[aria-hidden="true"]').textContent.trim(),
-    ).toBe('·');
+    const dot = finish.querySelector('[aria-hidden="true"]');
+    expect(dot.textContent.trim()).toBe('·');
+    // Without the dot, which is not read out, word and time stay apart.
+    dot.remove();
+    expect(finish.textContent.replace(/\s+/g, ' ').trim()).toBe('Fertig 0:24');
   });
 
   it('reports a tap and moves the focus to "Done" after taking a time', async () => {
