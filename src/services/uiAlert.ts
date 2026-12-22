@@ -422,30 +422,6 @@ export class UIAlert {
     await this.presentLoadingModal(modal, msg);
   }
 
-  public async showLoadingMessageWithCustomTimeout(
-    message = 'PLEASE_WAIT',
-    translate = true,
-    showDismissAfterSpecificTimeout = false,
-    timeout = 2000,
-  ): Promise<any> {
-    if (this.existingLoadingSpinners.length > 0) {
-      await this.hideLoadingSpinner();
-    }
-    let msg = message;
-    if (translate) {
-      msg = this.translate.instant(message);
-    }
-
-    const modal = await this.createLoadingModal(msg, {
-      showDismissAfterSpecificTimeout: showDismissAfterSpecificTimeout,
-      dismissTimeoutInMilliseconds: timeout,
-      showLogs: false,
-    });
-    await this.presentLoadingModal(modal, msg);
-    const dismissMessage = await modal.onWillDismiss();
-    return dismissMessage.data;
-  }
-
   /**
    * The loading spinner popup is a status message (WCAG 4.1.3): its message is
    * announced through the live region, and the popup does not take focus.

@@ -252,34 +252,6 @@ describe('UIAlert loading spinner', () => {
     await drainMicrotasks();
   });
 
-  it('announces the message of one with a custom timeout and returns how it closed', async () => {
-    let result: unknown;
-    void uiAlert
-      .showLoadingMessageWithCustomTimeout('Connecting', false, true, 5000)
-      .then((data: unknown) => {
-        result = data;
-      });
-    await drainMicrotasks();
-
-    expect(modals[0].options).toEqual(
-      jasmine.objectContaining({
-        keyboardClose: false,
-        htmlAttributes: { 'aria-label': 'Connecting' },
-        componentProps: {
-          showDismissAfterSpecificTimeout: true,
-          dismissTimeoutInMilliseconds: 5000,
-          showLogs: false,
-          message: 'Connecting',
-        },
-      }),
-    );
-    expect(liveRegion.heard).toEqual(['Connecting']);
-
-    void modals[0].dismiss({ dismissed: true });
-    await drainMicrotasks();
-    expect(result).toEqual({ dismissed: true });
-  });
-
   it('announces once while an action runs and closes afterwards', async () => {
     let done = false;
     void uiAlert

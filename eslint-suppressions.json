@@ -2741,11 +2741,6 @@
       "count": 4
     }
   },
-  "src/services/uiAlert.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/services/uiAnalytics.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
