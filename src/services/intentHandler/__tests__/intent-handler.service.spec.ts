@@ -1766,6 +1766,69 @@ describe('IntentHandlerService', () => {
     ]);
   });
 
+  describe('when several imported brews bring graphs', () => {
+    /** The messages as they are shown and closed. */
+    let dialogs: string[];
+
+    beforeEach(() => {
+      dialogs = [];
+      uiAlert.showMessage.and.callFake(async (message) => {
+        dialogs.push(message);
+        await Promise.resolve();
+        dialogs.push('closed');
+      });
+    });
+
+    async function importBrews(
+      ...outcomes: ('stored' | 'graph lost' | 'failed')[]
+    ): Promise<void> {
+      const brews = outcomes.map(() => envelope);
+      brewImportService.import.and.callFake(() => {
+        const outcome = outcomes.shift();
+        return outcome === 'failed'
+          ? Promise.reject(new Error('Import failed'))
+          : Promise.resolve(
+              importResult('bean-imported', outcome === 'graph lost'),
+            );
+      });
+      await service.handleDeepLink(
+        batchHandoffUrl(await gzipBase64Url({ v: 1, brews })),
+      );
+    }
+
+    it('says how many were lost, once the result is closed', async () => {
+      await importBrews('graph lost', 'stored', 'graph lost');
+
+      expect(dialogs).toEqual([
+        'Imported 3 of 3 brews',
+        'closed',
+        'FILES_NOT_COPIED',
+        'closed',
+      ]);
+      expect(translate.instant.calls.allArgs()).toContain([
+        'FILES_NOT_COPIED',
+        { count: 2 },
+      ]);
+    });
+
+    it('does not claim that all the rest came over when a brew did not', async () => {
+      await importBrews('graph lost', 'failed', 'stored');
+
+      expect(dialogs).toEqual([
+        'Imported 2 of 3 brews',
+        'closed',
+        'BARISTAMODE_SHOT_GRAPH_NOT_SAVED',
+        'closed',
+      ]);
+    });
+
+    it('says nothing more when every graph was kept', async () => {
+      await importBrews('stored', 'stored');
+
+      expect(dialogs).toEqual(['Imported 2 of 2 brews', 'closed']);
+    });
+  });
+
   it('logs a failed rollback delete without replacing the import failure', async () => {
     brewImportService.ensureBeanFromHandoff.and.resolveTo('bean-created');
     brewImportService.import.and.rejectWith(new Error('Import failed'));

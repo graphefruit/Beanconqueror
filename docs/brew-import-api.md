@@ -132,8 +132,9 @@ has `Any coffee`; exact existing names are not offered. It then checks whether
 the library can add brews, shows one loading spinner for the whole batch, and
 imports entries one by one. An entry that fails to persist is logged and does
 not stop the rest of the batch. If at least one entry lands, the user sees how
-many brews were imported out of the batch total. If every entry fails, the
-existing shared-brew failure message is shown.
+many brews were imported out of the batch total, and after that a message when
+graphs of them could not be stored. If every entry fails, the existing
+shared-brew failure message is shown.
 
 ### Top level
 
@@ -300,7 +301,8 @@ Metrics become Beanconqueror custom graph traces. For each metric:
 
 If the resulting `BrewFlow` has flow samples or metrics, `import()` writes it to
 the brew graph path and sets `brew.flow_profile`. If writing that file fails,
-the import still succeeds, but `flow_profile` stays empty.
+the brew is imported without it: `flow_profile` stays empty, the cause is logged
+and the user is told.
 
 ### Name matching
 

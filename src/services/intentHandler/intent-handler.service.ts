@@ -538,6 +538,7 @@ export class IntentHandlerService {
 
       await this.uiAlert.showLoadingSpinner();
       let importedCount = 0;
+      let graphsLost = 0;
       const createdBeanUuidSet = new Set(createdBeanUuids);
       const createdPreparationUuidSet = new Set(createdPreparationUuids);
       const createdMillUuidSet = new Set(createdMillUuids);
@@ -563,6 +564,9 @@ export class IntentHandlerService {
             retainedMillUuids.add(imported.brew.mill);
           }
           importedCount++;
+          if (imported.flowProfileLost) {
+            graphsLost++;
+          }
         } catch (ex) {
           this.uiLog.error(
             'Import brew from batch handoff link failed: ' + ex.message,
@@ -594,7 +598,7 @@ export class IntentHandlerService {
       }
 
       const language = this.translate.getCurrentLang() ?? 'en';
-      this.uiAlert.showMessage(
+      await this.uiAlert.showMessage(
         this.translate.instant(
           pluralKey('BREW_IMPORT_BATCH_RESULT', envelopes.length, language),
           { imported: importedCount, count: envelopes.length },
@@ -603,6 +607,18 @@ export class IntentHandlerService {
         undefined,
         false,
       );
+      if (graphsLost > 0) {
+        await this.uiAlert.showMessage(
+          this.translate.instant(
+            // The first text says that everything else was transferred.
+            importedCount === envelopes.length
+              ? 'FILES_NOT_COPIED'
+              : 'BARISTAMODE_SHOT_GRAPH_NOT_SAVED',
+            { count: graphsLost },
+          ),
+          this.translate.instant('CARE'),
+        );
+      }
     } catch (ex) {
       this.uiLog.error('Import brews from handoff link failed: ' + ex.message);
       await this.removeUnretainedCreatedHandoffPreparations(
